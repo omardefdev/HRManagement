@@ -311,3 +311,19 @@ asserted the old rule). The ContractLifecycle override tests → `StepException_
   the prodlike stage took 39 min 57 s and 32 min 14 s on the two runs (55 min limit): raised to 60 (1.5 × 40).
 - Finished P9 (UTC): 2026-11-28T13:58:44Z
 
+## P10 — the final report, the merge, the merge note
+
+- `reports/plan60-final-report.md` committed on the release branch (`d675add9`, documents only: its run reused the green one).
+- **PR #61** (https://github.com/omardefdev/HRManagement/pull/61): every check green on its last commit `d675add9` — Acceptance, Acceptance
+  images, the stages lab-main, lab-rest, leastpriv, meta, prodlike, prodlike-cycle, prodlike-final, prodlike-policy, CI, CodeQL, Dedupe
+  post-merge run, E2E, Gitleaks, Reuse check (16 of 16). The earlier full runs: 46124305177 (`8e022f91`), 46137112637 (`2e1c12ff`),
+  46152280681 (`4e7f9d01`, the evidence of record: its `acceptance` artifact, folder `AC-SEP-60`).
+- **Merged by agent on owner instruction (UTC): 2026-11-28T15:17:38Z** — `gh pr merge 61 --merge`, merge commit `753c1ef3efbd`.
+  `main` = `origin/main` = `753c1ef3efbd` (pulled `--ff-only`). The demo runs `8e022f910a36`; nothing under `src/Services`, `src/Shared`,
+  `src/Gateway` or `docker` differs between it and the merge, so no redeploy.
+- **The post-merge run:** CI 46159097840 on `753c1ef3efbd` (push), **success** 15:17:41Z → 15:18:43Z (the merge's tree is the PR head's:
+  the dedupe step reused its run).
+- **The demo at the end** (15:20:04Z): `scripts/vps/smoke.ps1 -RequireIntegrationWiring` 50 pass, 0 fail, 1 warn (the client-side port
+  probe); 16 services on `8e022f910a36`, none unhealthy; 39 G free.
+- The keep-awake process (PID 1900124) stopped by its PID.
+
