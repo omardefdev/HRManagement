@@ -75,4 +75,39 @@ Prompt: `docs/acceptance-plans/execution/DEMO-PAY-AGENT-PROMPT.md`. Branch `ops/
   to a signed-in user.
 - Finished D0 (UTC): 2026-12-02T22:14:23Z
 
-Next step: D1 — the users in the manifest, `DemoPayrollPreparation`, the adapted checks, the script's draft.
+## D1 — The users, the tool, the adapted checks, the script
+
+- **The users** (D-2): four entries in `demoUsers` of `docker/keycloak/realm-manifest.json` (20 → 24): `e2e-payroll-approver-2`
+  (`payroll-approver`, `payroll`), `e2e-payroll-poster` (`payroll-poster`, `payroll`), `e2e-auditor` and `e2e-auditor-2` (`auditor`), each
+  with `offline_access` and the agency's `tenant_id`. No test counts or lists them (the inventory; `Ops039RenderRealmTests` renders them).
+- **The tool** (D-6), `src/Tests/HRManagement.AcceptanceTests/DemoTools/`: `DemoPayrollPreparation` (the steps `A_users`, `B_regimes`,
+  `C_accounts`, `D_attendance_m1`, `E_attendance_m2`, `F_rehearsal_m1`, `G_hold_x_for_the_live_demo`, `PrepareNextMonth`, `Z_status`),
+  `DemoSession` (a cookie session per person: pages with the token each renders, form posts that do not follow the answer, API clients with
+  their antiforgery header) and `DemoPayData` (the `DPAY` account marker, the test IBAN of `AcceptancePayrollAccounts.UniqueIban`, the demo's
+  references). Each step skips unless `DEMO_PAY_PREP=run` and `VPS_SSH_HOST=hrm-vps`; listed in `ci-scope.json` `excluded[]` (owner
+  `DEMO-PAY`). `AppDomain`, `Sh`, `DemoPassword`, `NewClient`, `SignInAsync` (`AcOps36VpsBootTests.cs`) and `Sql`
+  (`AcOps38VpsDemoDefectChecks.cs`) went from `private` to `internal`, nothing else changed in them.
+- **Two choices the prompt left open:**
+  - X keeps an account waiting, but M1's rehearsal verifies it (step 12). So after the rehearsal `G_hold_x_for_the_live_demo` has the
+    approver retire X's account in force and the processor register a new number (a `DPAYX<yyMMdd>` test IBAN), left waiting: M2's live
+    demo shows the hold and its release again. `PrepareNextMonth` does the same.
+  - Y: October is seeded with every working day for everybody, so no absence can be entered there; Y is the lowest id after X with exactly
+    two seeded absent days in M1. In M2 (no record) and later months the tool enters Y's two absent days one day at a time (the Create
+    screen) before the bulk entry.
+  - Holds other than X's at processing (proof of life past its date) are released in the rehearsal by two people (approver asks, second
+    approver decides), so that M1's two files carry every order.
+- **The adapted checks** (D-7), each keeping its meaning: AC-PAY-55 migration, account, second account, screens and readiness; AC-PAY-56
+  migration; AC-LVA-57 migration and gate (details in the PR's description, `reports/demo-pay-pr.md`). The account check, whose verification
+  retires the account in force, acts on an employee whose account in force is the preparation's and gives it back (same number, verified with
+  the demo's reference). Their new SQL dry-run read-only on today's demo: the PAY-55 pick finds employees, the readiness pick reads a 2028-09
+  run with no pinned line, the PAY-56 seeded runs are the six of 2026-01..06, the LVA-57 gate picks 2026-06.
+- **The script's draft** `docs/runbooks/demo-payroll-cycle.md` (Arabic; the figures come in D4) and the OPS section (`docs/OPS_VPS_SINGLE_HOST.md`).
+  Deviation: the OPS section was first appended through a bash heredoc, reverted at once and written again with the Edit tool; one line of the
+  script was corrected through a Python string (its bytes checked). Arabic is written with Write/Edit from here on.
+- **Tests** (22:32–22:49Z): `dotnet build HRManagement.slnx -c Release -warnaserror` 0 warnings 0 errors (7 min 59 s); unit suite 7,493 passed
+  (8 min 25 s); architecture tests 444 passed; the acceptance project builds with `-warnaserror` (Debug); `AcceptanceCiScopeTests` 18 passed
+  and every `DemoPayrollPreparation` step skips without the opt-in; `dotnet format --verify-no-changes` on the changed C# files clean;
+  non-prod data policy OK; dated obligations PASS (one existing warning). `testdata/*/out` restored after the unit suite.
+- Finished D1 (UTC): 2026-12-02T22:50:46Z
+
+Next step: D2 — the independent review of the diff, then push and open the PR.

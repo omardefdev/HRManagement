@@ -49,6 +49,9 @@ public partial class AcOps36VpsBootTests
 
     private static string Lva57Ym => Lva57Month.ToString("yyyy-MM", CultureInfo.InvariantCulture);
 
+    /// <summary>The day PLAN-57's deploy applied LVA057 to the demo (2026-11-26): a record written by a person from then on is the product's.</summary>
+    private const string Lva57MigratedOn = "2026-11-26";
+
     private static string Lva57Start => Lva57Month.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     private static string Lva57End => Lva57Month.AddMonths(1).AddDays(-1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
@@ -170,7 +173,7 @@ public partial class AcOps36VpsBootTests
     public void AC_LVA_57_vps_the_migrations_ran_the_new_tables_are_under_forced_row_security_and_no_record_run_or_line_changed()
     {
         var recorder = StartLva57("migration",
-            "Demo server: the two LVA057 migrations are recorded; the four attendance tables and payroll's receipts are under forced row security; the leave-made records are as many as P0's inventory counted, every other record is «manual» or the checks' own; the attendance records of P0's picture, the runs and the lines are unchanged (checksums); the old close's queue holds nothing.");
+            "Demo server: the two LVA057 migrations are recorded; the four attendance tables and payroll's receipts are under forced row security; the leave-made records are as many as P0's inventory counted, every other record is «manual», the checks' own, or written through the product by a person since the migration (the demo preparation's bulk entries); the attendance records of P0's picture, the runs and the lines are unchanged (checksums); the old close's queue holds nothing.");
         var core = Lva57Core("select count(*) from \"__EFMigrationsHistory\" where \"MigrationId\" like '%LVA057_AttendancePeriods'");
         var payroll = Lva57Pay("select count(*) from \"__EFMigrationsHistory\" where \"MigrationId\" like '%LVA057_AttendanceHandoff'");
         var coreSecurity = Lva57Core(
@@ -187,7 +190,12 @@ public partial class AcOps36VpsBootTests
         // The fill: leave-made records outside the checks' month (the checks make none), and what each record's source is.
         var leaveMade = Lva57Core($"select count(*) from \"DailyAttendanceRecords\" where \"Source\" = 2 and \"AttendanceDate\" not between '{Lva57Start}' and '{Lva57End}'");
         var sources = Lva57Core("select coalesce(string_agg(s || ':' || n, ',' order by s), '') from (select \"Source\" s, count(*) n from \"DailyAttendanceRecords\" group by 1) t");
-        var outside = Lva57Core($"select count(*) filter (where \"Source\" <> 0) from \"DailyAttendanceRecords\" where \"AttendanceDate\" not between '{Lva57Start}' and '{Lva57End}'");
+        // DEMO-PAY: since the demo's payroll preparation, records outside the checks' month are also written through the product after
+        // the migration: the bulk entry of a whole month (source 1) by a person. They are told apart, and counted on their own: a record
+        // the migration saw is still manual or leave-made.
+        var writtenSince = $"\"Source\" in (1, 3) and \"CreatedBy\" is not null and \"CreatedAt\" >= '{Lva57MigratedOn}'";
+        var outside = Lva57Core($"select count(*) filter (where \"Source\" <> 0 and not ({writtenSince})) from \"DailyAttendanceRecords\" where \"AttendanceDate\" not between '{Lva57Start}' and '{Lva57End}'");
+        var outsideSince = Lva57Core($"select count(*) filter (where {writtenSince}) from \"DailyAttendanceRecords\" where \"AttendanceDate\" not between '{Lva57Start}' and '{Lva57End}'");
         var (attendance, runs, lines) = Lva57DemoData();
         var rabbit = ContainerOf("rabbitmq");
         var (_, queues) = Sh($"docker exec {rabbit} rabbitmqctl -q list_queues name messages consumers 2>/dev/null | grep -i attendance || true");
@@ -208,6 +216,7 @@ public partial class AcOps36VpsBootTests
             sources,
             sourcesFormat = "source:records (0 manual, 1 bulk, 2 leave, 3 correction); bulk and correction are the checks' own month",
             recordsWithASourceOutsideTheChecksMonth = outside,
+            recordsWrittenThroughTheProductSinceTheMigrationOutsideTheChecksMonth = outsideSince,
             attendance,
             attendanceFormat = "count:checksum of (id, employee, date, status) outside the checks' month, P0's expression",
             runs,
@@ -223,7 +232,7 @@ public partial class AcOps36VpsBootTests
         Assert.Equal("AbsenceDeductions:true:true,AttendanceSummaryReceipts:true:true", payrollSecurity);
         Assert.Equal("3|4", columns);
         Assert.Equal("2", indexes);
-        // Outside the checks' month a record is manual or leave-made, as the migration left it.
+        // Outside the checks' month a record the migration saw is manual or leave-made, as the migration left it.
         Assert.Equal(leaveMade, outside);
         // The old close's queue is gone or empty, and the new one is consumed.
         var queueRows = queues.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(q => Regex.Split(q, @"\s+")).ToList();
@@ -487,9 +496,14 @@ public partial class AcOps36VpsBootTests
     public async Task AC_LVA_57_vps_the_gate_reads_a_demo_run_and_the_receipts_without_changing_anything()
     {
         var recorder = StartLva57("gate",
-            "Demo server: attendance-status of an existing demo run answers the gate's mode (Warn), who is in the run's scope and who has no closed attendance for its period — everyone, since the demo closed none of its months; the receipts of the checks' month are as many as its summaries. Reads only: no run, line or audit record changed.");
+            "Demo server: attendance-status of an existing demo run whose month nobody closed answers the gate's mode (Warn), who is in the run's scope and who has no closed attendance for its period — everyone; the receipts of the checks' month are as many as its summaries. Reads only: no run, line or audit record changed.");
         var password = DemoPassword();
-        var run = Lva57Pay("select \"Id\" from \"PayrollRuns\" where \"RunType\" = 'Regular' and \"Status\" not in (5, 8) and \"PeriodStart\" < '2028-01-01' order by \"PeriodStart\" desc limit 1");
+        // DEMO-PAY: since the demo's payroll preparation some demo months are closed (M1 and M2, and the months a presenter runs), and the
+        // run of a closed month has nobody missing; the premise «everyone is missing» is the one of a month nobody closed, read as before.
+        var run = Lva57Pay(
+            "select r.\"Id\" from \"PayrollRuns\" r where r.\"RunType\" = 'Regular' and r.\"Status\" not in (5, 8) and r.\"PeriodStart\" < '2028-01-01' " +
+            "and not exists (select 1 from \"AttendanceSummaryReceipts\" a where a.\"PeriodStart\" <= r.\"PeriodEnd\"::date and a.\"PeriodEnd\" >= r.\"PeriodStart\"::date) " +
+            "order by r.\"PeriodStart\" desc limit 1");
         AcceptanceGate.RequireData(recorder, run.Length == 36, "لا يوجد تشغيل رواتب على خادم العرض", "The demo has no live regular run.");
         var demoBefore = Lva57DemoData();
         var auditBefore = Lva57Pay("select count(*) || ':' || coalesce(md5(string_agg(\"Id\"::text || \"Status\"::text, ',' order by \"Id\")), '-') from \"PayrollAuditRecords\"");
@@ -537,7 +551,7 @@ public partial class AcOps36VpsBootTests
         Assert.Equal(HttpStatusCode.OK, status.StatusCode);
         Assert.Equal("Warn", mode);
         Assert.Equal(profiles, inScope.ToString(CultureInfo.InvariantCulture));
-        // Missing = in scope less who has a receipt of the run's period (nobody: the demo closed none of its run months).
+        // Missing = in scope less who has a receipt of the run's period (nobody: nobody closed this run's month).
         Assert.Equal(inScope - int.Parse(receiptsOfItsPeriod, CultureInfo.InvariantCulture), missing);
         Assert.True(missing > 0);
         Assert.Equal(HttpStatusCode.OK, receipts.StatusCode);

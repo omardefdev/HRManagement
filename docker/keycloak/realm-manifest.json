@@ -784,6 +784,68 @@
       }
     },
     {
+      "username": "e2e-payroll-approver-2",
+      "email": "e2e-payroll-appr2@hrm.local",
+      "firstName": "E2E",
+      "lastName": "PayrollApproverTwo",
+      "realmRoles": [
+        "payroll-approver",
+        "payroll",
+        "offline_access"
+      ],
+      "attributes": {
+        "tenant_id": [
+          "00000000-0000-4000-8000-000000000001"
+        ]
+      }
+    },
+    {
+      "username": "e2e-payroll-poster",
+      "email": "e2e-payroll-poster@hrm.local",
+      "firstName": "E2E",
+      "lastName": "PayrollPoster",
+      "realmRoles": [
+        "payroll-poster",
+        "payroll",
+        "offline_access"
+      ],
+      "attributes": {
+        "tenant_id": [
+          "00000000-0000-4000-8000-000000000001"
+        ]
+      }
+    },
+    {
+      "username": "e2e-auditor",
+      "email": "e2e-auditor@hrm.local",
+      "firstName": "E2E",
+      "lastName": "Auditor",
+      "realmRoles": [
+        "auditor",
+        "offline_access"
+      ],
+      "attributes": {
+        "tenant_id": [
+          "00000000-0000-4000-8000-000000000001"
+        ]
+      }
+    },
+    {
+      "username": "e2e-auditor-2",
+      "email": "e2e-auditor2@hrm.local",
+      "firstName": "E2E",
+      "lastName": "AuditorTwo",
+      "realmRoles": [
+        "auditor",
+        "offline_access"
+      ],
+      "attributes": {
+        "tenant_id": [
+          "00000000-0000-4000-8000-000000000001"
+        ]
+      }
+    },
+    {
       "username": "e2e-movements-ops",
       "email": "e2e-movements@hrm.local",
       "firstName": "E2E",

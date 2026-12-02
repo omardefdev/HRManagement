@@ -101,12 +101,66 @@ public partial class AcOps36VpsBootTests
 
     private static string Pay55Count(string where) => Sql("payroll_db", $"select count(*) from \"EmployeeBankAccounts\" where {where}").Single();
 
-    /// <summary>A demo employee with an active pay profile and no account in force or waiting; <paramref name="skip"/> picks a different one per check.</summary>
+    /// <summary>
+    /// A demo employee with an active pay profile and no account waiting; <paramref name="skip"/> picks a different one per check.
+    /// DEMO-PAY: since the demo's payroll preparation every payable employee has an account in force (<see cref="DemoPayData"/>), so
+    /// «no account in force or waiting» finds nobody. A check's account is now a second one beside the account in force (one in force and
+    /// one waiting is the product's rule), never on an employee whose account in force a run not yet paid has pinned: that run would be held.
+    /// </summary>
     private static string? Pay55Employee(int skip) =>
         Sql("payroll_db",
             "select p.\"EmployeeId\" from \"EmployeePayProfiles\" p where p.\"IsActive\" and not exists " +
-            "(select 1 from \"EmployeeBankAccounts\" a where a.\"EmployeeId\" = p.\"EmployeeId\" and a.\"Status\" in (0, 1)) " +
-            $"order by p.\"EmployeeId\" limit 1 offset {skip}").SingleOrDefault();
+            "(select 1 from \"EmployeeBankAccounts\" a where a.\"EmployeeId\" = p.\"EmployeeId\" and a.\"Status\" = 0) and " + Pay55NotPinnedUnpaid +
+            $" order by p.\"EmployeeId\" limit 1 offset {skip}").SingleOrDefault();
+
+    /// <summary>The profile's employee has no account in force that a line of a live run pins without its order being settled (SQL on <c>p</c>).</summary>
+    private const string Pay55NotPinnedUnpaid =
+        "not exists (select 1 from \"EmployeeBankAccounts\" a join \"SalaryLines\" l on l.\"BankAccountId\" = a.\"Id\" " +
+        "join \"PayrollRuns\" r on r.\"Id\" = l.\"PayrollRunId\" where a.\"EmployeeId\" = p.\"EmployeeId\" and a.\"Status\" = 1 and r.\"Status\" not in (5, 8) " +
+        "and not exists (select 1 from \"PaymentOrders\" o where o.\"SalaryLineId\" = l.\"Id\" and o.\"Status\" = 'Settled'))";
+
+    /// <summary>
+    /// DEMO-PAY: the employee of the account check. Its verification retires the account in force (a replacement does), so the check acts
+    /// on an employee whose account in force, if any, is the one the preparation registered (<see cref="DemoPayData.Iban"/>), and gives it
+    /// back at the end (<see cref="Pay55RestoreAsync"/>). Returns the employee and whether he had one.
+    /// </summary>
+    private static (string? Employee, bool HadOne) Pay55EmployeeToRestore()
+    {
+        var rows = Sql("payroll_db",
+            "select p.\"EmployeeId\" || '|' || coalesce((select md5(a.\"AccountNumber\") from \"EmployeeBankAccounts\" a where a.\"EmployeeId\" = p.\"EmployeeId\" and a.\"Status\" = 1), '') " +
+            "from \"EmployeePayProfiles\" p where p.\"IsActive\" and not exists " +
+            "(select 1 from \"EmployeeBankAccounts\" a where a.\"EmployeeId\" = p.\"EmployeeId\" and a.\"Status\" = 0) and " + Pay55NotPinnedUnpaid +
+            " order by p.\"EmployeeId\" limit 50");
+        foreach (var row in rows.Select(r => r.Split('|')))
+        {
+            if (row[1].Length == 0)
+                return (row[0], false);
+            if (row[1] == DemoPayData.Md5(DemoPayData.Iban(row[0])))
+                return (row[0], true);
+        }
+
+        return (null, false);
+    }
+
+    /// <summary>
+    /// DEMO-PAY: gives the employee back the account the preparation registered for him, as the preparation does: the processor registers
+    /// the same test number, the approver verifies it with the demo's reference. Returns what happened.
+    /// </summary>
+    private static async Task<string> Pay55RestoreAsync(HttpClient processor, HttpClient approver, string employee)
+    {
+        var (registered, registeredError, registeredBody) = await Pay55PostAsync(processor, Pay55Accounts(employee), new
+        {
+            accountKind = "Iban",
+            accountNumber = DemoPayData.Iban(employee),
+            bankNameAr = DemoPayData.BankNameAr,
+            holderNameAr = DemoPayData.HolderNameAr,
+        });
+        var id = Pay55Id(registeredBody);
+        if (registered != 201 || id.Length != 36)
+            return $"register {registered}: {registeredError}";
+        var (verified, verifiedError, _) = await Pay55PostAsync(approver, $"{Pay55Accounts(employee)}/{id}/verify", new { verificationReference = DemoPayData.VerificationReference });
+        return verified == 200 ? "restored" : $"verify {verified}: {verifiedError}";
+    }
 
     /// <summary>A signed-in session that sends the antiforgery token of the bank accounts API (the cookie stays in the client).</summary>
     private static async Task<HttpClient> Pay55ApiAsync(string user, string password)
@@ -159,7 +213,7 @@ public partial class AcOps36VpsBootTests
     public void AC_PAY_55_vps_the_migration_ran_no_account_was_moved_and_the_pay_profiles_kept_their_values()
     {
         var recorder = StartPay55("migration",
-            "Demo server: PAY055 is recorded; the accounts table is under forced row security and the pay profiles kept theirs; the demo had no number, so no account was moved; the profile's three old bank columns are still there; no line or snapshot pins an account; no account is in force or waiting; the active profiles' checksums are those of P0's picture");
+            "Demo server: PAY055 is recorded; the accounts table is under forced row security and the pay profiles kept theirs; the demo had no number, so no account was moved (every account has a registrar); the profile's three old bank columns are still there; every account is the checks' or the demo's preparation's, and no line or snapshot pins any other; the active profiles' checksums are those of P0's picture");
         var migration = Sql("payroll_db", "select count(*) from \"__EFMigrationsHistory\" where \"MigrationId\" like '%PAY055_EmployeeBankAccounts'").Single();
         var rowSecurity = Sql("payroll_db",
             "select string_agg(relname || ':' || relrowsecurity::text || ':' || relforcerowsecurity::text, ',' order by relname) from pg_class " +
@@ -170,9 +224,17 @@ public partial class AcOps36VpsBootTests
             "select (select count(*) from information_schema.columns where table_name = 'EmployeePayProfiles' and column_name in ('BankAccountIban', 'BankName', 'BankAccountVerifiedAt')) || '|' || " +
             "(select count(*) from information_schema.columns where column_name = 'BankAccountId' and table_name in ('SalaryLines', 'PayrollRunInputSnapshots'))").Single();
         var moved = Pay55Count("\"CreatedBy\" is null");
+        // DEMO-PAY: since the demo's payroll preparation (DemoPayrollPreparation) the demo has accounts of its own, each a DPAY test
+        // number registered and verified by two people, and runs that pin them. What the migration could have moved is anything else:
+        // an account that is neither the checks' (CHK55) nor the preparation's (DPAY), or a line or snapshot that pins one.
         var usable = Pay55Count("\"Status\" in (0, 1)");
-        var notTheChecks = Pay55Count($"not ({Pay55Mine})");
+        var usableOfOthers = Pay55Count($"\"Status\" in (0, 1) and not ({Pay55Mine}) and not ({DemoPayData.Mine})");
+        var notTheChecks = Pay55Count($"not ({Pay55Mine}) and not ({DemoPayData.Mine})");
+        var ofThePreparation = Pay55Count(DemoPayData.Mine);
+        const string known = "exists (select 1 from \"EmployeeBankAccounts\" a where a.\"Id\" = t.\"BankAccountId\" and (a.\"AccountNumber\" like 'SY__" + Pay55Marker + "%' or a.\"AccountNumber\" like 'SY__" + DemoPayData.Marker + "%'))";
         var pinned = Sql("payroll_db",
+            $"select (select count(\"BankAccountId\") from \"SalaryLines\" t where not {known}) || '|' || (select count(\"BankAccountId\") from \"PayrollRunInputSnapshots\" t where not {known})").Single();
+        var pinnedAll = Sql("payroll_db",
             "select (select count(\"BankAccountId\") from \"SalaryLines\") || '|' || (select count(\"BankAccountId\") from \"PayrollRunInputSnapshots\")").Single();
         var profiles = Pay55Profiles().Split('~');
         var pictureProfiles = Environment.GetEnvironmentVariable("PAY055_VPS_PROFILES_MD5");
@@ -187,9 +249,12 @@ public partial class AcOps36VpsBootTests
             columnsFormat = "old bank columns still on the profile | new BankAccountId columns",
             accountsWithNoRegistrar = moved,
             accountsInForceOrWaiting = usable,
-            accountsThatAreNotTheChecks = notTheChecks,
+            accountsInForceOrWaitingNeitherTheChecksNorThePreparations = usableOfOthers,
+            accountsThatAreNotTheChecksNorThePreparations = notTheChecks,
+            accountsOfThePreparation = ofThePreparation,
             pinned,
-            pinnedFormat = "lines with an account | snapshots with an account",
+            pinnedFormat = "lines | snapshots that pin an account neither the checks' nor the preparation's",
+            pinnedAll,
             activeProfiles = profiles[0],
             profilesChecksum = profiles[1],
             amountsChecksum = profiles[2],
@@ -201,9 +266,9 @@ public partial class AcOps36VpsBootTests
         Assert.Equal("1", index);
         Assert.Equal("3|2", columns);
         Assert.Equal("0", moved);                                                      // the demo had no number: nothing was moved
-        Assert.Equal("0", usable);                                                     // no account is verified, or waits, on the demo
-        Assert.Equal("0", notTheChecks);
-        Assert.Equal("0|0", pinned);
+        Assert.Equal("0", usableOfOthers);                                             // nothing else is verified, or waits, on the demo
+        Assert.Equal("0", notTheChecks);                                               // every account is the checks' or the preparation's
+        Assert.Equal("0|0", pinned);                                                   // and no line or snapshot pins any other
         // The salary and the grade of every active profile, as in the picture; the whole row too, but for what the repair filled
         // (PAY055_VPS_PROFILES_MD5 is given only when the repair's report says it filled nothing).
         if (pictureAmounts is not null) Assert.Equal(pictureAmounts, profiles[2]);
@@ -215,15 +280,17 @@ public partial class AcOps36VpsBootTests
     public async Task AC_PAY_55_vps_an_account_is_registered_by_one_person_verified_by_another_and_then_retired()
     {
         var recorder = StartPay55("account",
-            "Demo server: the processor registers a test IBAN for a demo employee (pending, masked in every answer); his own verification is refused and changes nothing; a number with a wrong check digit answers 400 and writes no row; the approver verifies it with the bank's reference (in force) and then retires it with a reason; no run pinned it, no hold was placed, and no run, order, hold or pay profile of the demo changed");
+            "Demo server: the processor registers a test IBAN for a demo employee (pending, masked in every answer); his own verification is refused and changes nothing; a number with a wrong check digit answers 400 and writes no row; the approver verifies it with the bank's reference (in force) and then retires it with a reason; no run pinned it, no hold was placed, and no run, order, hold or pay profile of the demo changed; an account in force the verification retired (the demo preparation's) is given back to the employee as it was");
         var password = DemoPassword();
         using var processor = await Pay55ApiAsync(Pay55Processor, password);
         using var approver = await Pay55ApiAsync(Pay55Approver, password);
-        var employee = Pay55Employee(0);
-        AcceptanceGate.RequireData(recorder, employee is not null, "لا يوجد موظف بملف أجر فعّال على خادم العرض", "The demo has no employee with an active pay profile and no account.");
+        var (employee, hadOne) = Pay55EmployeeToRestore();
+        AcceptanceGate.RequireData(recorder, employee is not null, "لا يوجد موظف بملف أجر فعّال على خادم العرض", "The demo has no employee with an active pay profile, no account waiting and no account in force but the preparation's.");
         var number = Pay55Iban(employee!, 1);
         var payDataBefore = Pay55PayData();
         var profilesBefore = Pay55Profiles();
+        var preparationInForceBefore = Pay55Count($"\"Status\" = 1 and {DemoPayData.Mine}");
+        var restored = "nothing to give back";
         try
         {
             // A wrong check digit first: 400, the Arabic reason, no row.
@@ -318,9 +385,18 @@ public partial class AcOps36VpsBootTests
         finally
         {
             await Pay55CloseAsync(approver);
+            // DEMO-PAY: the verification retired the employee's account in force (the preparation's): he gets it back.
+            if (hadOne)
+                restored = await Pay55RestoreAsync(processor, approver, employee!);
         }
 
-        Assert.Equal("0", Pay55Count("\"Status\" in (0, 1)"));
+        // Nothing of the checks is left in force or waiting, and the employee has his account in force as before.
+        Assert.Equal("0", Pay55Count($"\"Status\" in (0, 1) and {Pay55Mine}"));
+        Assert.True(!hadOne || restored == "restored", $"The employee's account was not given back: {restored}");
+        if (hadOne)
+            Assert.Equal("1|1", Sql("payroll_db",
+                $"select count(*) || '|' || count(*) filter (where md5(\"AccountNumber\") = '{DemoPayData.Md5(DemoPayData.Iban(employee!))}') from \"EmployeeBankAccounts\" where \"EmployeeId\" = '{employee}' and \"Status\" = 1").Single());
+        Assert.Equal(preparationInForceBefore, Pay55Count($"\"Status\" = 1 and {DemoPayData.Mine}"));
         recorder.WriteResult("Pass");
     }
 
@@ -334,7 +410,8 @@ public partial class AcOps36VpsBootTests
         using var processor = await Pay55ApiAsync(Pay55Processor, password);
         using var approver = await Pay55ApiAsync(Pay55Approver, password);
         var employee = Pay55Employee(1);
-        AcceptanceGate.RequireData(recorder, employee is not null, "لا يوجد موظف ثانٍ بملف أجر فعّال على خادم العرض", "The demo has no second employee with an active pay profile and no account.");
+        var preparationInForceBefore = Pay55Count($"\"Status\" = 1 and {DemoPayData.Mine}");
+        AcceptanceGate.RequireData(recorder, employee is not null, "لا يوجد موظف ثانٍ بملف أجر فعّال على خادم العرض", "The demo has no second employee with an active pay profile and no account waiting.");
         var number = Pay55Iban(employee!, 2);
         var payDataBefore = Pay55PayData();
         try
@@ -422,7 +499,9 @@ public partial class AcOps36VpsBootTests
             await Pay55CloseAsync(approver);
         }
 
-        Assert.Equal("0", Pay55Count("\"Status\" in (0, 1)"));
+        // DEMO-PAY: nothing of the checks is left in force or waiting; the demo preparation's accounts in force are as they were.
+        Assert.Equal("0", Pay55Count($"\"Status\" in (0, 1) and {Pay55Mine}"));
+        Assert.Equal(preparationInForceBefore, Pay55Count($"\"Status\" = 1 and {DemoPayData.Mine}"));
         recorder.WriteResult("Pass");
     }
 
@@ -430,11 +509,15 @@ public partial class AcOps36VpsBootTests
     public async Task AC_PAY_55_vps_the_readiness_report_of_an_existing_run_lists_every_line_as_without_an_account()
     {
         var recorder = StartPay55("readiness",
-            "Demo server, read-only: the bank readiness report of an existing run of the demo counts every line as without a pinned account and names each employee once; the run itself is as it was");
+            "Demo server, read-only: the bank readiness report of an existing run of the demo calculated before any account existed counts every line as without a pinned account and names each employee once; the run itself is as it was");
+        // DEMO-PAY: since the demo's payroll preparation its runs pin accounts (M1's, and any later calculation); the report's premise is
+        // a run calculated before any account existed, so the newest of those is read (no line of it pins an account).
         var run = Sql("payroll_db",
             "select r.\"Id\" || '|' || (select count(*) from \"SalaryLines\" l where l.\"PayrollRunId\" = r.\"Id\") || '|' || " +
             "(select count(distinct l.\"EmployeeId\") from \"SalaryLines\" l where l.\"PayrollRunId\" = r.\"Id\") " +
-            "from \"PayrollRuns\" r where exists (select 1 from \"SalaryLines\" l where l.\"PayrollRunId\" = r.\"Id\") order by r.\"PeriodStart\" desc, r.\"Id\" limit 1").SingleOrDefault()?.Split('|');
+            "from \"PayrollRuns\" r where exists (select 1 from \"SalaryLines\" l where l.\"PayrollRunId\" = r.\"Id\") " +
+            "and not exists (select 1 from \"SalaryLines\" l where l.\"PayrollRunId\" = r.\"Id\" and l.\"BankAccountId\" is not null) " +
+            "order by r.\"PeriodStart\" desc, r.\"Id\" limit 1").SingleOrDefault()?.Split('|');
         AcceptanceGate.RequireData(recorder, run is { Length: 3 }, "لا يوجد تشغيل رواتب بأسطر على خادم العرض", "The demo has no payroll run with lines.");
         var payDataBefore = Pay55PayData();
         var password = DemoPassword();
@@ -487,10 +570,11 @@ public partial class AcOps36VpsBootTests
         var recorder = StartPay55("screens",
             "Demo server: with one test account waiting, the accounts' screens (the employee's accounts, the waiting list, the registration form, the run's page with its readiness card, the pay profiles) as e2e-payroll-processor and the verification page as e2e-payroll-approver, in a real Chromium: one CSP policy each, no securitypolicyviolation, Arabic and right-to-left, the employee and the registrar named by the registry's spans and no id printed, the number masked everywhere but on the approver's verification page, which is never stored; the account is rejected at the end");
         var employee = Pay55Employee(2);
+        var preparationInForceBefore = Pay55Count($"\"Status\" = 1 and {DemoPayData.Mine}");
         var run = Sql("payroll_db",
             "select r.\"Id\" from \"PayrollRuns\" r where exists (select 1 from \"SalaryLines\" l where l.\"PayrollRunId\" = r.\"Id\") order by r.\"PeriodStart\" desc, r.\"Id\" limit 1").SingleOrDefault();
         AcceptanceGate.RequireData(recorder, employee is not null && run is not null,
-            "لا يوجد موظف بملف أجر فعّال أو لا يوجد تشغيل رواتب", "The demo has no employee with an active pay profile and no account, or no payroll run with lines.");
+            "لا يوجد موظف بملف أجر فعّال أو لا يوجد تشغيل رواتب", "The demo has no employee with an active pay profile and no account waiting, or no payroll run with lines.");
         var number = Pay55Iban(employee!, 4);
         var password = DemoPassword();
         using var processorApi = await Pay55ApiAsync(Pay55Processor, password);
@@ -642,7 +726,9 @@ public partial class AcOps36VpsBootTests
             await Pay55CloseAsync(approverApi);
         }
 
-        Assert.Equal("0", Pay55Count("\"Status\" in (0, 1)"));
+        // DEMO-PAY: nothing of the checks is left in force or waiting; the demo preparation's accounts in force are as they were.
+        Assert.Equal("0", Pay55Count($"\"Status\" in (0, 1) and {Pay55Mine}"));
+        Assert.Equal(preparationInForceBefore, Pay55Count($"\"Status\" = 1 and {DemoPayData.Mine}"));
         recorder.WriteResult("Pass");
     }
 }

@@ -36,7 +36,7 @@ public partial class AcOps36VpsBootTests
     }
 
     /// <summary>One psql statement as the administrator inside the postgres container; unaligned rows, '|' separated.</summary>
-    private static string[] Sql(string database, string sql)
+    internal static string[] Sql(string database, string sql)
     {
         var pg = ContainerOf("postgresql");
         var (code, output) = Sh($"docker exec {pg} sh -c {Q($"psql -U \"$POSTGRES_USER\" -d {database} -v ON_ERROR_STOP=1 -tA -F '|' -c {Q(sql)}")}");
