@@ -209,6 +209,11 @@ public partial class AcOps36VpsBootTests
             "select string_agg(to_char(\"PeriodStart\", 'YYYY-MM') || ':' || \"Status\" || ':' || \"Revision\" || ':' || (\"PostedBy\" is null)::text || ':' || (\"CancelledBy\" is null)::text, ',' order by \"PeriodStart\") " +
             $"from \"PayrollRuns\" where {Pay56Seeded}");
         var madeByAPerson = Pay56One($"select count(*) from \"PayrollRuns\" where {Pay56Demo} and \"CreatedBy\" is not null");
+        // The runs a person made in the demo's months: regular runs of the demo's processor, none cancelled with the checks' reason.
+        var processorId = KeycloakUserId(Pay56Processor);
+        var notThePresenters = Pay56One(
+            $"select count(*) from \"PayrollRuns\" where {Pay56Demo} and \"CreatedBy\" is not null and (\"RunType\" <> 'Regular' or \"CreatedBy\"::text <> '{processorId}' " +
+            $"or md5(coalesce(\"CancellationReason\", '')) = '{DemoPayData.Md5(Pay56CancellationReason)}')");
         var pictureLines = Environment.GetEnvironmentVariable("PAY056_VPS_LINES_MD5");
         var pictureRuns = Environment.GetEnvironmentVariable("PAY056_VPS_RUNS");
 
@@ -230,6 +235,7 @@ public partial class AcOps36VpsBootTests
             runsFormat = "month:status:revision:no poster recorded:not cancelled",
             seededRuns,
             demoRunsMadeByAPerson = madeByAPerson,
+            demoRunsMadeByAPersonThatAreNotTheProcessorsRegularRunsOrWereCancelledByACheck = notThePresenters,
             comparedWithThePicture = pictureLines is not null
         });
 
@@ -246,6 +252,8 @@ public partial class AcOps36VpsBootTests
         // — the preparation's rehearsal, a presenter's — move by the cycle itself; every other demo run is one of those).
         Assert.False(string.IsNullOrEmpty(seededRuns));
         Assert.All(seededRuns.Split(','), r => Assert.EndsWith(":1:true:true", r, StringComparison.Ordinal));
+        Assert.Matches("^[0-9a-f-]{36}$", processorId);
+        Assert.Equal("0", notThePresenters);
         if (pictureLines is not null) Assert.Equal(pictureLines, lines.Split(':')[1]);
         if (pictureRuns is not null) Assert.Equal(pictureRuns, string.Join(",", runs.Split(',').Select(r => string.Join(":", r.Split(':').Take(2)))));
         recorder.WriteResult("Pass");

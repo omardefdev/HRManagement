@@ -110,4 +110,25 @@ Prompt: `docs/acceptance-plans/execution/DEMO-PAY-AGENT-PROMPT.md`. Branch `ops/
   non-prod data policy OK; dated obligations PASS (one existing warning). `testdata/*/out` restored after the unit suite.
 - Finished D1 (UTC): 2026-12-02T22:50:46Z
 
-Next step: D2 — the independent review of the diff, then push and open the PR.
+## D2 — The PR
+
+- **Gitleaks** (`plan035-prepush.ps1 -Only gitleaks`, 22:52Z): one `generic-api-key` finding on the tool's constant
+  for the attendance close's antiforgery path (an identifier ending in «Token» with a long string value). Nothing pushed yet: the three
+  constants were renamed `*Antiforgery`, the acceptance project rebuilt, the D1 commit amended; gitleaks then PRE-PUSH OK.
+- **The independent review** (a fresh subagent, read-only, against the prompt; 22:51–23:05Z, 13.5 min): no SQL write, no number or
+  password that can leak, no person in two roles, paths and JSON names traced to the controllers, thread-safe loops. Three should-fix and
+  six nits; acted on:
+  - *the opt-in was shell-wide* (an exported `DEMO_PAY_PREP` would let an unfiltered run take every step in xUnit's order): each step now
+    also needs `DEMO_PAY_STEP` naming it, and the domains and address set; the script gives the variables to the one command; and the
+    rehearsal checks the earlier steps' work (regimes, accounts, X waiting, M1 closed with its receipts) before it creates a run;
+  - *step 12 released every hold but X's in M1's held list*, which can hold a run-less agency-wide hold (D-4: those stay): it now releases
+    only the holds of this run of kind `ProofOfLife` or `Fraud`, and records the others as left as they are;
+  - *AC-PAY-56 only counted the runs a person made* in the demo's months: it now asserts they are regular runs of `e2e-payroll-processor`
+    (its Keycloak id), none cancelled with the checks' own reason;
+  - nits: `Sh` back to `private` (the tool does not call it; five helpers are internal); AC-PAY-55's migration check keeps «no account of
+    the checks left in force or waiting»; AC-LVA-57's exemption narrowed to bulk entries (source 1) written after PLAN-57's deploy ended
+    (2026-11-26 04:53:01Z); AC-PAY-55's restore waits on 429; the regime step reads the screen's message (a refusal redirects too).
+  Not changed: the attendance calendar's holidays (none configured on the demo; the tool says so).
+  Rebuilt with `-warnaserror`, format clean; gitleaks again before the push.
+
+Next step: D2 — push `ops/demo-payroll-cycle`, open the PR.

@@ -169,12 +169,10 @@
 الأداة `DemoPayrollPreparation` (`src/Tests/HRManagement.AcceptanceTests/DemoTools/`) لا تعمل إلا حين تُطلب، ولا تعمل في CI. كل خطوة تفعل
 ما بقي فقط، وتكتب دليلها في `artifacts/demo-pay/` (لا يُرفع إلى المستودع)، ولا تكتب رقم حساب ولا كلمة مرور.
 
-```bash
-export DEMO_PAY_PREP=run VPS_SSH_HOST=hrm-vps VPS_APP_DOMAIN=hr.161-97-185-71.sslip.io VPS_SSO_DOMAIN=sso.161-97-185-71.sslip.io VPS_TARGET_IP=161.97.185.71
-```
+خطوة واحدة في كل أمر: المتغيرات تُعطى للأمر نفسه (لا `export`)، و`DEMO_PAY_STEP` يسمّي الخطوة، فلا تعمل خطوة غيرها ولو شُغّل الصنف كله:
 
 ```bash
-dotnet test src/Tests/HRManagement.AcceptanceTests --filter "FullyQualifiedName~DemoPayrollPreparation.PrepareNextMonth" --logger "console;verbosity=detailed"
+DEMO_PAY_PREP=run DEMO_PAY_STEP=PrepareNextMonth VPS_SSH_HOST=hrm-vps VPS_APP_DOMAIN=hr.161-97-185-71.sslip.io VPS_SSO_DOMAIN=sso.161-97-185-71.sslip.io VPS_TARGET_IP=161.97.185.71 dotnet test src/Tests/HRManagement.AcceptanceTests --filter "FullyQualifiedName~DemoPayrollPreparation.PrepareNextMonth" --logger "console;verbosity=detailed"
 ```
 
 - يأخذ أول شهر منتهٍ بعد آخر شهر أُغلق حضوره (بعد M2: كانون الأول 2026، من 2027-01-01)، أو الشهر الذي يسمّيه `DEMO_PAY_MONTH=yyyy-MM`؛
@@ -182,7 +180,8 @@ dotnet test src/Tests/HRManagement.AcceptanceTests --filter "FullyQualifiedName~
   سجل مفتوح (لذلك يُترك أيلول 2026 مفتوحاً).
 - يصنّف نظام خدمة من جاء من موظفين جدد، ويسجّل حساباتهم ويتحقق منها، ويعيد X إلى «بانتظار التحقق»، ويدخل غياب Y يومين، ثم الإدخال
   الجماعي من الوحدة الجذرية وإغلاق الشهر للجهة كلها، وينتظر إيصالات الرواتب. ولا ينشئ تشغيلاً.
-- قراءة الحال دون تغيير: `--filter "FullyQualifiedName~DemoPayrollPreparation.Z_status"`.
+- قراءة الحال دون تغيير: الأمر نفسه بـ `DEMO_PAY_STEP=Z_status` و`--filter "FullyQualifiedName~DemoPayrollPreparation.Z_status"`.
 
 الخطوات الأخرى (`A_users`، `B_regimes`، `C_accounts`، `D_attendance_m1`، `E_attendance_m2`، `F_rehearsal_m1`، `G_hold_x_for_the_live_demo`)
-هي ما جهّز هذا الخادم أول مرة، بهذا الترتيب؛ وتشغيل أي منها مرة ثانية لا يغيّر ما اكتمل.
+هي ما جهّز هذا الخادم أول مرة، بهذا الترتيب؛ وتشغيل أي منها مرة ثانية لا يغيّر ما اكتمل. والتمرين (`F_rehearsal_m1`) لا ينشئ تشغيلاً إلا بعد
+أن يجد عمل الخطوات قبله تاماً (الأنظمة مصنفة، والحسابات نافذة إلا حساب X المنتظر، وحضور M1 مغلق بإيصالاته).

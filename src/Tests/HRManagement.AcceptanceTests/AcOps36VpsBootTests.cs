@@ -112,7 +112,7 @@ public partial class AcOps36VpsBootTests
         OperatingSystem.IsWindows() && File.Exists(@"C:\Program Files\Git\bin\bash.exe") ? @"C:\Program Files\Git\bin\bash.exe" : "bash";
 
     /// <summary>Runs a POSIX shell command on the target: Git Bash locally, ssh on the server. Output stays in memory.</summary>
-    internal static (int ExitCode, string Output) Sh(string command, int timeoutMs = 300_000)
+    private static (int ExitCode, string Output) Sh(string command, int timeoutMs = 300_000)
     {
         ProcessStartInfo psi;
         if (Remote)

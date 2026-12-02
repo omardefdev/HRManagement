@@ -148,7 +148,19 @@ public partial class AcOps36VpsBootTests
     /// </summary>
     private static async Task<string> Pay55RestoreAsync(HttpClient processor, HttpClient approver, string employee)
     {
-        var (registered, registeredError, registeredBody) = await Pay55PostAsync(processor, Pay55Accounts(employee), new
+        // The gateway limits each user's requests: an act that meets 429 waits and is sent again, so the employee is not left without his account.
+        static async Task<(int Status, string Error, string Body)> SendAsync(HttpClient client, string path, object body)
+        {
+            for (var attempt = 1; ; attempt++)
+            {
+                var answer = await Pay55PostAsync(client, path, body);
+                if (answer.Status != 429 || attempt >= 20)
+                    return answer;
+                await Task.Delay(TimeSpan.FromSeconds(5));
+            }
+        }
+
+        var (registered, registeredError, registeredBody) = await SendAsync(processor, Pay55Accounts(employee), new
         {
             accountKind = "Iban",
             accountNumber = DemoPayData.Iban(employee),
@@ -158,7 +170,7 @@ public partial class AcOps36VpsBootTests
         var id = Pay55Id(registeredBody);
         if (registered != 201 || id.Length != 36)
             return $"register {registered}: {registeredError}";
-        var (verified, verifiedError, _) = await Pay55PostAsync(approver, $"{Pay55Accounts(employee)}/{id}/verify", new { verificationReference = DemoPayData.VerificationReference });
+        var (verified, verifiedError, _) = await SendAsync(approver, $"{Pay55Accounts(employee)}/{id}/verify", new { verificationReference = DemoPayData.VerificationReference });
         return verified == 200 ? "restored" : $"verify {verified}: {verifiedError}";
     }
 
@@ -267,6 +279,7 @@ public partial class AcOps36VpsBootTests
         Assert.Equal("3|2", columns);
         Assert.Equal("0", moved);                                                      // the demo had no number: nothing was moved
         Assert.Equal("0", usableOfOthers);                                             // nothing else is verified, or waits, on the demo
+        Assert.Equal("0", Pay55Count($"\"Status\" in (0, 1) and {Pay55Mine}"));        // and no account of the checks was left so
         Assert.Equal("0", notTheChecks);                                               // every account is the checks' or the preparation's
         Assert.Equal("0|0", pinned);                                                   // and no line or snapshot pins any other
         // The salary and the grade of every active profile, as in the picture; the whole row too, but for what the repair filled

@@ -9,15 +9,16 @@ namespace HRManagement.AcceptanceTests;
 
 /// <summary>
 /// DEMO-PAY: prepares the demo server (<c>hr.161-97-185-71.sslip.io</c>, synthetic data only) to show a full payroll cycle, and the next
-/// month for the next demo. <b>Opt-in, never in CI:</b> every step skips unless <c>DEMO_PAY_PREP=run</c> and <c>VPS_SSH_HOST=hrm-vps</c>
-/// (with <c>VPS_APP_DOMAIN</c>, <c>VPS_SSO_DOMAIN</c> and <c>VPS_TARGET_IP</c>, as for the server checks). It is a class of its own, not a
+/// month for the next demo. <b>Opt-in, never in CI:</b> every step skips unless <c>DEMO_PAY_PREP=run</c>, <c>DEMO_PAY_STEP</c> names that
+/// very step, and <c>VPS_SSH_HOST=hrm-vps</c> (with <c>VPS_APP_DOMAIN</c>, <c>VPS_SSO_DOMAIN</c> and <c>VPS_TARGET_IP</c>, as for the server
+/// checks). It is a class of its own, not a
 /// part of <see cref="AcOps36VpsBootTests"/>, and its name holds no «Vps», so a sweep of the server checks never runs it;
 /// <c>tests/acceptance/ci-scope.json</c> lists it in <c>excluded[]</c>.
 /// <para>
 /// Every act is the product's, by the person who owns it, through the gateway: screens with the token each renders, APIs with their
 /// antiforgery token (<see cref="DemoSession"/>). psql only reads (the lists to act on, and the counts after). Each step is idempotent:
-/// it does what is left and reports what it found done. Run one step at a time, in order:
-/// <c>dotnet test --filter "FullyQualifiedName~DemoPayrollPreparation.B_regimes"</c>, and so on. Evidence goes to
+/// it does what is left and reports what it found done. Run one step at a time, in order, the variables given to that command only:
+/// <c>DEMO_PAY_STEP=B_regimes … dotnet test --filter "FullyQualifiedName~DemoPayrollPreparation.B_regimes"</c>, and so on. Evidence goes to
 /// <c>artifacts/demo-pay/</c> (never committed): answers as the API gives them (numbers masked), no account number, no password.
 /// </para>
 /// <para>
@@ -233,7 +234,9 @@ public class DemoPayrollPreparation(ITestOutputHelper output)
         var open = Core("select \"Id\" from \"ServiceRegimeExceptions\" where \"Status\" = 0 and \"ExceptionType\" = 0 order by \"Id\"").ToList();
         var transitionsBefore = One(Core("select count(*) from \"EmploymentRegimeTransitions\""));
         string firstFlash = "";
+        string leftFlash = "";
         var refused = new System.Collections.Concurrent.ConcurrentBag<string>();
+        List<string> left = open;
         if (open.Count > 0)
         {
             using var central = await DemoSession.SignInAsync(Central, AcOps36VpsBootTests.DemoPassword(), CoreUi);
@@ -250,19 +253,27 @@ public class DemoPayrollPreparation(ITestOutputHelper output)
                 new("__RequestVerificationToken", token),
             ];
 
-            // The first one alone, and its flash read: the screen's own answer.
+            // The first one alone, and its flash read: the screen answers a refusal with a redirect too, so its message is what tells.
             var (firstStatus, firstLocation, _) = await central.PostFormAsync($"{Regimes}/Resolve", Fields(open[0]));
             firstFlash = await central.FlashAfterAsync(firstLocation);
-            Assert.True(firstStatus == 302, $"Resolve answered {firstStatus}: {firstFlash}");
+            Assert.True(firstStatus == 302 && firstFlash.Contains("تم حل استثناء نظام الخدمة", StringComparison.Ordinal),
+                $"Resolve answered {firstStatus}: {firstFlash}");
             await Parallel.ForEachAsync(open.Skip(1), new ParallelOptions { MaxDegreeOfParallelism = 4 }, async (id, _) =>
             {
                 var (status, _, _) = await central.PostFormAsync($"{Regimes}/Resolve", Fields(id));
                 if (status != 302)
                     refused.Add($"{id}:{status}");
             });
-        }
 
-        var left = Core("select \"Id\" from \"ServiceRegimeExceptions\" where \"Status\" = 0 and \"ExceptionType\" = 0 order by \"Id\"").ToList();
+            // One still open is posted again, and the screen's message read: the reason, if any is left.
+            left = Core("select \"Id\" from \"ServiceRegimeExceptions\" where \"Status\" = 0 and \"ExceptionType\" = 0 order by \"Id\"").ToList();
+            if (left.Count > 0)
+            {
+                var (_, leftLocation, _) = await central.PostFormAsync($"{Regimes}/Resolve", Fields(left[0]));
+                leftFlash = await central.FlashAfterAsync(leftLocation);
+                left = Core("select \"Id\" from \"ServiceRegimeExceptions\" where \"Status\" = 0 and \"ExceptionType\" = 0 order by \"Id\"").ToList();
+            }
+        }
         var result = new
         {
             openBefore = open.Count,
@@ -270,13 +281,14 @@ public class DemoPayrollPreparation(ITestOutputHelper output)
             firstFlash,
             refused = refused.Count,
             stillOpen = left.Count,
+            leftFlash,
             resolvedByThePreparation = One(Core("select count(*) from \"ServiceRegimeExceptions\" where \"Status\" = 1 and \"Resolution\" like 'DEMO-PAY:%' and \"ResolvedRegimeId\" = 'law50'")),
             currentRecordsWithoutRegime = One(Core("select count(*) from \"EmploymentRecords\" where \"EndDate\" is null and \"LegalRegimeId\" is null")),
             transitions = $"{transitionsBefore} -> {One(Core("select count(*) from \"EmploymentRegimeTransitions\""))}",
             seconds = (int)clock.Elapsed.TotalSeconds,
         };
         Say($"regimes: {JsonSerializer.Serialize(result, Indented)}");
-        Assert.True(left.Count == 0, $"{left.Count} exception(s) still open after Resolve (refused: {string.Join(", ", refused.Take(5))}).");
+        Assert.True(left.Count == 0, $"{left.Count} exception(s) still open after Resolve: {leftFlash} (refused: {string.Join(", ", refused.Take(5))}).");
         return result;
     }
 
@@ -553,6 +565,7 @@ public class DemoPayrollPreparation(ITestOutputHelper output)
         }
         else
         {
+            RequireReadyForTheRehearsal(month, x);
             if (existing.Length > 0)
                 checks["0-earlier-run"] = await PayrollCycleDriver.CancelUnlessPostedAsync(processor, approver, "0-earlier", existing.Split('|')[0], $"DEMO-PAY {ym}: يُعاد تمرين العرض من أوله");
             else
@@ -800,8 +813,13 @@ public class DemoPayrollPreparation(ITestOutputHelper output)
             Assert.True(verified == HttpStatusCode.OK, $"12: verifying X's account answered {(int)verified}: {PayrollApi.Error(verifiedBody)}");
         }
 
+        // D-4: only the holds this run's own processing placed (its fraud scan and proof of life) are released here; a hold of no run (an
+        // agency-wide PAY029 review hold, say) or of another kind stays as it is, and is recorded.
+        var ownKinds = Pay($"select \"Id\" from \"PaymentHolds\" where \"PayrollRunId\" = '{runId}' and \"Status\" = 'Active' and \"HoldType\" in ('ProofOfLife', 'Fraud')").ToHashSet(StringComparer.OrdinalIgnoreCase);
         var releases = new List<object>();
-        foreach (var hold in heldRows.Where(h => h.reason != "NO-ACCOUNT" && h.holdId is not null && !h.pending))
+        foreach (var hold in heldRows.Where(h => h.reason != "NO-ACCOUNT" && h.holdId is not null && !h.pending && !ownKinds.Contains(h.holdId)))
+            releases.Add(new { hold.reason, outcome = "left as it is (not a hold of this run's processing)" });
+        foreach (var hold in heldRows.Where(h => h.reason != "NO-ACCOUNT" && h.holdId is not null && !h.pending && ownKinds.Contains(h.holdId)))
         {
             var (asked, askedBody, _) = await approver.PostAsync("12-release-request", $"api/payroll/payment-holds/{hold.holdId}/release",
                 new { releaseReason = $"DEMO-PAY {ym}: تمرين العرض — تحقق المعالج من السبب يدوياً (بيانات اصطناعية)" }, capture: releases.Count == 0);
@@ -987,6 +1005,27 @@ public class DemoPayrollPreparation(ITestOutputHelper output)
         Assert.True(open != "0", $"Closing {Ym(month)} would leave AC-LVA-57's screens check no open attendance record outside its month (D-5).");
     }
 
+    /// <summary>
+    /// What the rehearsal needs before it creates M1's run, the earlier steps' work (read only): no open «unclassified» exception and no
+    /// current record without a regime; every payable employee but X with an account in force, and X with one waiting; M1's attendance
+    /// closed with as many receipts as summaries. Otherwise nothing is created.
+    /// </summary>
+    private static void RequireReadyForTheRehearsal(DateOnly month, string x)
+    {
+        var (start, _) = Bounds(month);
+        var open = One(Core("select count(*) from \"ServiceRegimeExceptions\" where \"Status\" = 0 and \"ExceptionType\" = 0"));
+        var withoutRegime = One(Core("select count(*) from \"EmploymentRecords\" where \"EndDate\" is null and \"LegalRegimeId\" is null"));
+        var withoutAccount = Pay("select p.\"EmployeeId\" from \"EmployeePayProfiles\" p where p.\"IsActive\" and not exists " +
+            "(select 1 from \"EmployeeBankAccounts\" a where a.\"EmployeeId\" = p.\"EmployeeId\" and a.\"Status\" = 1)");
+        var xWaiting = One(Pay($"select count(*) from \"EmployeeBankAccounts\" where \"EmployeeId\" = '{x}' and \"Status\" = 0"));
+        var period = One(Core($"select \"Status\" || '|' || (select count(*) from \"AttendanceEmployeeSummaries\" s where s.\"AttendancePeriodId\" = p.\"Id\") from \"AttendancePeriods\" p where p.\"PeriodStart\" = '{start}'"));
+        var receipts = One(Pay($"select count(*) from \"AttendanceSummaryReceipts\" where \"PeriodStart\" = '{start}'"));
+        var ready = open == "0" && withoutRegime == "0" && withoutAccount.SequenceEqual([x]) && xWaiting == "1" && period == $"2|{receipts}";
+        Assert.True(ready,
+            $"The rehearsal of {Ym(month)} needs B_regimes, C_accounts and D_attendance_m1 first: open exceptions {open}, records without a regime " +
+            $"{withoutRegime}, payable without an account in force {withoutAccount.Length} (X waiting: {xWaiting}), period {period}, receipts {receipts}. Nothing was created.");
+    }
+
     /// <summary>The next demo's month: DEMO_PAY_MONTH, or the first month after the last closed one, when it has ended.</summary>
     private static DateOnly? NextMonth()
     {
@@ -1043,11 +1082,18 @@ public class DemoPayrollPreparation(ITestOutputHelper output)
 
     // ================================================================ evidence, opt-in, ssh
 
-    private EvidenceRecorder Start(string step, string scenario)
+    /// <summary>
+    /// The opt-in, per step: <c>DEMO_PAY_PREP=run</c>, <c>DEMO_PAY_STEP</c> naming this very step, <c>VPS_SSH_HOST=hrm-vps</c>, and the
+    /// demo's domains and address. A shell where the variables stay exported therefore never runs the other steps (an unfiltered run, or a
+    /// filter on the class, skips every step but the one named).
+    /// </summary>
+    private EvidenceRecorder Start(string step, string scenario, [System.Runtime.CompilerServices.CallerMemberName] string method = "")
     {
+        static bool Set(string variable) => !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(variable));
         Skip.IfNot(
-            Environment.GetEnvironmentVariable("DEMO_PAY_PREP") == "run" && Environment.GetEnvironmentVariable("VPS_SSH_HOST") == "hrm-vps",
-            "DemoPayrollPreparation runs only when asked: DEMO_PAY_PREP=run and VPS_SSH_HOST=hrm-vps (with VPS_APP_DOMAIN, VPS_SSO_DOMAIN and VPS_TARGET_IP).");
+            Environment.GetEnvironmentVariable("DEMO_PAY_PREP") == "run" && Environment.GetEnvironmentVariable("DEMO_PAY_STEP") == method
+            && Environment.GetEnvironmentVariable("VPS_SSH_HOST") == "hrm-vps" && Set("VPS_APP_DOMAIN") && Set("VPS_SSO_DOMAIN") && Set("VPS_TARGET_IP"),
+            $"DemoPayrollPreparation runs one step when asked: DEMO_PAY_PREP=run, DEMO_PAY_STEP={method}, VPS_SSH_HOST=hrm-vps, VPS_APP_DOMAIN, VPS_SSO_DOMAIN and VPS_TARGET_IP.");
         var recorder = new EvidenceRecorder(step, Guid.NewGuid().ToString("N"), Root);
         recorder.WriteMetadata(scenario, "demo users on the server (password read into memory only)");
         Say($"{step} started {DateTime.UtcNow:yyyy-MM-ddTHH:mm:ssZ}");

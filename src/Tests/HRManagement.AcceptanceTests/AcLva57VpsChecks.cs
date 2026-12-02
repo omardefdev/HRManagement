@@ -49,8 +49,8 @@ public partial class AcOps36VpsBootTests
 
     private static string Lva57Ym => Lva57Month.ToString("yyyy-MM", CultureInfo.InvariantCulture);
 
-    /// <summary>The day PLAN-57's deploy applied LVA057 to the demo (2026-11-26): a record written by a person from then on is the product's.</summary>
-    private const string Lva57MigratedOn = "2026-11-26";
+    /// <summary>When PLAN-57's deploy had applied LVA057 to the demo (its end, 04:53:01Z): a record a person wrote from then on is the product's.</summary>
+    private const string Lva57MigratedAt = "2026-11-26 04:53:01+00";
 
     private static string Lva57Start => Lva57Month.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
@@ -193,7 +193,7 @@ public partial class AcOps36VpsBootTests
         // DEMO-PAY: since the demo's payroll preparation, records outside the checks' month are also written through the product after
         // the migration: the bulk entry of a whole month (source 1) by a person. They are told apart, and counted on their own: a record
         // the migration saw is still manual or leave-made.
-        var writtenSince = $"\"Source\" in (1, 3) and \"CreatedBy\" is not null and \"CreatedAt\" >= '{Lva57MigratedOn}'";
+        var writtenSince = $"\"Source\" = 1 and \"CreatedBy\" is not null and \"CreatedAt\" >= '{Lva57MigratedAt}'";
         var outside = Lva57Core($"select count(*) filter (where \"Source\" <> 0 and not ({writtenSince})) from \"DailyAttendanceRecords\" where \"AttendanceDate\" not between '{Lva57Start}' and '{Lva57End}'");
         var outsideSince = Lva57Core($"select count(*) filter (where {writtenSince}) from \"DailyAttendanceRecords\" where \"AttendanceDate\" not between '{Lva57Start}' and '{Lva57End}'");
         var (attendance, runs, lines) = Lva57DemoData();
