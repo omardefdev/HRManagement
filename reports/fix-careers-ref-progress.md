@@ -100,9 +100,62 @@ Prompt: `docs/acceptance-plans/execution/FIX-CAREERS-REF-AGENT-PROMPT.md`. Branc
   `CareersConfirmationPage`). Gitleaks on the changed files before them: no leaks.
 - Finished F2 (UTC): 2026-11-28T17:24:30Z
 
+- Note: F2's `Finished` stamp above (17:24:30Z) was written about a minute ahead of the real end (the Testcontainers step started
+  17:23:25Z); it is left as written.
+
+## F3 — The PR
+
+- **Testcontainers** (CI's filter `Category=Testcontainers&Category!=ObjectStorage`, `RUN_TESTCONTAINERS=true`, `--blame-hang-timeout
+  15m`, Debug build of HEAD — **deviation:** CI runs it on the Release build; the Release build itself ran in the CI steps below):
+  17:23:25Z → 17:38:58Z (933 s): **344 passed, 1 skipped** (`Ops038BootstrapIdempotencyTests`, as in PLAN-60).
+- **Local CI steps** in a fresh clone of `b4806877` (`/home/omar/fixref-ci-clone`, compiler servers off; `run-steps.sh --all`,
+  17:39:16Z → 18:25:39Z, 46 min): **87 passed, 0 failed, 5 not run and named** (Integration tests (Testcontainers): run natively above;
+  Coverage gate, Install ReportGenerator, Generate coverage report: they follow it; Verify Docker builds: images built here one at a
+  time). Release `Build` 480 s; unit 7,493, architecture 444, integration (in-memory) 691 passed and 4 skipped.
+- `plan035-prepush.ps1` (73 s): gitleaks, actionlint, cilocal, forbidden, nonprod, signatures — PASS.
+- Pushed `fix/careers-reference-number` (`b4806877`) 18:27:56Z; **PR #62** opened 18:28:14Z
+  (https://github.com/omardefdev/HRManagement/pull/62). The owner turned Auto-fix on for it.
+- Finished F3 (UTC): 2026-11-28T18:28:14Z
+
+## F4 — The demo server
+
+- Running tag `8e022f910a36` (PLAN-60's release); the server 39 G free (≥ 15).
+- **Backup** 18:31:49Z: `/opt/hrm/backups/pre-fix-careers-ref-20261128T183149Z` (700/600): `pg_dumpall.sql` 71,071,465 bytes,
+  17 `CREATE DATABASE`, `env.backup`, `SHA256SUMS` verified.
+- **The new server check on the old tag** (it writes nothing): **failed as it should** — the landing page had no
+  «الإعلان غير متاح للتقديم».
+- **GHCR build** (run 46176211001, `action=build`, 18:30:18Z → 18:40:15Z, 9 min 57 s): 17 of 17 images, tag `b48068776b84`. The first
+  dispatch met a TLS handshake timeout to the GitHub API and was sent again (one run only).
+- **Deploy** `scripts/vps/deploy.ps1 -Tag b48068776b84` (18:42:55Z → 18:54:43Z, first attempt, record 598 s): scp 14 s, pull 252,
+  up 236, bootstrap 86 (no migration), Keycloak reconcile 31, healthy 19; smoke 50 pass, 0 fail, 1 warn (the client-side port
+  probe). The restart window (up, bootstrap, healthy) was about 6 minutes, as every release deploy; the demo was never left down.
+- **Checks** (each with `--blame-hang-timeout 20m`, one at a time):
+  - `AC_CAREERS_REF_vps_…` **Pass** (210 s): the apply to an unknown posting → `302 /careers/index` with the flash cookie
+    (`path=/careers`); the landing page shows the refusal, the next visit does not; `/careers/submitted` without a number: no badge,
+    says so, no message promised (`Notifications__Candidate__Provider` not set → None); citizen applications 53 before and after,
+    none with the visitor's test id. The read-only script on the demo agrees (`demo-after.txt`).
+  - `AC_OPS_36a`..`k` (36j excepted) and `AC_UX_67_vps_the_portal_is_styled_at_careers…`, 18:59:39Z → 19:26:21Z: 9 of 11 passed;
+    `36e` failed on a client-side TLS read (this machine's link dropped TLS handshakes all afternoon, GitHub's too) and the UX-67
+    portal check timed out loading `/ui/hr-core/`. Rerun alone on 2026-12-02: 36e Pass (224 s); UX-67 `ERR_NETWORK_CHANGED` (the
+    owner's `hrm-keycloak` container still restarts every minute), then Pass (54 s). **11 of 11.**
+  - `scripts/vps/smoke.ps1 -RequireIntegrationWiring` (2026-12-02 20:22Z, 57 s): 50 pass, 0 fail, 1 warn (the same probe).
+  - The committed evidence the server checks rewrote (`acceptance-evidence/AC-OPS-36/`) restored with git each time.
+- **Stood still** from 2026-11-28 ~19:26Z (the end of the first chain, while the turn waited on it) to 2026-12-02 20:12Z, about
+  4 days 0 h 46 min. Cause: the session's Claude Code process ended mid-turn (no completion record of its last wait) and the machine
+  rebooted on 2026-11-30 about 12:20Z; the session resumed on the app's CI event. No other session ran in between; `main` did not
+  move; the demo kept `b48068776b84`. The keep-awake process ended with the reboot and was started again (PID 191659).
+- **The PR's first CI run** on `b4806877` (run 46176030625): every check green but `Acceptance stage (prodlike)` (45 min 23 s) and its
+  roll-up `Acceptance`: every recruitment, portal and journey class of the stage passed; **AC-WF-46j** failed in the s2s42 overlay
+  («تعذّر الوصول إلى محرك الاعتماد» from idcard-web, about two minutes after the overlay recreated hr-core-web). That path (idcard-web →
+  HR.Core's workflow, service to service) does not cross the careers route, and the staff routes forward what they did; the failed
+  jobs were rerun (attempt 2, 2026-12-02 20:15Z).
+
 ## Server changes (with undo)
 
-(none yet)
+| When (UTC) | Change | Undo |
+|------------|--------|------|
+| 2026-11-28 18:31:49 | Backup `/opt/hrm/backups/pre-fix-careers-ref-20261128T183149Z`, verified | delete the folder when no longer needed |
+| 2026-11-28 18:42:55–18:54:43 | Deploy `b48068776b84` (previous `8e022f910a36`) | `scripts/vps/deploy.ps1 -Rollback` (restores `8e022f910a36`; a cookie filter and a view, no data) |
 
 ## Durations
 
@@ -111,8 +164,12 @@ Prompt: `docs/acceptance-plans/execution/FIX-CAREERS-REF-AGENT-PROMPT.md`. Branc
 - F2: images 65 s + 170 s (+ a failed first try at Docker Hub) + 191 s (the review's view change); lab stack 934 s; AC-HCM-30/31/22
   about 8 min; the lab journey 12 s; the review ran 15 min beside the stack; prod-like stack 903 s (+50 s waiting for the load);
   the prod-like journey 35 s; AC-UX-67d 10 s.
+- F3: Testcontainers 933 s; local CI steps 46 min; pre-push 73 s.
+- F4: backup 52 s; GHCR build 9 min 57 s; deploy 11 min 48 s (record 598 s); the new server check 210 s; the chain of 11 checks
+  27 min, the two reruns 4.6 min; smoke 57 s. CI attempt 1: prodlike stage 45 min 23 s.
+- Stood still: about 4 days 0 h 46 min (2026-11-28 19:26Z → 2026-12-02 20:12Z), the session's process ended and the machine rebooted.
 
 ## Next step
 
-F3: the Testcontainers step with CI's filter; the local CI steps (with the Release build) in a fresh clone of HEAD; then
-`plan035-prepush.ps1`, the push and the PR.
+F4's commit (the server check, the ops section, this record), then F5: the final report, both pushed; wait for every check of
+PR #62; merge with `gh pr merge 62 --merge`; `main` pulled; the merge note on `docs/fix-careers-ref-merge-note`; stop the keep-awake.
