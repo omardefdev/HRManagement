@@ -15,4 +15,64 @@ Prompt: `docs/acceptance-plans/execution/DEMO-PAY-AGENT-PROMPT.md`. Branch `ops/
 - Keep-awake: `systemd-inhibit --what=idle:sleep --who=demo-pay … sleep 172800`, PID 384100 (stop: `kill 384100`).
 - Local disk 25 GB free; 15 GB RAM; 8 CPUs; machine up 2 days.
 
-Next step: D0.2 — the demo's read-only picture.
+- **The demo's picture** (read-only, 21:54–22:00Z; psql reads only, no name/number/amount; raw output under `artifacts/demo-pay/picture-*.txt`):
+  - tag `b48068776b84` (FIX-CAREERS-REF's deploy), 21 containers up and healthy, server disk 28 G free (145 G);
+  - realm `hrmanagement`: 20 users, as the manifest's `demoUsers`; the roles `payroll`, `payroll-processor`, `payroll-approver`,
+    `payroll-poster`, `auditor`, `hr-core` all exist; nobody holds `payroll-poster` or `auditor`;
+  - HR.Core: one agency (`PLATFORM`, `00000000-…0001`), 500 employees (425 status 0, 75 in statuses 2–5); 500 current employment
+    records, **all without a regime**; 500 open `UnclassifiedRegime` exceptions, one per employee, each with its record — so every
+    unclassified record has a product path (`ServiceRegimeExceptions/Resolve`); no regime transition yet; one root unit;
+  - attendance: one period, 2026-08, `PartiallyClosed` (17 employees, a unit close of AC-LVA-57); daily records: 2026-08 (17 employees),
+    **2026-09 and 2026-10 seeded for all 425** (21 dates each; Sept 1 has no record for anybody), none after;
+  - Payroll: 425 active pay profiles (all with a unit); runs 2026-01..04 `Posted`, 2026-05 `Approved`, 2026-06 `Calculated` (425 lines
+    each, revision 1), and 17 cancelled runs of 2028-09 (AC-PAY-56's; three with 425 lines); **no run of 2026-07, 2026-09, 2026-10, 2026-11**;
+  - bank accounts: 16 `Rejected` and 7 `Retired` (the PAY-55 checks'), none active or waiting; holds: 1,275 `REGIME-BLOCKER` `Active`, all on
+    the cancelled 2028-09 runs; fraud alerts: none; PAY029 holds: none; 6 batches (`Disbursement`, 1 `Pending`, 5 `Processed`) with no
+    order, no bank file; 4 open audit records; dual-control: 5 `ArrearsAdjust` (2 rejected, 3 expired); 95 free `Approved` `System`
+    adjustments and 12 free absence deductions of 2026-08 (a regular run takes both); 17 receipts of 2026-08; proof of life: 6 `Expired`,
+    5 `Valid` past their date, 1 `Exception` past it (processing may hold these employees `ProofOfLife`);
+  - frameworks: `LAW_50_2004` v1 `Published`, active, from 2000-01-01 (in force for any 2026 month).
+- **Backup** 22:00:44–22:01:06Z: `/opt/hrm/backups/pre-demo-pay-20261202T220053Z` (700/600): `pg_dumpall.sql` 71,457,226 bytes,
+  17 `CREATE DATABASE`, the dump's completion line, `env.backup`, `SHA256SUMS` verified (`sha256sum -c` OK). Undo of everything this task
+  does on the demo: restore this dump (`docs/OPS_VPS_SINGLE_HOST.md`, restore section) — the four realm users live in `keycloak_db`, so the
+  same restore removes them.
+
+- **The inventory** (a read-only subagent read every `Ac*VpsChecks.cs`, `AcOps36VpsBootTests.cs`, `AcOps38VpsDemoDefectChecks.cs` and
+  `AcInt37VpsServerTests.cs` in full, 21:57–22:11Z, 14 min; `artifacts/demo-pay/inventory-checks.md`, not committed). Checks whose premise was
+  «no money moves on the demo», and what breaks them:
+  - AC-PAY-55 migration: no account in force or waiting, none outside the checks' (`CHK55`), no line or snapshot pinning an account;
+  - AC-PAY-55 account, second account and screens: each picks «an active profile with no account in force or waiting» (none left:
+    Blocked) and ends asserting no account in force or waiting on the whole demo;
+  - AC-PAY-55 readiness: «the newest run with lines lists every line without an account» (holds until a later AC-PAY-56 calculation pins
+    accounts on its 2028-09 run, then fails at random);
+  - AC-PAY-56 migration: every run before 2028-09 is the seed's (revision 1, no poster, not cancelled) — M1 is revision 2, posted;
+  - AC-LVA-57 migration: outside August every record is manual or leave-made — the bulk entry writes source 1;
+  - AC-LVA-57 gate: the newest live demo run has everyone missing — M1's run has nobody missing;
+  - the whole-table pictures (`PAY058_VPS_*`, `PAY059`'s, `SEP060`'s, `LVA057_VPS_*`, `PAY056_VPS_*`) move, as they move on every
+    AC-PAY-56 run: they are «as before this deploy» pictures, re-taken just before each deploy (PLAN-60's rule), and need no change;
+  - no check counts or lists the realm's users; the reconcile never touches users.
+  Checks that now read M1 and still pass by the code: AC-PAY-54's last posted month, AC-PAY-58's newest batch, AC-PAY-59's run and batch
+  reads, AC-IAM-52's newest record. AC-MSG-40's metrics fail only if a preparation message faults.
+- **The months the checks reserve:** 2026-08 and the unit HR-ATT (AC-LVA-57, no live run there); 2028-09..2032-08 (AC-PAY-56, any run
+  there is the checks' and is cancelled); the next month, 2027-01 today (AC-IAM-53's dated change); the last posted month (AC-PAY-54 reads
+  it); AC-LVA-57's screens need one open non-leave record outside August.
+- **M1 = 2026-10, M2 = 2026-11.** Two consecutive ended months with no live regular run, none reserved. 2026-09/2026-10 was the other
+  pair (both seeded), but closing both would leave no open record outside August and block AC-LVA-57's screens check; 2026-09 stays open
+  for it. October is seeded for all 425 (21 working days, about 5 % absences), November has no record (the bulk entry fills it).
+- **The product path of each act** (D-3), all through the gateway as the person who owns it:
+  - users: `scripts/vps/add-demo-user.sh` in the Keycloak container (as PLAN-45);
+  - regimes: `POST /ui/hr-core/ServiceRegimeExceptions/Resolve` (the screen's form: `id`, `resolvedRegimeId=law50`,
+    `transitionDecisionRef`, `effectiveFrom`, `resolution`) by `e2e-delegate-hr`; it applies the transition, which sets the record's regime;
+  - accounts: `POST /api/payroll/employees/{id}/bank-accounts` (processor), `…/{acc}/verify` (approver), `…/{acc}/retire` (approver);
+  - attendance: the screens `DailyAttendanceRecords/Create` (one day) and `/BulkEntry` (the root unit), then
+    `POST /api/hr-core/api/attendance/periods/{yyyy-MM}/close` with no unit, by `e2e-delegate-hr`;
+  - the cycle: PLAN-59's calls (`PayrollCycleDriver`), the auditors through `/api/payroll/runs/{id}/audit-records` and
+    `/api/payroll/audit-records/{id}/close` (the only payroll API paths an `auditor` reaches, `GatewayPayrollReviewPaths`); a hold other
+    than `NO-ACCOUNT` is released by `POST /api/payroll/payment-holds/{id}/release` (approver) and `dual-control/{id}/decide` (another
+    approver).
+- **Found on the way** (to the script): M1's calculation takes the 95 free approved `System` adjustments the AC-OPS-38 checks left; proof of
+  life has 12 records past their date, so processing can hold those employees `ProofOfLife`; the demo's gateway allows 600 requests a minute
+  to a signed-in user.
+- Finished D0 (UTC): 2026-12-02T22:14:23Z
+
+Next step: D1 — the users in the manifest, `DemoPayrollPreparation`, the adapted checks, the script's draft.
