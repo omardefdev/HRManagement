@@ -1,3 +1,4 @@
+using HR.Core.Domain.Enums;
 using HR.Core.Domain.Entities;
 using HR.Core.Domain.Services;
 using HR.Core.Infrastructure.Data;
@@ -47,36 +48,18 @@ public class MedicalRecommendationIssuedConsumer : IConsumer<IMedicalRecommendat
             "HR.Core: MedicalRecommendationIssued EmployeeId={EmployeeId} Type={Type}",
             m.EmployeeId, m.RecommendationType);
 
-        var reason = MedicalEmploymentEffectRules.BuildReason(marker, m.Details, m.SourceSystem);
-        var newStatus = MedicalEmploymentEffectRules.ResolveStatusFromRecommendation(m.RecommendationType);
-
-        if (newStatus.HasValue)
+        // PLAN-61 (§2, §5, D-TBH-1): a single doctor's recommendation opens no separation and changes no status, whatever its type: one
+        // history row says it waits for the committee. Its limited-duties record stays (TBH-A, wave 2).
+        var reason = MedicalEmploymentEffectRules.BuildReason(
+            marker, MedicalEmploymentEffectRules.RecommendationHistoryNote(m.Details), m.SourceSystem);
+        _db.EmploymentStatusHistories.Add(new EmploymentStatusHistory
         {
-            var history = new List<EmploymentStatusHistory>();
-            var (ok, error) = EmployeeLifecycleService.TryChangeStatus(
-                employee, newStatus.Value, reason, changedBy: null, history);
-            if (!ok)
-            {
-                _logger.LogWarning("MedicalRecommendationIssued: status change failed for {EmployeeId}: {Error}",
-                    m.EmployeeId, error);
-            }
-            else
-            {
-                foreach (var entry in history)
-                    _db.EmploymentStatusHistories.Add(entry);
-            }
-        }
-        else
-        {
-            _db.EmploymentStatusHistories.Add(new EmploymentStatusHistory
-            {
-                EmployeeId = m.EmployeeId,
-                OldStatus = employee.CurrentStatus.ToString(),
-                NewStatus = employee.CurrentStatus.ToString(),
-                ChangedAt = m.IssuedAt,
-                Reason = reason
-            });
-        }
+            EmployeeId = m.EmployeeId,
+            OldStatus = employee.CurrentStatus.ToString(),
+            NewStatus = employee.CurrentStatus.ToString(),
+            ChangedAt = m.IssuedAt,
+            Reason = reason
+        });
 
         if (MedicalEmploymentEffectRules.RequiresLimitedDutiesRecord(m.RecommendationType))
         {

@@ -20,7 +20,7 @@ stateDiagram-v2
   Active --> Terminated: Separation
   Active --> Resigned: Separation
   Active --> Retired: Separation
-  Active --> Deceased
+  Active --> Deceased: Separation
   Active --> Merged: MergeWorkflow
   Terminated --> Anonymized: PolicyPurge
   Resigned --> Anonymized: PolicyPurge
@@ -33,13 +33,26 @@ stateDiagram-v2
 
 القواعد في `EmploymentStatusRules` / `EmployeeLifecycleService`. الحالات الطرفية لا تُعاد إلا عبر مسار تصحيح إداري (`allowAdminOverride`).
 
+## مصدر واحد للحالات النهائية (PLAN-61)
+
+- كل استدعاء لـ `EmployeeLifecycleService.TryChangeStatus` يسمّي مصدره (`StatusChangeSource`، معامل إلزامي): `ManualEdit`، `Correction`،
+  `Medical`، `SeparationCompleted`، `LegalLifecycle`، `Rehire`.
+- `Terminated` / `Retired` / `Resigned` / `Deceased` لا تأتي إلا من `SeparationCompleted`، أي من `SeparationCompletedConsumer` بعد تنفيذ رحلة
+  إنهاء الخدمة. وأي مصدر آخر يُرفض بـ «الحالات النهائية تأتي من رحلة إنهاء الخدمة فقط.»، و`allowAdminOverride` يتجاوز جدول الانتقالات فقط،
+  لا قاعدة المصدر.
+- `Anonymized` و`Merged` لا تأتيان إلا من `LegalLifecycle`.
+- **تعديل الموظف** لا يعرض الحالات النهائية في قائمته، ويرفضها على الخادم برابط رحلة إنهاء الخدمة؛ و**التصحيح** يرفض تصحيحاً يضع حالة نهائية.
+- **HR.Health** لا يضع حالة: قرار اللجنة بالتقاعد يفتح طلب فصل `Medical` بحالة `Draft` في HR.Contracts، والتوصية وحدها والمهام المحدودة
+  (`LimitedDuties`) لا تفتح شيئاً.
+- الاختبار المعماري `TerminalStatusSourceTests` يقرأ كل استدعاء في الشيفرة، و`scripts/sep061-validate.ps1` يكرر الفحص.
+
 ## مصفوفة الأحداث
 
 | حدث | الناشر | أثر HR.Core |
 |---|---|---|
 | `IEmployeeCreated` | `EmployeeIntegrationService` | تعيين أولي + تاريخ حالة |
 | `IEmployeeStatusChanged` | `EmployeeIntegrationService.PublishStatusChangedIfNeededAsync` | يُنشر بعد كل انتقال عبر lifecycle (فصل، anonymize، merge، واجهة التعديل) |
-| `ISeparationCompleted` | HR.Contracts | `SeparationCompletedConsumer`: سجل وظيفي + تعيين حالة طرفية (Terminated/Resigned/…) + `IEmployeeStatusChanged` |
+| `ISeparationCompleted` | HR.Contracts | `SeparationCompletedConsumer`: سجل وظيفي + تعيين حالة طرفية (Terminated/Resigned/Retired/Deceased) + `IEmployeeStatusChanged` — المصدر الوحيد للحالة الطرفية (PLAN-61) |
 
 ## حذف قانوني
 

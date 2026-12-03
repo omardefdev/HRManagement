@@ -75,6 +75,12 @@
         {
             <form asp-controller="SeparationRecords" asp-action="Submit" asp-route-id="@r.Id" method="post" data-sep-action="submit">
                 @Html.AntiForgeryToken()
+                @if (r.SourceKind == SeparationSourceKind.Compliance)
+                {
+                    @* PLAN-61 (§3): a disciplinary decision's Draft is submitted with the finality confirmed in writing. *@
+                    <label for="finalityConfirmation" class="form-label">أقر بأن القرار نهائي — المرجع/التاريخ</label>
+                    <textarea id="finalityConfirmation" name="finalityConfirmation" class="form-control mb-2" rows="2" maxlength="1000" required minlength="20"></textarea>
+                }
                 <button type="submit" class="btn btn-primary">تقديم للاعتماد</button>
             </form>
         }

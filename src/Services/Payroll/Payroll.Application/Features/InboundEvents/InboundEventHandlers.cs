@@ -661,11 +661,8 @@ public class HandleDisciplinaryActionHandler(IPayrollRepository repository)
             }, cancellationToken);
         }
 
-        if (request.ActionType is "Dismissal" && profile is not null)
-        {
-            profile.IsActive = false;
-            profile.EffectiveTo = DateTime.UtcNow;
-        }
+        // PLAN-61 (§3, G-ER-02, D-ER-4): a disciplinary action never touches the pay profile. A dismissal opens a separation Draft in
+        // HR.Contracts; Payroll ends the pay only on ISeparationCompleted (its party of the separation).
 
         await repository.AddAsync(new PayrollAdjustment
         {

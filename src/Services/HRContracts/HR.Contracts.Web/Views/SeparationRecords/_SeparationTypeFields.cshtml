@@ -1,0 +1,47 @@
+@model HR.Contracts.Web.ViewModels.SeparationRecordCreateViewModel
+@using HR.Contracts.Domain.Enums
+@*
+    PLAN-61 (§1): the type, its notice, its evidence and its legal status, shared by the wizard's Step1, Create and Edit. The type list is
+    refilled from SeparationRecords/AllowedTypes for the chosen employee (wwwroot/js/separation-types.js); the server checks every rule again.
+*@
+<div class="row" data-hr-separation-types="@Url.Action("AllowedTypes", "SeparationRecords")" data-hr-employee-source="EmployeeId" data-hr-request-date="@Html.HrDateInputValue(Model.RequestDate)">
+    <div class="col-md-4 mb-3">
+        <label asp-for="SeparationType" class="form-label"></label>
+        <select asp-for="SeparationType" asp-items="Html.HrEnumSelectList<SeparationType>()" class="form-select" data-hr-separation-type></select>
+        <div class="form-text" data-hr-separation-regime>تُعرض الأنواع التي يسمح بها نظام خدمة الموظف المختار.</div>
+    </div>
+    <div class="col-md-4 mb-3">
+        <label asp-for="EffectiveDate" class="form-label"></label>
+        <input asp-for="EffectiveDate" class="form-control" type="date" data-hr-separation-date />
+        <div class="form-text" data-hr-separation-notice></div>
+    </div>
+    <div class="col-md-4 mb-3" data-hr-separation-evidence hidden>
+        <label asp-for="EvidenceReference" class="form-label" data-hr-separation-evidence-label></label>
+        <input asp-for="EvidenceReference" class="form-control" maxlength="200" />
+        <div class="form-text">مطلوب عند التقديم للاعتماد.</div>
+    </div>
+    <div class="col-md-4 mb-3" data-hr-separation-evidence-date hidden>
+        <label asp-for="EvidenceDate" class="form-label"></label>
+        <input asp-for="EvidenceDate" class="form-control" type="date" />
+        <div class="form-text">تاريخ النفاذ في الوفاة هو تاريخ الوفاة.</div>
+    </div>
+    <div class="col-12 mb-3" data-hr-separation-evidence-file>
+        @{
+            ViewData["FileUploadName"] = "EvidenceFileId";
+            ViewData["FileUploadAccept"] = "application/pdf,image/jpeg,image/png";
+            ViewData["FileUploadMaxSize"] = "26214400";
+            ViewData["FileUploadLabel"] = "صورة الدليل (اختياري)";
+        }
+        @await Html.PartialAsync("_FileUploadWidget", Model.EvidenceFileId)
+    </div>
+    <div class="col-12 mb-3" data-hr-separation-notice-reason hidden>
+        <label asp-for="NoticeExceptionReason" class="form-label"></label>
+        <textarea asp-for="NoticeExceptionReason" class="form-control" rows="2" maxlength="1000"></textarea>
+        <div class="form-text">تاريخ النفاذ أقرب من مهلة الإشعار: اذكر السبب (20 حرفاً على الأقل)، ويمر الطلب بمسار الاعتماد الحساس.</div>
+    </div>
+    <div class="col-12 mb-3" data-hr-separation-rule hidden>
+        <span class="badge bg-warning text-dark" data-hr-separation-status></span>
+        <span class="text-muted ms-2" data-hr-separation-source></span>
+        <span class="text-muted ms-2" data-hr-separation-article></span>
+    </div>
+</div>

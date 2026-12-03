@@ -104,8 +104,8 @@ public static class AcceptancePersonaCatalog
         // PLAN-48: platform-central (hr-core in the national tenant).
         [TenantDefaults.DefaultCode] = 5,
         // PLAN-46: a-idcard-2. PLAN-51: a-ess-supervisory, a-ess-approver. PLAN-54: a-payroll-approver-2.
-        // PLAN-58: a-payroll-multirole (the conflict fixture), a-auditor-2.
-        ["AGENCY-A"] = 50,
+        // PLAN-58: a-payroll-multirole (the conflict fixture), a-auditor-2. PLAN-60: a-leaver. PLAN-61: a-leaver-53, a-disciplined.
+        ["AGENCY-A"] = 52,
         ["AGENCY-B"] = 8,
         ["AGENCY-C"] = 4
     };

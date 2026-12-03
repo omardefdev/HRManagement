@@ -97,10 +97,43 @@
     {"regime": "special_judiciary", "min_tenure_months": 60, "requires_vacancy": true, "bonus_code": "PROMOTION_BONUS", "grade_structure": "judicial_ranks"}
   ],
   "separation_rules": [
-    {"regime": "law50", "allowed_types": ["resignation", "retirement", "termination"], "notice_days": 30, "pension_handoff": "GOSI"},
-    {"regime": "law53", "allowed_types": ["resignation", "contract_end", "termination"], "notice_days": 30, "pension_handoff": "GOIP"},
-    {"regime": "special_banking", "allowed_types": ["resignation", "termination"], "notice_days": 30, "pension_handoff": "GOSI"},
-    {"regime": "special_judiciary", "allowed_types": ["resignation", "retirement", "termination"], "notice_days": 60, "pension_handoff": "GOSI"}
+    {"regime": "law50", "pension_handoff": "GOSI", "types": [
+      {"code": "resignation", "notice_days": 30, "approval": "standard", "evidence": "resignation_letter", "legal_source_id": "SYR-LAW-50-2004", "article": null, "status": "ApprovedInterim"},
+      {"code": "retirement", "notice_days": 0, "approval": "standard", "evidence": null, "legal_source_id": "SYR-LAW-50-2004", "article": null, "status": "ApprovedInterim"},
+      {"code": "termination", "notice_days": 0, "approval": "standard", "evidence": null, "legal_source_id": "SYR-LAW-50-2004", "article": null, "status": "ApprovedInterim"},
+      {"code": "medical", "notice_days": 0, "approval": "standard", "evidence": "medical_report_ref", "legal_source_id": "SYR-LAW-50-2004", "article": null, "status": "ApprovedInterim"},
+      {"code": "disciplinary", "notice_days": 0, "approval": "sensitive", "evidence": "decision_ref", "legal_source_id": "SYR-LAW-50-2004", "article": null, "status": "ApprovedInterim"},
+      {"code": "judicial", "notice_days": 0, "approval": "sensitive", "evidence": "judgment_ref", "legal_source_id": "SYR-LAW-50-2004", "article": null, "status": "ApprovedInterim"},
+      {"code": "death", "notice_days": 0, "approval": "standard", "evidence": "death_certificate", "legal_source_id": "SYR-LAW-50-2004", "article": null, "status": "ApprovedInterim"}
+    ]},
+    {"regime": "law53", "pension_handoff": "GOIP", "types": [
+      {"code": "resignation", "notice_days": 30, "approval": "standard", "evidence": "resignation_letter", "legal_source_id": "SYR-LAW-53-2021", "article": null, "status": "ApprovedInterim"},
+      {"code": "retirement", "notice_days": 0, "approval": "standard", "evidence": null, "legal_source_id": "SYR-LAW-53-2021", "article": null, "status": "ApprovedInterim"},
+      {"code": "termination", "notice_days": 0, "approval": "standard", "evidence": null, "legal_source_id": "SYR-LAW-53-2021", "article": null, "status": "ApprovedInterim"},
+      {"code": "medical", "notice_days": 0, "approval": "standard", "evidence": "medical_report_ref", "legal_source_id": "SYR-LAW-53-2021", "article": null, "status": "ApprovedInterim"},
+      {"code": "disciplinary", "notice_days": 0, "approval": "sensitive", "evidence": "decision_ref", "legal_source_id": "SYR-LAW-53-2021", "article": null, "status": "ApprovedInterim"},
+      {"code": "judicial", "notice_days": 0, "approval": "sensitive", "evidence": "judgment_ref", "legal_source_id": "SYR-LAW-53-2021", "article": null, "status": "ApprovedInterim"},
+      {"code": "death", "notice_days": 0, "approval": "standard", "evidence": "death_certificate", "legal_source_id": "SYR-LAW-53-2021", "article": null, "status": "ApprovedInterim"},
+      {"code": "contract_end", "notice_days": 0, "approval": "standard", "evidence": null, "legal_source_id": "SYR-LAW-53-2021", "article": null, "status": "ApprovedInterim"}
+    ]},
+    {"regime": "special_banking", "pension_handoff": "GOSI", "types": [
+      {"code": "resignation", "notice_days": 30, "approval": "standard", "evidence": "resignation_letter", "legal_source_id": null, "article": null, "status": "ApprovedInterim"},
+      {"code": "retirement", "notice_days": 0, "approval": "standard", "evidence": null, "legal_source_id": null, "article": null, "status": "ApprovedInterim"},
+      {"code": "termination", "notice_days": 0, "approval": "standard", "evidence": null, "legal_source_id": null, "article": null, "status": "ApprovedInterim"},
+      {"code": "medical", "notice_days": 0, "approval": "standard", "evidence": "medical_report_ref", "legal_source_id": null, "article": null, "status": "ApprovedInterim"},
+      {"code": "disciplinary", "notice_days": 0, "approval": "sensitive", "evidence": "decision_ref", "legal_source_id": null, "article": null, "status": "ApprovedInterim"},
+      {"code": "judicial", "notice_days": 0, "approval": "sensitive", "evidence": "judgment_ref", "legal_source_id": null, "article": null, "status": "ApprovedInterim"},
+      {"code": "death", "notice_days": 0, "approval": "standard", "evidence": "death_certificate", "legal_source_id": null, "article": null, "status": "ApprovedInterim"}
+    ]},
+    {"regime": "special_judiciary", "pension_handoff": "GOSI", "types": [
+      {"code": "resignation", "notice_days": 60, "approval": "standard", "evidence": "resignation_letter", "legal_source_id": null, "article": null, "status": "ApprovedInterim"},
+      {"code": "retirement", "notice_days": 0, "approval": "standard", "evidence": null, "legal_source_id": null, "article": null, "status": "ApprovedInterim"},
+      {"code": "termination", "notice_days": 0, "approval": "standard", "evidence": null, "legal_source_id": null, "article": null, "status": "ApprovedInterim"},
+      {"code": "medical", "notice_days": 0, "approval": "standard", "evidence": "medical_report_ref", "legal_source_id": null, "article": null, "status": "ApprovedInterim"},
+      {"code": "disciplinary", "notice_days": 0, "approval": "sensitive", "evidence": "decision_ref", "legal_source_id": null, "article": null, "status": "ApprovedInterim"},
+      {"code": "judicial", "notice_days": 0, "approval": "sensitive", "evidence": "judgment_ref", "legal_source_id": null, "article": null, "status": "ApprovedInterim"},
+      {"code": "death", "notice_days": 0, "approval": "standard", "evidence": "death_certificate", "legal_source_id": null, "article": null, "status": "ApprovedInterim"}
+    ]}
   ],
   "article_159_patterns": [
     {"pattern": "cross_regime_entitlement_overlap", "trigger": "transition_with_special_regime", "requires_legal_decision": true}

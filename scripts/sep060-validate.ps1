@@ -8,8 +8,10 @@
 #      ac-ownership.json owns AC-SEP-60 for PLAN-60 with provesClaim.
 #   2. Both classes are marked [RequiredAcceptance].
 #   3. No SQL write in AcSep60*.cs or AcceptanceLeaverFixture.cs (UPDATE / INSERT INTO / DELETE FROM / TRUNCATE, comments aside), and
-#      no call of a helper that writes SQL, but one named allowance: the fixture's single call of
-#      AcceptancePayrollRegime.ClassifyRecordsAddedSinceTheSeedAsync (the payroll classes' stated precondition; P-12's deviation).
+#      no call of a helper that writes SQL, but the fixture's two named allowances, each called once: AcceptancePayrollRegime.
+#      ClassifyRecordsAddedSinceTheSeedAsync (the payroll classes' stated precondition; P-12's deviation) and, since PLAN-61 (P-10),
+#      AcceptancePayrollRegime.ClassifyEmployeeRecordAsync (a law53 copy's own record: no screen classifies a new employee's regime, and
+#      the tenant-wide precondition writes law50).
 #   4. The persona a-leaver exists (hr-employee, AGENCY-A, HQ, a template), and AcceptancePersonaCatalog counts AGENCY-A's personas as
 #      personas.json does.
 #   5. SeparationRecord's entry of WorkflowDefinitionsHaveHandlersTests names SeparationApprovalOutcomeConsumer with no PendingPlan.
@@ -92,20 +94,24 @@ function Test-Required([hashtable]$texts) {
 
 # 3. no SQL write
 $sqlWritingHelpers = '\b(AcceptancePayrollRegime\.\w+|InsertAssetAsync|Pol047Pg\.ExecAsync)\s*\('
-$allowedHelper = 'AcceptancePayrollRegime.ClassifyRecordsAddedSinceTheSeedAsync('
+$allowedHelpers = @('AcceptancePayrollRegime.ClassifyRecordsAddedSinceTheSeedAsync(', 'AcceptancePayrollRegime.ClassifyEmployeeRecordAsync(')
 function Test-NoSqlWrite($sources) {
     $problems = @()
     if (@($sources).Count -lt 3) { $problems += "the AC-SEP-60 classes or the leaver fixture are missing" }
-    $allowed = 0
+    $allowed = @{}
+    foreach ($helper in $allowedHelpers) { $allowed[$helper] = 0 }
     foreach ($source in $sources) {
         $code = Remove-Comments $source.Text
         if ($code -cmatch '\b(UPDATE\s+\\?"?\w|INSERT\s+INTO|DELETE\s+FROM|TRUNCATE\b)') { $problems += "$($source.Path) writes SQL: $($Matches[0])" }
         foreach ($call in [regex]::Matches($code, $sqlWritingHelpers)) {
-            if ($source.Path -like "*AcceptanceLeaverFixture.cs" -and $call.Value -replace '\s+', '' -eq $allowedHelper) { $allowed++; continue }
+            $name = $call.Value -replace '\s+', ''
+            if ($source.Path -like "*AcceptanceLeaverFixture.cs" -and $allowedHelpers -contains $name) { $allowed[$name]++; continue }
             $problems += "$($source.Path) calls a helper that writes SQL: $($call.Value)"
         }
     }
-    if ($allowed -gt 1) { $problems += "the fixture calls $allowedHelper more than once (one named allowance)" }
+    foreach ($helper in $allowedHelpers) {
+        if ($allowed[$helper] -gt 1) { $problems += "the fixture calls $helper more than once (each named allowance once)" }
+    }
     return $problems
 }
 
@@ -286,6 +292,11 @@ if ($SelfTest) {
     $planted++; if ((Test-NoSqlWrite $copy).Count -eq 0) { $failures += "the regime helper called from a test class was not refused" }
     $copy = @($sources | ForEach-Object { if ($_.Path -like "*AcceptanceLeaverFixture.cs") { @{ Path = $_.Path; Text = $_.Text + "`nclass Planted { async Task M() { await AcceptancePayrollRegime.ClassifyRecordsAddedSinceTheSeedAsync(t); } }" } } else { $_ } })
     $planted++; if ((Test-NoSqlWrite $copy).Count -eq 0) { $failures += "a second call of the allowed helper was not refused" }
+    # PLAN-61: the second allowance is allowed once too, and a third helper not at all.
+    $copy = @($sources | ForEach-Object { if ($_.Path -like "*AcceptanceLeaverFixture.cs") { @{ Path = $_.Path; Text = $_.Text + "`nclass Planted { async Task M() { await AcceptancePayrollRegime.ClassifyEmployeeRecordAsync(t, e, r); } }" } } else { $_ } })
+    $planted++; if ((Test-NoSqlWrite $copy).Count -eq 0) { $failures += "a second call of the law53 classification was not refused" }
+    $copy = @($sources | ForEach-Object { if ($_.Path -like "*AcceptanceLeaverFixture.cs") { @{ Path = $_.Path; Text = $_.Text + "`nclass Planted { async Task M() { await AcceptancePayrollRegime.ClassifyAnotherAsync(t); } }" } } else { $_ } })
+    $planted++; if ((Test-NoSqlWrite $copy).Count -eq 0) { $failures += "a third SQL-writing helper in the fixture was not refused" }
 
     # 4. persona
     $personas = Get-Json (Read-Text $paths.Personas); $catalog = Read-Text $paths.Catalog
@@ -337,5 +348,5 @@ if ($problems.Count -gt 0) {
     $problems | ForEach-Object { Write-Host "[FAIL] $_" -ForegroundColor Red }
     exit 1
 }
-Write-Host "[PASS] sep060-validate: both AC-SEP-60 classes are required in their groups and owned, they and the leaver fixture write no SQL (but the fixture's one named regime precondition), the persona a-leaver is a template counted by the catalog, the separation's guard entry has its consumer, the two chains are seeded with D-SEP-4's roles and distinct approvers, the saga starts in the execution alone, no separation action takes an approver's id and every POST names its policy, SEP060 lifts and puts back FORCE on its tables, and the Separation and sweep settings are in place" -ForegroundColor Green
+Write-Host "[PASS] sep060-validate: both AC-SEP-60 classes are required in their groups and owned, they and the leaver fixture write no SQL (but the fixture's two named regime allowances), the persona a-leaver is a template counted by the catalog, the separation's guard entry has its consumer, the two chains are seeded with D-SEP-4's roles and distinct approvers, the saga starts in the execution alone, no separation action takes an approver's id and every POST names its policy, SEP060 lifts and puts back FORCE on its tables, and the Separation and sweep settings are in place" -ForegroundColor Green
 exit 0

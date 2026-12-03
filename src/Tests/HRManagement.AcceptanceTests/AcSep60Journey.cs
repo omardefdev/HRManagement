@@ -148,15 +148,20 @@ internal sealed class Sep60Scenario
 
     public string Key { get; }
 
-    public static async Task<Sep60Scenario> StartAsync(string key, string scenario, params string[] personas)
+    public static Task<Sep60Scenario> StartAsync(string key, string scenario, params string[] personas) =>
+        StartForAsync(SeparationJourney.Ac, [AcceptanceLeaverFixture.TemplatePersona], key, scenario, personas);
+
+    /// <summary>PLAN-61: the same scenario for another acceptance criterion's folder, with the templates it copies.</summary>
+    public static async Task<Sep60Scenario> StartForAsync(
+        string ac, IReadOnlyCollection<string> templates, string key, string scenario, params string[] personas)
     {
         AcceptanceEnv.RequireEnabled();
         var first = AcceptanceHarness.RequirePersona(personas[0]);
         var (_, correlationId) = await AcceptanceHarness.LoginAsync(first);
-        var recorder = new EvidenceRecorder(SeparationJourney.Ac, correlationId) { ScenarioKey = key };
+        var recorder = new EvidenceRecorder(ac, correlationId) { ScenarioKey = key };
         recorder.WriteMetadata(scenario, string.Join('+', personas));
         AcceptanceGate.RequireEnabled(recorder);
-        foreach (var id in personas.Append(AcceptanceLeaverFixture.TemplatePersona))
+        foreach (var id in personas.Concat(templates))
         {
             var persona = AcceptanceHarness.LoadPersonas().FirstOrDefault(p => p.Id == id && p.Enabled);
             AcceptanceGate.RequireData(recorder, persona is not null,
@@ -273,21 +278,43 @@ internal static class SeparationJourney
 
     public static string Iso(DateOnly date) => date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
 
-    public static Dictionary<string, string> RecordFields(Guid employee, Guid? contract, string type, DateOnly effective, string reason) => new()
+    /// <summary>
+    /// PLAN-61 (P-12): a resignation now needs 30 days' notice from its creation in Damascus (or an exception and the sensitive chain): the
+    /// scenarios that do not execute it date it 31 days ahead. The ones that execute a record today take <c>Termination</c> (no notice).
+    /// </summary>
+    public const int ResignationNoticeDays = 31;
+
+    /// <summary>PLAN-61 (rule 4): the evidence reference each type's submission needs (none for a termination or a retirement).</summary>
+    public static string? EvidenceFor(string type) => type switch
     {
-        ["EmployeeId"] = employee.ToString("D"),
-        ["ContractId"] = contract?.ToString("D") ?? "",
-        ["SeparationType"] = type,
-        ["EffectiveDate"] = Iso(effective),
-        ["Reason"] = reason
+        "Resignation" => "كتاب الاستقالة المسجل في الديوان",
+        "Disciplinary" => "قرار تأديبي نهائي",
+        "Judicial" => "حكم قضائي مبرم",
+        "Medical" => "تقرير اللجنة الطبية",
+        _ => null
     };
+
+    public static Dictionary<string, string> RecordFields(Guid employee, Guid? contract, string type, DateOnly effective, string reason)
+    {
+        var fields = new Dictionary<string, string>
+        {
+            ["EmployeeId"] = employee.ToString("D"),
+            ["ContractId"] = contract?.ToString("D") ?? "",
+            ["SeparationType"] = type,
+            ["EffectiveDate"] = Iso(effective),
+            ["Reason"] = reason
+        };
+        if (EvidenceFor(type) is { } evidence)
+            fields["EvidenceReference"] = evidence;
+        return fields;
+    }
 
     /// <summary>The maker's record on <c>SeparationRecords/Create</c>; its id (the create redirects to the list) read back by the copy.</summary>
     public static async Task<Guid> CreateAsync(ScreenSession maker, LeaverCopy copy, string type, DateOnly effective, string step = "create",
         ICollection<Guid>? track = null)
     {
         var page = await maker.PostAsync(step, "ui/hr-contracts/SeparationRecords/Create", "ui/hr-contracts/SeparationRecords/Create",
-            RecordFields(copy.EmployeeId, copy.ContractId, type, effective, $"AC-SEP-60 {copy.Label}"));
+            RecordFields(copy.EmployeeId, copy.FormContract, type, effective, $"AC-SEP-60 {copy.Label}"));
         var id = await OpenRecordOfAsync(copy.EmployeeId);
         Assert.True(id is not null, $"No separation record for {copy.Label}: {(int)page.Status} {page.Alerts} {ValidationErrors(page.Html)}");
         // The isolation rule: the record is known to the cleanup from its creation, whatever fails after.

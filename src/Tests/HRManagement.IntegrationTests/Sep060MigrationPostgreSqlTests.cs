@@ -27,11 +27,12 @@ public sealed class Sep060MigrationPostgreSqlTests(PostgreSqlFixture fixture)
         new(new DbContextOptionsBuilder<ContractsDbContext>().UseNpgsql(connection).Options);
 
     /// <summary>MSG040's schema, every table owned by a role that is neither superuser nor exempt, every tenant table forced.</summary>
-    public static async Task<(string Admin, string Owner)> PreviousSchemaOwnedByAMigratorAsync(PostgreSqlFixture postgres, string prefix)
+    public static async Task<(string Admin, string Owner)> PreviousSchemaOwnedByAMigratorAsync(
+        PostgreSqlFixture postgres, string prefix, string previous = PreviousMigration)
     {
         var admin = await postgres.CreateDatabaseAsync($"{prefix}_{Guid.NewGuid():N}"[..40]);
         await using (var db = Db(admin))
-            await db.GetService<IMigrator>().MigrateAsync(PreviousMigration);
+            await db.GetService<IMigrator>().MigrateAsync(previous);
 
         var role = $"{prefix}_own_{Guid.NewGuid():N}"[..24];
         var database = new NpgsqlConnectionStringBuilder(admin).Database;

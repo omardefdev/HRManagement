@@ -155,6 +155,7 @@
     { "class": "AcPay58DisbursementGovernanceTests", "required": true, "group": "main" },
     { "class": "AcLva57AttendancePeriodTests", "required": true, "group": "main" },
     { "class": "AcSep60SeparationGovernanceTests", "required": true, "group": "main" },
+    { "class": "AcSep61LegalTypesSingleEntryTests", "required": true, "group": "main" },
     { "class": "Ac12PayrollSodTests", "required": true, "group": "main" },
     { "class": "Ac21PayrollDeterminismTests", "required": true, "group": "main" },
     { "class": "Ac23PayrollFreezeTests", "required": true, "group": "main" },

@@ -672,7 +672,8 @@ public class AcS2s42TrustBoundaryTests
         PostUiFormAsync(http, "ui/hr-contracts/SeparationWizard/Step1", "ui/hr-contracts/SeparationWizard/Step1", new Dictionary<string, string>
         {
             ["EmployeeId"] = employee,
-            ["SeparationType"] = "Resignation",
+            // PLAN-61 (P-12): executed today, so a termination (no notice, no evidence); the type is not this scenario's point.
+            ["SeparationType"] = "Termination",
             ["EffectiveDate"] = SeparationJourney.Iso(SeparationJourney.TodayInDamascus()),
             ["Reason"] = "AC-S2S-42h"
         });
@@ -709,19 +710,19 @@ public class AcS2s42TrustBoundaryTests
 
         var free = await FreeEmployeeAsync();
         AcceptanceGate.RequireData(r, Guid.TryParse(free, out _), "لا يوجد موظف بلا انفصال", "No law50 employee of agency A without a separation (scripts/acceptance-reset.ps1).");
+        // The seed's empty regime is not what this scenario tests (setup by psql). PLAN-61: the type is checked against the regime at the
+        // creation, so the regime is set before it. The record's status, items, decision and approval are the screens' (PLAN-60).
+        await Sql("hr_core_db", $"UPDATE \"EmploymentRecords\" SET \"LegalRegimeId\"='law50' WHERE \"EmployeeId\"='{free}' AND \"EndDate\" IS NULL; SELECT 1;");
         await CreateSeparationAsync(makerHttp, free);
         Assert.Equal(1, await SeparationsAsync(free));
         var record = await SeparationOfAsync(free);
-
-        // The seed's empty regime is not what this scenario tests (setup by psql). The record's status, items, decision and approval
-        // are the screens' (PLAN-60: no SQL writes them).
-        await Sql("hr_core_db", $"UPDATE \"EmploymentRecords\" SET \"LegalRegimeId\"='law50' WHERE \"EmployeeId\"='{free}' AND \"EndDate\" IS NULL; SELECT 1;");
         await ReadyToExecuteAsync(r, maker, checker, record);
         var executed = await SeparationJourney.ExecuteAsync(checker, record);
         var executedStatus = await SeparationJourney.StatusAsync(record);
         Assert.True(executedStatus is "Executing" or "AwaitingIntervention" or "Completed", $"{executedStatus} {executed.Alerts}");
 
         var held = await FreeEmployeeAsync();
+        await Sql("hr_core_db", $"UPDATE \"EmploymentRecords\" SET \"LegalRegimeId\"='law50' WHERE \"EmployeeId\"='{held}' AND \"EndDate\" IS NULL AND \"LegalRegimeId\" IS NULL; SELECT 1;");
         await Sql("hr_core_db", $"UPDATE \"Employees\" SET \"LegalHold\"=true, \"LegalHoldReason\"='AC-S2S-42h' WHERE \"Id\"='{held}'; SELECT 1;");
         Guid outageRecord;
         string underHold;

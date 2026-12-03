@@ -17,6 +17,11 @@ public class ContractsDbContext : TenantAwareDbContext
 
     public const string ServiceTransactionSeparationIndexName = "IX_ServiceTransactions_SeparationRecordId";
 
+    /// <summary>PLAN-61 (§3-§5): one separation record per inbound source (a disciplinary action, a committee report, a case).</summary>
+    public const string SeparationRecordSourceIndexName = "IX_SeparationRecords_Tenant_Source";
+
+    public const string SeparationRecordSourceIndexFilter = "\"SourceEntityId\" IS NOT NULL";
+
     public ContractsDbContext(DbContextOptions<ContractsDbContext> options, ITenantContext? tenantContext = null)
         : base(options, tenantContext)
     {
@@ -141,6 +146,20 @@ public class ContractsDbContext : TenantAwareDbContext
                   .HasFilter(SeparationRecordOpenIndexFilter)
                   .HasDatabaseName(SeparationRecordOpenIndexName);
             entity.HasIndex(e => new { e.Status, e.SubmittedAt });
+
+            // PLAN-61 (§1, §3-§5): the source as text, its evidence, and one record per source.
+            entity.Property(e => e.SourceKind)
+                  .HasConversion<string>()
+                  .HasMaxLength(32);
+            entity.Property(e => e.SourceReference).HasMaxLength(200);
+            entity.Property(e => e.EvidenceReference).HasMaxLength(200);
+            entity.Property(e => e.NoticeExceptionReason).HasMaxLength(1000);
+            entity.Property(e => e.LegalRuleStatus).HasMaxLength(32);
+            entity.Property(e => e.SourceFinalityConfirmation).HasMaxLength(1000);
+            entity.HasIndex(e => new { e.TenantId, e.SourceKind, e.SourceEntityId })
+                  .IsUnique()
+                  .HasFilter(SeparationRecordSourceIndexFilter)
+                  .HasDatabaseName(SeparationRecordSourceIndexName);
             entity.ConfigureOptimisticConcurrency(this);
         });
 

@@ -481,7 +481,12 @@ public static class DemoContractsSeeder
             .Take(AcceptanceSeedExecution.SeparationCount)
             .ToList();
 
-        var sepTypes = Enum.GetValues<SeparationType>();
+        // PLAN-61: the seed's seven types, named — a type added to the enum (Death) does not change the seed.
+        SeparationType[] sepTypes =
+        [
+            SeparationType.Resignation, SeparationType.Termination, SeparationType.EndOfContract, SeparationType.Retirement,
+            SeparationType.Medical, SeparationType.Judicial, SeparationType.Disciplinary
+        ];
         var today = DateOnly.FromDateTime(now);
 
         foreach (var (empIndex, n) in terminatedIndices.Select((idx, n) => (idx, n)))

@@ -87,6 +87,7 @@
 - **التحقق المطلوب:** موجب: إنشاء قرار ← لا حدث ولا صف في Payroll ← محقق يغلق التحقيق بمحضر ← مقرِّر بالسلطة المناسبة يقرر ← لا أثر قبل `Final`. سالب: المقرِّر = المحقق ← رفض الخادم. قرار بلا تحقيق مغلق ← رفض. POST مباشر بدور لا يملك سلطة الفئة ← 403. `WorkflowDefinitionsHaveHandlersTests` ينجح دون `DisciplinaryAction` في قائمة السماح.
 
 #### G-ER-02 — «الفصل» التأديبي يعطّل ملف الأجر مباشرة خارج مسار إنهاء الخدمة، ويُسقط تسوية نهاية الخدمة
+- **الحالة:** ⚠️ احتُويت في [PLAN-61](acceptance-plans/PLAN-61-sep-legal-types-single-entry.md) — Payroll لا يعطّل ملف الأجر بحدث تأديبي، ويبقى `ISeparationCompleted` الطريق الوحيد لإنهائه؛ والفصل التأديبي المعتمد يفتح طلب فصل `Disciplinary` بحالة `Draft` بمرجع القرار. وما عطّله الفصل قبل الخطة يُسرد في Payroll (`api/payroll/disciplinary-deactivations`)، ويعيده معتمد الرواتب ملفاً ملفاً بسبب، لا تلقائياً. الدليل: AC-SEP-61e وAC-SEP-61h في مجلد `AC-SEP-61` من تشغيل طلب الدمج. قرار الفصل النهائي (`Final`): الموجة 2 (ER).
 - **الدليل:**
   - [InboundEventHandlers.cs:610-614](../src/Services/Payroll/Payroll.Application/Features/InboundEvents/InboundEventHandlers.cs): `if (request.ActionType is "Dismissal" && profile is not null) { profile.IsActive = false; profile.EffectiveTo = DateTime.UtcNow; }`. يحدث هذا لحظة استلام الحدث، أي لحظة إنشاء الإجراء في Compliance (G-ER-01)، قبل أي استئناف، ودون لقطة تاريخ (`CreateHistorySnapshot`) كما يفعل مسار الانفصال.
   - تشغيل الرواتب يأخذ الملفات النشطة فقط: `.Where(p => p.IsActive)` ([PayrollRunJobHandlers.cs:90-91](../src/Services/Payroll/Payroll.Application/Features/PayrollRuns/PayrollRunJobHandlers.cs))، فيختفي الموظف من الرواتب.
@@ -102,6 +103,7 @@
 - **التحقق المطلوب:** موجب: قرار فصل نهائي ← سجل انفصال `Disciplinary` في العقود يحمل مرجع القرار ← بعد إتمامه `ISeparationCompleted` ← تسوية نهاية خدمة واحدة. سالب: قرار فصل غير نهائي أو تحت الاستئناف ← ملف الأجر يبقى نشطاً ويظهر في التشغيل.
 
 #### G-ER-03 — إغلاق أي قضية ينشئ إنهاء خدمة «قضائياً» لموظف فارغ
+- **الحالة:** ⚠️ احتُويت في [PLAN-61](acceptance-plans/PLAN-61-sep-legal-types-single-entry.md) — إغلاق القضية لا ينشر شيئاً، وإعادة الإغلاق مرفوضة على الخادم؛ والمستهلك يرفض حكماً بلا موظف ويعدّه (`separation_inbound_rejected`)؛ وترحيل يلغي إلغاءً ناعماً سجلات الفصل ومعاملاتها القائمة لموظف فارغ بسبب «PLAN-61: حكم بلا موظف». الدليل: AC-SEP-61g في مجلد `AC-SEP-61` من تشغيل طلب الدمج، والترحيل في `Sep061MigrationPostgreSqlTests`. ربط القضية بموظف ونتيجة حكم صريحة: الموجة 2 (ER).
 - **الدليل:**
   - [ComplianceExtendedControllers.cs:108-131](../src/Services/Compliance/Compliance.Web/Controllers/ComplianceExtendedControllers.cs): `Close` ينشر `ILegalJudgmentIssued` بالقيمة `EmployeeId = Guid.Empty` (`:120`)، وبتاريخ نفاذ `DateTime.UtcNow`، لكل قضية تُغلق. والكيان `LegalCase` لا يملك حقل موظف أصلاً ([LegalCase.cs:8-29](../src/Services/Compliance/Compliance.Domain/Entities/LegalCase.cs)).
   - المستهلك في العقود يحوّل كل حكم إلى طلب انفصال: `ProcessSeparationRequestCommand(context.Message.EmployeeId, SeparationType.Judicial, …)` ([InboundEventConsumers.cs:125-137](../src/Services/HRContracts/HR.Contracts.Infrastructure/Consumers/InboundEventConsumers.cs)).

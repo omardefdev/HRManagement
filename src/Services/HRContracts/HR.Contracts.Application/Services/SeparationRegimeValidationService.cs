@@ -2,27 +2,12 @@ using HRManagement.SharedKernel.Legal;
 
 namespace HR.Contracts.Application.Services;
 
-/// <summary>SYR-009: validates separation type against active service regime.</summary>
+/// <summary>
+/// SYR-009: the service regime's snapshot on a record at its execution, and the payroll regime code it maps to. PLAN-61: the type itself is
+/// judged by <see cref="SeparationTypeCatalog"/> (at the creation, the edit, the submission and again at the execution), not here.
+/// </summary>
 public static class SeparationRegimeValidationService
 {
-    public static async Task<(string? SourceRegimeId, string? PayrollRegimeCode, string? Error)> SnapshotAndValidateAsync(
-        Guid employeeId,
-        string separationTypeName,
-        IHrCoreActiveRegimeClient activeRegimeClient,
-        CancellationToken ct = default)
-    {
-        var regimes = await activeRegimeClient.GetActiveRegimesAsync([employeeId], ct);
-        var sourceRegimeId = regimes.FirstOrDefault()?.LegalRegimeId;
-
-        if (string.IsNullOrWhiteSpace(sourceRegimeId))
-            return (null, null, ServiceRegimeSeparationRules.RegimeRulesNotFoundMessage);
-
-        var typeCode = ServiceRegimeSeparationRules.ToSeparationTypeCode(separationTypeName);
-        var error = ServiceRegimeSeparationRules.ValidateSeparationType(sourceRegimeId, typeCode);
-        if (error is not null)
-            return (sourceRegimeId, null, error);
-
-        var payrollCode = ServiceRegimeToPayrollMapper.MapToPayrollCode(sourceRegimeId);
-        return (sourceRegimeId, payrollCode, null);
-    }
+    public static (string SourceRegimeId, string? PayrollRegimeCode) Snapshot(string regimeId) =>
+        (regimeId, ServiceRegimeToPayrollMapper.MapToPayrollCode(regimeId));
 }

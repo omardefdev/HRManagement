@@ -99,6 +99,67 @@ public class SeparationRecord : AuditableEntity
     /// </summary>
     public bool IsLegacyDraft { get; internal set; }
 
+    // ── PLAN-61 (§1, §3-§5): the source and the evidence.
+
+    /// <summary>Where the record came from; set once, at its creation (a form is <see cref="SeparationSourceKind.Manual"/>).</summary>
+    [Display(Name = "المصدر")]
+    public SeparationSourceKind SourceKind { get; init; } = SeparationSourceKind.Manual;
+
+    /// <summary>The source's own id (a disciplinary action, a committee report, a case): one record per source.</summary>
+    public Guid? SourceEntityId { get; init; }
+
+    /// <summary>The source's reference as it names it (<c>DisciplinaryAction:{id}</c>, a judgment's number).</summary>
+    [MaxLength(200)]
+    [Display(Name = "مرجع المصدر")]
+    public string? SourceReference { get; init; }
+
+    /// <summary>The type's evidence (rule 4): a letter's, a decision's, a judgment's or a report's reference; a death certificate's number.</summary>
+    [MaxLength(200)]
+    [Display(Name = "مرجع الدليل")]
+    public string? EvidenceReference { get; set; }
+
+    /// <summary>The evidence's date: for a death, the death's date, which is the effective date.</summary>
+    [Display(Name = "تاريخ الدليل")]
+    public DateOnly? EvidenceDate { get; set; }
+
+    /// <summary>An optional FileStorage reference to the evidence's scan.</summary>
+    public Guid? EvidenceFileId { get; set; }
+
+    /// <summary>Why the effective date is shorter than the type's notice (20 characters or more); the record then takes the sensitive chain.</summary>
+    [MaxLength(1000)]
+    [Display(Name = "سبب استثناء مهلة الإشعار")]
+    public string? NoticeExceptionReason { get; set; }
+
+    /// <summary>The legal status of the type's rule when it was last checked (<c>Certified</c>, <c>ApprovedInterim</c>).</summary>
+    [MaxLength(32)]
+    public string? LegalRuleStatus { get; set; }
+
+    /// <summary>A disciplinary source's finality, confirmed in writing by the submitter, with its reference and date.</summary>
+    [MaxLength(1000)]
+    [Display(Name = "إقرار نهائية القرار")]
+    public string? SourceFinalityConfirmation { get; set; }
+
+    /// <summary>
+    /// Inbound references that met this open record (rule 2 of §3): one line each, appended by <see cref="AppendLaterSourceReference"/>,
+    /// never written by a form.
+    /// </summary>
+    public string? LaterSourceReferences { get; private set; }
+
+    public void AppendLaterSourceReference(string line)
+    {
+        if (string.IsNullOrWhiteSpace(line))
+            return;
+        var clean = CleanSourceLine(line);
+        LaterSourceReferences = string.IsNullOrEmpty(LaterSourceReferences) ? clean : LaterSourceReferences + "\n" + clean;
+    }
+
+    /// <summary>One line as <see cref="LaterSourceReferences"/> stores it: no line breaks inside it.</summary>
+    public static string CleanSourceLine(string line) => line.Replace('\r', ' ').Replace('\n', ' ').Trim();
+
+    /// <summary>Whether this exact line (cleaned as stored) is already recorded: a redelivery appends nothing.</summary>
+    public bool HasLaterSourceReference(string line) =>
+        LaterSourceReferences?.Split('\n').Contains(CleanSourceLine(line), StringComparer.Ordinal) == true;
+
     public Contract? Contract { get; set; }
 
     public AdministrativeDecision? Decision { get; set; }

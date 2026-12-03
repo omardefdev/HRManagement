@@ -47,13 +47,32 @@
     </div>
     <div class="card-body p-0 border-top-0 pt-0">
         <table class="table table-striped mb-0">
-            <thead><tr><th>الموظف</th><th>النوع</th><th>النفاذ</th><th>الحالة</th><th></th></tr></thead>
+            <thead><tr><th>الموظف</th><th>النوع</th><th>المصدر</th><th>النفاذ</th><th>الحالة</th><th></th></tr></thead>
             <tbody>
                 @foreach (var r in Model)
                 {
                     <tr>
                         <td>@await Html.PartialAsync("_EmployeeDisplayName", new EmployeeDisplayNameModel(r.EmployeeId, employeeNames.GetValueOrDefault(r.EmployeeId)))</td>
                         <td>@Html.HrEnumDisplay(r.SeparationType)</td>
+                        <td data-sep-source="@r.SourceKind">
+                            @* PLAN-61 (§5): an inbound record shows its source and its link. *@
+                            @if (r.SourceKind == SeparationSourceKind.Manual)
+                            {
+                                <span class="text-muted">@Html.HrEnumDisplay(r.SourceKind)</span>
+                            }
+                            else if (r.SourceKind == SeparationSourceKind.Compliance && r.SourceEntityId is Guid actionId)
+                            {
+                                <a href="/ui/compliance/DisciplinaryActions/Details/@actionId" class="badge bg-info text-dark">@Html.HrEnumDisplay(r.SourceKind)</a>
+                            }
+                            else if (r.SourceKind == SeparationSourceKind.Health && r.SourceEntityId is Guid reportId)
+                            {
+                                <a href="/ui/hr-health/MedicalCommitteeReports/Details/@reportId" class="badge bg-info text-dark">@Html.HrEnumDisplay(r.SourceKind)</a>
+                            }
+                            else
+                            {
+                                <span class="badge bg-info text-dark">@Html.HrEnumDisplay(r.SourceKind)</span>
+                            }
+                        </td>
                         <td>@Html.HrDate(r.EffectiveDate)</td>
                         <td><partial name="_SeparationStatusBadge" model="r" /></td>
                         <td><a asp-action="Details" asp-route-id="@r.Id" class="btn btn-info btn-xs" aria-label="تفاصيل"><i aria-hidden="true" class="fas fa-eye"></i></a>
@@ -68,7 +87,7 @@
                         </td>
                     </tr>
                 }
-                @if (!Model.Any()) { <tr><td colspan="5" class="text-center text-muted py-4">لا توجد سجلات</td></tr> }
+                @if (!Model.Any()) { <tr><td colspan="6" class="text-center text-muted py-4">لا توجد سجلات</td></tr> }
             </tbody>
         </table>
     </div>

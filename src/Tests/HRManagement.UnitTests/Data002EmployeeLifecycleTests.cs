@@ -1,3 +1,4 @@
+using HR.Core.Domain.Enums;
 using System.Text.Json;
 using HR.Core.Domain.Entities;
 using HR.Core.Domain.Services;
@@ -69,7 +70,7 @@ public class Data002EmployeeLifecycleTests
         var employee = NewEmployee(EmploymentStatus.Terminated);
         var history = new List<EmploymentStatusHistory>();
         var (ok, error) = EmployeeLifecycleService.TryChangeStatus(
-            employee, EmploymentStatus.Active, "test", null, history);
+            employee, EmploymentStatus.Active, "test", null, history, StatusChangeSource.ManualEdit);
         Assert.False(ok);
         Assert.NotNull(error);
         Assert.Empty(history);
@@ -85,7 +86,7 @@ public class Data002EmployeeLifecycleTests
 
         var old = employee.CurrentStatus;
         var (ok, _) = EmployeeLifecycleService.TryChangeStatus(
-            employee, target, "SeparationCompleted", null, history);
+            employee, target, "SeparationCompleted", null, history, StatusChangeSource.SeparationCompleted);
         Assert.True(ok);
         Assert.Equal(EmploymentStatus.Resigned, employee.CurrentStatus);
         Assert.Single(history);

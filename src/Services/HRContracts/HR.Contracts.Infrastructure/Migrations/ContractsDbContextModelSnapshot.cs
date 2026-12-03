@@ -845,6 +845,16 @@ namespace HR.Contracts.Infrastructure.Migrations
                     b.Property<Guid>("EmployeeId")
                         .HasColumnType("uuid");
 
+                    b.Property<DateOnly?>("EvidenceDate")
+                        .HasColumnType("date");
+
+                    b.Property<Guid?>("EvidenceFileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("EvidenceReference")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<DateTime?>("ExecutedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -856,6 +866,17 @@ namespace HR.Contracts.Infrastructure.Migrations
 
                     b.Property<bool>("IsLegacyDraft")
                         .HasColumnType("boolean");
+
+                    b.Property<string>("LaterSourceReferences")
+                        .HasColumnType("text");
+
+                    b.Property<string>("LegalRuleStatus")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("NoticeExceptionReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
 
                     b.Property<string>("PayrollRegimeCode")
                         .HasMaxLength(50)
@@ -876,9 +897,25 @@ namespace HR.Contracts.Infrastructure.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
 
+                    b.Property<Guid?>("SourceEntityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("SourceFinalityConfirmation")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("SourceKind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
                     b.Property<string>("SourceLegalRegimeId")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
+
+                    b.Property<string>("SourceReference")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -928,6 +965,11 @@ namespace HR.Contracts.Infrastructure.Migrations
                         .IsUnique()
                         .HasDatabaseName("IX_SeparationRecords_Tenant_Employee_Open")
                         .HasFilter("\"Status\" IN ('Draft', 'PendingApproval', 'Approved', 'Executing', 'AwaitingIntervention')");
+
+                    b.HasIndex("TenantId", "SourceKind", "SourceEntityId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_SeparationRecords_Tenant_Source")
+                        .HasFilter("\"SourceEntityId\" IS NOT NULL");
 
                     b.ToTable("SeparationRecords");
                 });

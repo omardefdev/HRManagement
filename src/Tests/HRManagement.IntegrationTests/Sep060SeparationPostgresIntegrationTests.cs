@@ -2,6 +2,7 @@ using HRManagement.ServiceDefaults;
 using Microsoft.Extensions.DependencyInjection;
 using MassTransit;
 using HRManagement.IntegrationTests.Support;
+using HR.Contracts.Application.Abstractions;
 using HR.Contracts.Domain.Entities;
 using HR.Contracts.Domain.Enums;
 using HR.Contracts.Domain.Services;
@@ -170,11 +171,11 @@ public sealed partial class Sep060SeparationPostgresIntegrationTests
 
     private sealed class Allow : HR.Contracts.Application.Abstractions.IEmployeeLifecycleGate
     {
-        public Task<(bool Allowed, string? Error)> AssertCanStartSeparationAsync(Guid employeeId, CancellationToken ct) =>
-            Task.FromResult<(bool, string?)>((true, null));
+        public Task<SeparationGateResult> AssertCanStartSeparationAsync(Guid employeeId, CancellationToken ct) =>
+            Task.FromResult(SeparationGateResult.Allow);
 
-        public Task<(bool Allowed, string? Error)> AssertCanPublishSeparationAsync(Guid employeeId, CancellationToken ct) =>
-            Task.FromResult<(bool, string?)>((true, null));
+        public Task<SeparationGateResult> AssertCanPublishSeparationAsync(Guid employeeId, CancellationToken ct) =>
+            Task.FromResult(SeparationGateResult.Allow);
     }
 
     [Trait("Category", "Testcontainers")]

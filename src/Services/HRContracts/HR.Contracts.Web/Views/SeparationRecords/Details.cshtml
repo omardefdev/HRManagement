@@ -23,6 +23,70 @@
             <tr><th>السبب</th><td>@(r.Reason ?? "—")</td></tr>
             <tr><th>العقد</th><td>@(r.ContractId.HasValue ? "مرتبط بعقد الموظف" : "بدون عقد")</td></tr>
             <tr><th>المستندات</th><td>@(r.Documents ?? "—")</td></tr>
+            @* PLAN-61 (§1, §3-§5): the source, the evidence and the rule's legal status. *@
+            <tr data-sep-field="source">
+                <th>المصدر</th>
+                <td>
+                    <span class="badge bg-info text-dark">@Html.HrEnumDisplay(r.SourceKind)</span>
+                    @if (r.SourceKind == SeparationSourceKind.Compliance && r.SourceEntityId is Guid actionId)
+                    {
+                        <a href="/ui/compliance/DisciplinaryActions/Details/@actionId" class="ms-2" data-sep-link="source">فتح الإجراء التأديبي</a>
+                    }
+                    else if (r.SourceKind == SeparationSourceKind.Health && r.SourceEntityId is Guid reportId)
+                    {
+                        <a href="/ui/hr-health/MedicalCommitteeReports/Details/@reportId" class="ms-2" data-sep-link="source">فتح تقرير اللجنة الطبية</a>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(r.SourceReference))
+                    {
+                        <span class="text-muted ms-2">مرجع المصدر: @r.SourceReference</span>
+                    }
+                </td>
+            </tr>
+            <tr data-sep-field="evidence">
+                <th>مرجع الدليل</th>
+                <td>
+                    @(r.EvidenceReference ?? "—")
+                    @if (r.EvidenceDate is DateOnly evidenceDate)
+                    {
+                        <span class="text-muted ms-2">تاريخ الدليل: @Html.HrDate(evidenceDate)</span>
+                    }
+                </td>
+            </tr>
+            @if (!string.IsNullOrWhiteSpace(r.NoticeExceptionReason))
+            {
+                <tr data-sep-field="notice-exception"><th>سبب استثناء مهلة الإشعار</th><td>@r.NoticeExceptionReason</td></tr>
+            }
+            <tr data-sep-field="legal-rule">
+                <th>القيد القانوني</th>
+                <td>
+                    <span class="badge bg-warning text-dark" data-sep-legal-status="@(r.LegalRuleStatus ?? "")">@HR.Contracts.Application.Services.SeparationTypeCatalog.LegalStatusLabel(r.LegalRuleStatus)</span>
+                    <span class="text-muted ms-2">@Model.RuleSourceLabel</span>
+                    <span class="text-muted ms-2">@Model.RuleArticleLabel</span>
+                </td>
+            </tr>
+            @if (r.SourceKind == SeparationSourceKind.Compliance)
+            {
+                <tr data-sep-field="finality">
+                    <th>نهائية القرار</th>
+                    <td>
+                        @if (string.IsNullOrWhiteSpace(r.SourceFinalityConfirmation))
+                        {
+                            <span class="badge bg-danger" data-sep-flag="finality">تحقق من نهائية القرار</span>
+                        }
+                        else
+                        {
+                            @r.SourceFinalityConfirmation
+                        }
+                    </td>
+                </tr>
+            }
+            @if (!string.IsNullOrWhiteSpace(r.LaterSourceReferences))
+            {
+                <tr data-sep-field="later-sources">
+                    <th>مراجع وردت لاحقاً</th>
+                    <td>@r.LaterSourceReferences.Replace("\n", " — ")</td>
+                </tr>
+            }
         </table>
     </div>
 </div>

@@ -12,11 +12,11 @@ namespace HR.Contracts.Infrastructure.Services;
 /// <summary>Allows everything. PLAN-42: Development and Testing only; <see cref="EmployeeLifecycleGateStartupCheck"/> refuses it elsewhere.</summary>
 public sealed class PassThroughEmployeeLifecycleGate : IEmployeeLifecycleGate
 {
-    public Task<(bool Allowed, string? Error)> AssertCanStartSeparationAsync(Guid employeeId, CancellationToken ct) =>
-        Task.FromResult<(bool, string?)>((true, null));
+    public Task<SeparationGateResult> AssertCanStartSeparationAsync(Guid employeeId, CancellationToken ct) =>
+        Task.FromResult(SeparationGateResult.Allow);
 
-    public Task<(bool Allowed, string? Error)> AssertCanPublishSeparationAsync(Guid employeeId, CancellationToken ct) =>
-        Task.FromResult<(bool, string?)>((true, null));
+    public Task<SeparationGateResult> AssertCanPublishSeparationAsync(Guid employeeId, CancellationToken ct) =>
+        Task.FromResult(SeparationGateResult.Allow);
 }
 
 /// <summary>
@@ -38,11 +38,11 @@ public sealed class HttpEmployeeLifecycleGate(
         $"انتهت خدمة الموظف (الحالة: {DisplayName(status)}) — لا يُفتح له سجل فصل.";
 
     /// <summary>PLAN-60: at creation and at submission, the same call reads the hold and the status (the answer carries both).</summary>
-    public Task<(bool Allowed, string? Error)> AssertCanStartSeparationAsync(Guid employeeId, CancellationToken ct) =>
+    public Task<SeparationGateResult> AssertCanStartSeparationAsync(Guid employeeId, CancellationToken ct) =>
         CheckAsync(employeeId, checkStatus: true, ct);
 
     /// <summary>At the execution the employee is still in service until the parties act: the hold alone is read.</summary>
-    public Task<(bool Allowed, string? Error)> AssertCanPublishSeparationAsync(Guid employeeId, CancellationToken ct) =>
+    public Task<SeparationGateResult> AssertCanPublishSeparationAsync(Guid employeeId, CancellationToken ct) =>
         CheckAsync(employeeId, checkStatus: false, ct);
 
     private static string DisplayName(EmploymentStatus status) =>
@@ -51,18 +51,18 @@ public sealed class HttpEmployeeLifecycleGate(
             .OfType<System.ComponentModel.DataAnnotations.DisplayAttribute>()
             .FirstOrDefault()?.GetName() ?? status.ToString();
 
-    private async Task<(bool Allowed, string? Error)> CheckAsync(Guid employeeId, bool checkStatus, CancellationToken ct)
+    private async Task<SeparationGateResult> CheckAsync(Guid employeeId, bool checkStatus, CancellationToken ct)
     {
         try
         {
             var client = httpClientFactory.CreateClient(HttpClientName);
             using var response = await client.GetAsync($"api/internal/employees/{employeeId}/lifecycle-flags", ct);
             if (response.StatusCode == HttpStatusCode.NotFound)
-                return (false, NotFoundMessage);
+                return SeparationGateResult.Refuse(SeparationRefusalKind.EmployeeUnknown, NotFoundMessage);
             if (response.StatusCode != HttpStatusCode.OK)
             {
                 logger.LogError("Legal-hold check answered HTTP {Status} for {EmployeeId}; refused", (int)response.StatusCode, employeeId);
-                return (false, UnverifiedMessage);
+                return SeparationGateResult.Refuse(SeparationRefusalKind.Unverified, UnverifiedMessage);
             }
 
             await using var stream = await response.Content.ReadAsStreamAsync(ct);
@@ -70,24 +70,24 @@ public sealed class HttpEmployeeLifecycleGate(
             if (!doc.RootElement.TryGetProperty("legalHold", out var hold) || hold.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
             {
                 logger.LogError("Legal-hold check gave no legalHold flag for {EmployeeId}; refused", employeeId);
-                return (false, UnverifiedMessage);
+                return SeparationGateResult.Refuse(SeparationRefusalKind.Unverified, UnverifiedMessage);
             }
 
             if (hold.GetBoolean())
-                return (false, LegalHoldMessage);
+                return SeparationGateResult.Refuse(SeparationRefusalKind.LegalHold, LegalHoldMessage);
             if (!checkStatus)
-                return (true, null);
+                return SeparationGateResult.Allow;
 
             // D-S2S-4: an answer without the status refuses, as an answer without the hold does.
             if (!doc.RootElement.TryGetProperty("status", out var status) || status.ValueKind != JsonValueKind.String)
             {
                 logger.LogError("Lifecycle check gave no status for {EmployeeId}; refused", employeeId);
-                return (false, StatusUnverifiedMessage);
+                return SeparationGateResult.Refuse(SeparationRefusalKind.Unverified, StatusUnverifiedMessage);
             }
 
             return EmploymentStatusTerminal.IsTerminalName(status.GetString(), out var terminal)
-                ? (false, TerminalStatusMessage(terminal))
-                : (true, null);
+                ? SeparationGateResult.Refuse(SeparationRefusalKind.ServiceEnded, TerminalStatusMessage(terminal))
+                : SeparationGateResult.Allow;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -96,7 +96,7 @@ public sealed class HttpEmployeeLifecycleGate(
         catch (Exception ex)
         {
             logger.LogError(ex, "Legal-hold check failed for {EmployeeId}; refused", employeeId);
-            return (false, UnverifiedMessage);
+            return SeparationGateResult.Refuse(SeparationRefusalKind.Unverified, UnverifiedMessage);
         }
     }
 }

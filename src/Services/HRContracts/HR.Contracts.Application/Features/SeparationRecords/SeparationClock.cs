@@ -11,4 +11,8 @@ public sealed class SeparationClock(ICalendarService calendar, TimeProvider time
     public DateTime UtcNow => time.GetUtcNow().UtcDateTime;
 
     public DateOnly Today => DateOnly.FromDateTime(calendar.ToLocalTime(time.GetUtcNow()).DateTime);
+
+    /// <summary>PLAN-61: an instant's date in Damascus — a record's request date is its creation's, so a later check never moves it.</summary>
+    public DateOnly DateOf(DateTime utc) =>
+        DateOnly.FromDateTime(calendar.ToLocalTime(new DateTimeOffset(DateTime.SpecifyKind(utc, DateTimeKind.Utc))).DateTime);
 }

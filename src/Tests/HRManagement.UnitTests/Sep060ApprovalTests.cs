@@ -32,12 +32,14 @@ internal sealed class Sep060ApprovalHarness : IAsyncDisposable
 
     public FakeWorkflowApprovalClient Engine { get; } = new();
 
-    public Func<Guid, (bool, string?)> Gate { get; set; } = _ => (true, null);
+    public Func<Guid, SeparationGateResult> Gate { get; set; } = _ => SeparationGateResult.Allow;
 
     public string DatabaseName { get; } = Guid.NewGuid().ToString();
 
     /// <summary>The numbers COD-001 handed out, in order (a stand-in that counts).</summary>
     public CountingCodes Codes { get; } = new();
+
+    public HRManagement.TestSupport.Integration.FakeHrCoreActiveRegimeClient Regimes { get; } = new();
 
     /// <summary>Now, for the clock: 2026-11-28 10:00 UTC unless a test moves it.</summary>
     public FixedTime Time { get; } = new(new DateTimeOffset(2026, 11, 28, 10, 0, 0, TimeSpan.Zero));
@@ -58,6 +60,9 @@ internal sealed class Sep060ApprovalHarness : IAsyncDisposable
         services.AddMediatR(cfg => cfg.RegisterServicesFromAssemblyContaining<SeparationApprovalService>());
         services.AddSingleton<IHrCoreLookupClient>(new NamedLookup());
         services.AddSingleton(Options.Create(options ?? new SeparationOptions()));
+        // PLAN-61: the types catalog, over HR.Core's regime (law50 unless a test changes the fake's mode).
+        services.AddSingleton<HRManagement.SharedKernel.Legal.IHrCoreActiveRegimeClient>(Regimes);
+        services.AddScoped<SeparationTypeCatalog>();
         services.AddScoped<SeparationRecordFactory>();
         services.AddScoped<SeparationApprovalService>();
         services.AddScoped<SeparationApprovalOwnerStore>();
@@ -83,7 +88,10 @@ internal sealed class Sep060ApprovalHarness : IAsyncDisposable
                 EmployeeId = employee ?? Guid.NewGuid(),
                 SeparationType = type,
                 EffectiveDate = new DateOnly(2026, 12, 31),
-                CreatedBy = creator
+                CreatedBy = creator,
+                // PLAN-61: a draft as the factory leaves it is created on the clock's day, with its type's evidence (the catalog's rule 4).
+                CreatedAt = Time.GetUtcNow().UtcDateTime,
+                EvidenceReference = EvidenceFor(type)
             };
             db.SeparationRecords.Add(record);
             db.SeparationChecklists.AddRange(SeparationChecklistDefaults.CreateForRecord(record.Id));
@@ -98,6 +106,17 @@ internal sealed class Sep060ApprovalHarness : IAsyncDisposable
             await db.SaveChangesAsync();
             return record;
         });
+
+    /// <summary>PLAN-61: the evidence reference a submitted draft of each type carries (none for the types that need none).</summary>
+    public static string? EvidenceFor(SeparationType type) => type switch
+    {
+        SeparationType.Resignation => "كتاب الاستقالة المسجل",
+        SeparationType.Disciplinary => "قرار تأديبي نهائي",
+        SeparationType.Judicial => "حكم قضائي مبرم",
+        SeparationType.Medical => "تقرير اللجنة الطبية",
+        SeparationType.Death => "شهادة الوفاة",
+        _ => null
+    };
 
     public Task<SeparationRecord> ReadAsync(Guid id) =>
         InScopeAsync(sp => sp.GetRequiredService<ContractsDbContext>().SeparationRecords.AsNoTracking().SingleAsync(r => r.Id == id));
@@ -137,13 +156,13 @@ internal sealed class Sep060ApprovalHarness : IAsyncDisposable
             Task.FromResult<HRManagement.SharedKernel.CodeGeneration.CodeGenerationResult?>(null);
     }
 
-    private sealed class DelegateGate(Func<Guid, (bool, string?)> start) : IEmployeeLifecycleGate
+    private sealed class DelegateGate(Func<Guid, SeparationGateResult> start) : IEmployeeLifecycleGate
     {
-        public Task<(bool Allowed, string? Error)> AssertCanStartSeparationAsync(Guid employeeId, CancellationToken ct) =>
+        public Task<SeparationGateResult> AssertCanStartSeparationAsync(Guid employeeId, CancellationToken ct) =>
             Task.FromResult(start(employeeId));
 
-        public Task<(bool Allowed, string? Error)> AssertCanPublishSeparationAsync(Guid employeeId, CancellationToken ct) =>
-            Task.FromResult<(bool, string?)>((true, null));
+        public Task<SeparationGateResult> AssertCanPublishSeparationAsync(Guid employeeId, CancellationToken ct) =>
+            Task.FromResult(SeparationGateResult.Allow);
     }
 
     private sealed class NamedLookup : IHrCoreLookupClient
@@ -267,11 +286,11 @@ public sealed class Sep060SubmitTests
     {
         await using var h = new Sep060ApprovalHarness();
         var record = await h.DraftAsync(Guid.NewGuid());
-        h.Gate = _ => (false, "انتهت خدمة الموظف (الحالة: مستقيل) — لا يُفتح له سجل فصل.");
+        h.Gate = _ => SeparationGateResult.Refuse(SeparationRefusalKind.ServiceEnded, "انتهت خدمة الموظف (الحالة: مستقيل) — لا يُفتح له سجل فصل.");
         Assert.Contains("مستقيل", (await h.SubmitAsync(record.Id, Guid.NewGuid())).Error);
         Assert.Empty(h.Engine.Starts);
 
-        h.Gate = _ => (true, null);
+        h.Gate = _ => SeparationGateResult.Allow;
         Assert.True((await h.SubmitAsync(record.Id, Guid.NewGuid())).Success);
         Assert.Equal(SeparationApprovalService.NotDraftMessage, (await h.SubmitAsync(record.Id, Guid.NewGuid())).Error);
         Assert.Single(h.Engine.Starts);
