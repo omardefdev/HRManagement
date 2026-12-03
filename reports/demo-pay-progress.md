@@ -252,4 +252,18 @@ Prompt: `docs/acceptance-plans/execution/DEMO-PAY-AGENT-PROMPT.md`. Branch `ops/
   closed (477), 477 receipts; M2 period closed (475), 475 receipts, **no run**; no later month ended yet.
 - Finished D3 (UTC): 2026-12-03T03:06:29Z
 
-Next step: D4 — the script's figures and timings, the runbook's pointer (already written, to commit), then D5.
+## D4 — The script and the documents, final
+
+- `docs/runbooks/demo-payroll-cycle.md`: the rehearsal's figures and timings (no name, no account number): how to find X and Y on the screens,
+  the calculation's 8 s, the net 138,608,390.00 above the threshold, the two files' controls, a day's pay on payroll's calendar, a frozen
+  calculation, the review on its screens, the system time per step; `docs/runbooks/payroll-monthly-cycle.md` points to it; the OPS section's
+  table complete (rows 1–9). Commit `a2f9f04e`.
+- Finished D4 (UTC): 2026-12-03T03:07:40Z
+
+## D5 — The report, the merge, the note
+
+- `reports/demo-pay-final-report.md` written: the counts, the rehearsal step by step, the checks adapted and the meaning each keeps, the older
+  checks' results, what the next plans must know, what was found, the backup and the undo, the timing.
+
+Next step: D5 — push, wait for every check of PR #63, merge with `gh pr merge 63 --merge`, then the merge note on `docs/demo-pay-merge-note`
+and the keep-awake process stopped (`kill 384100`).
