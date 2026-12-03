@@ -33,6 +33,13 @@ public partial class AcOps36VpsBootTests
     private const string Pay56Mine = "\"PeriodStart\" >= '" + Pay56FirstMonth + "'";
     private const string Pay56Demo = "\"PeriodStart\" < '" + Pay56FirstMonth + "'";
 
+    /// <summary>
+    /// DEMO-PAY: the demo's seeded runs (2026-01..06), which have no creator. Since the demo's payroll preparation the demo also has runs a
+    /// person made through the product (M1 rehearsed to Settled, at revision 2 after its rejection, posted by the poster; and whatever a
+    /// presenter runs), which carry their creator.
+    /// </summary>
+    private const string Pay56Seeded = Pay56Demo + " and \"CreatedBy\" is null";
+
     private const string Pay56RejectionNote = "بدل النقل لم يُحتسب لعدد من العاملين في مديرية الشؤون الإدارية؛ يُصحَّح ثم يُعاد الإرسال.";
     private const string Pay56CancellationReason = "أُنشئ التشغيل قبل اكتمال اعتماد تسويات الشهر؛ يُنشأ من جديد بعد اعتمادها.";
     private const string Pay56ReversalReason = "طلب مراجعة: يُشتبه أن التشغيل رُحّل قبل اعتماد تسوية أحد العاملين.";
@@ -170,7 +177,7 @@ public partial class AcOps36VpsBootTests
     public void AC_PAY_56_vps_the_migrations_ran_every_line_has_its_adjustments_and_no_amount_changed()
     {
         var recorder = StartPay56("migration",
-            "Demo server: the two PAY056 migrations are recorded; every line's TotalAdjustments is what its adjustment components add up to; the lines' checksum (id, gross, deductions, net) is P0's; no line's stored net differs from the formula; the new tables are under forced row security and the lines kept theirs; the run indexes exist; every demo run is at revision 1.");
+            "Demo server: the two PAY056 migrations are recorded; every line's TotalAdjustments is what its adjustment components add up to; the lines' checksum (id, gross, deductions, net) is P0's; no line's stored net differs from the formula; the new tables are under forced row security and the lines kept theirs; the run indexes exist; every seeded demo run is at revision 1 (the runs a person made through the product, such as the demo preparation's rehearsal, are recorded).");
         var migrations = Pay56One("select count(*) from \"__EFMigrationsHistory\" where \"MigrationId\" like '%PAY056_NetFormula' or \"MigrationId\" like '%PAY056_RunLifecycle'");
         var rowSecurity = Pay56One(
             "select string_agg(relname || ':' || relrowsecurity::text || ':' || relforcerowsecurity::text, ',' order by relname) from pg_class " +
@@ -198,6 +205,15 @@ public partial class AcOps36VpsBootTests
         var runs = Pay56One(
             "select string_agg(to_char(\"PeriodStart\", 'YYYY-MM') || ':' || \"Status\" || ':' || \"Revision\" || ':' || (\"PostedBy\" is null)::text || ':' || (\"CancelledBy\" is null)::text, ',' order by \"PeriodStart\") " +
             $"from \"PayrollRuns\" where {Pay56Demo}");
+        var seededRuns = Pay56One(
+            "select string_agg(to_char(\"PeriodStart\", 'YYYY-MM') || ':' || \"Status\" || ':' || \"Revision\" || ':' || (\"PostedBy\" is null)::text || ':' || (\"CancelledBy\" is null)::text, ',' order by \"PeriodStart\") " +
+            $"from \"PayrollRuns\" where {Pay56Seeded}");
+        var madeByAPerson = Pay56One($"select count(*) from \"PayrollRuns\" where {Pay56Demo} and \"CreatedBy\" is not null");
+        // The runs a person made in the demo's months: regular runs of the demo's processor, none cancelled with the checks' reason.
+        var processorId = KeycloakUserId(Pay56Processor);
+        var notThePresenters = Pay56One(
+            $"select count(*) from \"PayrollRuns\" where {Pay56Demo} and \"CreatedBy\" is not null and (\"RunType\" <> 'Regular' or \"CreatedBy\"::text <> '{processorId}' " +
+            $"or md5(coalesce(\"CancellationReason\", '')) = '{DemoPayData.Md5(Pay56CancellationReason)}')");
         var pictureLines = Environment.GetEnvironmentVariable("PAY056_VPS_LINES_MD5");
         var pictureRuns = Environment.GetEnvironmentVariable("PAY056_VPS_RUNS");
 
@@ -217,6 +233,9 @@ public partial class AcOps36VpsBootTests
             linesFormat = "count:checksum of (id, gross, deductions, net), P0's expression",
             runs,
             runsFormat = "month:status:revision:no poster recorded:not cancelled",
+            seededRuns,
+            demoRunsMadeByAPerson = madeByAPerson,
+            demoRunsMadeByAPersonThatAreNotTheProcessorsRegularRunsOrWereCancelledByACheck = notThePresenters,
             comparedWithThePicture = pictureLines is not null
         });
 
@@ -229,8 +248,12 @@ public partial class AcOps36VpsBootTests
         Assert.Equal("0", filled[1]);                                     // every line's adjustments are its components'
         Assert.DoesNotContain(mismatches.Split(',', StringSplitOptions.RemoveEmptyEntries), m => !m.EndsWith(":0", StringComparison.Ordinal));
         Assert.StartsWith(filled[0] + ":", lines, StringComparison.Ordinal);
-        // No demo run moved: each at revision 1, none cancelled by a check.
-        Assert.All(runs.Split(','), r => Assert.EndsWith(":1:true:true", r, StringComparison.Ordinal));
+        // No seeded demo run moved: each at revision 1, none cancelled by a check (DEMO-PAY: the runs a person made through the product
+        // — the preparation's rehearsal, a presenter's — move by the cycle itself; every other demo run is one of those).
+        Assert.False(string.IsNullOrEmpty(seededRuns));
+        Assert.All(seededRuns.Split(','), r => Assert.EndsWith(":1:true:true", r, StringComparison.Ordinal));
+        Assert.Matches("^[0-9a-f-]{36}$", processorId);
+        Assert.Equal("0", notThePresenters);
         if (pictureLines is not null) Assert.Equal(pictureLines, lines.Split(':')[1]);
         if (pictureRuns is not null) Assert.Equal(pictureRuns, string.Join(",", runs.Split(',').Select(r => string.Join(":", r.Split(':').Take(2)))));
         recorder.WriteResult("Pass");

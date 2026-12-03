@@ -52,7 +52,7 @@ public partial class AcOps36VpsBootTests
 
     private static string? SshHost => Environment.GetEnvironmentVariable("VPS_SSH_HOST") is { Length: > 0 } h ? h : null;
     private static bool Remote => SshHost is not null;
-    private static string AppDomain => Environment.GetEnvironmentVariable("VPS_APP_DOMAIN") ?? "hr.hrm.test";
+    internal static string AppDomain => Environment.GetEnvironmentVariable("VPS_APP_DOMAIN") ?? "hr.hrm.test";
     private static string SsoDomain => Environment.GetEnvironmentVariable("VPS_SSO_DOMAIN") ?? "sso.hrm.test";
     private static string TargetIp => Environment.GetEnvironmentVariable("VPS_TARGET_IP") ?? "127.0.0.1";
     private static bool AllowStagingCa =>
@@ -175,7 +175,7 @@ public partial class AcOps36VpsBootTests
         Sh($"grep -E '^{key}=' {Q(EnvFile)} | tail -1 | cut -d= -f2-").Output.Trim().Trim('"');
 
     /// <summary>The demo users' password: into memory, never into evidence or logs.</summary>
-    private static string DemoPassword()
+    internal static string DemoPassword()
     {
         var (code, output) = Sh($"grep -E '^DEMO_USERS_PASSWORD=' {Q(EnvFile)} | tail -1 | cut -d= -f2-");
         var value = output.Trim().Trim('"');
@@ -239,7 +239,7 @@ public partial class AcOps36VpsBootTests
 
     private static readonly Dictionary<string, TlsObservation> TlsSeen = new(StringComparer.OrdinalIgnoreCase);
 
-    private static HttpClient NewClient(CookieContainer? cookies = null, bool followRedirects = false)
+    internal static HttpClient NewClient(CookieContainer? cookies = null, bool followRedirects = false)
     {
         var handler = new SocketsHttpHandler
         {
@@ -278,7 +278,7 @@ public partial class AcOps36VpsBootTests
     private static readonly Regex HiddenInput = new(@"<input[^>]*type=""hidden""[^>]*name=""(?<n>[^""]+)""[^>]*value=""(?<v>[^""]*)""", RegexOptions.IgnoreCase);
 
     /// <summary>Code flow through the edge: the gateway's challenge, Keycloak's login form, the form_post back.</summary>
-    private static async Task<(HttpClient Client, CookieContainer Cookies)> SignInAsync(string user, string password, string startPath = "/ui/hr-core/")
+    internal static async Task<(HttpClient Client, CookieContainer Cookies)> SignInAsync(string user, string password, string startPath = "/ui/hr-core/")
     {
         var cookies = new CookieContainer();
         var client = NewClient(cookies, followRedirects: true);

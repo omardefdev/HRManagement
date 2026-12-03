@@ -185,6 +185,7 @@
     { "class": "Ac36ArabicPdfLiveTests", "reason": "Needs a human signature on the Arabic PDF samples.", "ownerPlan": "QA-G", "reviewBy": "2027-01-28" },
     { "class": "AcInt37VpsServerTests", "reason": "Needs SSH to the demo server, which a runner does not have.", "ownerPlan": "PLAN-37", "reviewBy": "2027-01-28" },
     { "class": "AcOps36VpsBootTests", "reason": "Needs SSH to the demo server or the local VPS chain; six of its methods are server-only.", "ownerPlan": "PLAN-36", "reviewBy": "2027-01-28" },
+    { "class": "DemoPayrollPreparation", "reason": "DEMO-PAY: an opt-in tool, not a check: it prepares the demo server for a payroll demo (users, regimes, accounts, closed months, a rehearsed cycle) and runs one step at a time only with DEMO_PAY_PREP=run, DEMO_PAY_STEP=<that step> and VPS_SSH_HOST=hrm-vps; never in CI, never in a sweep of the server checks.", "ownerPlan": "DEMO-PAY", "reviewBy": "2027-01-31" },
     { "class": "AcQa34PushableBaselineTests.Ac34_h_unit_suite_is_green_on_windows_ar_sa_and_on_linux", "reason": "Needs the results of a native Windows run with culture ar-SA of the same commit.", "ownerPlan": "PLAN-34", "reviewBy": "2027-01-28" }
   ]
 }
