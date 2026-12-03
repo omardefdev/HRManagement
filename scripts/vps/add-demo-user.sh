@@ -7,6 +7,12 @@
 #
 #   ssh hrm-vps "docker exec -i hrm-keycloak bash -s -- [--employee-id <guid>] <username> <email> <lastName> <tenantId> <role> [role...]" < scripts/vps/add-demo-user.sh
 #
+# DEMO-PAY (2026-12-03): kcadm is a JVM, and the demo's Keycloak container (1 GiB, about 850 MiB in use) restarted under a few of them in a
+# row. On the demo, run the script instead in a one-off container of Keycloak's image that shares its network (localhost:8080 is Keycloak)
+# and has its own memory, the three secrets taken from Keycloak's environment by name (never printed, never on a command line):
+#
+#   ssh hrm-vps 'KEYCLOAK_ADMIN=$(docker exec hrm-keycloak printenv KEYCLOAK_ADMIN) KEYCLOAK_ADMIN_PASSWORD=$(docker exec hrm-keycloak printenv KEYCLOAK_ADMIN_PASSWORD) DEMO_USERS_PASSWORD=$(docker exec hrm-keycloak printenv DEMO_USERS_PASSWORD) docker run --rm -i --network container:hrm-keycloak -e KEYCLOAK_ADMIN -e KEYCLOAK_ADMIN_PASSWORD -e DEMO_USERS_PASSWORD --entrypoint bash $(docker inspect -f "{{.Config.Image}}" hrm-keycloak) -s -- <username> <email> <lastName> <tenantId> <role> [role...]' < scripts/vps/add-demo-user.sh
+#
 # PLAN-50 (P-13): --employee-id also writes the employee_id attribute, which the realm's mapper puts in the token; an approval
 # delegation is matched by it (D-50-2). Without it the user carries tenant_id only, as before.
 #

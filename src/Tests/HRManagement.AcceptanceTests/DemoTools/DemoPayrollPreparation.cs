@@ -42,7 +42,6 @@ public class DemoPayrollPreparation(ITestOutputHelper output)
     private const string PayrollUi = "/ui/payroll/";
     private const string CoreUi = "/ui/hr-core/";
     private const string PayrollAntiforgery = "api/payroll/run-lifecycle/antiforgery";
-    private const string ReviewAntiforgery = "api/payroll/audit-records/antiforgery";
     private const string PeriodsAntiforgery = "api/attendance/periods/antiforgery";
     private const string Regimes = "/ui/hr-core/ServiceRegimeExceptions";
     private const string Attendance = "/ui/hr-core/DailyAttendanceRecords";
@@ -91,9 +90,17 @@ public class DemoPayrollPreparation(ITestOutputHelper output)
         var clock = Stopwatch.StartNew();
         var script = Path.Combine(AcceptanceHarness.RepoRoot, "scripts", "vps", "add-demo-user.sh");
         var added = new List<object>();
+        // The script's kcadm is a JVM: inside the Keycloak container (1 GiB, about 850 MiB in use) a few of them pushed it over its limit and
+        // it restarted (2026-12-02 23:17Z). So the script runs in a one-off container of the same image that shares Keycloak's network
+        // (localhost:8080 is Keycloak) and has its own memory. The three secrets go from Keycloak's environment into that container's by
+        // name only: never printed, never on a command line.
+        const string sibling =
+            "KEYCLOAK_ADMIN=$(docker exec hrm-keycloak printenv KEYCLOAK_ADMIN) KEYCLOAK_ADMIN_PASSWORD=$(docker exec hrm-keycloak printenv KEYCLOAK_ADMIN_PASSWORD) " +
+            "DEMO_USERS_PASSWORD=$(docker exec hrm-keycloak printenv DEMO_USERS_PASSWORD) docker run --rm -i --network container:hrm-keycloak " +
+            "-e KEYCLOAK_ADMIN -e KEYCLOAK_ADMIN_PASSWORD -e DEMO_USERS_PASSWORD --entrypoint bash $(docker inspect -f '{{.Config.Image}}' hrm-keycloak) -s --";
         foreach (var (user, email, lastName, roles) in NewUsers)
         {
-            var (code, text) = SshScript(script, $"docker exec -i hrm-keycloak bash -s -- {user} {email} {lastName} {DemoPayData.TenantId} {string.Join(' ', roles)}");
+            var (code, text) = SshScript(script, $"{sibling} {user} {email} {lastName} {DemoPayData.TenantId} {string.Join(' ', roles)}");
             Assert.True(code == 0, $"add-demo-user.sh for {user} ended with {code}: {text}");
             added.Add(new { user, roles, answer = text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) });
         }
@@ -549,19 +556,32 @@ public class DemoPayrollPreparation(ITestOutputHelper output)
         using var approver = await approverSession.ApiAsync(recorder, PayrollUi, PayrollAntiforgery, tag);
         using var approver2 = await approver2Session.ApiAsync(recorder, PayrollUi, PayrollAntiforgery, tag);
         using var poster = await posterSession.ApiAsync(recorder, PayrollUi, PayrollAntiforgery, tag);
-        using var auditor = await auditorSession.ApiAsync(recorder, "/", ReviewAntiforgery, tag);
-        using var auditor2 = await auditor2Session.ApiAsync(recorder, "/", ReviewAntiforgery, tag);
         Lap("0-sign-in");
 
         // ------------------------------------------------------------ the run of M1: resumed when posted, created otherwise
         var existing = One(Pay($"select \"Id\" || '|' || \"Status\" from \"PayrollRuns\" where \"RunType\" = 'Regular' and \"Status\" not in (5, 8) and \"PeriodStart\"::date = '{start}'"));
         string runId;
         var resumed = false;
+        var approvedAlready = false;
         if (existing.Length > 0 && existing.Split('|')[1] == "2")
         {
             runId = existing.Split('|')[0];
             resumed = true;
             checks["0-run"] = new { runId, resumed = "posted already: the money steps continue from the batch's state" };
+        }
+        else if (existing.Length > 0 && existing.Split('|')[1] == "4")
+        {
+            // Approved by an earlier attempt (steps 5–8 done by their people): the review and the posting go on from there.
+            runId = existing.Split('|')[0];
+            approvedAlready = true;
+            checks["0-run"] = new { runId, resumed = "approved already: the review and the posting go on" };
+        }
+        else if (existing.Length > 0 && existing.Split('|')[1] is "0" or "1")
+        {
+            // A draft or calculated run of an earlier rehearsal that stopped before its review: calculated again from step 1, not cancelled.
+            RequireReadyForTheRehearsal(month, x);
+            runId = existing.Split('|')[0];
+            checks["0-run"] = new { runId, reused = $"status {existing.Split('|')[1]}: calculated again from step 1" };
         }
         else
         {
@@ -580,8 +600,10 @@ public class DemoPayrollPreparation(ITestOutputHelper output)
 
         Lap("0-run");
 
+        if (!resumed && !approvedAlready)
+            await BeforeThePostingAsync(processor, approver, approver2, processorSession, approverSession, runId, month, x, y, checks, Lap);
         if (!resumed)
-            await BeforeThePostingAsync(recorder, processor, approver, approver2, poster, auditor, auditor2, processorSession, approverSession, runId, month, x, y, checks, Lap);
+            await ReviewAndPostAsync(processor, poster, auditorSession, auditor2Session, runId, month, x, checks, Lap);
 
         var figures = await TheMoneyAsync(processor, approver, approver2, poster, runId, month, x, checks, Lap);
         timing["total"] = total.ElapsedMilliseconds;
@@ -589,9 +611,9 @@ public class DemoPayrollPreparation(ITestOutputHelper output)
         return figures;
     }
 
-    /// <summary>Steps 1, 2, 4 (reads: done by the earlier steps), 5–10: from the calculation to the posting.</summary>
+    /// <summary>Steps 1, 2, 4 (reads: done by the earlier steps), 5–8: from the calculation to the approvals.</summary>
     private async Task BeforeThePostingAsync(
-        EvidenceRecorder recorder, PayrollApi processor, PayrollApi approver, PayrollApi approver2, PayrollApi poster, PayrollApi auditor, PayrollApi auditor2,
+        PayrollApi processor, PayrollApi approver, PayrollApi approver2,
         DemoSession processorUi, DemoSession approverUi, string runId, DateOnly month, string x, string y, Dictionary<string, object?> checks, Action<string> lap)
     {
         var ym = Ym(month);
@@ -631,9 +653,14 @@ public class DemoPayrollPreparation(ITestOutputHelper output)
             Assert.True(valid == HttpStatusCode.OK, $"{step}: validate answered {(int)valid}: {PayrollApi.Error(validBody)} {PayrollApi.Snip(validText)}");
         }
 
+        // A run an earlier attempt calculated and validated has its results frozen (the product refuses a second calculation until a
+        // rejection reopens it): its calculation stands, and the rehearsal goes on from the reads.
         var calcClock = Stopwatch.StartNew();
-        await CalculateAndValidateAsync("5");
+        var frozen = One(Pay($"select (\"Status\" = 1 and \"ResultsFrozen\" and \"ValidatedAtCalculate\")::text from \"PayrollRuns\" where \"Id\" = '{runId}'")) == "true";
+        if (!frozen)
+            await CalculateAndValidateAsync("5");
         var calculationSeconds = calcClock.Elapsed.TotalSeconds;
+        checks["5-earlier-calculation-kept"] = frozen;
         var status5 = await processor.ReadAsync("5-attendance-status", $"api/payroll/runs/{runId}/attendance-status");
         var missing = status5.GetProperty("missingAttendance").GetArrayLength();
         Assert.Equal(0, missing);
@@ -646,8 +673,10 @@ public class DemoPayrollPreparation(ITestOutputHelper output)
         var yBase = Dec(yPayslip.GetProperty("components").EnumerateArray().Single(c => ComponentType(c) == "BaseSalary"), "amount");
         var yDeduction = -Dec(absence[0], "amount");
         var weekdays = WorkingDays(month).Count();
-        Assert.True(new[] { yBase * 2m / 30m, yBase * 2m / weekdays }.Any(e => Math.Abs(e - yDeduction) <= 1m),
-            $"5: Y's absence deduction is not two days of his base (by 30 or by {weekdays} working days).");
+        // Two days' worth: the engine prices a day at the monthly base over 30 (Calendar30) or over the period's working days on payroll's
+        // own calendar, whose official holidays the attendance week does not know (October 2026 has 20 there: base × 2 / 20) — PLAN-59's rule.
+        Assert.True(new[] { yBase * 2m / 30m, yBase * 2m / weekdays, yBase * 2m / (weekdays - 1), yBase * 2m / (weekdays - 2) }.Any(e => Math.Abs(e - yDeduction) <= 1m),
+            $"5: Y's absence deduction is not two days of his base (by 30 or by about {weekdays} working days).");
         var provenance = await processor.ReadAsync("5-provenance", $"api/payroll/runs/{runId}/provenance");
         Assert.Equal(frameworkId, provenance.GetProperty("payrollConfigurationId").GetGuid().ToString("D"));
         var readiness = await processor.ReadAsync("5-bank-readiness", $"api/payroll/runs/{runId}/bank-readiness");
@@ -729,18 +758,48 @@ public class DemoPayrollPreparation(ITestOutputHelper output)
         Assert.Equal("Approved", AcceptancePayrollMonths.RunStatus(run8));
         checks["8-approved"] = new { approvalsRequired = required, approvalsGiven = run8.GetProperty("approvalsGiven").GetInt32(), totalNetPay = Dec(run8, "totalNetPay") };
         lap("8-approve");
+    }
 
-        // 9. the independent review: one auditor opens it, the other closes it
-        var (opened, openedBody, openedText) = await auditor.PostAsync("9-review-open", $"api/payroll/runs/{runId}/audit-records",
-            new { findings = $"DEMO-PAY {ym}: مراجعة مستقلة (تمرين العرض) — طابقت الأسطر الإجمالي ولا ملاحظة" });
-        Assert.True(opened == HttpStatusCode.OK, $"9: the review's opening answered {(int)opened}: {PayrollApi.Error(openedBody)} {PayrollApi.Snip(openedText)}");
-        var recordId = openedBody.GetProperty("recordId").GetGuid().ToString("D");
-        var (closedReview, closedReviewBody, _) = await auditor2.PostAsync("9-review-close", $"api/payroll/audit-records/{recordId}/close");
-        Assert.True(closedReview == HttpStatusCode.OK, $"9: the review's closing answered {(int)closedReview}: {PayrollApi.Error(closedReviewBody)}");
-        checks["9-review"] = new { recordId, openedBy = Auditor, closedBy = Auditor2 };
+    /// <summary>
+    /// Steps 9 and 10: the independent review on its screens («مراجعة الرواتب»: e2e-auditor opens a record, e2e-auditor-2 closes it — the
+    /// review API through <c>/api/payroll</c> answered a cookie session 400 on the demo, 2026-12-03), then the posting by the poster.
+    /// </summary>
+    private static async Task ReviewAndPostAsync(
+        PayrollApi processor, PayrollApi poster, DemoSession auditorUi, DemoSession auditor2Ui, string runId, DateOnly month, string x,
+        Dictionary<string, object?> checks, Action<string> lap)
+    {
+        var ym = Ym(month);
+        var listPath = $"/ui/payroll/PayrollAuditRecords?payrollRunId={runId}";
+        static List<string> OpenRecords(string html) =>
+            Regex.Matches(html, @"PayrollAuditRecords/CloseAudit/([0-9a-fA-F-]{36})").Select(m => m.Groups[1].Value).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var openFlash = "an open record of this run was there already";
+        if (OpenRecords((await auditor2Ui.PageAsync(listPath)).Body).Count == 0)
+        {
+            var createToken = await auditorUi.TokenOfAsync("/ui/payroll/PayrollAuditRecords/Create");
+            var (opened, openedLocation, openedBody) = await auditorUi.PostFormAsync("/ui/payroll/PayrollAuditRecords/Create",
+            [
+                new("PayrollRunId", runId),
+                new("Findings", $"DEMO-PAY {ym}: مراجعة مستقلة (تمرين العرض) — طابقت الأسطر الإجمالي ولا ملاحظة"),
+                new("__RequestVerificationToken", createToken),
+            ]);
+            openFlash = await auditorUi.FlashAfterAsync(openedLocation);
+            Assert.True(opened == 302 && openFlash.Contains("تم فتح سجل المراجعة", StringComparison.Ordinal),
+                $"9: opening the review answered {opened}: {openFlash} {DemoSession.Alerts(openedBody)}");
+        }
+
+        var records = OpenRecords((await auditor2Ui.PageAsync(listPath)).Body);
+        Assert.True(records.Count == 1, $"9: {records.Count} open review record(s) of the run on the second auditor's page.");
+        var closeToken = await auditor2Ui.TokenOfAsync(listPath);
+        var (closed, closedLocation, closedBody) = await auditor2Ui.PostFormAsync($"/ui/payroll/PayrollAuditRecords/CloseAudit/{records[0]}",
+            [new("__RequestVerificationToken", closeToken)]);
+        var closeFlash = await auditor2Ui.FlashAfterAsync(closedLocation);
+        Assert.True(closed == 302 && closeFlash.Contains("تم إغلاق سجل المراجعة", StringComparison.Ordinal),
+            $"9: closing the review answered {closed}: {closeFlash} {DemoSession.Alerts(closedBody)}");
+        checks["9-review"] = new { recordId = records[0], openedBy = Auditor, closedBy = Auditor2, openFlash, closeFlash };
         lap("9-review");
 
         // 10. the posting, by the poster: one batch, X held NO-ACCOUNT
+        var run8 = await processor.ReadAsync("10-run-before", $"api/payroll/runs/{runId}");
         var (postedStatus, postedBody, postedText) = await poster.PostAsync("10-post", $"api/payroll/runs/{runId}/post");
         Assert.True(postedStatus == HttpStatusCode.OK, $"10: post answered {(int)postedStatus}: {PayrollApi.Error(postedBody)} {PayrollApi.Snip(postedText)}");
         var run10 = await processor.ReadAsync("10-run", $"api/payroll/runs/{runId}");
@@ -759,7 +818,6 @@ public class DemoPayrollPreparation(ITestOutputHelper output)
             byStatus = orders10.GroupBy(o => $"{o.Status}:{o.HoldReason}").ToDictionary(g => g.Key, g => g.Count()),
             totalNetPay = Dec(run10, "totalNetPay"),
         };
-        _ = recorder;
         lap("10-post");
     }
 

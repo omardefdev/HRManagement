@@ -131,4 +131,88 @@ Prompt: `docs/acceptance-plans/execution/DEMO-PAY-AGENT-PROMPT.md`. Branch `ops/
   Not changed: the attendance calendar's holidays (none configured on the demo; the tool says so).
   Rebuilt with `-warnaserror`, format clean; gitleaks again before the push.
 
-Next step: D2 — push `ops/demo-payroll-cycle`, open the PR.
+- Gitleaks again (23:12Z): one finding on the progress file, which quoted the old constant; reworded, commit amended (nothing pushed);
+  PRE-PUSH OK. Pushed `ops/demo-payroll-cycle` (4 commits), PR https://github.com/omardefdev/HRManagement/pull/63 opened 23:14:50Z.
+
+## D3 — The demo server, beside the PR's checks
+
+- **D3.1 the users** (`A_users`): first run 23:15:06–23:17:35Z added `e2e-payroll-approver-2`, `e2e-payroll-poster` and `e2e-auditor`,
+  then the script for `e2e-auditor-2` ended 137: **the Keycloak container restarted** (started again 23:17:34Z, `started in 18.255s` at
+  23:17:56Z, healthy; its log before the restart is gone). Cause: `add-demo-user.sh` runs `kcadm` (a JVM, several per user) inside the
+  Keycloak container, whose limit is 1 GiB with about 850 MiB in use (its cgroup had already hit the limit 31 times after the restart).
+  Effect: sign-ins (Keycloak) unavailable about 25 s; the applications stayed up. Fix: the same repository script runs in a one-off
+  container of Keycloak's image that shares its network (`--network container:hrm-keycloak`, so `localhost:8080` is Keycloak) with its own
+  memory, the three secrets passed by name from Keycloak's environment (never printed, never on a command line). `e2e-auditor-2` added that
+  way (23:20:46–23:21:25Z), and the tool's `A_users` changed to it. Second run 23:22:49–23:25:51Z (176 s): **pass**; the four «exists», each
+  role given again (idempotent); Keycloak's restart count unchanged (2).
+  - Screens: `e2e-payroll-approver-2` reaches «تشغيلات الرواتب» and «طلبات بانتظار قرارك» (`DualControl/Inbox`); `e2e-payroll-poster`
+    reaches the runs and «دفعات الصرف»; `e2e-auditor` and `e2e-auditor-2` reach «مراجعة الرواتب» and are refused the runs page (403).
+  - The realm now holds 24 users.
+  - Undo: delete each of the four in Keycloak's console (§7) or `kcadm.sh delete users/<id> -r hrmanagement`; or the backup's restore.
+
+- **D3.2 the regimes** (`B_regimes`, 23:26:19–23:30:42Z; the posts took 259 s): 500 open «unclassified» exceptions before, none of
+  another type; the screen's answer to the first: «تم حل استثناء نظام الخدمة وتطبيق الانتقال.»; 0 refused, 0 left open; 500 resolved
+  `law50` with the `DEMO-PAY:` text, regime transitions 0 → 500, current records without a regime 500 → 0 (the picture's 500 employees).
+  Undo: the backup's restore (a transition is history; HR.Core has no «unclassify»).
+
+- **D3.2 the accounts** (`C_accounts`, 23:30:52–23:36:30Z; 334 s): 425 payable employees; X = `002261f6-…` (the lowest id). 424 registered
+  by `e2e-payroll-processor` and verified by `e2e-payroll-approver` with the demo's reference, 0 refused; X's first account registered and
+  left waiting. Accounts now: 424 `Active` and 1 `PendingVerification` of the preparation (`DPAY`), the checks' 16 `Rejected` and 7
+  `Retired` as before; payable employees without an account in force: 1 (X). Undo: the backup's restore (or each retired by the approver).
+
+- **D3.2 M1's attendance** (`D_attendance_m1`, 2026-10, 23:36:45–23:40:29Z; 221 s): Y = `01b28b6e-…` (the lowest id after X with exactly
+  two seeded absent days in October; nothing to enter). The bulk entry from the root unit: «477 موظف، كُتب 1052 يوم عمل، … و8925 يوم لأن له
+  سجلاً» (the 52 employees in service without a pay profile had no October record). The close for the whole agency by `e2e-delegate-hr`:
+  200, `Closed`, 477 closed, 0 remaining; Y's summary 2 absent days; payroll's receipts 477 after 17 s, Y's 2. No run in October.
+  Undo: the backup's restore (a closed period is not reopened; a change after it is a correction).
+
+- **D3.2 M2's attendance** (`E_attendance_m2`, 2026-11, 23:40:39–23:44:28Z; 211 s): Y's two absent days entered one day at a time on the
+  «تسجيل الحضور» screen (2026-11-01 and 2026-11-02); the bulk entry: «475 موظف، كُتب 10448 يوم عمل، … و2 يوم لأن له سجلاً»; the close: 200,
+  `Closed`, 475 closed, 0 remaining; Y's summary 2 absent days; 475 receipts after 10 s, Y's 2. **No run of November** (0 live).
+- The counts after D3.2 against the picture: regimes 500 → 0 unclassified; accounts 0 → 424 in force + 1 waiting; periods: 2026-08
+  `PartiallyClosed` (17, the checks'), 2026-10 `Closed` (477), 2026-11 `Closed` (475); receipts 17 → 969; runs unchanged (23).
+
+- **D3.3 the rehearsal of M1** (`F_rehearsal_m1`, 2026-10), three attempts, each acting through the product, none cancelling anything:
+  - *1st* (23:44:37–23:49:10Z): sign-ins, steps 1–4 read, the run created (`b5903bdb-…`) by the processor, calculated (job 23:48:54–23:49:02Z,
+    8 s for 425 employees) and validated (23:49:04Z); then the tool's own check of Y's deduction failed: it allowed 2 days by 30 or by the
+    attendance week's 21 working days, but payroll's calendar has 20 in October 2026 (an official holiday): 297,000 × 2 / 20 = 29,700 — the
+    engine is right, PLAN-59's driver allowed 21−1 and 21−2; the tolerance was restored. The run left `Calculated`, results frozen.
+  - *2nd* (23:54:55–00:00:39Z): the tool reused the calculated run, but a second calculation is refused once results are frozen
+    («لا يمكن إعادة الحساب بعد تجميد النتائج»), the product's rule; the tool now keeps a frozen calculation and goes on from its reads. Then
+    steps 5 (reads: nobody missing; Y's «خصم غياب — فترة الحضور 2026-10» two days; provenance `LAW_50_2004` v1; bank readiness: X alone
+    without an account, 424 lines with one), 6 (submitted; rejected by the approver with a note → `Draft`, revision 2), 7 (+25,000 for Y
+    entered by the processor and approved by the approver on the adjustments screens; calculated, validated, submitted; net = gross −
+    deductions + adjustments), 8 (approved by `e2e-payroll-approver` → «1 of 2», then by `e2e-payroll-approver-2` → `Approved`). Step 9's
+    review through the API (`POST /api/payroll/runs/{id}/audit-records` as `e2e-auditor`, with the token of
+    `/api/payroll/audit-records/antiforgery`) answered 400 (an empty ProblemDetails, the antiforgery refusal of an `[ApiController]`): the
+    review API does not take a demo cookie session through the gateway's `/api/payroll` route (to look at in a plan; the acceptance stacks
+    use bearer clients). The review screens are the presenter's path anyway: the tool now opens and closes the record there.
+  - *3rd* (00:03:31–00:09:11Z, 5 min 25 s of which 100 s are six sign-ins): resumed at step 9 on the approved run. 9: `e2e-auditor` opened a
+    record on «مراجعة الرواتب» («تم فتح سجل المراجعة؛ يغلقه مدقق آخر»), `e2e-auditor-2` closed it («تم إغلاق سجل المراجعة.»). 10: posted by
+    `e2e-payroll-poster` → `Posted`, one `Pending` batch, 425 orders: 424 `Draft`, X `Held` `NO-ACCOUNT`. 11: processed → one `Initial` file,
+    424 orders, control total 138,394,185.00 (= the sum of its orders), X not in it; no other hold (no proof-of-life or fraud hold came up).
+    12: X's account verified by the approver → his order pinned, `NO-ACCOUNT` lifted. 13: `submit-held` → a `HeldRelease` file, 1 order,
+    214,205.00. 14: 425 payslips read, each net equal to its order (0 mismatches); the orders add up to the run's net. 15: `ack`
+    (`DEMO-ACK-2026-10`) and the settlement request (`DEMO-STMT-2026-10`, 138,608,390.00) by the poster; the poster's own decision 403; the
+    approver's decision → batch `Settled`, 425 orders `Settled`.
+  - **The figures:** 425 lines; net 138,583,390.00 after the first calculation, 138,608,390.00 after Y's adjustment (two approvals, above
+    the 50,000,000 threshold); X = `002261f6-…`; files Initial 424 · 138,394,185.00 and HeldRelease 1 · 214,205.00; settled 138,608,390.00.
+  - Undo: none by the product (a posted, settled run is history; a reversal would be a new act); the backup's restore.
+
+- **D3.3 X held again for the live demo** (`G_hold_x_for_the_live_demo`, 00:09:46–00:11:36Z): X's account in force (verified at step 12)
+  retired by the approver with the demo's reason, a new test number (`DPAYX…`) registered by the processor and left waiting. M2: period
+  `Closed` (475), 475 receipts, **no run**.
+- **D3.4 the end state** (the picture again, 00:12Z, `artifacts/demo-pay/picture-*-after.txt`, diffed with D0's): what moved is the
+  preparation's and the rehearsal's only —
+  - Payroll: M1's run (`Regular`, `Posted`, revision 2, 425 lines); accounts 424 `Active` + 1 `PendingVerification` (X) + `Retired` 7 → 8
+    (X's first); one `Disbursement` batch `Settled` with 425 orders `Settled` and 2 bank files; one closed review record; one approved
+    `BatchSettle` request; approvals +1 rejection +2 approvals; run jobs +2; adjustments: the 95 free `System` ones and Y's +25,000 now
+    M1's (free 95 → 0, with a run 20 → 116); absence rows applied by M1 279, free 12 → 13 (Y's November row, which M2's run will take);
+    receipts +477 (October) +475 (November).
+  - HR.Core: 500 records `law50`, 500 exceptions resolved, 500 transitions; periods 2026-10 (477) and 2026-11 (475) `Closed`; daily records
+    +1,052 (October, bulk, 52 employees) and +10,450 (November: 10,448 bulk and Y's 2).
+  - Unchanged: employees (500 by status as before), the 23 earlier runs and their 6 batches, the 1,275 `REGIME-BLOCKER` holds of the
+    cancelled 2028-09 runs, fraud alerts (none), the 4 open review records, the 5 `ArrearsAdjust` requests, 2026-08's period, records and
+    17 receipts, the 12 free absence rows of August, the 13 framework versions.
+
+Next step: D3.5 — the older server checks (PAY-54..59, LVA-57, IAM-50..53, OPS-39) file by file, then the smoke.
