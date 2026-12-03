@@ -180,7 +180,7 @@ public sealed class SeparationRecordFactory(
                 repository.Remove(item);
             repository.Remove(record);
             return IsSourceViolation(ex)
-                ? new(false, SourceAlreadyRecordedMessage, null, SeparationRefusalKind.OpenRecord)
+                ? new(false, SourceAlreadyRecordedMessage, null, SeparationRefusalKind.SourceAlreadyRecorded)
                 : new(false, OpenRecordMessage, null, SeparationRefusalKind.OpenRecord);
         }
 

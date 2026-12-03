@@ -576,6 +576,20 @@
           "SQLitePCLRaw.bundle_e_sqlite3": "[2.1.12, )"
         }
       },
+      "compliance.web": {
+        "type": "Project",
+        "dependencies": {
+          "ClosedXML": "[0.105.0, )",
+          "Compliance.Domain": "[1.0.0, )",
+          "Compliance.Infrastructure": "[1.0.0, )",
+          "HRManagement.MessageContracts": "[1.0.0, )",
+          "HRManagement.ServiceDefaults": "[1.0.0, )",
+          "HRManagement.SharedKernel": "[1.0.0, )",
+          "HRManagement.Web.Shared": "[1.0.0, )",
+          "MassTransit": "[8.5.10, )",
+          "SQLitePCLRaw.bundle_e_sqlite3": "[2.1.12, )"
+        }
+      },
       "dev.analytics.application": {
         "type": "Project",
         "dependencies": {

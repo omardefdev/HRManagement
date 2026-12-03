@@ -26,7 +26,8 @@ public sealed class PayProfileWritersTests
         ["HandleEmployeeCreatedHandler"] = "PLAN-55: a new employee's first, inactive, unpriced profile through CreateNextVersion; and a late event fills the empty unit and regime of the employee's current profile, never overwriting one",
         ["HandleTransferExecutedHandler"] = "PAY-G (wave 2): the transfer writes the unit, the regime and the salary difference in place",
         ["HandleSeparationCompletedHandler"] = "PLAN-64: the separation closes the profile at the end of service (it changes no salary)",
-        ["HandleDisciplinaryActionHandler"] = "PLAN-64: a dismissal closes the profile (it changes no salary)",
+        // PLAN-61 (G-ER-02): HandleDisciplinaryActionHandler left the list — a disciplinary action no longer touches a profile.
+        ["RestoreDisciplinaryDeactivationHandler"] = "PLAN-61: a payroll approver restores, case by case and with a reason, a profile a dismissal closed before PLAN-61 (it changes no salary)",
         ["DemoPayrollSeeder"] = "seed: fills an empty database with profiles; it never changes one (the acceptance seeder calls it)",
     };
 

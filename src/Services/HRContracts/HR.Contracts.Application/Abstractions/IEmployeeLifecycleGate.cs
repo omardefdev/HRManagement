@@ -23,6 +23,8 @@ public enum SeparationRefusalKind
     /// <summary>HR.Core did not answer (or answered without the hold, the status or the regime).</summary>
     Unverified,
     OpenRecord,
+    /// <summary>The same inbound source already opened a record (a redelivery, or a concurrent second delivery that met the index).</summary>
+    SourceAlreadyRecorded,
     ContractNotEmployees,
     ContractChoiceRequired,
     TypeNotAllowed,

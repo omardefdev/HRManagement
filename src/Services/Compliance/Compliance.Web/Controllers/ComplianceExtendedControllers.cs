@@ -18,7 +18,6 @@ namespace Compliance.Web.Controllers;
 
 public class LegalCasesController(
     ComplianceDbContext db,
-    IPublishEndpoint publish,
     ICodeGenerationClient codeClient) : Controller
 {
     public async Task<IActionResult> Index() =>
@@ -113,22 +112,24 @@ public class LegalCasesController(
     [Authorize(Policy = HrManagementPolicies.ComplianceWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
+    /// <summary>
+    /// PLAN-61 (§4, G-ER-03): a case's close publishes nothing. A <c>LegalCase</c> has no employee and no outcome, so the judgment it once
+    /// published named nobody (an empty employee) and opened a separation for no one; linking a case to an employee and a judgment with
+    /// an employment effect is ER-F's (wave 2). A judicial separation is made by hand meanwhile (type judicial, with the judgment's
+    /// reference). A case already closed changes nothing.
+    /// </summary>
     public async Task<IActionResult> Close(Guid id)
     {
         var model = await db.LegalCases.FindAsync(id);
         if (model is null) return NotFound();
 
-        model.Status = CaseStatus.Closed;
-
-        await publish.Publish<ILegalJudgmentIssued>(new
+        if (model.Status == CaseStatus.Closed)
         {
-            EmployeeId = Guid.Empty,
-            EffectiveDate = DateTime.UtcNow,
-            JudgmentRef = model.CaseNumber,
-            Notes = model.CourtDetails,
-            SourceSystem = "Compliance",
-            CorrelationId = id.ToString()
-        });
+            TempData["Success"] = "القضية مغلقة مسبقاً";
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        model.Status = CaseStatus.Closed;
         await db.SaveChangesAsync();
 
         TempData["Success"] = "تم إغلاق القضية";

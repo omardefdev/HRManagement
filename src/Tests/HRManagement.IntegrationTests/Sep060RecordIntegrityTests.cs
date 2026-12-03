@@ -371,11 +371,23 @@ public sealed class Sep060RecordIntegrityTests
             await mediator.Send(new ProcessSeparationRequestCommand(employee, SeparationType.Judicial, new DateOnly(2026, 12, 15), "حكم", null));
             Assert.Equal(1, await db.SeparationRecords.CountAsync(r => r.EmployeeId == employee));
 
-            // Another request for the same employee meets the open record: it throws, neither lost nor acted on.
-            var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => mediator.Send(
-                new ProcessSeparationRequestCommand(employee, SeparationType.Medical, new DateOnly(2026, 12, 20), "قرار طبي", null)));
-            Assert.Equal(SeparationRecordFactory.OpenRecordMessage, refused.Message);
+            // Another request for the same employee meets the open record: still no second record. PLAN-61 (§3, rule 2): its reference is
+            // appended to the open record, with a warning, instead of a retry that could never pass.
+            await mediator.Send(new ProcessSeparationRequestCommand(employee, SeparationType.Medical, new DateOnly(2026, 12, 20), "قرار طبي", null,
+                new SeparationRecordSource(SeparationSourceKind.Health, Guid.NewGuid(), "MedicalCommitteeReport:x")));
             Assert.Equal(1, await db.SeparationRecords.CountAsync(r => r.EmployeeId == employee));
+            db.ChangeTracker.Clear();
+            Assert.Contains("MedicalCommitteeReport:x", (await db.SeparationRecords.SingleAsync(r => r.EmployeeId == employee)).LaterSourceReferences);
+        }
+
+        // A refusal a person can fix still throws, for the broker's retry: HR.Core silent.
+        var (silent, silentDb, silentMediator) = await ScopeAsync(_ => SeparationGateResult.Refuse(SeparationRefusalKind.Unverified, HttpEmployeeLifecycleGate.UnverifiedMessage));
+        using (silent)
+        {
+            var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => silentMediator.Send(
+                new ProcessSeparationRequestCommand(Guid.NewGuid(), SeparationType.Judicial, new DateOnly(2026, 12, 20), "حكم", null)));
+            Assert.Equal(HttpEmployeeLifecycleGate.UnverifiedMessage, refused.Message);
+            Assert.Equal(0, await silentDb.SeparationRecords.CountAsync());
         }
     }
 
@@ -386,10 +398,12 @@ public sealed class Sep060RecordIntegrityTests
         var (scope, db, mediator) = await ScopeAsync(_ => SeparationGateResult.Refuse(SeparationRefusalKind.ServiceEnded, message));
         using (scope)
         {
-            var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => mediator.Send(
-                new ProcessSeparationRequestCommand(Guid.NewGuid(), SeparationType.Resignation, new DateOnly(2026, 12, 15), null, null)));
-            Assert.Equal(message, refused.Message);
+            // PLAN-61 (P-7): refused as the form is (no record), and for good: no retry can change an ended service, so the request is
+            // logged and counted rather than thrown back to the broker.
+            await mediator.Send(
+                new ProcessSeparationRequestCommand(Guid.NewGuid(), SeparationType.Resignation, new DateOnly(2026, 12, 15), null, null));
             Assert.Equal(0, await db.SeparationRecords.CountAsync());
+            Assert.Equal(0, await db.ServiceTransactions.CountAsync());
         }
     }
 }

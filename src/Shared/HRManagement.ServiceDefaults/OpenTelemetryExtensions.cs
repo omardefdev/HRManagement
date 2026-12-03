@@ -63,6 +63,8 @@ public static class OpenTelemetryExtensions
                         "hrm.payroll.run",
                         // PLAN-37: archive_reference_failures_total (Records.Archive.Infrastructure ArchiveReferenceMetrics).
                         "HRManagement.RecordsArchive",
+                        // PLAN-61: separation_inbound_rejected_total{source,reason} (HR.Contracts.Application SeparationInboundMetrics).
+                        "HRManagement.Separation",
                         "MassTransit")
                     .AddPrometheusExporter();
 

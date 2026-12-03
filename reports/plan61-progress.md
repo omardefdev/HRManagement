@@ -90,3 +90,32 @@ P0 results (details in `reports/plan61-baseline.md`):
   source). Unit 2,173/2,173; integration 247 (+43 skipped); architecture 246/246.
 - Finished P2 (UTC): 2026-12-03T13:31:57Z
 - Next step: P3 — the inbound handler and its refusal kinds, the dismissal consumer, the medical/judicial/resignation consumers, the finality badges; Payroll's handler, the report and the restore, the script; the close's guard and the inventory.
+
+## P3 — the inbound sources, Payroll, Compliance
+
+- Inbound (`ProcessSeparationRequestHandler`): the source (`SeparationRecordSource`) checked first (a redelivery opens nothing); PLAN-60's
+  idempotency kept for a source without an id; the refusal judged by its kind — permanent (EmployeeMissing/Unknown/ServiceEnded) logged
+  and counted (`separation_inbound_rejected{source,reason}`, meter `HRManagement.Separation`, added to `OpenTelemetryExtensions`), no
+  throw; `OpenRecord` → the reference appended to `LaterSourceReferences` (no duplicate line; a concurrent second delivery of the same
+  source that meets the open-record index first is recognised and appends nothing); `SourceAlreadyRecorded` (the source index) →
+  nothing; the rest thrown (broker retry/error).
+- Consumers: `DisciplinaryDismissalSeparationConsumer` (new; Dismissal only; Damascus date of `IssuedAt`); HR.Contracts'
+  `MedicalDecisionIssuedConsumer` (MEDICAL_RETIREMENT only, report id from CorrelationId); `LegalJudgmentIssuedConsumer` (case id from
+  CorrelationId, JudgmentRef); `ResignationSubmittedConsumer` (Ess).
+- Payroll: the deactivation removed from `HandleDisciplinaryActionHandler` (deduction and marker stay); `ListDisciplinaryDeactivations`
+  and `RestoreDisciplinaryDeactivation` (reason ≥ 20, refused after a settlement or for an unlisted profile, 409 during a calculation,
+  idempotent, history snapshot + `EntityAuditLog` + `SecurityAudit`); `PayrollDisciplinaryDeactivationsController`
+  (`api/payroll/disciplinary-deactivations`, `[OrgScopeCentralOnly]`, `PayrollApprove`, antiforgery GET); `PayProfileWritersTests`: the
+  handler leaves, the restore's handler enters — the list stays at 6 (net zero; the ceiling does not grow).
+- Compliance: `LegalCasesController.Close` — a closed case changes nothing; no publication (the bus dependency removed).
+- `scripts/sep061-disciplinary-profiles.ps1` (ASCII; list by default; `-Apply -ProfileIds -Reason`; cookie or token).
+- Docs touched now (the inventory's rule R4): `EVENT_PUBLISHER_INVENTORY.md`, `MESSAGE_EVENT_MATRIX.md`.
+- Tests: `Sep061InboundMappingTests` (unit, 17), `Sep061InboundSeparationPostgresTests` (Testcontainers, 2: the race through a
+  rendezvous interceptor, the index), `PayrollDisciplinaryNoDeactivationTests` + `Sep061DisciplinaryRestoreTests` (unit), 
+  `Sep061ComplianceCloseTests` (unit; the unit project now references Compliance.Web as it does four other web projects). Adapted:
+  `Sep060RecordIntegrityTests`' two inbound tests (P-7 flipped them: the open record takes the reference; an ended service is counted, not
+  thrown — a retryable refusal, HR.Core silent, still throws).
+- Results: full unit suite 7,645/7,645 (8 min 21 s); full architecture 444/444; separation filters integration 247 (+45 skipped);
+  Testcontainers 295 (two adapted tests then fixed and rerun green).
+- Finished P3 (UTC): 2026-12-03T14:01:02Z
+- Next step: P4 — personas a-leaver-53 (HQ 62) and a-disciplined (HQ 36) and their counts; the fixture's law53 copies; AcSep61LegalTypesSingleEntryTests a..h; the AC-SEP-61 months window (2032-01..06); the older classes (AcSep60, AcInt37, AcS2s42, AcSep60VpsChecks); ci-scope/ac-ownership; sep061-validate.ps1 (-SelfTest), sep060-validate.ps1's second allowance.
