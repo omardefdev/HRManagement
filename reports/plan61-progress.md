@@ -248,3 +248,77 @@ P0 results (details in `reports/plan61-baseline.md`):
 - Finished P6 (UTC): 2026-12-03T17:38:14Z
 - Next step: P7 — the Release build `-warnaserror`; the local CI steps in a fresh clone (compiler servers off); `plan035-prepush.ps1`;
   `release/plan-61` (`origin/main` + the feature `--no-ff`); `reports/plan61-pr.md`; the push; the PR.
+
+## P7 — local gates, the release branch, the PR
+
+- Testcontainers: P5's run (17:13:39Z → 17:29:58Z, 349/350, 1 skipped) stands — after it only documents, reports and the PR's
+  description changed.
+- The PR's description committed first (`d54f88ce`: the pre-push check compares the local CI summary's commit with HEAD).
+- Release build `-warnaserror`: 0 warnings, 0 errors (300 s).
+- Local CI steps in a fresh clone of `d54f88ce` (`/home/omar/plan61-ci-clone`, compiler servers off; `run-steps.sh --all
+  --continue-on-error`, 17:44:17Z → 18:32:26Z, 48 min 9 s): **87 passed, 0 failed, 5 not run and named** (Integration tests
+  (Testcontainers): run natively, 349/1; Coverage gate, Install ReportGenerator, Generate coverage report: they follow it; Verify Docker
+  builds: images built here one at a time). Unit 7,652, architecture 444, integration (in-memory) 692 passed and 4 skipped.
+- `plan035-prepush.ps1` (18:33Z, 75 s): gitleaks, actionlint, cilocal (the five named by `-AllowNotRun`), forbidden, nonprod,
+  signatures — PASS.
+- `release/plan-61` = `origin/main` `e569ce0a` + the feature merged `--no-ff` (`efcac7c2`, tree `e4083e10` identical to `d54f88ce`'s).
+  **One push** 18:34:46Z. **PR #64** opened 18:34:52Z (https://github.com/omardefdev/HRManagement/pull/64), bound in the app.
+- Finished P7 (UTC): 2026-12-03T18:35:18Z
+- Next step: P8 — SSH and P-17's condition; the backup (verified) and the picture; the older checks' picture values on the old tag; the GHCR build of release/plan-61, the deploy; AcSep61VpsChecks; the older server checks; the smoke.
+
+## P8 — the demo server
+
+| # | Time (UTC) | Change | Undo |
+|---|-----------|--------|------|
+| 1 | 18:35:48 | Backup `/opt/hrm/backups/pre-plan61-20261203T183548Z` (700, files 600): `pg_dumpall.sql` 93,795,178 bytes, 17 `CREATE DATABASE`, `env.backup`, `SHA256SUMS` verified (18 s) | delete the folder when not needed |
+| 2 | 18:37:26–18:49:38 | GHCR build of `release/plan-61` (`action=build`, run 47175884267): 19 of 19 jobs green, tag `efcac7c22d4f` | none |
+| 3 | 18:56:44–19:03:51 | Deploy `scripts/vps/deploy.ps1 -Tag efcac7c22d4f` (previous `b48068776b84`), first attempt, 421 s: scp 11, pull 113, up 166, bootstrap 87 (the two SEP061 migrations by the table owner), Keycloak reconcile 17, healthy 16; smoke 50 pass, 0 fail, 1 warn (the client-side port probe) | `scripts/vps/deploy.ps1 -Tag b48068776b84` (or `-Rollback`); possible, not advised — see OPS «التراجع» |
+
+- SSH with host-key checking on; the pinned ED25519 key `SHA256:qWIfQls882KM/nQ99yV/WFU2Wk08t6DIb8o+pUMGsto` matched. The running tag
+  `b48068776b84` is on `origin/main`; 27 G free on the demo's `/` (P-17: ≥ 15).
+- The picture again (`picture-pre-deploy.txt`): as P0's (P0's one wrong column aside): no record with an empty employee, no dismissal
+  marker; contracts Active 470, Expired 15, Terminated 15; employees 0:425, 2:15, 3:10, 4:25, 5:25.
+- The older checks' «as before this deploy» values taken on the old tag (18:37–18:56Z) by their own read-only picture checks
+  (AC-PAY-54, -55, -56, -58, -59, AC-LVA-57, AC-SEP-60's backfill and «nothing moved»; the three that need their variables failed as
+  expected and recorded the values) → `artifacts/plan61/vps/older.env` (33 values) and `sep061.env` (`SEP061_VPS_TAG=efcac7c22d4f`,
+  `EMPTY=0`, `DEACTIVATIONS=0`).
+- `Server_services_log_the_repository_legal_pack_fingerprint` right after the deploy (19:04Z): **Pass**.
+- **The picture checks again after the deploy, before anything writes** (19:04:31Z → 19:23:19Z, each alone, with `older.env`):
+  **8/8** — AC-PAY-54/55/56/58 migrations and money as before, AC-PAY-59 nothing moved, AC-LVA-57 no record/run/line changed,
+  AC-SEP-60's backfill (`Draft|t|10`, `Executing|f|16`, 1 link) and «nothing else moved» (Payroll's six checksums, the contracts and
+  the employees by status).
+- **`AcSep61VpsChecks`** (19:23:27Z → 19:31:15Z, each alone): **5/5, first run** —
+  - the release: 16 containers on `efcac7c22d4f`, all healthy, both SEP061 migrations applied and the last of the tree, hr-contracts-web's
+    line `sha256=f6ca5beb… separationRules=4`;
+  - the migrations' data: no empty-employee record open, 0 cancelled by PLAN-61 (as P0 predicted), the ten columns, the source index,
+    `FORCE` on the three tables; 27 records, all `Manual`;
+  - the catalog: `AllowedTypes` for a law50 demo employee — the seven types, all `ApprovedInterim`, resignation 30 days, no
+    `contract_end`; `EndOfContract` refused with the law50 message, a resignation 5 days ahead without a reason refused by its notice,
+    the employee's records 1 before and after (no record created); `e2e-delegate-hr` posts `Terminated` on `Employees/Edit` of an active
+    employee with no realm user: no terminal option offered, refused with the journey's link, the row and its history unchanged;
+  - one Resignation (`e2e-maker-contracts`, record `1d5c401f-…`, effective 2027-01-03, the letter's reference): `Draft|Manual|
+    ApprovedInterim`, no instance, then cancelled «PLAN-61 server check: cancelled as drafted (never submitted)»; no check record left
+    open;
+  - the deactivations (`e2e-payroll-approver`, GET only): **0 listed** (as the picture predicted: no dismissal ever reached Payroll on the
+    demo); nothing restored.
+- The demo's one open `EndOfContract` Draft (law50, the seed's) stays as it was: the catalog will refuse it at submission or execution —
+  listed for the owner (cancel it with a reason, or change its type).
+- The older server checks started 19:31:33Z (84, each alone, `--blame-hang-timeout 20m`).
+- **PR #64's checks** (run 47175408410, 18:34:55Z → 19:37:51Z, 1 h 3 min): **16 of 16 green** (`gh pr checks`). The `prodlike` stage
+  18:51:27Z → 19:27:01Z (35 min 34 s of its 65): journey 1/1, **`main` 102/102** (AC-SEP-61a..h with the 18 other classes, 10 min 24 s),
+  the isolated classes and s2s42 green. The evidence of record: the run's `acceptance-evidence` artifact (id 15766526189), totals
+  58 proven, 25 passed but not proving, 8 stale, 6 not run, 0 fail, 1 blocked; the gate passed.
+- **The older server checks** (PLAN-36..60, FIX-CAREERS-REF and DEMO-PAY's: `AcOps36VpsBootTests` and its partials, `AcInt37VpsServerTests`;
+  36j excepted; the eight picture checks and the fingerprint ran first, above; each alone, `--blame-hang-timeout 20m`;
+  19:31:33Z → 22:46:10Z, 3 h 15 min): **79 of 84**; three rerun alone and passed (22:46:57Z → 22:49:54Z): AC-IAM-53's and AC-PAY-58's
+  screens (`chromewebdata/` at sign-in, a 60 s navigation timeout — this machine's browser flicker) and `AC_OPS_39_vps_e` (its `kcadm`
+  inside the demo's Keycloak, cut by its `timeout 60` while Keycloak sat at 947.6 MiB of its 1 GiB; Keycloak itself healthy, no restart,
+  not OOM-killed). **82 of 84.** The two: `AC_POL_47` the migration (reads `artifacts/plan47/vps/fingerprint-before.json`, lost with the
+  Windows machine, since PLAN-53) and `AC_POL_49` the migration (the drafts `Core.Recruitment` and `IDCard.Lifecycle` left by PLAN-59's
+  server run on 2026-11-27, before PLAN-60's and this deploy) — both as PLAN-60 recorded them.
+- `scripts/vps/smoke.ps1 -RequireIntegrationWiring` (22:50:44Z): 50 pass, 0 fail, 1 warn (the client-side port probe).
+- The committed evidence the server suites rewrote restored with git (`acceptance-evidence/*/vps/`), their untracked summaries removed;
+  today's MSG-040 replay report moved to `artifacts/plan61/vps/`.
+- `docs/OPS_VPS_SINGLE_HOST.md`: PLAN-61's section completed (what the migrations did, the backup, the deploy table, what the checks leave).
+- Finished P8 (UTC): 2026-12-03T22:51:21Z
+- Next step: P9 — the final report completed; the P8 and P9 commits on release/plan-61, one push (code tree unchanged: the run is reused); the merge when green; the merge note on docs/plan-61-merge-note; keep-awake stopped.
