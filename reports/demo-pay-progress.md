@@ -265,5 +265,10 @@ Prompt: `docs/acceptance-plans/execution/DEMO-PAY-AGENT-PROMPT.md`. Branch `ops/
 - `reports/demo-pay-final-report.md` written: the counts, the rehearsal step by step, the checks adapted and the meaning each keeps, the older
   checks' results, what the next plans must know, what was found, the backup and the undo, the timing.
 
-Next step: D5 — push, wait for every check of PR #63, merge with `gh pr merge 63 --merge`, then the merge note on `docs/demo-pay-merge-note`
-and the keep-awake process stopped (`kill 384100`).
+- Pushed `aecf67f3` (03:08:16Z); CI run on it 03:08:21–03:30Z: every one of the 16 checks green (watched in the turn, five minutes at a time).
+- **Merged** PR #63 with `gh pr merge 63 --merge` at 03:30:46Z: merge commit `e569ce0a` on `main`. `git switch main; git pull --ff-only`;
+  this note on the local branch `docs/demo-pay-merge-note` (no second PR). The keep-awake process (PID 384100) stopped.
+- The demo keeps its tag `b48068776b84`; nothing was deployed. M1 (2026-10) `Settled`; M2 (2026-11) closed with no run; X waiting.
+- Finished D5 (UTC): 2026-12-03T03:31:07Z
+
+Total: 2026-12-02T21:51:01Z → the stamp above (about 5 h 40 min), with no stand-still.
