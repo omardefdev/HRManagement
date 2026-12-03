@@ -215,4 +215,41 @@ Prompt: `docs/acceptance-plans/execution/DEMO-PAY-AGENT-PROMPT.md`. Branch `ops/
     cancelled 2028-09 runs, fraud alerts (none), the 4 open review records, the 5 `ArrearsAdjust` requests, 2026-08's period, records and
     17 receipts, the 12 free absence rows of August, the 13 framework versions.
 
-Next step: D3.5 — the older server checks (PAY-54..59, LVA-57, IAM-50..53, OPS-39) file by file, then the smoke.
+- **Pushed** `fc771264` (00:26Z): the tool's server-side fixes (users from a sibling container, payroll's calendar for a day's pay, a frozen or
+  approved run resumed, the review on its screens), the script header's note on `add-demo-user.sh`, the OPS rows. CI on it: every check
+  green by 01:40Z.
+- **D3.5 the older server checks** (`artifacts/demo-pay/older/`, one file at a time by their tests' names, each under
+  `--blame-hang-timeout 20m`, 00:12:34–02:45:58Z, 2 h 33 min), then `smoke.ps1 -RequireIntegrationWiring`:
+
+  | File | Result | Time |
+  |---|---|---|
+  | `AcPay54VpsChecks.cs` | 4/4 | 00:12:34–00:29:49 |
+  | `AcPay55VpsChecks.cs` (adapted) | **5/5** | 00:29:49–00:49:28 |
+  | `AcPay56VpsChecks.cs` (migration adapted) | 5/5 | 00:49:28–01:10:38 |
+  | `AcPay58VpsChecks.cs` | 5/5 | 01:10:38–01:22:12 |
+  | `AcPay59VpsChecks.cs` | 2/4, then 4/4 (below) | 01:22:12–01:25:43 |
+  | `AcLva57VpsChecks.cs` (migration and gate adapted) | **5/5** | 01:25:43–01:58:57 |
+  | `AcIam50VpsChecks.cs` | 4/4 | 01:58:57–02:10:30 |
+  | `AcIam51VpsChecks.cs` | 4/4 | 02:10:30–02:15:02 |
+  | `AcIam52VpsChecks.cs` | 4/4 | 02:15:02–02:24:45 |
+  | `AcIam53VpsChecks.cs` | 3/4 (below) | 02:24:45–02:39:00 |
+  | `AcOps39VpsChecks.cs` | 2/2 (36f-like recreate of every service included) | 02:39:00–02:45:58 |
+  | `smoke.ps1 -RequireIntegrationWiring` | 50 pass, 0 fail, 1 warn (the client-side port probe, as always) | 02:46:55 |
+
+  - AC-PAY-59 «nothing moved … as in the picture» and «the release runs …» failed on missing variables (`PAY059_VPS_*`, `PAY059_VPS_TAG`),
+    which a plan sets from its pre-deploy picture: not the demo's state. With the picture taken at 02:47Z by the check's own expressions and
+    the running tag `b48068776b84`, both pass alone (02:47:27–02:49:07Z).
+  - AC-IAM-53 «the salary and reference change screens …»: three runs alone (02:49, 02:52, 03:00Z) failed in Chromium on this machine:
+    `chromewebdata/` at sign-in, then `net::ERR_NETWORK_CHANGED` ×5, then a 60 s navigation timeout — while payroll-web answered the same pages
+    in about 20 ms (its request log). This machine's known flicker (the owner's crash-looping `hrm-keycloak` dev container, «Restarting»
+    during the runs; not touched); nothing of this task touches those pages. Not passed from here; the other three IAM-53 checks pass.
+  - What the checks left, as on every run: two more cancelled 2028-09 runs of AC-PAY-56 (now with pinned lines, which the adapted readiness
+    check skips), CHK55 accounts rejected (16 → 18) and retired (7 → 8), AC-PAY-55's account check retired the second-lowest employee's
+    `DPAY` account by its own verification and gave it back (same number, verified with the demo's reference), cancelled salary changes,
+    August corrections. Committed evidence the checks rewrote (`acceptance-evidence/AC-OPS-39/vps/`) restored.
+- **The demo after the checks** (`Z_status`, 03:03–03:05:56Z): 0 open «unclassified» exceptions, 0 records without a regime; accounts 424
+  `DPAY` in force, 1 waiting (X), 2 `DPAY` retired; payable without an account in force: 1 (X); M1 `Regular:Posted:revision 2`, period
+  closed (477), 477 receipts; M2 period closed (475), 475 receipts, **no run**; no later month ended yet.
+- Finished D3 (UTC): 2026-12-03T03:06:29Z
+
+Next step: D4 — the script's figures and timings, the runbook's pointer (already written, to commit), then D5.
