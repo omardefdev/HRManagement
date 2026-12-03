@@ -1,3 +1,4 @@
+using HR.Core.Domain.Enums;
 using HR.Core.Domain.Entities;
 using HRManagement.SharedKernel.Enums;
 
@@ -36,7 +37,8 @@ public static class EmployeeLegalLifecycleService
             EmploymentStatus.Anonymized,
             "AnonymizeEmployee — سياسة معتمدة",
             actorId,
-            historyEntries);
+            historyEntries,
+            StatusChangeSource.LegalLifecycle);
         if (!ok) return (false, err);
 
         var token = employee.Id.ToString("N")[..8].ToUpperInvariant();
@@ -73,7 +75,8 @@ public static class EmployeeLegalLifecycleService
             EmploymentStatus.Merged,
             $"MergeEmployees → {target.Id}",
             actorId,
-            historyEntries);
+            historyEntries,
+            StatusChangeSource.LegalLifecycle);
         if (!ok) return (false, err);
 
         source.MergedIntoEmployeeId = target.Id;
@@ -102,6 +105,7 @@ public static class EmployeeLegalLifecycleService
             $"UnmergeEmployees ← {source.MergedIntoEmployeeId}",
             actorId,
             historyEntries,
+            StatusChangeSource.LegalLifecycle,
             allowAdminOverride: true);
         if (!ok) return (false, err);
 

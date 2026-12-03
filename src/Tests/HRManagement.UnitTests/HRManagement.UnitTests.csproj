@@ -52,6 +52,8 @@
     <ProjectReference Include="..\..\Services\AdminLogistics\Admin.Logistics.Domain\Admin.Logistics.Domain.csproj" />
     <ProjectReference Include="..\..\Services\AdminLogistics\Admin.Logistics.Infrastructure\Admin.Logistics.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Services\AdminLogistics\Admin.Logistics.Web\Admin.Logistics.Web.csproj" />
+    <!-- PLAN-61 (P-9): the legal case close's tests (no publication). -->
+    <ProjectReference Include="..\..\Services\Compliance\Compliance.Web\Compliance.Web.csproj" />
     <ProjectReference Include="..\..\Services\ITInfrastructure\IT.Infrastructure.Domain\IT.Infrastructure.Domain.csproj" />
     <ProjectReference Include="..\..\Services\ITInfrastructure\IT.Infra.Infrastructure\IT.Infra.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Services\DevAnalytics\Dev.Analytics.Application\Dev.Analytics.Application.csproj" />

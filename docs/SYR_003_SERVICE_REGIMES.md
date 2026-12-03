@@ -173,3 +173,35 @@ Completes SYR-003 runtime gaps after movement binding: Article 159 structured wo
 Migrations: `SYR009_Article159Governance` (HRCore), `SYR009_SeparationRegimeBinding` (Contracts), `SYR009_PromotionDelegationMovement` (Movements).
 
 Tests: `Syr009RegimeLifecycleTests.cs`. Validate: `scripts/syr003-validate.ps1` PLAN-SYR-09 block.
+
+## Separation types catalog (PLAN-61)
+
+`separation_rules[]` is now **v2**: each regime lists its types, and each type carries its own rule. The v1 shape
+(`allowed_types[]`, one `notice_days`) is still read, so an image rolled back reads the file it shipped with.
+
+| Field | Meaning |
+|-------|---------|
+| `code` | `resignation`, `retirement`, `termination`, `medical`, `disciplinary`, `judicial`, `death`; `contract_end` for `law53` only |
+| `notice_days` | resignation 30 days (60 in `special_judiciary`); 0 for every other type |
+| `approval` | `sensitive` for `disciplinary` and `judicial` (the sensitive chain of `SEPARATION-APPROVAL`); `standard` otherwise |
+| `evidence` | `resignation_letter`, `medical_report_ref`, `decision_ref`, `judgment_ref`, `death_certificate`; none for the others |
+| `legal_source_id` | `SYR-LAW-50-2004` and `SYR-LAW-53-2021` from the register; `null` for the special regimes (their law is not in the register) |
+| `article` | `null` until the official text: never invented |
+| `status` | `ApprovedInterim` for every row; a v2 type with no status reads as `PendingLegalReview` |
+
+- **One reader.** `ServiceRegimeSeparationRules` (`GetRules`, `GetTypeRule`, `ValidateSeparationType`) and
+  `SeparationTypeCatalog` in HR.Contracts.Application, which resolves the employee's regime (`ResolveRegimeAsync`) and
+  judges a draft at five points: creation (with the notice), inbound creation, edit, submission (with the evidence and,
+  for a sourced record, the finality line) and execution. It fails closed: an unreadable regime refuses («تعذّر التحقق من
+  نظام خدمة الموظف — لم يُنفَّذ الإجراء.»), a type outside the regime is refused before any record, and a
+  `PendingLegalReview` rule is refused unless `Separation:LegalCatalog:AllowPendingLegalReview` is true (Development only).
+- **Notice.** A resignation whose effective date is closer than its notice needs a reason of 20 characters or more and
+  goes to the sensitive chain; the reason is stored only when the date is short.
+- **Evidence.** The record keeps `EvidenceReference`, `EvidenceDate` and an optional `EvidenceFileId`; a `death` needs the
+  certificate's number and its date equal to the effective date. The record also keeps `LegalRuleStatus`, and the
+  separation screens show the interim badge, the source and «المادة: قيد الإسناد».
+- **The pages.** `SeparationRecords/AllowedTypes` (GET) serves the employee's types to the wizard and the create/edit
+  forms (`wwwroot/js/separation-types.js`); the server judges again on every POST.
+
+Tests: `Sep061TypeCatalogTests`, `Sep061InboundMappingTests`, `Sep061MigrationPostgreSqlTests`; acceptance AC-SEP-61a..c.
+Validate: `scripts/sep061-validate.ps1` (`-SelfTest`).

@@ -121,7 +121,7 @@ public class AcSep60OutcomeSweepTests
         try
         {
             using var maker = await ScreenSession.OpenAsync(Maker, s.Recorder);
-            var effective = TodayInDamascus().AddDays(7);
+            var effective = TodayInDamascus().AddDays(ResignationNoticeDays);
             a = await CreateAsync(maker, copyA, "Resignation", effective, "create-a", created);
             c = await CreateAsync(maker, copyC, "Resignation", effective, "create-c", created);
             b = await CreateAsync(maker, copyB, "Resignation", effective, "create-b", created);

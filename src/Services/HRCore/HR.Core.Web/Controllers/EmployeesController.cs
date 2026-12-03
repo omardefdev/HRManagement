@@ -1,3 +1,4 @@
+using HR.Core.Domain.Enums;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
@@ -395,11 +396,18 @@ public class EmployeesController : Controller
                 vm.CurrentStatus,
                 "تحديث من واجهة إدارة الموظفين",
                 actorId,
-                historyBatch);
+                historyBatch,
+                StatusChangeSource.ManualEdit);
 
             if (!ok)
             {
                 ModelState.AddModelError(nameof(vm.CurrentStatus), statusError ?? "تعذر تحديث الحالة.");
+                // PLAN-61 (§2): a terminal status comes from the separation journey: the page links to its first step for this employee.
+                if (EmployeeLifecycleService.IsServiceEnding(vm.CurrentStatus))
+                    ViewData["SeparationJourneyUrl"] = $"/ui/hr-contracts/SeparationWizard/Step1?employeeId={employee.Id:D}";
+                // The status stays: the page shows the one the employee has, not the one refused.
+                vm.CurrentStatus = oldStatus;
+                ModelState.SetModelValue(nameof(vm.CurrentStatus), oldStatus.ToString(), oldStatus.ToString());
                 await PopulateOrgUnitsAsync(vm);
                 ViewBag.CadreLocked = HrCadreVisibility.GetRestrictedCadre(User);
                 return View(vm);
@@ -417,7 +425,7 @@ public class EmployeesController : Controller
         }
         else
         {
-            employee.CurrentStatus = vm.CurrentStatus;
+            // PLAN-61: the unchanged status is not written back; the other fields are saved.
             await _context.SaveChangesAsync();
         }
 

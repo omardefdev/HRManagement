@@ -22,17 +22,17 @@ namespace HRManagement.IntegrationTests;
 /// </summary>
 public sealed class Sep060RecordIntegrityTests
 {
-    private sealed class StubGate(Func<Guid, (bool, string?)> start) : IEmployeeLifecycleGate
+    private sealed class StubGate(Func<Guid, SeparationGateResult> start) : IEmployeeLifecycleGate
     {
-        public Task<(bool Allowed, string? Error)> AssertCanStartSeparationAsync(Guid employeeId, CancellationToken ct) =>
+        public Task<SeparationGateResult> AssertCanStartSeparationAsync(Guid employeeId, CancellationToken ct) =>
             Task.FromResult(start(employeeId));
 
-        public Task<(bool Allowed, string? Error)> AssertCanPublishSeparationAsync(Guid employeeId, CancellationToken ct) =>
-            Task.FromResult<(bool, string?)>((true, null));
+        public Task<SeparationGateResult> AssertCanPublishSeparationAsync(Guid employeeId, CancellationToken ct) =>
+            Task.FromResult(SeparationGateResult.Allow);
     }
 
     private static async Task<(IServiceScope Scope, ContractsDbContext Db, IMediator Mediator)> ScopeAsync(
-        Func<Guid, (bool, string?)>? start = null)
+        Func<Guid, SeparationGateResult>? start = null)
     {
         var connection = new SqliteConnection("Data Source=:memory:");
         connection.Open();
@@ -40,7 +40,7 @@ public sealed class Sep060RecordIntegrityTests
         services.AddLogging();
         services.AddDbContext<ContractsDbContext>(o => o.UseSqlite(connection));
         services.AddSingleton<IEventPublisher>(new SpyEventPublisher());
-        services.AddSingleton<IEmployeeLifecycleGate>(new StubGate(start ?? (_ => (true, null))));
+        services.AddSingleton<IEmployeeLifecycleGate>(new StubGate(start ?? (_ => SeparationGateResult.Allow)));
         services.AddContractsApplicationForTests();
         var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
         var scope = provider.CreateScope();
@@ -50,7 +50,8 @@ public sealed class Sep060RecordIntegrityTests
     }
 
     private static SeparationRecordDto Dto(Guid employee, Guid? contract = null, DateOnly? effective = null) =>
-        new(null, employee, contract, SeparationType.Resignation, effective ?? new DateOnly(2026, 12, 31), "سبب", null);
+        // PLAN-61 (P-12): a termination (no notice, no evidence): these tests are about the record's integrity, not its type.
+        new(null, employee, contract, SeparationType.Termination, effective ?? new DateOnly(2026, 12, 31), "سبب", null);
 
     private static async Task<Contract> ContractAsync(ContractsDbContext db, Guid employee, ContractStatus status)
     {
@@ -69,7 +70,7 @@ public sealed class Sep060RecordIntegrityTests
     [Fact]
     public async Task An_employee_HR_Core_does_not_know_is_refused()
     {
-        var (scope, db, mediator) = await ScopeAsync(_ => (false, HttpEmployeeLifecycleGate.NotFoundMessage));
+        var (scope, db, mediator) = await ScopeAsync(_ => SeparationGateResult.Refuse(SeparationRefusalKind.EmployeeUnknown, HttpEmployeeLifecycleGate.NotFoundMessage));
         using (scope)
         {
             var result = await mediator.Send(new CreateSeparationRecordCommand(Dto(Guid.NewGuid())));
@@ -84,7 +85,7 @@ public sealed class Sep060RecordIntegrityTests
     public async Task An_employee_whose_service_ended_is_refused_by_the_status_name()
     {
         var message = HttpEmployeeLifecycleGate.TerminalStatusMessage(HRManagement.SharedKernel.Enums.EmploymentStatus.Retired);
-        var (scope, db, mediator) = await ScopeAsync(_ => (false, message));
+        var (scope, db, mediator) = await ScopeAsync(_ => SeparationGateResult.Refuse(SeparationRefusalKind.ServiceEnded, message));
         using (scope)
         {
             var result = await mediator.Send(new CreateSeparationRecordCommand(Dto(Guid.NewGuid())));
@@ -97,7 +98,7 @@ public sealed class Sep060RecordIntegrityTests
     [Fact]
     public async Task A_check_that_cannot_answer_refuses()
     {
-        var (scope, db, mediator) = await ScopeAsync(_ => (false, HttpEmployeeLifecycleGate.UnverifiedMessage));
+        var (scope, db, mediator) = await ScopeAsync(_ => SeparationGateResult.Refuse(SeparationRefusalKind.Unverified, HttpEmployeeLifecycleGate.UnverifiedMessage));
         using (scope)
         {
             var result = await mediator.Send(new CreateSeparationRecordCommand(Dto(Guid.NewGuid())));
@@ -110,7 +111,7 @@ public sealed class Sep060RecordIntegrityTests
     public async Task No_employee_is_refused_before_the_gate()
     {
         var asked = 0;
-        var (scope, _, mediator) = await ScopeAsync(_ => { asked++; return (true, null); });
+        var (scope, _, mediator) = await ScopeAsync(_ => { asked++; return SeparationGateResult.Allow; });
         using (scope)
         {
             var result = await mediator.Send(new CreateSeparationRecordCommand(Dto(Guid.Empty)));
@@ -370,11 +371,23 @@ public sealed class Sep060RecordIntegrityTests
             await mediator.Send(new ProcessSeparationRequestCommand(employee, SeparationType.Judicial, new DateOnly(2026, 12, 15), "حكم", null));
             Assert.Equal(1, await db.SeparationRecords.CountAsync(r => r.EmployeeId == employee));
 
-            // Another request for the same employee meets the open record: it throws, neither lost nor acted on.
-            var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => mediator.Send(
-                new ProcessSeparationRequestCommand(employee, SeparationType.Medical, new DateOnly(2026, 12, 20), "قرار طبي", null)));
-            Assert.Equal(SeparationRecordFactory.OpenRecordMessage, refused.Message);
+            // Another request for the same employee meets the open record: still no second record. PLAN-61 (§3, rule 2): its reference is
+            // appended to the open record, with a warning, instead of a retry that could never pass.
+            await mediator.Send(new ProcessSeparationRequestCommand(employee, SeparationType.Medical, new DateOnly(2026, 12, 20), "قرار طبي", null,
+                new SeparationRecordSource(SeparationSourceKind.Health, Guid.NewGuid(), "MedicalCommitteeReport:x")));
             Assert.Equal(1, await db.SeparationRecords.CountAsync(r => r.EmployeeId == employee));
+            db.ChangeTracker.Clear();
+            Assert.Contains("MedicalCommitteeReport:x", (await db.SeparationRecords.SingleAsync(r => r.EmployeeId == employee)).LaterSourceReferences);
+        }
+
+        // A refusal a person can fix still throws, for the broker's retry: HR.Core silent.
+        var (silent, silentDb, silentMediator) = await ScopeAsync(_ => SeparationGateResult.Refuse(SeparationRefusalKind.Unverified, HttpEmployeeLifecycleGate.UnverifiedMessage));
+        using (silent)
+        {
+            var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => silentMediator.Send(
+                new ProcessSeparationRequestCommand(Guid.NewGuid(), SeparationType.Judicial, new DateOnly(2026, 12, 20), "حكم", null)));
+            Assert.Equal(HttpEmployeeLifecycleGate.UnverifiedMessage, refused.Message);
+            Assert.Equal(0, await silentDb.SeparationRecords.CountAsync());
         }
     }
 
@@ -382,13 +395,15 @@ public sealed class Sep060RecordIntegrityTests
     public async Task The_inbound_request_is_refused_as_the_form_is_when_the_service_ended()
     {
         var message = HttpEmployeeLifecycleGate.TerminalStatusMessage(HRManagement.SharedKernel.Enums.EmploymentStatus.Resigned);
-        var (scope, db, mediator) = await ScopeAsync(_ => (false, message));
+        var (scope, db, mediator) = await ScopeAsync(_ => SeparationGateResult.Refuse(SeparationRefusalKind.ServiceEnded, message));
         using (scope)
         {
-            var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => mediator.Send(
-                new ProcessSeparationRequestCommand(Guid.NewGuid(), SeparationType.Resignation, new DateOnly(2026, 12, 15), null, null)));
-            Assert.Equal(message, refused.Message);
+            // PLAN-61 (P-7): refused as the form is (no record), and for good: no retry can change an ended service, so the request is
+            // logged and counted rather than thrown back to the broker.
+            await mediator.Send(
+                new ProcessSeparationRequestCommand(Guid.NewGuid(), SeparationType.Resignation, new DateOnly(2026, 12, 15), null, null));
             Assert.Equal(0, await db.SeparationRecords.CountAsync());
+            Assert.Equal(0, await db.ServiceTransactions.CountAsync());
         }
     }
 }

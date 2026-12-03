@@ -309,6 +309,40 @@
       "enabled": true
     },
     {
+      "id": "a-leaver-53",
+      "username": "acc-a-leaver-53",
+      "passwordEnv": "ACCEPTANCE_A_LEAVER_53_PASSWORD",
+      "roles": [
+        "hr-employee"
+      ],
+      "tenantCode": "AGENCY-A",
+      "tenantId": "a0000001-0000-4000-8000-000000000001",
+      "employeeSiteCode": "HQ",
+      "employeeOrdinal": 62,
+      "purpose": "PLAN-61: the law53 leaver template of AC-SEP-61 - never separated itself; AcceptanceLeaverFixture copies its unit and grade into a new employee whose own employment record is classified law53 (no contract: only law50 test contract types are seeded)",
+      "scenarios": [
+        "AC-SEP-61"
+      ],
+      "enabled": true
+    },
+    {
+      "id": "a-disciplined",
+      "username": "acc-a-disciplined",
+      "passwordEnv": "ACCEPTANCE_A_DISCIPLINED_PASSWORD",
+      "roles": [
+        "hr-employee"
+      ],
+      "tenantCode": "AGENCY-A",
+      "tenantId": "a0000001-0000-4000-8000-000000000001",
+      "employeeSiteCode": "HQ",
+      "employeeOrdinal": 36,
+      "purpose": "PLAN-61: the subject of AC-SEP-61e's dismissal and AC-SEP-61h's restored profile - an active, priced pay profile and a law50 regime that no other persona, class or month registry uses; his profile is active at the end of every test",
+      "scenarios": [
+        "AC-SEP-61"
+      ],
+      "enabled": true
+    },
+    {
       "id": "a-movements",
       "username": "acc-a-movements",
       "passwordEnv": "ACCEPTANCE_A_MOVEMENTS_PASSWORD",

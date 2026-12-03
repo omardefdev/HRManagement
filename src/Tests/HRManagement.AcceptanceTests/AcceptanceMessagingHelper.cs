@@ -103,6 +103,44 @@ public static class AcceptanceMessagingHelper
         }, tenantId, correlationId, messageId, duplicateCount);
 
     /// <summary>
+    /// PLAN-61 (AC-SEP-61e): an approved disciplinary action, as Compliance's <c>DisciplinaryApprovalOutcomeConsumer</c> publishes it — used
+    /// to deliver one action again with a new message id (the source's index, not the inbox, keeps it to one separation Draft).
+    /// </summary>
+    public static Task<Guid> PublishDisciplinaryActionTakenAsync(
+        Guid tenantId, Guid employeeId, Guid actionId, string actionType, DateTime issuedAt, string correlationId,
+        Guid? messageId = null, int duplicateCount = 1) =>
+        PublishAsync<IDisciplinaryActionTaken>(new
+        {
+            EmployeeId = employeeId,
+            ActionType = actionType,
+            IssuedAt = issuedAt,
+            Notes = "AC-SEP-61e: إعادة تسليم الإجراء نفسه",
+            ComplaintId = (Guid?)null,
+            CorrelationId = (Guid?)null,
+            SourceSystem = "Compliance",
+            PenaltyDays = 0,
+            ActionId = actionId,
+            TenantId = (Guid?)tenantId
+        }, tenantId, correlationId, messageId, duplicateCount);
+
+    /// <summary>
+    /// PLAN-61 (AC-SEP-61g): a judgment as Compliance's case close published it before PLAN-61 — with an empty employee. HR.Contracts
+    /// refuses it for good and counts it (<c>separation_inbound_rejected_total</c>); no record is made.
+    /// </summary>
+    public static Task<Guid> PublishLegalJudgmentIssuedAsync(
+        Guid tenantId, Guid employeeId, string judgmentRef, Guid caseId, string correlationId, Guid? messageId = null) =>
+        PublishAsync<ILegalJudgmentIssued>(new
+        {
+            EmployeeId = employeeId,
+            EffectiveDate = DateTime.UtcNow,
+            JudgmentRef = judgmentRef,
+            Notes = "AC-SEP-61g: حكم بلا موظف",
+            SourceSystem = "Compliance",
+            CorrelationId = caseId.ToString("D"),
+            TenantId = (Guid?)tenantId
+        }, tenantId, correlationId, messageId, 1);
+
+    /// <summary>
     /// PLAN-57 (AC-LVA-57d): one version of an attendance summary, as HR.Core publishes it. Used to deliver a version again (a
     /// duplicate) and to deliver an older version after a newer one; the real versions come from the close and the corrections.
     /// </summary>

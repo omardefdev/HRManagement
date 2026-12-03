@@ -1,3 +1,4 @@
+using HR.Contracts.Application.Services;
 using HR.Contracts.Application.Abstractions;
 using HR.Contracts.Application.Features.SeparationRecords;
 using HR.Contracts.Domain.Entities;
@@ -39,11 +40,13 @@ public sealed class Sep060ExecutionTests
 
     private sealed class HoldGate(bool hold) : IEmployeeLifecycleGate
     {
-        public Task<(bool Allowed, string? Error)> AssertCanStartSeparationAsync(Guid employeeId, CancellationToken ct) =>
-            Task.FromResult<(bool, string?)>((true, null));
+        public Task<SeparationGateResult> AssertCanStartSeparationAsync(Guid employeeId, CancellationToken ct) =>
+            Task.FromResult(SeparationGateResult.Allow);
 
-        public Task<(bool Allowed, string? Error)> AssertCanPublishSeparationAsync(Guid employeeId, CancellationToken ct) =>
-            Task.FromResult<(bool, string?)>(hold ? (false, "الموظف تحت حجز قانوني (Legal Hold) — لا يمكن تنفيذ الفصل.") : (true, null));
+        public Task<SeparationGateResult> AssertCanPublishSeparationAsync(Guid employeeId, CancellationToken ct) =>
+            Task.FromResult(hold
+                ? SeparationGateResult.Refuse(SeparationRefusalKind.LegalHold, "الموظف تحت حجز قانوني (Legal Hold) — لا يمكن تنفيذ الفصل.")
+                : SeparationGateResult.Allow);
     }
 
     /// <summary>Fails the save that would execute a record, to show that nothing of the execution is kept.</summary>
@@ -61,14 +64,14 @@ public sealed class Sep060ExecutionTests
     }
 
     private sealed record Host(IServiceScope Scope, ContractsDbContext Db, SpyEventPublisher Spy, FixedTime Time,
-        FakeWorkflowApprovalClient Engine, FailExecutionSave Failure) : IDisposable
+        FakeWorkflowApprovalClient Engine, FailExecutionSave Failure, FakeHrCoreActiveRegimeClient Regimes) : IDisposable
     {
         public IServiceProvider Services => Scope.ServiceProvider;
         public void Dispose() => Scope.Dispose();
     }
 
     private static async Task<Host> HostAsync(
-        DateTimeOffset? now = null, bool hold = false, FakeRegimeMode regime = FakeRegimeMode.Law50)
+        DateTimeOffset? now = null, bool hold = false)
     {
         var connection = new SqliteConnection("Data Source=:memory:");
         connection.Open();
@@ -83,12 +86,15 @@ public sealed class Sep060ExecutionTests
         services.AddSingleton<IEmployeeLifecycleGate>(new HoldGate(hold));
         services.AddSingleton<TimeProvider>(time);
         services.AddSingleton<IWorkflowApprovalClient>(engine);
-        services.AddContractsApplicationForTests(new FakeHrCoreActiveRegimeClient(regime));
+        // PLAN-61: the regime is read at the creation too (the catalog), so HR.Core answers law50 there; a test that proves the
+        // execution's regime check takes the regime away afterwards (Host.Regimes).
+        var regimes = new FakeHrCoreActiveRegimeClient();
+        services.AddContractsApplicationForTests(regimes);
         var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
         var scope = provider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ContractsDbContext>();
         await db.Database.EnsureCreatedAsync();
-        return new Host(scope, db, spy, time, engine, failure);
+        return new Host(scope, db, spy, time, engine, failure, regimes);
     }
 
     private static async Task<Contract> ActiveContractAsync(Host h, Guid employee, DateOnly start)
@@ -111,8 +117,9 @@ public sealed class Sep060ExecutionTests
     [Fact]
     public async Task A_record_that_is_not_approved_is_refused_first_whatever_else_is_missing()
     {
-        using var h = await HostAsync(hold: true, regime: FakeRegimeMode.NoRegime);
+        using var h = await HostAsync(hold: true);
         var id = await SeparationJourneyDriver.CreateAsync(h.Services, Guid.NewGuid(), null, new DateOnly(2027, 6, 1));
+        h.Regimes.Mode = FakeRegimeMode.NoRegime;
         Assert.Equal((false, ExecuteSeparationHandler.NotApprovedMessage), await SeparationJourneyDriver.ExecuteAsync(h.Services, id));
         Assert.Equal(0, h.Spy.SeparationSagaStartedCount);
     }
@@ -120,10 +127,12 @@ public sealed class Sep060ExecutionTests
     [Fact]
     public async Task Then_the_decision_then_the_items_then_the_date_then_the_hold_then_the_regime()
     {
-        using var h = await HostAsync(hold: true, regime: FakeRegimeMode.NoRegime);
+        using var h = await HostAsync(hold: true);
         var future = new DateOnly(2026, 12, 15);
         var id = await SeparationJourneyDriver.CreateAsync(h.Services, Guid.NewGuid(), null, future);
         await SeparationJourneyDriver.ApproveAsync(h.Services, id);
+        // PLAN-61: the regime is gone after the approval: the execution's regime check is still the last one.
+        h.Regimes.Mode = FakeRegimeMode.NoRegime;
         Assert.Equal((false, ExecuteSeparationHandler.NoDecisionMessage), await SeparationJourneyDriver.ExecuteAsync(h.Services, id));
 
         await SeparationJourneyDriver.IssueDecisionAsync(h.Services, id);
@@ -143,9 +152,11 @@ public sealed class Sep060ExecutionTests
     [Fact]
     public async Task With_no_hold_the_regime_is_the_last_check()
     {
-        using var h = await HostAsync(regime: FakeRegimeMode.NoRegime);
+        using var h = await HostAsync();
         var id = await SeparationJourneyDriver.ReadyToExecuteAsync(h.Services, Guid.NewGuid(), null, new DateOnly(2026, 11, 1));
-        Assert.Equal((false, ServiceRegimeSeparationRules.RegimeRulesNotFoundMessage), await SeparationJourneyDriver.ExecuteAsync(h.Services, id));
+        // PLAN-61: the regime is read again at the execution, fail-closed, with the catalog's message (rule 6).
+        h.Regimes.Mode = FakeRegimeMode.NoRegime;
+        Assert.Equal((false, SeparationTypeCatalog.RegimeUnverifiedMessage), await SeparationJourneyDriver.ExecuteAsync(h.Services, id));
         Assert.Equal(SeparationStatus.Approved, (await ReadAsync(h, id)).Status);
     }
 

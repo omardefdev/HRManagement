@@ -150,6 +150,22 @@ Prompt: `docs/acceptance-plans/execution/FIX-CAREERS-REF-AGENT-PROMPT.md`. Branc
   HR.Core's workflow, service to service) does not cross the careers route, and the staff routes forward what they did; the failed
   jobs were rerun (attempt 2, 2026-12-02 20:15Z).
 
+## F5 — The report, the merge, the note
+
+- `reports/fix-careers-ref-final-report.md` committed (`07853040`) with F4's commit (`43cac8b2`); both pushed 2026-12-02 20:24:49Z.
+  The first run's partial rerun could not start: the acceptance images artifact of 2026-11-28 had expired; the push started a full
+  run on the final head.
+- **PR #62's checks on `07853040`:** all 16 green — Gitleaks, Reuse check, Dedupe, CodeQL (15 min 38 s), E2E (14 min 49 s), CI
+  (46 min 2 s), Acceptance images (17 min 28 s), the stages lab-main (32 min 18 s), lab-rest (16 min 9 s), prodlike (50 min 7 s,
+  AC-WF-46j green this time), prodlike-cycle (16 min 38 s), prodlike-final (51 min 27 s), prodlike-policy (11 min 5 s), leastpriv
+  (16 min 45 s), meta, and the roll-up Acceptance. From the push to the last check: 70 min 29 s.
+- **Merged** with `gh pr merge 62 --merge` at 2026-12-02T21:36:17Z: merge commit `fcfebe20`. `main` pulled (fast-forward). The
+  post-merge `ci` run on `main` (46976119994): success in 74 s.
+- This note on the local branch `docs/fix-careers-ref-merge-note` (no second PR; the next plan brings it in, as PLAN-60's).
+- The keep-awake process (PID 191659) stopped; the CI clone `/home/omar/fixref-ci-clone` removed. No acceptance container or volume
+  left; the demo runs `b48068776b84`.
+- Finished F5 (UTC): 2026-12-02T21:40:00Z
+
 ## Server changes (with undo)
 
 | When (UTC) | Change | Undo |
@@ -168,8 +184,11 @@ Prompt: `docs/acceptance-plans/execution/FIX-CAREERS-REF-AGENT-PROMPT.md`. Branc
 - F4: backup 52 s; GHCR build 9 min 57 s; deploy 11 min 48 s (record 598 s); the new server check 210 s; the chain of 11 checks
   27 min, the two reruns 4.6 min; smoke 57 s. CI attempt 1: prodlike stage 45 min 23 s.
 - Stood still: about 4 days 0 h 46 min (2026-11-28 19:26Z → 2026-12-02 20:12Z), the session's process ended and the machine rebooted.
+- F5: PR #62's final run 70 min 29 s (from the push to the last check); the post-merge run 74 s.
+- **Whole task:** 2026-11-28 15:26:09Z → 2026-12-02 21:40Z, of which about 4 days 0 h 46 min stood still; working time about
+  5 h 20 min (4 h 00 min on 2026-11-28, 1 h 28 min on 2026-12-02).
 
 ## Next step
 
-F4's commit (the server check, the ops section, this record), then F5: the final report, both pushed; wait for every check of
-PR #62; merge with `gh pr merge 62 --merge`; `main` pulled; the merge note on `docs/fix-careers-ref-merge-note`; stop the keep-awake.
+None: the task is done. The owner's decision on a candidate notification provider (`Notifications:Candidate:Provider`, SMTP and SMS
+credentials) stays open; see the final report.

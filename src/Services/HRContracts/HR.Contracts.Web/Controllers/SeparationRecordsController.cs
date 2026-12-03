@@ -1,6 +1,7 @@
 using HR.Contracts.Application.Features.Lookup;
 using HR.Contracts.Domain.Enums;
 using HR.Contracts.Application.Features.SeparationRecords;
+using HR.Contracts.Application.Services;
 using HR.Contracts.Application.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -103,6 +104,38 @@ public class SeparationRecordsController : Controller
         return Json(contracts.Select(c => new { id = c.Id, label = c.Label }));
     }
 
+    /// <summary>
+    /// PLAN-61 (§1): the types the employee's service regime allows, each with its Arabic name, notice, evidence and legal status, for the
+    /// creation forms. The module's read policy and the class's stance (the employee within the caller's scope), as <c>EmployeeContracts</c>.
+    /// HR.Core silent, or no classified regime: <c>ok: false</c> with the refusal the creation would give.
+    /// </summary>
+    [HttpGet]
+    public async Task<IActionResult> AllowedTypes(Guid employeeId, [FromServices] SeparationTypeCatalog catalog)
+    {
+        var answer = await catalog.GetAllowedTypesAsync(employeeId, HttpContext.RequestAborted);
+        return Json(new
+        {
+            ok = answer.Success,
+            error = answer.Error,
+            regime = answer.RegimeId,
+            regimeName = answer.RegimeName,
+            types = answer.Types.Select(t => new
+            {
+                type = t.Type.ToString(),
+                code = t.Code,
+                name = t.Name,
+                noticeDays = t.NoticeDays,
+                sensitive = t.Sensitive,
+                evidence = t.Evidence,
+                evidenceLabel = t.EvidenceLabel,
+                legalStatus = t.LegalStatus,
+                legalStatusLabel = t.LegalStatusLabel,
+                source = t.SourceLabel,
+                article = t.ArticleLabel
+            })
+        });
+    }
+
     public async Task<IActionResult> Create()
     {
         var vm = new SeparationRecordCreateViewModel();
@@ -113,11 +146,12 @@ public class SeparationRecordsController : Controller
     [Authorize(Policy = HrManagementPolicies.HrContractsWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(SeparationRecordCreateViewModel vm)
+    public async Task<IActionResult> Create(SeparationRecordCreateViewModel vm, [FromServices] IFileReferenceClient fileRefs)
     {
         await PopulateContractsAsync(vm);
         if (!ModelState.IsValid) return View(vm);
-        // PLAN-60 (§6): the one factory checks the employee (PLAN-42's gate with his status), his open records and his contract.
+        // PLAN-60 (§6): the one factory checks the employee (PLAN-42's gate with his status), his open records and his contract;
+        // PLAN-61 (§1): the type against the catalog of his regime, and its notice.
         var created = await _mediator.Send(new CreateSeparationRecordCommand(MapCreate(vm)));
         if (!created.Success)
         {
@@ -125,11 +159,12 @@ public class SeparationRecordsController : Controller
             return View(vm);
         }
 
+        await HoldEvidenceFileAsync(fileRefs, created.Record!.Id, vm.EvidenceFileId);
         TempData["Success"] = "تم تسجيل سجل الفصل";
         return RedirectToAction(nameof(Index));
     }
 
-    public async Task<IActionResult> Edit(Guid id)
+    public async Task<IActionResult> Edit(Guid id, [FromServices] SeparationClock clock)
     {
         var r = await _mediator.Send(new GetSeparationRecordByIdQuery(id));
         if (r == null) return NotFound();
@@ -143,6 +178,10 @@ public class SeparationRecordsController : Controller
             EffectiveDate = r.EffectiveDate,
             Reason = r.Reason,
             Documents = r.Documents,
+            EvidenceReference = r.EvidenceReference,
+            EvidenceDate = r.EvidenceDate,
+            NoticeExceptionReason = r.NoticeExceptionReason,
+            RequestDate = clock.DateOf(r.CreatedAt),
             Status = r.Status
         };
         await PopulateContractsAsync(vm);
@@ -152,7 +191,7 @@ public class SeparationRecordsController : Controller
     [Authorize(Policy = HrManagementPolicies.HrContractsWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(Guid id, SeparationRecordEditViewModel vm)
+    public async Task<IActionResult> Edit(Guid id, SeparationRecordEditViewModel vm, [FromServices] IFileReferenceClient fileRefs)
     {
         if (id != vm.Id) return BadRequest();
         await PopulateContractsAsync(vm);
@@ -164,6 +203,7 @@ public class SeparationRecordsController : Controller
             ModelState.AddModelError(string.Empty, error);
             return View(vm);
         }
+        await HoldEvidenceFileAsync(fileRefs, id, vm.EvidenceFileId);
         TempData["Success"] = "تم تحديث سجل الفصل";
         return RedirectToAction(nameof(Details), new { id });
     }
@@ -259,9 +299,10 @@ public class SeparationRecordsController : Controller
     [Authorize(Policy = HrManagementPolicies.HrContractsWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Submit(Guid id)
+    public async Task<IActionResult> Submit(Guid id, string? finalityConfirmation)
     {
-        var result = await _mediator.Send(new SubmitSeparationCommand(id, ParseUserId()));
+        // PLAN-61 (§3): a disciplinary decision's Draft also carries the submitter's written confirmation of its finality.
+        var result = await _mediator.Send(new SubmitSeparationCommand(id, ParseUserId(), finalityConfirmation));
         if (result.Success)
             TempData["Success"] = result.Finished ? "انتهى مسار الاعتماد وطُبّقت نتيجته." : "قُدِّم سجل الفصل للاعتماد في صندوق العمل.";
         else
@@ -296,6 +337,26 @@ public class SeparationRecordsController : Controller
         return RedirectToAction(nameof(Details), new { id });
     }
 
+    /// <summary>
+    /// PLAN-61 (P-5): the evidence's scan is held by the record in FileStorage (idempotent). A refusal leaves the record as saved and says
+    /// so: the scan is optional, and the edit can attach it again.
+    /// </summary>
+    internal async Task HoldEvidenceFileAsync(IFileReferenceClient fileRefs, Guid recordId, Guid? fileId)
+    {
+        if (fileId is not Guid file)
+            return;
+        try
+        {
+            await fileRefs.RegisterReferenceAsync(file, FileReferenceClientExtensions.BuildHolderKey(
+                HrFileServices.HrContracts, nameof(HR.Contracts.Domain.Entities.SeparationRecord), recordId,
+                nameof(HR.Contracts.Domain.Entities.SeparationRecord.EvidenceFileId)));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            TempData["Warning"] = "حُفظ سجل الفصل، وتعذّر ربط صورة الدليل بملفه الآن — أعد إرفاقها من التعديل.";
+        }
+    }
+
     private static string OutcomeLabel(string outcome) => outcome switch
     {
         HRManagement.ServiceDefaults.Workflow.CrossService.WorkflowApprovalOutcomes.Approved => "معتمد",
@@ -311,8 +372,10 @@ public class SeparationRecordsController : Controller
     }
 
     private static SeparationRecordDto MapCreate(SeparationRecordCreateViewModel vm) =>
-        new(null, vm.EmployeeId, vm.ContractId, vm.SeparationType, vm.EffectiveDate, vm.Reason, vm.Documents);
+        new(null, vm.EmployeeId, vm.ContractId, vm.SeparationType, vm.EffectiveDate, vm.Reason, vm.Documents,
+            vm.EvidenceReference, vm.EvidenceDate, vm.NoticeExceptionReason, vm.EvidenceFileId);
 
     private static SeparationRecordDto MapEdit(SeparationRecordEditViewModel vm) =>
-        new(vm.Id, vm.EmployeeId, vm.ContractId, vm.SeparationType, vm.EffectiveDate, vm.Reason, vm.Documents);
+        new(vm.Id, vm.EmployeeId, vm.ContractId, vm.SeparationType, vm.EffectiveDate, vm.Reason, vm.Documents,
+            vm.EvidenceReference, vm.EvidenceDate, vm.NoticeExceptionReason, vm.EvidenceFileId);
 }

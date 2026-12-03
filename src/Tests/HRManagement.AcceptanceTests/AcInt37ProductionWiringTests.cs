@@ -125,7 +125,9 @@ public class AcInt37ProductionWiringTests
         var separationHtml = await maker.PostAsync("separation", "ui/hr-contracts/SeparationWizard/Step1", "ui/hr-contracts/SeparationWizard/Step1",
         [
             new("EmployeeId", employee), new("ContractId", await SeparationContractAsync(employee)), new("SeparationType", "Resignation"),
-            new("EffectiveDate", day.AddDays(30).ToString("yyyy-MM-dd")), new("Reason", "AC-INT-37a")
+            new("EffectiveDate", day.AddDays(30).ToString("yyyy-MM-dd")), new("Reason", "AC-INT-37a"),
+            // PLAN-61 (P-12): fifty days ahead (the notice is thirty from Damascus's today), with the letter's reference.
+            new("EvidenceReference", "AC-INT-37a: كتاب الاستقالة")
         ]);
 
         var rows = (await Db("hr_contracts_db",
@@ -476,7 +478,8 @@ public class AcInt37ProductionWiringTests
         await s["a-contracts-maker"].PostAsync("resignation", "ui/hr-contracts/SeparationWizard/Step1", "ui/hr-contracts/SeparationWizard/Step1",
         [
             new("EmployeeId", employee), new("ContractId", await SeparationContractAsync(employee)), new("SeparationType", "Resignation"),
-            new("EffectiveDate", day.ToString("yyyy-MM-dd")), new("Reason", "AC-INT-37e")
+            new("EffectiveDate", day.ToString("yyyy-MM-dd")), new("Reason", "AC-INT-37e"),
+            new("EvidenceReference", "AC-INT-37e: كتاب الاستقالة")
         ]);
         Assert.Equal(1, await DbCount("hr_contracts_db",
             $"SELECT COUNT(*) FROM \"SeparationRecords\" WHERE \"EmployeeId\"='{employee}' AND \"CreatedAt\" >= '{Since(start)}';"));

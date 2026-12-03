@@ -40,7 +40,10 @@ public record ProcessProbationEvaluationCompletedCommand(Guid EmployeeId, Guid C
 public record ProcessLeaveRequestedCommand(Guid RequestId, Guid EmployeeId, LeaveType LeaveType, DateOnly StartDate, DateOnly EndDate, int DurationDays, string? Notes, Guid? OrgUnitId = null) : IRequest;
 public record ProcessAdvanceRequestedCommand(Guid RequestId, Guid EmployeeId, decimal Amount, string? Reason, Guid? OrgUnitId = null) : IRequest;
 public record ProcessJobChangeRequestedCommand(Guid RequestId, Guid EmployeeId, string CurrentTitle, string NewTitle, DateOnly EffectiveDate, string? Reason) : IRequest;
-public record ProcessSeparationRequestCommand(Guid EmployeeId, SeparationType SeparationType, DateOnly EffectiveDate, string? Reason, string? Documents) : IRequest;
+/// <summary>An inbound separation request. PLAN-61 (§3-§5): its source (kind, id, reference); one source opens one Draft.</summary>
+public record ProcessSeparationRequestCommand(
+    Guid EmployeeId, SeparationType SeparationType, DateOnly EffectiveDate, string? Reason, string? Documents,
+    SeparationRecordSource? Source = null) : IRequest;
 public record ProcessTransactionRegisteredInDiwanCommand(Guid TransactionId, string DiwanNumber) : IRequest;
 
 public class ProcessCandidateAcceptedHandler(
@@ -439,29 +442,103 @@ public class ProcessJobChangeRequestedHandler(
 
 public class ProcessSeparationRequestHandler(
     IContractsRepository repository,
-    SeparationRecordFactory factory) : IRequestHandler<ProcessSeparationRequestCommand>
+    SeparationRecordFactory factory,
+    ILogger<ProcessSeparationRequestHandler> logger) : IRequestHandler<ProcessSeparationRequestCommand>
 {
     public async Task Handle(ProcessSeparationRequestCommand request, CancellationToken cancellationToken)
     {
-        // The same request already recorded (employee, date, type, not executed) is this entry's idempotency.
-        var existing = await repository.SeparationRecords
-            .AnyAsync(r => r.EmployeeId == request.EmployeeId
-                && r.EffectiveDate == request.EffectiveDate
-                && r.SeparationType == request.SeparationType
-                && !r.SeparationEventPublished, cancellationToken);
-        if (existing)
-            return;
+        var source = request.Source ?? SeparationRecordSource.Manual;
 
-        // PLAN-60 (§6): the one creation path — the employee (exists, service not ended, no legal hold; PLAN-42's gate, fail-closed),
-        // no other open record, the contract his. A refusal throws, as PLAN-42's hold does: the message stays in the broker's retry and
-        // error path, neither lost nor acted on. No person created the record: its CreatedBy stays empty (P-7).
+        // PLAN-61: the same source again (a redelivery with a new message id) opens nothing and is no error. A source without an id keeps
+        // PLAN-60's idempotency: the same employee, date and type, not executed.
+        if (source.EntityId is Guid sourceId)
+        {
+            if (await repository.SeparationRecords.AnyAsync(
+                    r => r.SourceKind == source.Kind && r.SourceEntityId == sourceId, cancellationToken))
+            {
+                logger.LogInformation("Inbound separation: source {SourceKind} {SourceId} already has its record.", source.Kind, sourceId);
+                return;
+            }
+        }
+        else if (await repository.SeparationRecords.AnyAsync(
+                     r => r.EmployeeId == request.EmployeeId
+                          && r.EffectiveDate == request.EffectiveDate
+                          && r.SeparationType == request.SeparationType
+                          && !r.SeparationEventPublished, cancellationToken))
+        {
+            return;
+        }
+
+        // PLAN-60 (§6): the one creation path; PLAN-61: the type against the catalog. No person created the record: its CreatedBy stays
+        // empty (P-7), and its source reference is its evidence.
         var created = await factory.CreateAsync(
             new SeparationRecordDraft(
                 request.EmployeeId, null, request.SeparationType, request.EffectiveDate, request.Reason, request.Documents,
-                "Inbound separation request"),
+                "Inbound separation request")
+            {
+                Source = source
+            },
             cancellationToken);
-        if (!created.Success)
-            throw new InvalidOperationException(created.Error);
+        if (created.Success)
+            return;
+
+        // PLAN-61 (P-7): judged by the refusal's kind, never by its text.
+        switch (created.Kind)
+        {
+            case SeparationRefusalKind.SourceAlreadyRecorded:
+                // A concurrent second delivery of the same source met the index: the first one's record stands.
+                logger.LogInformation("Inbound separation: source {SourceKind} {SourceId} recorded by a concurrent delivery.",
+                    source.Kind, source.EntityId);
+                return;
+
+            case SeparationRefusalKind.OpenRecord:
+                await AppendToOpenRecordAsync(request, source, cancellationToken);
+                return;
+
+            case var permanent when SeparationRefusalKinds.IsPermanentForInbound(permanent):
+                // No employee, one HR.Core does not know, or one whose service ended: no retry can change it. Logged and counted.
+                logger.LogWarning(
+                    "Inbound separation from {SourceKind} refused for good ({Reason}); employee {EmployeeId}, source id {SourceId}.",
+                    source.Kind, permanent, request.EmployeeId, source.EntityId);
+                SeparationInboundMetrics.CountRejected(source.Kind.ToString(), permanent.ToString());
+                return;
+
+            default:
+                // HR.Core silent, a legal hold, no classified regime, a type the regime refuses: the request stays in the broker's
+                // retry and error path, neither lost nor acted on (PLAN-60's rule).
+                throw new InvalidOperationException(created.Error);
+        }
+    }
+
+    /// <summary>
+    /// The employee already has an open record: no second one. The new source's reference is appended to that record's
+    /// <c>LaterSourceReferences</c> (append-only), with a warning.
+    /// </summary>
+    private async Task AppendToOpenRecordAsync(ProcessSeparationRequestCommand request, SeparationRecordSource source, CancellationToken ct)
+    {
+        var open = SeparationWorkflowRules.OpenStatuses.ToList();
+        var record = await repository.SeparationRecords.FirstOrDefaultAsync(
+            r => r.EmployeeId == request.EmployeeId && open.Contains(r.Status), ct);
+        if (record is null)
+            throw new InvalidOperationException(SeparationRecordFactory.OpenRecordMessage);
+
+        // A concurrent second delivery of the same source can meet the open-record index before the source's: the open record is the
+        // first delivery's own, and nothing is appended.
+        if (source.EntityId is Guid sourceId && record.SourceKind == source.Kind && record.SourceEntityId == sourceId)
+            return;
+
+        var reference = string.IsNullOrWhiteSpace(source.Reference) ? source.Kind.ToString() : source.Reference.Trim();
+        var line = $"{source.Kind}: {reference} — {SeparationApprovalService.TypeLabel(request.SeparationType)} — " +
+                   $"{request.EffectiveDate.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)}";
+        if (!record.HasLaterSourceReference(line))
+        {
+            record.AppendLaterSourceReference(line);
+            await repository.SaveChangesAsync(ct);
+        }
+
+        logger.LogWarning(
+            "Inbound separation from {SourceKind} met open record {RecordId} of employee {EmployeeId}: no second record, the reference is appended.",
+            source.Kind, record.Id, request.EmployeeId);
     }
 }
 

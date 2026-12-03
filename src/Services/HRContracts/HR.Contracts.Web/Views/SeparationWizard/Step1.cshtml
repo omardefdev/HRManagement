@@ -21,7 +21,10 @@
             <div class="row">
                 <div class="col-md-6 mb-3">
                     <label asp-for="EmployeeId" class="form-label"></label>
-                    <select asp-for="EmployeeId" class="form-select" data-hr-picker="employee" data-placeholder="ابحث عن موظف..."><option value="">— اختر موظف —</option></select>
+                    <select asp-for="EmployeeId" class="form-select" data-hr-picker="employee" data-placeholder="ابحث عن موظف..."><option value="">— اختر موظف —</option>@if (Model.EmployeeId != Guid.Empty)
+                    {
+                        <option value="@Model.EmployeeId" selected="selected">@(Model.EmployeeLabel ?? "الموظف المختار")</option>
+                    }</select>
                 </div>
                 <div class="col-md-6 mb-3">
                     <label asp-for="ContractId" class="form-label"></label>
@@ -30,21 +33,14 @@
                     </select>
                     <div class="form-text">عقود الموظف المختار النشطة أو قيد الانتظار فقط.</div>
                 </div>
-                <div class="col-md-4 mb-3">
-                    <label asp-for="SeparationType" class="form-label"></label>
-                    <select asp-for="SeparationType" asp-items="Html.HrEnumSelectList<SeparationType>()" class="form-select"></select>
-                </div>
-                <div class="col-md-4 mb-3">
-                    <label asp-for="EffectiveDate" class="form-label"></label>
-                    <input asp-for="EffectiveDate" class="form-control" type="date" />
-                </div>
-                <div class="col-md-4 mb-3">
+                <div class="col-md-12 mb-3">
                     <label asp-for="Reason" class="form-label"></label>
                     <input asp-for="Reason" class="form-control" />
                 </div>
             </div>
+            <partial name="~/Views/SeparationRecords/_SeparationTypeFields.cshtml" model="Model" />
             <button type="submit" class="btn btn-primary"><i class="fas fa-arrow-left"></i> التالي</button>
         </form>
     </div>
 </div>
-@section Scripts { <script src="~/js/separation-contracts.js" asp-append-version="true"></script> }
+@section Scripts { <script src="~/js/separation-contracts.js" asp-append-version="true"></script><script src="~/js/separation-types.js" asp-append-version="true"></script> }

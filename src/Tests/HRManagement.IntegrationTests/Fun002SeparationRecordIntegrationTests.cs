@@ -99,7 +99,8 @@ public class Fun002SeparationRecordIntegrationTests
             var (ok, err) = await SeparationJourneyDriver.ExecuteAsync(scope.ServiceProvider, id);
             Assert.True(ok, err);
             Assert.Equal(1, spy.SeparationSagaStartedCount);
-            Assert.Single(regimes.Requests);
+            // PLAN-61: the catalog reads the regime at the creation, the submission and the execution; the execution snapshots it.
+            Assert.Equal(3, regimes.Requests.Count);
 
             db.ChangeTracker.Clear();
             var record = await db.SeparationRecords.SingleAsync(r => r.Id == id);
@@ -112,29 +113,35 @@ public class Fun002SeparationRecordIntegrationTests
     [Fact]
     public async Task Publish_without_an_active_regime_is_refused_without_an_event()
     {
-        var (scope, spy, db) = await CreateScopeAsync(activeRegimes: new FakeHrCoreActiveRegimeClient(FakeRegimeMode.NoRegime));
+        // PLAN-61: the regime is read at the creation too; it is gone by the execution, which refuses (fail-closed).
+        var regimes = new FakeHrCoreActiveRegimeClient();
+        var (scope, spy, db) = await CreateScopeAsync(activeRegimes: regimes);
         using (scope)
         {
             var id = await SeparationJourneyDriver.ReadyToExecuteAsync(scope.ServiceProvider, Guid.NewGuid(), null, DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-1)));
+            regimes.Mode = FakeRegimeMode.NoRegime;
             var (ok, err) = await SeparationJourneyDriver.ExecuteAsync(scope.ServiceProvider, id);
             Assert.False(ok);
-            Assert.Equal(ServiceRegimeSeparationRules.RegimeRulesNotFoundMessage, err);
+            Assert.Equal(HR.Contracts.Application.Services.SeparationTypeCatalog.RegimeUnverifiedMessage, err);
             Assert.Equal(0, spy.SeparationSagaStartedCount);
             db.ChangeTracker.Clear();
             Assert.False((await db.SeparationRecords.SingleAsync(r => r.Id == id)).SeparationEventPublished);
         }
     }
 
-    // Recorded product defect (→ CON): with HR.Core unreachable the publish throws instead of returning an error;
-    // this pins today's behaviour (nothing is published, nothing is saved) until the CON plan decides the fallback.
+    // PLAN-61 (rule 6): with HR.Core unreachable the execution no longer throws: the catalog refuses with its message (fail-closed), and
+    // nothing is published or saved. (Before, this pinned a throw as a recorded defect.)
     [Fact]
     public async Task Publish_with_hr_core_unavailable_fails_without_an_event()
     {
-        var (scope, spy, db) = await CreateScopeAsync(activeRegimes: new FakeHrCoreActiveRegimeClient(FakeRegimeMode.Unavailable));
+        var regimes = new FakeHrCoreActiveRegimeClient();
+        var (scope, spy, db) = await CreateScopeAsync(activeRegimes: regimes);
         using (scope)
         {
             var id = await SeparationJourneyDriver.ReadyToExecuteAsync(scope.ServiceProvider, Guid.NewGuid(), null, DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-1)));
-            await Assert.ThrowsAsync<HttpRequestException>(() => SeparationJourneyDriver.ExecuteAsync(scope.ServiceProvider, id));
+            regimes.Mode = FakeRegimeMode.Unavailable;
+            Assert.Equal((false, HR.Contracts.Application.Services.SeparationTypeCatalog.RegimeUnverifiedMessage),
+                await SeparationJourneyDriver.ExecuteAsync(scope.ServiceProvider, id));
             Assert.Equal(0, spy.SeparationSagaStartedCount);
             db.ChangeTracker.Clear();
             Assert.False((await db.SeparationRecords.SingleAsync(r => r.Id == id)).SeparationEventPublished);
@@ -199,19 +206,19 @@ public class Fun002SeparationRecordIntegrationTests
 
     private sealed class AllowAllGate : IEmployeeLifecycleGate
     {
-        public Task<(bool Allowed, string? Error)> AssertCanStartSeparationAsync(Guid employeeId, CancellationToken ct) =>
-            Task.FromResult<(bool, string?)>((true, null));
+        public Task<SeparationGateResult> AssertCanStartSeparationAsync(Guid employeeId, CancellationToken ct) =>
+            Task.FromResult(SeparationGateResult.Allow);
 
-        public Task<(bool Allowed, string? Error)> AssertCanPublishSeparationAsync(Guid employeeId, CancellationToken ct) =>
-            Task.FromResult<(bool, string?)>((true, null));
+        public Task<SeparationGateResult> AssertCanPublishSeparationAsync(Guid employeeId, CancellationToken ct) =>
+            Task.FromResult(SeparationGateResult.Allow);
     }
 
     private sealed class BlockHoldGate : IEmployeeLifecycleGate
     {
-        public Task<(bool Allowed, string? Error)> AssertCanStartSeparationAsync(Guid employeeId, CancellationToken ct) =>
-            Task.FromResult<(bool, string?)>((true, null));
+        public Task<SeparationGateResult> AssertCanStartSeparationAsync(Guid employeeId, CancellationToken ct) =>
+            Task.FromResult(SeparationGateResult.Allow);
 
-        public Task<(bool Allowed, string? Error)> AssertCanPublishSeparationAsync(Guid employeeId, CancellationToken ct) =>
-            Task.FromResult<(bool, string?)>((false, "الموظف تحت حجز قانوني (Legal Hold) — لا يمكن نشر الفصل."));
+        public Task<SeparationGateResult> AssertCanPublishSeparationAsync(Guid employeeId, CancellationToken ct) =>
+            Task.FromResult(SeparationGateResult.Refuse(SeparationRefusalKind.LegalHold, "الموظف تحت حجز قانوني (Legal Hold) — لا يمكن نشر الفصل."));
     }
 }

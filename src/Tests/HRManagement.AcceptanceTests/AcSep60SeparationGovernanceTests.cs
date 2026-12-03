@@ -57,7 +57,7 @@ public class AcSep60SeparationGovernanceTests
         try
         {
             using var maker = await ScreenSession.OpenAsync(Maker, s.Recorder);
-            record = await CreateAsync(maker, copy, "Resignation", TodayInDamascus().AddDays(7), track: created);
+            record = await CreateAsync(maker, copy, "Resignation", TodayInDamascus().AddDays(ResignationNoticeDays), track: created);
             var draft = await StateAsync(record.Value);
             Assert.Equal(("Draft", (Guid?)null), draft);
             s.Before(new { copy.Label, record, draft.Status });
@@ -135,8 +135,9 @@ public class AcSep60SeparationGovernanceTests
         {
             using var maker = await ScreenSession.OpenAsync(Maker, s.Recorder);
             using var checker = await ScreenSession.OpenAsync(Checker, s.Recorder);
-            (executed, _) = await ApprovedAsync(maker, due, today, s.Recorder, created);
-            (waiting, _) = await ApprovedAsync(maker, early, today.AddDays(1), s.Recorder, created);
+            // PLAN-61 (P-12): executed today, so a termination (no notice); the type is not this scenario's point.
+            (executed, _) = await ApprovedAsync(maker, due, today, s.Recorder, created, "Termination");
+            (waiting, _) = await ApprovedAsync(maker, early, today.AddDays(1), s.Recorder, created, "Termination");
             s.Before(new { due = due.Label, early = early.Label, executed, waiting, status = "Approved", today = Iso(today) });
 
             // Copy 1: the decision, the notification, the execution.
@@ -239,7 +240,7 @@ public class AcSep60SeparationGovernanceTests
         try
         {
             using var maker = await ScreenSession.OpenAsync(Maker, s.Recorder);
-            record = await CreateAsync(maker, copy, "Resignation", TodayInDamascus().AddDays(7), track: created);
+            record = await CreateAsync(maker, copy, "Resignation", TodayInDamascus().AddDays(ResignationNoticeDays), track: created);
             var instance = await SubmitAsync(maker, record.Value);
             s.Before(new { copy.Label, record, instance, status = "PendingApproval", step = 1 });
 
@@ -312,7 +313,7 @@ public class AcSep60SeparationGovernanceTests
         {
             using var maker = await ScreenSession.OpenAsync(Maker, s.Recorder);
             using var checker = await ScreenSession.OpenAsync(Checker, s.Recorder);
-            (record, _) = await ApprovedAsync(maker, copy, TodayInDamascus(), s.Recorder, created);
+            (record, _) = await ApprovedAsync(maker, copy, TodayInDamascus(), s.Recorder, created, "Termination");
             await IssueDecisionAsync(checker, record.Value);
             await CompleteItemAsync(checker, record.Value, "EmployeeNotified", $"AC-SEP-60-NOTICE-{copy.Label}");
             s.Before(new { copy.Label, record, status = "Approved", decision = "issued", employeeNotified = "completed" });
@@ -377,7 +378,7 @@ public class AcSep60SeparationGovernanceTests
         try
         {
             using var maker = await ScreenSession.OpenAsync(Maker, s.Recorder);
-            var effective = TodayInDamascus().AddDays(7);
+            var effective = TodayInDamascus().AddDays(ResignationNoticeDays);
             record = await CreateAsync(maker, first, "Resignation", effective, track: created);
             s.Before(new { first = first.Label, second = second.Label, record, openRecordsOfTheFirst = 1 });
 
@@ -456,7 +457,7 @@ public class AcSep60SeparationGovernanceTests
         {
             using var maker = await ScreenSession.OpenAsync(Maker, s.Recorder);
             using var checker = await ScreenSession.OpenAsync(Checker, s.Recorder);
-            (record, _) = await ApprovedAsync(maker, copy, today, s.Recorder, created);
+            (record, _) = await ApprovedAsync(maker, copy, today, s.Recorder, created, "Termination");
             var number = await IssueDecisionAsync(checker, record.Value);
             s.Before(new { copy.Label, record, status = "Approved", decision = number });
 
@@ -563,7 +564,7 @@ public class AcSep60SeparationGovernanceTests
         try
         {
             using var maker = await ScreenSession.OpenAsync(Maker, s.Recorder);
-            record = await CreateAsync(maker, copy, "Resignation", TodayInDamascus().AddDays(7), track: created);
+            record = await CreateAsync(maker, copy, "Resignation", TodayInDamascus().AddDays(ResignationNoticeDays), track: created);
             var payrollBefore = await PayrollFootprintAsync(copy.EmployeeId);
             var since = DateTime.UtcNow;
             s.Before(new { copy.Label, record, payroll = payrollBefore });

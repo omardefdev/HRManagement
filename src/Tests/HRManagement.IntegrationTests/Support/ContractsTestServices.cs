@@ -31,6 +31,8 @@ public static class ContractsTestServices
         // PLAN-60: the one creation path of a separation, and the Separation section's defaults.
         services.AddOptions<SeparationOptions>();
         services.TryAddScoped<SeparationRecordFactory>();
+        // PLAN-61: the types catalog of the employee's regime (the fake's law50 unless a host gives another).
+        services.TryAddScoped<HR.Contracts.Application.Services.SeparationTypeCatalog>();
         services.TryAddSingleton<HRManagement.ServiceDefaults.Workflow.CrossService.IWorkflowApprovalClient>(
             new HRManagement.TestSupport.Workflow.FakeWorkflowApprovalClient());
         services.TryAddSingleton<HRManagement.ServiceDefaults.Integration.IHrCoreLookupClient, StubHrCoreLookupClient>();

@@ -1,3 +1,4 @@
+using HR.Core.Domain.Enums;
 using System.Text.Json;
 using HR.Core.Domain.Entities;
 using HRManagement.SharedKernel.Enums;
@@ -56,6 +57,11 @@ public static class EmployeeCorrectionService
             if (!AllowedFields.Contains(key))
                 return (null, $"الحقل غير مسموح للتصحيح: {key}");
 
+            // PLAN-61 (§2): a correction that asks for a terminal status is refused at its creation.
+            if (string.Equals(CanonicalField(key), nameof(Employee.CurrentStatus), StringComparison.OrdinalIgnoreCase)
+                && AssignsTerminalStatus(value))
+                return (null, EmployeeLifecycleService.TerminalSourceMessage);
+
             var canonical = CanonicalField(key);
             if (LegalFields.Contains(key) || LegalFields.Contains(canonical))
                 touchesLegal = true;
@@ -103,8 +109,10 @@ public static class EmployeeCorrectionService
                 if (!Enum.TryParse<EmploymentStatus>(prop.Value.GetString(), ignoreCase: true, out var status))
                     return (false, "حالة وظيفية غير صالحة.");
 
+                // PLAN-61 (§2): a correction never ends a service (a pending one from before this release is refused here); the
+                // override bends the transition table only.
                 var (ok, err) = EmployeeLifecycleService.TryChangeStatus(
-                    employee, status, correction.Reason, approvedBy, historyEntries, allowAdminOverride: true);
+                    employee, status, correction.Reason, approvedBy, historyEntries, StatusChangeSource.Correction, allowAdminOverride: true);
                 if (!ok) return (false, err);
                 continue;
             }
@@ -126,6 +134,17 @@ public static class EmployeeCorrectionService
         correction.ApprovedBy = approvedBy;
         correction.ApprovedAt = DateTime.UtcNow;
         return (true, null);
+    }
+
+    /// <summary>A correction's status value (a name or a number, as JSON) that names a terminal status.</summary>
+    private static bool AssignsTerminalStatus(JsonElement value)
+    {
+        EmploymentStatus status;
+        if (value.ValueKind == JsonValueKind.String && Enum.TryParse(value.GetString(), ignoreCase: true, out status))
+            return EmploymentStatusRules.IsTerminal(status);
+        if (value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var number) && Enum.IsDefined(typeof(EmploymentStatus), number))
+            return EmploymentStatusRules.IsTerminal((EmploymentStatus)number);
+        return false;
     }
 
     private static string CanonicalField(string key) => key switch

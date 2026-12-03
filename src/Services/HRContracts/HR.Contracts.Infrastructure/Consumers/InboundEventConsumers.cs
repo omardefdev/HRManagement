@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Logging;
+using HR.Contracts.Application.Features.SeparationRecords;
 using HR.Contracts.Application.Features.InboundEvents;
 using HR.Contracts.Domain.Enums;
 using HR.Contracts.Infrastructure.Context;
@@ -122,45 +124,85 @@ public class JobChangeRequestedConsumer(IMediator mediator) : IConsumer<IJobChan
     }
 }
 
+/// <summary>
+/// PLAN-61 (§4): a judgment opens one <c>Judicial</c> Draft by its reference (its case's id, when it is one, as the source's id). An empty
+/// employee is refused for good and counted (G-ER-03); Compliance's case close publishes none since PLAN-61.
+/// </summary>
 public class LegalJudgmentIssuedConsumer(IMediator mediator) : IConsumer<ILegalJudgmentIssued>
 {
     public async Task Consume(ConsumeContext<ILegalJudgmentIssued> context)
     {
         context.ApplyExecutionContext(context.Message.SourceSystem);
+        var m = context.Message;
         await mediator.Send(new ProcessSeparationRequestCommand(
-            context.Message.EmployeeId,
+            m.EmployeeId,
             SeparationType.Judicial,
-            DateOnly.FromDateTime(context.Message.EffectiveDate),
-            context.Message.Notes,
-            context.Message.JudgmentRef));
+            DateOnly.FromDateTime(m.EffectiveDate),
+            m.Notes,
+            m.JudgmentRef,
+            new SeparationRecordSource(
+                SeparationSourceKind.Judicial,
+                Guid.TryParse(m.CorrelationId, out var caseId) ? caseId : null,
+                string.IsNullOrWhiteSpace(m.JudgmentRef) ? null : m.JudgmentRef)),
+            context.CancellationToken);
     }
 }
 
-public class MedicalDecisionIssuedConsumer(IMediator mediator) : IConsumer<IMedicalDecisionIssued>
+/// <summary>
+/// PLAN-61 (§5, D-TBH-1): only a medical committee's retirement opens a separation — a <c>Medical</c> Draft with the committee report as
+/// its source (its id from <c>CorrelationId</c>) and its evidence. A committee's limited duties (or any other reference) opens nothing; a
+/// single doctor's recommendation (<c>IMedicalRecommendationIssued</c>) is not consumed here at all.
+/// </summary>
+public class MedicalDecisionIssuedConsumer(IMediator mediator, ILogger<MedicalDecisionIssuedConsumer> logger) : IConsumer<IMedicalDecisionIssued>
 {
+    public const string MedicalRetirement = "MEDICAL_RETIREMENT";
+
     public async Task Consume(ConsumeContext<IMedicalDecisionIssued> context)
     {
-        context.ApplyExecutionContext(context.Message.SourceSystem);
+        var m = context.Message;
+        if (!string.Equals(m.MedicalRef, MedicalRetirement, StringComparison.Ordinal))
+        {
+            logger.LogInformation("Medical decision for employee {EmployeeId} is not a retirement: no separation is opened.", m.EmployeeId);
+            return;
+        }
+
+        context.ApplyExecutionContext(m.SourceSystem);
+        var reportId = Guid.TryParse(m.CorrelationId, out var id) ? id : (Guid?)null;
         await mediator.Send(new ProcessSeparationRequestCommand(
-            context.Message.EmployeeId,
+            m.EmployeeId,
             SeparationType.Medical,
-            DateOnly.FromDateTime(context.Message.EffectiveDate),
-            context.Message.Notes,
-            context.Message.MedicalRef));
+            DateOnly.FromDateTime(m.EffectiveDate),
+            m.Notes,
+            m.MedicalRef,
+            // With no report id there is no source reference, so no evidence either: HR enters the report's reference before the
+            // submission (rule 4), never a placeholder.
+            new SeparationRecordSource(
+                SeparationSourceKind.Health,
+                reportId,
+                reportId is Guid report ? $"MedicalCommitteeReport:{report:D}" : null)),
+            context.CancellationToken);
     }
 }
 
+/// <summary>PLAN-61 (§5): a resignation from another system (ESS, G-SEP-15, wave 2: no producer yet) opens one Draft by its reference.</summary>
 public class ResignationSubmittedConsumer(IMediator mediator) : IConsumer<IResignationSubmitted>
 {
     public async Task Consume(ConsumeContext<IResignationSubmitted> context)
     {
         context.ApplyExecutionContext(context.Message.SourceSystem);
+        var m = context.Message;
+        var requestId = Guid.TryParse(m.CorrelationId, out var id) ? id : (Guid?)null;
         await mediator.Send(new ProcessSeparationRequestCommand(
-            context.Message.EmployeeId,
+            m.EmployeeId,
             SeparationType.Resignation,
-            DateOnly.FromDateTime(context.Message.EffectiveDate),
-            context.Message.Reason,
-            null));
+            DateOnly.FromDateTime(m.EffectiveDate),
+            m.Reason,
+            null,
+            new SeparationRecordSource(
+                SeparationSourceKind.Ess,
+                requestId,
+                requestId is Guid request ? $"Resignation:{request:D}" : null)),
+            context.CancellationToken);
     }
 }
 

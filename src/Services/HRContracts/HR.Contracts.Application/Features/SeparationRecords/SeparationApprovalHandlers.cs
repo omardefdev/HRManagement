@@ -14,8 +14,11 @@ using Microsoft.Extensions.Options;
 
 namespace HR.Contracts.Application.Features.SeparationRecords;
 
-/// <summary>The maker submits a draft to HR.Core's engine. The submitter comes from the identity, never from a form.</summary>
-public record SubmitSeparationCommand(Guid Id, Guid? SubmitterId) : IRequest<WorkflowApprovalSubmitResult>;
+/// <summary>
+/// The maker submits a draft to HR.Core's engine. The submitter comes from the identity, never from a form. PLAN-61 (§3): a disciplinary
+/// decision's Draft also needs the submitter's written confirmation of the decision's finality, with its reference and date.
+/// </summary>
+public record SubmitSeparationCommand(Guid Id, Guid? SubmitterId, string? FinalityConfirmation = null) : IRequest<WorkflowApprovalSubmitResult>;
 
 /// <summary>The maker withdraws a pending approval: the engine first; an ended instance gives its outcome, never a draft.</summary>
 public record WithdrawSeparationCommand(Guid Id, Guid? ActorId, string? Reason) : IRequest<WorkflowApprovalWithdrawResult>;
@@ -33,10 +36,19 @@ public sealed class SeparationApprovalService(
     IContractsRepository repository,
     IWorkflowApprovalClient client,
     SeparationRecordFactory factory,
+    SeparationTypeCatalog catalog,
+    SeparationClock clock,
     IHrCoreLookupClient hrCoreLookup,
     IOptions<SeparationOptions> options,
     ILogger<SeparationApprovalService> logger)
 {
+    public const string FinalityRequiredMessage =
+        "أقرّ بأن القرار التأديبي نهائي، واذكر مرجعه وتاريخه (20 حرفاً على الأقل) قبل التقديم.";
+
+    /// <summary>The record's evidence, as the catalog reads it.</summary>
+    public static SeparationEvidence EvidenceOf(SeparationRecord record) =>
+        new(record.EvidenceReference, record.EvidenceDate, record.NoticeExceptionReason);
+
     public const string NotDraftMessage = "يُقدَّم سجل الفصل للاعتماد وهو مسودة فقط.";
     public const string NotPendingMessage = "لا يوجد اعتماد جارٍ لسجل الفصل هذا.";
     public const string NotRejectedMessage = "يُعاد فتح سجل الفصل المرفوض فقط.";
@@ -44,7 +56,8 @@ public sealed class SeparationApprovalService(
     public const string RefusedApprovalReason = "رُفض الاعتماد: اعتمده منشئ السجل أو مقدّم الطلب نفسه.";
     public const string DefaultWithdrawReason = "سحب من مقدّم الطلب";
 
-    public async Task<WorkflowApprovalSubmitResult> SubmitAsync(Guid id, Guid? submitter, CancellationToken ct = default)
+    public async Task<WorkflowApprovalSubmitResult> SubmitAsync(
+        Guid id, Guid? submitter, CancellationToken ct = default, string? finalityConfirmation = null)
     {
         if (submitter is not Guid by || by == Guid.Empty)
             return new WorkflowApprovalSubmitResult(false, NoSubmitterMessage);
@@ -61,12 +74,30 @@ public sealed class SeparationApprovalService(
             return new WorkflowApprovalSubmitResult(false, check.Error);
         record.ContractId ??= check.ContractId;
 
+        // PLAN-61 (§1): the whole catalog — the type of the regime, its legal status, the notice from the record's creation date in
+        // Damascus, and the type's evidence. The rule's status is kept as checked now.
+        var legal = await catalog.ValidateAsync(
+            record.EmployeeId, record.SeparationType, record.EffectiveDate, clock.DateOf(record.CreatedAt), EvidenceOf(record),
+            SeparationCheckPoint.Submission, ct);
+        if (!legal.Success)
+            return new WorkflowApprovalSubmitResult(false, legal.Error);
+        record.LegalRuleStatus = legal.Rule?.Status;
+
+        // PLAN-61 (§3): a disciplinary decision's Draft — its finality, confirmed in writing (G-ER-01's finality is wave 2's).
+        if (record.SourceKind == SeparationSourceKind.Compliance)
+        {
+            var confirmation = finalityConfirmation?.Trim();
+            if (string.IsNullOrEmpty(confirmation) || confirmation.Length < SeparationTypeCatalog.MinimumReasonLength)
+                return new WorkflowApprovalSubmitResult(false, FinalityRequiredMessage);
+            record.SourceFinalityConfirmation = confirmation.Length <= 1000 ? confirmation : confirmation[..1000];
+        }
+
         var name = await EmployeeNameAsync(record.EmployeeId, ct);
         var orgUnit = await repository.EmployeeOrgUnitSnapshots
             .Where(s => s.EmployeeId == record.EmployeeId)
             .Select(s => s.PrimaryOrgUnitId)
             .FirstOrDefaultAsync(ct);
-        var code = SeparationApprovalRouting.CodeFor(record.SeparationType, options.Value.Approval);
+        var code = SeparationApprovalRouting.CodeFor(record, legal.Rule, options.Value.Approval);
 
         using var tenant = WorkflowApprovalSubmission.UseTenant(record.TenantId);
         return await WorkflowApprovalSubmission.SubmitAsync(client, record.SubmissionNo, new WorkflowApprovalSubmitSteps
@@ -217,6 +248,7 @@ public sealed class SeparationApprovalService(
         SeparationType.Medical => "طبية",
         SeparationType.Judicial => "قضائية",
         SeparationType.Disciplinary => "تأديبية",
+        SeparationType.Death => "وفاة",
         _ => type.ToString()
     };
 }
@@ -224,7 +256,7 @@ public sealed class SeparationApprovalService(
 public class SubmitSeparationHandler(SeparationApprovalService approvals) : IRequestHandler<SubmitSeparationCommand, WorkflowApprovalSubmitResult>
 {
     public Task<WorkflowApprovalSubmitResult> Handle(SubmitSeparationCommand request, CancellationToken cancellationToken) =>
-        approvals.SubmitAsync(request.Id, request.SubmitterId, cancellationToken);
+        approvals.SubmitAsync(request.Id, request.SubmitterId, cancellationToken, request.FinalityConfirmation);
 }
 
 public class WithdrawSeparationHandler(SeparationApprovalService approvals) : IRequestHandler<WithdrawSeparationCommand, WorkflowApprovalWithdrawResult>

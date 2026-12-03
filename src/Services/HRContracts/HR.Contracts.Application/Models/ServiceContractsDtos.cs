@@ -60,4 +60,8 @@ public record SeparationRecordDto(
     SeparationType SeparationType,
     DateOnly EffectiveDate,
     string? Reason,
-    string? Documents);
+    string? Documents,
+    string? EvidenceReference = null,
+    DateOnly? EvidenceDate = null,
+    string? NoticeExceptionReason = null,
+    Guid? EvidenceFileId = null);
