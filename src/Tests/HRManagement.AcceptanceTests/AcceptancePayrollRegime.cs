@@ -40,4 +40,33 @@ internal static class AcceptancePayrollRegime
             $"WHERE \"TenantId\"='{tenantId}' AND \"EndDate\" IS NULL AND \"LegalRegimeId\" IS NULL;");
         return (records, exceptions);
     }
+
+    /// <summary>
+    /// PLAN-61 (P-10): the second named SQL allowance of <c>AcceptanceLeaverFixture</c> — one copy's own current employment record classified
+    /// <paramref name="regime"/>, as the seed classifies a record (<c>AcceptancePayrollRegimePatch</c>): the append-only transition row, the
+    /// copy's open «unclassified» exceptions resolved, then the record's regime. No screen classifies a new employee's regime
+    /// (<c>Employees/Create</c> opens no exception, <c>ServiceRegimeExceptions/Resolve</c> resolves only open ones), and the tenant-wide
+    /// precondition above writes law50. Returns how many records it classified (one, or none when the copy's record already has one).
+    /// </summary>
+    public static async Task<long> ClassifyEmployeeRecordAsync(string tenantId, Guid employee, string regime)
+    {
+        var record =
+            $"SELECT r.\"Id\" FROM \"EmploymentRecords\" r WHERE r.\"TenantId\"='{tenantId}' AND r.\"EmployeeId\"='{employee:D}' " +
+            "AND r.\"EndDate\" IS NULL AND r.\"LegalRegimeId\" IS NULL";
+        var records = await AcceptanceMessagingHelper.QueryAcceptancePostgresScalarAsync(Core, $"SELECT count(*) FROM ({record}) x;");
+        if (records == 0)
+            return 0;
+
+        // One call, one transaction: the history row and the exceptions first (they are found through the record that still has none).
+        await AcceptanceMessagingHelper.QueryAcceptancePostgresTextAsync(Core,
+            "INSERT INTO \"EmploymentRegimeTransitions\" (\"Id\",\"TenantId\",\"CreatedAt\",\"UpdatedAt\",\"EmployeeId\",\"EmploymentRecordId\"," +
+            "\"FromRegimeId\",\"ToRegimeId\",\"EffectiveFrom\",\"TransitionDecisionRef\",\"AppliedAt\") " +
+            $"SELECT gen_random_uuid(), r.\"TenantId\", now(), now(), r.\"EmployeeId\", r.\"Id\", NULL, '{regime}', r.\"StartDate\", " +
+            $"'تصنيف نسخة اختبار القبول', now() FROM \"EmploymentRecords\" r WHERE r.\"Id\" IN ({record}); " +
+            $"UPDATE \"ServiceRegimeExceptions\" e SET \"Status\"=1, \"ResolvedRegimeId\"='{regime}', \"Resolution\"='تصنيف نسخة اختبار القبول', " +
+            $"\"ResolvedAt\"=now(), \"UpdatedAt\"=now() WHERE e.\"TenantId\"='{tenantId}' AND e.\"EmployeeId\"='{employee:D}' AND e.\"Status\"=0 " +
+            "AND e.\"ExceptionType\"=0; " +
+            $"UPDATE \"EmploymentRecords\" SET \"LegalRegimeId\"='{regime}', \"UpdatedAt\"=now() WHERE \"Id\" IN ({record});");
+        return records;
+    }
 }

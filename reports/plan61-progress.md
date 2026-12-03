@@ -119,3 +119,28 @@ P0 results (details in `reports/plan61-baseline.md`):
   Testcontainers 295 (two adapted tests then fixed and rerun green).
 - Finished P3 (UTC): 2026-12-03T14:01:02Z
 - Next step: P4 — personas a-leaver-53 (HQ 62) and a-disciplined (HQ 36) and their counts; the fixture's law53 copies; AcSep61LegalTypesSingleEntryTests a..h; the AC-SEP-61 months window (2032-01..06); the older classes (AcSep60, AcInt37, AcS2s42, AcSep60VpsChecks); ci-scope/ac-ownership; sep061-validate.ps1 (-SelfTest), sep060-validate.ps1's second allowance.
+
+## P4 — acceptance, the older classes, CI, the scripts
+
+- Personas: `a-leaver-53` (HQ 62) and `a-disciplined` (HQ 36); `ApprovedRegularPersonas["AGENCY-A"]` 52; `acceptance-verify.ps1`
+  `DATA-AUTH` 73 and `DATA-DIRECTORY` 64 (each persona with an employee adds a directory entry, as `a-leaver` did).
+- The fixture: `CreateAsync(template, recorder, marker)`; a law53 template's copy is classified law53 through
+  `AcceptancePayrollRegime.ClassifyEmployeeRecordAsync` (the transition row, the copy's open unclassified exceptions, the record's regime —
+  as the seed classifies a record) and has no contract (`LeaverCopy.HasContract`/`FormContract`).
+- `AcSep61LegalTypesSingleEntryTests` (a..h, `[RequiredAcceptance]`, `Sep60Scenario.StartForAsync(AC-SEP-61, templates…)`);
+  `AcceptanceLegacyDeactivation.CloseAsTheOldCodeDidAsync` (h's allowance); `AcceptanceMessagingHelper.PublishDisciplinaryActionTakenAsync`
+  and `PublishLegalJudgmentIssuedAsync`; months registry `AC-SEP-61` window 2032-01..2032-06.
+- Older classes (P-12): AC-SEP-60 b, d, f → Termination; a, c, e, g, i → Resignation +31 days (`ResignationNoticeDays`) with the
+  letter's reference (`RecordFields` adds each type's evidence); h keeps Disciplinary +7 with its decision's reference. AC-S2S-42h:
+  Termination today, the regime set before each creation (the held employee too). AC-INT-37a/37e: the letter's reference (their dates
+  are 50/60 days ahead already). `AcSep60VpsChecks`: Damascus +31 with the letter's reference; its release check asserts SEP060 applied and
+  nothing pending (a later plan's migration may follow it); its backfill count excludes PLAN-61's own server-check record.
+- Report fix (found while writing h): each closed profile pairs with its nearest marker (another dismissal minutes apart named the wrong
+  action); a unit test pins it.
+- CI: `ci-scope.json` (prodLike main, required), `ac-ownership.json` AC-SEP-61. The `prodlike` job's limit is set in P5 from the measurement.
+- Scripts: `sep061-validate.ps1` PASS, `-SelfTest` 25 defects refused; `sep060-validate.ps1` the second allowance — PASS, `-SelfTest` 23
+  (was 21); `pay059-validate.ps1` PASS.
+- Tests: unit (personas, months, CI scope, Sep061, payroll disciplinary) 384/384; integration persona readers 8/8; acceptance project builds.
+- A read-only subagent checks the class's string references against the source before the first stack (PLAN-57's lesson).
+- Finished P4 (UTC): 2026-12-03T14:22:55Z
+- Next step: P5 — apply the subagent's findings; disk/memory; build every image one at a time and the migrator; acceptance-reset; the prod-like stack; AC-SEP-61 twice, the main group, the isolated classes alone, s2s42; leastpriv; the scripts on the stack; Testcontainers step; the independent review.

@@ -73,20 +73,21 @@ public sealed class ListDisciplinaryDeactivationsHandler(IPayrollRepository repo
             .Select(p => new { p.Id, p.EmployeeId, p.EffectiveTo, p.BaseSalary })
             .ToListAsync(cancellationToken);
 
-        var items = new List<DisciplinaryDeactivationItem>();
-        foreach (var marker in markers.Where(m => !active.Contains(m.EmployeeId) && !settled.Contains(m.EmployeeId)).OrderBy(m => m.CreatedAt))
-        {
-            var profile = closed
-                .Where(p => p.EmployeeId == marker.EmployeeId
-                            && (p.EffectiveTo!.Value - marker.CreatedAt).Duration() <= DisciplinaryDeactivationRules.MarkerWindow)
-                .OrderBy(p => (p.EffectiveTo!.Value - marker.CreatedAt).Duration())
-                .FirstOrDefault();
-            if (profile is null || items.Any(i => i.ProfileId == profile.Id))
-                continue;
-            items.Add(new DisciplinaryDeactivationItem(
-                profile.Id, profile.EmployeeId, DisciplinaryDeactivationRules.ActionIdOf(marker.AdjustmentReason), marker.CreatedAt,
-                profile.EffectiveTo, profile.BaseSalary));
-        }
+        // Each closed profile with the marker nearest its end, within the window: one save wrote both, so the nearest marker is its own
+        // (another dismissal of the same employee minutes apart names another action).
+        var items = markers
+            .Where(m => !active.Contains(m.EmployeeId) && !settled.Contains(m.EmployeeId))
+            .SelectMany(m => closed
+                .Where(p => p.EmployeeId == m.EmployeeId)
+                .Select(p => (Marker: m, Profile: p, Distance: (p.EffectiveTo!.Value - m.CreatedAt).Duration())))
+            .Where(x => x.Distance <= DisciplinaryDeactivationRules.MarkerWindow)
+            .GroupBy(x => x.Profile.Id)
+            .Select(g => g.OrderBy(x => x.Distance).First())
+            .OrderBy(x => x.Marker.CreatedAt)
+            .Select(x => new DisciplinaryDeactivationItem(
+                x.Profile.Id, x.Profile.EmployeeId, DisciplinaryDeactivationRules.ActionIdOf(x.Marker.AdjustmentReason), x.Marker.CreatedAt,
+                x.Profile.EffectiveTo, x.Profile.BaseSalary))
+            .ToList();
 
         return items;
     }

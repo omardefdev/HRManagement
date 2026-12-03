@@ -5,8 +5,17 @@ using HRManagement.ServiceDefaults.Seeding;
 
 namespace HRManagement.AcceptanceTests;
 
-/// <summary>A new employee copied from the leaver template for one scenario: his id, his contract's, his unit, and a label for the evidence.</summary>
-internal sealed record LeaverCopy(Guid EmployeeId, Guid ContractId, Guid OrgUnitId, string Label);
+/// <summary>
+/// A new employee copied from the leaver template for one scenario: his id, his contract's (<see cref="Guid.Empty"/> for a law53 copy,
+/// which has none), his unit, and a label for the evidence.
+/// </summary>
+internal sealed record LeaverCopy(Guid EmployeeId, Guid ContractId, Guid OrgUnitId, string Label)
+{
+    public bool HasContract => ContractId != Guid.Empty;
+
+    /// <summary>The contract a form names: none for a copy that has none.</summary>
+    public Guid? FormContract => HasContract ? ContractId : null;
+}
 
 /// <summary>
 /// PLAN-60 (P-12): the leaver fixture. Each scenario that separates someone takes a new copy of the template persona <c>a-leaver</c>
@@ -28,6 +37,9 @@ internal sealed record LeaverCopy(Guid EmployeeId, Guid ContractId, Guid OrgUnit
 internal static class AcceptanceLeaverFixture
 {
     public const string TemplatePersona = "a-leaver";
+
+    /// <summary>PLAN-61 (P-10): the law53 leaver template. Its copy's own record is classified law53, and it has no contract.</summary>
+    public const string Law53Template = "a-leaver-53";
     public const string Marker = "AC-SEP-60";
     public const string ContractTypeCode = "AGENCY-A-ACC-LAW50-PERM";
 
@@ -52,8 +64,12 @@ internal static class AcceptanceLeaverFixture
         return $"{core}|{contracts}";
     }
 
-    public static async Task<LeaverCopy> CreateAsync(string template, EvidenceRecorder recorder)
+    /// <summary>The regime a template's copy is classified: law53 for <see cref="Law53Template"/>, law50 otherwise.</summary>
+    public static string RegimeOf(string template) => template == Law53Template ? "law53" : "law50";
+
+    public static async Task<LeaverCopy> CreateAsync(string template, EvidenceRecorder recorder, string marker = Marker)
     {
+        var law53 = RegimeOf(template) == "law53";
         var templateEmployee = TemplateEmployee(template);
         var unitText = await SeparationJourney.ReadAsync(SeparationJourney.Core,
             $"SELECT COALESCE(\"PrimaryOrgUnitId\"::text,'') FROM \"Employees\" WHERE \"Id\"='{templateEmployee:D}';");
@@ -67,7 +83,7 @@ internal static class AcceptanceLeaverFixture
         // Letters only: the name reaches HR.Core's approval title, which refuses a long number (no national number in a title), and a
         // hex suffix can hold six digits in a row.
         var suffix = string.Concat(Guid.NewGuid().ToString("N")[..8].Select(c => (char)('a' + Convert.ToInt32(c.ToString(), 16))));
-        var label = $"{Marker}-{suffix}";
+        var label = $"{marker}-{suffix}";
         var today = SeparationJourney.TodayInDamascus();
         var start = new DateOnly(today.Year, today.Month, 1).AddMonths(-2);
 
@@ -93,8 +109,28 @@ internal static class AcceptanceLeaverFixture
             employee = Guid.Parse(id.Groups[1].Value);
         }
 
-        // 2. His regime (the stated precondition of the payroll classes; the regime gate is not what AC-SEP-60 proves).
-        var (records, exceptions) = await AcceptancePayrollRegime.ClassifyRecordsAddedSinceTheSeedAsync(TenantA);
+        // 2. His regime. A law53 copy (PLAN-61, P-10): his own record classified law53 — the fixture's second named SQL allowance, as no
+        // screen classifies a new employee — and no contract (only law50 test contract types are seeded; AC-SEP-61b needs the creation
+        // alone). A law50 copy: the stated precondition of the payroll classes (the regime gate is not what AC-SEP-60 proves).
+        long records, exceptions = 0;
+        if (law53)
+        {
+            records = await AcceptancePayrollRegime.ClassifyEmployeeRecordAsync(TenantA, employee, "law53");
+            Assert.True(records == 1, $"{label}'s employment record could not be classified law53 ({records}).");
+            await AwaitUnitAsync(employee, unit, label);
+            recorder.CaptureHttp($"copy-{suffix}", "FIXTURE", "/fixture/leaver-copy", 200, new
+            {
+                template,
+                employee,
+                contract = (Guid?)null,
+                unit,
+                hireDate = SeparationJourney.Iso(start),
+                regime = "law53"
+            });
+            return new LeaverCopy(employee, Guid.Empty, unit, label);
+        }
+
+        (records, exceptions) = await AcceptancePayrollRegime.ClassifyRecordsAddedSinceTheSeedAsync(TenantA);
 
         // 3. His contract, by HR.Contracts' form (the maker): Pending, started before the current month, no probation.
         using (var maker = await ScreenSession.OpenAsync("a-contracts-maker", recorder))
@@ -116,6 +152,21 @@ internal static class AcceptanceLeaverFixture
         Assert.True(Guid.TryParse(contractText, out var contract), $"No pending contract for {label}.");
 
         // 4. HR.Contracts holds his unit (IEmployeeCreated): the separation pages' org scope reads it. A read, within a minute.
+        await AwaitUnitAsync(employee, unit, label);
+        recorder.CaptureHttp($"copy-{suffix}", "FIXTURE", "/fixture/leaver-copy", 200, new
+        {
+            template,
+            employee,
+            contract,
+            unit,
+            hireDate = SeparationJourney.Iso(start),
+            regimeClassified = new { records, exceptions }
+        });
+        return new LeaverCopy(employee, contract, unit, label);
+    }
+
+    private static async Task AwaitUnitAsync(Guid employee, Guid unit, string label)
+    {
         var deadline = DateTime.UtcNow + SnapshotWindow;
         long snapshot;
         do
@@ -128,16 +179,6 @@ internal static class AcceptanceLeaverFixture
         } while (DateTime.UtcNow < deadline);
 
         Assert.True(snapshot > 0, $"HR.Contracts does not hold {label}'s unit after {SnapshotWindow.TotalSeconds:0}s.");
-        recorder.CaptureHttp($"copy-{suffix}", "FIXTURE", "/fixture/leaver-copy", 200, new
-        {
-            template,
-            employee,
-            contract,
-            unit,
-            hireDate = SeparationJourney.Iso(start),
-            regimeClassified = new { records, exceptions }
-        });
-        return new LeaverCopy(employee, contract, unit, label);
     }
 
     /// <summary>A national number no seeded person has (the seed's begin with 99); unique per agency by its hash.</summary>

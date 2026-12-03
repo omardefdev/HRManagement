@@ -152,6 +152,25 @@ public sealed class Sep061DisciplinaryRestoreTests
     }
 
     [Fact]
+    public async Task A_profile_is_listed_once_with_the_marker_nearest_its_end()
+    {
+        await using var db = PayrollDisciplinaryNoDeactivationTests.CreateDb();
+        var employee = Guid.NewGuid();
+        var (profile, action) = await LegacyDeactivationAsync(db, employee);
+        // Another dismissal marker of the same employee three minutes earlier (a later dismissal that closed nothing).
+        db.PayrollAdjustments.Add(new PayrollAdjustment
+        {
+            EmployeeId = employee,
+            AdjustmentReason = $"إجراء تأديبي: Dismissal — x — DisciplinaryAction-{Guid.NewGuid()}",
+            CreatedAt = profile.EffectiveTo!.Value.AddMinutes(-3)
+        });
+        await db.SaveChangesAsync();
+
+        var item = Assert.Single(await ListAsync(db));
+        Assert.Equal((profile.Id, (Guid?)action), (item.ProfileId, item.ActionId));
+    }
+
+    [Fact]
     public async Task The_approver_restores_it_with_a_reason_a_snapshot_and_an_audit_and_a_second_call_changes_nothing()
     {
         await using var db = PayrollDisciplinaryNoDeactivationTests.CreateDb();

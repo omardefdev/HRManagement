@@ -67,7 +67,9 @@ public partial class AcOps36VpsBootTests
         Assert.Contains(":" + expectedTag, tags, StringComparison.Ordinal);
         Assert.DoesNotMatch(@":(?!" + expectedTag + @")[0-9a-f]{12}", tags);
         Assert.Equal("0", unhealthy);
-        Assert.EndsWith("_SEP060_SeparationStatusGovernance", latest, StringComparison.Ordinal);
+        // PLAN-61 (P-12): SEP060 is applied and nothing of the tree is pending; a later plan's migrations may follow it.
+        Assert.Equal("1", Sep60One(Sep60Contracts,
+            "select count(*) from \"__EFMigrationsHistory\" where \"MigrationId\" like '%_SEP060_SeparationStatusGovernance'"));
         Assert.Equal(latest, applied);
         recorder.WriteResult("Pass");
     }
@@ -78,7 +80,8 @@ public partial class AcOps36VpsBootTests
     public void AC_SEP_60_vps_the_backfill_gave_the_statuses_the_picture_predicts_and_left_its_index_items_and_links()
     {
         var recorder = StartSep60("backfill", "Demo server: SEP060's statuses as the picture predicts, rule by rule; the partial index; every open record's ten items; the links");
-        var notTheChecks = $"coalesce(\"Reason\", '') not like '{Sep60Marker}%'";
+        // The checks' own records (PLAN-60's, and PLAN-61's since its deploy) are not the backfill's.
+        var notTheChecks = $"coalesce(\"Reason\", '') not like '{Sep60Marker}%' and coalesce(\"Reason\", '') not like 'PLAN-61 server check%'";
         var statuses = Sql(Sep60Contracts,
             $"select \"Status\", \"IsLegacyDraft\", count(*) from \"SeparationRecords\" where {notTheChecks} group by 1, 2 order by 1, 2").ToList();
         var plan60Cancelled = Sql(Sep60Contracts,
@@ -200,7 +203,8 @@ public partial class AcOps36VpsBootTests
             "Demo server: a Resignation created and submitted by e2e-maker-contracts, approved by e2e-delegate-hr and e2e-checker-mgmt, then cancelled with «PLAN-60 server check»; no decision, no execution");
         var password = DemoPassword();
         var (employee, contract) = Sep60Subject();
-        var effective = DateTime.UtcNow.Date.AddDays(30).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        // PLAN-61 (P-12): a resignation's notice is thirty days from Damascus's today (UTC+3 all year): 31 days ahead, with the letter's reference.
+        var effective = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3)).AddDays(31).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
         string? record = null;
         var checks = new Dictionary<string, object?> { ["employee"] = employee, ["contract"] = contract, ["effectiveDate"] = effective };
         var (maker, _) = await SignInAsync(Sep60Maker, password, "/ui/hr-contracts/");
@@ -214,6 +218,7 @@ public partial class AcOps36VpsBootTests
                     ["ContractId"] = contract,
                     ["SeparationType"] = "Resignation",
                     ["EffectiveDate"] = effective,
+                    ["EvidenceReference"] = $"{Sep60Marker}: كتاب الاستقالة",
                     ["Reason"] = $"{Sep60Marker}: a resignation taken to Approved, then cancelled"
                 });
             record = Sep60One(Sep60Contracts,
