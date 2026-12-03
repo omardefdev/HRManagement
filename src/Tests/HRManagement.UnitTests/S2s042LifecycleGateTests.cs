@@ -45,7 +45,7 @@ public class S2s042LifecycleGateTests
 
     public static TheoryData<string> Steps() => new() { "start", "publish" };
 
-    private static Task<(bool Allowed, string? Error)> Check(HttpEmployeeLifecycleGate gate, string step) =>
+    private static Task<HR.Contracts.Application.Abstractions.SeparationGateResult> Check(HttpEmployeeLifecycleGate gate, string step) =>
         step == "start"
             ? gate.AssertCanStartSeparationAsync(Guid.NewGuid(), CancellationToken.None)
             : gate.AssertCanPublishSeparationAsync(Guid.NewGuid(), CancellationToken.None);

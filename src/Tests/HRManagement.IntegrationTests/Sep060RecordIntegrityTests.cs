@@ -22,17 +22,17 @@ namespace HRManagement.IntegrationTests;
 /// </summary>
 public sealed class Sep060RecordIntegrityTests
 {
-    private sealed class StubGate(Func<Guid, (bool, string?)> start) : IEmployeeLifecycleGate
+    private sealed class StubGate(Func<Guid, SeparationGateResult> start) : IEmployeeLifecycleGate
     {
-        public Task<(bool Allowed, string? Error)> AssertCanStartSeparationAsync(Guid employeeId, CancellationToken ct) =>
+        public Task<SeparationGateResult> AssertCanStartSeparationAsync(Guid employeeId, CancellationToken ct) =>
             Task.FromResult(start(employeeId));
 
-        public Task<(bool Allowed, string? Error)> AssertCanPublishSeparationAsync(Guid employeeId, CancellationToken ct) =>
-            Task.FromResult<(bool, string?)>((true, null));
+        public Task<SeparationGateResult> AssertCanPublishSeparationAsync(Guid employeeId, CancellationToken ct) =>
+            Task.FromResult(SeparationGateResult.Allow);
     }
 
     private static async Task<(IServiceScope Scope, ContractsDbContext Db, IMediator Mediator)> ScopeAsync(
-        Func<Guid, (bool, string?)>? start = null)
+        Func<Guid, SeparationGateResult>? start = null)
     {
         var connection = new SqliteConnection("Data Source=:memory:");
         connection.Open();
@@ -40,7 +40,7 @@ public sealed class Sep060RecordIntegrityTests
         services.AddLogging();
         services.AddDbContext<ContractsDbContext>(o => o.UseSqlite(connection));
         services.AddSingleton<IEventPublisher>(new SpyEventPublisher());
-        services.AddSingleton<IEmployeeLifecycleGate>(new StubGate(start ?? (_ => (true, null))));
+        services.AddSingleton<IEmployeeLifecycleGate>(new StubGate(start ?? (_ => SeparationGateResult.Allow)));
         services.AddContractsApplicationForTests();
         var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
         var scope = provider.CreateScope();
@@ -50,7 +50,8 @@ public sealed class Sep060RecordIntegrityTests
     }
 
     private static SeparationRecordDto Dto(Guid employee, Guid? contract = null, DateOnly? effective = null) =>
-        new(null, employee, contract, SeparationType.Resignation, effective ?? new DateOnly(2026, 12, 31), "سبب", null);
+        // PLAN-61 (P-12): a termination (no notice, no evidence): these tests are about the record's integrity, not its type.
+        new(null, employee, contract, SeparationType.Termination, effective ?? new DateOnly(2026, 12, 31), "سبب", null);
 
     private static async Task<Contract> ContractAsync(ContractsDbContext db, Guid employee, ContractStatus status)
     {
@@ -69,7 +70,7 @@ public sealed class Sep060RecordIntegrityTests
     [Fact]
     public async Task An_employee_HR_Core_does_not_know_is_refused()
     {
-        var (scope, db, mediator) = await ScopeAsync(_ => (false, HttpEmployeeLifecycleGate.NotFoundMessage));
+        var (scope, db, mediator) = await ScopeAsync(_ => SeparationGateResult.Refuse(SeparationRefusalKind.EmployeeUnknown, HttpEmployeeLifecycleGate.NotFoundMessage));
         using (scope)
         {
             var result = await mediator.Send(new CreateSeparationRecordCommand(Dto(Guid.NewGuid())));
@@ -84,7 +85,7 @@ public sealed class Sep060RecordIntegrityTests
     public async Task An_employee_whose_service_ended_is_refused_by_the_status_name()
     {
         var message = HttpEmployeeLifecycleGate.TerminalStatusMessage(HRManagement.SharedKernel.Enums.EmploymentStatus.Retired);
-        var (scope, db, mediator) = await ScopeAsync(_ => (false, message));
+        var (scope, db, mediator) = await ScopeAsync(_ => SeparationGateResult.Refuse(SeparationRefusalKind.ServiceEnded, message));
         using (scope)
         {
             var result = await mediator.Send(new CreateSeparationRecordCommand(Dto(Guid.NewGuid())));
@@ -97,7 +98,7 @@ public sealed class Sep060RecordIntegrityTests
     [Fact]
     public async Task A_check_that_cannot_answer_refuses()
     {
-        var (scope, db, mediator) = await ScopeAsync(_ => (false, HttpEmployeeLifecycleGate.UnverifiedMessage));
+        var (scope, db, mediator) = await ScopeAsync(_ => SeparationGateResult.Refuse(SeparationRefusalKind.Unverified, HttpEmployeeLifecycleGate.UnverifiedMessage));
         using (scope)
         {
             var result = await mediator.Send(new CreateSeparationRecordCommand(Dto(Guid.NewGuid())));
@@ -110,7 +111,7 @@ public sealed class Sep060RecordIntegrityTests
     public async Task No_employee_is_refused_before_the_gate()
     {
         var asked = 0;
-        var (scope, _, mediator) = await ScopeAsync(_ => { asked++; return (true, null); });
+        var (scope, _, mediator) = await ScopeAsync(_ => { asked++; return SeparationGateResult.Allow; });
         using (scope)
         {
             var result = await mediator.Send(new CreateSeparationRecordCommand(Dto(Guid.Empty)));
@@ -382,7 +383,7 @@ public sealed class Sep060RecordIntegrityTests
     public async Task The_inbound_request_is_refused_as_the_form_is_when_the_service_ended()
     {
         var message = HttpEmployeeLifecycleGate.TerminalStatusMessage(HRManagement.SharedKernel.Enums.EmploymentStatus.Resigned);
-        var (scope, db, mediator) = await ScopeAsync(_ => (false, message));
+        var (scope, db, mediator) = await ScopeAsync(_ => SeparationGateResult.Refuse(SeparationRefusalKind.ServiceEnded, message));
         using (scope)
         {
             var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => mediator.Send(

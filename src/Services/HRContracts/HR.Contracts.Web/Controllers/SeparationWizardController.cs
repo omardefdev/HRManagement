@@ -51,7 +51,7 @@ public class SeparationWizardController : Controller
 
     [Authorize(Policy = HrManagementPolicies.HrContractsWrite)]
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Step1(SeparationRecordCreateViewModel vm)
+    public async Task<IActionResult> Step1(SeparationRecordCreateViewModel vm, [FromServices] IFileReferenceClient fileRefs)
     {
         await PopulateContractsAsync(vm);
         if (!ModelState.IsValid) return View(vm);
@@ -59,12 +59,27 @@ public class SeparationWizardController : Controller
         // PLAN-60 (§6): the wizard creates through the one factory — the employee, his open records and his contract are checked there.
         var created = await _mediator.Send(new CreateSeparationRecordCommand(
             new HR.Contracts.Application.Models.SeparationRecordDto(
-                null, vm.EmployeeId, vm.ContractId, vm.SeparationType, vm.EffectiveDate, vm.Reason, vm.Documents),
+                null, vm.EmployeeId, vm.ContractId, vm.SeparationType, vm.EffectiveDate, vm.Reason, vm.Documents,
+                vm.EvidenceReference, vm.EvidenceDate, vm.NoticeExceptionReason, vm.EvidenceFileId),
             "معالج الفصل — تسجيل"), HttpContext.RequestAborted);
         if (!created.Success)
         {
             ModelState.AddModelError(string.Empty, created.Error ?? "تعذّر إنشاء سجل الفصل.");
             return View(vm);
+        }
+
+        // PLAN-61 (P-5): the evidence's optional scan, held by the record in FileStorage.
+        if (vm.EvidenceFileId is Guid file)
+        {
+            try
+            {
+                await fileRefs.RegisterReferenceAsync(file, FileReferenceClientExtensions.BuildHolderKey(
+                    HrFileServices.HrContracts, nameof(SeparationRecord), created.Record!.Id, nameof(SeparationRecord.EvidenceFileId)));
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                TempData["Warning"] = "حُفظ سجل الفصل، وتعذّر ربط صورة الدليل بملفه الآن — أعد إرفاقها من التعديل.";
+            }
         }
 
         TempData["Success"] = "تم إنشاء سجل الفصل";

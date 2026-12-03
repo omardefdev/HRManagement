@@ -16,6 +16,8 @@ public static class DependencyInjection
         services.AddOptions<Features.SeparationRecords.SeparationOptions>();
         services.AddScoped<Features.SeparationRecords.SeparationRecordFactory>();
         services.AddScoped<Features.SeparationRecords.SeparationApprovalService>();
+        // PLAN-61 (§1): the separation types catalog of the employee's service regime (HR.Core's active-regime client, fail-closed).
+        services.AddScoped<Services.SeparationTypeCatalog>();
         // PLAN-60 (§5): Damascus's «today». The web host's AddHrLocalization registers the calendar first; a test host gets the default.
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<HRManagement.ServiceDefaults.Localization.ICalendarService>(

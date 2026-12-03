@@ -27,15 +27,32 @@ public static class SeparationJourneyDriver
         return await work(scope.ServiceProvider);
     }
 
+    /// <summary>
+    /// PLAN-61 (P-12): the default type is <c>Termination</c> — no notice and no evidence — because these tests execute records effective
+    /// today or earlier, and the type is not their point. A resignation now needs 30 days' notice (or an exception and the sensitive chain).
+    /// Each type that needs evidence carries it.
+    /// </summary>
     public static Task<Guid> CreateAsync(
-        IServiceProvider services, Guid employeeId, Guid? contractId, DateOnly effectiveDate, SeparationType type = SeparationType.Resignation) =>
+        IServiceProvider services, Guid employeeId, Guid? contractId, DateOnly effectiveDate, SeparationType type = SeparationType.Termination) =>
         InScopeAsync(services, async sp =>
         {
             var created = await sp.GetRequiredService<IMediator>().Send(new CreateSeparationRecordCommand(
-                new SeparationRecordDto(null, employeeId, contractId, type, effectiveDate, "اختبار تكامل", null)));
+                new SeparationRecordDto(null, employeeId, contractId, type, effectiveDate, "اختبار تكامل", null,
+                    EvidenceReference: EvidenceFor(type), EvidenceDate: type == SeparationType.Death ? effectiveDate : null)));
             Assert.True(created.Success, created.Error);
             return created.Record!.Id;
         });
+
+    /// <summary>PLAN-61 (rule 4): the evidence reference a type's submission needs.</summary>
+    public static string? EvidenceFor(SeparationType type) => type switch
+    {
+        SeparationType.Resignation => "كتاب الاستقالة المسجل",
+        SeparationType.Disciplinary => "قرار تأديبي نهائي",
+        SeparationType.Judicial => "حكم قضائي مبرم",
+        SeparationType.Medical => "تقرير اللجنة الطبية",
+        SeparationType.Death => "شهادة الوفاة",
+        _ => null
+    };
 
     /// <summary>Submitted by the maker and approved by the engine (both steps), applied as the consumer applies it.</summary>
     public static Task ApproveAsync(IServiceProvider services, Guid id) =>

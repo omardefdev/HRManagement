@@ -45,3 +45,31 @@ P0 results (details in `reports/plan61-baseline.md`):
 - Next step: P1 — the pack v2 (`docs/syr/service-regimes.json`), the reader (`ServiceRegimeSeparationRules`, v1 fallback,
   `GetTypeRule`, death), `SeparationType.Death`, `SeparationTypeCatalog`, the record's fields and the two SEP061 migrations, the
   factory/edit/submission/execution checks, the routing, `AllowedTypes`, the screens, then the tests P-12 adapts.
+- P1 in progress (13:2xZ): pack v2 written (only the `separation_rules` block, the file's style kept; new SHA `f6ca5beb…`); reader v2 with v1
+  fallback; `SeparationType.Death` (the seeder now names its seven types, so the seed is unchanged); `SeparationSourceKind`; the record's
+  ten fields; migrations `20261203123352_SEP061_SeparationSourceAndEvidence` and `20261203123442_SEP061_CancelEmptyEmployeeSeparations`
+  (no BOM; FORCE lifted and restored); `SeparationTypeCatalog`; the gate's refusal kinds (`SeparationGateResult`); factory/edit/submit/
+  execute checks; routing; `AllowedTypes`; the screens (`_SeparationTypeFields.cshtml`, `separation-types.js`, Details, list). HR.Contracts.Web
+  builds clean. Next: solution build, then the tests (new and adapted).
+- Decisions in P1:
+  - an inbound Draft whose employee has several open contracts is created without a contract (HR chooses at the edit; the submission
+    requires the choice) — a dismissal or a judgment is never lost for want of a contract choice;
+  - a sourced record keeps its source's employee and type at the edit (`SourceLockedMessage`); it is cancelled with a reason if wrong;
+  - a notice exception reason is stored only when the date is short (so it never routes a record sensitive for nothing);
+  - the factory stamps `CreatedAt` from the separation clock, so the request date (Damascus) is the creation's on every later check.
+- P1 tests: unit 2,078/2,078 (the separation, regime, medical, disciplinary, lifecycle, payroll filters; `Sep061TypeCatalogTests` new);
+  integration 247 (+43 skipped); Testcontainers 293/293 (`Sep061MigrationPostgreSqlTests` 2, `Sep061RollbackReadingTests` 2 new);
+  architecture guards 246/246 (`InterfaceTextGuard`, `OrgScopeCoverage` after two fixes: no loop-filled cell, the date via
+  `HrDateInputValue`, `[NotOrgScopeKey]` on the evidence file); `has-pending-model-changes` clean; format clean (47 files);
+  `syr003-validate` and `syr001-validate` PASS.
+- Tests adapted in P1 (meaning kept, P-12): the integration driver's default type is `Termination` (it executes records effective today
+  or earlier; the type is not its point) and each type carries its evidence; `Sep060RecordIntegrityTests`' Dto a termination;
+  `Sep060ExecutionTests`/`Fun002SeparationRecordIntegrationTests`: the regime is taken away after the approval (the execution's check is
+  still the one proved; message now the catalog's fail-closed one; HR.Core unavailable no longer throws — the recorded defect is gone);
+  `Fun002 … law50 …`: three regime reads (creation, submission, execution); `Syr009 … law53_rejects_invalid_type`: law53 now allows
+  retirement, refusal case = law50's `contract_end`; the gate stubs return their refusal's kind; the PLAN-60 unit harness registers the
+  catalog and drafts carry their evidence and the clock's creation date.
+- The evidence scan (`EvidenceFileId`, P-5): the shared `_FileUploadWidget`, held through `IFileReferenceClient` after a create/edit.
+- Finished P1 (UTC): (see the next line)
+- P1 finished at 2026-12-03T13:15:46Z
+- Next step: P2 — StatusChangeSource, TryChangeStatus's required source and its rules, the edit and its page, the correction, the legal lifecycle, HR.Core's two medical consumers, MapSeparationType's death; Sep061StatusSourceTests, TerminalStatusSourceTests.

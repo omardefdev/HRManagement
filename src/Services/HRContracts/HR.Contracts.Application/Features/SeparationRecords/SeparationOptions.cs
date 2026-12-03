@@ -15,6 +15,17 @@ public sealed class SeparationOptions
     public SeparationDecisionOptions Decision { get; set; } = new();
 
     public SeparationChecklistOptions Checklist { get; set; } = new();
+
+    public SeparationLegalCatalogOptions LegalCatalog { get; set; } = new();
+}
+
+/// <summary>
+/// PLAN-61 (§1, rule 2): a rule <c>PendingLegalReview</c> is refused unless this is true. <c>appsettings.json</c> (every environment,
+/// Production and the prod-like stack included) keeps it false; only <c>appsettings.Development.json</c> sets it.
+/// </summary>
+public sealed class SeparationLegalCatalogOptions
+{
+    public bool AllowPendingLegalReview { get; set; }
 }
 
 public sealed class SeparationApprovalOptions

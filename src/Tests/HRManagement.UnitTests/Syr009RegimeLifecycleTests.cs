@@ -87,8 +87,13 @@ public class Syr009RegimeLifecycleTests
     [Fact]
     public void Separation_law53_rejects_invalid_type()
     {
-        var error = ServiceRegimeSeparationRules.ValidateSeparationType("law53", "retirement");
-        Assert.Equal(ServiceRegimeSeparationRules.SeparationTypeNotAllowedMessage, error);
+        // PLAN-61 (D-SEP-1): law53 now allows retirement; a type a regime still refuses is contract_end outside law53, and a code no
+        // regime lists.
+        Assert.Null(ServiceRegimeSeparationRules.ValidateSeparationType("law53", "retirement"));
+        Assert.Equal(ServiceRegimeSeparationRules.SeparationTypeNotAllowedMessage,
+            ServiceRegimeSeparationRules.ValidateSeparationType("law50", "contract_end"));
+        Assert.Equal(ServiceRegimeSeparationRules.SeparationTypeNotAllowedMessage,
+            ServiceRegimeSeparationRules.ValidateSeparationType("law53", "transfer_out"));
     }
 
     [Fact]

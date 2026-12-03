@@ -58,16 +58,25 @@ public class CreateSeparationRecordHandler(SeparationRecordFactory factory)
         var vm = request.Model;
         return factory.CreateAsync(
             new SeparationRecordDraft(vm.EmployeeId, vm.ContractId, vm.SeparationType, vm.EffectiveDate, vm.Reason, vm.Documents,
-                request.TransactionNote ?? "تسجيل إنهاء خدمة"),
+                request.TransactionNote ?? "تسجيل إنهاء خدمة")
+            {
+                Evidence = new SeparationEvidence(vm.EvidenceReference, vm.EvidenceDate, vm.NoticeExceptionReason),
+                EvidenceFileId = vm.EvidenceFileId
+            },
             cancellationToken);
     }
 }
 
-public class UpdateSeparationRecordHandler(IContractsRepository repository, SeparationRecordFactory factory)
+public class UpdateSeparationRecordHandler(
+    IContractsRepository repository,
+    SeparationRecordFactory factory,
+    SeparationTypeCatalog catalog,
+    SeparationClock clock)
     : IRequestHandler<UpdateSeparationRecordCommand, (bool Success, string? Error)>
 {
     public const string NotDraftMessage = "يُعدَّل سجل الفصل وهو مسودة فقط.";
     public const string SubjectLockedMessage = "لا يتغير الموظف ولا العقد بعد إكمال أي بند من قائمة الإخلاء أو استثنائه.";
+    public const string SourceLockedMessage = "سجل وارد من مصدر: لا يتغير موظفه ولا نوعه — يُلغى بسبب إن لم يكن صحيحاً.";
 
     /// <summary>
     /// PLAN-60 (§6): the substance is locked. Edits only in Draft; once an item is completed or excepted, the employee and the contract no
@@ -81,6 +90,19 @@ public class UpdateSeparationRecordHandler(IContractsRepository repository, Sepa
         if (entity.Status != SeparationStatus.Draft) return (false, NotDraftMessage);
 
         var vm = request.Model;
+        // PLAN-61: a record an inbound source opened keeps the source's employee and type.
+        if (entity.SourceKind != SeparationSourceKind.Manual
+            && (vm.EmployeeId != entity.EmployeeId || vm.SeparationType != entity.SeparationType))
+            return (false, SourceLockedMessage);
+
+        // PLAN-61 (§1): the edited type and date against the catalog again, from the record's own creation date in Damascus.
+        var evidence = new SeparationEvidence(vm.EvidenceReference, vm.EvidenceDate, vm.NoticeExceptionReason);
+        var legal = await catalog.ValidateAsync(
+            vm.EmployeeId, vm.SeparationType, vm.EffectiveDate, clock.DateOf(entity.CreatedAt), evidence, SeparationCheckPoint.Edit,
+            cancellationToken);
+        if (!legal.Success)
+            return (false, legal.Error);
+
         var subjectChanged = vm.EmployeeId != entity.EmployeeId || vm.ContractId != entity.ContractId;
         if (subjectChanged)
         {
@@ -105,6 +127,14 @@ public class UpdateSeparationRecordHandler(IContractsRepository repository, Sepa
         entity.EffectiveDate = vm.EffectiveDate;
         entity.Reason = string.IsNullOrWhiteSpace(vm.Reason) ? null : vm.Reason.Trim();
         entity.Documents = string.IsNullOrWhiteSpace(vm.Documents) ? null : vm.Documents.Trim();
+        // An inbound Draft keeps its source reference as its evidence unless HR gives another.
+        entity.EvidenceReference = string.IsNullOrWhiteSpace(vm.EvidenceReference)
+            ? (entity.SourceKind != SeparationSourceKind.Manual ? entity.SourceReference : null)
+            : Cut(vm.EvidenceReference, 200);
+        entity.EvidenceDate = vm.EvidenceDate;
+        entity.EvidenceFileId = vm.EvidenceFileId ?? entity.EvidenceFileId;
+        entity.NoticeExceptionReason = legal.NoticeShortened ? Cut(vm.NoticeExceptionReason, 1000) : null;
+        entity.LegalRuleStatus = legal.Rule?.Status;
         try
         {
             await repository.SaveChangesAsync(cancellationToken);
@@ -116,13 +146,21 @@ public class UpdateSeparationRecordHandler(IContractsRepository repository, Sepa
 
         return (true, null);
     }
+
+    private static string? Cut(string? value, int max)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return null;
+        var clean = value.Trim();
+        return clean.Length <= max ? clean : clean[..max];
+    }
 }
 
 public class ExecuteSeparationHandler(
     IContractsRepository repository,
     IEventPublisher eventPublisher,
     IEmployeeLifecycleGate lifecycleGate,
-    IHrCoreActiveRegimeClient activeRegimeClient,
+    SeparationTypeCatalog catalog,
     SeparationClock clock) : IRequestHandler<ExecuteSeparationCommand, (bool Success, string? Error)>
 {
     public const string NotApprovedMessage = "لا يُنفَّذ الفصل قبل اعتماده في محرك سير العمل.";
@@ -170,21 +208,16 @@ public class ExecuteSeparationHandler(
         if (!holdOk)
             return (false, holdError);
 
+        // PLAN-61 (§1): the type against the employee's regime again (it may have changed since the approval), fail-closed; the regime's
+        // snapshot is kept on the record from its first execution.
+        var legal = await catalog.ValidateAsync(
+            entity.EmployeeId, entity.SeparationType, entity.EffectiveDate, clock.DateOf(entity.CreatedAt),
+            SeparationApprovalService.EvidenceOf(entity), SeparationCheckPoint.Execution, cancellationToken);
+        if (!legal.Success)
+            return (false, legal.Error);
+        entity.LegalRuleStatus = legal.Rule?.Status ?? entity.LegalRuleStatus;
         if (string.IsNullOrWhiteSpace(entity.SourceLegalRegimeId))
-        {
-            var (sourceRegime, payrollCode, regimeError) =
-                await SeparationRegimeValidationService.SnapshotAndValidateAsync(
-                    entity.EmployeeId,
-                    entity.SeparationType.ToString(),
-                    activeRegimeClient,
-                    cancellationToken);
-
-            if (regimeError is not null)
-                return (false, regimeError);
-
-            entity.SourceLegalRegimeId = sourceRegime;
-            entity.PayrollRegimeCode = payrollCode;
-        }
+            (entity.SourceLegalRegimeId, entity.PayrollRegimeCode) = SeparationRegimeValidationService.Snapshot(legal.RegimeId!);
 
         // The contract ends at the effective date, and its item is the service's own (System).
         var (contract, contractError) = await SeparationRecordSupport.TerminateLinkedContractAsync(repository, entity, cancellationToken);

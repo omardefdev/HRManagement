@@ -38,6 +38,11 @@ public sealed class SeparationPanelModel
 
     public DateOnly TodayInDamascus { get; init; }
 
+    /// <summary>PLAN-61 (rule 5): the type's legal source and article as the pack gives them; never invented.</summary>
+    public string RuleSourceLabel { get; init; } = HR.Contracts.Application.Services.SeparationTypeCatalog.SourcePending;
+
+    public string RuleArticleLabel { get; init; } = HR.Contracts.Application.Services.SeparationTypeCatalog.ArticlePending;
+
     public SeparationStatus Status => Record.Status;
 
     public bool CanSubmit => CanWrite && Status == SeparationStatus.Draft;
@@ -64,6 +69,7 @@ public sealed class SeparationPanelBuilder(
     IHrCoreLookupClient hrCoreLookup,
     IAuthorizationService authorization,
     HR.Contracts.Application.Features.SeparationRecords.SeparationClock clock,
+    HR.Contracts.Application.Services.SeparationTypeCatalog catalog,
     ILogger<SeparationPanelBuilder> logger)
 {
     public async Task<SeparationPanelModel?> BuildAsync(Guid id, ClaimsPrincipal user, CancellationToken ct)
@@ -107,9 +113,18 @@ public sealed class SeparationPanelBuilder(
             logger.LogWarning(ex, "Employee name lookup failed for separation {RecordId}.", record.Id);
         }
 
+        // PLAN-61: the rule's source and article, from the regime the execution snapshotted, else the employee's regime now.
+        var regime = record.SourceLegalRegimeId;
+        if (string.IsNullOrWhiteSpace(regime))
+            regime = (await catalog.ResolveRegimeAsync(record.EmployeeId, ct)).RegimeId;
+        var rule = HRManagement.SharedKernel.Legal.ServiceRegimeSeparationRules.GetTypeRule(
+            regime, HRManagement.SharedKernel.Legal.ServiceRegimeSeparationRules.ToSeparationTypeCode(record.SeparationType.ToString()));
+
         var userId = Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier) ?? user.FindFirstValue("sub"), out var u) ? u : (Guid?)null;
         return new SeparationPanelModel
         {
+            RuleSourceLabel = HR.Contracts.Application.Services.SeparationTypeCatalog.SourceLabel(rule?.LegalSourceId),
+            RuleArticleLabel = HR.Contracts.Application.Services.SeparationTypeCatalog.ArticleLabel(rule?.Article),
             Record = record,
             Items = items,
             EmployeeName = name,
