@@ -21,7 +21,10 @@
             <div class="row">
                 <div class="col-md-6 mb-3">
                     <label asp-for="EmployeeId" class="form-label"></label>
-                    <select asp-for="EmployeeId" class="form-select" data-hr-picker="employee" data-placeholder="ابحث عن موظف..."><option value="">— اختر موظف —</option></select>
+                    <select asp-for="EmployeeId" class="form-select" data-hr-picker="employee" data-placeholder="ابحث عن موظف..."><option value="">— اختر موظف —</option>@if (Model.EmployeeId != Guid.Empty)
+                    {
+                        <option value="@Model.EmployeeId" selected="selected">@(Model.EmployeeLabel ?? "الموظف المختار")</option>
+                    }</select>
                 </div>
                 <div class="col-md-6 mb-3">
                     <label asp-for="ContractId" class="form-label"></label>

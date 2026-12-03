@@ -1,3 +1,4 @@
+using HR.Core.Domain.Enums;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -58,7 +59,8 @@ public class SeparationCompletedConsumer : IConsumer<ISeparationCompleted>
             targetStatus,
             note,
             changedBy: null,
-            history);
+            history,
+            StatusChangeSource.SeparationCompleted);
 
         if (!ok)
         {

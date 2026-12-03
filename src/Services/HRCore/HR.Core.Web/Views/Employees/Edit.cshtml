@@ -84,14 +84,26 @@
                 <div class="col-md-3">
                     <div class="mb-3 mb-3">
                         <label asp-for="CurrentStatus" class="form-label"></label>
+                        @* PLAN-61 (§2): no terminal status here — a service ends through the separation journey only. An employee already in a
+                           status this list does not offer (awaiting activation, or ended) keeps it as it is. *@
                         <select asp-for="CurrentStatus" class="form-control">
                             <option value="Active">نشط</option>
                             <option value="Suspended">موقوف</option>
-                            <option value="Terminated">منتهي</option>
-                            <option value="Retired">متقاعد</option>
                             <option value="OnLeave">في إجازة</option>
                             <option value="Seconded">منتدب</option>
+                            @if (Model.CurrentStatus is not (HRManagement.SharedKernel.Enums.EmploymentStatus.Active
+                                 or HRManagement.SharedKernel.Enums.EmploymentStatus.Suspended
+                                 or HRManagement.SharedKernel.Enums.EmploymentStatus.OnLeave
+                                 or HRManagement.SharedKernel.Enums.EmploymentStatus.Seconded))
+                            {
+                                <option value="@Model.CurrentStatus">@Html.HrEnumDisplay(Model.CurrentStatus)</option>
+                            }
                         </select>
+                        <div class="form-text">لإنهاء خدمة الموظف: معالج الفصل في الخدمات والعقود.</div>
+                        @if (ViewData["SeparationJourneyUrl"] is string journey)
+                        {
+                            <a href="@journey" class="btn btn-outline-primary btn-sm mt-1" data-hr-separation-journey>فتح معالج الفصل لهذا الموظف</a>
+                        }
                     </div>
                 </div>
                 <div class="col-md-3">

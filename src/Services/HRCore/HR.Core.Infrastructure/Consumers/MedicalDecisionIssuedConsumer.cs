@@ -1,3 +1,4 @@
+using HR.Core.Domain.Enums;
 using HR.Core.Domain.Entities;
 using HR.Core.Domain.Services;
 using HR.Core.Infrastructure.Data;
@@ -48,7 +49,9 @@ public class MedicalDecisionIssuedConsumer : IConsumer<IMedicalDecisionIssued>
             "HR.Core: MedicalDecisionIssued EmployeeId={EmployeeId} Ref={MedicalRef}",
             m.EmployeeId, m.MedicalRef);
 
-        var detail = m.Notes ?? m.MedicalRef;
+        // PLAN-61 (§2, D-TBH-1): a committee's retirement sets no status here — HR.Contracts opens its separation Draft, and the employee
+        // stays in service until the separation completes. Only a return to work changes the status (to Active, not terminal).
+        var detail = MedicalEmploymentEffectRules.DecisionNote(m.MedicalRef, m.Notes ?? m.MedicalRef);
         var reason = MedicalEmploymentEffectRules.BuildReason(marker, detail, m.SourceSystem);
         var newStatus = MedicalEmploymentEffectRules.ResolveStatusFromMedicalRef(m.MedicalRef);
 
@@ -56,7 +59,7 @@ public class MedicalDecisionIssuedConsumer : IConsumer<IMedicalDecisionIssued>
         {
             var history = new List<EmploymentStatusHistory>();
             var (ok, error) = EmployeeLifecycleService.TryChangeStatus(
-                employee, newStatus.Value, reason, changedBy: null, history);
+                employee, newStatus.Value, reason, changedBy: null, history, StatusChangeSource.Medical);
             if (!ok)
             {
                 _logger.LogWarning("MedicalDecisionIssued: status change failed for {EmployeeId}: {Error}",

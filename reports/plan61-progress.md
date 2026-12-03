@@ -73,3 +73,20 @@ P0 results (details in `reports/plan61-baseline.md`):
 - Finished P1 (UTC): (see the next line)
 - P1 finished at 2026-12-03T13:15:46Z
 - Next step: P2 — StatusChangeSource, TryChangeStatus's required source and its rules, the edit and its page, the correction, the legal lifecycle, HR.Core's two medical consumers, MapSeparationType's death; Sep061StatusSourceTests, TerminalStatusSourceTests.
+
+## P2 — the single entry to terminal statuses
+
+- `StatusChangeSource` (HR.Core.Domain/Enums); `TryChangeStatus(..., StatusChangeSource source, bool allowAdminOverride = false)`, the source
+  rule judged first (`SourceAllows`), the override bends the table only; message «الحالات النهائية تأتي من رحلة إنهاء الخدمة فقط.».
+- Callers: Edit `ManualEdit` (refusal keeps the status, links to the wizard's Step1 with the employee chosen; the `else` branch no longer
+  writes the status back), correction `Correction` (refused at creation too: `CreateRequest`, a string or a number), legal lifecycle
+  `LegalLifecycle` ×3, `SeparationCompletedConsumer` `SeparationCompleted`, HR.Core's `MedicalDecisionIssuedConsumer` `Medical` (only
+  `RETURN_TO_WORK` → Active). The recommendation consumer no longer calls it at all (D-TBH-1; its LimitedDuties record stays).
+- Edit page: the list offers Active, Suspended, OnLeave, Seconded, and the employee's own status when it is another (PendingActivation or
+  ended), shown by its name. `SeparationWizard/Step1?employeeId=` opens with the employee chosen (Damascus's today).
+- Tests: `Sep061StatusSourceTests` (every source × every target, the override, the corrections, the medical consumers on SQLite, death →
+  Deceased), `TerminalStatusSourceTests` (Roslyn syntax; two real-source checks and seven negative cases), `MedicalEmploymentEffectRulesTests`
+  (flipped: no Retired from a committee or a recommendation), `EmployeeLifecycleServiceTests` and `Data002EmployeeLifecycleTests` (the
+  source). Unit 2,173/2,173; integration 247 (+43 skipped); architecture 246/246.
+- Finished P2 (UTC): 2026-12-03T13:31:57Z
+- Next step: P3 — the inbound handler and its refusal kinds, the dismissal consumer, the medical/judicial/resignation consumers, the finality badges; Payroll's handler, the report and the restore, the script; the close's guard and the inventory.

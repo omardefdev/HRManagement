@@ -39,12 +39,30 @@ public class SeparationWizardController : Controller
         return Guid.TryParse(v, out var g) ? g : null;
     }
 
-    public async Task<IActionResult> Step1()
+    /// <summary>
+    /// PLAN-61 (§2): HR.Core's edit page links here for an employee whose status it refuses to end: the journey opens with him chosen
+    /// (within the caller's scope, by the class's stance). Today is Damascus's.
+    /// </summary>
+    public async Task<IActionResult> Step1(
+        Guid? employeeId, [FromServices] SeparationClock clock, [FromServices] IHrCoreLookupClient hrCoreLookup)
     {
         var vm = new SeparationRecordCreateViewModel
         {
-            EffectiveDate = DateOnly.FromDateTime(DateTime.UtcNow)
+            EffectiveDate = clock.Today,
+            RequestDate = clock.Today
         };
+        if (employeeId is Guid chosen && chosen != Guid.Empty)
+        {
+            vm.EmployeeId = chosen;
+            try
+            {
+                vm.EmployeeLabel = (await hrCoreLookup.GetEmployeesByIdsAsync([chosen], HttpContext.RequestAborted)).FirstOrDefault()?.Label;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                vm.EmployeeLabel = null;
+            }
+        }
         await PopulateContractsAsync(vm);
         return View(vm);
     }

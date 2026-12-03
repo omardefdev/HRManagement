@@ -48,6 +48,9 @@ public class SeparationRecordCreateViewModel
     [NotOrgScopeKey("a FileStorage file the record holds as its evidence's scan, not an organisational record")]
     public Guid? EvidenceFileId { get; set; }
 
+    /// <summary>Shown only: the chosen employee's name, when the page opens with him chosen.</summary>
+    public string? EmployeeLabel { get; set; }
+
     /// <summary>Shown only: the request date the notice counts from (the record's creation date in Damascus; today for a new one).</summary>
     public DateOnly? RequestDate { get; set; }
 
