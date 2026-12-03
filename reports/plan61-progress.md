@@ -234,3 +234,17 @@ P0 results (details in `reports/plan61-baseline.md`):
 - Next step: P6 — commit the documents (the four «الحالة» lines, SYR_003, the binding, the lifecycle, the two exception paths, the ops
   section without its deploy table) and the final report's draft; then P7 — the Release build, the local CI steps in a fresh clone,
   `plan035-prepush.ps1`, `release/plan-61`, the push, the PR.
+
+## P6 — the documents, `main`
+
+- The documents of P-15: the four «الحالة» lines (G-SEP-02's legal part ✅ with AC-SEP-61a..c and ⚠️ kept for the articles pending;
+  G-SEP-10 ✅ with 61d..f; G-ER-02 and G-ER-03 ⚠️ «احتُويت» with 61e/61h and 61g plus the migration test), `SYR_003_SERVICE_REGIMES.md`
+  (the catalog's section), `docs/syr/legal-source-binding.md` (the values stand until the official text; what binding a type means),
+  `EMPLOYEE_LIFECYCLE.md` (the one source of a terminal status), `FUN_002_EXCEPTION_PATHS.md` (four rows and the inbound sources),
+  `FUN_004_EXCEPTION_PATHS.md` (three rows), `OPS_VPS_SINGLE_HOST.md` (PLAN-61's section; its deploy table in P8). The inventory and the
+  matrix were updated in P3. `.md` files are outside the images (`.dockerignore`).
+- The final report's draft (`reports/plan61-final-report.md`) up to the server's section.
+- `main`: `origin/main` = `e569ce0a`, unchanged since P0: nothing to merge.
+- Finished P6 (UTC): 2026-12-03T17:38:14Z
+- Next step: P7 — the Release build `-warnaserror`; the local CI steps in a fresh clone (compiler servers off); `plan035-prepush.ps1`;
+  `release/plan-61` (`origin/main` + the feature `--no-ff`); `reports/plan61-pr.md`; the push; the PR.

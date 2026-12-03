@@ -91,3 +91,19 @@ and to its legal source. Acceptance fixtures (`AcceptanceCompetitionPatch`) use 
 - **SYR-006**: Insurance/pension rules bind to Decree 135
 - **SYR-007**: Data protection rules bind to Law 12/2024
 - **SYR-014**: Holiday rules bind to Decree 188/2025
+
+## Separation types (SYR-003, PLAN-61)
+
+Every separation type in `docs/syr/service-regimes.json` (`separation_rules[].types[]`) names its `legal_source_id` and a
+`status`. The values in the pack stand **until the official text** is bound:
+
+- `law50` and `law53` types cite `SYR-LAW-50-2004` and `SYR-LAW-53-2021`; the special regimes (`special_banking`,
+  `special_judiciary`) cite none, because their law is not in the register.
+- `article` is `null` for every type. No article number is written from memory or from a secondary source; the screens
+  show «المادة: قيد الإسناد».
+- Every type is `ApprovedInterim`: the owner approved the values for operation while the text is pending. None is
+  `Certified`. A type without a status reads as `PendingLegalReview` and is refused outside Development.
+- Binding a type to its text means: the article(s), the certified text hash, and `status: Certified`, through the
+  four-eyes change above, and a new plan that changes `scripts/sep061-validate.ps1` with it: today the script fails
+  when a type leaves the approved values (types, notice, approval, evidence, source), when its status is anything but
+  `ApprovedInterim`, or when it names an article while its source has no certified text.
