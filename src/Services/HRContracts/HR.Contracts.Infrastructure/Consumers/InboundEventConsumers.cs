@@ -143,7 +143,8 @@ public class LegalJudgmentIssuedConsumer(IMediator mediator) : IConsumer<ILegalJ
             new SeparationRecordSource(
                 SeparationSourceKind.Judicial,
                 Guid.TryParse(m.CorrelationId, out var caseId) ? caseId : null,
-                string.IsNullOrWhiteSpace(m.JudgmentRef) ? null : m.JudgmentRef)));
+                string.IsNullOrWhiteSpace(m.JudgmentRef) ? null : m.JudgmentRef)),
+            context.CancellationToken);
     }
 }
 
@@ -173,10 +174,13 @@ public class MedicalDecisionIssuedConsumer(IMediator mediator, ILogger<MedicalDe
             DateOnly.FromDateTime(m.EffectiveDate),
             m.Notes,
             m.MedicalRef,
+            // With no report id there is no source reference, so no evidence either: HR enters the report's reference before the
+            // submission (rule 4), never a placeholder.
             new SeparationRecordSource(
                 SeparationSourceKind.Health,
                 reportId,
-                reportId is Guid report ? $"MedicalCommitteeReport:{report:D}" : MedicalRetirement)));
+                reportId is Guid report ? $"MedicalCommitteeReport:{report:D}" : null)),
+            context.CancellationToken);
     }
 }
 
@@ -197,7 +201,8 @@ public class ResignationSubmittedConsumer(IMediator mediator) : IConsumer<IResig
             new SeparationRecordSource(
                 SeparationSourceKind.Ess,
                 requestId,
-                requestId is Guid request ? $"Resignation:{request:D}" : null)));
+                requestId is Guid request ? $"Resignation:{request:D}" : null)),
+            context.CancellationToken);
     }
 }
 

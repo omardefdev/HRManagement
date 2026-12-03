@@ -134,7 +134,10 @@ public sealed class SeparationTypeCatalog(
         try
         {
             var found = await regimes.GetActiveRegimesAsync([employeeId], ct);
-            var regime = found.FirstOrDefault(r => r.EmployeeId == employeeId)?.LegalRegimeId ?? found.FirstOrDefault()?.LegalRegimeId;
+            // Only the employee's own row counts: an answer about anyone else is no answer (fail closed).
+            if (found.Any() && found.All(r => r.EmployeeId != employeeId))
+                return (null, SeparationRefusalKind.Unverified);
+            var regime = found.FirstOrDefault(r => r.EmployeeId == employeeId)?.LegalRegimeId;
             return string.IsNullOrWhiteSpace(regime)
                 ? (null, SeparationRefusalKind.NoRegime)
                 : (regime.Trim(), SeparationRefusalKind.None);

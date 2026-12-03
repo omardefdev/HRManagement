@@ -7,8 +7,8 @@
 # Calls GET /api/payroll/disciplinary-deactivations and POST /api/payroll/disciplinary-deactivations/{profileId}/restore through the
 # gateway, as a payroll approver (policy Payroll.Approve). The POST needs an antiforgery token: the script fetches it first from
 # GET /api/payroll/disciplinary-deactivations/antiforgery, keeps the cookie that answer sets, and sends the token in the header the
-# answer names. A restore is refused (400) after the employee's end-of-service settlement or for a profile the report does not list,
-# and 409 while a payroll calculation of the agency is in progress.
+# answer names. A restore is refused (400) once the employee's separation reached Payroll (an end-of-service settlement, or the
+# separation's marker) or for a profile the report does not list, and 409 while a calculation of the agency is pending or running.
 #
 # Credentials are never stored and never printed. Three ways, the first that is given wins:
 #   -AccessToken or HRM_REPAIR_ACCESS_TOKEN: a bearer token of the payroll approver;
@@ -102,7 +102,9 @@ if ($CookieHeader) {
     $CookieHeader = $null
 }
 
-$listed = @(Invoke-RestMethod -Method Get -Uri $base -Headers $headers -WebSession $session)
+# PowerShell 7 returns a JSON array as one object: piping it unrolls the items (none for an empty list), as 5.1 does.
+$response = Invoke-RestMethod -Method Get -Uri $base -Headers $headers -WebSession $session
+$listed = @($response | ForEach-Object { $_ })
 
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 $stamp = (Get-Date).ToUniversalTime().ToString("yyyyMMdd-HHmmss")

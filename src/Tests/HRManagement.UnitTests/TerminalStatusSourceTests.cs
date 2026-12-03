@@ -28,15 +28,18 @@ public sealed class TerminalStatusSourceTests
 
     /// <summary>
     /// The places a computed value is assigned to a <c>CurrentStatus</c> in HR.Core, outside <c>EmployeeLifecycleService</c>. Each entry
-    /// names its class and method, and why it is not a way to end a service. The list only shrinks.
+    /// names its class and method and the receiver written (<c>vm</c>, <c>new Employee</c>…), and why it is not a way to end a service: the
+    /// same method writing another receiver (an employee in the edit action) is a finding. The list only shrinks.
     /// </summary>
     public static readonly IReadOnlyDictionary<string, string> ComputedWriters = new Dictionary<string, string>
     {
-        ["DemoDataSeeder.BuildEmployees"] = "the demo seed: a new employee's computed status, before any service runs",
-        ["AcceptanceDataSeeder.SeedEmployeesAsync"] = "the acceptance seed: a new employee's status from its seed state",
-        ["LeaveScheduleReconciler.Transition"] = "a leave's schedule: Active to OnLeave and back, never terminal (its callers pick only those)",
-        ["EmployeesController.Edit"] = "the edit page's view model (the employee's status shown, and kept after a refusal), not an employee",
-        ["AttendanceCorrectionsController.CreateFormAsync"] = "an attendance correction form's day status (another type), not an employee"
+        ["DemoDataSeeder.BuildEmployees (new Employee)"] = "the demo seed: a new employee's computed status, before any service runs",
+        ["AcceptanceDataSeeder.SeedEmployeesAsync (new Employee)"] = "the acceptance seed: a new employee's status from its seed state",
+        ["LeaveScheduleReconciler.Transition (employee)"] = "a leave's schedule: Active to OnLeave and back, never terminal (its callers pick only those)",
+        // EmployeesController.Edit, the one place named before PLAN-61's review, by receiver: its two view models, never the employee.
+        ["EmployeesController.Edit (new EmployeeEditViewModel)"] = "the edit page's view model built from the employee (his status shown), not an employee",
+        ["EmployeesController.Edit (vm)"] = "the edit page's view model (the status kept after a refusal), not an employee",
+        ["AttendanceCorrectionsController.CreateFormAsync (form)"] = "an attendance correction form's day status (another type), not an employee"
     };
 
     public sealed record Finding(string File, string Place, string What);
@@ -64,6 +67,19 @@ public sealed class TerminalStatusSourceTests
                      ?? "?";
         return $"{type}.{method}";
     }
+
+    /// <summary>What a <c>CurrentStatus</c> assignment writes: the member access's receiver (<c>vm</c>), or the object an initializer
+    /// creates (<c>new Employee</c>).</summary>
+    private static string Receiver(AssignmentExpressionSyntax assignment) => assignment.Left switch
+    {
+        MemberAccessExpressionSyntax m => m.Expression.ToString(),
+        _ => assignment.Ancestors().OfType<BaseObjectCreationExpressionSyntax>().FirstOrDefault() switch
+        {
+            ObjectCreationExpressionSyntax o => $"new {o.Type}",
+            { } other => other.ToString().Split('{')[0].Trim(),
+            null => "?"
+        }
+    };
 
     /// <summary>The calls of <c>TryChangeStatus</c> in <paramref name="code"/>: each with its place and its literal source, or a finding.</summary>
     public static (List<(string Place, string Source)> Calls, List<Finding> Findings) AnalyzeCalls(string file, string code)
@@ -124,8 +140,13 @@ public sealed class TerminalStatusSourceTests
             var place = Place(assignment);
             if (place.StartsWith("EmployeeLifecycleService.", StringComparison.Ordinal))
                 continue;
+            place = $"{place} ({Receiver(assignment)})";
 
-            if (assignment.Right is MemberAccessExpressionSyntax { Expression: IdentifierNameSyntax enumType } member)
+            // A literal of an enum is «EnumType.Value»: the type's name is PascalCase and ends with «Status» (EmploymentStatus,
+            // DailyAttendanceStatus…). «vm.CurrentStatus» or «request.Status» is a computed value, judged below.
+            if (assignment.Right is MemberAccessExpressionSyntax { Expression: IdentifierNameSyntax enumType } member
+                && char.IsUpper(enumType.Identifier.Text[0])
+                && enumType.Identifier.Text.EndsWith("Status", StringComparison.Ordinal))
             {
                 // A literal of an enum: an employee's status is judged; another type's status (an attendance day, a request) is not his.
                 if (enumType.Identifier.Text == "EmploymentStatus" && Terminal.Contains(member.Name.Identifier.Text))
@@ -254,5 +275,22 @@ public sealed class TerminalStatusSourceTests
             static class EmployeeLifecycleService { static void TryChangeStatus(Employee employee, EmploymentStatus newStatus) { employee.CurrentStatus = newStatus; } }
             """);
         Assert.Empty(inside);
+    }
+
+    /// <summary>
+    /// The review's case: a listed method writing another receiver. The edit action may write its view model, not the employee — the old
+    /// else-branch (<c>employee.CurrentStatus = vm.CurrentStatus</c>) would make old equal new before the source rule is judged.
+    /// </summary>
+    [Fact]
+    public void A_listed_method_writing_an_employee_instead_of_its_view_model_is_refused()
+    {
+        var (_, findings) = AnalyzeWrites("planted.cs", """
+            class EmployeesController { void Edit(EmployeeEditViewModel vm) { employee.CurrentStatus = vm.CurrentStatus; } }
+            """);
+        Assert.Contains(findings, f => f.Place == "EmployeesController.Edit (employee)");
+        var (_, allowed) = AnalyzeWrites("planted.cs", """
+            class EmployeesController { void Edit(EmployeeEditViewModel vm, EmploymentStatus oldStatus) { vm.CurrentStatus = oldStatus; } }
+            """);
+        Assert.Empty(allowed);
     }
 }

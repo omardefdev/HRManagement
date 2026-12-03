@@ -27,6 +27,9 @@ public sealed class FakeHrCoreActiveRegimeClient(
         {
             FakeRegimeMode.NoRegime => Task.FromResult<IReadOnlyList<HrCoreActiveRegimeDto>>([]),
             FakeRegimeMode.Unavailable => throw new HttpRequestException("HR.Core active-regime endpoint unavailable (fake)"),
+            // PLAN-61: an answer about someone else (a row for another employee only).
+            FakeRegimeMode.AnotherEmployee => Task.FromResult<IReadOnlyList<HrCoreActiveRegimeDto>>(
+                [new HrCoreActiveRegimeDto(Guid.NewGuid(), legalRegimeId, null)]),
             _ => Task.FromResult<IReadOnlyList<HrCoreActiveRegimeDto>>(
                 employeeIds.Select(id => new HrCoreActiveRegimeDto(id, legalRegimeId, null)).ToList())
         };
@@ -37,5 +40,6 @@ public enum FakeRegimeMode
 {
     Law50,
     NoRegime,
-    Unavailable
+    Unavailable,
+    AnotherEmployee
 }

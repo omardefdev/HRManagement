@@ -99,6 +99,7 @@
                                 <option value="@Model.CurrentStatus">@Html.HrEnumDisplay(Model.CurrentStatus)</option>
                             }
                         </select>
+                        <span asp-validation-for="CurrentStatus" class="text-danger"></span>
                         <div class="form-text">لإنهاء خدمة الموظف: معالج الفصل في الخدمات والعقود.</div>
                         @if (ViewData["SeparationJourneyUrl"] is string journey)
                         {

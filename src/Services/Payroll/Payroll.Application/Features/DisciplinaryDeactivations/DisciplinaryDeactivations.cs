@@ -1,4 +1,5 @@
 using System.Text.Json;
+using HRManagement.ServiceDefaults;
 using HRManagement.SharedKernel.Entities;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -23,6 +24,12 @@ public static class DisciplinaryDeactivationRules
 
     public const int MinimumReasonLength = 20;
 
+    /// <summary>
+    /// The marker of the separation's Payroll handler (<c>HandleSeparationCompletedHandler</c>): it is written on every completed
+    /// separation, with or without an active profile. A profile a dismissal closed meets no settlement there, only this marker.
+    /// </summary>
+    public const string SeparationMarkerKey = "SeparationCompleted-";
+
     public static Guid? ActionIdOf(string? adjustmentReason)
     {
         if (string.IsNullOrEmpty(adjustmentReason))
@@ -45,8 +52,9 @@ public sealed class ListDisciplinaryDeactivationsHandler(IPayrollRepository repo
     : IRequestHandler<ListDisciplinaryDeactivationsQuery, IReadOnlyList<DisciplinaryDeactivationItem>>
 {
     /// <summary>
-    /// Each employee with a dismissal marker, no active pay profile and no end-of-service settlement: the inactive profile whose end is
-    /// nearest the marker's time, within <see cref="DisciplinaryDeactivationRules.MarkerWindow"/>.
+    /// Each employee with a dismissal marker, no active pay profile, and no separation in Payroll (no end-of-service settlement and no
+    /// <see cref="DisciplinaryDeactivationRules.SeparationMarkerKey"/> marker): the inactive profile whose end is nearest the marker's
+    /// time, within <see cref="DisciplinaryDeactivationRules.MarkerWindow"/>.
     /// </summary>
     public async Task<IReadOnlyList<DisciplinaryDeactivationItem>> Handle(ListDisciplinaryDeactivationsQuery request, CancellationToken cancellationToken)
     {
@@ -68,6 +76,11 @@ public sealed class ListDisciplinaryDeactivationsHandler(IPayrollRepository repo
                 .Where(s => employees.Contains(s.EmployeeId))
                 .Select(s => s.EmployeeId).ToListAsync(cancellationToken))
             .ToHashSet();
+        // A separation completed after the dismissal found no active profile, so it settled nothing; its marker says it ran.
+        settled.UnionWith(await repository.PayrollAdjustments.AsNoTracking()
+            .Where(a => employees.Contains(a.EmployeeId) && a.AdjustmentReason != null
+                        && a.AdjustmentReason.Contains(DisciplinaryDeactivationRules.SeparationMarkerKey))
+            .Select(a => a.EmployeeId).ToListAsync(cancellationToken));
         var closed = await repository.EmployeePayProfiles.AsNoTracking()
             .Where(p => employees.Contains(p.EmployeeId) && !p.IsActive && p.EffectiveTo != null)
             .Select(p => new { p.Id, p.EmployeeId, p.EffectiveTo, p.BaseSalary })
@@ -115,8 +128,10 @@ public sealed class RestoreDisciplinaryDeactivationHandler(IPayrollRepository re
     public const string ReasonRequired = "سبب الإعادة مطلوب، ولا يقل عن 20 حرفاً.";
     public const string NotListed = "هذا الملف ليس ملف أجر عطّله إجراء تأديبي قبل PLAN-61 — لا يُعاد من هنا.";
     public const string Settled = "للموظف تسوية نهاية خدمة: نُفّذ فصله في الرواتب، ولا يُعاد ملفه.";
+    public const string Separated = "نُفّذ إنهاء خدمة الموظف في الرواتب: لا يُعاد ملفه.";
+    public const string RestoredConcurrently = "تغيّر الملف في أثناء الإعادة (إعادة أخرى أو ملف نشط آخر): لم يُكتب شيء، أعد قراءة القائمة.";
     public const string OtherActive = "للموظف ملف أجر نشط آخر — لا يُعاد هذا الملف.";
-    public const string CalculationRunning = "يوجد حساب رواتب قيد التنفيذ أو متوقف مؤقتاً: تُجرى الإعادة بعد انتهائه.";
+    public const string CalculationRunning = "يوجد حساب رواتب قيد التنفيذ: تُجرى الإعادة بعد انتهائه.";
 
     public async Task<DisciplinaryRestoreResult> Handle(RestoreDisciplinaryDeactivationCommand request, CancellationToken cancellationToken)
     {
@@ -134,6 +149,11 @@ public sealed class RestoreDisciplinaryDeactivationHandler(IPayrollRepository re
 
         if (await repository.EndOfServiceSettlements.AsNoTracking().AnyAsync(s => s.EmployeeId == profile.EmployeeId, cancellationToken))
             return new(DisciplinaryRestoreOutcome.Refused, Settled);
+        if (await repository.PayrollAdjustments.AsNoTracking().AnyAsync(
+                a => a.EmployeeId == profile.EmployeeId && a.AdjustmentReason != null
+                     && a.AdjustmentReason.Contains(DisciplinaryDeactivationRules.SeparationMarkerKey),
+                cancellationToken))
+            return new(DisciplinaryRestoreOutcome.Refused, Separated);
         if (await repository.EmployeePayProfiles.AsNoTracking().AnyAsync(p => p.EmployeeId == profile.EmployeeId && p.IsActive, cancellationToken))
             return new(DisciplinaryRestoreOutcome.Refused, OtherActive);
 
@@ -143,9 +163,10 @@ public sealed class RestoreDisciplinaryDeactivationHandler(IPayrollRepository re
         if (item is null)
             return new(DisciplinaryRestoreOutcome.Refused, NotListed);
 
+        // A calculation of the agency in progress: a job waiting to start or running. A paused job's employees are frozen in its input
+        // snapshot (taken when it started), so a profile restored while it waits does not enter it.
         var calculating = await repository.PayrollRunJobs.AsNoTracking().AnyAsync(
-            j => j.Status == Domain.Enums.PayrollRunJobStatus.Pending || j.Status == Domain.Enums.PayrollRunJobStatus.Running
-                 || j.Status == Domain.Enums.PayrollRunJobStatus.Paused,
+            j => j.Status == Domain.Enums.PayrollRunJobStatus.Pending || j.Status == Domain.Enums.PayrollRunJobStatus.Running,
             cancellationToken);
         if (calculating)
             return new(DisciplinaryRestoreOutcome.CalculationInProgress, CalculationRunning);
@@ -172,7 +193,17 @@ public sealed class RestoreDisciplinaryDeactivationHandler(IPayrollRepository re
             }),
         };
         await repository.AddAsync(audit, cancellationToken);
-        await repository.SaveChangesAsync(cancellationToken);
+        try
+        {
+            // One save: the snapshot, the profile and the audit entry. The profile's row version refuses a second restore that read it
+            // closed at the same time, and the one-active index another active profile; either way nothing is written.
+            await repository.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (ex is DbUpdateConcurrencyException || ConcurrencyExtensions.IsUniqueViolation(ex))
+        {
+            return new(DisciplinaryRestoreOutcome.Refused, RestoredConcurrently);
+        }
+
         return new(DisciplinaryRestoreOutcome.Restored, null, audit.Id);
     }
 }

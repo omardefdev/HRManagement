@@ -244,23 +244,44 @@ public static class ServiceRegimeSeparationRules
             .Select(t =>
             {
                 var code = t.Code!.Trim();
+                // A type with no stated path takes v1's default. A path or a status the catalog does not know fails closed: the type reads
+                // as not yet reviewed (refused outside Development), and an unknown path routes to the sensitive chain.
+                var approval = string.IsNullOrWhiteSpace(t.Approval)
+                    ? (IsSensitiveByDefault(code) ? ApprovalPath.Sensitive : ApprovalPath.Standard)
+                    : KnownApproval(t.Approval);
+                var status = KnownStatus(t.Status);
+                if (approval is null)
+                {
+                    approval = ApprovalPath.Sensitive;
+                    status = LegalStatus.PendingLegalReview;
+                }
+
                 return new SeparationTypeRule(
                     code,
                     Math.Max(0, t.NoticeDays),
-                    // A type with no stated path takes v1's default; a type with no stated status is not yet reviewed.
-                    string.IsNullOrWhiteSpace(t.Approval)
-                        ? (IsSensitiveByDefault(code) ? ApprovalPath.Sensitive : ApprovalPath.Standard)
-                        : t.Approval.Trim(),
+                    approval,
                     string.IsNullOrWhiteSpace(t.Evidence) ? null : t.Evidence.Trim(),
                     string.IsNullOrWhiteSpace(t.LegalSourceId) ? null : t.LegalSourceId.Trim(),
                     string.IsNullOrWhiteSpace(t.Article) ? null : t.Article.Trim(),
-                    string.IsNullOrWhiteSpace(t.Status) ? LegalStatus.PendingLegalReview : t.Status.Trim());
+                    status);
             })
             .ToList();
         var resignation = types.FirstOrDefault(t => string.Equals(t.Code, "resignation", StringComparison.OrdinalIgnoreCase));
         return new SeparationRule(
             dto.Regime, types.Select(t => t.Code).ToList(), resignation?.NoticeDays ?? 0, dto.PensionHandoff, types, FormatVersion: 2);
     }
+
+    /// <summary><c>standard</c> or <c>sensitive</c> (any case); anything else is unknown (null).</summary>
+    private static string? KnownApproval(string value) =>
+        string.Equals(value.Trim(), ApprovalPath.Standard, StringComparison.OrdinalIgnoreCase) ? ApprovalPath.Standard
+        : string.Equals(value.Trim(), ApprovalPath.Sensitive, StringComparison.OrdinalIgnoreCase) ? ApprovalPath.Sensitive
+        : null;
+
+    /// <summary><c>Certified</c> or <c>ApprovedInterim</c> (any case); no status, or any other value, reads as <c>PendingLegalReview</c>.</summary>
+    private static string KnownStatus(string? value) =>
+        string.Equals(value?.Trim(), LegalStatus.Certified, StringComparison.OrdinalIgnoreCase) ? LegalStatus.Certified
+        : string.Equals(value?.Trim(), LegalStatus.ApprovedInterim, StringComparison.OrdinalIgnoreCase) ? LegalStatus.ApprovedInterim
+        : LegalStatus.PendingLegalReview;
 
     private static SeparationRule FromV1(SeparationRuleDto dto)
     {

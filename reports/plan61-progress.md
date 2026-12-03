@@ -144,3 +144,93 @@ P0 results (details in `reports/plan61-baseline.md`):
 - A read-only subagent checks the class's string references against the source before the first stack (PLAN-57's lesson).
 - Finished P4 (UTC): 2026-12-03T14:22:55Z
 - Next step: P5 — apply the subagent's findings; disk/memory; build every image one at a time and the migrator; acceptance-reset; the prod-like stack; AC-SEP-61 twice, the main group, the isolated classes alone, s2s42; leastpriv; the scripts on the stack; Testcontainers step; the independent review.
+
+## P5 — prod-like runs, the review (in progress)
+
+- Images: the 16 service images built one at a time from 14:23:20Z, `ALL-BUILT 16 services in 1,363 s` (revision `759b84ad`). Our two
+  replaced images left dangling (`9b4d7d941008`, `aa6ed0edd060`) removed by id; the other dangling images are not ours by the
+  before-list and were left.
+- The reference check (read-only subagent) found, before any stack:
+  - **two product defects**, fixed:
+    - `Employees/Edit` rendered no error for `CurrentStatus` (only a `ModelOnly` summary), so the terminal refusal's text never reached
+      the user: the page now has `asp-validation-for="CurrentStatus"` beside the select;
+    - `MedicalCommitteeReport.MedicalRecord` was a non-nullable navigation, so MVC's implicit `[Required]` refused every committee
+      report posted from `MedicalCommitteeReports/Create` (the form never saved; no test had posted it): the navigation is nullable, the
+      relationship stays required through the non-nullable `MedicalRecordId` (no model change);
+  - **five test defects**, fixed in the class: 61c's steps query (the steps are `WorkflowDefinitions."StepsJson"`, `Level`/`RoleRequired`),
+    61c's notice refusal asserted by its own message, 61g's legal case posted without the required `CaseNumber` (`PENDING`, replaced by
+    the server), the counter's value read from the timestamp token (the exporter writes `value timestamp`), and two second-run counts
+    (61e: the helper already leaves cancelled records out; 61h: one restore reason per run).
+- Build `-warnaserror` 0 warnings (313 s). HR.Core and HR.Health images rebuilt for the two fixes.
+- Documents of P6 drafted beside the build (the gap studies' «الحالة» lines, SYR_003, the binding, the lifecycle, the exception paths, the
+  ops section without its deploy table); `.md` files are outside the images' context (`.dockerignore`).
+- Debug stack (stack 1: reset + up 919 s, 15:19:40Z → 15:35:02Z): the start-up line on HR.Contracts, HR.Core and HR.Movements reads
+  `sha256=f6ca5beb… separationRules=4` (the v2 pack); `SEP061_SeparationSourceAndEvidence` and `SEP061_CancelEmptyEmployeeSeparations`
+  are the last two migrations of `hr_contracts_db`; 86 seeded records, all `Manual`, none with an empty employee (P0's prediction: the
+  cleanup changes nothing on a fresh stack); `FORCE` on the three tables; the source index partial on `SourceEntityId IS NOT NULL`.
+  A debug run of AC-SEP-61 on it: a, b, c, d, e, g Pass on their first run (137 s); f and h failed:
+  - 61f: HR.Health opens a medical record for every new employee (`EmployeeCreatedConsumer`), the test made a second one, and a
+    recommendation reads «the employee's record» without choosing, so it met the one without consent. The test now uses the copy's own
+    record (made from the page only if none arrives within 30 s) and asserts one active record per copy. (Two active medical records for
+    one employee are possible from `MedicalRecords/Create`: a defect for a later plan, not this one's.)
+  - 61h: the restore answered 409 «calculation in progress» — every seeded agency has a Paused resumable job (`AcceptancePayrollSeeder`).
+    **Decision:** a calculation in progress is a job `Pending` or `Running`; a paused job's employees are frozen in its input snapshot
+    (`PayrollRunJobHandlers`, taken when it starts), so a profile restored while it waits does not enter it. P-8's 409 stays for those two.
+  Stack 1 down (8 s) at 15:44:18Z.
+- **The independent review** (one subagent, read-only, on the branch's diff): ten findings; applied —
+  1. (high) the restore could re-enable pay for an employee already separated: a separation after the dismissal met no active profile,
+     so Payroll wrote only its `SeparationCompleted-{employee}` marker and no settlement. The list leaves out, and the restore refuses
+     («نُفّذ إنهاء خدمة الموظف في الرواتب: لا يُعاد ملفه.»), an employee with that marker as well as a settlement; unit test added.
+  2. `TerminalStatusSourceTests` keyed its allowed writers by method only, and read `x = vm.CurrentStatus` as an enum literal: the
+     writers are now keyed by method and receiver (`EmployeesController.Edit (vm)`, `(new EmployeeEditViewModel)` — the one entry split,
+     no new place), a literal is only `<PascalCase>Status.Value`; a planted `employee.CurrentStatus = vm.CurrentStatus` in `Edit` is refused.
+  3. an unknown `status` or `approval` in the pack failed open: the parser reads only `Certified`/`ApprovedInterim` (any case), anything
+     else as `PendingLegalReview`; an unknown approval path routes sensitive and makes the type pending; unit test added.
+  4. 61e compared the profile before Payroll had consumed the event and waited a fixed 10 s for the redelivery: it now waits for
+     Payroll's marker of the action, and for the second message HR.Contracts' `InboxState` row (consumed) and Payroll's second marker.
+  5. `ResolveRegimeAsync` fell back to another employee's row: only the employee's own row counts, a foreign answer is `Unverified`.
+  7. the open record's duplicate line was compared raw against the cleaned stored line: `HasLaterSourceReference` compares cleaned.
+  8. a committee message without a report id got the placeholder evidence `MEDICAL_RETIREMENT`: no source reference, so no evidence;
+     HR enters the report's reference before the submission.
+  9. two concurrent restores: the profile's `xmin` already refuses the second save (no duplicate rows); the refusal and the one-active
+     index's violation now answer a refusal instead of a 500.
+  10. the three inbound consumers pass `context.CancellationToken`.
+  Not applied: 6 (the cleanup also cancels a Completed or Executing record with an empty employee) — P-5 decided «a record with an
+  empty employee not cancelled → Cancelled»; such a record ended no real service, and P0 found none on the stack or the demo.
+- Build 2 `-warnaserror` 0 warnings (305 s); HR.Contracts and Payroll images rebuilt (248 s; the only readers of the changed code —
+  `ServiceRegimeSeparationRules` is read by HR.Contracts alone); migrator unchanged (no migration changed). Unit filter 2,212 and
+  integration filter 247 (+45 skipped) green, then `TerminalStatusSourceTests`/`Sep061`/`PayrollDisciplinary` 160/160 after item 2's
+  second hole; `sep061-validate` PASS, `-SelfTest` 25.
+- Stack 2 (the recorded runs) started 16:01:20Z.
+- **Stack 2** (`acceptance-reset.ps1`, then `acceptance-up.ps1 -Profile ProdLike -NoBuild -RequireCleanBaseline`): ready in 988 s
+  (16:01:20Z → 16:17:55Z), first attempt; its verification Pass (`DATA-AUTH` 73, `DATA-DIRECTORY` 64, `DATA-SEPARATION` 86).
+- **AC-SEP-61 run 1** (16:17:59Z → 16:20:31Z): **8/8**. **Run 2 on the same stack** (16:20:31Z → 16:22:35Z): **8/8**.
+- **The rest of `main` on the same stack** (18 classes, AC-SEP-60 first; 16:22:35Z → 16:40:32Z): **94/94**, none skipped.
+- **The isolated classes, each alone:** AC-SEP-60i (the sweep) 1/1 (5 min 47 s); AC-INT-37 7/8 at first — 37b needs the prod-like
+  journey to have run (CI's `journey` stage runs first; the chain had skipped it): the journey 1/1 (40 s), then AC-INT-37 **8/8**;
+  AC-MSG-40 8/8; AC-WF-46 9/9.
+- **s2s42** (overlays `-s2s42.yml` and `-wf46.yml`, hr-core-web, admin-logistics-web and idcard-web recreated): AC-S2S-42 8/9 —
+  **42h passed** (the legal hold on the catalog's path); 42i fails here only for want of `kubectl` (P-14's known local-only failure);
+  AC-WF-46 orphan 1/1.
+- `scripts/sep061-disciplinary-profiles.ps1` on stack 2 (list, `e2e-payroll-approver` by password grant): **a defect found and fixed** —
+  PowerShell 7 returns a JSON array as one object, so `@(Invoke-RestMethod …)` counted any list as one entry (an empty one printed
+  «1 pay profile(s)» with blank fields); the items are now unrolled (checked for 0, 1 and 2 items). Listed after the fix: **0** (61h
+  restored its legacy profile in both runs).
+- `acceptance-evidence-summarize.ps1` on both runs' folders: AC-SEP-61 complete (8/0/0, the eight elements of each scenario), «stale»
+  only because the local images came from a changed tree (the PR run is the evidence of record).
+- Stack 2 down with its volumes (8 s) at 17:00:43Z.
+- QA-066: the `prodlike` job's limit 60 → **65** (PR #61's 39m57s + AC-SEP-61's ~3.5 min in CI, ×1.5); `pay059-validate` PASS.
+- `AcSep61VpsChecks.cs` written for P8 (release, migrations' data, catalog and three refusals, one Resignation drafted and cancelled,
+  the deactivations listed read-only); `AcSep61LegalTypesSingleEntryTests.RenderedFields` made internal for it.
+- leastpriv started 17:00:50Z.
+- leastpriv (`scripts/ci/acceptance-job.ps1 -Profile ProdLike -Stage prodLike:leastpriv -NoBuild`, 17:00:50Z → 17:12:41Z, 709 s):
+  `AcOps38FirstBootTests` and `AcTen48LeastPrivilegeTests` **9/9** (5 min 58 s): the SEP061 migrations applied as the migrator under
+  forced row security, a second migrator run applies nothing. No `hrm-leastpriv` container or volume left.
+- **The full Testcontainers step on the host** (CI's filter `Category=Testcontainers&Category!=ObjectStorage`, 17:13:39Z → 17:29:58Z):
+  **349 passed, 1 skipped** (`Ops038BootstrapIdempotencyTests`, gated on its own image run; leastpriv proved the same), 15 min 8 s.
+- `AcSep61VpsChecks.cs` compiles (`-warnaserror`); format clean on every changed C# file; the test-rewritten `testdata/*/out` restored.
+- `origin/main` = `e569ce0a` (unchanged since P0): no merge needed in P6.
+- Finished P5 (UTC): 2026-12-03T17:31:12Z
+- Next step: P6 — commit the documents (the four «الحالة» lines, SYR_003, the binding, the lifecycle, the two exception paths, the ops
+  section without its deploy table) and the final report's draft; then P7 — the Release build, the local CI steps in a fresh clone,
+  `plan035-prepush.ps1`, `release/plan-61`, the push, the PR.

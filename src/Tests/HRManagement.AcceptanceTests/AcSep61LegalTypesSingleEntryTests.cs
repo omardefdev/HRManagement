@@ -106,14 +106,15 @@ public class AcSep61LegalTypesSingleEntryTests
                 || !line.Contains($"source=\"{source}\"", StringComparison.Ordinal)
                 || (reason is not null && !line.Contains($"reason=\"{reason}\"", StringComparison.Ordinal)))
                 continue;
-            total += double.Parse(line[(line.LastIndexOf(' ') + 1)..].Trim(), CultureInfo.InvariantCulture);
+            // «name{labels} value timestamp»: the value is the first token after the labels (the exporter writes a timestamp after it).
+            total += double.Parse(line[(line.LastIndexOf('}') + 1)..].Trim().Split(' ')[0], CultureInfo.InvariantCulture);
         }
 
         return total;
     }
 
     /// <summary>The fields of the first form whose action contains <paramref name="action"/>, as the page renders them (inputs, selects, textareas).</summary>
-    private static Dictionary<string, string> RenderedFields(string html, string action)
+    internal static Dictionary<string, string> RenderedFields(string html, string action)
     {
         var form = Regex.Matches(html, @"<form\b[^>]*>.*?</form>", RegexOptions.Singleline | RegexOptions.IgnoreCase)
             .FirstOrDefault(f => Regex.Match(f.Value, @"<form\b[^>]*>", RegexOptions.IgnoreCase).Value.Contains(action, StringComparison.OrdinalIgnoreCase));
@@ -310,7 +311,7 @@ public class AcSep61LegalTypesSingleEntryTests
             Assert.Equal(StandardCode, standard.Code);
 
             var refused = await maker.PostAsync("create-early", CreatePage, CreatePage, Fields(early, "Resignation", today.AddDays(5)));
-            Assert.True(refused.Says("مهلة الإشعار"), $"{(int)refused.Status} {ValidationErrors(refused.Html)}");
+            Assert.True(refused.Says("مهلة الإشعار لنوع الإنهاء (استقالة) 30 يوماً"), $"{(int)refused.Status} {ValidationErrors(refused.Html)}");
             Assert.Equal(0, await RecordsOfAsync(early.EmployeeId));
 
             const string reason = "ظرف عائلي طارئ موثق بكتاب رسمي من الجهة";
@@ -321,8 +322,8 @@ public class AcSep61LegalTypesSingleEntryTests
             var sensitive = await InstanceAsync(sensitiveInstance);
             Assert.Equal(SensitiveCode, sensitive.Code);
             var steps = await ReadAsync(Core,
-                "SELECT string_agg(s.\"RequiredRole\", ',' ORDER BY s.\"StepOrder\") FROM \"WorkflowDefinitionSteps\" s JOIN \"WorkflowInstances\" i " +
-                $"ON i.\"DefinitionId\"=s.\"DefinitionId\" WHERE i.\"Id\"='{sensitiveInstance:D}';");
+                "SELECT string_agg(s->>'RoleRequired', ',' ORDER BY (s->>'Level')::int) FROM \"WorkflowInstances\" i JOIN \"WorkflowDefinitions\" d " +
+                $"ON d.\"Id\"=i.\"DefinitionId\" CROSS JOIN LATERAL jsonb_array_elements(d.\"StepsJson\"::jsonb) s WHERE i.\"Id\"='{sensitiveInstance:D}';");
             Assert.Contains("compliance", steps, StringComparison.Ordinal);
             s.Before(new { onTime = onTime.Label, early = early.Label, today = Iso(today) });
             checks = new
@@ -472,6 +473,12 @@ public class AcSep61LegalTypesSingleEntryTests
             using (var maker = await ScreenSession.OpenAsync(Maker, s.Recorder))
                 Assert.True((await maker.GetAsync("open-draft", Details(record.Value))).Says("تحقق من نهائية القرار"));
 
+            // Payroll consumes the same event on its own: its marker for the action proves it did, before the profile is compared (the
+            // old code closed the profile in that same save).
+            var payrollMarkers = $"SELECT count(*) FROM \"PayrollAdjustments\" WHERE \"EmployeeId\"='{employee:D}' " +
+                                 $"AND \"AdjustmentReason\" LIKE '%DisciplinaryAction-{action:D}%';";
+            Assert.True(await PollAsync(async () => await CountAsync(Payroll, payrollMarkers) >= 1, InboundWindow),
+                $"Payroll did not consume the dismissal within {InboundWindow.TotalSeconds:0}s.");
             var profileAfter = await ReadAsync(Payroll, profileRow);
             Assert.Equal(profileBefore, profileAfter);
             s.Before(new { employee, action, instance, profileChecksum = profileBefore });
@@ -487,13 +494,19 @@ public class AcSep61LegalTypesSingleEntryTests
             Assert.Equal(1, lines);
 
             // Negative: the same action again, with a new message id.
-            await AcceptanceMessagingHelper.PublishDisciplinaryActionTakenAsync(
+            var markersBefore = await CountAsync(Payroll, payrollMarkers);
+            var again = await AcceptanceMessagingHelper.PublishDisciplinaryActionTakenAsync(
                 AcceptanceSeedIds.AgencyAId, employee, action, "Dismissal", DateTime.UtcNow, $"{Ac}e-again");
-            await Task.Delay(TimeSpan.FromSeconds(10));
+            // Both consumers took the second message: HR.Contracts' inbox row for it, and Payroll's second marker.
+            Assert.True(await PollAsync(async () => await CountAsync(Contracts,
+                    $"SELECT count(*) FROM \"InboxState\" WHERE \"MessageId\"='{again:D}' AND \"Consumed\" IS NOT NULL;") >= 1, InboundWindow),
+                $"HR.Contracts did not consume the second message within {InboundWindow.TotalSeconds:0}s.");
+            Assert.True(await PollAsync(async () => await CountAsync(Payroll, payrollMarkers) > markersBefore, InboundWindow),
+                $"Payroll did not consume the second message within {InboundWindow.TotalSeconds:0}s.");
+            Assert.Equal(profileBefore, await ReadAsync(Payroll, profileRow));
             Assert.Equal(1, await CountAsync(Contracts,
                 $"SELECT count(*) FROM \"SeparationRecords\" WHERE \"SourceKind\"='Compliance' AND \"SourceEntityId\"='{action:D}';"));
-            Assert.Equal(1, await RecordsOfAsync(employee) - await CountAsync(Contracts,
-                $"SELECT count(*) FROM \"SeparationRecords\" WHERE \"EmployeeId\"='{employee:D}' AND \"Status\"='Cancelled';"));
+            Assert.Equal(1, await RecordsOfAsync(employee));
             checks = new
             {
                 action,
@@ -507,7 +520,7 @@ public class AcSep61LegalTypesSingleEntryTests
                 refusedMonths,
                 run,
                 linesOfTheEmployee = lines,
-                redelivered = new { sameAction = action, records = 1 }
+                redelivered = new { sameAction = action, messageId = again, consumedByContractsAndPayroll = true, records = 1 }
             };
         }
         finally
@@ -540,8 +553,9 @@ public class AcSep61LegalTypesSingleEntryTests
             "a-clinician's single Retirement recommendation, a LimitedDuties recommendation and a committee's LimitedDuties → no record, Active",
             Clinician, Health);
         s.Steps("""
-            1. Fixture: two law50 copies. a-clinician makes each copy's medical record (MedicalRecords/Create) and records its consent on the
-               record's page (RecordConsent).
+            1. Fixture: two law50 copies. Each copy's medical record is the one HR.Health opened for the new employee (EmployeeCreated);
+               a-clinician makes it from MedicalRecords/Create only if none came within 30 seconds, and records its consent on the
+               record's page (RecordConsent). Each copy has one active medical record.
             2. a-health records a committee report «Retirement» for copy 1 (MedicalCommitteeReports/Create) → within 30 seconds a Medical
                Draft for him, its source the report (SourceKind Health); HR.Core keeps him Active.
             3. Negatives on copy 2: a-clinician's single «Retirement» recommendation, his «LimitedDuties» recommendation, and a-health's
@@ -562,16 +576,24 @@ public class AcSep61LegalTypesSingleEntryTests
             {
                 foreach (var copy in new[] { retired, other })
                 {
-                    await clinician.PostAsync($"medical-record-{copy.Label}", "ui/hr-health/MedicalRecords/Create", "ui/hr-health/MedicalRecords/Create",
-                        new Dictionary<string, string>
-                        {
-                            ["EmployeeId"] = copy.EmployeeId.ToString("D"),
-                            ["MedicalHistory"] = $"{Ac}f",
-                            ["LastExamDate"] = Iso(today)
-                        });
-                    var id = await ReadAsync(HealthDb,
-                        $"SELECT \"Id\" FROM \"MedicalRecords\" WHERE \"EmployeeId\"='{copy.EmployeeId:D}' AND NOT \"IsCancelled\" ORDER BY \"CreatedAt\" DESC LIMIT 1;");
-                    Assert.True(Guid.TryParse(id, out var medicalRecord), $"No medical record for {copy.Label}.");
+                    // HR.Health opens a medical record for every new employee (EmployeeCreatedConsumer), and a recommendation reads the
+                    // employee's record, not a chosen one: the copy's own record is the one used, and made from the page only if none came.
+                    var active = $"SELECT \"Id\" FROM \"MedicalRecords\" WHERE \"EmployeeId\"='{copy.EmployeeId:D}' AND NOT \"IsCancelled\" ORDER BY \"CreatedAt\" LIMIT 1;";
+                    await PollAsync(async () => Guid.TryParse(await ReadAsync(HealthDb, active), out _), InboundWindow);
+                    if (!Guid.TryParse(await ReadAsync(HealthDb, active), out _))
+                    {
+                        await clinician.PostAsync($"medical-record-{copy.Label}", "ui/hr-health/MedicalRecords/Create", "ui/hr-health/MedicalRecords/Create",
+                            new Dictionary<string, string>
+                            {
+                                ["EmployeeId"] = copy.EmployeeId.ToString("D"),
+                                ["MedicalHistory"] = $"{Ac}f",
+                                ["LastExamDate"] = Iso(today)
+                            });
+                    }
+
+                    Assert.True(Guid.TryParse(await ReadAsync(HealthDb, active), out var medicalRecord), $"No medical record for {copy.Label}.");
+                    Assert.Equal(1, await CountAsync(HealthDb,
+                        $"SELECT count(*) FROM \"MedicalRecords\" WHERE \"EmployeeId\"='{copy.EmployeeId:D}' AND NOT \"IsCancelled\";"));
                     medical[copy.EmployeeId] = medicalRecord;
                     var consent = await clinician.PostAsync($"consent-{copy.Label}", $"ui/hr-health/MedicalRecords/Details/{medicalRecord:D}",
                         $"ui/hr-health/MedicalRecords/RecordConsent/{medicalRecord:D}",
@@ -681,7 +703,13 @@ public class AcSep61LegalTypesSingleEntryTests
         var subject = $"{Ac}g-{Guid.NewGuid():N}"[..20];
         using var compliance = await ScreenSession.OpenAsync(ComplianceStep, s.Recorder);
         await compliance.PostAsync("create-case", "ui/compliance/LegalCases/Create", "ui/compliance/LegalCases/Create",
-            new Dictionary<string, string> { ["Subject"] = subject, ["Parties"] = "الجهة A", ["CourtDetails"] = "محكمة القضاء الإداري" });
+            new Dictionary<string, string>
+            {
+                ["CaseNumber"] = "PENDING",
+                ["Subject"] = subject,
+                ["Parties"] = "الجهة A",
+                ["CourtDetails"] = "محكمة القضاء الإداري"
+            });
         var caseText = await ReadAsync(ComplianceDb, $"SELECT \"Id\" FROM \"LegalCases\" WHERE \"Subject\"='{subject}' LIMIT 1;");
         Assert.True(Guid.TryParse(caseText, out var legalCase), "No legal case.");
         var details = $"ui/compliance/LegalCases/Details/{legalCase:D}";
@@ -742,7 +770,7 @@ public class AcSep61LegalTypesSingleEntryTests
             """);
         var employee = AcceptanceLeaverFixture.TemplateEmployee(Disciplined);
         var action = Guid.NewGuid();
-        const string reason = "قرار المحكمة الإدارية بوقف تنفيذ الفصل التأديبي";
+        var reason = $"قرار المحكمة الإدارية بوقف تنفيذ الفصل التأديبي — {Guid.NewGuid():N}"[..60];
         using var approver = await AcceptanceHarness.CreatePayrollClientAsync(AcceptanceHarness.RequirePersona(PayrollApprover), Guid.NewGuid().ToString("D"));
         using var processor = await AcceptanceHarness.CreatePayrollClientAsync(AcceptanceHarness.RequirePersona(PayrollProcessor), Guid.NewGuid().ToString("D"));
         var profile = await AcceptanceLegacyDeactivation.CloseAsTheOldCodeDidAsync(AcceptanceSeedIds.AgencyAId, employee, action);

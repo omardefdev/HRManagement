@@ -26,6 +26,10 @@ public class MedicalCommitteeReport : AuditableEntity
     [Display(Name = "المستندات")]
     public string? RelatedDocuments { get; set; }
 
-    public MedicalRecord MedicalRecord { get; set; } = null!;
+    /// <summary>
+    /// The navigation is nullable (PLAN-61): a non-nullable one made MVC require a posted «MedicalRecord» on Create, so the committee's form
+    /// never saved. The relationship stays required through the non-nullable <see cref="MedicalRecordId"/>.
+    /// </summary>
+    public MedicalRecord? MedicalRecord { get; set; }
     public ICollection<MedicalRecommendation> Recommendations { get; set; } = new List<MedicalRecommendation>();
 }

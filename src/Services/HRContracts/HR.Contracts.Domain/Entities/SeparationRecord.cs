@@ -149,9 +149,16 @@ public class SeparationRecord : AuditableEntity
     {
         if (string.IsNullOrWhiteSpace(line))
             return;
-        var clean = line.Replace('\r', ' ').Replace('\n', ' ').Trim();
+        var clean = CleanSourceLine(line);
         LaterSourceReferences = string.IsNullOrEmpty(LaterSourceReferences) ? clean : LaterSourceReferences + "\n" + clean;
     }
+
+    /// <summary>One line as <see cref="LaterSourceReferences"/> stores it: no line breaks inside it.</summary>
+    public static string CleanSourceLine(string line) => line.Replace('\r', ' ').Replace('\n', ' ').Trim();
+
+    /// <summary>Whether this exact line (cleaned as stored) is already recorded: a redelivery appends nothing.</summary>
+    public bool HasLaterSourceReference(string line) =>
+        LaterSourceReferences?.Split('\n').Contains(CleanSourceLine(line), StringComparer.Ordinal) == true;
 
     public Contract? Contract { get; set; }
 

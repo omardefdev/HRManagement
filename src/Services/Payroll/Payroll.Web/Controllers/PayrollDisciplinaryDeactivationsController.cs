@@ -11,8 +11,9 @@ namespace Payroll.Web.Controllers;
 /// <summary>
 /// PLAN-61 (§3, P-8, G-ER-02): the pay profiles a dismissal closed before PLAN-61, and their restore. The report and the restore are the
 /// payroll approver's (<c>Payroll.Approve</c>): <c>PayrollAdminController</c> stays administrators-only, as PLAN-55 made it. The restore
-/// is one profile at a time, with a reason, never automatic; refused after the separation's Payroll party ran (an end-of-service
-/// settlement), and 409 while a payroll calculation of the agency is in progress. The write validates an antiforgery token (a gateway
+/// is one profile at a time, with a reason, never automatic; refused once the separation reached Payroll (an end-of-service settlement,
+/// or the separation's marker when it met no active profile), and 409 while a calculation of the agency is pending or running. The
+/// write validates an antiforgery token (a gateway
 /// session as well as a bearer token reaches it). <c>scripts/sep061-disciplinary-profiles.ps1</c> calls it.
 /// </summary>
 [ApiController]
@@ -27,7 +28,7 @@ public sealed class PayrollDisciplinaryDeactivationsController(IMediator mediato
     public MessagingRepairAntiforgery Antiforgery([FromServices] IAntiforgery antiforgery) =>
         MessagingRepairAntiforgery.Issue(antiforgery, HttpContext);
 
-    /// <summary>Each employee with a dismissal marker, no active pay profile and no end-of-service settlement: the profile it closed.</summary>
+    /// <summary>Each employee with a dismissal marker, no active pay profile and no separation in Payroll: the profile it closed.</summary>
     [HttpGet]
     [Authorize(Policy = HrManagementPolicies.PayrollApprove)]
     public async Task<ActionResult<IReadOnlyList<DisciplinaryDeactivationItem>>> List(CancellationToken ct) =>

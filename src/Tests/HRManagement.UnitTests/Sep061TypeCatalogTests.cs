@@ -137,6 +137,29 @@ public sealed class Sep061TypeCatalogTests
 
     // ── Rule 2: the legal status, with the setting off and on.
 
+    /// <summary>
+    /// The review's case: a status or an approval path the catalog does not know fails closed — the type reads as not reviewed (refused
+    /// outside Development) and routes to the sensitive chain; the known values are read in any case.
+    /// </summary>
+    [Fact]
+    public void An_unknown_status_or_approval_path_fails_closed()
+    {
+        var rules = Parse("""
+            {"separation_rules":[{"regime":"x","pension_handoff":"GOSI","types":[
+              {"code":"termination","notice_days":0,"approval":"standard","status":"Certifed"},
+              {"code":"retirement","notice_days":0,"approval":"sensitve","status":"ApprovedInterim"},
+              {"code":"medical","notice_days":0,"approval":"Sensitive","status":"approvedinterim"}]}]}
+            """)["x"];
+
+        Assert.Equal((ApprovalPath.Standard, LegalStatus.PendingLegalReview), (rules.Type("termination")!.Approval, rules.Type("termination")!.Status));
+        Assert.Equal((ApprovalPath.Sensitive, LegalStatus.PendingLegalReview), (rules.Type("retirement")!.Approval, rules.Type("retirement")!.Status));
+        Assert.True(rules.Type("retirement")!.IsSensitive);
+        Assert.Equal((ApprovalPath.Sensitive, LegalStatus.ApprovedInterim), (rules.Type("medical")!.Approval, rules.Type("medical")!.Status));
+        var refused = SeparationTypeCatalog.Judge(rules, "x", SeparationType.Termination, Requested, Requested, SeparationEvidence.None,
+            SeparationCheckPoint.Creation, allowPendingLegalReview: false);
+        Assert.Equal(SeparationRefusalKind.PendingLegalReview, refused.Kind);
+    }
+
     [Fact]
     public void PendingLegalReview_is_refused_unless_the_setting_allows_it()
     {
@@ -286,6 +309,7 @@ public sealed class Sep061TypeCatalogTests
     [Theory]
     [InlineData(FakeRegimeMode.NoRegime, SeparationRefusalKind.NoRegime)]
     [InlineData(FakeRegimeMode.Unavailable, SeparationRefusalKind.Unverified)]
+    [InlineData(FakeRegimeMode.AnotherEmployee, SeparationRefusalKind.Unverified)]
     public async Task No_regime_or_a_silent_hr_core_refuses(FakeRegimeMode mode, SeparationRefusalKind kind)
     {
         var result = await Catalog(new FakeHrCoreActiveRegimeClient(mode)).ValidateAsync(

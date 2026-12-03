@@ -530,7 +530,7 @@ public class ProcessSeparationRequestHandler(
         var reference = string.IsNullOrWhiteSpace(source.Reference) ? source.Kind.ToString() : source.Reference.Trim();
         var line = $"{source.Kind}: {reference} — {SeparationApprovalService.TypeLabel(request.SeparationType)} — " +
                    $"{request.EffectiveDate.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)}";
-        if (record.LaterSourceReferences?.Split('\n').Contains(line) != true)
+        if (!record.HasLaterSourceReference(line))
         {
             record.AppendLaterSourceReference(line);
             await repository.SaveChangesAsync(ct);

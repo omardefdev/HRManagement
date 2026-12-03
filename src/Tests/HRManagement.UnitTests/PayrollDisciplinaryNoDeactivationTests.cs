@@ -224,17 +224,55 @@ public sealed class Sep061DisciplinaryRestoreTests
         Assert.Equal((DisciplinaryRestoreOutcome.Refused, RestoreDisciplinaryDeactivationHandler.Settled), (result.Outcome, result.Error));
     }
 
+    /// <summary>
+    /// The review's case: a separation completed after the dismissal found no active profile, so Payroll wrote only its marker and no
+    /// settlement. The employee is neither listed nor restored: his pay does not come back.
+    /// </summary>
     [Fact]
-    public async Task A_calculation_in_progress_answers_409()
+    public async Task A_separation_payroll_already_ran_refuses_the_restore_and_leaves_the_list()
+    {
+        await using var db = PayrollDisciplinaryNoDeactivationTests.CreateDb();
+        var employee = Guid.NewGuid();
+        var (profile, _) = await LegacyDeactivationAsync(db, employee);
+        db.PayrollAdjustments.Add(new PayrollAdjustment
+        {
+            EmployeeId = employee,
+            Amount = 0,
+            AdjustmentReason = $"إنهاء خدمة (Disciplinary) — SeparationCompleted-{employee}-20260920"
+        });
+        await db.SaveChangesAsync();
+
+        Assert.Empty(await ListAsync(db));
+        var result = await RestoreAsync(db, profile.Id);
+        Assert.Equal((DisciplinaryRestoreOutcome.Refused, RestoreDisciplinaryDeactivationHandler.Separated), (result.Outcome, result.Error));
+        Assert.False((await db.EmployeePayProfiles.AsNoTracking().SingleAsync(p => p.Id == profile.Id)).IsActive);
+    }
+
+    [Theory]
+    [InlineData(PayrollRunJobStatus.Pending)]
+    [InlineData(PayrollRunJobStatus.Running)]
+    public async Task A_calculation_in_progress_answers_409(PayrollRunJobStatus status)
     {
         await using var db = PayrollDisciplinaryNoDeactivationTests.CreateDb();
         var (profile, _) = await LegacyDeactivationAsync(db, Guid.NewGuid());
-        db.PayrollRunJobs.Add(new PayrollRunJob { PayrollRunId = Guid.NewGuid(), Status = PayrollRunJobStatus.Running });
+        db.PayrollRunJobs.Add(new PayrollRunJob { PayrollRunId = Guid.NewGuid(), Status = status });
         await db.SaveChangesAsync();
 
         var result = await RestoreAsync(db, profile.Id);
         Assert.Equal(DisciplinaryRestoreOutcome.CalculationInProgress, result.Outcome);
         Assert.False((await db.EmployeePayProfiles.AsNoTracking().SingleAsync(p => p.Id == profile.Id)).IsActive);
+    }
+
+    /// <summary>A paused job's employees are frozen in its input snapshot: it does not hold the restore back.</summary>
+    [Fact]
+    public async Task A_paused_calculation_does_not_hold_the_restore()
+    {
+        await using var db = PayrollDisciplinaryNoDeactivationTests.CreateDb();
+        var (profile, _) = await LegacyDeactivationAsync(db, Guid.NewGuid());
+        db.PayrollRunJobs.Add(new PayrollRunJob { PayrollRunId = Guid.NewGuid(), Status = PayrollRunJobStatus.Paused });
+        await db.SaveChangesAsync();
+
+        Assert.Equal(DisciplinaryRestoreOutcome.Restored, (await RestoreAsync(db, profile.Id)).Outcome);
     }
 
     [Fact]
