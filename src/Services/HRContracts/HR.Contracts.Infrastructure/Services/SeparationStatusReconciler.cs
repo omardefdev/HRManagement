@@ -112,7 +112,7 @@ public static class SeparationStatusReconciler
         var open = SeparationWorkflowRules.OpenStatuses.ToList();
         var openRecords = await db.SeparationRecords.AsNoTracking()
             .Where(r => open.Contains(r.Status))
-            .Select(r => new { r.Id, r.TenantId })
+            .Select(r => new { r.Id, r.TenantId, r.Status })
             .ToListAsync(ct);
         var openIds = openRecords.Select(r => r.Id).ToList();
         var present = (await db.SeparationChecklists.AsNoTracking()
@@ -125,6 +125,11 @@ public static class SeparationStatusReconciler
         {
             foreach (var step in SeparationChecklistDefaults.DefaultSteps.Except(present[openRecord.Id]))
             {
+                // PLAN-62 (§4): InsuranceClosed only on a record not executed yet (its saga will wait for HR.Health); a record whose saga
+                // started before it keeps its items, and HR.Health's acknowledgement completes nothing on it.
+                if (step == SeparationStep.InsuranceClosed && openRecord.Status is SeparationStatus.Executing or SeparationStatus.AwaitingIntervention)
+                    continue;
+
                 // The record's own tenant, explicitly: an item the tenant filter cannot see would be added again on the next start.
                 var item = SeparationChecklistDefaults.Create(openRecord.Id, step);
                 item.TenantId = openRecord.TenantId;

@@ -4,6 +4,8 @@ using System.Security.Claims;
 using Auth.Directory.Domain.Entities;
 using Auth.Directory.Infrastructure.Data;
 using Auth.Directory.Infrastructure.Keycloak;
+using Auth.Directory.Infrastructure.Services;
+using Microsoft.Extensions.Configuration;
 using HRManagement.SharedKernel.SeparationOfDuties;
 using HRManagement.ServiceDefaults.Integration;
 using Microsoft.AspNetCore.Mvc;
@@ -15,18 +17,30 @@ namespace Auth.Directory.Web.Controllers;
 
 public class AuthUsersController : Controller
 {
+    public const string CutOffReEnableRefusedMessage =
+        "لا يمكن تفعيل حساب قُطع وصوله في Keycloak من هنا: يعود بتعويض الفصل نفسه، أو بانتهاء الحالة التي أوقفته، أو بإعادة التعيين.";
+
     private readonly AuthDirectoryDbContext _db;
     private readonly IKeycloakUserProvisioningService _keycloak;
     private readonly IHrCoreLookupClient? _hrCoreLookup;
+    private readonly IdentityLeaverReconciler? _reconciler;
+    private readonly IdentityProvisioningService? _provisioning;
+    private readonly IConfiguration? _configuration;
 
     public AuthUsersController(
         AuthDirectoryDbContext db,
         IKeycloakUserProvisioningService keycloak,
-        IHrCoreLookupClient? hrCoreLookup = null)
+        IHrCoreLookupClient? hrCoreLookup = null,
+        IdentityLeaverReconciler? reconciler = null,
+        IdentityProvisioningService? provisioning = null,
+        IConfiguration? configuration = null)
     {
         _db = db;
         _keycloak = keycloak;
         _hrCoreLookup = hrCoreLookup;
+        _reconciler = reconciler;
+        _provisioning = provisioning;
+        _configuration = configuration;
     }
 
     private static Guid? ParseUserId(ClaimsPrincipal user)
@@ -37,6 +51,15 @@ public class AuthUsersController : Controller
 
     public async Task<IActionResult> Index()
     {
+        // PLAN-62: the leavers' logins the reconciliation could not settle.
+        if (_reconciler is not null)
+            ViewBag.NeedsAttention = await _reconciler.NeedsAttentionAsync(HttpContext.RequestAborted);
+        // PLAN-62: «فشل التزويد» — the failed provisionings, their error and the retry.
+        ViewBag.FailedProvisionings = await _db.AuthUsers.AsNoTracking()
+            .Where(u => u.IdpProvisioningStatus == IdpProvisioningStatuses.Failed)
+            .OrderBy(u => u.Username)
+            .Take(SearchFilterBase.MaxPageSize)
+            .ToListAsync();
         return View(await _db.AuthUsers.AsNoTracking().OrderBy(u => u.Username).Take(SearchFilterBase.MaxPageSize).ToListAsync());
     }
 
@@ -153,6 +176,16 @@ public class AuthUsersController : Controller
             remainingRoleNames.Add(role.Name);
         }
 
+        // PLAN-62: a login whose Keycloak cut-off is confirmed (a separation, a status that ends access, the daily reconciliation) comes back
+        // only by that separation's compensation, the status's return, or PLAN-63's rehire, never here: the reconciliation would disable
+        // a user enabled here again, and a leaver must not get his access back from this screen.
+        if (isActive && !user.IsActive && (user.IdpDisabledBySeparationId is not null || user.IdpDisabledAt is not null))
+        {
+            TempData["Error"] = CutOffReEnableRefusedMessage;
+            await PopulateEditLookupsAsync(id, secondApproverId);
+            return View(user);
+        }
+
         user.IsActive = isActive;
 
         var toRemove = user.UserRoles.Where(ur => !selected.Contains(ur.RoleId)).ToList();
@@ -267,14 +300,46 @@ public class AuthUsersController : Controller
         }
     }
 
+    /// <summary>PLAN-62 (P-6): the Keycloak user provisioned again through the service (create or link, roles, read-back).</summary>
     [Authorize(Policy = HrManagementPolicies.AuthDirectoryWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> SyncFromKeycloak(Guid id, CancellationToken cancellationToken)
+    public Task<IActionResult> SyncFromKeycloak(Guid id, CancellationToken cancellationToken) =>
+        ProvisionAsync(id, "SyncFromKeycloak", cancellationToken);
+
+    /// <summary>PLAN-62 (P-6): a failed provisioning tried again; a success moves it to Succeeded.</summary>
+    [Authorize(Policy = HrManagementPolicies.AuthDirectoryWrite)]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public Task<IActionResult> RetryProvision(Guid id, CancellationToken cancellationToken) =>
+        ProvisionAsync(id, "RetryProvision", cancellationToken);
+
+    private async Task<IActionResult> ProvisionAsync(Guid id, string action, CancellationToken cancellationToken)
     {
-        var user = await _db.AuthUsers.FindAsync([id], cancellationToken);
+        var user = await _db.AuthUsers.FirstOrDefaultAsync(u => u.Id == id, cancellationToken);
         if (user is null) return NotFound();
 
+        if (user.EmployeeId is null)
+        {
+            TempData["Error"] = "لا يمكن المزامنة: المستخدم غير مرتبط بموظف";
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        if (IdentityProvisioningService.IsInactiveOrCutOff(user))
+        {
+            TempData["Error"] = IdentityProvisioningService.InactiveOrCutOffMessage;
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        var configuration = _configuration ?? HttpContext.RequestServices.GetRequiredService<IConfiguration>();
+        if (!DirectorySyncSettings.Enabled(configuration))
+        {
+            // Never «تمت مزامنة المستخدم» while nothing reached Keycloak.
+            TempData["Error"] = "المزامنة مع Keycloak معطّلة";
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        var provisioning = _provisioning ?? HttpContext.RequestServices.GetRequiredService<IdentityProvisioningService>();
         var syncRecord = new DirectorySyncRecord
         {
             SourceService = "Keycloak",
@@ -282,61 +347,37 @@ public class AuthUsersController : Controller
             StartedAt = DateTime.UtcNow
         };
 
-        KeycloakProvisionResult result;
-        if (string.IsNullOrWhiteSpace(user.KeycloakUserId))
+        string? failure = null;
+        try
         {
-            if (user.EmployeeId is null)
-            {
-                TempData["Error"] = "لا يمكن المزامنة: المستخدم غير مرتبط بموظف";
-                return RedirectToAction(nameof(Details), new { id });
-            }
-
-            result = await _keycloak.TryEnsureUserAsync(
-                user.Username,
-                user.Email,
-                user.Username,
-                user.EmployeeId.Value,
-                user.ScopeOrgUnitId,
-                tenantId: user.TenantId,
-                cancellationToken: cancellationToken);
+            await provisioning.EnsureAsync(user, null, cancellationToken);
         }
-        else
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            result = await _keycloak.TrySyncUserInfoAsync(
-                user.KeycloakUserId,
-                user.Username,
-                user.Email,
-                cancellationToken);
+            IdentityProvisioningService.MarkFailed(user, ex);
+            failure = ex.Message;
         }
 
-        syncRecord.SuccessCount = result.Success ? 1 : 0;
-        syncRecord.FailureCount = result.Success ? 0 : 1;
+        syncRecord.SuccessCount = failure is null ? 1 : 0;
+        syncRecord.FailureCount = failure is null ? 0 : 1;
         syncRecord.CompletedAt = DateTime.UtcNow;
-        syncRecord.Log = result.Attempted
-            ? $"Reconcile: Success={result.Success}, Detail={result.Detail}"
-            : "DirectorySync disabled — no Keycloak call attempted";
-
-        if (result.Success && result.Attempted && !string.IsNullOrWhiteSpace(result.Detail)
-            && string.IsNullOrWhiteSpace(user.KeycloakUserId))
-        {
-            user.KeycloakUserId = result.Detail;
-        }
-
+        syncRecord.Log = failure is null ? "Provisioned and read back" : "Provisioning failed";
         _db.Set<DirectorySyncRecord>().Add(syncRecord);
 
         _db.AuthAuditLogs.Add(new AuthAuditLog
         {
-            Action = "SyncFromKeycloak",
+            Action = action,
             EntityType = nameof(AuthUser),
             EntityId = user.Id,
             PerformedBy = User.Identity?.Name,
-            Details = syncRecord.Log
+            Details = failure is null ? $"IdpProvisioningStatus={user.IdpProvisioningStatus}" : failure
         });
 
         await _db.SaveChangesAsync(cancellationToken);
-        TempData[result.Success ? "Success" : "Error"] = result.Success
-            ? "تمت مزامنة المستخدم مع Keycloak"
-            : $"فشلت المزامنة: {result.Detail ?? "unknown"}";
+        if (failure is null)
+            TempData["Success"] = "تم تزويد المستخدم في Keycloak والتحقق منه";
+        else
+            TempData["Error"] = failure;
         return RedirectToAction(nameof(Details), new { id });
     }
 }

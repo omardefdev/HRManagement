@@ -799,6 +799,79 @@ namespace HR.Contracts.Infrastructure.Migrations
                     b.ToTable("SeparationChecklists");
                 });
 
+            modelBuilder.Entity("HR.Contracts.Domain.Entities.SeparationClearanceItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ClosedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<string>("EvidenceRef")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<bool>("IsPrivileged")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("ItemRef")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("ItemType")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<decimal?>("LiabilityAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<DateTime?>("ReportedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Resolution")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<Guid>("SeparationRecordId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Service")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SeparationRecordId", "Service", "ItemRef")
+                        .IsUnique();
+
+                    b.ToTable("SeparationClearanceItems");
+                });
+
             modelBuilder.Entity("HR.Contracts.Domain.Entities.SeparationRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -814,6 +887,17 @@ namespace HR.Contracts.Infrastructure.Migrations
 
                     b.Property<DateTime?>("CancelledAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ClearanceReportedServices")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("ClearanceStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasDefaultValue("NotStarted");
 
                     b.Property<DateTime?>("CompletedAt")
                         .HasColumnType("timestamp with time zone");
@@ -1822,6 +1906,17 @@ namespace HR.Contracts.Infrastructure.Migrations
                 });
 
             modelBuilder.Entity("HR.Contracts.Domain.Entities.SeparationChecklist", b =>
+                {
+                    b.HasOne("HR.Contracts.Domain.Entities.SeparationRecord", "SeparationRecord")
+                        .WithMany()
+                        .HasForeignKey("SeparationRecordId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("SeparationRecord");
+                });
+
+            modelBuilder.Entity("HR.Contracts.Domain.Entities.SeparationClearanceItem", b =>
                 {
                     b.HasOne("HR.Contracts.Domain.Entities.SeparationRecord", "SeparationRecord")
                         .WithMany()

@@ -1,61 +1,48 @@
-using Admin.Logistics.Domain.Enums;
 using Admin.Logistics.Infrastructure.Data;
 using HRManagement.MessageContracts.Commands;
+using HRManagement.MessageContracts.Events;
 using HRManagement.ServiceDefaults;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
 
 namespace Admin.Logistics.Infrastructure.Consumers;
 
+/// <summary>
+/// PLAN-62 (§3, P-8): the separation's Admin.Logistics party returns nothing and changes no asset. It marks the leaver's open custody
+/// with the separation, reports it to HR.Contracts (empty or not), and acknowledges <c>admin-logistics:open={n}</c> or
+/// <c>admin-logistics:clear</c>. Its compensation clears only this separation's marks and withdraws their items.
+/// </summary>
 public class SeparationPartyAckConsumer(AdminLogisticsDbContext db)
     : SeparationPartyAckConsumerBase(ProcessParties.AdminLogistics)
 {
     protected override async Task<string?> ExecuteAsync(ConsumeContext<IExecuteSeparationParty> context)
     {
-        var employeeId = context.Message.EmployeeId;
-        var open = await db.AssetAssignments
-            .Where(a => a.EmployeeId == employeeId && a.ReturnedAt == null)
-            .ToListAsync(context.CancellationToken);
-
-        foreach (var a in open)
-        {
-            a.ReturnedAt = DateTime.UtcNow;
-            var asset = await db.Assets.FirstOrDefaultAsync(x => x.Id == a.AssetId, context.CancellationToken);
-            if (asset is not null && asset.Status is not AssetStatus.Lost and not AssetStatus.Disposed)
-                asset.Status = AssetStatus.InStorage;
-        }
-
-        if (open.Count > 0)
-            await db.SaveChangesAsync(context.CancellationToken);
-
-        return open.Count > 0 ? $"admin-logistics:returned:{open.Count}" : "admin-logistics:ack-noop";
+        var m = context.Message;
+        var items = await SeparationClearanceReporting.MarkOpenCustodyAsync(db, m.EmployeeId, m.SeparationRecordId, onlyNewlyMarked: false, context.CancellationToken);
+        await SeparationClearanceReporting.PublishReportAsync(context, m.SeparationRecordId, m.EmployeeId, m.TenantId, items, context.CancellationToken);
+        await db.SaveChangesAsync(context.CancellationToken);
+        return items.Count > 0 ? $"admin-logistics:open={items.Count}" : "admin-logistics:clear";
     }
 
     protected override async Task<string?> CompensateAsync(ConsumeContext<IExecuteSeparationParty> context)
     {
-        var employeeId = context.Message.EmployeeId;
-        var returned = await db.AssetAssignments
-            // ExecuteAsync sets ReturnedAt and leaves the status, so these are the rows it closed. PLAN-45: a row withdrawn, rejected or
-            // really returned was closed by someone else, and its asset may be with another employee by now.
-            .Where(a => a.EmployeeId == employeeId
-                && a.ReturnedAt != null
-                && (a.Status == AssetAssignmentStatus.Active
-                    || a.Status == AssetAssignmentStatus.PendingApproval
-                    || a.Status == AssetAssignmentStatus.ApprovalStarting))
+        var m = context.Message;
+        var marked = await db.AssetAssignments
+            .Where(a => a.EmployeeId == m.EmployeeId && a.PendingSeparationRecordId == m.SeparationRecordId)
             .ToListAsync(context.CancellationToken);
-
-        foreach (var assignment in returned)
+        foreach (var assignment in marked)
         {
-            assignment.ReturnedAt = null;
-            var asset = await db.Assets.FirstOrDefaultAsync(x => x.Id == assignment.AssetId, context.CancellationToken);
-            if (assignment.Status == AssetAssignmentStatus.Active && asset is not null && asset.Status == AssetStatus.InStorage)
-                asset.Status = AssetStatus.InUse;
+            if (assignment.ReturnedAt is null)
+            {
+                await SeparationClearanceReporting.PublishClosedAsync(
+                    context, assignment, SeparationClearanceResolutions.Withdrawn, "separation-compensated", null, null, m.TenantId, context.CancellationToken);
+            }
+
+            assignment.PendingSeparationRecordId = null;
         }
 
-        if (returned.Count > 0)
-            await db.SaveChangesAsync(context.CancellationToken);
-
-        return returned.Count > 0 ? $"admin-logistics:compensate-reopened:{returned.Count}" : "admin-logistics:compensate-noop";
+        await db.SaveChangesAsync(context.CancellationToken);
+        return marked.Count > 0 ? $"admin-logistics:compensate-withdrawn:{marked.Count}" : "admin-logistics:compensate-noop";
     }
 }
 

@@ -461,7 +461,13 @@ public class AcMsg40AtomicPublishingTests
     {
         var r = Recorder("40e", "Saga party acknowledgements travel through OutboxMessage in the party services", "system (saga command)");
         AcceptanceGate.RequireEnabled(r);
-        var employeeId = await OpenEmployeeAsync();
+        // PLAN-62 (P-13): an employee whose login is not linked to a Keycloak user — the saga's Auth.Directory party now cuts a linked
+        // user off in Keycloak, and a persona disabled would stop the classes that sign in as it. Its acknowledgement travels as before.
+        var linked = await AcceptanceLeaverFixture.LinkedEmployeesSqlListAsync();
+        var text = await SqlTextAsync("hr_core_db",
+            $"SELECT \"EmployeeId\" FROM \"EmploymentRecords\" WHERE \"EndDate\" IS NULL AND \"TenantId\" = '{TenantA:D}' " +
+            $"AND \"EmployeeId\" NOT IN ({linked}) ORDER BY \"EmployeeId\" LIMIT 1;");
+        Assert.True(Guid.TryParse(text, out var employeeId), $"No unlinked employee with an open employment record in agency A: {text}");
         var record = Guid.NewGuid();
         var adminBefore = await OutboxSequenceAsync("admin_db");
         var authBefore = await OutboxSequenceAsync("auth_directory_db");

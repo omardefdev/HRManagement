@@ -14,7 +14,7 @@ public class SeparationCompletedConsumer(IDCardDbContext db, ILogger<SeparationC
     public async Task Consume(ConsumeContext<ISeparationCompleted> context)
     {
         var m = context.Message;
-        if (!EventSchemaVersion.Supports(m.SchemaVersion, supportedMax: 2, logger, nameof(ISeparationCompleted)))
+        if (!EventSchemaVersion.Supports(m.SchemaVersion, supportedMax: 3, logger, nameof(ISeparationCompleted)))
             return;
 
         logger.LogInformation(

@@ -78,6 +78,8 @@ public class SeparationSagaFinalizedConsumer(
             return;
         }
 
+        // PLAN-62: serialized with the clearance's events of this record (its two clearance items).
+        await SeparationClearanceChecklist.LockAsync(db, message.SeparationRecordId, context.CancellationToken);
         var record = await db.SeparationRecords.FirstOrDefaultAsync(r => r.Id == message.SeparationRecordId, context.CancellationToken);
         if (record is null || record.Status == SeparationStatus.Completed)
             return;
@@ -96,11 +98,23 @@ public class SeparationSagaFinalizedConsumer(
             .ToListAsync(context.CancellationToken);
         foreach (var item in items.Where(i => acknowledged.Contains(i.PartyName, StringComparer.OrdinalIgnoreCase)))
         {
+            // PLAN-62 (§3): the two clearance items follow their clearance, not the acknowledgement alone; they stay open with their note
+            // until their service's items are closed. The record still completes on its date (D-SEP-5).
+            if (SeparationClearanceRules.ServiceFor(item.Step) is not null)
+            {
+                item.EvidenceRef ??= $"saga:{item.PartyName}";
+                continue;
+            }
+
             item.IsCompleted = true;
             item.CompletedAt = DateTime.UtcNow;
             item.SourceSystem = item.PartyName;
             item.EvidenceRef ??= $"saga:{item.PartyName}";
         }
+
+        var clearanceItems = await db.SeparationClearanceItems.Where(i => i.SeparationRecordId == record.Id).ToListAsync(context.CancellationToken);
+        await SeparationClearanceChecklist.CompleteClearItemsAsync(
+            db, record, SeparationClearanceRules.ReportedServices(record), clearanceItems, context.CancellationToken);
 
         if (record.Status == SeparationStatus.AwaitingIntervention)
             await SeparationStatusSync.TransitionAsync(
@@ -113,7 +127,9 @@ public class SeparationSagaFinalizedConsumer(
 
 /// <summary>
 /// PLAN-60 (§4): a party's acknowledgement of the execution completes its own PartyAck item — IsCompleted, the party's evidence, the party
-/// as the source, no person (CompletedBy null is allowed here only). It generalises FUN-002-B's PayrollSettled stamp to the seven parties.
+/// as the source, no person (CompletedBy null is allowed here only). It generalises FUN-002-B's PayrollSettled stamp to the eight parties.
+/// PLAN-62 (§3): AssetsReturned and ItAccessRevoked keep the acknowledgement and complete with their clearance (an acknowledgement
+/// <c>:clear</c> at once, <c>open={n}</c> when the service's items are closed or withdrawn).
 /// Only while the record is executing (or waiting for an intervention) and its saga is not compensating: a compensation's acknowledgement
 /// completes nothing.
 /// </summary>
@@ -129,6 +145,12 @@ public class SeparationPartyAckChecklistConsumer(
 
         var record = await db.SeparationRecords.AsNoTracking()
             .FirstOrDefaultAsync(r => r.Id == m.SeparationRecordId, context.CancellationToken);
+        if (record?.Status == SeparationStatus.Completed)
+        {
+            await ReplaceFinalizePlaceholderAsync(m, step, context.CancellationToken);
+            return;
+        }
+
         if (record is null || record.Status is not (SeparationStatus.Executing or SeparationStatus.AwaitingIntervention))
             return;
 
@@ -142,17 +164,83 @@ public class SeparationPartyAckChecklistConsumer(
             return;
         }
 
+        var clearanceService = SeparationClearanceRules.ServiceFor(step);
+        if (clearanceService is not null)
+            await SeparationClearanceChecklist.LockAsync(db, m.SeparationRecordId, context.CancellationToken);
+
         var item = await db.SeparationChecklists.FirstOrDefaultAsync(
             c => c.SeparationRecordId == m.SeparationRecordId && c.Step == step, context.CancellationToken);
         if (item is null || item.IsCompleted || item.CompletionMode != SeparationStepCompletionMode.PartyAck)
             return;
 
+        var evidence = string.IsNullOrWhiteSpace(m.EvidenceRef) ? $"ack:{m.Party}" : m.EvidenceRef;
+        if (clearanceService is not null)
+        {
+            // PLAN-62 (§3): AssetsReturned and ItAccessRevoked complete when every item of their service is closed or withdrawn. The
+            // acknowledgement is kept on the item; «بنود مفتوحة: n» shows while items are open.
+            item.EvidenceRef = evidence.Length > 256 ? evidence[..256] : evidence;
+            var tracked = await db.SeparationRecords.FirstAsync(r => r.Id == m.SeparationRecordId, context.CancellationToken);
+            var clearanceItems = await db.SeparationClearanceItems
+                .Where(i => i.SeparationRecordId == m.SeparationRecordId)
+                .ToListAsync(context.CancellationToken);
+            var reported = SeparationClearanceRules.ReportedServices(tracked);
+            var nothingOpen = SeparationClearanceRules.OpenInEvidence(m.EvidenceRef) == 0;
+            if (nothingOpen || SeparationClearanceRules.IsServiceClear(clearanceService, reported, clearanceItems))
+            {
+                SeparationClearanceChecklist.Complete(item, byClosure: !nothingOpen);
+                item.SourceSystem = m.Party;
+            }
+            else
+            {
+                var open = SeparationClearanceRules.OpenInEvidence(m.EvidenceRef) ?? SeparationClearanceRules.OpenCount(clearanceItems, clearanceService);
+                item.Notes = SeparationClearanceRules.OpenItemsNote(open);
+            }
+
+            await db.SaveChangesAsync(context.CancellationToken);
+            return;
+        }
+
         item.IsCompleted = true;
         item.CompletedAt = DateTime.UtcNow;
         item.CompletedBy = null;
-        item.EvidenceRef = string.IsNullOrWhiteSpace(m.EvidenceRef) ? $"ack:{m.Party}" : m.EvidenceRef;
+        item.EvidenceRef = evidence;
         item.SourceSystem = m.Party;
         await db.SaveChangesAsync(context.CancellationToken);
+    }
+
+    /// <summary>
+    /// PLAN-62: the saga's finalize can be consumed before the last party's acknowledgement, and then writes <c>saga:{Party}</c> on that
+    /// party's item. The party's own evidence (for Auth.Directory, the confirmed cut-off) replaces that placeholder and nothing else: the
+    /// item's completion, its time and its source stay as the finalize wrote them; an item with any other evidence is left as it is.
+    /// </summary>
+    private async Task ReplaceFinalizePlaceholderAsync(ISeparationPartyCompleted m, SeparationStep step, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(m.EvidenceRef))
+            return;
+        var clearanceService = SeparationClearanceRules.ServiceFor(step);
+        if (clearanceService is not null)
+            await SeparationClearanceChecklist.LockAsync(db, m.SeparationRecordId, ct);
+
+        var item = await db.SeparationChecklists.FirstOrDefaultAsync(c => c.SeparationRecordId == m.SeparationRecordId && c.Step == step, ct);
+        var placeholder = $"saga:{item?.PartyName}";
+        if (item?.EvidenceRef is not { } current || item.CompletionMode != SeparationStepCompletionMode.PartyAck
+            || !(current == placeholder || current.StartsWith(placeholder + ";", StringComparison.Ordinal)))
+            return;
+
+        // The placeholder alone, or followed by what the clearance added when it closed (";clearance:closed"), which is kept.
+        var evidence = m.EvidenceRef + current[placeholder.Length..];
+        item.EvidenceRef = evidence.Length > 256 ? evidence[..256] : evidence;
+        if (clearanceService is not null && !item.IsCompleted)
+        {
+            var open = SeparationClearanceRules.OpenCount(
+                await db.SeparationClearanceItems.Where(i => i.SeparationRecordId == m.SeparationRecordId).ToListAsync(ct), clearanceService);
+            if (open > 0)
+                item.Notes = SeparationClearanceRules.OpenItemsNote(open);
+        }
+
+        logger.LogInformation("Separation {RecordId}: {Party}'s acknowledgement replaced the finalize's placeholder on {Step}.",
+            m.SeparationRecordId, m.Party, step);
+        await db.SaveChangesAsync(ct);
     }
 }
 

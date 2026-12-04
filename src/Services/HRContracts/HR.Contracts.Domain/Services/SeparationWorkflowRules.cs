@@ -21,6 +21,11 @@ public static class SeparationWorkflowRules
     public const string ExecutingCancelMessage = "إلغاء فصل قيد التنفيذ يتطلب مسار التعويض (PLAN-63)";
     public const string NoInstanceMessage = "لا يُقدَّم سجل الفصل للاعتماد دون نسخة اعتماد في محرك سير العمل.";
     public const string CancelReasonRequiredMessage = "سبب الإلغاء إلزامي.";
+
+    /// <summary>PLAN-62 (D-SEP-6 of PLAN-63, taken early for the intervention's cancel): an execution is cancelled with a reason of 20 characters or more.</summary>
+    public const int ExecutionCancelReasonMinLength = 20;
+
+    public const string ExecutionCancelReasonTooShortMessage = "سبب إلغاء التنفيذ لا يقل عن 20 حرفاً.";
     public const string AlreadyCancelledMessage = "سجل الفصل ملغى.";
     public const string NoEmployeeReason = "PLAN-60: سجل بلا موظف — لا يمكن اعتماده";
     public const string DuplicateReason = "PLAN-60: سجل مكرر";
@@ -235,7 +240,10 @@ public static class SeparationWorkflowRules
     public static bool AreAllPartiesAcknowledged(IEnumerable<SeparationChecklist> steps)
     {
         var parties = steps.Where(s => s.IsRequired && s.CompletionMode == SeparationStepCompletionMode.PartyAck).ToList();
-        return parties.Count > 0 && parties.All(s => s.IsCompleted);
+        // PLAN-62 (§3): AssetsReturned and ItAccessRevoked complete with their clearance; their party acknowledged when the item carries
+        // its acknowledgement (D-SEP-5: the record completes with the clearance open, shown apart).
+        return parties.Count > 0 && parties.All(s => s.IsCompleted
+            || (SeparationClearanceRules.ServiceFor(s.Step) is not null && !string.IsNullOrWhiteSpace(s.EvidenceRef)));
     }
 
     public static IReadOnlyList<SeparationChecklist> GetIncompleteRequiredSteps(IEnumerable<SeparationChecklist> steps) =>

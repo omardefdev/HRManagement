@@ -21,7 +21,27 @@
 
             <dt class="col-sm-3">@Html.DisplayNameFor(m => m.Status)</dt>
             <dd class="col-sm-9">@Html.HrEnumDisplay(Model.Status)</dd>
+
+            @if (!string.IsNullOrEmpty(Model.ReturnEvidenceRef))
+            {
+                <dt class="col-sm-3">@Html.DisplayNameFor(m => m.ReturnEvidenceRef)</dt>
+                <dd class="col-sm-9" id="return-evidence">@Model.ReturnEvidenceRef</dd>
+            }
         </dl>
+
+        @* PLAN-62 (§3): a device a separation holds is received from the leaver here, with a reference; it closes its clearance item. *@
+        @if (Model.PendingSeparationRecordId is not null)
+        {
+            <div class="alert alert-warning" id="pending-separation">هذا الجهاز معلّق بفصل الموظف المسند إليه: يُستلم منه بمرجع دليل.</div>
+            <form asp-action="ReturnFromLeaver" asp-route-id="@Model.Id" method="post" id="return-from-leaver">
+                @Html.AntiForgeryToken()
+                <div class="mb-2">
+                    <label for="returnEvidenceRef" class="form-label">مرجع دليل الاستلام</label>
+                    <input type="text" id="returnEvidenceRef" name="returnEvidenceRef" class="form-control" maxlength="256" required />
+                </div>
+                <button type="submit" class="btn btn-primary">استلام الجهاز من الموظف المنفصل</button>
+            </form>
+        }
     </div>
     <div class="card-footer">
         <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-warning">تعديل</a>

@@ -13,7 +13,13 @@
 # client of the plan (the svc-* clients of the matrix, the gateway, directory-sync): existence, flags, optional scopes
 # (exactly the plan's, Keycloak's built-in scopes left alone), no non-built-in default scope on a service client, the
 # gateway's redirect URIs, web origins and post-logout URIs, and each client's secret from the environment variable the
-# plan names. It never reads, creates or changes users, role mappings or groups, and deletes no client or scope.
+# plan names. It deletes no client or scope. It never reads, creates or changes users, role mappings or groups, with two narrow
+# exceptions (PLAN-62, P-7):
+#   4. the directory-sync service account gets the realm-management roles of the plan it lacks (manage-users, view-users,
+#      query-users): the one role mapping it touches; it removes none, grants no other role, and touches no other user;
+#   5. the user profile gets the manifest's declared attributes it lacks (tenant_id, scope_org_unit_id, employee_id, ...), with the
+#      manifest's permissions: Keycloak drops an admin write of an undeclared attribute silently. It changes or removes none.
+# --check reports both ("would: ..."), and a second run prints "reconcile: 0 changes".
 #
 # Secrets: the admin password and the client secrets are read from this container's environment (compose passes them
 # from the server's .env). A secret reaches kcadm only through a private temporary file (mode 600) or its prompt on
@@ -294,6 +300,67 @@ for key in "${!CF[@]}"; do
   case "$client" in svc-*) grep -qE $'^client\t'"$client"$'\t' "$PLAN" || log "client $client: not in the plan, left as is";; esac
 done
 unset CF
+
+# ---- 4. the directory-sync service account's realm-management roles (PLAN-62, P-7) -------------------------------------
+# The plan's "sarole" lines name the client, the client whose roles are granted, and the roles. Only directory-sync and
+# realm-management are accepted; a role the account holds is left, a missing one is granted, none is ever removed.
+while IFS=$'\t' read -r kind client roleclient roles; do
+  [ "$kind" = "sarole" ] || continue
+  [ "$client" = "directory-sync" ] || die "plan grants roles to the service account of $client: only directory-sync's is allowed"
+  [ "$roleclient" = "realm-management" ] || die "plan grants $roleclient roles: only realm-management's are allowed"
+  for role in $roles; do
+    case " manage-users view-users query-users " in *" $role "*) ;; *) die "plan grants $role: only manage-users, view-users and query-users are allowed";; esac
+  done
+  cid="$(kc get clients -r "$REALM" -q "clientId=$client" --fields id --format csv --noquotes)"
+  [ -n "$cid" ] || die "client $client not found"
+  said="$(kc get "clients/$cid/service-account-user" -r "$REALM" --fields id --format csv --noquotes)" \
+    || die "client $client has no service account (serviceAccountsEnabled)"
+  [ -n "$said" ] || die "client $client has no service account"
+  rmid="$(kc get clients -r "$REALM" -q "clientId=$roleclient" --fields id --format csv --noquotes)"
+  [ -n "$rmid" ] || die "client $roleclient not found"
+  have=" $(kc get "users/$said/role-mappings/clients/$rmid" -r "$REALM" --fields name --format csv --noquotes | tr '\n' ' ') "
+  missing=""
+  for role in $roles; do
+    case "$have" in *" $role "*) ;; *) missing="$missing $role";; esac
+  done
+  if [ -z "$missing" ]; then
+    log "client $client: service account holds its $roleclient roles ($roles)"
+    continue
+  fi
+  args=()
+  for role in $missing; do args+=(--rolename "$role"); done
+  change "client $client: service account granted $roleclient roles:$missing" \
+    kc add-roles -r "$REALM" --uid "$said" --cclientid "$roleclient" "${args[@]}"
+done < "$PLAN"
+
+# ---- 5. the user profile's declared attributes (PLAN-62, P-7) -----------------------------------------------------------
+# The plan's "upattr" lines carry each declared attribute as compact JSON. The ones the live profile lacks are inserted at the head
+# of its top-level "attributes" array (the first in kcadm's output); an attribute the profile has is never changed or removed.
+kc get users/profile -r "$REALM" > "$TMP/profile.json" 2> "$TMP/kcadm.err" \
+  || { cat "$TMP/kcadm.err" >&2; die "could not read the user profile of $REALM"; }
+added=""
+additions=""
+while IFS=$'\t' read -r kind name json; do
+  [ "$kind" = "upattr" ] || continue
+  if grep -qE "\"name\" *: *\"$name\"" "$TMP/profile.json"; then continue; fi
+  added="$added $name"
+  additions="$additions$json,"
+done < "$PLAN"
+if [ -z "$added" ]; then
+  log "user profile: every declared attribute present"
+else
+  additions="${additions%,}"
+  escaped="$(printf '%s' "$additions" | sed -e 's/[\\&|]/\\&/g')"
+  if grep -qE '"attributes" *: *\[ *\]' "$TMP/profile.json"; then
+    sed -E "0,/\"attributes\" *: *\[ *\]/s|\"attributes\" *: *\[ *\]|\"attributes\" : [ $escaped ]|" "$TMP/profile.json" > "$TMP/profile.new.json"
+  else
+    sed -E "0,/\"attributes\" *: *\[/s|\"attributes\" *: *\[|\"attributes\" : [ $escaped,|" "$TMP/profile.json" > "$TMP/profile.new.json"
+  fi
+  for name in $added; do
+    grep -qE "\"name\" *: *\"$name\"" "$TMP/profile.new.json" || die "user profile: could not insert $name"
+  done
+  change "user profile: declared attributes added:$added" kc update users/profile -r "$REALM" -f "$TMP/profile.new.json"
+fi
 
 log "reconcile: $CHANGES changes ($(( $(date +%s) - T0 )) s)"
 if [ "$CHECK" = "1" ] && [ "$CHANGES" -gt 0 ]; then exit 1; fi

@@ -1,4 +1,5 @@
 using HR.Contracts.Domain.Entities;
+using HR.Contracts.Domain.Enums;
 using HR.Contracts.Infrastructure.Sagas;
 using HRManagement.ServiceDefaults;
 using HRManagement.SharedKernel.Entities;
@@ -43,6 +44,8 @@ public class ContractsDbContext : TenantAwareDbContext
     public DbSet<LeavePolicy> LeavePolicies => Set<LeavePolicy>();
     public DbSet<AdvanceInstallmentPlan> AdvanceInstallmentPlans => Set<AdvanceInstallmentPlan>();
     public DbSet<SeparationChecklist> SeparationChecklists => Set<SeparationChecklist>();
+    /// <summary>PLAN-62 (§3): the items of a leaver's clearance, reported and closed by the services that own them.</summary>
+    public DbSet<SeparationClearanceItem> SeparationClearanceItems => Set<SeparationClearanceItem>();
     public DbSet<HireChecklist> HireChecklists => Set<HireChecklist>();
     public DbSet<OrgUnitSnapshot> OrgUnitSnapshots => Set<OrgUnitSnapshot>();
     public DbSet<EmployeeOrgUnitSnapshot> EmployeeOrgUnitSnapshots => Set<EmployeeOrgUnitSnapshot>();
@@ -160,7 +163,29 @@ public class ContractsDbContext : TenantAwareDbContext
                   .IsUnique()
                   .HasFilter(SeparationRecordSourceIndexFilter)
                   .HasDatabaseName(SeparationRecordSourceIndexName);
+
+            // PLAN-62 (§3): the clearance's status as text (NotStarted for every record before this plan), and the services that reported.
+            entity.Property(e => e.ClearanceStatus)
+                  .HasConversion<string>()
+                  .HasMaxLength(16)
+                  .HasDefaultValue(SeparationClearanceStatus.NotStarted)
+                  .HasSentinel((SeparationClearanceStatus)(-1));
+            entity.Property(e => e.ClearanceReportedServices).HasMaxLength(128);
             entity.ConfigureOptimisticConcurrency(this);
+        });
+
+        // PLAN-62 (§3): one row per (record, service, item reference): a duplicate report or closure finds its row.
+        modelBuilder.Entity<SeparationClearanceItem>(entity =>
+        {
+            entity.HasOne(e => e.SeparationRecord)
+                  .WithMany()
+                  .HasForeignKey(e => e.SeparationRecordId)
+                  .OnDelete(DeleteBehavior.Cascade);
+            entity.Property(e => e.Status)
+                  .HasConversion<string>()
+                  .HasMaxLength(16);
+            entity.Property(e => e.LiabilityAmount).HasPrecision(18, 2);
+            entity.HasIndex(e => new { e.SeparationRecordId, e.Service, e.ItemRef }).IsUnique();
         });
 
         modelBuilder.Entity<LeaveRequest>(entity =>

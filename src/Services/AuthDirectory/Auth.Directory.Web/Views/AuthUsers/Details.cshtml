@@ -16,6 +16,15 @@
                             <i class="fas fa-sync"></i> إعادة مزامنة (إصلاح)
                         </button>
                     </form>
+                    @if (Model.IdpProvisioningStatus == Auth.Directory.Domain.Entities.IdpProvisioningStatuses.Failed)
+                    {
+                        <form asp-action="RetryProvision" asp-route-id="@Model.Id" method="post" class="d-inline" id="retry-provision">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="btn btn-danger btn-sm">
+                                <i class="fas fa-redo"></i> إعادة محاولة التزويد
+                            </button>
+                        </form>
+                    }
                 </div>
             </div>
             <div class="card-body">
@@ -40,6 +49,41 @@
 
                     <dt class="col-sm-4">معرّف Keycloak</dt>
                     <dd class="col-sm-8">@(Model.KeycloakUserId ?? "—")</dd>
+
+                    <dt class="col-sm-4">التزويد في Keycloak</dt>
+                    <dd class="col-sm-8" id="idp-provisioning">
+                        @switch (Model.IdpProvisioningStatus)
+                        {
+                            case Auth.Directory.Domain.Entities.IdpProvisioningStatuses.Succeeded:
+                                <span class="badge bg-success">مزوَّد</span> @Html.HrDateTime(Model.IdpProvisionedAt)
+                                break;
+                            case Auth.Directory.Domain.Entities.IdpProvisioningStatuses.Failed:
+                                <span class="badge bg-danger">فشل التزويد</span> <span>@Model.IdpProvisioningError</span>
+                                break;
+                            case Auth.Directory.Domain.Entities.IdpProvisioningStatuses.Pending:
+                                <span class="badge bg-warning text-dark">بانتظار التزويد</span>
+                                break;
+                            default:
+                                <span>—</span>
+                                break;
+                        }
+                    </dd>
+
+                    <dt class="col-sm-4">تعطيل الدخول في Keycloak</dt>
+                    <dd class="col-sm-8" id="idp-disabled">
+                        @if (Model.IdpDisabledAt is not null)
+                        {
+                            <span class="badge bg-secondary">معطّل ومؤكَّد</span> @Html.HrDateTime(Model.IdpDisabledAt)
+                            @if (Model.IdpDisabledBySeparationId is not null)
+                            {
+                                <span class="text-muted">(بسبب الفصل)</span>
+                            }
+                        }
+                        else
+                        {
+                            <span>—</span>
+                        }
+                    </dd>
 
                     <dt class="col-sm-4">آخر تسجيل دخول</dt>
                     <dd class="col-sm-8">@Html.HrDateTime(Model.LastLoginAt)</dd>

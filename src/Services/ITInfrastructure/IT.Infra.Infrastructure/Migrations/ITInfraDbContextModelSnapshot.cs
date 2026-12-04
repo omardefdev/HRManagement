@@ -527,6 +527,13 @@ namespace IT.Infra.Infrastructure.Migrations
                     b.Property<int>("DeviceType")
                         .HasColumnType("integer");
 
+                    b.Property<Guid?>("PendingSeparationRecordId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ReturnEvidenceRef")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
                     b.Property<string>("SerialNumber")
                         .HasColumnType("text");
 

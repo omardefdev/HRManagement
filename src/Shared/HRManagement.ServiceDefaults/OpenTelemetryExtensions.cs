@@ -65,6 +65,9 @@ public static class OpenTelemetryExtensions
                         "HRManagement.RecordsArchive",
                         // PLAN-61: separation_inbound_rejected_total{source,reason} (HR.Contracts.Application SeparationInboundMetrics).
                         "HRManagement.Separation",
+                        // PLAN-62: identity_leaver_drift_total, identity_leaver_safety_net_failed_total, identity_provisioning_failed_total
+                        // (Auth.Directory.Infrastructure IdentityLifecycleMetrics).
+                        "HRManagement.IdentityLifecycle",
                         "MassTransit")
                     .AddPrometheusExporter();
 

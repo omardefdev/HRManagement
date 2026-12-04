@@ -1,5 +1,41 @@
 @model IReadOnlyList<Auth.Directory.Domain.Entities.AuthUser>
-@{ ViewData["Title"] = "مستخدمو الدليل"; }
+@{
+    ViewData["Title"] = "مستخدمو الدليل";
+    var needsAttention = ViewBag.NeedsAttention as IReadOnlyList<Auth.Directory.Infrastructure.Services.IdentityAttentionItem>
+        ?? Array.Empty<Auth.Directory.Infrastructure.Services.IdentityAttentionItem>();
+    var failedProvisionings = ViewBag.FailedProvisionings as IReadOnlyList<Auth.Directory.Domain.Entities.AuthUser>
+        ?? Array.Empty<Auth.Directory.Domain.Entities.AuthUser>();
+}
+@* PLAN-62 (P-6): the hires whose Keycloak account could not be provisioned, with the error and the retry. *@
+<div class="card mb-3" id="failed-provisionings">
+    <div class="card-header"><h3 class="card-title mb-0">فشل التزويد</h3></div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-sm mb-0">
+                <thead><tr><th>اسم المستخدم</th><th>الخطأ</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var f in failedProvisionings)
+                    {
+                        <tr>
+                            <td><a asp-action="Details" asp-route-id="@f.Id">@f.Username</a></td>
+                            <td>@f.IdpProvisioningError</td>
+                            <td>
+                                <form asp-action="RetryProvision" asp-route-id="@f.Id" method="post" class="d-inline">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn btn-xs btn-danger">إعادة المحاولة</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                    @if (failedProvisionings.Count == 0)
+                    {
+                        <tr><td colspan="3"><partial name="_HrEmptyState" model="@("لا حالات فشل في التزويد.")" /></td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
 <div class="card">
     <div class="card-header"><h3 class="card-title mb-0">المستخدمون</h3></div>
     <div class="card-body p-0">
@@ -35,5 +71,31 @@
             </tbody>
         </table>
 </div>
+    </div>
+</div>
+
+@* PLAN-62 (P-5): the leavers' logins the daily reconciliation could not settle — no Keycloak user, or a cut-off Keycloak did not confirm. *@
+<div class="card mt-3" id="leavers-needing-attention">
+    <div class="card-header"><h3 class="card-title mb-0">حسابات منفصلين تحتاج معالجة</h3></div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-sm mb-0">
+                <thead><tr><th>اسم المستخدم</th><th>مستخدم Keycloak</th><th>السبب</th></tr></thead>
+                <tbody>
+                    @foreach (var item in needsAttention)
+                    {
+                        <tr>
+                            <td><a asp-action="Details" asp-route-id="@item.AuthUserId">@item.Username</a></td>
+                            <td>@(string.IsNullOrWhiteSpace(item.KeycloakUserId) ? "—" : "مرتبط")</td>
+                            <td>@item.Reason</td>
+                        </tr>
+                    }
+                    @if (needsAttention.Count == 0)
+                    {
+                        <tr><td colspan="3"><partial name="_HrEmptyState" model="@("لا حسابات تحتاج معالجة.")" /></td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
     </div>
 </div>

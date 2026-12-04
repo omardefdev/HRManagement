@@ -7,6 +7,7 @@ using HRManagement.ServiceDefaults.Seeding;
 using Auth.Directory.Infrastructure.Consumers;
 using Auth.Directory.Infrastructure.Data;
 using Auth.Directory.Infrastructure.Keycloak;
+using Auth.Directory.Infrastructure.Services;
 using HRManagement.ServiceDefaults.Integration;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -36,6 +37,15 @@ builder.Services.AddDbContext<AuthDirectoryDbContext>((sp, options) =>
                sp.GetRequiredService<NpgsqlTenantSessionInterceptor>()));
 
 builder.Services.AddHttpClient<IKeycloakUserProvisioningService, KeycloakUserProvisioningService>();
+// PLAN-62 (SEP-C): the leaver's cut-off in Keycloak, its compensation, the daily reconciliation and the drift report.
+builder.Services.AddScoped<IIdentitySnapshotStore, IdentitySnapshotStore>();
+builder.Services.AddScoped<IdentityLeaverService>();
+builder.Services.AddScoped<IdentityLeaverReconciler>();
+builder.Services.AddScoped<IdentityDriftQuery>();
+builder.Services.AddScoped<IdentityProvisioningService>();
+builder.Services.AddHostedService<IdentityLeaverReconciliationJob>();
+// PLAN-62 (§2): a hire's default realm role is within the allowed list (hr-employee only, D-IDA-5), or the service does not start.
+DirectorySyncSettings.ValidateDefaultRoles(builder.Configuration);
 builder.Services.AddHrCoreLookupClient(builder.Configuration);
 builder.Services.AddScoped<HRManagement.SharedKernel.Interfaces.IDirectoryEntrySyncService, Auth.Directory.Infrastructure.Services.DirectoryEntrySyncService>();
 builder.Services.AddScoped<DbContext>(sp => sp.GetRequiredService<AuthDirectoryDbContext>());
@@ -46,6 +56,11 @@ builder.Services.AddServiceMassTransit(
 builder.Services.AddModuleAuthentication(builder.Configuration, builder.Environment);
 builder.Services.AddHrManagementAuthorizationPolicies();
 builder.Services.AddHrServiceHealthChecks<AuthDirectoryDbContext>(builder.Configuration);
+// PLAN-62 (D-IDA-5): with Keycloak:DirectorySync:Required, readiness is red when the sync cannot work.
+builder.Services.AddSingleton<Auth.Directory.Infrastructure.Health.KeycloakDirectorySyncHealthCheck>();
+builder.Services.AddHealthChecks()
+    .AddCheck<Auth.Directory.Infrastructure.Health.KeycloakDirectorySyncHealthCheck>(
+        Auth.Directory.Infrastructure.Health.KeycloakDirectorySyncHealthCheck.Name, tags: ["ready"]);
 
 var app = builder.Build();
 app.UseHrProductionMiddleware(app.Configuration);
