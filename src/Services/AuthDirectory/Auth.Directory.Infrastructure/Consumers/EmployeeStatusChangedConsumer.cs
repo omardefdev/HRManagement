@@ -1,130 +1,64 @@
 using Auth.Directory.Infrastructure.Data;
-
-using Auth.Directory.Infrastructure.Keycloak;
-
+using Auth.Directory.Infrastructure.Services;
 using HRManagement.MessageContracts.Events;
-
-using HRManagement.ServiceDefaults;
-
 using MassTransit;
-
 using Microsoft.EntityFrameworkCore;
-
 using Microsoft.Extensions.Logging;
-
-
 
 namespace Auth.Directory.Infrastructure.Consumers;
 
-
-
-public class EmployeeStatusChangedConsumer : IConsumer<IEmployeeStatusChanged>
-
+/// <summary>
+/// The status change's safety net (PLAN-62, P-5). A status that ends or suspends the access cuts it off in Keycloak when a login's cut-off
+/// is not confirmed (<c>IdpDisabledAt</c> empty); an active status gives back the logins no separation took (a suspension that ends), as
+/// before. A login a separation disabled is never re-enabled here: PLAN-63's rehire owns it.
+/// </summary>
+public class EmployeeStatusChangedConsumer(
+    AuthDirectoryDbContext db,
+    IdentityLeaverService leaver,
+    ILogger<EmployeeStatusChangedConsumer> logger) : IConsumer<IEmployeeStatusChanged>
 {
-
-    private readonly AuthDirectoryDbContext _db;
-
-    private readonly IKeycloakUserProvisioningService _keycloak;
-
-    private readonly ILogger<EmployeeStatusChangedConsumer> _logger;
-
-
-
-    public EmployeeStatusChangedConsumer(
-
-        AuthDirectoryDbContext db,
-
-        IKeycloakUserProvisioningService keycloak,
-
-        ILogger<EmployeeStatusChangedConsumer> logger)
-
-    {
-
-        _db = db;
-
-        _keycloak = keycloak;
-
-        _logger = logger;
-
-    }
-
-
-
     public async Task Consume(ConsumeContext<IEmployeeStatusChanged> context)
-
     {
-
         var m = context.Message;
+        logger.LogInformation("Auth.Directory: EmployeeStatusChanged EmployeeId={EmployeeId}", m.EmployeeId);
 
-        _logger.LogInformation(
-
-            "Auth.Directory: EmployeeStatusChanged EmployeeId={EmployeeId}, {OldStatus} -> {NewStatus}",
-
-            m.EmployeeId, m.OldStatus, m.NewStatus);
-
-
-
-        var user = await _db.AuthUsers.FirstOrDefaultAsync(u => u.EmployeeId == m.EmployeeId, context.CancellationToken);
-
-        if (user is null)
-
+        var logins = await db.AuthUsers.AsNoTracking()
+            .Where(u => u.EmployeeId == m.EmployeeId)
+            .Select(u => new { u.IsActive, u.IdpDisabledAt, u.IdpDisabledBySeparationId })
+            .ToListAsync(context.CancellationToken);
+        if (logins.Count == 0)
             return;
 
-
-
-        var inactive = m.NewStatus.Contains("Term", StringComparison.OrdinalIgnoreCase)
-
-            || m.NewStatus.Contains("Inactive", StringComparison.OrdinalIgnoreCase)
-
-            || m.NewStatus.Contains("Suspended", StringComparison.OrdinalIgnoreCase)
-
-            || m.NewStatus.Contains("Resign", StringComparison.OrdinalIgnoreCase)
-
-            || m.NewStatus.Contains("Retir", StringComparison.OrdinalIgnoreCase)
-
-            || m.NewStatus.Contains("Deceas", StringComparison.OrdinalIgnoreCase)
-
-            || m.NewStatus.Contains("Anonym", StringComparison.OrdinalIgnoreCase)
-
-            || m.NewStatus.Contains("Merg", StringComparison.OrdinalIgnoreCase)
-
-            || string.Equals(m.NewStatus, "0", StringComparison.Ordinal);
-
-
-
-        if (user.IsActive == !inactive)
-
-            return;
-
-
-
-        user.IsActive = !inactive;
-
-        await _db.SaveChangesAsync(context.CancellationToken);
-
-
-
-        if (!string.IsNullOrEmpty(user.KeycloakUserId))
-
+        if (EndsAccess(m.NewStatus))
         {
-
-            var kc = inactive
-
-                ? await _keycloak.TryDisableUserAsync(user.KeycloakUserId, context.CancellationToken)
-
-                : await _keycloak.TryEnableUserAsync(user.KeycloakUserId, context.CancellationToken);
-
-
-
-            if (kc.Attempted && !kc.Success)
-
-                _logger.LogWarning("Keycloak {Action} failed for {UserId}: {Detail}",
-
-                    inactive ? "disable" : "enable", user.KeycloakUserId, kc.Detail);
-
+            if (!logins.Any(l => l.IdpDisabledAt == null))
+                return;
+            await IdentitySafetyNet.RunAsync(
+                context, db, logger, "status-changed", m.EmployeeId, keepInactive: true,
+                () => leaver.CutOffAsync(m.EmployeeId, null, context.CancellationToken));
+            return;
         }
 
+        if (!logins.Any(l => l.IdpDisabledBySeparationId == null && (!l.IsActive || l.IdpDisabledAt != null)))
+            return;
+        await IdentitySafetyNet.RunAsync(
+            context, db, logger, "status-returned", m.EmployeeId, keepInactive: false,
+            () => leaver.ReturnAfterStatusAsync(m.EmployeeId, context.CancellationToken));
     }
 
+    /// <summary>The statuses that end or suspend the access (unchanged since before PLAN-62).</summary>
+    public static bool EndsAccess(string? status)
+    {
+        if (string.IsNullOrEmpty(status))
+            return false;
+        return status.Contains("Term", StringComparison.OrdinalIgnoreCase)
+            || status.Contains("Inactive", StringComparison.OrdinalIgnoreCase)
+            || status.Contains("Suspended", StringComparison.OrdinalIgnoreCase)
+            || status.Contains("Resign", StringComparison.OrdinalIgnoreCase)
+            || status.Contains("Retir", StringComparison.OrdinalIgnoreCase)
+            || status.Contains("Deceas", StringComparison.OrdinalIgnoreCase)
+            || status.Contains("Anonym", StringComparison.OrdinalIgnoreCase)
+            || status.Contains("Merg", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(status, "0", StringComparison.Ordinal);
+    }
 }
-

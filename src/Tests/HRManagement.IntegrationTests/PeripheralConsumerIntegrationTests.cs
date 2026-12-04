@@ -17,6 +17,7 @@ using IT.Infra.Infrastructure.Data;
 using MassTransit;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using AdminSeparationConsumer = Admin.Logistics.Infrastructure.Consumers.SeparationCompletedConsumer;
@@ -78,7 +79,7 @@ public class PeripheralConsumerIntegrationTests
             SourceSystem = "Test",
             ContractId = (Guid?)null,
             SeparationRecordId = Guid.NewGuid(),
-            SchemaVersion = 1
+            SchemaVersion = 3
         });
 
         await IntegrationTestHelpers.AssertConsumedAsync<ISeparationCompleted>(scope.Harness);
@@ -114,7 +115,7 @@ public class PeripheralConsumerIntegrationTests
             SourceSystem = "Test",
             ContractId = (Guid?)null,
             SeparationRecordId = Guid.NewGuid(),
-            SchemaVersion = 1
+            SchemaVersion = 3
         });
 
         await IntegrationTestHelpers.AssertConsumedAsync<ISeparationCompleted>(scope.Harness);
@@ -122,13 +123,18 @@ public class PeripheralConsumerIntegrationTests
         Assert.Equal(CardStatus.Revoked, (await db.IssuedCards.FirstAsync(c => c.EmployeeId == empId)).Status);
     }
 
+    /// <summary>
+    /// PLAN-62 (§3, G-SEP-06): the premise flipped — the safety net no longer returns custody. Open custody no separation holds yet is
+    /// marked with the separation and reported; the asset stays in use and its assignment open until its owner closes it with evidence.
+    /// </summary>
     [Fact]
-    public async Task AdminLogistics_SeparationCompleted_ReturnsOpenAssets()
+    public async Task AdminLogistics_SeparationCompleted_MarksAndReportsOpenAssets()
     {
         await using var scope = await CreateAdminLogisticsScopeAsync();
         var db = scope.GetDb<AdminLogisticsDbContext>();
         var empId = Guid.NewGuid();
         var assetId = Guid.NewGuid();
+        var separation = Guid.NewGuid();
         db.Assets.Add(new Asset { Id = assetId, TagNumber = "TAG-SEP", Name = "Phone", Status = AssetStatus.InUse });
         db.AssetAssignments.Add(new AssetAssignment
         {
@@ -147,15 +153,18 @@ public class PeripheralConsumerIntegrationTests
             CorrelationId = (string?)null,
             SourceSystem = "Test",
             ContractId = (Guid?)null,
-            SeparationRecordId = Guid.NewGuid(),
-            SchemaVersion = 1
+            SeparationRecordId = separation,
+            SchemaVersion = 3
         });
 
         await IntegrationTestHelpers.AssertConsumedAsync<ISeparationCompleted>(scope.Harness);
         db.ChangeTracker.Clear();
         var assignment = await db.AssetAssignments.FirstAsync(a => a.EmployeeId == empId);
-        Assert.NotNull(assignment.ReturnedAt);
-        Assert.Equal(AssetStatus.InStorage, (await db.Assets.FindAsync(assetId))!.Status);
+        Assert.Null(assignment.ReturnedAt);
+        Assert.Equal(separation, assignment.PendingSeparationRecordId);
+        Assert.Equal(AssetStatus.InUse, (await db.Assets.FindAsync(assetId))!.Status);
+        Assert.True(await scope.Harness.Published.Any<ISeparationClearanceItemsReported>(m =>
+            m.Context.Message.SeparationRecordId == separation && m.Context.Message.Items.Length == 1));
     }
 
     [Fact]
@@ -174,7 +183,7 @@ public class PeripheralConsumerIntegrationTests
             SourceSystem = "Test",
             ContractId = (Guid?)null,
             SeparationRecordId = Guid.NewGuid(),
-            SchemaVersion = 1
+            SchemaVersion = 3
         });
 
         await IntegrationTestHelpers.AssertConsumedAsync<ISeparationCompleted>(scope.Harness);
@@ -193,7 +202,17 @@ public class PeripheralConsumerIntegrationTests
                 connections.Add(conn);
                 IntegrationTestHelpers.AddSqliteDbContext<AuthDirectoryDbContext>(services, conn);
                 services.AddSingleton(Mock.Of<IKeycloakUserProvisioningService>());
-                services.AddSingleton(Mock.Of<Microsoft.Extensions.Configuration.IConfiguration>());
+                // PLAN-62: the lab's settings — the sync off and not required, so the parties fall back to the local login.
+                services.AddSingleton<Microsoft.Extensions.Configuration.IConfiguration>(new Microsoft.Extensions.Configuration.ConfigurationBuilder()
+                    .AddInMemoryCollection(new Dictionary<string, string?>
+                    {
+                        ["Keycloak:DirectorySync:Enabled"] = "false",
+                        ["Keycloak:DirectorySync:Required"] = "false"
+                    })
+                    .Build());
+                services.AddScoped<Auth.Directory.Infrastructure.Services.IIdentitySnapshotStore, Auth.Directory.Infrastructure.Services.IdentitySnapshotStore>();
+                services.AddScoped<Auth.Directory.Infrastructure.Services.IdentityLeaverService>();
+                services.AddScoped<Auth.Directory.Infrastructure.Services.IdentityProvisioningService>();
             },
             cfg =>
             {

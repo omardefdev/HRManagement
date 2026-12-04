@@ -160,6 +160,15 @@ public class SeparationRecord : AuditableEntity
     public bool HasLaterSourceReference(string line) =>
         LaterSourceReferences?.Split('\n').Contains(CleanSourceLine(line), StringComparer.Ordinal) == true;
 
+    // ── PLAN-62 (§3): the clearance («براءة الذمة»), apart from the status — the record completes on its date with it open (D-SEP-5).
+
+    [Display(Name = "براءة الذمة")]
+    public SeparationClearanceStatus ClearanceStatus { get; set; } = SeparationClearanceStatus.NotStarted;
+
+    /// <summary>The clearance services that reported (comma-separated party names: Admin.Logistics, IT.Infra).</summary>
+    [MaxLength(128)]
+    public string? ClearanceReportedServices { get; set; }
+
     public Contract? Contract { get; set; }
 
     public AdministrativeDecision? Decision { get; set; }

@@ -102,6 +102,21 @@
               },
     "users":  [
                   {
+                      "username":  "service-account-directory-sync",
+                      "enabled":  true,
+                      "serviceAccountClientId":  "directory-sync",
+                      "realmRoles":  [
+                                         "default-roles-hrmanagement"
+                                     ],
+                      "clientRoles":  {
+                                          "realm-management":  [
+                                                                   "manage-users",
+                                                                   "view-users",
+                                                                   "query-users"
+                                                               ]
+                                      }
+                  },
+                  {
                       "username":  "hradmin",
                       "enabled":  true,
                       "email":  "hradmin@hrm.local",
@@ -598,7 +613,10 @@
                         "standardFlowEnabled":  false,
                         "serviceAccountsEnabled":  true,
                         "protocol":  "openid-connect",
-                        "description":  "Keycloak Admin API provisioning (manage-users)"
+                        "description":  "Keycloak Admin API provisioning (manage-users)",
+                        "defaultClientScopes":  [
+                                                    "roles"
+                                                ]
                     }
                 ],
     "clientScopes":  [

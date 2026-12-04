@@ -29,7 +29,7 @@ public class AcOps39KeycloakDataProtectionTests
     private const string Project = "hrm-acceptance";
     private static string LabServiceSecret => AcceptanceHarness.ResolveServiceClientSecret("svc-any") ?? "";
     private const string LabKeycloakDbPassword = "acceptance-keycloak-db-lab-only";
-    private const string Gateway = "http://localhost:6200";
+    internal const string Gateway = "http://localhost:6200";
     private static readonly string[] ComposeFiles =
     [
         "docker-compose.yml", "docker-compose.services.yml", "docker-compose.dev-profiles.yml",
@@ -271,7 +271,12 @@ public class AcOps39KeycloakDataProtectionTests
     }
 
     /// <summary>The browser sign-in through the gateway (code flow), as a person would: no password grant.</summary>
-    internal static async Task<(HttpClient Client, string Page)> BrowserSignInAsync(E2ePersona persona, string startPath, LabBrowser? browser = null)
+    internal static Task<(HttpClient Client, string Page)> BrowserSignInAsync(E2ePersona persona, string startPath, LabBrowser? browser = null) =>
+        BrowserSignInAsync(persona.Username, AcceptanceHarness.ResolvePassword(persona), persona.Id, startPath, browser);
+
+    /// <summary>PLAN-62: the same sign-in for a user that is not a persona (a leaver copy's account).</summary>
+    internal static async Task<(HttpClient Client, string Page)> BrowserSignInAsync(
+        string username, string password, string label, string startPath, LabBrowser? browser = null)
     {
         var client = new HttpClient(browser ?? new LabBrowser()) { Timeout = TimeSpan.FromSeconds(90) };
         var login = await client.GetAsync(Gateway + startPath);
@@ -280,8 +285,8 @@ public class AcOps39KeycloakDataProtectionTests
         Assert.Contains("login-actions/authenticate", action, StringComparison.Ordinal);
         var posted = await client.PostAsync(action, new FormUrlEncodedContent(new Dictionary<string, string>
         {
-            ["username"] = persona.Username,
-            ["password"] = AcceptanceHarness.ResolvePassword(persona),
+            ["username"] = username,
+            ["password"] = password,
             ["credentialId"] = "",
         }));
         var body = await posted.Content.ReadAsStringAsync();
@@ -295,7 +300,7 @@ public class AcOps39KeycloakDataProtectionTests
         var landed = posted.RequestMessage!.RequestUri!.ToString();
         var feedback = Regex.Match(body, "<title>(?<t>[^<]*)</title>|kc-feedback-text\">(?<f>[^<]*)<|id=\"input-error[^\"]*\"[^>]*>(?<e>[^<]*)<");
         Assert.True(posted.IsSuccessStatusCode && landed.StartsWith(Gateway, StringComparison.Ordinal),
-            $"browser sign-in of {persona.Id} ended with {(int)posted.StatusCode} at {landed.Split('?')[0]} ({WebUtility.HtmlDecode(feedback.Value).Trim()})");
+            $"browser sign-in of {label} ended with {(int)posted.StatusCode} at {landed.Split('?')[0]} ({WebUtility.HtmlDecode(feedback.Value).Trim()})");
         return (client, body);
     }
 
@@ -352,7 +357,14 @@ public class AcOps39KeycloakDataProtectionTests
         Assert.Equal(9, matrixScopes.Count);
         // The Acceptance exception (the harness signs personas in with the password grant).
         Assert.True((bool)clients["hr-gateway-client"]["directAccessGrantsEnabled"]!);
-        Assert.Equal(HRManagement.ServiceDefaults.Seeding.AcceptancePersonaCatalog.ApprovedPersonaCount, (int)(await AdminGetAsync("/users/count")).GetValue<int>());
+        // PLAN-62: with the directory sync required on the prod-like stack, every employee a class creates gets its provisioned user
+        // (u_{employeeId:N}), so the realm's count grows with the classes that ran before. The people the import brought are the approved
+        // personas: the users that are neither provisioned nor a client's service account.
+        var people = (await AdminGetAsync("/users?briefRepresentation=true&max=10000")).AsArray()
+            .Select(u => (string)u!["username"]!)
+            .Where(u => !u.StartsWith("u_", StringComparison.Ordinal) && !u.StartsWith("service-account-", StringComparison.Ordinal))
+            .ToList();
+        Assert.Equal(HRManagement.ServiceDefaults.Seeding.AcceptancePersonaCatalog.ApprovedPersonaCount, people.Count);
 
         var keycloak = await ContainerAsync("keycloak");
         var (_, logs) = await RunAsync("docker", null, null, "logs", keycloak);
@@ -371,7 +383,8 @@ public class AcOps39KeycloakDataProtectionTests
             var gateway = production["clients"]!.AsArray().Single(c => (string?)c!["clientId"] == "hr-gateway-client")!;
             Assert.False((bool)gateway["directAccessGrantsEnabled"]!);
             Assert.Equal("external", (string?)production["sslRequired"]);
-            var admin = Assert.Single(production["users"]!.AsArray())!;
+            // PLAN-62: beside the directory-sync service account (not a person), one bootstrap administrator.
+            var admin = Assert.Single(production["users"]!.AsArray(), u => u!["serviceAccountClientId"] is null)!;
             Assert.Equal("UPDATE_PASSWORD", (string?)admin["requiredActions"]![0]);
         }
         finally

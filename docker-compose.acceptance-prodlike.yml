@@ -178,6 +178,15 @@ services:
       Security__CspMode: "Enforce"
       # PLAN-39 (section 4): the Data Protection guard and the HR.Core key-ring canary are enforced on this stack too.
       DataProtection__RequirePersistentKeyRing: "true"
+      # PLAN-62 (D-IDA-5): mirror of appsettings.Production.json, which this Acceptance stack does not load — the Keycloak directory sync
+      # enabled and required (a leaver cut off in Keycloak, a hire provisioned, readiness red when the sync cannot work). Its secret is the
+      # one keycloak-reconcile gives the directory-sync client below; the two intentionally disabled personas are never reconciled.
+      Keycloak__DirectorySync__Enabled: "true"
+      Keycloak__DirectorySync__Required: "true"
+      Keycloak__DirectorySync__AdminClientId: "directory-sync"
+      Keycloak__DirectorySync__AdminClientSecret: ${ACCEPTANCE_SVC_CLIENT_SECRET:?Acceptance service client secret is required}
+      Keycloak__DirectorySync__ReconcileExcludedUsernames__0: "acc-negative-disabled"
+      Keycloak__DirectorySync__ReconcileExcludedUsernames__1: "acc-negative-quarantined"
 
   hr-health-web:
     environment:

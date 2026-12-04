@@ -1,6 +1,8 @@
+using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 
@@ -8,15 +10,25 @@ namespace Auth.Directory.Infrastructure.Keycloak;
 
 /// <summary>
 /// Keycloak Admin REST (service-account client in the same realm). Disabled unless Keycloak:DirectorySync:Enabled is true.
+/// PLAN-62: every call names its outcome (<see cref="KeycloakOutcome"/>) and whether a failure is transient; the client token is kept for
+/// the lifetime of this instance (one consumer or one request), so a cut-off of eight calls asks Keycloak for one token.
 /// </summary>
 public sealed class KeycloakUserProvisioningService : IKeycloakUserProvisioningService
 {
     /// <summary>PLAN-50: the user attribute the realm's <c>employee_id</c> mapper reads (docker/keycloak/realm-manifest.json).</summary>
     public const string EmployeeIdAttribute = "employee_id";
 
+    /// <summary>The user attribute the realm's <c>tenant_id</c> mapper reads.</summary>
+    public const string TenantIdAttribute = "tenant_id";
+
+    /// <summary>The user attribute the realm's <c>scope_org_unit_id</c> mapper reads (docker/keycloak/realm-manifest.json).</summary>
+    public const string ScopeOrgUnitAttribute = "scope_org_unit_id";
+
     private readonly HttpClient _http;
     private readonly IConfiguration _configuration;
     private readonly ILogger<KeycloakUserProvisioningService> _logger;
+    private string? _token;
+    private DateTime _tokenExpiresAt;
 
     public KeycloakUserProvisioningService(
         HttpClient http,
@@ -37,41 +49,6 @@ public sealed class KeycloakUserProvisioningService : IKeycloakUserProvisioningS
         Guid? tenantId = null,
         CancellationToken cancellationToken = default)
     {
-        var sync = _configuration.GetSection("Keycloak:DirectorySync");
-        if (!sync.GetValue("Enabled", false))
-            return KeycloakProvisionResult.Disabled();
-
-        if (!TryParseAuthority(_configuration["Keycloak:Authority"], out var baseUrl, out var realm))
-        {
-            _logger.LogWarning("Keycloak DirectorySync: invalid Keycloak:Authority");
-            return KeycloakProvisionResult.Failed("invalid authority");
-        }
-
-        var clientId = sync["AdminClientId"];
-        var clientSecret = sync["AdminClientSecret"];
-        if (string.IsNullOrWhiteSpace(clientSecret))
-            clientSecret = Environment.GetEnvironmentVariable("Keycloak__DirectorySync__AdminClientSecret");
-
-        if (string.IsNullOrWhiteSpace(clientId) || string.IsNullOrWhiteSpace(clientSecret))
-        {
-            _logger.LogWarning("Keycloak DirectorySync: missing AdminClientId or AdminClientSecret");
-            return KeycloakProvisionResult.Failed("missing admin client credentials");
-        }
-
-        string? accessToken;
-        try
-        {
-            accessToken = await RequestServiceAccountTokenAsync(baseUrl, realm, clientId, clientSecret!, cancellationToken);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Keycloak DirectorySync: token request failed");
-            return KeycloakProvisionResult.Failed("token request failed");
-        }
-
-        if (string.IsNullOrEmpty(accessToken))
-            return KeycloakProvisionResult.Failed("empty access token");
-
         // PLAN-50 (D-50-2): employee_id, the name the realm's user profile declares and its token mapper reads (it was employeeId, which
         // the profile does not declare, so Keycloak dropped it and the user's token carried no employee_id).
         var attributes = new Dictionary<string, string[]>
@@ -79,212 +56,131 @@ public sealed class KeycloakUserProvisioningService : IKeycloakUserProvisioningS
             [EmployeeIdAttribute] = [employeeId.ToString("D")]
         };
         if (scopeOrgUnitId.HasValue)
-            attributes["scope_org_unit_id"] = [scopeOrgUnitId.Value.ToString("D")];
+            attributes[ScopeOrgUnitAttribute] = [scopeOrgUnitId.Value.ToString("D")];
         if (tenantId.HasValue)
-            attributes["tenant_id"] = [tenantId.Value.ToString("D")];
+            attributes[TenantIdAttribute] = [tenantId.Value.ToString("D")];
 
+        // PLAN-62: Keycloak 24's user profile requires the first and last names of a user (role "user"); without them the account is
+        // "not fully set up" and the person cannot sign in. The display name is split: its first word, then the rest (or the same word).
+        var (firstName, lastName) = SplitName(displayName.Length > 0 ? displayName : username);
         var payload = new
         {
             username,
             email,
             enabled = true,
             emailVerified = false,
-            firstName = displayName.Length > 0 ? displayName : username,
+            firstName,
+            lastName,
             attributes
         };
 
-        using var req = new HttpRequestMessage(HttpMethod.Post, $"{baseUrl}/admin/realms/{realm}/users")
+        var (result, response) = await SendAsync(HttpMethod.Post, "users", JsonContent.Create(payload), "create user", cancellationToken);
+        using (response)
         {
-            Content = JsonContent.Create(payload)
-        };
-        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+            if (response is null)
+                return result;
 
-        HttpResponseMessage resp;
-        try
-        {
-            resp = await _http.SendAsync(req, cancellationToken);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Keycloak DirectorySync: create user HTTP failed");
-            return KeycloakProvisionResult.Failed("create user HTTP failed");
-        }
+            if (response.IsSuccessStatusCode)
+            {
+                var id = response.Headers.Location?.Segments.LastOrDefault()?.Trim('/');
+                return KeycloakProvisionResult.Succeeded(id);
+            }
 
-        if (resp.IsSuccessStatusCode)
-        {
-            var id = resp.Headers.Location?.Segments.LastOrDefault()?.Trim('/');
-            return KeycloakProvisionResult.Succeeded(id);
-        }
+            if (response.StatusCode == HttpStatusCode.Conflict)
+            {
+                // The caller links the existing user by its username and checks its employee_id (PLAN-62 IdentityProvisioningService).
+                _logger.LogInformation("Keycloak user already exists (409); the caller links it by its username.");
+                return KeycloakProvisionResult.Succeeded(null);
+            }
 
-        if ((int)resp.StatusCode == 409)
-        {
-            _logger.LogInformation("Keycloak user already exists for {Username}", username);
-            return KeycloakProvisionResult.Succeeded(null);
+            return Fail("create user", response.StatusCode);
         }
-
-        var body = await resp.Content.ReadAsStringAsync(cancellationToken);
-        _logger.LogWarning("Keycloak create user failed {Status}: {Body}", (int)resp.StatusCode, body);
-        return KeycloakProvisionResult.Failed($"status {(int)resp.StatusCode}");
     }
 
     public async Task<KeycloakProvisionResult> TryDisableUserAsync(string keycloakUserId, CancellationToken ct = default)
     {
         var result = await SetUserEnabledAsync(keycloakUserId, false, ct);
-        if (result.Attempted && result.Success)
-            await TryRevokeUserSessionsAsync(keycloakUserId, ct);
+        if (result.Outcome == KeycloakOutcome.Succeeded)
+        {
+            var logout = await LogoutAsync(keycloakUserId, ct);
+            if (logout.Outcome == KeycloakOutcome.Failed)
+                _logger.LogWarning("Keycloak DirectorySync: session revoke failed after disable: {Detail}", logout.Detail);
+        }
+
         return result;
     }
 
-    public async Task<KeycloakProvisionResult> TryEnableUserAsync(string keycloakUserId, CancellationToken ct = default)
-        => await SetUserEnabledAsync(keycloakUserId, true, ct);
+    public Task<KeycloakProvisionResult> TryEnableUserAsync(string keycloakUserId, CancellationToken ct = default)
+        => SetUserEnabledAsync(keycloakUserId, true, ct);
 
     public async Task<KeycloakProvisionResult> TryAssignRealmRolesAsync(string keycloakUserId, string[] roleNames, CancellationToken ct = default)
     {
-        if (!TryGetSyncConfig(out var baseUrl, out var realm, out var accessToken))
-            return _lastConfigResult!;
-
-        accessToken = await SafeGetTokenAsync(baseUrl!, realm!, ct);
-        if (accessToken is null) return KeycloakProvisionResult.Failed("token request failed");
-
-        var availableRolesUrl = $"{baseUrl}/admin/realms/{realm}/roles";
-        using var listReq = new HttpRequestMessage(HttpMethod.Get, availableRolesUrl);
-        listReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
-
-        try
+        var (listResult, listResponse) = await SendAsync(HttpMethod.Get, "roles?briefRepresentation=true&max=500", null, "list roles", ct);
+        using (listResponse)
         {
-            var listResp = await _http.SendAsync(listReq, ct);
-            if (!listResp.IsSuccessStatusCode)
-                return KeycloakProvisionResult.Failed($"list roles status {(int)listResp.StatusCode}");
-
-            await using var stream = await listResp.Content.ReadAsStreamAsync(ct);
-            using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: ct);
+            if (listResponse is null)
+                return listResult;
+            if (!listResponse.IsSuccessStatusCode)
+                return Fail("list roles", listResponse.StatusCode);
 
             var roleMappings = new List<object>();
+            using var doc = JsonDocument.Parse(await listResponse.Content.ReadAsStringAsync(ct));
             foreach (var role in doc.RootElement.EnumerateArray())
             {
                 var name = role.GetProperty("name").GetString();
                 if (roleNames.Contains(name, StringComparer.OrdinalIgnoreCase))
-                {
-                    roleMappings.Add(new
-                    {
-                        id = role.GetProperty("id").GetString(),
-                        name
-                    });
-                }
+                    roleMappings.Add(new { id = role.GetProperty("id").GetString(), name });
             }
 
             if (roleMappings.Count == 0)
                 return KeycloakProvisionResult.Succeeded("no matching roles found");
 
-            var assignUrl = $"{baseUrl}/admin/realms/{realm}/users/{keycloakUserId}/role-mappings/realm";
-            using var assignReq = new HttpRequestMessage(HttpMethod.Post, assignUrl)
+            var (assignResult, assignResponse) = await SendAsync(
+                HttpMethod.Post, $"users/{Escape(keycloakUserId)}/role-mappings/realm", JsonContent.Create(roleMappings), "assign roles", ct);
+            using (assignResponse)
             {
-                Content = JsonContent.Create(roleMappings)
-            };
-            assignReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
-
-            var assignResp = await _http.SendAsync(assignReq, ct);
-            return assignResp.IsSuccessStatusCode
-                ? KeycloakProvisionResult.Succeeded($"assigned {roleMappings.Count} roles")
-                : KeycloakProvisionResult.Failed($"assign roles status {(int)assignResp.StatusCode}");
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Keycloak DirectorySync: assign roles HTTP failed");
-            return KeycloakProvisionResult.Failed("assign roles HTTP failed");
+                if (assignResponse is null)
+                    return assignResult;
+                return assignResponse.IsSuccessStatusCode
+                    ? KeycloakProvisionResult.Succeeded($"assigned {roleMappings.Count} roles")
+                    : Fail("assign roles", assignResponse.StatusCode);
+            }
         }
     }
 
     public async Task<KeycloakProvisionResult> TrySyncUserInfoAsync(string keycloakUserId, string displayName, string email, CancellationToken ct = default)
     {
-        if (!TryGetSyncConfig(out var baseUrl, out var realm, out var accessToken))
-            return _lastConfigResult!;
-
-        accessToken = await SafeGetTokenAsync(baseUrl!, realm!, ct);
-        if (accessToken is null) return KeycloakProvisionResult.Failed("token request failed");
-
-        var payload = new { firstName = displayName, email };
-        var url = $"{baseUrl}/admin/realms/{realm}/users/{keycloakUserId}";
-        using var req = new HttpRequestMessage(HttpMethod.Put, url)
+        var (result, response) = await SendAsync(
+            HttpMethod.Put, $"users/{Escape(keycloakUserId)}", JsonContent.Create(new { firstName = displayName, email }), "sync user info", ct);
+        using (response)
         {
-            Content = JsonContent.Create(payload)
-        };
-        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
-
-        try
-        {
-            var resp = await _http.SendAsync(req, ct);
-            return resp.IsSuccessStatusCode
+            if (response is null)
+                return result;
+            return response.IsSuccessStatusCode
                 ? KeycloakProvisionResult.Succeeded(keycloakUserId)
-                : KeycloakProvisionResult.Failed($"sync info status {(int)resp.StatusCode}");
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Keycloak DirectorySync: sync user info HTTP failed");
-            return KeycloakProvisionResult.Failed("sync user info HTTP failed");
+                : Fail("sync user info", response.StatusCode);
         }
     }
 
-    private async Task TryRevokeUserSessionsAsync(string keycloakUserId, CancellationToken ct)
-    {
-        if (!TryGetSyncConfig(out var baseUrl, out var realm, out _))
-            return;
-
-        var accessToken = await SafeGetTokenAsync(baseUrl!, realm!, ct);
-        if (accessToken is null)
-            return;
-
-        var url = $"{baseUrl}/admin/realms/{realm}/users/{keycloakUserId}/logout";
-        using var req = new HttpRequestMessage(HttpMethod.Post, url);
-        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
-
-        try
-        {
-            var resp = await _http.SendAsync(req, ct);
-            if (!resp.IsSuccessStatusCode)
-            {
-                _logger.LogWarning(
-                    "Keycloak DirectorySync: session revoke failed for {UserId}: status {Status}",
-                    keycloakUserId, (int)resp.StatusCode);
-            }
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Keycloak DirectorySync: session revoke HTTP failed for {UserId}", keycloakUserId);
-        }
-    }
-
+    /// <summary>
+    /// A partial update (<c>{"enabled": …}</c>): Keycloak 24 keeps every attribute of a user whose update carries no attribute map, so the
+    /// user's employee_id, tenant_id and scope stay, even an attribute the live profile does not declare.
+    /// </summary>
     private async Task<KeycloakProvisionResult> SetUserEnabledAsync(string keycloakUserId, bool enabled, CancellationToken ct)
     {
-        if (!TryGetSyncConfig(out var baseUrl, out var realm, out var accessToken))
-            return _lastConfigResult!;
-
-        accessToken = await SafeGetTokenAsync(baseUrl!, realm!, ct);
-        if (accessToken is null) return KeycloakProvisionResult.Failed("token request failed");
-
-        var url = $"{baseUrl}/admin/realms/{realm}/users/{keycloakUserId}";
-        using var req = new HttpRequestMessage(HttpMethod.Put, url)
+        var (result, response) = await SendAsync(
+            HttpMethod.Put, $"users/{Escape(keycloakUserId)}", JsonContent.Create(new { enabled }), $"set enabled={enabled}", ct);
+        using (response)
         {
-            Content = JsonContent.Create(new { enabled })
-        };
-        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
-
-        try
-        {
-            var resp = await _http.SendAsync(req, ct);
-            return resp.IsSuccessStatusCode
+            if (response is null)
+                return result;
+            if (response.StatusCode == HttpStatusCode.NotFound)
+                return KeycloakProvisionResult.NotFound("user not found");
+            return response.IsSuccessStatusCode
                 ? KeycloakProvisionResult.Succeeded(keycloakUserId)
-                : KeycloakProvisionResult.Failed($"set enabled={enabled} status {(int)resp.StatusCode}");
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Keycloak DirectorySync: set enabled={Enabled} HTTP failed", enabled);
-            return KeycloakProvisionResult.Failed($"set enabled={enabled} HTTP failed");
+                : Fail($"set enabled={enabled}", response.StatusCode);
         }
     }
-
-    /// <summary>The user attribute the realm's <c>scope_org_unit_id</c> mapper reads (docker/keycloak/realm-manifest.json).</summary>
-    public const string ScopeOrgUnitAttribute = "scope_org_unit_id";
 
     /// <summary>
     /// PLAN-52 (D-52-4, review 5): reads the user, drops <see cref="ScopeOrgUnitAttribute"/> from his attributes and writes the whole
@@ -293,117 +189,392 @@ public sealed class KeycloakUserProvisioningService : IKeycloakUserProvisioningS
     /// </summary>
     public async Task<KeycloakProvisionResult> TryClearScopeAttributeAsync(string keycloakUserId, CancellationToken ct = default)
     {
-        if (!TryGetSyncConfig(out var baseUrl, out var realm, out var accessToken))
-            return _lastConfigResult!;
-
-        accessToken = await SafeGetTokenAsync(baseUrl!, realm!, ct);
-        if (accessToken is null) return KeycloakProvisionResult.Failed("token request failed");
-
-        var url = $"{baseUrl}/admin/realms/{realm}/users/{keycloakUserId}";
-        try
+        var path = $"users/{Escape(keycloakUserId)}";
+        var (readResult, current) = await SendAsync(HttpMethod.Get, path, null, "read user", ct);
+        using (current)
         {
-            using var get = new HttpRequestMessage(HttpMethod.Get, url);
-            get.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
-            var current = await _http.SendAsync(get, ct);
+            if (current is null)
+                return readResult;
             if (!current.IsSuccessStatusCode)
-                return KeycloakProvisionResult.Failed($"read user status {(int)current.StatusCode}");
+                return Fail("read user", current.StatusCode);
 
-            var user = System.Text.Json.Nodes.JsonNode.Parse(await current.Content.ReadAsStringAsync(ct))?.AsObject();
+            var user = JsonNode.Parse(await current.Content.ReadAsStringAsync(ct))?.AsObject();
             var attributes = user?["attributes"]?.AsObject();
             if (user is null || attributes is null || !attributes.ContainsKey(ScopeOrgUnitAttribute))
                 return KeycloakProvisionResult.Succeeded(KeycloakProvisionResult.ScopeAbsent);
 
             attributes.Remove(ScopeOrgUnitAttribute);
-            using var put = new HttpRequestMessage(HttpMethod.Put, url)
+            var (writeResult, response) = await SendAsync(
+                HttpMethod.Put, path, new StringContent(user.ToJsonString(), System.Text.Encoding.UTF8, "application/json"), "clear scope", ct);
+            using (response)
             {
-                Content = new StringContent(user.ToJsonString(), System.Text.Encoding.UTF8, "application/json")
-            };
-            put.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
-            var resp = await _http.SendAsync(put, ct);
-            return resp.IsSuccessStatusCode
-                ? KeycloakProvisionResult.Succeeded(KeycloakProvisionResult.ScopeRemoved)
-                : KeycloakProvisionResult.Failed($"clear scope status {(int)resp.StatusCode}");
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            _logger.LogWarning(ex, "Keycloak DirectorySync: clear scope attribute HTTP failed");
-            return KeycloakProvisionResult.Failed("clear scope attribute HTTP failed");
+                if (response is null)
+                    return writeResult;
+                return response.IsSuccessStatusCode
+                    ? KeycloakProvisionResult.Succeeded(KeycloakProvisionResult.ScopeRemoved)
+                    : Fail("clear scope", response.StatusCode);
+            }
         }
     }
 
-    private KeycloakProvisionResult? _lastConfigResult;
-
-    private bool TryGetSyncConfig(out string? baseUrl, out string? realm, out string? accessToken)
+    public async Task<KeycloakProvisionResult> MergeAttributesAsync(
+        string keycloakUserId, IReadOnlyDictionary<string, string> attributes, CancellationToken ct = default)
     {
-        baseUrl = null;
-        realm = null;
-        accessToken = null;
+        var path = $"users/{Escape(keycloakUserId)}";
+        var (readResult, current) = await SendAsync(HttpMethod.Get, path, null, "read user", ct);
+        using (current)
+        {
+            if (current is null)
+                return readResult;
+            if (current.StatusCode == HttpStatusCode.NotFound)
+                return KeycloakProvisionResult.NotFound("user not found");
+            if (!current.IsSuccessStatusCode)
+                return Fail("read user", current.StatusCode);
 
+            var user = JsonNode.Parse(await current.Content.ReadAsStringAsync(ct))?.AsObject()
+                ?? throw new InvalidOperationException("empty user representation");
+            if (user["attributes"] is not JsonObject map)
+            {
+                map = new JsonObject();
+                user["attributes"] = map;
+            }
+
+            foreach (var (name, value) in attributes)
+                map[name] = new JsonArray(value);
+
+            var (writeResult, response) = await SendAsync(
+                HttpMethod.Put, path, new StringContent(user.ToJsonString(), System.Text.Encoding.UTF8, "application/json"), "write attributes", ct);
+            using (response)
+            {
+                if (response is null)
+                    return writeResult;
+                return response.IsSuccessStatusCode
+                    ? KeycloakProvisionResult.Succeeded(keycloakUserId)
+                    : Fail("write attributes", response.StatusCode);
+            }
+        }
+    }
+
+    public async Task<KeycloakProvisionResult> FindUserIdByUsernameAsync(string username, CancellationToken ct = default)
+    {
+        var (result, response) = await SendAsync(
+            HttpMethod.Get, $"users?username={Uri.EscapeDataString(username)}&exact=true&briefRepresentation=true", null, "find user", ct);
+        using (response)
+        {
+            if (response is null)
+                return result;
+            if (!response.IsSuccessStatusCode)
+                return Fail("find user", response.StatusCode);
+
+            using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+            foreach (var user in doc.RootElement.EnumerateArray())
+            {
+                // exact=true matches the whole username; compared again, case-insensitively (Keycloak stores usernames in lower case).
+                if (string.Equals(user.GetProperty("username").GetString(), username, StringComparison.OrdinalIgnoreCase))
+                    return KeycloakProvisionResult.Succeeded(user.GetProperty("id").GetString());
+            }
+
+            return KeycloakProvisionResult.NotFound("no user of that username");
+        }
+    }
+
+    public async Task<KeycloakCall<KeycloakUserInfo>> GetUserAsync(string keycloakUserId, CancellationToken ct = default)
+    {
+        var (result, response) = await SendAsync(HttpMethod.Get, $"users/{Escape(keycloakUserId)}", null, "read user", ct);
+        using (response)
+        {
+            if (response is null)
+                return KeycloakCall<KeycloakUserInfo>.From(result);
+            if (response.StatusCode == HttpStatusCode.NotFound)
+                return KeycloakCall<KeycloakUserInfo>.From(KeycloakProvisionResult.NotFound("user not found"));
+            if (!response.IsSuccessStatusCode)
+                return KeycloakCall<KeycloakUserInfo>.From(Fail("read user", response.StatusCode));
+
+            using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+            var root = doc.RootElement;
+            var attributes = new Dictionary<string, string[]>(StringComparer.Ordinal);
+            if (root.TryGetProperty("attributes", out var attrs) && attrs.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var attr in attrs.EnumerateObject())
+                {
+                    attributes[attr.Name] = attr.Value.ValueKind == JsonValueKind.Array
+                        ? attr.Value.EnumerateArray().Select(v => v.GetString() ?? string.Empty).ToArray()
+                        : [attr.Value.ToString()];
+                }
+            }
+
+            return KeycloakCall<KeycloakUserInfo>.Of(new KeycloakUserInfo(
+                root.GetProperty("id").GetString() ?? keycloakUserId,
+                root.TryGetProperty("username", out var u) ? u.GetString() ?? string.Empty : string.Empty,
+                root.TryGetProperty("enabled", out var e) && e.ValueKind == JsonValueKind.True,
+                attributes));
+        }
+    }
+
+    public async Task<KeycloakCall<IReadOnlyList<string>>> GetRealmRolesAsync(string keycloakUserId, CancellationToken ct = default)
+    {
+        var (result, mappings) = await ReadRealmRoleMappingsAsync(keycloakUserId, ct);
+        return mappings is null
+            ? KeycloakCall<IReadOnlyList<string>>.From(result)
+            : KeycloakCall<IReadOnlyList<string>>.Of(mappings.Select(m => m.Name).ToList());
+    }
+
+    public async Task<KeycloakProvisionResult> RemoveRealmRolesAsync(
+        string keycloakUserId, IReadOnlyCollection<string> roleNames, CancellationToken ct = default)
+    {
+        if (roleNames.Count == 0)
+            return KeycloakProvisionResult.Succeeded("no role to remove");
+
+        var (result, mappings) = await ReadRealmRoleMappingsAsync(keycloakUserId, ct);
+        if (mappings is null)
+            return result;
+
+        var toRemove = mappings.Where(m => roleNames.Contains(m.Name, StringComparer.OrdinalIgnoreCase))
+            .Select(m => new { id = m.Id, name = m.Name })
+            .ToList();
+        if (toRemove.Count == 0)
+            return KeycloakProvisionResult.Succeeded("no role to remove");
+
+        var (deleteResult, response) = await SendAsync(
+            HttpMethod.Delete, $"users/{Escape(keycloakUserId)}/role-mappings/realm", JsonContent.Create(toRemove), "remove roles", ct);
+        using (response)
+        {
+            if (response is null)
+                return deleteResult;
+            return response.IsSuccessStatusCode
+                ? KeycloakProvisionResult.Succeeded($"removed {toRemove.Count} roles")
+                : Fail("remove roles", response.StatusCode);
+        }
+    }
+
+    public async Task<KeycloakProvisionResult> LogoutAsync(string keycloakUserId, CancellationToken ct = default)
+    {
+        var (result, response) = await SendAsync(HttpMethod.Post, $"users/{Escape(keycloakUserId)}/logout", null, "logout", ct);
+        using (response)
+        {
+            if (response is null)
+                return result;
+            if (response.StatusCode == HttpStatusCode.NotFound)
+                return KeycloakProvisionResult.NotFound("user not found");
+            return response.IsSuccessStatusCode ? KeycloakProvisionResult.Succeeded(keycloakUserId) : Fail("logout", response.StatusCode);
+        }
+    }
+
+    public async Task<KeycloakProvisionResult> RevokeOfflineSessionsAsync(string keycloakUserId, CancellationToken ct = default)
+    {
+        var (result, grants) = await ReadGrantsAsync(keycloakUserId, ct);
+        if (grants is null)
+            return result;
+
+        // Every grant goes: Keycloak lists a client here when the user consented to it or holds an offline token for it, and removing the
+        // grant revokes both.
+        var revoked = 0;
+        foreach (var grant in grants)
+        {
+            var (deleteResult, response) = await SendAsync(
+                HttpMethod.Delete, $"users/{Escape(keycloakUserId)}/consents/{Uri.EscapeDataString(grant.ClientId)}", null, "revoke grant", ct);
+            using (response)
+            {
+                if (response is null)
+                    return deleteResult;
+                if (!response.IsSuccessStatusCode && response.StatusCode != HttpStatusCode.NotFound)
+                    return Fail("revoke grant", response.StatusCode);
+            }
+
+            revoked++;
+        }
+
+        return KeycloakProvisionResult.Succeeded($"revoked {revoked} grants");
+    }
+
+    public async Task<KeycloakCall<KeycloakSessionCount>> CountSessionsAsync(string keycloakUserId, CancellationToken ct = default)
+    {
+        var (sessionsResult, response) = await SendAsync(HttpMethod.Get, $"users/{Escape(keycloakUserId)}/sessions", null, "read sessions", ct);
+        int online;
+        using (response)
+        {
+            if (response is null)
+                return KeycloakCall<KeycloakSessionCount>.From(sessionsResult);
+            if (!response.IsSuccessStatusCode)
+                return KeycloakCall<KeycloakSessionCount>.From(Fail("read sessions", response.StatusCode));
+            using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+            online = doc.RootElement.GetArrayLength();
+        }
+
+        var (grantsResult, grants) = await ReadGrantsAsync(keycloakUserId, ct);
+        if (grants is null)
+            return KeycloakCall<KeycloakSessionCount>.From(grantsResult);
+
+        return KeycloakCall<KeycloakSessionCount>.Of(new KeycloakSessionCount(online, grants.Count(g => g.HasOfflineToken)));
+    }
+
+    public async Task<KeycloakProvisionResult> ProbeAdminAccessAsync(CancellationToken ct = default)
+    {
+        var (result, response) = await SendAsync(HttpMethod.Get, "users?max=1&briefRepresentation=true", null, "users query", ct);
+        using (response)
+        {
+            if (response is null)
+                return result;
+            return response.IsSuccessStatusCode ? KeycloakProvisionResult.Succeeded("users query answered") : Fail("users query", response.StatusCode);
+        }
+    }
+
+    private sealed record RoleMapping(string Id, string Name);
+
+    private sealed record Grant(string ClientId, bool HasOfflineToken);
+
+    private async Task<(KeycloakProvisionResult Result, List<RoleMapping>? Mappings)> ReadRealmRoleMappingsAsync(string keycloakUserId, CancellationToken ct)
+    {
+        var (result, response) = await SendAsync(HttpMethod.Get, $"users/{Escape(keycloakUserId)}/role-mappings/realm", null, "read roles", ct);
+        using (response)
+        {
+            if (response is null)
+                return (result, null);
+            if (response.StatusCode == HttpStatusCode.NotFound)
+                return (KeycloakProvisionResult.NotFound("user not found"), null);
+            if (!response.IsSuccessStatusCode)
+                return (Fail("read roles", response.StatusCode), null);
+
+            using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+            var list = doc.RootElement.EnumerateArray()
+                .Select(r => new RoleMapping(r.GetProperty("id").GetString() ?? string.Empty, r.GetProperty("name").GetString() ?? string.Empty))
+                .ToList();
+            return (KeycloakProvisionResult.Succeeded(null), list);
+        }
+    }
+
+    private async Task<(KeycloakProvisionResult Result, List<Grant>? Grants)> ReadGrantsAsync(string keycloakUserId, CancellationToken ct)
+    {
+        var (result, response) = await SendAsync(HttpMethod.Get, $"users/{Escape(keycloakUserId)}/consents", null, "read grants", ct);
+        using (response)
+        {
+            if (response is null)
+                return (result, null);
+            if (response.StatusCode == HttpStatusCode.NotFound)
+                return (KeycloakProvisionResult.NotFound("user not found"), null);
+            if (!response.IsSuccessStatusCode)
+                return (Fail("read grants", response.StatusCode), null);
+
+            using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+            var grants = new List<Grant>();
+            foreach (var grant in doc.RootElement.EnumerateArray())
+            {
+                var clientId = grant.TryGetProperty("clientId", out var c) ? c.GetString() : null;
+                if (string.IsNullOrEmpty(clientId))
+                    continue;
+                var offline = grant.TryGetProperty("additionalGrants", out var extra)
+                    && extra.ValueKind == JsonValueKind.Array
+                    && extra.EnumerateArray().Any(g => g.ValueKind == JsonValueKind.Object
+                        && g.TryGetProperty("key", out var k)
+                        && (k.GetString() ?? string.Empty).Contains("offline", StringComparison.OrdinalIgnoreCase));
+                grants.Add(new Grant(clientId, offline));
+            }
+
+            return (KeycloakProvisionResult.Succeeded(null), grants);
+        }
+    }
+
+    /// <summary>
+    /// Sends one admin call. Returns a response to read (the caller disposes it), or no response and the result that explains why: the sync
+    /// is off, the configuration is incomplete, the token was refused, or the request failed on the wire (transient).
+    /// </summary>
+    private async Task<(KeycloakProvisionResult Result, HttpResponseMessage? Response)> SendAsync(
+        HttpMethod method, string relativePath, HttpContent? content, string what, CancellationToken ct)
+    {
         var sync = _configuration.GetSection("Keycloak:DirectorySync");
         if (!sync.GetValue("Enabled", false))
-        {
-            _lastConfigResult = KeycloakProvisionResult.Disabled();
-            return false;
-        }
+            return (KeycloakProvisionResult.Disabled(), null);
 
-        if (!TryParseAuthority(_configuration["Keycloak:Authority"], out var b, out var r))
+        if (!TryParseAuthority(_configuration["Keycloak:Authority"], out var baseUrl, out var realm))
         {
             _logger.LogWarning("Keycloak DirectorySync: invalid Keycloak:Authority");
-            _lastConfigResult = KeycloakProvisionResult.Failed("invalid authority");
-            return false;
+            return (KeycloakProvisionResult.Failed("invalid authority"), null);
         }
 
-        baseUrl = b;
-        realm = r;
-        return true;
+        var token = await GetTokenAsync(baseUrl, realm, sync, ct);
+        if (token.Result is not null)
+            return (token.Result, null);
+
+        using var request = new HttpRequestMessage(method, $"{baseUrl}/admin/realms/{realm}/{relativePath}") { Content = content };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token.Value);
+        try
+        {
+            return (KeycloakProvisionResult.Succeeded(null), await _http.SendAsync(request, ct));
+        }
+        catch (Exception ex) when (ex is HttpRequestException || (ex is TaskCanceledException && !ct.IsCancellationRequested))
+        {
+            _logger.LogWarning(ex, "Keycloak DirectorySync: {What} HTTP failed", what);
+            return (KeycloakProvisionResult.Failed($"{what}: Keycloak did not answer", transient: true), null);
+        }
     }
 
-    private async Task<string?> SafeGetTokenAsync(string baseUrl, string realm, CancellationToken ct)
+    private async Task<(KeycloakProvisionResult? Result, string? Value)> GetTokenAsync(
+        string baseUrl, string realm, IConfigurationSection sync, CancellationToken ct)
     {
-        var sync = _configuration.GetSection("Keycloak:DirectorySync");
+        if (_token is not null && DateTime.UtcNow < _tokenExpiresAt)
+            return (null, _token);
+
         var clientId = sync["AdminClientId"];
         var clientSecret = sync["AdminClientSecret"];
         if (string.IsNullOrWhiteSpace(clientSecret))
             clientSecret = Environment.GetEnvironmentVariable("Keycloak__DirectorySync__AdminClientSecret");
-
         if (string.IsNullOrWhiteSpace(clientId) || string.IsNullOrWhiteSpace(clientSecret))
         {
             _logger.LogWarning("Keycloak DirectorySync: missing AdminClientId or AdminClientSecret");
-            return null;
+            return (KeycloakProvisionResult.Failed("missing admin client credentials", 401), null);
         }
 
-        try
-        {
-            return await RequestServiceAccountTokenAsync(baseUrl, realm, clientId, clientSecret!, ct);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Keycloak DirectorySync: token request failed");
-            return null;
-        }
-    }
-
-    private async Task<string?> RequestServiceAccountTokenAsync(
-        string baseUrl,
-        string realm,
-        string clientId,
-        string clientSecret,
-        CancellationToken cancellationToken)
-    {
-        var tokenUrl = $"{baseUrl}/realms/{realm}/protocol/openid-connect/token";
-        using var content = new FormUrlEncodedContent(new Dictionary<string, string>
+        using var form = new FormUrlEncodedContent(new Dictionary<string, string>
         {
             ["grant_type"] = "client_credentials",
             ["client_id"] = clientId,
             ["client_secret"] = clientSecret
         });
+        try
+        {
+            using var response = await _http.PostAsync($"{baseUrl}/realms/{realm}/protocol/openid-connect/token", form, ct);
+            if (!response.IsSuccessStatusCode)
+            {
+                // 400/401 (invalid_client) is a wrong secret or a disabled client: no retry cures it.
+                var status = (int)response.StatusCode;
+                return (KeycloakProvisionResult.Failed("token request refused", status is 400 ? 401 : status), null);
+            }
 
-        using var response = await _http.PostAsync(tokenUrl, content, cancellationToken);
-        response.EnsureSuccessStatusCode();
-        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
-        using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
-        return doc.RootElement.TryGetProperty("access_token", out var t) ? t.GetString() : null;
+            using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+            var value = doc.RootElement.TryGetProperty("access_token", out var t) ? t.GetString() : null;
+            if (string.IsNullOrEmpty(value))
+                return (KeycloakProvisionResult.Failed("empty access token", transient: true), null);
+            var lifetime = doc.RootElement.TryGetProperty("expires_in", out var e) && e.TryGetInt32(out var seconds) ? seconds : 60;
+            _token = value;
+            _tokenExpiresAt = DateTime.UtcNow.AddSeconds(Math.Max(5, lifetime - 10));
+            return (null, value);
+        }
+        catch (Exception ex) when (ex is HttpRequestException || (ex is TaskCanceledException && !ct.IsCancellationRequested))
+        {
+            _logger.LogWarning(ex, "Keycloak DirectorySync: token request failed");
+            return (KeycloakProvisionResult.Failed("token request: Keycloak did not answer", transient: true), null);
+        }
     }
+
+    private KeycloakProvisionResult Fail(string what, HttpStatusCode status)
+    {
+        _logger.LogWarning("Keycloak DirectorySync: {What} answered {Status}", what, (int)status);
+        return KeycloakProvisionResult.Failed($"{what}: status {(int)status}", (int)status);
+    }
+
+    /// <summary>The first word, and the rest of the name (the same word when the name has one).</summary>
+    public static (string FirstName, string LastName) SplitName(string name)
+    {
+        var parts = name.Trim().Split(' ', 2, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return parts.Length switch
+        {
+            0 => ("-", "-"),
+            1 => (parts[0], parts[0]),
+            _ => (parts[0], parts[1])
+        };
+    }
+
+    private static string Escape(string keycloakUserId) => Uri.EscapeDataString(keycloakUserId);
 
     private static bool TryParseAuthority(string? authority, out string baseUrl, out string realm)
     {

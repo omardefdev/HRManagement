@@ -322,3 +322,18 @@ P0 results (details in `reports/plan61-baseline.md`):
 - `docs/OPS_VPS_SINGLE_HOST.md`: PLAN-61's section completed (what the migrations did, the backup, the deploy table, what the checks leave).
 - Finished P8 (UTC): 2026-12-03T22:51:21Z
 - Next step: P9 — the final report completed; the P8 and P9 commits on release/plan-61, one push (code tree unchanged: the run is reused); the merge when green; the merge note on docs/plan-61-merge-note; keep-awake stopped.
+
+## P9 — the final report, the merge, the merge note
+
+- `reports/plan61-final-report.md` committed on the release branch (`2b2efc73`) with P8's documents (`7849edbe`); only documents and
+  reports changed since the green run, so run 47221944893 on `2b2efc73` reused it (16 of 16 green, CodeQL included, 22:52:53Z →
+  23:10:00Z).
+- **PR #64** https://github.com/omardefdev/HRManagement/pull/64 — every check green on `2b2efc73`: Acceptance, Acceptance images, the
+  stages lab-main, lab-rest, leastpriv, meta, prodlike, prodlike-cycle, prodlike-final, prodlike-policy, CI, CodeQL, Dedupe post-merge run,
+  E2E, Gitleaks, Reuse check. Merge state CLEAN.
+- **Merged by agent on owner instruction (UTC): 2026-12-03T23:10:49Z** — `gh pr merge 64 --merge`, merge commit `e75e1ed54af7`.
+- `main` = `origin/main` = `e75e1ed54af7` (`git pull --ff-only`). The post-merge run 47224879091 (23:10:52Z → 23:11:38Z): success (the
+  dedupe found the PR's tested tree: 2 jobs ran, 7 skipped).
+- The demo runs `efcac7c22d4f` (the release branch's head before the report commits; same code tree as `main`'s).
+- This note is committed on the local branch `docs/plan-61-merge-note` (not pushed, no second PR): the next plan brings it in.
+- Keep-awake (`systemd-inhibit`, PID 1509766) stopped after this note.

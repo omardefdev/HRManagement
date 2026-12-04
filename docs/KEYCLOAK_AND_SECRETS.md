@@ -20,21 +20,36 @@
    (realm جديد فقط؛ لا يكتب فوق realm قائم).
 3. **المطابقة في كل نشر:** الخدمة لمرة واحدة `keycloak-reconcile` ([deploy/keycloak/reconcile.sh](../deploy/keycloak/reconcile.sh))
    بعد أن يصبح Keycloak سليماً وقبل أي تطبيق: العملاء وأعلامهم، النطاقات وجمهورها، الأسرار من `.env`، عناوين التحويل،
-   وحقول الأمان المسماة. **لا تمس المستخدمين ولا ربط الأدوار أبداً.** التشغيل الثاني يطبع `reconcile: 0 changes`.
+   وحقول الأمان المسماة. **لا تمس المستخدمين ولا ربط الأدوار أبداً**، إلا استثناءين من PLAN-62 مذكورين في رأس السكربت:
+   (أ) يمنح حساب خدمة `directory-sync` أدواره الثلاثة من `realm-management` (`manage-users`، `view-users`، `query-users`) إن غابت،
+   ولا يمس غيرها ولا غيره؛ (ب) يضيف إلى ملف المستخدم (`users/profile`) السمات المعلنة في البيان إن غابت، بلا حذف ولا تعديل.
+   التشغيل الثاني يطبع `reconcile: 0 changes`.
 4. **محلياً:** `scripts/prepare-keycloak-import.ps1` غلاف: `-Profile Local` (الافتراضي، قالب التطوير
    `realm-hrmanagement-dev.template.json` ثم `scripts/sync-keycloak-dev-realm.ps1`)، و`-Profile Acceptance` لمكدّس القبول.
 
-**تجاهل في البداية:** قسم «تزامن Auth.Directory» أدناه — اختياري وليس شرطاً للدخول العادي.
+**في الإنتاج:** قسم «تزامن Auth.Directory» أدناه **إلزامي** منذ PLAN-62 (تزويد حساب Keycloak عند التعيين وقطعه عند الفصل)؛ ويبقى معطّلاً
+في المختبر وعلى جهاز المطوّر.
 
 **مهم:** `Authority` واسم الـ Realm يجب أن يطابقا حرفياً في **البوابة وجميع الخدمات** التي تستخدم نفس Keycloak.
 
 ---
 
-## تزامن Auth.Directory مع Keycloak (اختياري)
+## تزامن Auth.Directory مع Keycloak (إلزامي في الإنتاج — PLAN-62)
 
-عند `Keycloak:DirectorySync:Enabled` = `true`، يحاول خدمة الدليل بعد إنشاء `AuthUser` المحلي استدعاء **Admin API** لإنشاء مستخدم في Realm (عميل خدمة بـ client credentials وصلاحيات `manage-users` على نفس الـ realm).
+عند `Keycloak:DirectorySync:Enabled` = `true` تزوّد خدمة الدليل مستخدم Keycloak لكل موظف جديد (إنشاء أو ربط بـ `employee_id`، الدور
+الافتراضي، ثم قراءة راجعة للسمات والدور)، وتقطع وصول المنفصل في Keycloak نفسه (لقطة الأدوار أولاً، سحبها، التعطيل، إنهاء الجلسات، ثم
+التأكيد)، وتشغّل المطابقة اليومية. التفاصيل في [IAM_005_IDENTITY_LIFECYCLE.md](IAM_005_IDENTITY_LIFECYCLE.md).
 
-- `Keycloak:DirectorySync:AdminClientId` / `AdminClientSecret` — عميل سري في نفس الـ realm (أو سر عبر `Keycloak__DirectorySync__AdminClientSecret`).
+- **`appsettings.Production.json`:** `Enabled=true` و`Required=true` و`AdminClientId=directory-sync`. مع `Required` والمزامنة معطّلة، أو بلا
+  توكن، أو بلا قدرة على استعلام المستخدمين: جاهزية `auth-directory-web` (`/health/ready`، الفحص `keycloak-directory-sync`) حمراء والسبب
+  في السجل، وطرفا التعيين والفصل يتعثران بدل الرجوع إلى الحساب المحلي.
+- **السر:** `Keycloak__DirectorySync__AdminClientSecret` من `KEYCLOAK_DIRECTORY_SYNC_SECRET` في `.env` الخادم (لا يُطبع ولا يُدوَّر في
+  النشر). على مكدّس القبول الشبيه بالإنتاج سر الخدمات المشترك للمختبر.
+- **حساب الخدمة:** `directory-sync` بثلاثة أدوار من `realm-management` فقط (`manage-users`، `view-users`، `query-users`) ونطاق `roles` الافتراضي
+  (Keycloak يقرأ صلاحيات الإدارة من `resource_access` في التوكن). يُعرض في كل ملف تعريف للـ realm ويمنحه `reconcile.sh` للـ realm القائم.
+- **ملف المستخدم:** السمات `employee_id` و`tenant_id` و`scope_org_unit_id` (و`acceptance_fixture` في القبول) معلنة للمدير وحده؛ Keycloak 24
+  يُسقط بصمت سمة لا يعلنها الملف، فيُعدّ التزويد الذي فقد سمة فاشلاً.
+- `Keycloak:DirectorySync:DefaultRealmRoles` = `["hr-employee"]` وحده؛ يرفض بدء الخدمة دوراً خارج `AllowedDefaultRoles`.
 - يجب أن يطابق `Keycloak:Authority` نفس الـ realm المستهدف (`…/realms/{realm}`).
 
 ## Client secret
@@ -97,7 +112,8 @@ token صادر لعميل/audience غير مسموح يُرفض.
 - `scripts/keycloak/render-realm.ps1` (PLAN-39؛ `prepare-keycloak-import.ps1 -Profile Demo|VpsDemo|Production` غلافه):
   realm الخادم عند أول استيراد، كل عميل بسرّه `${SVC_X_CLIENT_SECRET}`.
 - `deploy/keycloak/reconcile.sh` (الخدمة `keycloak-reconcile`، PLAN-39): في كل نشر، بلا حذف realm ولا إعادة استيراد؛
-  حلّ محل `deploy/vps/keycloak-sync-clients.sh` (PLAN-37، حُذف).
+  حلّ محل `deploy/vps/keycloak-sync-clients.sh` (PLAN-37، حُذف). ومنذ PLAN-62: أدوار `directory-sync` الثلاثة وسمات ملف المستخدم الغائبة
+  (القسم 4 والقسم 5 من السكربت).
 
 `ServiceIdentity__Scope` يُكتب صراحةً لكل خدمة في `docker-compose.yml` / `docker-compose.services.yml` وفي
 `deploy/k8s/base/<svc>/wiring-patch.yaml` (فارغ لمن لا نطاق له)، ولا يأتي من `appsettings.json`. السر الفارغ في

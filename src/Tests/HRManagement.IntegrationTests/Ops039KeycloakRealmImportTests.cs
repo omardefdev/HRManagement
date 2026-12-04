@@ -9,6 +9,8 @@ using DotNet.Testcontainers.Containers;
 using DotNet.Testcontainers.Networks;
 using HRManagement.TestSupport;
 using HRManagement.TestSupport.Wiring;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Testcontainers.PostgreSql;
 
 namespace HRManagement.IntegrationTests;
@@ -146,6 +148,21 @@ public sealed class Ops039KeycloakFixture : IAsyncLifetime
         http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         using var response = await http.PutAsync($"{BaseUrl}/admin/realms/hrmanagement{path}", new StringContent(json, Encoding.UTF8, "application/json"));
         response.EnsureSuccessStatusCode();
+    }
+
+    /// <summary>PLAN-62: an admin call with any method (DELETE with a body included); returns the status.</summary>
+    public async Task<HttpStatusCode> AdminSendAsync(HttpMethod method, string path, string? json = null)
+    {
+        using var tokenResponse = await PostFormAsync($"{BaseUrl}/realms/master/protocol/openid-connect/token",
+            ("grant_type", "password"), ("client_id", "admin-cli"), ("username", "admin"), ("password", AdminPassword));
+        var token = JsonDocument.Parse(await tokenResponse.Content.ReadAsStringAsync()).RootElement.GetProperty("access_token").GetString();
+        using var http = new HttpClient();
+        http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using var request = new HttpRequestMessage(method, $"{BaseUrl}/admin/realms/hrmanagement{path}");
+        if (json is not null)
+            request.Content = new StringContent(json, Encoding.UTF8, "application/json");
+        using var response = await http.SendAsync(request);
+        return response.StatusCode;
     }
 
     private static async Task<HttpResponseMessage> PostFormAsync(string url, params (string Key, string Value)[] form)
@@ -368,5 +385,218 @@ public sealed class Ops039KeycloakRealmImportTests : IClassFixture<Ops039Keycloa
 
         using var back = await _f.TokenAsync(("grant_type", "client_credentials"), ("client_id", "svc-payroll"), ("client_secret", old));
         Assert.True(back.IsSuccessStatusCode, "the original secret is restored");
+    }
+
+    // ── PLAN-62 (P-7): the sync client's three admin roles, reconcile's two narrow changes, and a provisioned user's attributes.
+
+    private static readonly string[] SyncRoles = ["manage-users", "query-users", "view-users"];
+
+    private async Task<(string ServiceAccountId, string RealmManagementId)> ServiceAccountAsync()
+    {
+        var cid = (await _f.AdminGetAsync("/clients?clientId=directory-sync")).EnumerateArray().Single().GetProperty("id").GetString();
+        var said = (await _f.AdminGetAsync($"/clients/{cid}/service-account-user")).GetProperty("id").GetString()!;
+        var rmid = (await _f.AdminGetAsync("/clients?clientId=realm-management")).EnumerateArray().Single().GetProperty("id").GetString()!;
+        return (said, rmid);
+    }
+
+    private async Task<string[]> ServiceAccountRolesAsync()
+    {
+        var (said, rmid) = await ServiceAccountAsync();
+        return (await _f.AdminGetAsync($"/users/{said}/role-mappings/clients/{rmid}")).EnumerateArray()
+            .Select(r => r.GetProperty("name").GetString()!).OrderBy(r => r, StringComparer.Ordinal).ToArray();
+    }
+
+    [Trait("Category", "Testcontainers")]
+    [SkippableFact]
+    public async Task The_import_gives_the_directory_sync_service_account_exactly_its_three_admin_roles_and_a_users_query_answers()
+    {
+        Xunit.Skip.IfNot(RealInfra.IsEnabled, Skip);
+
+        Assert.Equal(SyncRoles, await ServiceAccountRolesAsync());
+        using var token = await _f.TokenAsync(("grant_type", "client_credentials"), ("client_id", "directory-sync"),
+            ("client_secret", _f.Secrets["KEYCLOAK_DIRECTORY_SYNC_SECRET"]));
+        Assert.Equal(HttpStatusCode.OK, token.StatusCode);
+        var access = JsonDocument.Parse(await token.Content.ReadAsStringAsync()).RootElement.GetProperty("access_token").GetString();
+        using var http = new HttpClient();
+        http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", access);
+        using var users = await http.GetAsync($"{_f.BaseUrl}/admin/realms/hrmanagement/users?max=1");
+        Assert.Equal(HttpStatusCode.OK, users.StatusCode);
+    }
+
+    [Trait("Category", "Testcontainers")]
+    [SkippableFact]
+    public async Task Reconcile_grants_the_missing_roles_and_declares_the_missing_attributes_of_a_live_realm_then_changes_nothing()
+    {
+        Xunit.Skip.IfNot(RealInfra.IsEnabled, Skip);
+
+        // A live realm as the demo's: the service account without its roles, the client without the roles scope, the profile without
+        // tenant_id.
+        var (said, rmid) = await ServiceAccountAsync();
+        var cid = (await _f.AdminGetAsync("/clients?clientId=directory-sync")).EnumerateArray().Single().GetProperty("id").GetString();
+        var rolesScope = (await _f.AdminGetAsync($"/clients/{cid}/default-client-scopes")).EnumerateArray()
+            .Single(c => c.GetProperty("name").GetString() == "roles").GetProperty("id").GetString();
+        Assert.Equal(HttpStatusCode.NoContent, await _f.AdminSendAsync(HttpMethod.Delete, $"/clients/{cid}/default-client-scopes/{rolesScope}"));
+        var held = (await _f.AdminGetAsync($"/users/{said}/role-mappings/clients/{rmid}")).GetRawText();
+        Assert.Equal(HttpStatusCode.NoContent, await _f.AdminSendAsync(HttpMethod.Delete, $"/users/{said}/role-mappings/clients/{rmid}", held));
+        var profile = System.Text.Json.Nodes.JsonNode.Parse((await _f.AdminGetAsync("/users/profile")).GetRawText())!.AsObject();
+        var attributes = profile["attributes"]!.AsArray();
+        attributes.Remove(attributes.Single(a => (string?)a!["name"] == "tenant_id"));
+        Assert.Equal(HttpStatusCode.OK, await _f.AdminSendAsync(HttpMethod.Put, "/users/profile", profile.ToJsonString()));
+        Assert.Empty(await ServiceAccountRolesAsync());
+
+        var (check, checkOutput) = await _f.ReconcileAsync(check: true);
+        Assert.True(check == 1, checkOutput);
+        Assert.Contains("would: client directory-sync: service account granted realm-management roles", checkOutput);
+        Assert.Contains("would: user profile: declared attributes added: tenant_id", checkOutput);
+
+        var (exit, output) = await _f.ReconcileAsync();
+        Assert.True(exit == 0, output);
+        Assert.Contains("client directory-sync: service account granted realm-management roles", output);
+        Assert.Contains("user profile: declared attributes added: tenant_id", output);
+        Assert.Equal(SyncRoles, await ServiceAccountRolesAsync());
+        var restored = (await _f.AdminGetAsync("/users/profile")).GetProperty("attributes").EnumerateArray()
+            .Single(a => a.GetProperty("name").GetString() == "tenant_id");
+        Assert.Equal(["admin"], restored.GetProperty("permissions").GetProperty("edit").EnumerateArray().Select(e => e.GetString()));
+
+        Assert.Contains("client directory-sync: default scope roles linked", output);
+
+        var (again, againOutput) = await _f.ReconcileAsync();
+        Assert.True(again == 0, againOutput);
+        Assert.Contains("reconcile: 0 changes", againOutput);
+        foreach (var value in _f.Secrets.Values.Append(_f.AdminPassword))
+        {
+            Assert.DoesNotContain(value, output, StringComparison.Ordinal);
+            Assert.DoesNotContain(value, againOutput, StringComparison.Ordinal);
+        }
+
+        // The sync works on the repaired realm: a users query with the client's own token.
+        using var token = await _f.TokenAsync(("grant_type", "client_credentials"), ("client_id", "directory-sync"),
+            ("client_secret", _f.Secrets["KEYCLOAK_DIRECTORY_SYNC_SECRET"]));
+        var access = JsonDocument.Parse(await token.Content.ReadAsStringAsync()).RootElement.GetProperty("access_token").GetString();
+        using var http = new HttpClient();
+        http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", access);
+        using var users = await http.GetAsync($"{_f.BaseUrl}/admin/realms/hrmanagement/users?max=1");
+        Assert.Equal(HttpStatusCode.OK, users.StatusCode);
+    }
+
+    [Trait("Category", "Testcontainers")]
+    [SkippableFact]
+    public async Task A_user_provisioned_by_the_service_keeps_its_three_attributes_and_its_cut_off_is_confirmed_by_Keycloak()
+    {
+        Xunit.Skip.IfNot(RealInfra.IsEnabled, Skip);
+
+        var configuration = new Microsoft.Extensions.Configuration.ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Keycloak:Authority"] = $"{_f.BaseUrl}/realms/hrmanagement",
+                ["Keycloak:DirectorySync:Enabled"] = "true",
+                ["Keycloak:DirectorySync:Required"] = "true",
+                ["Keycloak:DirectorySync:AdminClientId"] = "directory-sync",
+                ["Keycloak:DirectorySync:AdminClientSecret"] = _f.Secrets["KEYCLOAK_DIRECTORY_SYNC_SECRET"],
+                ["Keycloak:DirectorySync:DefaultRealmRoles:0"] = "hr-employee"
+            })
+            .Build();
+        using var connection = new Microsoft.Data.Sqlite.SqliteConnection("Data Source=:memory:");
+        connection.Open();
+        var services = new Microsoft.Extensions.DependencyInjection.ServiceCollection()
+            .AddLogging()
+            .AddSingleton<Microsoft.Extensions.Configuration.IConfiguration>(configuration);
+        IntegrationTestHelpers.AddSqliteDbContext<Auth.Directory.Infrastructure.Data.AuthDirectoryDbContext>(services, connection);
+        services.AddHttpClient<Auth.Directory.Infrastructure.Keycloak.IKeycloakUserProvisioningService,
+            Auth.Directory.Infrastructure.Keycloak.KeycloakUserProvisioningService>();
+        services.AddScoped<Auth.Directory.Infrastructure.Services.IIdentitySnapshotStore, Auth.Directory.Infrastructure.Services.IdentitySnapshotStore>();
+        services.AddScoped<Auth.Directory.Infrastructure.Services.IdentityLeaverService>();
+        services.AddScoped<Auth.Directory.Infrastructure.Services.IdentityProvisioningService>();
+        await using var provider = services.BuildServiceProvider();
+        using var scope = provider.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<Auth.Directory.Infrastructure.Data.AuthDirectoryDbContext>();
+        await db.Database.EnsureCreatedAsync();
+
+        var employee = Guid.NewGuid();
+        var orgUnit = Guid.NewGuid();
+        var login = new Auth.Directory.Domain.Entities.AuthUser
+        {
+            Username = Auth.Directory.Infrastructure.Services.IdentityLeaverService.ProvisionedUsername(employee),
+            Email = $"{employee:N}@directory.local",
+            PasswordHash = "EXTERNAL_KEYCLOAK",
+            EmployeeId = employee,
+            ScopeOrgUnitId = orgUnit,
+            TenantId = HRManagement.SharedKernel.Tenancy.TenantDefaults.DefaultTenantId,
+            IsActive = true
+        };
+        db.AuthUsers.Add(login);
+        await db.SaveChangesAsync();
+
+        var provisioning = scope.ServiceProvider.GetRequiredService<Auth.Directory.Infrastructure.Services.IdentityProvisioningService>();
+        Assert.True(await provisioning.EnsureAsync(login, "موظف تجريبي"));
+        await db.SaveChangesAsync();
+        Assert.Equal("Succeeded", login.IdpProvisioningStatus);
+        var user = await _f.AdminGetAsync($"/users/{login.KeycloakUserId}");
+        var attrs = user.GetProperty("attributes");
+        Assert.Equal(employee.ToString("D"), attrs.GetProperty("employee_id")[0].GetString());
+        Assert.Equal(HRManagement.SharedKernel.Tenancy.TenantDefaults.DefaultTenantId.ToString("D"), attrs.GetProperty("tenant_id")[0].GetString());
+        Assert.Equal(orgUnit.ToString("D"), attrs.GetProperty("scope_org_unit_id")[0].GetString());
+        var roles = (await _f.AdminGetAsync($"/users/{login.KeycloakUserId}/role-mappings/realm")).EnumerateArray()
+            .Select(r => r.GetProperty("name").GetString()).ToList();
+        Assert.Contains("hr-employee", roles);
+
+        // A second login of the same name meets a 409 and is linked by its name and its employee_id.
+        var twin = new Auth.Directory.Domain.Entities.AuthUser
+        {
+            Username = login.Username,
+            Email = login.Email,
+            PasswordHash = "EXTERNAL_KEYCLOAK",
+            EmployeeId = employee,
+            TenantId = login.TenantId,
+            IsActive = true
+        };
+        Assert.True(await provisioning.EnsureAsync(twin));
+        Assert.Equal(login.KeycloakUserId, twin.KeycloakUserId);
+
+        // A session online and offline (admin-cli's password grant with offline_access), then the cut-off: confirmed by Keycloak.
+        var password = "Pw-" + Convert.ToHexString(RandomNumberGenerator.GetBytes(12));
+        Assert.Equal(HttpStatusCode.NoContent, await _f.AdminSendAsync(HttpMethod.Put, $"/users/{login.KeycloakUserId}/reset-password",
+            JsonSerializer.Serialize(new { type = "password", value = password, temporary = false })));
+        // Test-only: admin-cli of this realm gets offline_access as an optional scope, so its password grant opens an offline session.
+        var adminCli = (await _f.AdminGetAsync("/clients?clientId=admin-cli")).EnumerateArray().Single().GetProperty("id").GetString();
+        var offlineScope = (await _f.AdminGetAsync("/client-scopes")).EnumerateArray()
+            .Single(c => c.GetProperty("name").GetString() == "offline_access").GetProperty("id").GetString();
+        await _f.AdminSendAsync(HttpMethod.Put, $"/clients/{adminCli}/optional-client-scopes/{offlineScope}");
+        // Test-only: a hire holds hr-employee only (no offline_access); this one is given it, so an offline session exists to revoke.
+        var offlineRole = await _f.AdminGetAsync("/roles/offline_access");
+        Assert.Equal(HttpStatusCode.NoContent, await _f.AdminSendAsync(HttpMethod.Post, $"/users/{login.KeycloakUserId}/role-mappings/realm",
+            $"[{offlineRole.GetRawText()}]"));
+        await _f.AdminSendAsync(HttpMethod.Post, $"/clients/{adminCli}/scope-mappings/realm", $"[{offlineRole.GetRawText()}]");
+        using (var grant = await _f.TokenAsync(("grant_type", "password"), ("client_id", "admin-cli"), ("username", login.Username),
+                   ("password", password), ("scope", "openid offline_access")))
+            Assert.True(grant.StatusCode == HttpStatusCode.OK, await grant.Content.ReadAsStringAsync());
+        Assert.NotEmpty((await _f.AdminGetAsync($"/users/{login.KeycloakUserId}/sessions")).EnumerateArray());
+        Assert.Contains((await _f.AdminGetAsync($"/users/{login.KeycloakUserId}/consents")).EnumerateArray(),
+            c => c.TryGetProperty("additionalGrants", out var g) && g.GetArrayLength() > 0);
+
+        var leaver = scope.ServiceProvider.GetRequiredService<Auth.Directory.Infrastructure.Services.IdentityLeaverService>();
+        var separation = Guid.NewGuid();
+        var result = await leaver.CutOffAsync(employee, separation);
+        Assert.Equal("auth:idp-disabled:1", result.Evidence.Split(';')[0]);
+        var after = await _f.AdminGetAsync($"/users/{login.KeycloakUserId}");
+        Assert.False(after.GetProperty("enabled").GetBoolean());
+        Assert.Equal(employee.ToString("D"), after.GetProperty("attributes").GetProperty("employee_id")[0].GetString());
+        Assert.Empty((await _f.AdminGetAsync($"/users/{login.KeycloakUserId}/sessions")).EnumerateArray());
+        Assert.DoesNotContain((await _f.AdminGetAsync($"/users/{login.KeycloakUserId}/consents")).EnumerateArray(),
+            c => c.TryGetProperty("additionalGrants", out var g) && g.GetArrayLength() > 0);
+        using (var refused = await _f.TokenAsync(("grant_type", "password"), ("client_id", "admin-cli"), ("username", login.Username),
+                   ("password", password)))
+            Assert.NotEqual(HttpStatusCode.OK, refused.StatusCode);
+
+        // Its compensation gives the user back with its roles and attributes.
+        Assert.Equal(1, await leaver.RestoreAsync(employee, separation));
+        var back = await _f.AdminGetAsync($"/users/{login.KeycloakUserId}");
+        Assert.True(back.GetProperty("enabled").GetBoolean());
+        var restored = (await _f.AdminGetAsync($"/users/{login.KeycloakUserId}/role-mappings/realm")).EnumerateArray()
+            .Select(r => r.GetProperty("name").GetString()).ToList();
+        Assert.Contains("hr-employee", restored);
+        Assert.Contains("offline_access", restored);
+        Assert.Equal(employee.ToString("D"), back.GetProperty("attributes").GetProperty("employee_id")[0].GetString());
+        Assert.Equal(HttpStatusCode.NoContent, await _f.AdminSendAsync(HttpMethod.Delete, $"/users/{login.KeycloakUserId}"));
     }
 }

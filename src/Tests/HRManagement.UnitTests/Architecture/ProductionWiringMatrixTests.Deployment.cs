@@ -365,7 +365,15 @@ public partial class ProductionWiringMatrixTests
 
         var reconcile = System.IO.File.ReadAllText(Path.Combine(RepoPaths.Root, "deploy", "keycloak", "reconcile.sh"));
         Assert.Contains("reconcile-plan.tsv", reconcile);
-        Assert.DoesNotMatch(@"\bkc (create|update|delete) (users|groups)|role-mappings|add-roles", reconcile);
+        // It writes no user, group or role mapping — PLAN-62 (P-7) excepted, narrowly: the user profile's missing declared attributes
+        // (users/profile is the realm's profile, not a user), and the one grant to directory-sync's service account of realm-management's
+        // manage-users, view-users and query-users. It removes no role mapping.
+        Assert.DoesNotMatch(@"\bkc (create|update|delete) (users(?!/profile)|groups)|\bkc (create|update|delete)[^\n]*role-mappings|remove-roles", reconcile);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(reconcile, @"\badd-roles\b"));
+        Assert.Contains("kc add-roles -r \"$REALM\" --uid \"$said\" --cclientid \"$roleclient\"", reconcile);
+        Assert.Contains("[ \"$client\" = \"directory-sync\" ] || die", reconcile);
+        Assert.Contains("[ \"$roleclient\" = \"realm-management\" ] || die", reconcile);
+        Assert.Contains("case \" manage-users view-users query-users \" in", reconcile);
         Assert.False(System.IO.File.Exists(Path.Combine(RepoPaths.Root, "deploy", "vps", "keycloak-sync-clients.sh")));
         var deploy = System.IO.File.ReadAllText(Path.Combine(RepoPaths.Root, "deploy", "vps", "remote-deploy.sh"));
         Assert.Contains("keycloak-reconcile", deploy);

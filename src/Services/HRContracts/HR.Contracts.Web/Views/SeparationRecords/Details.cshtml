@@ -91,3 +91,47 @@
     </div>
 </div>
 <partial name="_SeparationPanel" model="Model" />
+
+@* PLAN-62 (§3, rule 4): the clearance item by item. The owning services close the items by their own paths, with evidence; HR reads them
+   here and has no action to close or exempt one. The separation completes on its date with the clearance open (D-SEP-5). *@
+<div class="card mt-3" id="separation-clearance">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h3 class="card-title mb-0">براءة الذمة</h3>
+        <span class="badge @(r.ClearanceStatus == HR.Contracts.Domain.Enums.SeparationClearanceStatus.Closed ? "bg-success" : r.ClearanceStatus == HR.Contracts.Domain.Enums.SeparationClearanceStatus.Open ? "bg-warning text-dark" : "bg-secondary")"
+              id="clearance-status" data-clearance-status="@r.ClearanceStatus">@Html.HrEnumDisplay(r.ClearanceStatus)</span>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-sm mb-0">
+                <thead><tr><th>البند</th><th>الخدمة</th><th>الحالة</th><th>الدليل</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var c in Model.ClearanceItems)
+                    {
+                        var isDevice = c.ItemRef.StartsWith("user-device:", StringComparison.Ordinal);
+                        var deviceId = isDevice && Guid.TryParse(c.ItemRef["user-device:".Length..], out var d) ? d : (Guid?)null;
+                        <tr data-clearance-item="@c.ItemRef" data-clearance-item-status="@c.Status">
+                            <td>@(c.Description ?? c.ItemRef)@(c.IsPrivileged ? " (مميز)" : "")</td>
+                            <td>@(c.Service == "IT.Infra" ? "تقانة المعلومات" : c.Service == "Admin.Logistics" ? "الشؤون الإدارية" : c.Service)</td>
+                            <td>@Html.HrEnumDisplay(c.Status)</td>
+                            <td>@(c.EvidenceRef ?? "—")</td>
+                            <td>
+                                @if (deviceId is Guid device)
+                                {
+                                    <a href="/ui/it-infra/UserDevices/Details/@device">فتح في تقانة المعلومات</a>
+                                }
+                                else if (c.Service == "Admin.Logistics")
+                                {
+                                    <a href="/ui/admin-logistics/Assets?holderEmployeeId=@r.EmployeeId">فتح في الشؤون الإدارية</a>
+                                }
+                            </td>
+                        </tr>
+                    }
+                    @if (Model.ClearanceItems.Count == 0)
+                    {
+                        <tr><td colspan="5"><partial name="_HrEmptyState" model="@(r.ClearanceStatus == HR.Contracts.Domain.Enums.SeparationClearanceStatus.NotStarted ? "لم تبدأ براءة الذمة بعد." : "لا بنود مفتوحة لدى الخدمات.")" /></td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

@@ -462,9 +462,20 @@
     "serviceAccountsEnabled": true,
     "protocol": "openid-connect",
     "description": "Keycloak Admin API provisioning (manage-users)",
+    "defaultClientScopes": [
+      "roles"
+    ],
     "directAccessGrantsEnabled": false,
     "implicitFlowEnabled": false,
-    "secretEnv": "KEYCLOAK_DIRECTORY_SYNC_SECRET"
+    "secretEnv": "KEYCLOAK_DIRECTORY_SYNC_SECRET",
+    "serviceAccountClientRoles": {
+      "about": "PLAN-62 (P-7): exactly these three realm-management roles, on every realm (rendered into the service account's user; reconcile.sh grants the missing ones on a live realm, and no other role or user). Keycloak reads an admin's rights from the token's resource_access, so the client's default scope is the built-in roles scope.",
+      "realm-management": [
+        "manage-users",
+        "view-users",
+        "query-users"
+      ]
+    }
   },
   "userProfile": {
     "about": "Keycloak 24 declarative user profile: the four built-in attributes, then the claims the services read (admin edit only, so a user cannot change them in the account console).",

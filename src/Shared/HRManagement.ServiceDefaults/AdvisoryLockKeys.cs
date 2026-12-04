@@ -24,4 +24,6 @@ public static class AdvisoryLockKeys
 
     /// <summary>PLAN-60: one replica per cycle sweeps the separation approvals HR.Contracts missed (WorkflowApprovalSweepJob).</summary>
     public const long SeparationApprovalSweep = 4_001_014;
+    /// <summary>PLAN-62: Auth.Directory, the daily reconciliation of leavers' Keycloak users (IdentityLeaverReconciliationJob).</summary>
+    public const long IdentityLeaverReconciliation = 4_001_015;
 }

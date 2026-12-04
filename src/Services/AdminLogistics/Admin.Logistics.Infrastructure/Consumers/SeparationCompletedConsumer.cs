@@ -1,86 +1,35 @@
-using Admin.Logistics.Domain.Enums;
-
 using Admin.Logistics.Infrastructure.Data;
-
 using HRManagement.MessageContracts.Events;
-
 using HRManagement.ServiceDefaults;
-
 using MassTransit;
-
-using Microsoft.EntityFrameworkCore;
-
 using Microsoft.Extensions.Logging;
-
-
 
 namespace Admin.Logistics.Infrastructure.Consumers;
 
-
-
 // INT-002: inbox handled by InboxConsumeFilter
-
-public class SeparationCompletedConsumer : IConsumer<ISeparationCompleted>
-
+/// <summary>
+/// PLAN-62 (§3, P-8): the separation's safety net no longer returns anything. Open custody of the employee that no separation holds yet
+/// (a custody given after the party ran) is marked with this separation and reported; its owner closes it with evidence.
+/// </summary>
+public class SeparationCompletedConsumer(AdminLogisticsDbContext db, ILogger<SeparationCompletedConsumer> logger) : IConsumer<ISeparationCompleted>
 {
-
-    private readonly AdminLogisticsDbContext _db;
-
-    private readonly ILogger<SeparationCompletedConsumer> _logger;
-
-
-
-    public SeparationCompletedConsumer(AdminLogisticsDbContext db, ILogger<SeparationCompletedConsumer> logger)
-
-    {
-
-        _db = db;
-
-        _logger = logger;
-
-    }
-
-
-
     public async Task Consume(ConsumeContext<ISeparationCompleted> context)
-
     {
-
-        var emp = context.Message.EmployeeId;
-
-        if (!EventSchemaVersion.Supports(context.Message.SchemaVersion, supportedMax: 2, _logger, nameof(ISeparationCompleted)))
-
+        var m = context.Message;
+        if (!EventSchemaVersion.Supports(m.SchemaVersion, supportedMax: 3, logger, nameof(ISeparationCompleted)))
             return;
-
-
-
-        _logger.LogInformation("Admin.Logistics: SeparationCompleted EmployeeId={EmployeeId}", emp);
-
-
-
-        var open = await _db.AssetAssignments
-
-            .Where(a => a.EmployeeId == emp && a.ReturnedAt == null)
-
-            .ToListAsync(context.CancellationToken);
-
-
-
-        foreach (var a in open)
+        if (m.SeparationRecordId is not Guid separationRecordId)
         {
-            a.ReturnedAt = DateTime.UtcNow;
-            a.Status = AssetAssignmentStatus.Returned;
-            var asset = await _db.Assets.FirstOrDefaultAsync(x => x.Id == a.AssetId, context.CancellationToken);
-            if (asset is not null)
-                asset.Status = AssetStatus.InStorage;
+            logger.LogWarning("Admin.Logistics: SeparationCompleted without a separation record for {EmployeeId}; nothing to report.", m.EmployeeId);
+            return;
         }
 
+        var items = await SeparationClearanceReporting.MarkOpenCustodyAsync(db, m.EmployeeId, separationRecordId, onlyNewlyMarked: true, context.CancellationToken);
+        if (items.Count == 0)
+            return;
 
-
-        if (open.Count > 0)
-
-            await _db.SaveChangesAsync(context.CancellationToken);
-
+        logger.LogInformation("Admin.Logistics: {Count} custody item(s) of {EmployeeId} reported after the separation", items.Count, m.EmployeeId);
+        await SeparationClearanceReporting.PublishReportAsync(context, separationRecordId, m.EmployeeId, m.TenantId, items, context.CancellationToken);
+        await db.SaveChangesAsync(context.CancellationToken);
     }
-
 }

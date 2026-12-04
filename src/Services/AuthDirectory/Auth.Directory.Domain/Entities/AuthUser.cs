@@ -38,6 +38,33 @@ public class AuthUser : AuditableEntity
     [StringLength(100)]
     public string? KeycloakUserId { get; set; }
 
+    // ── PLAN-62 (SEP-C): the account's life in Keycloak. All nullable: an account from before this plan has none of them, and the
+    // previous release runs beside them.
+
+    /// <summary>The Keycloak user of a hire: <see cref="IdpProvisioningStatuses"/>; empty for an account from before PLAN-62.</summary>
+    [Display(Name = "حالة التزويد في Keycloak")]
+    [StringLength(16)]
+    public string? IdpProvisioningStatus { get; set; }
+
+    [Display(Name = "خطأ التزويد")]
+    [StringLength(1000)]
+    public string? IdpProvisioningError { get; set; }
+
+    [Display(Name = "تاريخ التزويد")]
+    public DateTime? IdpProvisionedAt { get; set; }
+
+    /// <summary>When Keycloak confirmed the cut-off: the user disabled and no session left, online or offline.</summary>
+    [Display(Name = "تاريخ تعطيل الدخول في Keycloak")]
+    public DateTime? IdpDisabledAt { get; set; }
+
+    /// <summary>The separation whose cut-off took this account (it was active then); only its compensation gives it back.</summary>
+    [Display(Name = "عُطّل بسبب الفصل")]
+    public Guid? IdpDisabledBySeparationId { get; set; }
+
+    /// <summary>The realm roles the cut-off removed (JSON array of names), committed before Keycloak was touched.</summary>
+    [Display(Name = "الأدوار المسحوبة")]
+    public string? IdpRemovedRolesJson { get; set; }
+
     public virtual ICollection<AuthToken> Tokens { get; set; } = new List<AuthToken>();
 
     public virtual ICollection<UserRole> UserRoles { get; set; } = new List<UserRole>();

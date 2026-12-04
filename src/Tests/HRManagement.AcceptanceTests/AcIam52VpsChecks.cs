@@ -270,7 +270,9 @@ public partial class AcOps36VpsBootTests
     [SkippableFact]
     public void AC_IAM_52_vps_transfers_reach_hr_health_and_the_directory_sync_is_as_recorded()
     {
-        var recorder = StartIam52("transfers", "Demo server, read-only: ITransferExecuted is bound to an HR.Health queue with a consumer; Keycloak:DirectorySync:Enabled is false, as P0 recorded (no environment override)");
+        // PLAN-62 (P-13): the sync's state is the release's own — since PLAN-62 appsettings.Production.json enables and requires it
+        // (D-IDA-5); the meaning kept is that no environment override on the server changes what the release decides.
+        var recorder = StartIam52("transfers", "Demo server, read-only: ITransferExecuted is bound to an HR.Health queue with a consumer; Keycloak:DirectorySync is the release's (no environment override)");
         var rabbit = ContainerOf("rabbitmq");
         var bindings = Sh($"docker exec {rabbit} rabbitmqctl -q list_bindings source_name destination_name").Output;
         var healthQueues = bindings.Split('\n', StringSplitOptions.RemoveEmptyEntries)

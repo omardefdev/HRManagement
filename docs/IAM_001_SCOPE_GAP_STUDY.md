@@ -457,6 +457,7 @@
   - **AC-IAM-Gc:** خمول 31 دقيقة ← إعادة دخول.
 
 - **الحالة (جزء النقل):** ✅ عولج في [PLAN-52](acceptance-plans/PLAN-52-iam-branch-scope-bola.md) — المنقول يفقد نطاقه (fail-closed): مستهلك `TransferExecuted` في Auth.Directory يفرّغ `ScopeOrgUnitId` محلياً ويدقّقه (`ScopeClearedOnTransfer`: النطاق القديم والوحدتان والنقل)، ومع `Keycloak:DirectorySync:Enabled` يحذف الخاصية من Keycloak أياً كانت القيمة المحلية (والفشل يعيد الرسالة)؛ ومع المزامنة معطلة تحذير وعدّاد `directory_scope_sync_skipped_total` ويبقى الرمز بنطاقه حتى المزامنة (PLAN-62). ولقطة HR.Health تتبع النقل. إيصال واحد لكل نقل. بقي من G-IAM-11: المغادر وتفعيل المزامنة ← PLAN-62، والجلسة وMFA ← الموجة 2.
+- **الحالة:** ⚠️ عولج جزء المغادر في [PLAN-62](acceptance-plans/PLAN-62-sep-access-cutoff-clearance.md) — حساب المفصول يُعطَّل في Keycloak وتُسحب أدواره وتُنهى جلساته عند تنفيذ الفصل: كلمة المرور ورمز التحديث السابق وجلسة الكوكي القائمة مرفوضة بعد القطع، والمطابقة اليومية تعيد تعطيل من فُعّل يدوياً. نطاق المنقول عولج في PLAN-52؛ أعمار الجلسات و`offline_access` و`employee_id` سمةً مُدارة ← الموجة 2 (IAM-G). الدليل: AC-SEP-62a وh في مجلد `AC-SEP-62` من تشغيل طلب الدمج.
 
 #### G-IAM-12 — Keycloak غير مُقنَّن للإنتاج، وMFA غير مفروضة
 - **الدليل:**
