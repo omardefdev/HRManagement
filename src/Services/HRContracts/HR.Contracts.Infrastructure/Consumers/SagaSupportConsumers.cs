@@ -222,11 +222,14 @@ public class SeparationPartyAckChecklistConsumer(
             await SeparationClearanceChecklist.LockAsync(db, m.SeparationRecordId, ct);
 
         var item = await db.SeparationChecklists.FirstOrDefaultAsync(c => c.SeparationRecordId == m.SeparationRecordId && c.Step == step, ct);
-        if (item is null || item.CompletionMode != SeparationStepCompletionMode.PartyAck
-            || !string.Equals(item.EvidenceRef, $"saga:{item.PartyName}", StringComparison.Ordinal))
+        var placeholder = $"saga:{item?.PartyName}";
+        if (item?.EvidenceRef is not { } current || item.CompletionMode != SeparationStepCompletionMode.PartyAck
+            || !(current == placeholder || current.StartsWith(placeholder + ";", StringComparison.Ordinal)))
             return;
 
-        item.EvidenceRef = m.EvidenceRef.Length > 256 ? m.EvidenceRef[..256] : m.EvidenceRef;
+        // The placeholder alone, or followed by what the clearance added when it closed (";clearance:closed"), which is kept.
+        var evidence = m.EvidenceRef + current[placeholder.Length..];
+        item.EvidenceRef = evidence.Length > 256 ? evidence[..256] : evidence;
         if (clearanceService is not null && !item.IsCompleted)
         {
             var open = SeparationClearanceRules.OpenCount(

@@ -53,6 +53,12 @@ public class EmployeeCreatedConsumer(
         {
             return;
         }
+        else if (IdentityProvisioningService.IsInactiveOrCutOff(login))
+        {
+            // A replayed event for a login that is inactive or cut off provisions nothing (and records no failure).
+            logger.LogInformation("Auth.Directory: EmployeeCreated for inactive or cut-off login {LoginId}: nothing provisioned", login.Id);
+            return;
+        }
 
         var transaction = db.Database.CurrentTransaction;
         var useSavepoint = transaction is { SupportsSavepoints: true };

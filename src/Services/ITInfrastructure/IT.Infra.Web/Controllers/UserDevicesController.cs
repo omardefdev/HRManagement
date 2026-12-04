@@ -14,6 +14,7 @@ public class UserDevicesController(ITInfraDbContext db, ICodeGenerationClient co
 {
     public const string ReturnEvidenceRequiredMessage = "مرجع دليل الاستلام مطلوب لاستلام جهاز من موظف منفصل.";
     public const string NotPendingSeparationMessage = "هذا الجهاز غير معلّق بفصل.";
+    public const string PendingSeparationEditMessage = "الجهاز معلّق بفصل: يُستلم من الموظف المنفصل بإجراء «استلام من موظف منفصل» مع مرجع الدليل.";
 
     public async Task<IActionResult> Index() =>
         View(await db.UserDevices.AsNoTracking().OrderByDescending(x => x.CreatedAt).Take(SearchFilterBase.MaxPageSize).ToListAsync());
@@ -68,6 +69,14 @@ public class UserDevicesController(ITInfraDbContext db, ICodeGenerationClient co
         if (!ModelState.IsValid) return View(model);
         var e = await db.UserDevices.FindAsync(id);
         if (e is null) return NotFound();
+        // PLAN-62 (§3, rule 1): a device a separation holds leaves its leaver only through ReturnFromLeaver, with its evidence (which closes
+        // its clearance item); the edit screen keeps it assigned.
+        if (e.PendingSeparationRecordId is not null && e.AssignedTo != model.AssignedTo)
+        {
+            TempData["Error"] = PendingSeparationEditMessage;
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
         // AssetTag immutable (COD-001)
         e.AssignedTo = model.AssignedTo;
         e.DeviceType = model.DeviceType;

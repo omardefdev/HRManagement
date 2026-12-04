@@ -212,6 +212,7 @@ public class PeripheralConsumerIntegrationTests
                     .Build());
                 services.AddScoped<Auth.Directory.Infrastructure.Services.IIdentitySnapshotStore, Auth.Directory.Infrastructure.Services.IdentitySnapshotStore>();
                 services.AddScoped<Auth.Directory.Infrastructure.Services.IdentityLeaverService>();
+                services.AddScoped<Auth.Directory.Infrastructure.Services.IdentityProvisioningService>();
             },
             cfg =>
             {

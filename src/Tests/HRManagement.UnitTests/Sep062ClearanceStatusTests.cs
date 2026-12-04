@@ -257,6 +257,9 @@ public sealed class Sep062ClearanceStatusTests
         await AckAsync(h, record, ProcessParties.AuthDirectory, "auth:idp-disabled:1");
         await AckAsync(h, record, ProcessParties.AdminLogistics, "admin-logistics:open=1");
         await AckAsync(h, record, ProcessParties.Payroll, "payroll:other");
+        // IT.Infra reported nothing open, so the finalize closed its item: saga:IT.Infra;clearance:closed → the party's evidence, the suffix kept.
+        await AckAsync(h, record, ProcessParties.ItInfra, "it-infra:perm=0:clear");
+        Assert.Equal("it-infra:perm=0:clear;clearance:closed", (await Sep060Approved.ItemAsync(h, record.Id, SeparationStep.ItAccessRevoked)).EvidenceRef);
 
         auth = await Sep060Approved.ItemAsync(h, record.Id, SeparationStep.AccountDisabled);
         Assert.Equal((true, "auth:idp-disabled:1", completedAt, ProcessParties.AuthDirectory), (auth.IsCompleted, auth.EvidenceRef, auth.CompletedAt, auth.SourceSystem));

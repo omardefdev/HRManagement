@@ -10,6 +10,7 @@ using HR.Contracts.Infrastructure.Sagas;
 using HR.Contracts.Web.Controllers;
 using HRManagement.IntegrationTests.Support;
 using HRManagement.MessageContracts.Commands;
+using HRManagement.ServiceDefaults;
 using HRManagement.ServiceDefaults.Workflow.CrossService;
 using HRManagement.SharedKernel.Entities;
 using HRManagement.SharedKernel.Legal;
@@ -17,6 +18,7 @@ using HRManagement.TestSupport.Integration;
 using HRManagement.TestSupport.Workflow;
 using MassTransit;
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -365,12 +367,13 @@ public sealed class Sep060ExecutionTests
     }
 
     /// <summary>
-    /// The premise flipped in PLAN-62 (P-12 g): the interventions' cancel of a separation no longer refuses; with a reason it publishes the
-    /// saga's own cancellation (its compensation runs), and closes the intervention; the record's status stays as it is (PLAN-63 owns it).
-    /// Without a reason it is refused and nothing moves.
+    /// The premise flipped in PLAN-62 (P-12 g): the interventions' cancel of a separation no longer refuses. As PLAN-63's D-SEP-6 will
+    /// require of any cancelled execution, it needs the approver's policy and a reason of 20 characters or more; then it publishes the
+    /// saga's own cancellation (its compensation runs) and closes the intervention; the record's status stays as it is (PLAN-63 owns it).
+    /// Refused, nothing moves.
     /// </summary>
     [Fact]
-    public async Task The_interventions_cancel_refuses_a_separation_until_PLAN63()
+    public async Task The_interventions_cancel_of_a_separation_needs_the_approver_and_a_reason_then_starts_the_compensation()
     {
         using var h = await HostAsync();
         var id = await ExecutedAsync(h);
@@ -382,11 +385,23 @@ public sealed class Sep060ExecutionTests
         {
             ControllerContext = new ControllerContext { HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext() }
         };
+        static IAuthorizationService Approver(bool approves)
+        {
+            var authorization = new Mock<IAuthorizationService>();
+            authorization.Setup(a => a.AuthorizeAsync(It.IsAny<System.Security.Claims.ClaimsPrincipal>(), It.IsAny<object?>(), HrManagementPolicies.HrContractsApprove))
+                .ReturnsAsync(approves ? AuthorizationResult.Success() : AuthorizationResult.Failed());
+            return authorization.Object;
+        }
 
-        Assert.IsType<BadRequestObjectResult>(await controller.Cancel(intervention.Id, new ProcessInterventionsController.CancelRequest { Reason = " " }, CancellationToken.None));
+        const string reason = "AC-SEP-62: إلغاء التنفيذ عبر التدخل بعد تعثر طرف";
+        Assert.IsType<ForbidResult>(await controller.Cancel(intervention.Id, new ProcessInterventionsController.CancelRequest { Reason = reason }, Approver(false), CancellationToken.None));
+        Assert.IsType<BadRequestObjectResult>(await controller.Cancel(intervention.Id, new ProcessInterventionsController.CancelRequest { Reason = " " }, Approver(true), CancellationToken.None));
+        var tooShort = Assert.IsType<BadRequestObjectResult>(await controller.Cancel(intervention.Id, new ProcessInterventionsController.CancelRequest { Reason = "إلغاء" }, Approver(true), CancellationToken.None));
+        Assert.Equal(SeparationWorkflowRules.ExecutionCancelReasonTooShortMessage, tooShort.Value);
         Assert.Equal(ProcessInterventionStatuses.Open, (await h.Db.ProcessInterventions.AsNoTracking().SingleAsync(i => i.Id == intervention.Id)).Status);
+        publish.Verify(p => p.Publish<ICancelSeparationSaga>(It.IsAny<object>(), It.IsAny<CancellationToken>()), Times.Never);
 
-        Assert.IsType<OkObjectResult>(await controller.Cancel(intervention.Id, new ProcessInterventionsController.CancelRequest { Reason = "إلغاء" }, CancellationToken.None));
+        Assert.IsType<OkObjectResult>(await controller.Cancel(intervention.Id, new ProcessInterventionsController.CancelRequest { Reason = reason }, Approver(true), CancellationToken.None));
         publish.Verify(p => p.Publish<ICancelSeparationSaga>(It.IsAny<object>(), It.IsAny<CancellationToken>()), Times.Once);
         h.Db.ChangeTracker.Clear();
         Assert.Equal(ProcessInterventionStatuses.Cancelled, (await h.Db.ProcessInterventions.AsNoTracking().SingleAsync(i => i.Id == intervention.Id)).Status);

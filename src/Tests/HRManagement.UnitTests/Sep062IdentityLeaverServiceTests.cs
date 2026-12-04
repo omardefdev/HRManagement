@@ -273,10 +273,37 @@ public sealed class Sep062IdentityLeaverServiceTests
         var savedSecured = await rig.CommittedAsync(secured.Id);
         Assert.Null(savedSecured.IdpRemovedRolesJson);
         Assert.Null(savedSecured.IdpDisabledBySeparationId);
+        // Confirmed disabled (by Keycloak's own reading), owned by no separation: the reconciliation watches it from now on.
+        Assert.False(savedSecured.IsActive);
+        Assert.NotNull(savedSecured.IdpDisabledAt);
+        Assert.False(disabled.Enabled);
         var savedNoUser = await rig.CommittedAsync(noUser.Id);
         Assert.False(savedNoUser.IsActive);
         Assert.Equal(separation, savedNoUser.IdpDisabledBySeparationId);
         Assert.Null(savedNoUser.IdpDisabledAt);
+    }
+
+    [Fact]
+    public async Task The_drift_report_lists_confirmed_and_never_cut_off_leavers_enabled_in_Keycloak()
+    {
+        using var rig = new Rig();
+        var confirmedEnabled = rig.Kc.Add("confirmed-enabled", Guid.NewGuid(), true, "hr-employee");
+        var confirmedLogin = await rig.LoginAsync(Guid.NewGuid(), confirmedEnabled.Id, active: false, username: "confirmed-enabled");
+        var neverCutOff = rig.Kc.Add("never-cut-off", Guid.NewGuid(), true, "hr-employee");
+        await rig.LoginAsync(Guid.NewGuid(), neverCutOff.Id, active: false, username: "never-cut-off");
+        var stillDisabled = rig.Kc.Add("still-disabled", Guid.NewGuid(), false);
+        var stillDisabledLogin = await rig.LoginAsync(Guid.NewGuid(), stillDisabled.Id, active: false, username: "still-disabled");
+        var working = rig.Kc.Add("working", Guid.NewGuid(), true, "hr-employee");
+        await rig.LoginAsync(Guid.NewGuid(), working.Id, username: "working");
+        foreach (var login in await rig.Db.AuthUsers.Where(u => u.Id == confirmedLogin.Id || u.Id == stillDisabledLogin.Id).ToListAsync())
+            login.IdpDisabledAt = DateTime.UtcNow;
+        await rig.Db.SaveChangesAsync();
+
+        var report = await rig.Services.GetRequiredService<IdentityDriftQuery>().ReadAsync();
+
+        Assert.Equal(["confirmed-enabled", "never-cut-off"], report.LeaversEnabledInKeycloak.Select(l => l.Username).Order(StringComparer.Ordinal));
+        Assert.Equal("مفعّل في Keycloak", report.LeaversEnabledInKeycloak.Single(l => l.Username == "confirmed-enabled").Detail);
+        Assert.Contains("لم يُقطع وصوله بعد", report.LeaversEnabledInKeycloak.Single(l => l.Username == "never-cut-off").Detail);
     }
 
     [Fact]

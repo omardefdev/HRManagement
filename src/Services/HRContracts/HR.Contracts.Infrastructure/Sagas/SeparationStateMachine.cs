@@ -309,6 +309,13 @@ public class SeparationStateMachine : MassTransitStateMachine<SeparationSagaStat
         // Compensate parties that already completed (reverse order).
         var completed = Split(ctx.Saga.CompletedParties);
         completed.Reverse();
+        // PLAN-62 (§1): an Auth.Directory party that faulted may have taken roles and disabled the user before its fault (its snapshot is
+        // committed first, with this separation as its owner). Its compensation gives back only what that snapshot owns, and nothing
+        // where it took nothing, so it is compensated too; it stopped retrying when it faulted. The other parties' compensation by
+        // marker is PLAN-63's.
+        if (string.Equals(ctx.Saga.LastFaultParty, ProcessParties.AuthDirectory, StringComparison.OrdinalIgnoreCase)
+            && !completed.Contains(ProcessParties.AuthDirectory, StringComparer.OrdinalIgnoreCase))
+            completed.Insert(0, ProcessParties.AuthDirectory);
         ctx.Saga.PendingParties = string.Join(',', completed);
         ctx.Saga.CompletedParties = "";
         foreach (var party in completed)

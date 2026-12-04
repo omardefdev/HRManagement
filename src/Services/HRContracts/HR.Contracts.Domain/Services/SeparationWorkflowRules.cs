@@ -21,6 +21,11 @@ public static class SeparationWorkflowRules
     public const string ExecutingCancelMessage = "إلغاء فصل قيد التنفيذ يتطلب مسار التعويض (PLAN-63)";
     public const string NoInstanceMessage = "لا يُقدَّم سجل الفصل للاعتماد دون نسخة اعتماد في محرك سير العمل.";
     public const string CancelReasonRequiredMessage = "سبب الإلغاء إلزامي.";
+
+    /// <summary>PLAN-62 (D-SEP-6 of PLAN-63, taken early for the intervention's cancel): an execution is cancelled with a reason of 20 characters or more.</summary>
+    public const int ExecutionCancelReasonMinLength = 20;
+
+    public const string ExecutionCancelReasonTooShortMessage = "سبب إلغاء التنفيذ لا يقل عن 20 حرفاً.";
     public const string AlreadyCancelledMessage = "سجل الفصل ملغى.";
     public const string NoEmployeeReason = "PLAN-60: سجل بلا موظف — لا يمكن اعتماده";
     public const string DuplicateReason = "PLAN-60: سجل مكرر";

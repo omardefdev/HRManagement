@@ -154,6 +154,112 @@ Main folder: `/home/omar/HRManagement` (the owner's Linux notebook). Branch `fea
   interface-text/production-wiring/outbox guards), architecture 444/444; format clean.
 - Finished (UTC): 2026-12-04T11:45Z
 
+## P5 — acceptance on the local stacks, the independent review (P-14)
+
+- Started (UTC): 2026-12-04T11:46Z. Disk 22 GB free (≥ 12), memory 9.2 GB available, load 5–8 (the build only).
+- Acceptance realm rendered (`prepare-keycloak-import.ps1 -Profile Acceptance`: 15 clients, 15 client scopes, 74 users), 11:46:17Z.
+- Images: `artifacts/plan62/build-images.ps1` (one service at a time, local base images, this run's regular build-cache entries
+  removed by id after each), from 11:46:22Z.
+- Independent review (one fresh subagent, read-only) started 11:50Z, beside the image build (it reads only); reported 12:04Z: no high
+  finding (no refuter needed), 5 medium, 10 low. Applied, with tests:
+  - M1: a cancel after the Auth.Directory party faulted compensates that party too (its snapshot may own taken roles and a disabled
+    user) — `SeparationStateMachine.StartCompensation`; `Sep062SagaCompensationTests` (2).
+  - M2: the separation cancel through the intervention takes PLAN-63's D-SEP-6 gate early (`HrContractsApprove`, reason ≥ 20
+    characters); the record's own end after a compensation stays PLAN-63's (D16, deviation in the report); `Sep060ExecutionTests`'
+    cancel test renamed and widened (L10).
+  - M3: `UserDevices/Edit` keeps a held device assigned (only `ReturnFromLeaver`, with evidence, closes its item).
+  - M4: the separation's already-disabled branch confirms the cut-off locally (inactive, `IdpDisabledAt`, no owner, no snapshot): the
+    reconciliation watches it and the leavers' list no longer keeps it as unconfirmed; `AuthUsers/Edit` refuses to re-enable any confirmed
+    cut-off (D7 widened, D21); `Sep062AuthUsersEditTests` (3).
+  - M5: every scenario ends by cancelling its records' open interventions (waiting for the compensation) and leaving each copy's Keycloak
+    user disabled; 62d cancels a hire intervention it opened.
+  - L1: a leaver's custody returns with proof whatever the asset (`AssetHandoverRules.ReturnNeedsProof`); L2: provisioning refuses an
+    inactive or cut-off login, and a replayed `IEmployeeCreated` for one provisions nothing; L4: the drift report lists inactive logins never
+    cut off that are enabled in Keycloak; L6: the placeholder replacement keeps a `;clearance:closed` suffix.
+  - Not changed, recorded: L3 (a 409 user of the provisioned name `u_{employeeId:N}` without `employee_id` is linked: the name carries the
+    employee id; its attributes are then written and read back — D20); L5 (a status's return re-enables an owner-less inactive login, as
+    before PLAN-62); L7 (a late safety-net report reopens the clearance while the item stays completed: the clearance tells the truth);
+    L8 (D14 widens a rollback's reach to the Drafts: goes into the OPS rollback note, P6); L9 (readiness checks `query-users`, as the plan
+    says; a cancelled hire's Keycloak user stays enabled until the daily run).
+  - Found while testing: `PeripheralConsumerIntegrationTests`' auth scope lacked `IdentityProvisioningService` (2 tests red since P2);
+    registered.
+- After the fixes: build `-warnaserror` 0/0 (5m03s); unit 550/550; integration 27/27 on the touched classes (+79 of the wider filter);
+  architecture 444/444; format clean. Images of the four touched services rebuilt (12:26:40Z → 12:32:16Z).
+- Images: all 16 built one at a time 11:46:22Z → 12:08:51Z (22.5 min, ~60–180 s each, free 21.7 → 20 GB); the four touched rebuilt after
+  the review 12:26:40Z → 12:32:16Z (5.6 min). The migrator waits for leastpriv (only that stage uses it).
+- Load before the stack: 12.6 (the owner's `hrm-keycloak` restarting, untouched); started at 7.82 (< 8 CPUs), 12:33:15Z.
+- **Stack 1 (prod-like):** `acceptance-reset` + `acceptance-up -Profile ProdLike -UseLocalBaseImages -NoBuild`: 12:33:18Z → 12:49:09Z
+  (**15 min 51 s**), first attempt, verification Pass; `auth-directory-web` ready 200 with the sync required; the four SEP062 migrations in
+  `__EFMigrationsHistory`; 73 seeded logins.
+- **prod-like journey** (`RecruitmentToHireJourneyProdLikeE2ETests`, the E2E project): 1/1, 33 s (12:50:15Z → 12:50:52Z) — the hire with
+  a real Keycloak account (the first attempt failed in 247 ms for want of `KEYCLOAK_HR_GATEWAY_CLIENT_SECRET`: the local runner now loads
+  the job's `.env` values as `Import-StackEnvironment` does; not a product failure).
+- **AC-SEP-62 run 1** (alone, 12:50:58Z → 13:02:28Z): **8/8 first attempt, 11 min 26 s.** f 12:51:32Z, d 12:53:13Z, b 12:54:21Z, g
+  12:56:47Z, e 12:57:20Z, c 12:57:57Z, a 13:02:15Z, h 13:02:28Z. Readings: a — cut-off 2.6 s after the execution, sessions 2 → 0,
+  offline 0, roles `[hr-employee]` taken (snapshot), password grant and old refresh token `400 invalid_grant`, the cookie session refused
+  241 s after the cut-off (the gateway's refresh at the access token's expiry); b — Keycloak stopped in 0.56 s, started and ready in 15.8 s,
+  the intervention «تعذّر تعطيل حساب الدخول في Keycloak: لم يُجب Keycloak …», HR.Core's status Active, resumed → Completed,
+  `auth:idp-disabled:1`; c — readiness 503 with the reason logged, the intervention «… المزامنة مع Keycloak معطّلة والإعداد يشترطها», restored
+  200, resumed → Completed; d — the hire's user linked with `default-roles-hrmanagement` + `hr-employee`, its three attributes, `auth:kc:<id>
+  transaction=<id>`, Archived; negative: Keycloak stopped 0.56 s / back 19.0 s, `Failed` «… لم يُجب Keycloak عند إنشاء المستخدم …», the hire
+  intervention, RetryProvision → Succeeded, resumed → Archived; e — Completed with the clearance Open (2 items), the asset InUse and
+  assigned, the device assigned, `false|admin-logistics:open=1` and `false|it-infra:perm=0:open=1` («بنود مفتوحة: 1»), no form in the
+  clearance table, a guessed close path 404, the return without evidence refused, both closed with evidence → Closed, the outbox sequence
+  119 → 120; f — the card `true|4|separation-saga:<id>`, `InsuranceClosed` `health:insurance-cancelled:1`, the saga Completed with eight
+  parties; g — the first copy's roles back exactly (`[default-roles-hrmanagement, hr-employee]`) and `employee_id` in a new token, the second
+  (disabled for security) still disabled, both sagas Cancelled, the record AwaitingIntervention; **HR.Health's two held commands ran at
+  12:56:10Z, on its restart, after both sagas were Cancelled** (acks ignored, `InsuranceClosed` left open — PLAN-63's stale command); h —
+  counter 0 → 1, summary `examined 7, drift 1, disabled 1`, a-contracts-maker 403, identity-drift 200.
+- **AC-SEP-62 run 2** (same stack, 13:02:40Z → 13:12:59Z): **8/8, 10 min 15 s**; h examined 14, drift 1 (the counter restarts with
+  `auth-directory-web`, recreated by c).
+- **CI placement (D22):** PR #64's prodlike job took 35m34s, the nightly run of 2026-12-04 on the same base ~52 min (it failed on
+  AC-WF-46j's orphan check — «تعذّر الوصول إلى محرك الاعتماد» — a known s2s42 flake, not ours); with AC-SEP-62's ~11 min it could pass 60
+  minutes, so per P-14 the class has a stage job of its own: group `identity` after `prodLike:isolated` in `order[]`, `prodlike-identity` in
+  `stageJobs` and the matrix of `ci.yml` (timeout 47: ~31 min × 1.5), and `prodlike-final` waits for it; `docs/CI_AND_TESTING.md` says so.
+- **prod-like main after AC-SEP-62** (19 classes, one process, 13:13:14Z → 13:32:27Z): **102/102**, 19 min 7 s.
+- **isolated, each alone** (13:32:3xZ → 13:58:02Z): AC-INT-37 8/8 (2m34s), AC-MSG-40 8/8 (2m30s), AC-WF-44 5/5, AC-WF-45 8/8, AC-WF-46 9/9,
+  AC-POL-47 1/1, AC-SEP-60i (the sweep) 1/1 (5m49s); **AC-OPS-39 6/8**: 39a's premise flipped — the realm's user count (113) is no longer
+  the persona count (73): with the sync required every employee a class creates gets its provisioned user `u_…`; the test now counts the
+  people the import brought (neither provisioned nor a service account) — rebuilt, rerun on stack 2. 39f: `admin-logistics-web` exited
+  139 (segfault) when the test recreated all fifteen services at once (load 9–12; P-2's known failure) — restarted (`docker start`, ready
+  at 13:53:35Z, during the sweep), rerun on stack 2.
+- **s2s42** (overlays `-s2s42.yml` + `-wf46.yml`, hr-core-web, admin-logistics-web, idcard-web recreated, 13:58:39Z): AC-S2S-42 8/9 — 42i
+  the known local-only failure (no `kubectl`); AC-WF-46 orphan 1/1 (last night's CI flake did not show).
+- Scripts on the stack: `sep062-validate` PASS (+ `-SelfTest` 26), `sep061-validate` PASS (+ 25), `sep060-validate` PASS (+ 23);
+  `sep062-identity-drift-report.ps1` as `a-directory-maker` (bearer by variable name): 0 logins without a Keycloak user, 0 leavers enabled,
+  0 failed provisionings, 0 needing attention — after both AC-SEP-62 runs and every group. Seeded counts at the start (the stack's
+  verification): DATA-AUTH 73, DATA-DIRECTORY 64, DATA-SEPARATION 86. `acceptance-evidence-summarize` on both runs: AC-SEP-62 proven, 0
+  fail. (A first call with a wrong parameter name rewrote the committed `acceptance-evidence/summary.*`: restored with `git checkout`.)
+- Stack 1 down with its volumes 14:04:10Z → 14:04:16Z; no `hrm-acceptance` container or volume left.
+- Acceptance project rebuilt (39a, the class's comment) `-warnaserror` 0/0; the scope and workflow guards (Qa066, AcceptanceCiScope,
+  CiStepsParity, Qa041, ownership) 138/138 with the new stage job.
+- Migrator image (`hr-migrate:local`): compose build 14:06:42Z → 14:27:55Z (21 min), free 20 → 11 GB; this plan's four superseded
+  service images (revision `c4018a9a`, dangling) and this run's eight regular cache entries removed by id → 15 GB (PLAN-61's dangling
+  migrator and older images left as they are).
+- **leastpriv** (`acceptance-job.ps1 -Profile ProdLike -Stage prodLike:leastpriv -NoBuild`, 14:28:33Z → 14:39:49Z): the test projects
+  built in Release (80 s), the stack 221 s, `AcOps38FirstBootTests` + `AcTen48LeastPrivilegeTests` **9/9** (5 min 59 s): the SEP062
+  migrations applied by the migrator under forced row security, a second migrator run applies nothing (`secondRunMigrationsApplied: 0`). No
+  `hrm-leastpriv` container or volume left (`.env.leastpriv` is git-ignored).
+- `origin/main` still `e75e1ed5` (14:17Z): no merge needed.
+- **Stack 2 (prod-like):** 14:40:18Z → 14:55:54Z (15 min 36 s), verification Pass. **AC-SEP-62 first on the fresh stack** (as
+  `prodlike-identity` runs it, 14:56Z → 15:07:47Z): **8/8, 11 min 39 s** (third run); the journey 1/1 (18 s); **AC-OPS-39 alone 8/8**
+  (5 min 36 s: 39a counts the imported people beside the provisioned users; 39f passes with the load normal). Down with volumes
+  15:14:06Z → 15:14:12Z.
+- **Lab stack:** 15:14:17Z → 15:29:40Z (15 min 23 s), verification Pass (the sync off and not required: the parties' fallback). **journey**
+  (`RecruitmentToHireJourneyE2ETests`) 1/1 (34 s); **main** (54 classes) **158 passed, 1 failed, 1 skipped** in 12 min 22 s — the failure is
+  AC-HCM-31's 31e precondition (`RequireData`: «the objecting applicant was marked absent in this run (seating order) — rerun after
+  reset»), a random draw of the competition's seating, nothing PLAN-62 touches (recorded, not chased; CI's lab-main runs it fresh); the
+  skip is `Ac09ShadowPolicyTests.Shadow_enforce…` (not required, as before). Down with volumes 15:43:13Z → 15:43:18Z.
+- `AcSep62VpsChecks.cs` written for P8 (five checks: the release and the four migrations, the sync's readiness and the release's settings,
+  the live realm read-only from Keycloak's database, the reconciliation once with nothing disabled and the drift's counts, a record's
+  clearance with no action); the acceptance project builds `-warnaserror`.
+- **Testcontainers step** (CI's filter `Category=Testcontainers&Category!=ObjectStorage`, `RUN_TESTCONTAINERS=true`, 15:44:20Z →
+  16:01:51Z): **354 passed, 1 skipped** (`Ops038BootstrapIdempotencyTests`, gated on its own image run; leastpriv proved the same), 17 min 24 s.
+- Format clean on every changed C# file.
+- Finished (UTC): 2026-12-04T16:03Z
+- Documents drafted beside the stack (P6): IAM_005, KEYCLOAK_AND_SECRETS, FUN_005/FUN_002 checklists, PROCESS_SAGAS, the seven «الحالة»
+  lines, the OPS section without its deploy table.
+
 ## Decisions (with reasons)
 
 - **D1 (P-4) the snapshot store commits on its own scope/connection** (`IdentitySnapshotStore`), then the caller's tracked login is
@@ -193,6 +299,12 @@ Main folder: `/home/omar/HRManagement` (the owner's Linux notebook). Branch `fea
   with the party's own evidence (and the open-items note of a clearance item still open); completion, time and source stay as the
   finalize wrote them; an item with any other evidence is untouched. Found by the reference check: the finalize can be consumed first,
   and the cut-off's evidence (`auth:idp-disabled:n`) was then lost.
+- **D20 (P-6) a 409 on the provisioned name `u_{employeeId:N}` links a user without `employee_id`** (the name is derived from the employee
+  id; the attributes are then written and read back, and a lost one is a failure); a user of another name is linked only with the attribute.
+- **D21 (M4) `AuthUsers/Edit` refuses to re-enable any login whose Keycloak cut-off is confirmed** (a separation's, a status that ends
+  access, the reconciliation's): it comes back by the compensation, the status's return or a rehire; the daily run would otherwise disable
+  it again. A login only deactivated locally is still enabled there.
+- **D22 (P-14) AC-SEP-62 runs in a stage job of its own** (`prodlike-identity`, group `identity`): see P5.
 
 ## Server changes and their undo
 
@@ -204,7 +316,6 @@ none yet
 
 ## Next step
 
-P5 — disk/memory read (23 GB free, 8 GB available at 11:20Z), `prepare-keycloak-import.ps1 -Profile Acceptance`, the images one
-service at a time + the migrator, `acceptance-reset` + prod-like up (`-UseLocalBaseImages -NoBuild`), then P-14's order: journey,
-AcSep62 alone twice, main, isolated classes alone, s2s42; leastpriv; lab journey/main; scripts; seeded counts; `down -v`; the
-Testcontainers step with `RUN_TESTCONTAINERS=true`; the independent review.
+P6 — commit the documents (IAM_005, KEYCLOAK_AND_SECRETS, FUN_005/FUN_002, PROCESS_SAGAS, CI_AND_TESTING, the OPS section without its
+deploy table, the seven «الحالة» lines) and the final report's draft; `origin/main` unchanged (`e75e1ed5`). Then P7: the Release build
+`-warnaserror`, the local CI steps in a fresh clone, `plan035-prepush`, `release/plan-62`, push, PR.

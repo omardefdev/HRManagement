@@ -357,7 +357,14 @@ public class AcOps39KeycloakDataProtectionTests
         Assert.Equal(9, matrixScopes.Count);
         // The Acceptance exception (the harness signs personas in with the password grant).
         Assert.True((bool)clients["hr-gateway-client"]["directAccessGrantsEnabled"]!);
-        Assert.Equal(HRManagement.ServiceDefaults.Seeding.AcceptancePersonaCatalog.ApprovedPersonaCount, (int)(await AdminGetAsync("/users/count")).GetValue<int>());
+        // PLAN-62: with the directory sync required on the prod-like stack, every employee a class creates gets its provisioned user
+        // (u_{employeeId:N}), so the realm's count grows with the classes that ran before. The people the import brought are the approved
+        // personas: the users that are neither provisioned nor a client's service account.
+        var people = (await AdminGetAsync("/users?briefRepresentation=true&max=10000")).AsArray()
+            .Select(u => (string)u!["username"]!)
+            .Where(u => !u.StartsWith("u_", StringComparison.Ordinal) && !u.StartsWith("service-account-", StringComparison.Ordinal))
+            .ToList();
+        Assert.Equal(HRManagement.ServiceDefaults.Seeding.AcceptancePersonaCatalog.ApprovedPersonaCount, people.Count);
 
         var keycloak = await ContainerAsync("keycloak");
         var (_, logs) = await RunAsync("docker", null, null, "logs", keycloak);

@@ -17,6 +17,9 @@ namespace Auth.Directory.Web.Controllers;
 
 public class AuthUsersController : Controller
 {
+    public const string CutOffReEnableRefusedMessage =
+        "لا يمكن تفعيل حساب قُطع وصوله في Keycloak من هنا: يعود بتعويض الفصل نفسه، أو بانتهاء الحالة التي أوقفته، أو بإعادة التعيين.";
+
     private readonly AuthDirectoryDbContext _db;
     private readonly IKeycloakUserProvisioningService _keycloak;
     private readonly IHrCoreLookupClient? _hrCoreLookup;
@@ -173,10 +176,12 @@ public class AuthUsersController : Controller
             remainingRoleNames.Add(role.Name);
         }
 
-        // PLAN-62: a login a separation disabled is given back only by that separation's compensation (or PLAN-63's rehire), never here.
-        if (isActive && !user.IsActive && user.IdpDisabledBySeparationId is not null)
+        // PLAN-62: a login whose Keycloak cut-off is confirmed (a separation, a status that ends access, the daily reconciliation) comes back
+        // only by that separation's compensation, the status's return, or PLAN-63's rehire, never here: the reconciliation would disable
+        // a user enabled here again, and a leaver must not get his access back from this screen.
+        if (isActive && !user.IsActive && (user.IdpDisabledBySeparationId is not null || user.IdpDisabledAt is not null))
         {
-            TempData["Error"] = "لا يمكن تفعيل حساب عطّله الفصل من هنا: يعود بتعويض الفصل نفسه أو بإعادة التعيين.";
+            TempData["Error"] = CutOffReEnableRefusedMessage;
             await PopulateEditLookupsAsync(id, secondApproverId);
             return View(user);
         }
@@ -317,6 +322,12 @@ public class AuthUsersController : Controller
         if (user.EmployeeId is null)
         {
             TempData["Error"] = "لا يمكن المزامنة: المستخدم غير مرتبط بموظف";
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        if (IdentityProvisioningService.IsInactiveOrCutOff(user))
+        {
+            TempData["Error"] = IdentityProvisioningService.InactiveOrCutOffMessage;
             return RedirectToAction(nameof(Details), new { id });
         }
 

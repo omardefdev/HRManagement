@@ -13,7 +13,7 @@ namespace HRManagement.AcceptanceTests;
 /// account provisioned and retried (d), the real clearance (e), the insurance closed (f), the compensation limited to what one separation
 /// took (g), and the daily reconciliation on demand (h). Each scenario takes new copies of <c>a-leaver</c> (no persona is added: g's
 /// «a-leaver-sec» is a second copy whose account is disabled for security on the directory's screen). The class stops Keycloak and
-/// recreates or stops services, so it runs alone (the <c>isolated</c> group); every scenario leaves Keycloak running and every service as
+/// recreates or stops services, so it runs alone, in a stage job of its own (the <c>identity</c> group); every scenario leaves Keycloak running and every service as
 /// its compose files define it, whatever happened, and no asset or device assigned to a copy. psql only reads.
 /// </summary>
 [RequiredAcceptance]
@@ -179,6 +179,72 @@ public class AcSep62AccessClearanceTests
         return problems;
     }
 
+    /// <summary>
+    /// The isolation rule on every path (P-11, P-12): a record of the scenario still waiting in its intervention is cancelled through it
+    /// (its compensation runs, and is waited for), then every copy's Keycloak user ends disabled.
+    /// </summary>
+    private static async Task<List<string>> EndCopiesAsync(IEnumerable<Guid> records, params Guid[] employees)
+    {
+        var problems = new List<string>();
+        try
+        {
+            foreach (var record in records.Distinct())
+            {
+                if (await Sep62Api.OpenInterventionAsync("Separation", record, TimeSpan.Zero) is not Guid open)
+                    continue;
+                var cancelled = await Sep62Api.InterventionAsync(Checker, open, "cancel", $"{Ac}: تنظيف بعد السيناريو — إلغاء التنفيذ عبر التدخل");
+                if (cancelled != HttpStatusCode.OK)
+                    problems.Add($"intervention {open:D}: cancel answered {(int)cancelled}");
+                else if (!await PollAsync(async () => (await SagaAsync(record))[0] == "Cancelled", JourneyWindow))
+                    problems.Add($"the saga of {record:D} did not end its compensation");
+            }
+
+            using var admin = await Sep62Keycloak.AdminAsync();
+            foreach (var employee in employees)
+            {
+                var users = (await ReadAsync(Sep62Db.Auth,
+                        $"SELECT COALESCE(string_agg(\"KeycloakUserId\", ','), '') FROM \"AuthUsers\" WHERE \"EmployeeId\"='{employee:D}' AND \"KeycloakUserId\" IS NOT NULL;"))
+                    .Split(',', StringSplitOptions.RemoveEmptyEntries);
+                foreach (var user in users)
+                {
+                    if (await Sep62Keycloak.EnabledAsync(admin, user))
+                        await Sep62Keycloak.SetEnabledAsync(admin, user, false);
+                }
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            problems.Add(ex.Message);
+        }
+
+        return problems;
+    }
+
+    /// <summary>62d's rule on a failure: a hire intervention the scenario opened is cancelled through the API (the hire saga compensates).</summary>
+    private static async Task<List<string>> EndHireInterventionsAsync(DateTime since)
+    {
+        var problems = new List<string>();
+        try
+        {
+            var open = (await ReadAsync(Contracts,
+                    "SELECT COALESCE(string_agg(\"Id\"::text, ','), '') FROM \"ProcessInterventions\" WHERE \"SagaType\"='Hire' AND \"Status\"='Open' " +
+                    $"AND \"CreatedAt\" >= '{since:yyyy-MM-dd HH:mm:ss}';"))
+                .Split(',', StringSplitOptions.RemoveEmptyEntries);
+            foreach (var id in open)
+            {
+                var cancelled = await Sep62Api.InterventionAsync(Checker, Guid.Parse(id), "cancel", $"{Ac}: تنظيف بعد السيناريو — إلغاء التعيين عبر التدخل");
+                if (cancelled != HttpStatusCode.OK)
+                    problems.Add($"hire intervention {id}: cancel answered {(int)cancelled}");
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            problems.Add(ex.Message);
+        }
+
+        return problems;
+    }
+
     // ------------------------------------------------------------------------------------------------ a
 
     [SkippableFact]
@@ -275,6 +341,7 @@ public class AcSep62AccessClearanceTests
         {
             browser?.Dispose();
             leftovers = await CancelLeftoversAsync(s.Recorder, created);
+            leftovers.AddRange(await EndCopiesAsync(created, copy.EmployeeId));
         }
 
         Assert.Empty(leftovers);
@@ -362,6 +429,7 @@ public class AcSep62AccessClearanceTests
         {
             restored = await RestoreStackAsync();
             leftovers = await CancelLeftoversAsync(s.Recorder, created);
+            leftovers.AddRange(await EndCopiesAsync(created, copy.EmployeeId));
         }
 
         Assert.Empty(restored);
@@ -446,6 +514,7 @@ public class AcSep62AccessClearanceTests
         {
             restored = await RestoreStackAsync();
             leftovers = await CancelLeftoversAsync(s.Recorder, created);
+            leftovers.AddRange(await EndCopiesAsync(created, copy.EmployeeId));
         }
 
         Assert.Empty(restored);
@@ -491,6 +560,7 @@ public class AcSep62AccessClearanceTests
             """);
         List<string> restored;
         object checks;
+        var startedAt = DateTime.UtcNow.AddSeconds(-5);
         try
         {
             // Positive.
@@ -570,6 +640,7 @@ public class AcSep62AccessClearanceTests
         finally
         {
             restored = await RestoreStackAsync();
+            restored.AddRange(await EndHireInterventionsAsync(startedAt));
         }
 
         Assert.Empty(restored);
@@ -753,6 +824,7 @@ public class AcSep62AccessClearanceTests
         {
             returned = await ReturnLeftoversAsync(s.Recorder, custody, device);
             leftovers = await CancelLeftoversAsync(s.Recorder, created);
+            leftovers.AddRange(await EndCopiesAsync(created, copy.EmployeeId));
         }
 
         Assert.Empty(returned);
@@ -804,6 +876,7 @@ public class AcSep62AccessClearanceTests
         finally
         {
             leftovers = await CancelLeftoversAsync(s.Recorder, created);
+            leftovers.AddRange(await EndCopiesAsync(created, copy.EmployeeId));
         }
 
         Assert.Empty(leftovers);
@@ -834,6 +907,7 @@ public class AcSep62AccessClearanceTests
                the first account enabled again, its realm roles exactly the snapshot's, its attributes kept (a new token carries
                employee_id); the second stays disabled.
             5. hr-health-web started, hr-contracts-web recreated as its files define it; what HR.Health's held command did is recorded (PLAN-63).
+            6. At the end, as in every scenario, each copy's Keycloak user is left disabled (the isolation rule of P-11).
             """);
         var template = await AcceptanceLeaverFixture.TemplateFingerprintAsync();
         var first = await AcceptanceLeaverFixture.CreateAsync(Template, s.Recorder, Sep62Db.Marker);
@@ -934,6 +1008,7 @@ public class AcSep62AccessClearanceTests
         {
             restored = await RestoreStackAsync();
             leftovers = await CancelLeftoversAsync(s.Recorder, created);
+            leftovers.AddRange(await EndCopiesAsync(created, first.EmployeeId, second.EmployeeId));
         }
 
         Assert.Empty(restored);
@@ -1021,6 +1096,7 @@ public class AcSep62AccessClearanceTests
         finally
         {
             leftovers = await CancelLeftoversAsync(s.Recorder, created);
+            leftovers.AddRange(await EndCopiesAsync(created, copy.EmployeeId));
         }
 
         Assert.Empty(leftovers);

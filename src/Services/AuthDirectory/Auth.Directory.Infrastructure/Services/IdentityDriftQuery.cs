@@ -47,17 +47,20 @@ public sealed class IdentityDriftQuery(
         var enabledLeavers = new List<IdentityDriftLogin>();
         if (DirectorySyncSettings.Enabled(configuration))
         {
-            var confirmed = await db.AuthUsers.AsNoTracking()
-                .Where(u => u.IdpDisabledAt != null && u.KeycloakUserId != null)
+            // The confirmed cut-offs, and (P-3's category, the independent review's L4) the inactive logins of an employee never cut off.
+            var leavers = await db.AuthUsers.AsNoTracking()
+                .Where(u => u.KeycloakUserId != null && u.KeycloakUserId != ""
+                            && (u.IdpDisabledAt != null || (!u.IsActive && u.EmployeeId != null)))
                 .OrderBy(u => u.Username)
                 .Take(SearchFilterBase.MaxPageSize)
-                .Select(u => new { u.Id, u.Username, u.EmployeeId, u.KeycloakUserId })
+                .Select(u => new { u.Id, u.Username, u.EmployeeId, u.KeycloakUserId, Confirmed = u.IdpDisabledAt != null })
                 .ToListAsync(ct);
-            foreach (var c in confirmed)
+            foreach (var c in leavers)
             {
                 var user = await keycloak.GetUserAsync(c.KeycloakUserId!, ct);
                 if (user.Result.Outcome == KeycloakOutcome.Succeeded && user.Value is { Enabled: true })
-                    enabledLeavers.Add(new IdentityDriftLogin(c.Id, c.Username, c.EmployeeId, "مفعّل في Keycloak"));
+                    enabledLeavers.Add(new IdentityDriftLogin(c.Id, c.Username, c.EmployeeId,
+                        c.Confirmed ? "مفعّل في Keycloak" : "مفعّل في Keycloak (حساب غير نشط لم يُقطع وصوله بعد)"));
                 else if (user.Result.Outcome == KeycloakOutcome.Failed)
                     enabledLeavers.Add(new IdentityDriftLogin(c.Id, c.Username, c.EmployeeId, $"تعذّرت القراءة: {user.Result.Detail}"));
             }

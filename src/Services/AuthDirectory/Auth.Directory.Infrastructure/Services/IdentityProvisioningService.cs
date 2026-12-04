@@ -35,6 +35,10 @@ public sealed class IdentityProvisioningService(
 
         if (login.EmployeeId is not Guid employeeId)
             throw new IdentityLifecycleException($"{IdentityLifecycleMessages.ProvisionPrefix}: الحساب غير مرتبط بموظف");
+        // PLAN-62 (the independent review's L2): provisioning never creates, enables or gives hr-employee to the user of a login that is
+        // inactive or cut off — a leaver's access comes back only by its compensation, the status's return or a rehire.
+        if (IsInactiveOrCutOff(login))
+            throw new IdentityLifecycleException($"{IdentityLifecycleMessages.ProvisionPrefix}: {InactiveOrCutOffMessage}");
 
         var tenantId = login.TenantId == Guid.Empty ? (Guid?)null : login.TenantId;
         var userId = await ResolveOrCreateAsync(login, employeeId, tenantId, displayName, ct);
@@ -85,6 +89,12 @@ public sealed class IdentityProvisioningService(
         logger.LogInformation("Keycloak user provisioned and read back for local login {LoginId}", login.Id);
         return true;
     }
+
+    public const string InactiveOrCutOffMessage = "الحساب غير نشط أو قُطع وصوله: لا يُزوَّد، ويعود بتعويض الفصل أو بانتهاء الحالة أو بإعادة التعيين";
+
+    /// <summary>A login provisioning must leave alone: inactive, or with a cut-off (confirmed, or owned by a separation).</summary>
+    public static bool IsInactiveOrCutOff(AuthUser login) =>
+        !login.IsActive || login.IdpDisabledAt is not null || login.IdpDisabledBySeparationId is not null;
 
     /// <summary>Records a failed provisioning on the login (the caller saves).</summary>
     public static void MarkFailed(AuthUser login, Exception failure)

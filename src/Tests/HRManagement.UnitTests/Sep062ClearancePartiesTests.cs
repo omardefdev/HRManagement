@@ -164,6 +164,61 @@ public sealed class Sep062ClearancePartiesTests
         Assert.Single(captured.Closures);
     }
 
+    [Fact]
+    public async Task The_edit_screen_keeps_a_held_device_assigned_and_closes_nothing()
+    {
+        await using var db = ItDb();
+        var employee = Guid.NewGuid();
+        var device = new UserDevice
+        {
+            AssetTag = "IT-5",
+            AssignedTo = employee,
+            DeviceType = DeviceType.Laptop,
+            SerialNumber = "S-5",
+            Status = DeviceStatus.InUse,
+            PendingSeparationRecordId = Guid.NewGuid()
+        };
+        db.UserDevices.Add(device);
+        await db.SaveChangesAsync();
+        var captured = new Captured();
+
+        var controller = Devices(db, captured);
+        await controller.Edit(device.Id, new UserDevice
+        {
+            Id = device.Id,
+            AssetTag = "IT-5",
+            AssignedTo = null,
+            DeviceType = DeviceType.Laptop,
+            SerialNumber = "S-5",
+            Status = DeviceStatus.InUse
+        });
+
+        Assert.Equal(UserDevicesController.PendingSeparationEditMessage, controller.TempData["Error"]);
+        Assert.Equal(employee, device.AssignedTo);
+        Assert.NotNull(device.PendingSeparationRecordId);
+        Assert.Empty(captured.Closures);
+
+        // The other fields of a held device still change, its assignment unchanged.
+        await Devices(db, captured).Edit(device.Id, new UserDevice
+        {
+            Id = device.Id,
+            AssetTag = "IT-5",
+            AssignedTo = employee,
+            DeviceType = DeviceType.Laptop,
+            SerialNumber = "S-5b",
+            Status = DeviceStatus.InUse
+        });
+        Assert.Equal(("S-5b", (Guid?)employee), (device.SerialNumber, device.AssignedTo));
+    }
+
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(true, false, true)]
+    [InlineData(false, true, true)]
+    [InlineData(true, true, true)]
+    public void A_leavers_custody_returns_with_proof_whatever_the_asset(bool privileged, bool held, bool needsProof) =>
+        Assert.Equal(needsProof, Admin.Logistics.Domain.Services.AssetHandoverRules.ReturnNeedsProof(privileged, held ? Guid.NewGuid() : null));
+
     [Theory]
     [InlineData(AssetLossReason.DamagedBeyondRepair, SeparationClearanceResolutions.WrittenOff)]
     [InlineData(AssetLossReason.Theft, SeparationClearanceResolutions.Lost)]

@@ -53,6 +53,46 @@ public sealed class Sep062ProvisioningTests
         Assert.Equal(login.TenantId.ToString("D"), user.Attributes["tenant_id"][0]);
     }
 
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(true, true, false)]
+    [InlineData(true, false, true)]
+    public async Task An_inactive_or_cut_off_login_is_never_provisioned(bool active, bool confirmedCutOff, bool ownedBySeparation)
+    {
+        using var rig = new Sep062IdentityLeaverServiceTests.Rig();
+        var login = NewLogin(Guid.NewGuid());
+        login.IsActive = active;
+        login.IdpDisabledAt = confirmedCutOff ? DateTime.UtcNow : null;
+        login.IdpDisabledBySeparationId = ownedBySeparation ? Guid.NewGuid() : null;
+
+        var refused = await Assert.ThrowsAsync<IdentityLifecycleException>(() =>
+            rig.Services.GetRequiredService<IdentityProvisioningService>().EnsureAsync(login, "موظف"));
+
+        Assert.Contains(IdentityProvisioningService.InactiveOrCutOffMessage, refused.Message);
+        Assert.Empty(rig.Kc.Users);
+        Assert.Null(login.KeycloakUserId);
+    }
+
+    [Fact]
+    public async Task A_replayed_hire_event_for_a_cut_off_login_provisions_nothing_and_records_no_failure()
+    {
+        await using var h = new HireHarness();
+        await h.Bus.Start();
+        var employee = Guid.NewGuid();
+        h.Kc.Down = true;
+        await h.Bus.Bus.Publish<IEmployeeCreated>(EmployeeCreated(employee));
+        var failed = await h.WaitForStatusAsync(employee, IdpProvisioningStatuses.Failed);
+        await h.CutOffAsync(failed.Id);
+
+        h.Kc.Down = false;
+        await h.Bus.Bus.Publish<IEmployeeCreated>(EmployeeCreated(employee));
+        await h.Bus.InactivityTask;
+
+        var login = await h.LoginOfAsync(employee);
+        Assert.Equal(IdpProvisioningStatuses.Failed, login!.IdpProvisioningStatus);
+        Assert.Empty(h.Kc.Users);
+    }
+
     [Fact]
     public async Task A_409_is_linked_by_its_name_only_when_the_user_carries_the_employee()
     {
@@ -152,6 +192,18 @@ public sealed class Sep062ProvisioningTests
             using var scope = _provider.CreateScope();
             return await scope.ServiceProvider.GetRequiredService<AuthDirectoryDbContext>().AuthUsers.AsNoTracking()
                 .FirstOrDefaultAsync(u => u.EmployeeId == employee);
+        }
+
+        /// <summary>The login cut off as a separation leaves it (inactive, confirmed), written as the cut-off writes it.</summary>
+        public async Task CutOffAsync(Guid loginId)
+        {
+            using var scope = _provider.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<AuthDirectoryDbContext>();
+            var login = await db.AuthUsers.SingleAsync(u => u.Id == loginId);
+            login.IsActive = false;
+            login.IdpDisabledAt = DateTime.UtcNow;
+            login.IdpDisabledBySeparationId = Guid.NewGuid();
+            await db.SaveChangesAsync();
         }
 
         public async Task<string?> HireAcknowledgementAsync(Guid loginId)

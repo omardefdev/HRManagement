@@ -671,7 +671,9 @@ public class AssetsController(
             return Fail(AssetDetailsFormValidation.UploadInProgressMessage);
 
         var asset = await db.Assets.FindAsync(assetId);
-        if (asset is not null && asset.IsPrivileged && !AssetHandoverRules.HasProof(evidenceRef, returnFileId))
+        // PLAN-62 (§3, rule 1): a leaver's custody (marked by its separation) is closed with evidence whatever the asset, as a privileged one is.
+        if (AssetHandoverRules.ReturnNeedsProof(asset?.IsPrivileged == true, assignment.PendingSeparationRecordId)
+            && !AssetHandoverRules.HasProof(evidenceRef, returnFileId))
             return Fail(AssetDetailsFormValidation.MissingReturnProofMessage);
 
         if (returnFileId.HasValue)

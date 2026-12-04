@@ -158,8 +158,12 @@ public sealed class IdentityLeaverService(
 
         if (!user.Enabled && login.IdpRemovedRolesJson is null)
         {
-            // Disabled for another reason (security, an administrator): left as it is — no role taken, no id of this separation.
+            // Disabled for another reason (security, an administrator): left as it is in Keycloak — no role taken, no id of this
+            // separation, so no compensation ever enables it. Locally the cut-off is confirmed (inactive, IdpDisabledAt), so the daily
+            // reconciliation watches the user and the leavers' list does not keep it as unconfirmed.
             login.KeycloakUserId ??= user.Id;
+            login.IsActive = false;
+            login.IdpDisabledAt ??= DateTime.UtcNow;
             result.AlreadyDisabled++;
             return;
         }
