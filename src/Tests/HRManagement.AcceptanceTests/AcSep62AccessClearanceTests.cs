@@ -968,8 +968,11 @@ public class AcSep62AccessClearanceTests
             foreach (var (record, intervention) in interventions)
                 Assert.Equal(HttpStatusCode.OK, await Sep62Api.InterventionAsync(Checker, intervention, "cancel", $"{Ac}: إلغاء التنفيذ عبر التدخل لاختبار التعويض"));
 
-            Assert.True(await PollAsync(async () => await Sep62Keycloak.EnabledAsync(admin, firstAccount.KeycloakUserId), JourneyWindow),
-                "The first copy's account is not enabled again after the compensation.");
+            // The compensation enables the user, gives the snapshot's roles back, reads both back, and only then restores the local login:
+            // the login's restoration is the end of the give-back (PR #65's second run read the roles between the enable and the roles).
+            Assert.True(await PollAsync(async () => (await LoginAsync(first.EmployeeId)) is ["true", "false", "", ..], JourneyWindow),
+                $"The first copy's login is not restored after the compensation: {string.Join('|', await LoginAsync(first.EmployeeId))}");
+            Assert.True(await Sep62Keycloak.EnabledAsync(admin, firstAccount.KeycloakUserId), "The first copy's account is not enabled again after the compensation.");
             var firstRolesBack = await Sep62Keycloak.RealmRolesAsync(admin, firstAccount.KeycloakUserId);
             Assert.Equal(firstRoles, firstRolesBack);
             var token = await Sep62Keycloak.PasswordGrantAsync(firstAccount.Username, firstAccount.Password);
