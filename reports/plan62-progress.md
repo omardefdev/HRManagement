@@ -351,7 +351,20 @@ Main folder: `/home/omar/HRManagement` (the owner's Linux notebook). Branch `fea
 
 ## P9 — the final report, the merge, the merge note
 
-- Started 22:20Z. `reports/plan62-final-report.md` completed (19 sections).
+- Started 22:20Z. `reports/plan62-final-report.md` completed (19 sections), committed `76af12ef` and pushed 22:21:52Z; its run 47437450835
+  (documents only) reused 47413931059 and was green (CodeQL and Gitleaks run anew), 22:44:14Z.
+- **PR:** https://github.com/omardefdev/HRManagement/pull/65 — 17 checks green: Gitleaks, CodeQL, CI, E2E, Acceptance images, the stages
+  lab-main, lab-rest, prodlike, **prodlike-identity**, prodlike-cycle, prodlike-policy, prodlike-final, leastpriv, meta, Acceptance, Reuse
+  check, Dedupe post-merge run (the run of record 47413931059; its failed `CI` job re-run on a runner fault, then `meta` and `Acceptance`).
+- **Merged by agent on owner instruction (UTC): 2026-12-04T22:44:32Z** — `gh pr merge 65 --merge`, merge commit `47991f7f`
+  («Merge pull request #65 from omardefdev/release/plan-62»).
+- `git switch main; git pull --ff-only`: `main` = `origin/main` = `47991f7f`. Post-merge run 47440848333 (push, 22:44:5xZ): **success**
+  (Gitleaks, the dedupe of the tested tree; the heavy jobs skipped as designed).
+- The working tree after the server checks: their rewrites of committed `acceptance-evidence/` restored (`git checkout`); their untracked
+  outputs (four `summary.md`, a replay report) moved to `artifacts/plan62/run-outputs/`; nothing of them committed.
+- Keep-awake (`systemd-inhibit`, PID 473041) stopped by its PID at the end.
+- This note: local branch `docs/plan-62-merge-note` (not pushed, no PR), for the next plan to bring in.
+- Finished (UTC): 2026-12-04T22:47Z
 
 ## Decisions (with reasons)
 
@@ -409,6 +422,6 @@ none yet
 
 ## Next step
 
-P6 — commit the documents (IAM_005, KEYCLOAK_AND_SECRETS, FUN_005/FUN_002, PROCESS_SAGAS, CI_AND_TESTING, the OPS section without its
-deploy table, the seven «الحالة» lines) and the final report's draft; `origin/main` unchanged (`e75e1ed5`). Then P7: the Release build
-`-warnaserror`, the local CI steps in a fresh clone, `plan035-prepush`, `release/plan-62`, push, PR.
+None for PLAN-62: merged. The next plan brings in `docs/plan-62-merge-note`. For PLAN-63: the final report's readiness note (the
+compensation by marker, the rehire's re-enabling from `IdpDisabledBySeparationId` and the snapshot, the stale command after a cancel, the
+record's end after the intervention's cancel).
