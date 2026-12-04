@@ -9,7 +9,7 @@ namespace HRManagement.AcceptanceTests;
 /// under <c>artifacts/plan62/vps</c>, never committed, and holds ids, statuses and counts only — never a name, a username or a secret.
 /// <para>
 /// They read the release, the four SEP062 migrations, the directory sync's readiness, and the live realm (the sync client's three roles,
-/// the profile's attributes) from Keycloak's own database, read-only. They run the leavers' reconciliation once as <c>e2e-hr-admin</c>
+/// the profile's attributes) from Keycloak's own database, read-only. They run the leavers' reconciliation once as <c>hradmin</c>
 /// (P-17: it disables nothing on the demo — no inactive login there has a Keycloak user) and read the drift report's counts; and they open
 /// one separation record's page: its «براءة الذمة» shown, with no action on it. They add no user, write no Keycloak user, and execute, hire,
 /// assign, return or report nothing.
@@ -19,7 +19,7 @@ namespace HRManagement.AcceptanceTests;
 /// </summary>
 public partial class AcOps36VpsBootTests
 {
-    private const string Sep62Admin = "e2e-hr-admin";
+    private const string Sep62Admin = "hradmin";
     private const string Sep62Maker = "e2e-maker-contracts";
     private const string Sep62Realm = "hrmanagement";
 
@@ -153,7 +153,7 @@ public partial class AcOps36VpsBootTests
     public async Task AC_SEP_62_vps_the_reconciliation_runs_once_disables_nothing_and_the_drift_is_read()
     {
         var recorder = StartSep62("reconcile",
-            "Demo server: e2e-hr-admin runs the leavers' reconciliation once (POST api/auth-directory/admin/leaver-reconcile with its antiforgery " +
+            "Demo server: hradmin runs the leavers' reconciliation once (POST api/auth-directory/admin/leaver-reconcile with its antiforgery " +
             "token): nothing disabled, the realm's enabled users as in the picture; the drift report's counts read (GET …/identity-drift)");
         var enabledBefore = Sep62Keycloak($"select count(*) from user_entity where realm_id = {Sep62RealmId} and enabled and service_account_client_link is null");
         var (client, _) = await SignInAsync(Sep62Admin, DemoPassword(), "/ui/auth-directory/AuthUsers");
@@ -213,7 +213,7 @@ public partial class AcOps36VpsBootTests
     {
         var recorder = StartSep62("record",
             "Demo server: e2e-maker-contracts opens one separation record (executing if any, otherwise the newest): «براءة الذمة» is on the page, " +
-            "with its status and no form; nothing is posted");
+            "with its status («لم تبدأ» for a record from before PLAN-62) and no form; nothing is posted");
         var record = Sep60One(Sep60Contracts,
             "select \"Id\" from \"SeparationRecords\" order by (\"Status\" = 'Executing') desc, \"CreatedAt\" desc limit 1");
         Assert.True(Guid.TryParse(record, out _), "no separation record on the demo");
@@ -228,6 +228,9 @@ public partial class AcOps36VpsBootTests
         Assert.Equal(HttpStatusCode.OK, page.StatusCode);
         Assert.Contains("براءة الذمة", table, StringComparison.Ordinal);
         Assert.DoesNotContain("<form", table, StringComparison.OrdinalIgnoreCase);
+        // A record from before PLAN-62 has no clearance report yet (P-17: «لم تبدأ»).
+        if (status.EndsWith("|NotStarted", StringComparison.Ordinal))
+            Assert.Contains("لم تبدأ", table, StringComparison.Ordinal);
         recorder.WriteResult("Pass");
     }
 }
