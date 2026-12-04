@@ -24,7 +24,25 @@ reading is [plan62-progress.md](plan62-progress.md).
 
 ## 2. Commits
 
-(Completed at P9 from `git log e75e1ed5..release/plan-62`.)
+On `release/plan-62` (`git log e75e1ed5..release/plan-62`, oldest first; the P8 and P9 documents follow):
+
+| Commit | Phase | Subject |
+|--------|-------|---------|
+| `d8360d16` | P0 | PLAN-61's merge note, brought in |
+| `44d99ac4` | P0 | the PLAN-62 agent prompt |
+| `63e49e7f` | P0 | the baseline |
+| `6ce0c3a5` | P1 | the leaver's cut-off in Keycloak, its compensation, the daily reconciliation |
+| `4fbcadad` | P2 | the provisioning at hire, the sync required in Production, the realm's roles and attributes |
+| `48fbf624` | P3 | the clearance, HR.Health the eighth party, version 3 |
+| `c4018a9a` | P4 | AC-SEP-62a..h, the fixture, the older classes, CI, the scripts |
+| `d49d858f` | P5 | AC-SEP-62 on the prod-like stack; the independent review's fixes |
+| `18962b64` | P6 | the documents and the «الحالة» lines |
+| `02380147` | P7 | the PR's description |
+| `f760ca55` | P7 | the server checks' reconciliation as `hradmin` (P-17) |
+| `0e8391da` | P7 | the local CI steps' two findings (the rules inventory row, the version test's race) |
+| `6c298949` | P7 | the feature merged `--no-ff` into `release/plan-62` (tree identical to `0e8391da`) |
+| `29ee2b77` | P8 | CI's first finding: 62h waits for the drift counter's rise |
+| `083731b6` | P8 | CI's second finding: 62g reads the roles once the login is restored |
 
 ## 3. Decisions applied and deviations
 
@@ -261,11 +279,45 @@ tests for the new table) pass with the new actions declared.
 | Lab stack: journey; main | 1/1; 158 passed, 1 skipped, 1 failed (AC-HCM-31's 31e: a random seating draw marks the objector absent — a precondition outside this plan) |
 | Drift report on stack 1 after every run | 0 without a Keycloak user, 0 leavers enabled, 0 failed provisionings, 0 needing attention |
 
-**The PR run:** (completed at P9 with its link and each check).
+**The PR run of record:** [PR #65](https://github.com/omardefdev/HRManagement/pull/65), run
+[47413931059](https://github.com/omardefdev/HRManagement/actions/runs/47413931059) on `083731b6` (19:59:19Z → 21:39:16Z, with re-runs):
+**17 checks green** — Gitleaks 1m7s, CodeQL 15m1s, CI 31m47s, E2E 14m33s, Acceptance images 17m32s, lab-main 19m45s, lab-rest 15m39s,
+**prodlike 35m0s**, **prodlike-identity 21m1s (AC-SEP-62a..h 8/8)**, prodlike-cycle 20m23s, prodlike-policy 12m39s, prodlike-final 36m34s,
+leastpriv 7m20s, meta 9m52s, Acceptance 38s, Reuse check, Dedupe post-merge run. The evidence of record is that run's
+`acceptance-evidence` artifact (its folder `AC-SEP-62`).
+
+**On the way there:** run 1 (`6c298949`): `prodlike-identity` 7/8 — 62h read the drift counter 0 → 0 within the Prometheus exporter's
+scrape cache on a fast runner; run 2 (`29ee2b77`): 7/8 — 62g read the roles between the compensation's enable and its giving back of the
+roles. Both were races in the test's reads (fixed in `29ee2b77` and `083731b6`), not in the product. Run 3's `CI` job failed on a runner
+fault (34 tests that start PowerShell crashed with a corrupted assembly name, «PublicKeyToken=b0ﾰ»); its failed jobs were re-run with no
+change (`CI`, then `meta` and the aggregate once `CI`'s results existed) and passed. **The limit of `prodlike-identity`** stays 47 minutes:
+1.5 × the local measurement (~31 min with the stack), above 1.5 × the PR's runs (23m12s, 28m31s, 21m1s) — QA-066's «about».
 
 ## 14. The server
 
-(Completed after P8.)
+- **Before:** the demo ran `efcac7c22d4f` (PLAN-61, on `origin/main`), 21 GB free; the picture (data and realm, read-only) identical to
+  P0's: 500 logins, none linked to Keycloak (425 active, 75 inactive); 220 open custody assignments, 100 `Active` with a `ReturnedAt` from the
+  old parties; 200 devices assigned; 29 separation records (Cancelled 3, Draft 10, Executing 16); the realm with 24 users, `directory-sync`'s
+  service account holding no `realm-management` role, the profile declaring no custom attribute, the sync's token 200 and its users query 403.
+- **Backup:** `/opt/hrm/backups/pre-plan62-20261204T175749Z` (700/600): `pg_dumpall.sql` 100,093,112 bytes with 17 `CREATE DATABASE`,
+  `env.backup`, `SHA256SUMS` verified. The secret `KEYCLOAK_DIRECTORY_SYNC_SECRET` was present (no `init-secrets` run).
+- **Build and deploy:** GHCR build of `release/plan-62` (`6c2989498f62`), run 47393427055, 12 min 5 s, 17 images. Deploy 18:26:06Z →
+  18:34:06Z, first attempt (480 s: pull 164, up 191 with the bootstrap's four SEP062 migrations in 88 s and reconcile in 37 s, all healthy
+  after 15 s); smoke 50/0/1 (the client-side port check's warning, as before). **Reconcile's three changes:** the `roles` default scope linked
+  to `directory-sync`, its service account granted `manage-users view-users query-users`, the profile's declared attributes added (`tenant_id
+  scope_org_unit_id acceptance_fixture employee_id`); no user touched.
+- **After:** the eight older picture checks 8/8 before anything wrote; every recorded value equal before and after but the predicted one
+  (PartyAck checklist items 203 → 213: the 10 Drafts' `InsuranceClosed`). `AcSep62VpsChecks` 5/5 first run (§10's server counterpart: the
+  release and migrations, the sync required and ready, the realm, the reconciliation once with nothing disabled, a record's clearance with no
+  action). **The older server checks (PLAN-36..61), each alone:** 88 of 90 (18:56:43Z → 22:17:40Z; `AC_WF_46_vps_the_sweeps_run` rerun alone
+and passed — it reads the last 5,000 lines of `idcard-web`'s log, which the checks before it had filled); the two are the known
+`AC_POL_47` and `AC_POL_49` migration checks (a local file lost with the Windows machine; PLAN-59's template drafts), as in PLAN-61. The
+smoke `-RequireIntegrationWiring` 50/0/1 at the end.
+- **Changes and their undo:** the table in `docs/OPS_VPS_SINGLE_HOST.md` (PLAN-62's section). **Rollback** (`deploy.ps1 -Rollback`, to
+  `efcac7c22d4f`): possible and not advised — the previous tag ignores the new nullable columns and table; the realm's grant and attributes
+  stay, harmless; its images turn the sync off again; it does not know the step `InsuranceClosed`, which the reconciler gave the 10 Drafts
+  (the review's L8) and every record after carries: those records' separation pages fail there; its consumers skip a version-3
+  `ISeparationCompleted` still queued. The demo keeps `6c2989498f62`; the PR's later commits change tests and documents only.
 
 ## 15. Changes for operators and API clients
 
@@ -283,7 +335,16 @@ tests for the new table) pass with the new actions declared.
 
 ## 16. For the owner
 
-(Completed after P8: the demo's drift by state, and what the reconciliation could not fix.)
+The drift report on the demo (`scripts/sep062-identity-drift-report.ps1`, `hradmin`'s session, 2026-12-04 18:55Z; the full list stays in
+the local file `artifacts/plan62/vps/drift-report-demo.txt`):
+
+- **500 directory logins have no Keycloak user** — 425 active, 75 inactive, all with an employee. The demo's data predates provisioning: its
+  employees sign in only through the 24 demo users. Provisioning a Keycloak user for an existing employee is `RetryProvision` (or
+  `SyncFromKeycloak`) on that user's page, one by one, by the directory's administrator; nothing does it in bulk.
+- **0 leavers enabled in Keycloak, 0 failed provisionings.**
+- **75 need attention** («حسابات منفصلين تحتاج معالجة», reason «لا مستخدم مرتبط في Keycloak»): the inactive logins (Terminated 15,
+  Retired 10, OnLeave 25, Seconded 25). The reconciliation could not cut them off in Keycloak because they have no user there; they are
+  inactive locally and hold no access. Nothing for the owner to do unless one of them gets a Keycloak user by hand.
 
 ## 17. Items other plans own, and defects for later plans
 

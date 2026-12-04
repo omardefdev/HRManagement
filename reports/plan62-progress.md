@@ -260,6 +260,95 @@ Main folder: `/home/omar/HRManagement` (the owner's Linux notebook). Branch `fea
 - Documents drafted beside the stack (P6): IAM_005, KEYCLOAK_AND_SECRETS, FUN_005/FUN_002 checklists, PROCESS_SAGAS, the seven «الحالة»
   lines, the OPS section without its deploy table.
 
+## P6 — the documents (P-16)
+
+- Started 16:03Z. Committed `18962b64` (docs: IAM_005, KEYCLOAK_AND_SECRETS, FUN_005/FUN_002 checklists, PROCESS_SAGAS, CI_AND_TESTING,
+  the OPS section without its deploy table, the seven «الحالة» lines, the final report's draft). `origin/main` = `e75e1ed5`: no merge.
+- Finished (UTC): 2026-12-04T16:04Z
+
+## P7 — local gates, the release branch, the PR (P-19)
+
+- Started 16:03Z. The PR's description committed (`02380147`). Release build `-warnaserror` 16:03:23Z → 16:08:32Z: 0/0 (5 min 9 s).
+- The Testcontainers step is P5's (354/1 at 16:01Z): nothing it builds or tests changed since.
+- A first fresh-clone run of the CI steps started 16:09Z and was stopped by its PIDs after 30 s: the server checks named `e2e-hr-admin`
+  where P-17 names `hradmin`, and a change after the push would rerun CI; fixed and committed (`f760ca55`) before the push.
+- Local CI steps, run 1, in a fresh clone of `f760ca55` (`/home/omar/plan62-ci-clone`, compiler servers off; `run-steps.sh --all
+  --continue-on-error`, skipping the Testcontainers step, the coverage trio and `Verify Docker builds`; 16:16Z → 17:00:00Z, 44 min):
+  **85 passed, 2 failed, 5 not run and named.** The two failures were real: `Pol049RulesInventoryTests` (no row in
+  `docs/policy-rules-inventory.csv` for the new `SeparationClearanceRules.cs`: `scripts/policy-inventory.ps1` wrote it, as
+  SeparationWorkflowRules' row) and `Sep062SeparationCompletedVersionTests` (the test polled the shared in-memory SQLite connection while
+  the IDCard consumer used it: it now waits for that consumer's consumption and the idle bus, then reads once; 5/5 after). Unit 7,723 of
+  7,724, architecture 444, integration (in-memory) 696 of 697 (+4 skipped). Fixed in `0e8391da`; run 1's summary kept under
+  `artifacts/plan62/ci-local-run1`.
+- Local CI steps, run 2, in a fresh clone of `0e8391da` (17:08Z → 17:54:54Z, 46 min 50 s): **87 passed, 0 failed, 5 not run and named**
+  (Integration tests (Testcontainers): P5's native run, 354/1; Coverage gate, Install ReportGenerator, Generate coverage report: they follow
+  it; Verify Docker builds: the images were built here one at a time). Unit 7,724, architecture 444, integration (in-memory) 697 (+4 skipped).
+- `plan035-prepush.ps1` (17:55:11Z → 17:56:22Z): gitleaks, actionlint, cilocal (the five named by `-AllowNotRun`), forbidden, nonprod,
+  signatures — **PASS**.
+- `release/plan-62` = `origin/main` `e75e1ed5` + the feature merged `--no-ff` (`6c298949`, tree `96e74133` identical to `0e8391da`'s); its
+  upstream to main removed before the push. **One push** 17:56:43Z. **PR #65** opened 17:57:10Z
+  (https://github.com/omardefdev/HRManagement/pull/65), bound in the app.
+- Finished P7 (UTC): 2026-12-04T17:57Z
+
+## P8 — the demo server (P-17, P-18), beside the PR's checks
+
+- Started 17:58Z. SSH `hrm`; the demo runs `efcac7c22d4f` (on `origin/main`); 21 GB free (≥ 15).
+- **Backup** 17:57:49Z: `/opt/hrm/backups/pre-plan62-20261204T175749Z` (700, files 600): `pg_dumpall.sql` 100,093,112 bytes, 17
+  `CREATE DATABASE`, `env.backup`, `SHA256SUMS` verified.
+- **The picture again (read-only)**: the data picture (logins, employees, custody, devices, IT separation tickets, insurance, separation
+  records) **identical to P0's** (1,432 lines); the realm from a one-off sibling container (640 MiB): `directory-sync` present, its service
+  account with no `realm-management` role, the profile username/email/firstName/lastName only, 24 users with the same roles as P0, the
+  sync's token 200 and its users query 403 — identical. `KEYCLOAK_DIRECTORY_SYNC_SECRET` present (no `init-secrets` run).
+- **The older checks' eight picture checks on the old tag**, no variables (to record today's values), each alone: a first chain stopped
+  after one check (`dotnet test` read the list from stdin; the runner now gives it `/dev/null`); then 18:08Z → 18:24:58Z: AC-PAY-54, 55,
+  56, 58, AC-LVA-57 pass; AC-PAY-59 and both AC-SEP-60 fail only for want of their variables, as predicted. Their recordings kept under
+  `artifacts/plan62/vps/pre-recordings/`; `older.env` (20 values: the payroll pictures, AC-SEP-60's statuses `Draft|t|10;Executing|f|16`,
+  linked 2, contracts and employees by status, the tags set to `6c2989498f62`, SEP061's) and `sep062.env` (tag, 24 enabled realm users).
+- **GHCR build** of `release/plan-62` (`6c2989498f62`): `deploy.yml action=build`, run 47393427055, 18:02:23Z → 18:14:28Z (12 min 5 s):
+  17 image jobs green (Trivy-clean, signed); deploy and rollback skipped.
+
+| # | Time (UTC) | Change | Undo |
+|---|-----------|--------|------|
+| 1 | 17:57:49 | Backup `/opt/hrm/backups/pre-plan62-20261204T175749Z`, verified | delete the folder when not needed |
+| 2 | 18:02–18:14 | GHCR images `6c2989498f62` (Actions) | none needed |
+| 3 | 18:26:06–18:34:06 | Deploy `6c2989498f62` (previous `efcac7c22d4f`), first attempt, 480 s: pull 164, up 191 (the bootstrap's migrations 88 — the four SEP062 —, reconcile 37: `directory-sync`'s roles default scope linked, its service account granted `manage-users view-users query-users`, the profile's declared attributes added `tenant_id scope_org_unit_id acceptance_fixture employee_id`, 3 changes), all healthy after 15 s; smoke 50 pass, 0 fail, 1 warning (the client-side port check) | `scripts/vps/deploy.ps1 -Rollback` (possible, not advised: see the OPS rollback note) |
+- P8 preliminaries (read-only): `ssh hrm-vps` → `hrm`; the demo runs `efcac7c22d4f` (16 containers), on `origin/main`; 21 GB free.
+- **The eight pictures after the deploy, before anything wrote** (with `older.env`, each alone, 18:35Z → 18:48:48Z): **8/8**. Every value
+  they record compared before/after: one difference, the predicted one — PartyAck checklist items 203 → 213 (D14: the reconciler gave the 10
+  Drafts their `InsuranceClosed`).
+- **`AcSep62VpsChecks`** (18:49Z → 18:52:50Z, each alone): **5/5 first run** — the release (16 containers on `6c2989498f62`, healthy; each
+  SEP062 migration applied once and the last of its context); the sync (Production, no override, `appsettings.Production.json` Enabled and
+  Required with `directory-sync`, `/health/ready` 200, no «not ready» line); the realm read from Keycloak's database (`manage-users`,
+  `query-users`, `view-users`; `roles` default scope; the profile declares `employee_id`, `tenant_id`, `scope_org_unit_id`,
+  `acceptance_fixture`); the reconciliation once as `hradmin` (examined 75, drift 0, **disabled 0**, without a Keycloak user 75, failed 0,
+  attention 75; enabled realm users 24 before and after); a record's page (an Executing record: «براءة الذمة» shown, «لم تبدأ», no form).
+- **The drift report for the owner** (`scripts/sep062-identity-drift-report.ps1` with `hradmin`'s session cookie through the browser
+  sign-in, 18:55Z; local file `artifacts/plan62/vps/drift-report-demo.txt`, not committed): 500 logins without a Keycloak user (425 active,
+  75 inactive; all with an employee), 0 leavers enabled in Keycloak, 0 failed provisionings, 75 needing attention («لا مستخدم مرتبط في
+  Keycloak»).
+- **The older server checks** (90, each alone, `older.env` + `sep062.env`, `--blame-hang-timeout 20m`; 18:56:43Z → 22:17:40Z, 3 h 21 min):
+  **87 of 90 at first**; `AC_WF_46_vps_the_sweeps_run_and_the_metrics_exist` rerun alone (22:18:40Z) passed — it reads the last 5,000 lines
+  of `idcard-web`'s log, which the checks before it had filled (the sweep runs every 10 minutes and had run: 22:08, 22:18) → **88 of 90**;
+  the two: `AC_POL_47` the migration (its local file left with the Windows machine, since PLAN-53) and `AC_POL_49` the migration (the template
+  drafts of PLAN-59's checks) — as in PLAN-61. The AC-LVA-57 Arabic attendance tour took ~16 min (12 in PLAN-61), inside the hang guard.
+- `scripts/vps/smoke.ps1 -RequireIntegrationWiring` (22:18:45Z → 22:19:40Z): 50 pass, 0 fail, 1 warning (the client-side port check).
+- Finished P8 (UTC): 2026-12-04T22:20Z
+- **PR #65's first run:** `Acceptance stage (prodlike-identity)` red — AC-SEP-62 7/8 (stack 548 s, the class 9 min 44 s): 62h read the
+  drift counter 0 → 0 although the reconciliation reported drift 1 (the exporter's scrape cache on a fast runner). Fixed (`29ee2b77`: poll
+  up to 15 s for the rise), built `-warnaserror`, formatted, pushed 19:00:24Z; no local stack beside the server suites. The demo keeps
+  `6c2989498f62` (the later commits change tests and documents only).
+- **PR #65's second run** (`29ee2b77`): `prodlike-identity` red again, 7/8 (stack 437 s, the class 9 min 9 s) — 62h passed; 62g read the
+  first copy's realm roles between the compensation's enable and its giving back of the roles (`[default-roles-hrmanagement]`). The
+  give-back ends by restoring the local login after reading the user and the roles back: the check now waits for that (`083731b6`), built,
+  formatted, pushed 19:59:15Z. Both CI findings were races in the test's reads, not in the product; the other reads of the class already
+  wait for the cut-off's last step (`IdpDisabledAt`).
+- **PR #65's third run** (`083731b6`, run 47413931059): **`prodlike-identity` green** (20:18:27Z → 20:39:28Z, 21 min: AC-SEP-62 8/8),
+  `prodlike` and `prodlike-final` green, the lab stages, cycle, policy, leastpriv, E2E, CodeQL and Gitleaks green. **`CI` red on a runner
+  fault:** 34 unit tests that start PowerShell crashed with «System.IO.FileLoadException: The given assembly name was invalid» (the name
+  arrived corrupted, «PublicKeyToken=b0ﾰ», exit 134) — the same tests passed on the two runs before and locally (7,724/7,724); `meta` and
+  the `Acceptance` aggregate followed it. The failed jobs re-run (`gh run rerun --failed`, attempt 2) at 20:56:18Z; no code changed.
+
+
 ## Decisions (with reasons)
 
 - **D1 (P-4) the snapshot store commits on its own scope/connection** (`IdentitySnapshotStore`), then the caller's tracked login is
