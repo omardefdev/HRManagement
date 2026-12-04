@@ -209,6 +209,7 @@ public static class HrManagementAuthorizationExtensions
             options.RolesPolicy(HrManagementPolicies.DevAnalyticsApprove, HrManagementRoles.Admin, HrManagementRoles.DevAnalytics, HrManagementRoles.PlatformAdmin);
             options.RolesPolicy(HrManagementPolicies.AuthDirectoryWrite, HrManagementRoles.Admin, HrManagementRoles.AuthDirectory);
             options.RolesPolicy(HrManagementPolicies.AuthDirectoryApprove, HrManagementRoles.Admin, HrManagementRoles.AuthDirectory);
+            options.RolesPolicy(HrManagementPolicies.AuthDirectoryLeaverReconcile, HrManagementRoles.Admin, HrManagementRoles.AuthDirectory);
 
             // PLAN-51 (decision 4): the roles-only writes, named with the same roles.
             options.RolesPolicy(HrManagementPolicies.ComplianceDsar, HrManagementRoles.Compliance, HrManagementRoles.PlatformAdmin);

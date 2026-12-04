@@ -119,6 +119,26 @@ namespace Auth.Directory.Infrastructure.Migrations
                     b.Property<Guid?>("EmployeeId")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("IdpDisabledAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("IdpDisabledBySeparationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("IdpProvisionedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("IdpProvisioningError")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("IdpProvisioningStatus")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("IdpRemovedRolesJson")
+                        .HasColumnType("text");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
 

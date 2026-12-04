@@ -150,6 +150,8 @@ public static class HrManagementPolicies
     public const string DevAnalyticsApprove = "DevAnalytics.Approve";
     public const string AuthDirectoryWrite = "AuthDirectory.Write";
     public const string AuthDirectoryApprove = "AuthDirectory.Approve";
+    /// <summary>PLAN-62: the leavers' reconciliation on demand and the identity drift report (roles configurable, D-51-2).</summary>
+    public const string AuthDirectoryLeaverReconcile = "AuthDirectory.LeaverReconcile";
 
     /// <summary>PLAN-51 (decision 4): the DSAR requests of Compliance, formerly <c>[Authorize(Roles = compliance,platform-admin)]</c>.</summary>
     public const string ComplianceDsar = "Compliance.Dsar";

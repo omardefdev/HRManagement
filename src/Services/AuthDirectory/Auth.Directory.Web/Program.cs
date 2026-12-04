@@ -7,6 +7,7 @@ using HRManagement.ServiceDefaults.Seeding;
 using Auth.Directory.Infrastructure.Consumers;
 using Auth.Directory.Infrastructure.Data;
 using Auth.Directory.Infrastructure.Keycloak;
+using Auth.Directory.Infrastructure.Services;
 using HRManagement.ServiceDefaults.Integration;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -36,6 +37,12 @@ builder.Services.AddDbContext<AuthDirectoryDbContext>((sp, options) =>
                sp.GetRequiredService<NpgsqlTenantSessionInterceptor>()));
 
 builder.Services.AddHttpClient<IKeycloakUserProvisioningService, KeycloakUserProvisioningService>();
+// PLAN-62 (SEP-C): the leaver's cut-off in Keycloak, its compensation, the daily reconciliation and the drift report.
+builder.Services.AddScoped<IIdentitySnapshotStore, IdentitySnapshotStore>();
+builder.Services.AddScoped<IdentityLeaverService>();
+builder.Services.AddScoped<IdentityLeaverReconciler>();
+builder.Services.AddScoped<IdentityDriftQuery>();
+builder.Services.AddHostedService<IdentityLeaverReconciliationJob>();
 builder.Services.AddHrCoreLookupClient(builder.Configuration);
 builder.Services.AddScoped<HRManagement.SharedKernel.Interfaces.IDirectoryEntrySyncService, Auth.Directory.Infrastructure.Services.DirectoryEntrySyncService>();
 builder.Services.AddScoped<DbContext>(sp => sp.GetRequiredService<AuthDirectoryDbContext>());

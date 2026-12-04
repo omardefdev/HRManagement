@@ -4,6 +4,7 @@ using System.Security.Claims;
 using Auth.Directory.Domain.Entities;
 using Auth.Directory.Infrastructure.Data;
 using Auth.Directory.Infrastructure.Keycloak;
+using Auth.Directory.Infrastructure.Services;
 using HRManagement.SharedKernel.SeparationOfDuties;
 using HRManagement.ServiceDefaults.Integration;
 using Microsoft.AspNetCore.Mvc;
@@ -18,15 +19,18 @@ public class AuthUsersController : Controller
     private readonly AuthDirectoryDbContext _db;
     private readonly IKeycloakUserProvisioningService _keycloak;
     private readonly IHrCoreLookupClient? _hrCoreLookup;
+    private readonly IdentityLeaverReconciler? _reconciler;
 
     public AuthUsersController(
         AuthDirectoryDbContext db,
         IKeycloakUserProvisioningService keycloak,
-        IHrCoreLookupClient? hrCoreLookup = null)
+        IHrCoreLookupClient? hrCoreLookup = null,
+        IdentityLeaverReconciler? reconciler = null)
     {
         _db = db;
         _keycloak = keycloak;
         _hrCoreLookup = hrCoreLookup;
+        _reconciler = reconciler;
     }
 
     private static Guid? ParseUserId(ClaimsPrincipal user)
@@ -37,6 +41,9 @@ public class AuthUsersController : Controller
 
     public async Task<IActionResult> Index()
     {
+        // PLAN-62: the leavers' logins the reconciliation could not settle.
+        if (_reconciler is not null)
+            ViewBag.NeedsAttention = await _reconciler.NeedsAttentionAsync(HttpContext.RequestAborted);
         return View(await _db.AuthUsers.AsNoTracking().OrderBy(u => u.Username).Take(SearchFilterBase.MaxPageSize).ToListAsync());
     }
 
@@ -151,6 +158,14 @@ public class AuthUsersController : Controller
             }
 
             remainingRoleNames.Add(role.Name);
+        }
+
+        // PLAN-62: a login a separation disabled is given back only by that separation's compensation (or PLAN-63's rehire), never here.
+        if (isActive && !user.IsActive && user.IdpDisabledBySeparationId is not null)
+        {
+            TempData["Error"] = "لا يمكن تفعيل حساب عطّله الفصل من هنا: يعود بتعويض الفصل نفسه أو بإعادة التعيين.";
+            await PopulateEditLookupsAsync(id, secondApproverId);
+            return View(user);
         }
 
         user.IsActive = isActive;

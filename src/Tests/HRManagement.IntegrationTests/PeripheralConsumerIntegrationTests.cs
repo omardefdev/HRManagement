@@ -17,6 +17,7 @@ using IT.Infra.Infrastructure.Data;
 using MassTransit;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using AdminSeparationConsumer = Admin.Logistics.Infrastructure.Consumers.SeparationCompletedConsumer;
@@ -193,7 +194,16 @@ public class PeripheralConsumerIntegrationTests
                 connections.Add(conn);
                 IntegrationTestHelpers.AddSqliteDbContext<AuthDirectoryDbContext>(services, conn);
                 services.AddSingleton(Mock.Of<IKeycloakUserProvisioningService>());
-                services.AddSingleton(Mock.Of<Microsoft.Extensions.Configuration.IConfiguration>());
+                // PLAN-62: the lab's settings — the sync off and not required, so the parties fall back to the local login.
+                services.AddSingleton<Microsoft.Extensions.Configuration.IConfiguration>(new Microsoft.Extensions.Configuration.ConfigurationBuilder()
+                    .AddInMemoryCollection(new Dictionary<string, string?>
+                    {
+                        ["Keycloak:DirectorySync:Enabled"] = "false",
+                        ["Keycloak:DirectorySync:Required"] = "false"
+                    })
+                    .Build());
+                services.AddScoped<Auth.Directory.Infrastructure.Services.IIdentitySnapshotStore, Auth.Directory.Infrastructure.Services.IdentitySnapshotStore>();
+                services.AddScoped<Auth.Directory.Infrastructure.Services.IdentityLeaverService>();
             },
             cfg =>
             {

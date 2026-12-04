@@ -45,9 +45,46 @@ Main folder: `/home/omar/HRManagement` (the owner's Linux notebook). Branch `fea
 - Paths inventory (read-only subagent, 17 min): `artifacts/plan62/p0-paths-inventory.md`.
 - Finished (UTC): 2026-12-04T08:50Z
 
+## P1 — the leaver (P-4, P-5)
+
+- `AuthUser`: `IdpProvisioningStatus` (`Pending|Succeeded|Failed`), `IdpProvisioningError`, `IdpProvisionedAt`, `IdpDisabledAt`,
+  `IdpDisabledBySeparationId`, `IdpRemovedRolesJson`; migration `20261204084941_SEP062_IdentityLifecycle` (six nullable columns, no data
+  change, no BOM; `has-pending-model-changes` clean).
+- Client: `KeycloakProvisionResult` names its `Outcome` (`Succeeded|Disabled|NotFound|Failed`), `StatusCode`, `IsTransient`
+  (`Attempted`/`Success` keep their old meaning for today's callers); new `FindUserIdByUsernameAsync` (exact), `GetUserAsync`,
+  `GetRealmRolesAsync`, `RemoveRealmRolesAsync`, `LogoutAsync`, `RevokeOfflineSessionsAsync` (each grant removed), `CountSessionsAsync`
+  (online + clients with an offline token), `ProbeAdminAccessAsync`; the client token kept per instance.
+- `IdentityLeaverService.CutOffAsync` (link by own username + employee_id → snapshot committed on its own through
+  `IIdentitySnapshotStore` → roles removed but `default-roles-*` → partial disable → logout → grants revoked → confirmed → only then
+  `IdpDisabledAt`/`IsActive=false`); `RestoreAsync` (only `IdpDisabledBySeparationId == id`, roles exactly, verified);
+  `ReturnAfterStatusAsync` (never a separation's login); `CutOffLoginsAsync` (the reconciliation's).
+- Party (evidence `auth:idp-disabled:{n}` + counts), compensation (`auth:idp-restored:{n}`), the two safety nets on `IdpDisabledAt`
+  (`IdentitySafetyNet`: retry, then the logins kept inactive and the failure counted), `supportedMax: 3` on the Auth consumer.
+- `IdentityLeaverReconciler` + `IdentityLeaverReconciliationJob` (daily, `AdvisoryLockKeys.IdentityLeaverReconciliation` 4_001_015,
+  tenants from the audit log), `IdentityDriftQuery`; `IdentityAdminController` (`api/auth-directory/admin`: antiforgery GET,
+  `leaver-reconcile` POST, `identity-drift` GET) under the new policy `AuthDirectory.LeaverReconcile` (hr-admin, auth-directory;
+  `OrgScopeCentralOnly`); meter `HRManagement.IdentityLifecycle` exported; the users screen lists «حسابات منفصلين تحتاج معالجة»;
+  `AuthUsers/Edit` refuses to re-enable a login a separation took.
+- Tests: `Sep062IdentityLeaverServiceTests` (14), `Sep062AuthPartyTests` (7), `SeparationCompletedConsumerTests` (adapted: the safety
+  net through the cut-off) — 23/23; unit filter (P-3's + Iam05/Ops039/Ten002/Outbox/ProductionWiring/Sep062) 792/792; architecture
+  guards (WriteActions, OrgScope, ModuleOverrides, InterfaceText, Gateway reach, GuardSelf) 250/250; integration subset 25 passed / 13
+  skipped (`PeripheralConsumerIntegrationTests` given the lab's settings: sync off and not required). Solution build 0/0.
+- Finished (UTC): 2026-12-04T09:10Z
+
 ## Decisions (with reasons)
 
-(see the final report §3; recorded here as they are taken)
+- **D1 (P-4) the snapshot store commits on its own scope/connection** (`IdentitySnapshotStore`), then the caller's tracked login is
+  reloaded: a consumer runs in its inbox transaction and a party rolls back to a savepoint on a fault.
+- **D2 (P-4) the disable is a partial update** (`{"enabled": false}`): Keycloak 24 keeps every attribute when the update carries no
+  attribute map, even one the live profile does not declare (the demo's).
+- **D3 (P-4) ownership**: a separation takes a login only if it was active when first touched; a login inactive locally but enabled in
+  Keycloak is cut off without an owner (its compensation never re-enables it).
+- **D4 (P-5) the reconciliation acts only on the drifted logins** (`CutOffLoginsAsync`), never on another active login of the same
+  employee; a confirmed login whose snapshot belongs to a separation keeps that owner and snapshot.
+- **D5 (P-5) a Keycloak user found without a local login** under `u_{employeeId:N}` with the employee's `employee_id` gets a local
+  login (committed by the store) so its snapshot and compensation exist; without the attribute → `auth:no-account`.
+- **D6 identifiers avoid the word "account"** (CodeQL's sensitive-name heuristic, PLAN-55): logins are `login`.
+- **D7 `AuthUsers/Edit` refuses to re-enable a login a separation disabled** (only its compensation or PLAN-63's rehire gives it back).
 
 ## Server changes and their undo
 
@@ -59,6 +96,6 @@ none yet
 
 ## Next step
 
-P1 — the code is drafted (AuthUser fields, client calls, IdentityLeaverService, snapshot store, party, safety nets, reconciler + job,
-admin API + policy, users screen list, Edit guard, unit tests Sep062IdentityLeaverServiceTests / Sep062AuthPartyTests); next: the
-migration `SEP062_IdentityLifecycle` (dotnet ef), build, the P1 tests, guards, format, commit.
+P2 — provisioning (IdentityProvisioningService with read-back, EmployeeCreatedConsumer ending as a party, RetryProvision /
+SyncFromKeycloak, the hire party on the account with the base's evidence override, default role + start-up check, Production and
+prod-like settings, KeycloakDirectorySyncHealthCheck), then the realm (manifest, renderer, Local template, reconcile.sh) and its tests.
