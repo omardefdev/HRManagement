@@ -663,9 +663,13 @@ public class AcS2s42TrustBoundaryTests
     {
         var used = await Sql("hr_contracts_db", "SELECT COALESCE(string_agg(DISTINCT \"EmployeeId\"::text, ','), '') FROM \"SeparationRecords\";");
         var exclude = string.Join(",", used.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(id => $"'{id}'").DefaultIfEmpty("'00000000-0000-0000-0000-000000000000'"));
+        // PLAN-62 (P-13): never an employee whose login is linked to a Keycloak user — the execution now cuts that user off in Keycloak,
+        // and a persona disabled would stop the classes that sign in as it. The gate under test is the same for any employee.
+        var linked = await AcceptanceLeaverFixture.LinkedEmployeesSqlListAsync();
         return await Sql("hr_core_db",
             "SELECT e.\"Id\" FROM \"Employees\" e JOIN \"EmploymentRecords\" r ON r.\"EmployeeId\"=e.\"Id\" " +
-            $"WHERE e.\"TenantId\"='{TenantA:D}' AND r.\"EndDate\" IS NULL AND e.\"CurrentStatus\"={ActiveEmployee} AND e.\"LegalHold\"=false AND e.\"Id\" NOT IN ({exclude}) ORDER BY e.\"CreatedAt\" LIMIT 1;");
+            $"WHERE e.\"TenantId\"='{TenantA:D}' AND r.\"EndDate\" IS NULL AND e.\"CurrentStatus\"={ActiveEmployee} AND e.\"LegalHold\"=false AND e.\"Id\" NOT IN ({exclude}) " +
+            $"AND e.\"Id\" NOT IN ({linked}) ORDER BY e.\"CreatedAt\" LIMIT 1;");
     }
 
     private static Task<HttpResponseMessage> CreateSeparationAsync(HttpClient http, string employee) =>

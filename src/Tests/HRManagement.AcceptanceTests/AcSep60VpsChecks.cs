@@ -90,7 +90,8 @@ public partial class AcOps36VpsBootTests
             "select indexdef from pg_indexes where indexname = 'IX_SeparationRecords_Tenant_Employee_Open'");
         var itemsShort = Sep60One(Sep60Contracts,
             $"select count(*) from \"SeparationRecords\" r where r.\"Status\" in ({Sep60OpenStatuses}) and " +
-            "(select count(*) from \"SeparationChecklists\" c where c.\"SeparationRecordId\" = r.\"Id\") <> 10");
+            // PLAN-62 (P-13): PLAN-60's ten items, whatever the eleventh — InsuranceClosed, which the reconciler adds to a record not executed yet.
+            "(select count(*) from \"SeparationChecklists\" c where c.\"SeparationRecordId\" = r.\"Id\" and c.\"Step\" <> 'InsuranceClosed') <> 10");
         var modes = Sql(Sep60Contracts,
             "select \"CompletionMode\", count(*) from \"SeparationChecklists\" group by 1 order by 1").ToList();
         var linked = Sep60One(Sep60Contracts,

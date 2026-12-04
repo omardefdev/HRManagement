@@ -1,0 +1,7 @@
+# PLAN-62 (AC-SEP-62g): hr-contracts-web with a one-minute separation party timeout, so a saga whose HR.Health party is held back (its
+# service stopped) times out into its intervention within the scenario. AcSep62AccessClearanceTests recreates the service with this
+# overlay and recreates it without it at the end.
+services:
+  hr-contracts-web:
+    environment:
+      Sagas__Separation__PartyTimeoutMinutes: "1"

@@ -364,6 +364,11 @@ public sealed class Sep060ExecutionTests
         Assert.Equal(SeparationStatus.Executing, (await ReadAsync(h, id)).Status);
     }
 
+    /// <summary>
+    /// The premise flipped in PLAN-62 (P-12 g): the interventions' cancel of a separation no longer refuses; with a reason it publishes the
+    /// saga's own cancellation (its compensation runs), and closes the intervention; the record's status stays as it is (PLAN-63 owns it).
+    /// Without a reason it is refused and nothing moves.
+    /// </summary>
     [Fact]
     public async Task The_interventions_cancel_refuses_a_separation_until_PLAN63()
     {
@@ -372,15 +377,19 @@ public sealed class Sep060ExecutionTests
         var intervention = new ProcessIntervention { SagaType = SagaTypeNames.Separation, CorrelationId = id, Reason = "تعثر", Status = ProcessInterventionStatuses.Open };
         h.Db.ProcessInterventions.Add(intervention);
         await h.Db.SaveChangesAsync();
-        var publish = new Mock<IPublishEndpoint>(MockBehavior.Strict);
+        var publish = new Mock<IPublishEndpoint>();
         var controller = new ProcessInterventionsController(h.Db, publish.Object, h.Services.GetRequiredService<IContractsRepository>())
         {
             ControllerContext = new ControllerContext { HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext() }
         };
 
-        var refused = Assert.IsType<ConflictObjectResult>(await controller.Cancel(intervention.Id, new ProcessInterventionsController.CancelRequest { Reason = "إلغاء" }, CancellationToken.None));
-        Assert.Equal(SeparationWorkflowRules.ExecutingCancelMessage, refused.Value);
+        Assert.IsType<BadRequestObjectResult>(await controller.Cancel(intervention.Id, new ProcessInterventionsController.CancelRequest { Reason = " " }, CancellationToken.None));
         Assert.Equal(ProcessInterventionStatuses.Open, (await h.Db.ProcessInterventions.AsNoTracking().SingleAsync(i => i.Id == intervention.Id)).Status);
+
+        Assert.IsType<OkObjectResult>(await controller.Cancel(intervention.Id, new ProcessInterventionsController.CancelRequest { Reason = "إلغاء" }, CancellationToken.None));
+        publish.Verify(p => p.Publish<ICancelSeparationSaga>(It.IsAny<object>(), It.IsAny<CancellationToken>()), Times.Once);
+        h.Db.ChangeTracker.Clear();
+        Assert.Equal(ProcessInterventionStatuses.Cancelled, (await h.Db.ProcessInterventions.AsNoTracking().SingleAsync(i => i.Id == intervention.Id)).Status);
         Assert.Equal(SeparationStatus.Executing, (await ReadAsync(h, id)).Status);
     }
 

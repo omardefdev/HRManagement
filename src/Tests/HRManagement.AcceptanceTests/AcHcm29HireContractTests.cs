@@ -271,7 +271,7 @@ public class AcHcm29HireContractTests
 
     // ── Journey building blocks (pattern of AC-HCM-27) ──────────────────────
 
-    private sealed record Session(EvidenceRecorder Recorder, string Tag, Ui Central, Ui Br1, Ui Approver, Ui Maker, Ui Checker);
+    private sealed record Session(EvidenceRecorder Recorder, string Tag, Ui Central, Ui Br1, Ui Approver, Ui Maker, Ui Checker, string CorrelationId);
 
     private sealed record RankedRequisition(string Id, string PositionId, string OrgUnitId, string Grade, IReadOnlyList<string> Ranked);
 
@@ -307,6 +307,71 @@ public class AcHcm29HireContractTests
         );
     }
 
+    /// <summary>
+    /// PLAN-62 (AC-SEP-62d): a hire through the hire saga, as AC-29a/d/g hire — requisition, offer approved and accepted, Hire, the contract
+    /// activated (AC-29d's test-only signature and commencement), the transaction moved to Executing with the non-PLAN-29 items completed
+    /// (AC-29g's test-only precondition), the appointment decision, then Step4Complete, which starts the hire saga. <paramref name="beforeHire"/>
+    /// runs right before the Hire (AC-SEP-62d stops Keycloak there), <paramref name="afterHire"/> right after it with the employee's id.
+    /// Returns the employee and the appointment transaction.
+    /// </summary>
+    internal static async Task<(string EmployeeId, string TransactionId)> HireThroughTheSagaAsync(
+        string tag, Func<Task>? beforeHire = null, Func<string, Task>? afterHire = null)
+    {
+        var s = await StartAsync(tag, "PLAN-62 (AC-SEP-62d): a hire through the hire saga, as AC-HCM-29 hires");
+        var req = await CreateRankedRequisitionAsync(s, tag, rankedCount: 1);
+        var bounds = await RequireGradeBoundsAsync(s, req);
+        var offer = await CreateOfferAsync(s, $"{tag}-offer", req.Ranked[0], bounds.Mid, req.Grade);
+        await SubmitAndApproveAsync(s, tag, offer);
+        await s.Central.PostAsync($"{tag}-accept", "ui/hr-core/OfferLetters/AcceptOffer", OfferDetails(offer), OfferOnBehalfEvidence.AcceptFields(offer), withEvidence: true);
+        Assert.Equal(OfferAccepted, await OfferStatusAsync(offer));
+
+        var appId = req.Ranked[0];
+        var nationalId = "62" + Random.Shared.NextInt64(100_000_000, 999_999_999).ToString(CultureInfo.InvariantCulture);
+        // Test-only precondition (as AC-17's): HR applications registered through the UI carry no national id.
+        await Sql($"UPDATE \"RecruitmentApplications\" SET \"NationalId\"='{nationalId}', \"NationalIdHash\"=NULL WHERE \"Id\"='{appId}';");
+
+        if (beforeHire is not null)
+            await beforeHire();
+        await s.Central.PostAsync($"{tag}-hire", "ui/hr-core/RecruitmentApplications/Hire", HirePage(appId), HireForm(appId, nationalId, req.OrgUnitId));
+        Assert.Equal(AppHired, await AppStatusAsync(appId));
+        var employeeId = await Sql($"SELECT \"HiredEmployeeId\" FROM \"RecruitmentApplications\" WHERE \"Id\"='{appId}';");
+        if (afterHire is not null)
+        {
+            await afterHire(employeeId);
+            s = await WithFreshTokensAsync(s);
+        }
+
+        var contractId = await WaitForTextAsync(s, $"{tag}-contract", TimeSpan.FromMinutes(2), () => ContractsSql(
+            $"SELECT \"Id\" FROM \"Contracts\" WHERE \"EmployeeId\"='{employeeId}' ORDER BY \"CreatedAt\" DESC LIMIT 1;"));
+        var txnId = await WaitForTextAsync(s, $"{tag}-transaction", TimeSpan.FromMinutes(2), () => ContractsSql(
+            $"SELECT \"Id\" FROM \"ServiceTransactions\" WHERE \"EmployeeId\"='{employeeId}' AND \"TransactionType\"='Appointment';"));
+
+        // AC-29d's test-only precondition, then the activation by the checker.
+        await ContractsSql(
+            "INSERT INTO \"ContractSignatures\" (\"Id\",\"TenantId\",\"ContractId\",\"SignedBy\",\"SignatureType\",\"SignedAt\",\"CreatedAt\",\"UpdatedAt\") " +
+            $"VALUES ('{Guid.NewGuid()}','{TenantA}','{contractId}','{employeeId}','Physical',now(),now(),now());" +
+            "INSERT INTO \"CommencementRecords\" (\"Id\",\"TenantId\",\"EmployeeId\",\"ContractId\",\"StartDate\",\"CreatedAt\",\"UpdatedAt\") " +
+            $"VALUES ('{Guid.NewGuid()}','{TenantA}','{employeeId}','{contractId}',current_date,now(),now());");
+        await s.Checker.PostAsync($"{tag}-activate", $"ui/hr-contracts/Contracts/Activate/{contractId}", $"ui/hr-contracts/Contracts/Details/{contractId}", [new("id", contractId)]);
+        Assert.Equal("Active", await ContractsSql($"SELECT \"Status\" FROM \"Contracts\" WHERE \"Id\"='{contractId}';"));
+
+        // AC-29g's test-only precondition, the decision, then Step4Complete (the hire saga starts).
+        await ContractsSql(
+            $"UPDATE \"ServiceTransactions\" SET \"State\"='Executing' WHERE \"Id\"='{txnId}';" +
+            "UPDATE \"HireChecklists\" SET \"IsCompleted\"=true, \"CompletedAt\"=now(), \"EvidenceRef\"=COALESCE(\"EvidenceRef\",'ac29:precondition') " +
+            $"WHERE \"ServiceTransactionId\"='{txnId}' AND \"Step\" NOT IN ('AppointmentDecisionIssued','PreEmploymentMedical','HireArchived');");
+        var wizardStep2 = $"ui/hr-contracts/HireWizard/Step2?transactionId={txnId}";
+        await s.Maker.PostAsync($"{tag}-issue-decision", "ui/hr-contracts/HireWizard/IssueAppointmentDecision", wizardStep2, [new("transactionId", txnId)]);
+        var wizardStep4 = $"ui/hr-contracts/HireWizard/Step4?transactionId={txnId}";
+        await s.Checker.PostAsync($"{tag}-complete", "ui/hr-contracts/HireWizard/Step4Complete", wizardStep4, [new("transactionId", txnId)]);
+        var state = await ContractsSql($"SELECT \"State\" FROM \"ServiceTransactions\" WHERE \"Id\"='{txnId}';");
+        Assert.True(state is "Completed" or "Archived", $"Step4Complete left the transaction {state}.");
+        WriteDbChecks(s, new { requisition = req.Id, offer, applicationId = appId, employeeId, contract = contractId, transaction = txnId, state });
+        s.Recorder.FlushTiming();
+        s.Recorder.WriteResult("Pass");
+        return (employeeId, txnId);
+    }
+
     private static async Task<Session> StartAsync(string tag, string scenario)
     {
         var central = AcceptanceHarness.RequirePersona("central-a");
@@ -324,7 +389,22 @@ public class AcHcm29HireContractTests
             new Ui(await CreateClientAsync(br1, correlationId), recorder, br1.Id, tag),
             new Ui(await CreateClientAsync(approver, correlationId), recorder, approver.Id, tag),
             new Ui(await CreateClientAsync(maker, correlationId), recorder, maker.Id, tag),
-            new Ui(await CreateClientAsync(checker, correlationId), recorder, checker.Id, tag));
+            new Ui(await CreateClientAsync(checker, correlationId), recorder, checker.Id, tag),
+            correlationId);
+    }
+
+    /// <summary>PLAN-62 (AC-SEP-62d): the steps after the Hire with new tokens (the earlier ones may have expired while Keycloak was stopped).</summary>
+    private static async Task<Session> WithFreshTokensAsync(Session s)
+    {
+        var central = AcceptanceHarness.RequirePersona("central-a");
+        var maker = AcceptanceHarness.RequirePersona("a-contracts-maker");
+        var checker = AcceptanceHarness.RequirePersona("a-contracts-checker");
+        return s with
+        {
+            Central = new Ui(await CreateClientAsync(central, s.CorrelationId), s.Recorder, central.Id, s.Tag),
+            Maker = new Ui(await CreateClientAsync(maker, s.CorrelationId), s.Recorder, maker.Id, s.Tag),
+            Checker = new Ui(await CreateClientAsync(checker, s.CorrelationId), s.Recorder, checker.Id, s.Tag)
+        };
     }
 
     private static async Task<HttpClient> CreateClientAsync(HRManagement.E2E.E2ePersona persona, string correlationId)

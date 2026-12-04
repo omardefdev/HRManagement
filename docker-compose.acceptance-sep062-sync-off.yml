@@ -1,0 +1,7 @@
+# PLAN-62 (AC-SEP-62c): auth-directory-web with the Keycloak directory sync disabled while docker-compose.acceptance-prodlike.yml requires
+# it (Keycloak__DirectorySync__Required=true). AcSep62AccessClearanceTests recreates the service with this overlay, proves that
+# /health/ready is not ready and that a separation's Auth.Directory party faults naming the disabled sync, then recreates it without it.
+services:
+  auth-directory-web:
+    environment:
+      Keycloak__DirectorySync__Enabled: "false"

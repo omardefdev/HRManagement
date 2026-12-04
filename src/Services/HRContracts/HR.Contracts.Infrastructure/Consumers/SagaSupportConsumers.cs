@@ -145,6 +145,12 @@ public class SeparationPartyAckChecklistConsumer(
 
         var record = await db.SeparationRecords.AsNoTracking()
             .FirstOrDefaultAsync(r => r.Id == m.SeparationRecordId, context.CancellationToken);
+        if (record?.Status == SeparationStatus.Completed)
+        {
+            await ReplaceFinalizePlaceholderAsync(m, step, context.CancellationToken);
+            return;
+        }
+
         if (record is null || record.Status is not (SeparationStatus.Executing or SeparationStatus.AwaitingIntervention))
             return;
 
@@ -200,6 +206,38 @@ public class SeparationPartyAckChecklistConsumer(
         item.EvidenceRef = evidence;
         item.SourceSystem = m.Party;
         await db.SaveChangesAsync(context.CancellationToken);
+    }
+
+    /// <summary>
+    /// PLAN-62: the saga's finalize can be consumed before the last party's acknowledgement, and then writes <c>saga:{Party}</c> on that
+    /// party's item. The party's own evidence (for Auth.Directory, the confirmed cut-off) replaces that placeholder and nothing else: the
+    /// item's completion, its time and its source stay as the finalize wrote them; an item with any other evidence is left as it is.
+    /// </summary>
+    private async Task ReplaceFinalizePlaceholderAsync(ISeparationPartyCompleted m, SeparationStep step, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(m.EvidenceRef))
+            return;
+        var clearanceService = SeparationClearanceRules.ServiceFor(step);
+        if (clearanceService is not null)
+            await SeparationClearanceChecklist.LockAsync(db, m.SeparationRecordId, ct);
+
+        var item = await db.SeparationChecklists.FirstOrDefaultAsync(c => c.SeparationRecordId == m.SeparationRecordId && c.Step == step, ct);
+        if (item is null || item.CompletionMode != SeparationStepCompletionMode.PartyAck
+            || !string.Equals(item.EvidenceRef, $"saga:{item.PartyName}", StringComparison.Ordinal))
+            return;
+
+        item.EvidenceRef = m.EvidenceRef.Length > 256 ? m.EvidenceRef[..256] : m.EvidenceRef;
+        if (clearanceService is not null && !item.IsCompleted)
+        {
+            var open = SeparationClearanceRules.OpenCount(
+                await db.SeparationClearanceItems.Where(i => i.SeparationRecordId == m.SeparationRecordId).ToListAsync(ct), clearanceService);
+            if (open > 0)
+                item.Notes = SeparationClearanceRules.OpenItemsNote(open);
+        }
+
+        logger.LogInformation("Separation {RecordId}: {Party}'s acknowledgement replaced the finalize's placeholder on {Step}.",
+            m.SeparationRecordId, m.Party, step);
+        await db.SaveChangesAsync(ct);
     }
 }
 

@@ -49,28 +49,43 @@ public class HirePartyAckConsumer(AuthDirectoryDbContext db, IConfiguration conf
         var employeeId = context.Message.EmployeeId;
         var logins = await db.AuthUsers.AsNoTracking()
             .Where(u => u.EmployeeId == employeeId)
-            .Select(u => new { u.IsActive, u.KeycloakUserId, u.IdpProvisioningStatus, u.IdpProvisioningError })
+            .Select(u => new { u.Id, u.IsActive, u.KeycloakUserId, u.IdpProvisioningStatus, u.IdpProvisioningError })
             .ToListAsync(context.CancellationToken);
 
         if (!DirectorySyncSettings.Enabled(configuration))
         {
             if (DirectorySyncSettings.Required(configuration))
                 throw new IdentityLifecycleException("تعذّر تزويد حساب الدخول في Keycloak: المزامنة مع Keycloak معطّلة والإعداد يشترطها (Keycloak:DirectorySync:Required)");
-            if (!logins.Any(l => l.IsActive))
-                throw new IdentityProvisioningPendingException("لا يوجد بعد حساب دليل نشط مرتبط بالموظف — بانتظار IEmployeeCreated.");
-            return "auth:sync-off";
+            var local = logins.FirstOrDefault(l => l.IsActive)
+                ?? throw new IdentityProvisioningPendingException("لا يوجد بعد حساب دليل نشط مرتبط بالموظف — بانتظار IEmployeeCreated.");
+            return await AcknowledgedAsync(local.Id, "auth:sync-off", context);
         }
 
         var provisioned = logins.FirstOrDefault(l =>
             l.IsActive && l.IdpProvisioningStatus == IdpProvisioningStatuses.Succeeded && !string.IsNullOrWhiteSpace(l.KeycloakUserId));
         if (provisioned is not null)
-            return $"auth:kc:{provisioned.KeycloakUserId}";
+            return await AcknowledgedAsync(provisioned.Id, $"auth:kc:{provisioned.KeycloakUserId}", context);
 
         var failed = logins.FirstOrDefault(l => l.IdpProvisioningStatus == IdpProvisioningStatuses.Failed);
         if (failed is not null)
             throw new IdentityLifecycleException(failed.IdpProvisioningError ?? "تعذّر تزويد حساب الدخول في Keycloak");
 
         throw new IdentityProvisioningPendingException("حساب الدخول في Keycloak لم يُزوَّد بعد — بانتظار تزويد الحساب.");
+    }
+
+    /// <summary>The acknowledgement's evidence, kept in the audit log beside the login (the hire saga keeps only the party's name).</summary>
+    private async Task<string> AcknowledgedAsync(Guid loginId, string evidence, ConsumeContext<IExecuteHireParty> context)
+    {
+        db.AuthAuditLogs.Add(new AuthAuditLog
+        {
+            Action = "HirePartyAcknowledged",
+            EntityType = nameof(AuthUser),
+            EntityId = loginId,
+            PerformedBy = "system:hire-saga",
+            Details = $"{evidence} transaction={context.Message.ServiceTransactionId:D}"
+        });
+        await db.SaveChangesAsync(context.CancellationToken);
+        return evidence;
     }
 
     protected override async Task CompensateAsync(ConsumeContext<IExecuteHireParty> context)

@@ -29,7 +29,7 @@ public class AcOps39KeycloakDataProtectionTests
     private const string Project = "hrm-acceptance";
     private static string LabServiceSecret => AcceptanceHarness.ResolveServiceClientSecret("svc-any") ?? "";
     private const string LabKeycloakDbPassword = "acceptance-keycloak-db-lab-only";
-    private const string Gateway = "http://localhost:6200";
+    internal const string Gateway = "http://localhost:6200";
     private static readonly string[] ComposeFiles =
     [
         "docker-compose.yml", "docker-compose.services.yml", "docker-compose.dev-profiles.yml",
@@ -271,7 +271,12 @@ public class AcOps39KeycloakDataProtectionTests
     }
 
     /// <summary>The browser sign-in through the gateway (code flow), as a person would: no password grant.</summary>
-    internal static async Task<(HttpClient Client, string Page)> BrowserSignInAsync(E2ePersona persona, string startPath, LabBrowser? browser = null)
+    internal static Task<(HttpClient Client, string Page)> BrowserSignInAsync(E2ePersona persona, string startPath, LabBrowser? browser = null) =>
+        BrowserSignInAsync(persona.Username, AcceptanceHarness.ResolvePassword(persona), persona.Id, startPath, browser);
+
+    /// <summary>PLAN-62: the same sign-in for a user that is not a persona (a leaver copy's account).</summary>
+    internal static async Task<(HttpClient Client, string Page)> BrowserSignInAsync(
+        string username, string password, string label, string startPath, LabBrowser? browser = null)
     {
         var client = new HttpClient(browser ?? new LabBrowser()) { Timeout = TimeSpan.FromSeconds(90) };
         var login = await client.GetAsync(Gateway + startPath);
@@ -280,8 +285,8 @@ public class AcOps39KeycloakDataProtectionTests
         Assert.Contains("login-actions/authenticate", action, StringComparison.Ordinal);
         var posted = await client.PostAsync(action, new FormUrlEncodedContent(new Dictionary<string, string>
         {
-            ["username"] = persona.Username,
-            ["password"] = AcceptanceHarness.ResolvePassword(persona),
+            ["username"] = username,
+            ["password"] = password,
             ["credentialId"] = "",
         }));
         var body = await posted.Content.ReadAsStringAsync();
@@ -295,7 +300,7 @@ public class AcOps39KeycloakDataProtectionTests
         var landed = posted.RequestMessage!.RequestUri!.ToString();
         var feedback = Regex.Match(body, "<title>(?<t>[^<]*)</title>|kc-feedback-text\">(?<f>[^<]*)<|id=\"input-error[^\"]*\"[^>]*>(?<e>[^<]*)<");
         Assert.True(posted.IsSuccessStatusCode && landed.StartsWith(Gateway, StringComparison.Ordinal),
-            $"browser sign-in of {persona.Id} ended with {(int)posted.StatusCode} at {landed.Split('?')[0]} ({WebUtility.HtmlDecode(feedback.Value).Trim()})");
+            $"browser sign-in of {label} ended with {(int)posted.StatusCode} at {landed.Split('?')[0]} ({WebUtility.HtmlDecode(feedback.Value).Trim()})");
         return (client, body);
     }
 

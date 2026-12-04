@@ -235,6 +235,38 @@ public sealed class Sep062ClearanceStatusTests
     }
 
     [Fact]
+    public async Task An_acknowledgement_after_the_finalize_replaces_only_its_placeholder_with_the_partys_evidence()
+    {
+        await using var h = new Sep060ApprovalHarness();
+        var published = new Published();
+        var record = await ExecutingAsync(h);
+        await ReportAsync(h, published, record, ProcessParties.AdminLogistics, "asset-assignment:a1");
+        await ReportAsync(h, published, record, ProcessParties.ItInfra);
+        await AckAsync(h, record, ProcessParties.Payroll, "payroll:settled");
+
+        // The finalize is consumed first: the parties not yet recorded get saga:{Party}.
+        await h.InScopeAsync(sp => new SeparationSagaFinalizedConsumer(sp.GetRequiredService<ContractsDbContext>(),
+                sp.GetRequiredService<IContractsRepository>(), NullLogger<SeparationSagaFinalizedConsumer>.Instance)
+            .Consume(Mock.Of<ConsumeContext<ISeparationSagaFinalized>>(c =>
+                c.Message == Mock.Of<ISeparationSagaFinalized>(m => m.SeparationRecordId == record.Id && m.Success)
+                && c.CancellationToken == CancellationToken.None)));
+        var auth = await Sep060Approved.ItemAsync(h, record.Id, SeparationStep.AccountDisabled);
+        Assert.Equal((true, "saga:" + ProcessParties.AuthDirectory), (auth.IsCompleted, auth.EvidenceRef));
+        var completedAt = auth.CompletedAt;
+
+        await AckAsync(h, record, ProcessParties.AuthDirectory, "auth:idp-disabled:1");
+        await AckAsync(h, record, ProcessParties.AdminLogistics, "admin-logistics:open=1");
+        await AckAsync(h, record, ProcessParties.Payroll, "payroll:other");
+
+        auth = await Sep060Approved.ItemAsync(h, record.Id, SeparationStep.AccountDisabled);
+        Assert.Equal((true, "auth:idp-disabled:1", completedAt, ProcessParties.AuthDirectory), (auth.IsCompleted, auth.EvidenceRef, auth.CompletedAt, auth.SourceSystem));
+        var assets = await Sep060Approved.ItemAsync(h, record.Id, SeparationStep.AssetsReturned);
+        Assert.Equal((false, "admin-logistics:open=1", "بنود مفتوحة: 1"), (assets.IsCompleted, assets.EvidenceRef, assets.Notes));
+        Assert.Equal("payroll:settled", (await Sep060Approved.ItemAsync(h, record.Id, SeparationStep.PayrollSettled)).EvidenceRef);
+        Assert.Equal(SeparationStatus.Completed, (await h.ReadAsync(record.Id)).Status);
+    }
+
+    [Fact]
     public void HR_Health_is_the_eighth_mandatory_party_with_its_item_at_the_end()
     {
         var parties = new SeparationSagaOptions().MandatoryParties;

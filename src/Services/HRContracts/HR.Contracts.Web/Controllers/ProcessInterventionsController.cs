@@ -20,8 +20,6 @@ public class ProcessInterventionsController(
     IPublishEndpoint publish,
     HR.Contracts.Application.Abstractions.IContractsRepository repository) : ControllerBase
 {
-    public const string SeparationCancelRefusedMessage = HR.Contracts.Domain.Services.SeparationWorkflowRules.ExecutingCancelMessage;
-
     /// <summary>PLAN-60: the token the two POSTs validate (they now write a separation record's status, or refuse it).</summary>
     [HttpGet("antiforgery")]
     public HRManagement.ServiceDefaults.Messaging.MessagingRepairAntiforgery Antiforgery(
@@ -116,11 +114,23 @@ public class ProcessInterventionsController(
         if (item.Status != ProcessInterventionStatuses.Open)
             return BadRequest("التدخل ليس مفتوحاً");
 
-        // PLAN-60 (§5): cancelling an executing separation is PLAN-63's compensation path; a hire's cancellation stays as it was.
+        // PLAN-62 (§1, P-12 g): a separation stuck in its intervention is cancelled through it, with a reason: the saga compensates the
+        // parties that acknowledged, in reverse order — Auth.Directory gives back only the logins this separation took, Admin.Logistics and
+        // IT.Infra withdraw their clearance items. The record's own fate after a compensation, and the other parties' compensation by
+        // marker, are PLAN-63's (the record stays as it is, visible). A hire's cancellation stays as it was.
         if (item.SagaType == SagaTypeNames.Separation)
-            return Conflict(SeparationCancelRefusedMessage);
-
-        if (item.SagaType == SagaTypeNames.Hire)
+        {
+            if (string.IsNullOrWhiteSpace(body?.Reason))
+                return BadRequest(HR.Contracts.Domain.Services.SeparationWorkflowRules.CancelReasonRequiredMessage);
+            await publish.Publish<ICancelSeparationSaga>(new
+            {
+                SeparationRecordId = item.CorrelationId,
+                Reason = body.Reason.Trim(),
+                CorrelationId = CorrelationIdFlow.Get(),
+                TenantId = TenantIdFlow.Get()
+            }, ct);
+        }
+        else if (item.SagaType == SagaTypeNames.Hire)
         {
             await publish.Publish<ICancelHireSaga>(new
             {

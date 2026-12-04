@@ -154,6 +154,14 @@ public sealed class Sep062ProvisioningTests
                 .FirstOrDefaultAsync(u => u.EmployeeId == employee);
         }
 
+        public async Task<string?> HireAcknowledgementAsync(Guid loginId)
+        {
+            using var scope = _provider.CreateScope();
+            return await scope.ServiceProvider.GetRequiredService<AuthDirectoryDbContext>().AuthAuditLogs.AsNoTracking()
+                .Where(a => a.Action == "HirePartyAcknowledged" && a.EntityId == loginId)
+                .Select(a => a.Details).SingleOrDefaultAsync();
+        }
+
         public async Task<AuthUser> WaitForStatusAsync(Guid employee, string status)
         {
             for (var i = 0; i < 100; i++)
@@ -241,6 +249,8 @@ public sealed class Sep062ProvisioningTests
         }
 
         Assert.Equal($"auth:kc:{login.KeycloakUserId}", done?.EvidenceRef);
+        // The hire saga keeps only the party's name: the evidence stays beside the login, with the transaction.
+        Assert.Equal($"auth:kc:{login.KeycloakUserId} transaction={transaction:D}", await h.HireAcknowledgementAsync(login.Id));
     }
 
     [Fact]
@@ -265,6 +275,8 @@ public sealed class Sep062ProvisioningTests
 
         Assert.Equal("auth:sync-off", done?.EvidenceRef);
         Assert.Empty(h.Kc.Calls);
+        var local = await h.LoginOfAsync(employee);
+        Assert.Equal($"auth:sync-off transaction={transaction:D}", await h.HireAcknowledgementAsync(local!.Id));
     }
 
     private static KeycloakDirectorySyncHealthCheck HealthCheck(Sep062FakeKeycloak kc, IConfiguration configuration)

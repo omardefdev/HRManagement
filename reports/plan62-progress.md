@@ -122,6 +122,38 @@ Main folder: `/home/omar/HRManagement` (the owner's Linux notebook). Branch `fea
   AreAllPartiesAcknowledged); `has-pending-model-changes` clean for HR.Contracts, Admin.Logistics, IT.Infra.
 - Finished (UTC): 2026-12-04T10:47Z
 
+## P4 — AC-SEP-62a..h, the fixture, the older classes, CI, the scripts (P-11, P-12, P-13, P-14, P-15)
+
+- Started (UTC): 2026-12-04T10:48Z
+- `AcSep62AccessClearanceTests` (`[RequiredAcceptance]`, a..h) + `AcSep62Journey.cs` (the databases, the acceptance Keycloak through
+  `directory-sync`'s own credentials, the stack's overlays and readiness, the interventions' API); overlays
+  `docker-compose.acceptance-sep062-sync-off.yml` (auth-directory-web's sync off) and `docker-compose.acceptance-sep062-timeout.yml`
+  (hr-contracts-web's party timeout 1 minute), each applied and taken back inside its test.
+- `AcceptanceLeaverFixture`: `AccountAsync` (the copy's Keycloak user once Succeeded, a generated password set through the admin API,
+  never printed), `CustodyAsync` (a privileged asset through its approval), `DeviceAsync`, `InsuranceAsync`,
+  `LinkedEmployeesSqlListAsync`; `AcHcm29HireContractTests.HireThroughTheSagaAsync` shared with 62d; `AcOps39…BrowserSignInAsync`
+  takes a start path (62a signs in at `/ui/ess/EssPortal`: `/ui/ess/` alone answers 404 at the gateway).
+- The older classes (P-13): `AcS2s42…FreeEmployeeAsync` and AcMsg40's Ac40e exclude the persona-linked employees (a separation of one
+  would now cut off a persona in Keycloak); `AcSep60VpsChecks` counts the items without `InsuranceClosed`; `AcIam52VpsChecks` reads the
+  sync as the release's own (no env override).
+- CI: `ci-scope.json` `AcSep62AccessClearanceTests` required, group `isolated` (each class alone: it stops Keycloak, recreates two
+  services); `ac-ownership.json` AC-SEP-62 (PLAN-62).
+- `scripts/sep062-validate.ps1` (10 checks; `-SelfTest` 26 planted defects) and `scripts/sep062-identity-drift-report.ps1` (read-only,
+  cookie/token by variable name; `-SelfTest` lists of 0/1/2) — both self-tests PASS.
+- Product changes this phase needed: separation cancel through its intervention (D16), the hire party's evidence in the audit log (D17),
+  a late acknowledgement replacing the finalize's placeholder (D19).
+- Reference check (one read-only subagent, 20 min, 11:18Z): 1 blocker, 2 likely, 4 minor; fixed: the Prometheus sample read its
+  timestamp (now the value after name and labels); 62d's later hire steps get fresh tokens after Keycloak's restart; 62h settles older
+  drift with a first run before the hand-enable and asserts `drift >= 1`; the finalize/acknowledgement race (D19) + the evidence reads
+  of b, c, e, f polled; the device cleanup falls back to `UserDevices/Edit` when no separation marked it. Kept: 62d writes its hire
+  steps under AC-HCM-29's evidence keys `62d-hire`/`62d-down` (as AC-17's helper does; the committed evidence is restored after the
+  runs); the insurance card's `Activate` is a POST with no form on the page (the action exists, `HrHealthWrite`).
+- Tests: unit `Sep062Provisioning` 10/10 (with the audit evidence); integration `Sep060ExecutionTests|Sep062` 21 passed, 2 skipped
+  (`Sep062ClearancePostgresTests` need `RUN_TESTCONTAINERS=true`; they run in P5's Testcontainers step); scripts' self-tests PASS;
+  after the fixes: build `-warnaserror` 0/0 (2m36s), unit 512/512 (Sep062, Sep060, Fun002, Wf045, PartyAck, the policy/org-scope/
+  interface-text/production-wiring/outbox guards), architecture 444/444; format clean.
+- Finished (UTC): 2026-12-04T11:45Z
+
 ## Decisions (with reasons)
 
 - **D1 (P-4) the snapshot store commits on its own scope/connection** (`IdentitySnapshotStore`), then the caller's tracked login is
@@ -150,6 +182,17 @@ Main folder: `/home/omar/HRManagement` (the owner's Linux notebook). Branch `fea
   Drafts get the item at the deploy's start, the 16 seeded Executing records keep 10 (AcSep60VpsChecks' «exactly 10» adapts).
 - **D15 (P-9) `AreAllPartiesAcknowledged`** counts AssetsReturned/ItAccessRevoked as acknowledged when the item carries its party's
   acknowledgement: `Completed` still means every mandatory party acknowledged; the clearance is shown apart.
+- **D16 (P-12 g) a separation's intervention can be cancelled, with a reason** (`ProcessInterventionsController.Cancel` publishes
+  `ICancelSeparationSaga`): PLAN-60 refused it pending PLAN-63, but the deliverable (the compensation gives back only what this
+  separation took) needs a product path to reach it; the record's own status after a compensation stays PLAN-63's (unchanged, visible).
+- **D17 (P-11 d) the hire party's evidence is written to Auth.Directory's audit log** (`HirePartyAcknowledged`, `auth:kc:{id}` or
+  `auth:sync-off` + the transaction): the hire saga keeps only the party's name, and the acceptance test must read the evidence.
+- **D18 (P-13) classes that execute a separation on a seeded employee exclude the persona-linked employees**: a separation now cuts the
+  login off in Keycloak, and a persona disabled there would break every later class.
+- **D19 (P-12) a party's acknowledgement consumed after the saga's finalize replaces only the finalize's `saga:{Party}` placeholder**
+  with the party's own evidence (and the open-items note of a clearance item still open); completion, time and source stay as the
+  finalize wrote them; an item with any other evidence is untouched. Found by the reference check: the finalize can be consumed first,
+  and the cut-off's evidence (`auth:idp-disabled:n`) was then lost.
 
 ## Server changes and their undo
 
@@ -161,7 +204,7 @@ none yet
 
 ## Next step
 
-P4 — the fixture's options (account password through the admin API, custody, device, insurance), `AcSep62AccessClearanceTests`
-(a..h) with its overlays and compose list, the older classes of P-13 (AC-SEP-60/61 item counts, AcSep60VpsChecks' 10 items,
-AcIam52VpsChecks' sync, hire journeys), ci-scope/ac-ownership, `sep062-validate.ps1` (+ -SelfTest), `sep062-identity-drift-report.ps1`,
-then the read-only reference check (subagent) before the first stack.
+P5 — disk/memory read (23 GB free, 8 GB available at 11:20Z), `prepare-keycloak-import.ps1 -Profile Acceptance`, the images one
+service at a time + the migrator, `acceptance-reset` + prod-like up (`-UseLocalBaseImages -NoBuild`), then P-14's order: journey,
+AcSep62 alone twice, main, isolated classes alone, s2s42; leastpriv; lab journey/main; scripts; seeded counts; `down -v`; the
+Testcontainers step with `RUN_TESTCONTAINERS=true`; the independent review.

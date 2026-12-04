@@ -112,7 +112,7 @@ outbox on every receive endpoint.
 | `ICommencementRecorded` | `CreateCommencementRecordHandler` | OutboxUnitOfWork |
 | `IStartHireSaga` | `PublishHireCaseHandler` | OutboxUnitOfWork |
 | `IStartSeparationSaga` | `ExecuteSeparationHandler` (PLAN-60: the execution alone, in the save that ends the contract and moves the record to `Executing`) | SingleSave |
-| `ICancelSeparationSaga` | none until PLAN-63 (PLAN-60: `CancelSeparationHandler` cancels a record before its execution only, and the interventions' Cancel refuses a separation; `IEventPublisher.CancelSeparationSagaAsync` stays for PLAN-63's compensation) | — |
+| `ICancelSeparationSaga` | `ProcessInterventionsController.Cancel` (PLAN-62: a separation in its intervention, with a reason; the saga compensates its acknowledged parties; `CancelSeparationHandler` still cancels a record before its execution only, and the record's fate after a compensation is PLAN-63's) | SingleSave |
 | `IResumeSeparationSaga`, `IResumeHireSaga`, `ICancelHireSaga` | `ProcessInterventionsController` | SingleSave |
 | `IProcessInterventionRequested` | `HireCommencementWatcher` (hosted service) | SingleSave |
 | `IProcessInterventionRequested` | `ProcessCandidateAcceptedHandler` (from `CandidateAcceptedConsumer`, `EmployeeOfferAcceptedConsumer`) | ConsumerOutbox |

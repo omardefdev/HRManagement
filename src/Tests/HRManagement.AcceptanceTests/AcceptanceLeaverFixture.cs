@@ -17,6 +17,15 @@ internal sealed record LeaverCopy(Guid EmployeeId, Guid ContractId, Guid OrgUnit
     public Guid? FormContract => HasContract ? ContractId : null;
 }
 
+/// <summary>PLAN-62 (P-11): a copy's Keycloak account; its password lives in memory only and is never printed (<see cref="ToString"/>).</summary>
+internal sealed record LeaverAccount(Guid LoginId, string Username, string KeycloakUserId, string Password)
+{
+    public override string ToString() => $"{Username} ({KeycloakUserId})";
+}
+
+/// <summary>PLAN-62 (P-11): a privileged asset in a copy's custody, and its assignment.</summary>
+internal sealed record LeaverCustody(Guid AssetId, Guid AssignmentId);
+
 /// <summary>
 /// PLAN-60 (P-12): the leaver fixture. Each scenario that separates someone takes a new copy of the template persona <c>a-leaver</c>
 /// (agency A, HQ), made by the screens alone — the URL and the token each page renders — and never the template itself:
@@ -163,6 +172,143 @@ internal static class AcceptanceLeaverFixture
             regimeClassified = new { records, exceptions }
         });
         return new LeaverCopy(employee, contract, unit, label);
+    }
+
+    // ── PLAN-62 (P-11): a copy's options, each made on the products' own screens by the people who own them (or, for the account, by
+    // provisioning itself). The templates are never changed; a copy's custody and device end returned, its Keycloak user disabled.
+
+    private static readonly TimeSpan ProvisioningWindow = TimeSpan.FromSeconds(120);
+
+    /// <summary>
+    /// The copy's Keycloak account: provisioned by Auth.Directory from <c>IEmployeeCreated</c> (the fixture waits for <c>Succeeded</c>), then
+    /// a password generated in memory and set through the admin API with the <c>directory-sync</c> client. Neither is printed or written.
+    /// </summary>
+    public static async Task<LeaverAccount> AccountAsync(LeaverCopy copy, EvidenceRecorder recorder)
+    {
+        var deadline = DateTime.UtcNow + ProvisioningWindow;
+        string[] row;
+        do
+        {
+            row = (await SeparationJourney.ReadAsync(Sep62Db.Auth,
+                    "SELECT \"Id\" || '|' || \"Username\" || '|' || COALESCE(\"KeycloakUserId\",'') || '|' || COALESCE(\"IdpProvisioningStatus\",'') || '|' || " +
+                    $"COALESCE(\"IdpProvisioningError\",'') FROM \"AuthUsers\" WHERE \"EmployeeId\"='{copy.EmployeeId:D}' ORDER BY \"CreatedAt\" LIMIT 1;"))
+                .Split('|');
+            if (row.Length >= 4 && row[3] is "Succeeded" or "Failed")
+                break;
+            await Task.Delay(TimeSpan.FromSeconds(2));
+        } while (DateTime.UtcNow < deadline);
+
+        Assert.True(row.Length >= 5 && row[3] == "Succeeded", $"{copy.Label}'s account is not provisioned: {string.Join('|', row.Skip(3))}");
+        var password = Sep62Keycloak.NewPassword();
+        using (var admin = await Sep62Keycloak.AdminAsync())
+            await Sep62Keycloak.SetPasswordAsync(admin, row[2], password);
+        recorder.CaptureHttp($"copy-account-{copy.Label}", "FIXTURE", "/fixture/leaver-account", 200,
+            new { copy = copy.Label, login = row[0], username = row[1], keycloakUserId = row[2], provisioning = row[3], password = "(set in memory)" });
+        return new LeaverAccount(Guid.Parse(row[0]), row[1], row[2], password);
+    }
+
+    /// <summary>
+    /// A privileged asset in the copy's custody: entered by <c>a-logistics-maker</c> (<c>Assets/CreateLegacy</c>, a value the policy classifies
+    /// privileged), handed over to the copy with evidence, and approved as AC-WF-45 approves (the logistics checker, then management).
+    /// </summary>
+    public static async Task<LeaverCustody> CustodyAsync(LeaverCopy copy, EvidenceRecorder recorder)
+    {
+        var name = $"{Sep62Db.Marker} laptop {copy.Label}";
+        using (var maker = await ScreenSession.OpenAsync("a-logistics-maker", recorder))
+        {
+            var created = await maker.PostAsync($"custody-asset-{copy.Label}", "ui/admin-logistics/Assets/CreateLegacy", "ui/admin-logistics/Assets/CreateLegacy",
+                new Dictionary<string, string>
+                {
+                    ["Name"] = name,
+                    ["Category"] = "حواسيب",
+                    ["Brand"] = "Lab",
+                    ["PurchaseDate"] = SeparationJourney.Iso(SeparationJourney.TodayInDamascus().AddDays(-60)),
+                    ["Value"] = "15000",
+                    ["Status"] = "InStorage",
+                    ["LegacyEntryReason"] = $"{Sep62Db.Marker}: أصل اختبار قبول مسند لنسخة المغادر"
+                });
+            Assert.True((int)created.Status is >= 300 and < 400, $"Assets/CreateLegacy: {(int)created.Status} {created.Alerts} {SeparationJourney.ValidationErrors(created.Html)}");
+        }
+
+        var assetRow = (await SeparationJourney.ReadAsync("admin_db",
+            $"SELECT \"Id\" || '|' || \"IsPrivileged\"::text FROM \"Assets\" WHERE \"Name\"='{name}' ORDER BY \"CreatedAt\" DESC LIMIT 1;")).Split('|');
+        Assert.True(assetRow.Length == 2 && Guid.TryParse(assetRow[0], out _), $"No asset named {name}.");
+        var asset = Guid.Parse(assetRow[0]);
+        Assert.True(assetRow[1] == "true", $"The asset of {copy.Label} is not privileged.");
+
+        using (var http = await AcS2s42TrustBoundaryTests.UiClientAsync("a-logistics-maker"))
+            await AcS2s42TrustBoundaryTests.AssignAsync(http, asset, copy.EmployeeId, $"{Sep62Db.Marker}-HANDOVER-{copy.Label}");
+        var (assignment, instance) = await CustodyJourney.AssignmentOfAsync(asset);
+        if (instance != Guid.Empty)
+        {
+            await CustodyJourney.ApproveFromInboxAsync("a-logistics-checker", instance, recorder);
+            await CustodyJourney.ApproveFromInboxAsync("a-management-approver", instance, recorder);
+        }
+
+        Assert.Equal(CustodyJourney.Active, await CustodyJourney.PollAsync(() => CustodyJourney.AssignmentStatusAsync(assignment), CustodyJourney.Active, TimeSpan.FromSeconds(60)));
+        recorder.CaptureHttp($"copy-custody-{copy.Label}", "FIXTURE", "/fixture/leaver-custody", 200, new { copy = copy.Label, asset, assignment, instance, privileged = true });
+        return new LeaverCustody(asset, assignment);
+    }
+
+    /// <summary>A device assigned to the copy, registered by <c>a-it</c> (<c>UserDevices/Create</c>).</summary>
+    public static async Task<Guid> DeviceAsync(LeaverCopy copy, EvidenceRecorder recorder)
+    {
+        var serial = $"AC62-{Guid.NewGuid():N}"[..20];
+        using (var it = await ScreenSession.OpenAsync("a-it", recorder))
+        {
+            var created = await it.PostAsync($"device-{copy.Label}", "ui/it-infra/UserDevices/Create", "ui/it-infra/UserDevices/Create",
+                new Dictionary<string, string>
+                {
+                    ["AssignedTo"] = copy.EmployeeId.ToString("D"),
+                    ["DeviceType"] = "Laptop",
+                    ["SerialNumber"] = serial,
+                    ["AssetTag"] = "PENDING",
+                    ["Status"] = "InUse"
+                });
+            Assert.True((int)created.Status is >= 300 and < 400, $"UserDevices/Create: {(int)created.Status} {created.Alerts} {SeparationJourney.ValidationErrors(created.Html)}");
+        }
+
+        var id = await SeparationJourney.ReadAsync("it_infra_db", $"SELECT \"Id\" FROM \"UserDevices\" WHERE \"SerialNumber\"='{serial}' LIMIT 1;");
+        Assert.True(Guid.TryParse(id, out var device), $"No device {serial}.");
+        recorder.CaptureHttp($"copy-device-{copy.Label}", "FIXTURE", "/fixture/leaver-device", 200, new { copy = copy.Label, device, serial });
+        return device;
+    }
+
+    /// <summary>An active insurance card of the copy: created and activated by <c>a-health</c> (<c>InsuranceCards/Create</c>, <c>Activate</c>).</summary>
+    public static async Task<Guid> InsuranceAsync(LeaverCopy copy, EvidenceRecorder recorder)
+    {
+        var member = $"AC62{Guid.NewGuid():N}"[..16];
+        var today = SeparationJourney.TodayInDamascus();
+        using var health = await ScreenSession.OpenAsync("a-health", recorder);
+        var created = await health.PostAsync($"insurance-{copy.Label}", "ui/hr-health/InsuranceCards/Create", "ui/hr-health/InsuranceCards/Create",
+            new Dictionary<string, string>
+            {
+                ["EmployeeId"] = copy.EmployeeId.ToString("D"),
+                ["MemberNumber"] = member,
+                ["Provider"] = "AC-SEP-62",
+                ["IssueDate"] = SeparationJourney.Iso(today.AddDays(-30)),
+                ["ExpiryDate"] = SeparationJourney.Iso(today.AddYears(1))
+            });
+        Assert.True((int)created.Status is >= 300 and < 400, $"InsuranceCards/Create: {(int)created.Status} {created.Alerts} {SeparationJourney.ValidationErrors(created.Html)}");
+        var id = await SeparationJourney.ReadAsync(Sep62Db.Health, $"SELECT \"Id\" FROM \"InsuranceCards\" WHERE \"MemberNumber\"='{member}' LIMIT 1;");
+        Assert.True(Guid.TryParse(id, out var card), $"No insurance card {member}.");
+        var activated = await health.PostAsync($"insurance-activate-{copy.Label}", $"ui/hr-health/InsuranceCards/Details/{card:D}", $"ui/hr-health/InsuranceCards/Activate/{card:D}");
+        Assert.Equal("1|false", await SeparationJourney.ReadAsync(Sep62Db.Health,
+            $"SELECT \"Status\"::text || '|' || \"IsCancelled\"::text FROM \"InsuranceCards\" WHERE \"Id\"='{card:D}';"));
+        recorder.CaptureHttp($"copy-insurance-{copy.Label}", "FIXTURE", "/fixture/leaver-insurance", 200, new { copy = copy.Label, card, member, activated = activated.Alerts });
+        return card;
+    }
+
+    /// <summary>
+    /// PLAN-62 (P-13): the employees whose login is linked to a Keycloak user (the personas', and copies'), as a SQL list for NOT IN. A class
+    /// that executes a seeded employee's separation picks outside it: the real cut-off would disable a persona that other classes sign in as.
+    /// </summary>
+    public static async Task<string> LinkedEmployeesSqlListAsync()
+    {
+        var linked = await SeparationJourney.ReadAsync(Sep62Db.Auth,
+            "SELECT COALESCE(string_agg(DISTINCT \"EmployeeId\"::text, ','), '') FROM \"AuthUsers\" WHERE \"EmployeeId\" IS NOT NULL AND \"KeycloakUserId\" IS NOT NULL;");
+        return string.Join(",", linked.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(id => $"'{id}'")
+            .DefaultIfEmpty("'00000000-0000-0000-0000-000000000000'"));
     }
 
     private static async Task AwaitUnitAsync(Guid employee, Guid unit, string label)
