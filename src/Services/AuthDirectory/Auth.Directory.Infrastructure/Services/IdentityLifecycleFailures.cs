@@ -15,6 +15,12 @@ public sealed class IdentityProviderUnavailableException(string message) : HttpR
 /// </summary>
 public sealed class IdentityLifecycleException(string message) : InvalidOperationException(message);
 
+/// <summary>
+/// PLAN-62 (P-6): the hire party's account is not provisioned yet (<c>Pending</c>, or no login yet). A <see cref="TimeoutException"/>, so
+/// the party's retries wait for <c>IEmployeeCreated</c> and its provisioning; the last attempt faults into the hire's intervention.
+/// </summary>
+public sealed class IdentityProvisioningPendingException(string message) : TimeoutException(message);
+
 internal static class IdentityLifecycleMessages
 {
     public const string CutOffPrefix = "تعذّر تعطيل حساب الدخول في Keycloak";

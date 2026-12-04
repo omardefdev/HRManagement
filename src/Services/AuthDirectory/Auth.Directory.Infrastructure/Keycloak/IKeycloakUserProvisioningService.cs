@@ -50,6 +50,12 @@ public interface IKeycloakUserProvisioningService
     /// <summary>How many sessions the user still has: online, and the clients that hold an offline token for him.</summary>
     Task<KeycloakCall<KeycloakSessionCount>> CountSessionsAsync(string keycloakUserId, CancellationToken ct = default);
 
+    /// <summary>
+    /// Sets the named attributes on the user, keeping every other field and attribute (the whole representation is read and written back,
+    /// as PLAN-52's scope removal does).
+    /// </summary>
+    Task<KeycloakProvisionResult> MergeAttributesAsync(string keycloakUserId, IReadOnlyDictionary<string, string> attributes, CancellationToken ct = default);
+
     /// <summary>The readiness check's probe: a client token, then a users query (it needs <c>query-users</c>).</summary>
     Task<KeycloakProvisionResult> ProbeAdminAccessAsync(CancellationToken ct = default);
 }

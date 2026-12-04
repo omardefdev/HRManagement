@@ -3,7 +3,39 @@
     ViewData["Title"] = "مستخدمو الدليل";
     var needsAttention = ViewBag.NeedsAttention as IReadOnlyList<Auth.Directory.Infrastructure.Services.IdentityAttentionItem>
         ?? Array.Empty<Auth.Directory.Infrastructure.Services.IdentityAttentionItem>();
+    var failedProvisionings = ViewBag.FailedProvisionings as IReadOnlyList<Auth.Directory.Domain.Entities.AuthUser>
+        ?? Array.Empty<Auth.Directory.Domain.Entities.AuthUser>();
 }
+@* PLAN-62 (P-6): the hires whose Keycloak account could not be provisioned, with the error and the retry. *@
+<div class="card mb-3" id="failed-provisionings">
+    <div class="card-header"><h3 class="card-title mb-0">فشل التزويد</h3></div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-sm mb-0">
+                <thead><tr><th>اسم المستخدم</th><th>الخطأ</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var f in failedProvisionings)
+                    {
+                        <tr>
+                            <td><a asp-action="Details" asp-route-id="@f.Id">@f.Username</a></td>
+                            <td>@f.IdpProvisioningError</td>
+                            <td>
+                                <form asp-action="RetryProvision" asp-route-id="@f.Id" method="post" class="d-inline">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn btn-xs btn-danger">إعادة المحاولة</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                    @if (failedProvisionings.Count == 0)
+                    {
+                        <tr><td colspan="3"><partial name="_HrEmptyState" model="@("لا حالات فشل في التزويد.")" /></td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
 <div class="card">
     <div class="card-header"><h3 class="card-title mb-0">المستخدمون</h3></div>
     <div class="card-body p-0">

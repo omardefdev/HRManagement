@@ -71,6 +71,51 @@ Main folder: `/home/omar/HRManagement` (the owner's Linux notebook). Branch `fea
   skipped (`PeripheralConsumerIntegrationTests` given the lab's settings: sync off and not required). Solution build 0/0.
 - Finished (UTC): 2026-12-04T09:10Z
 
+## P2 — provisioning, readiness, the realm (P-6, P-7)
+
+- `IdentityProvisioningService.EnsureAsync` (create or link on 409 by name + employee_id, default roles, **read-back** of employee_id,
+  tenant_id, scope_org_unit_id and the roles; a provisioned-name user that lost its attributes gets them written once; `MarkFailed`);
+  `EmployeeCreatedConsumer` (Pending → Ensure; ends as a party: transient with retries left rethrows, the last attempt or a business
+  failure saves Failed with its message under a savepoint; sync off and not required → Pending, nothing thrown; no early exit);
+  `RetryProvision` + a true `SyncFromKeycloak` (never «تمت مزامنة المستخدم» with the sync off); «فشل التزويد» on the users screen and the
+  retry on the details page; the hire party (`auth:kc:{id}`; Pending/no login → `IdentityProvisioningPendingException` (TimeoutException,
+  transient); Failed → faults; sync off not required → `auth:sync-off`); `HirePartyAckConsumerBase.ExecuteWithEvidenceAsync`.
+- Default role `hr-employee`, `AllowedDefaultRoles` + start-up check; Production `Enabled/Required/AdminClientId`; the prod-like overlay
+  mirrors them with `${ACCEPTANCE_SVC_CLIENT_SECRET}` and excludes the two negative personas from the reconciliation;
+  `KeycloakDirectorySyncHealthCheck` (ready tag, 60 s cache, a users query as the proof, reason logged).
+- The provisioning sends `firstName` and `lastName` (Keycloak 24's profile requires them for a user: without them the account is "not
+  fully set up" and the password grant answers 400 — found by the container test).
+- Realm: the manifest gives `directory-sync` exactly `realm-management` manage-users, view-users, query-users (rendered as the
+  `service-account-directory-sync` user in every profile, and in the Local template) **and the built-in `roles` default scope** (found by
+  the container test: Keycloak reads an admin's rights from the token's `resource_access`; the realm's default scopes are empty, so the
+  client's token carried no roles → 403 even with the roles); `reconcile.sh` sections 4 (the grant, guarded to that account and those
+  three roles) and 5 (the profile's missing declared attributes); its existing default-scope logic links `roles` on a live realm.
+- Tests: `Sep062ProvisioningTests` (8), `Sep062DefaultRoleValidationTests` (4), realm render tests adapted (the service account is not a
+  person) + 2 new, the wiring guard adapted (reconcile writes no user/group/role mapping except the one grant; `users/profile` allowed),
+  `AcOps39` (one bootstrap admin beside the service account); unit 105/105. Keycloak in a container (`Ops039KeycloakRealmImportTests`, 10):
+  the import grants the roles and a users query answers; reconcile repairs a live realm (roles, `roles` scope, `tenant_id`) then 0
+  changes; a provisioned user keeps its three attributes, a 409 links by name + attribute, its cut-off is confirmed by real Keycloak
+  (sessions 0, grants revoked, password grant refused) and its compensation gives back roles and attributes.
+
+## P3 — the clearance, HR.Health, version 3 (P-8, P-9, P-10) — in progress
+
+- Contracts `ISeparationClearanceItemsReported`, `ISeparationClearanceItemClosed` (+ `SeparationClearanceResolutions`,
+  `SeparationClearanceItemTypes`), `ISeparationClearanceStatusChanged`; rows in the inventory and the matrix.
+- Admin.Logistics: `AssetAssignment.PendingSeparationRecordId`; party/safety net mark + report (Active, ReturnedAt null); compensation
+  clears its marks + Withdrawn; `ReturnAssignment` and `AssetLossApprovedConsumer` publish the closures; migration
+  `20261204100347_SEP062_AssetPendingSeparation`.
+- IT.Infra: `UserDevice.PendingSeparationRecordId`, `ReturnEvidenceRef`; party keeps the revocation, marks + reports devices; safety
+  net the same (ticket says "reported n device(s)"); compensation restores permissions + withdraws; `ReturnFromLeaver` (ItInfraWrite,
+  antiforgery, reference required); migration `20261204100358_SEP062_DevicePendingSeparation`.
+- HR.Contracts: `SeparationClearanceItem` + `SeparationRecord.ClearanceStatus` / `ClearanceReportedServices`; migration
+  `20261204100337_SEP062_ClearanceItems` (RLS via `TenantRlsMigrationHelper.EnableRls`; `ClearanceStatus` default `NotStarted`);
+  `SeparationClearanceConsumer` (row lock per record, any order, never reopens); PLAN-60's rule changed for AssetsReturned/ItAccessRevoked
+  in the ack and finalize consumers; the record's «براءة الذمة» table; HR.Health the eighth party (`Sagas:Separation:MandatoryParties`
+  written out; the saga dedupes because the binder appends to the defaults); `InsuranceClosed`; `SchemaVersion = 3`; the four consumers
+  accept 3.
+- Tests so far: `Sep062ClearanceStatusTests` (11), `Sep062ClearancePartiesTests` (6), Sep060/Wf045/Peripheral adapted; unit 671/671 on
+  P3's filter; architecture 444/444; integration `Sep062SeparationCompletedVersionTests` (2) and `Sep062ClearancePostgresTests` (2) green.
+
 ## Decisions (with reasons)
 
 - **D1 (P-4) the snapshot store commits on its own scope/connection** (`IdentitySnapshotStore`), then the caller's tracked login is
@@ -85,6 +130,15 @@ Main folder: `/home/omar/HRManagement` (the owner's Linux notebook). Branch `fea
   login (committed by the store) so its snapshot and compensation exist; without the attribute → `auth:no-account`.
 - **D6 identifiers avoid the word "account"** (CodeQL's sensitive-name heuristic, PLAN-55): logins are `login`.
 - **D7 `AuthUsers/Edit` refuses to re-enable a login a separation disabled** (only its compensation or PLAN-63's rehire gives it back).
+- **D8 (P-7) `directory-sync` gets the built-in `roles` default client scope** beside its three roles: Keycloak evaluates admin rights
+  from the token's `resource_access`; reconcile's existing default-scope logic links it on a live realm (not a role mapping).
+- **D9 (P-6) the provisioning sends first and last names** (the display name split): Keycloak 24's profile requires them for a user.
+- **D10 (P-8) open custody = an `Active` assignment with no return** (a pending-approval assignment is not custody yet).
+- **D11 (P-9) the clearance's events of one record are serialized by a row lock** (`SELECT … FOR UPDATE` on the record) in the
+  consumer's transaction; the unique index backs it; the two clearance checklist items complete when acknowledged and clear.
+- **D12 (P-10) the saga dedupes `MandatoryParties`**: the configuration binder appends a configured array to the property's defaults.
+- **D13 (P-10) finding: a publisher that omits `SchemaVersion` sends none; the consumer reads 0, not the interface default 3**
+  (`Sep062SeparationCompletedVersionTests`); the saga now sets 3 and the four consumers accept 3.
 
 ## Server changes and their undo
 
@@ -96,6 +150,6 @@ none yet
 
 ## Next step
 
-P2 — provisioning (IdentityProvisioningService with read-back, EmployeeCreatedConsumer ending as a party, RetryProvision /
-SyncFromKeycloak, the hire party on the account with the base's evidence override, default role + start-up check, Production and
-prod-like settings, KeycloakDirectorySyncHealthCheck), then the realm (manifest, renderer, Local template, reconcile.sh) and its tests.
+P2's provisioning container test rerun (admin-cli offline scope mapping), then commit P2 (Auth.Directory, PartyAckConsumerBase, realm
+files, reconcile.sh, prod-like overlay, P2 tests) apart from P3's files; then finish P3 (rebuild unit project with IT.Infra.Web
+reference + lock file, rerun Sep062ClearanceParties, format, P3 commit).

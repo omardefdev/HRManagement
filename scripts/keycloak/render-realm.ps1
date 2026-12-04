@@ -185,6 +185,13 @@ $clients.Add($gateway)
 $directorySync = Copy-Plain $manifest.directorySyncClient
 $directorySyncEnv = [string]$directorySync["secretEnv"]
 $directorySync.Remove("secretEnv")
+# PLAN-62 (P-7): the service account's realm-management roles go on its user entry (below), not on the client.
+$directorySync.Remove("serviceAccountClientRoles")
+$directorySyncClientRoles = [ordered]@{}
+foreach ($property in $manifest.directorySyncClient.serviceAccountClientRoles.PSObject.Properties) {
+    if ($property.Name -eq "about") { continue }
+    $directorySyncClientRoles[$property.Name] = @($property.Value | ForEach-Object { [string]$_ })
+}
 $directorySync["secret"] = if ($labSecrets) { $labServiceSecret } else { Placeholder $directorySyncEnv }
 $clients.Add($directorySync)
 
@@ -243,6 +250,15 @@ switch ($Profile) {
         foreach ($user in $acceptancePersonaUsers) { $users.Add($user) }
     }
 }
+# PLAN-62 (P-7): the directory-sync service account, with exactly its realm-management roles (manage-users, view-users, query-users),
+# on every profile: the sync is required in Production (D-IDA-5) and a users query needs them. Keycloak links the user to its client.
+$users.Add([ordered]@{
+    username               = "service-account-directory-sync"
+    enabled                = $true
+    serviceAccountClientId = "directory-sync"
+    realmRoles             = @("default-roles-" + [string]$realm["realm"])
+    clientRoles            = $directorySyncClientRoles
+})
 $realm["users"] = $users.ToArray()
 
 # ---- checks and output --------------------------------------------------------------------------------------------
@@ -302,6 +318,14 @@ foreach ($client in $clients) {
     if ($kind -eq "gateway") {
         $plan.Add("urls${tab}$id${tab}$(Join-List $client['redirectUris'])${tab}$(Join-List $client['webOrigins'])${tab}$([string]$client['attributes']['post.logout.redirect.uris'])")
     }
+}
+# PLAN-62 (P-7): the directory-sync service account's client roles (reconcile grants the missing ones, to that account only), and the
+# user profile's declared attributes as compact JSON (reconcile adds the ones a live profile lacks; it changes or removes none).
+foreach ($clientName in $directorySyncClientRoles.Keys) {
+    $plan.Add("sarole${tab}directory-sync${tab}$clientName${tab}$(Join-List $directorySyncClientRoles[$clientName])")
+}
+foreach ($attribute in @($manifest.userProfile.attributes)) {
+    $plan.Add("upattr${tab}$([string]$attribute.name)${tab}$((Copy-Plain $attribute) | ConvertTo-Json -Depth 20 -Compress)")
 }
 $planText = ($plan -join "`n") + "`n"
 foreach ($forbidden in @($labServiceSecret) + @($envValues.Values | Where-Object { $_ -and $_ -ne $AppDomain -and $_ -ne $envValues["HRM_BOOTSTRAP_ADMIN_USER"] })) {

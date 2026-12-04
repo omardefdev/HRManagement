@@ -371,7 +371,8 @@ public class AcOps39KeycloakDataProtectionTests
             var gateway = production["clients"]!.AsArray().Single(c => (string?)c!["clientId"] == "hr-gateway-client")!;
             Assert.False((bool)gateway["directAccessGrantsEnabled"]!);
             Assert.Equal("external", (string?)production["sslRequired"]);
-            var admin = Assert.Single(production["users"]!.AsArray())!;
+            // PLAN-62: beside the directory-sync service account (not a person), one bootstrap administrator.
+            var admin = Assert.Single(production["users"]!.AsArray(), u => u!["serviceAccountClientId"] is null)!;
             Assert.Equal("UPDATE_PASSWORD", (string?)admin["requiredActions"]![0]);
         }
         finally

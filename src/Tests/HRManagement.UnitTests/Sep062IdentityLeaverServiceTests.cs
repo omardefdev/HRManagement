@@ -36,7 +36,8 @@ public sealed class Sep062IdentityLeaverServiceTests
                 .AddScoped<IIdentitySnapshotStore, IdentitySnapshotStore>()
                 .AddScoped<IdentityLeaverService>()
                 .AddScoped<IdentityLeaverReconciler>()
-                .AddScoped<IdentityDriftQuery>();
+                .AddScoped<IdentityDriftQuery>()
+                .AddScoped<IdentityProvisioningService>();
             _root = services.BuildServiceProvider();
             _scope = _root.CreateScope();
         }

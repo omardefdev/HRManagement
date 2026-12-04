@@ -1,9 +1,12 @@
 using Auth.Directory.Infrastructure.Data;
+using Auth.Directory.Domain.Entities;
+using Auth.Directory.Infrastructure.Keycloak;
 using Auth.Directory.Infrastructure.Services;
 using HRManagement.MessageContracts.Commands;
 using HRManagement.ServiceDefaults;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 
 namespace Auth.Directory.Infrastructure.Consumers;
 
@@ -33,19 +36,41 @@ public class SeparationPartyAckConsumer(IdentityLeaverService leaver) : Separati
 
 public class TransferPartyAckConsumer() : TransferPartyAckConsumerBase(ProcessParties.AuthDirectory);
 
-/// <summary>FUN-001-B: hire saga party — require AuthUser linked to EmployeeId.</summary>
-public class HirePartyAckConsumer(AuthDirectoryDbContext db) : HirePartyAckConsumerBase(ProcessParties.AuthDirectory)
+/// <summary>
+/// PLAN-62 (§2, P-6): the hire's Auth.Directory party waits for the Keycloak account. <c>IdpProvisioningStatus=Succeeded</c> with a
+/// <c>KeycloakUserId</c> → evidence <c>auth:kc:{KeycloakUserId}</c>; <c>Pending</c>, or no login yet, is transient (the party's retries
+/// wait for <c>IEmployeeCreated</c>); <c>Failed</c> faults. Where the sync is off and not required: the local login, evidence
+/// <c>auth:sync-off</c>.
+/// </summary>
+public class HirePartyAckConsumer(AuthDirectoryDbContext db, IConfiguration configuration) : HirePartyAckConsumerBase(ProcessParties.AuthDirectory)
 {
-    protected override async Task ExecuteAsync(ConsumeContext<IExecuteHireParty> context)
+    protected override async Task<string?> ExecuteWithEvidenceAsync(ConsumeContext<IExecuteHireParty> context)
     {
         var employeeId = context.Message.EmployeeId;
-        var exists = await db.AuthUsers.AsNoTracking()
-            .AnyAsync(u => u.EmployeeId == employeeId && u.IsActive, context.CancellationToken);
-        if (!exists)
+        var logins = await db.AuthUsers.AsNoTracking()
+            .Where(u => u.EmployeeId == employeeId)
+            .Select(u => new { u.IsActive, u.KeycloakUserId, u.IdpProvisioningStatus, u.IdpProvisioningError })
+            .ToListAsync(context.CancellationToken);
+
+        if (!DirectorySyncSettings.Enabled(configuration))
         {
-            throw new InvalidOperationException(
-                $"لا يوجد حساب دليل نشط مرتبط بالموظف {employeeId} — انتظر IEmployeeCreated أو أنشئ الحساب.");
+            if (DirectorySyncSettings.Required(configuration))
+                throw new IdentityLifecycleException("تعذّر تزويد حساب الدخول في Keycloak: المزامنة مع Keycloak معطّلة والإعداد يشترطها (Keycloak:DirectorySync:Required)");
+            if (!logins.Any(l => l.IsActive))
+                throw new IdentityProvisioningPendingException("لا يوجد بعد حساب دليل نشط مرتبط بالموظف — بانتظار IEmployeeCreated.");
+            return "auth:sync-off";
         }
+
+        var provisioned = logins.FirstOrDefault(l =>
+            l.IsActive && l.IdpProvisioningStatus == IdpProvisioningStatuses.Succeeded && !string.IsNullOrWhiteSpace(l.KeycloakUserId));
+        if (provisioned is not null)
+            return $"auth:kc:{provisioned.KeycloakUserId}";
+
+        var failed = logins.FirstOrDefault(l => l.IdpProvisioningStatus == IdpProvisioningStatuses.Failed);
+        if (failed is not null)
+            throw new IdentityLifecycleException(failed.IdpProvisioningError ?? "تعذّر تزويد حساب الدخول في Keycloak");
+
+        throw new IdentityProvisioningPendingException("حساب الدخول في Keycloak لم يُزوَّد بعد — بانتظار تزويد الحساب.");
     }
 
     protected override async Task CompensateAsync(ConsumeContext<IExecuteHireParty> context)

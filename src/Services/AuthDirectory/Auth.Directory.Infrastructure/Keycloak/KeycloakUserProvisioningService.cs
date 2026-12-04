@@ -60,13 +60,17 @@ public sealed class KeycloakUserProvisioningService : IKeycloakUserProvisioningS
         if (tenantId.HasValue)
             attributes[TenantIdAttribute] = [tenantId.Value.ToString("D")];
 
+        // PLAN-62: Keycloak 24's user profile requires the first and last names of a user (role "user"); without them the account is
+        // "not fully set up" and the person cannot sign in. The display name is split: its first word, then the rest (or the same word).
+        var (firstName, lastName) = SplitName(displayName.Length > 0 ? displayName : username);
         var payload = new
         {
             username,
             email,
             enabled = true,
             emailVerified = false,
-            firstName = displayName.Length > 0 ? displayName : username,
+            firstName,
+            lastName,
             attributes
         };
 
@@ -209,6 +213,44 @@ public sealed class KeycloakUserProvisioningService : IKeycloakUserProvisioningS
                 return response.IsSuccessStatusCode
                     ? KeycloakProvisionResult.Succeeded(KeycloakProvisionResult.ScopeRemoved)
                     : Fail("clear scope", response.StatusCode);
+            }
+        }
+    }
+
+    public async Task<KeycloakProvisionResult> MergeAttributesAsync(
+        string keycloakUserId, IReadOnlyDictionary<string, string> attributes, CancellationToken ct = default)
+    {
+        var path = $"users/{Escape(keycloakUserId)}";
+        var (readResult, current) = await SendAsync(HttpMethod.Get, path, null, "read user", ct);
+        using (current)
+        {
+            if (current is null)
+                return readResult;
+            if (current.StatusCode == HttpStatusCode.NotFound)
+                return KeycloakProvisionResult.NotFound("user not found");
+            if (!current.IsSuccessStatusCode)
+                return Fail("read user", current.StatusCode);
+
+            var user = JsonNode.Parse(await current.Content.ReadAsStringAsync(ct))?.AsObject()
+                ?? throw new InvalidOperationException("empty user representation");
+            if (user["attributes"] is not JsonObject map)
+            {
+                map = new JsonObject();
+                user["attributes"] = map;
+            }
+
+            foreach (var (name, value) in attributes)
+                map[name] = new JsonArray(value);
+
+            var (writeResult, response) = await SendAsync(
+                HttpMethod.Put, path, new StringContent(user.ToJsonString(), System.Text.Encoding.UTF8, "application/json"), "write attributes", ct);
+            using (response)
+            {
+                if (response is null)
+                    return writeResult;
+                return response.IsSuccessStatusCode
+                    ? KeycloakProvisionResult.Succeeded(keycloakUserId)
+                    : Fail("write attributes", response.StatusCode);
             }
         }
     }
@@ -518,6 +560,18 @@ public sealed class KeycloakUserProvisioningService : IKeycloakUserProvisioningS
     {
         _logger.LogWarning("Keycloak DirectorySync: {What} answered {Status}", what, (int)status);
         return KeycloakProvisionResult.Failed($"{what}: status {(int)status}", (int)status);
+    }
+
+    /// <summary>The first word, and the rest of the name (the same word when the name has one).</summary>
+    public static (string FirstName, string LastName) SplitName(string name)
+    {
+        var parts = name.Trim().Split(' ', 2, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return parts.Length switch
+        {
+            0 => ("-", "-"),
+            1 => (parts[0], parts[0]),
+            _ => (parts[0], parts[1])
+        };
     }
 
     private static string Escape(string keycloakUserId) => Uri.EscapeDataString(keycloakUserId);

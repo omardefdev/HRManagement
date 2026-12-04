@@ -36,7 +36,8 @@ public class Ops039RenderRealmTests
             Assert.Matches(@"^\$\{[A-Z][A-Z0-9_]*\}$", secret);
         }
 
-        foreach (var user in realm["users"]!.AsArray())
+        // PLAN-62: the directory-sync service account has no credential.
+        foreach (var user in realm["users"]!.AsArray().Where(u => u!["serviceAccountClientId"] is null))
             foreach (var credential in user!["credentials"]!.AsArray())
                 Assert.Matches(@"^\$\{(DEMO_USERS_PASSWORD|HRM_BOOTSTRAP_ADMIN_PASSWORD)\}$", (string?)credential!["value"]);
     }
@@ -150,7 +151,8 @@ public class Ops039RenderRealmTests
     [Fact]
     public void Production_has_one_bootstrap_administrator_who_must_change_the_password()
     {
-        var users = Ops039RealmRenders.Realm("Production")["users"]!.AsArray();
+        // PLAN-62: beside the directory-sync service account (not a person), one person: the bootstrap administrator.
+        var users = Ops039RealmRenders.Realm("Production")["users"]!.AsArray().Where(u => u!["serviceAccountClientId"] is null);
         var admin = Assert.Single(users)!;
         Assert.Equal(Ops039RealmRenders.BootstrapAdmin, (string?)admin["username"]);
         Assert.Equal(["UPDATE_PASSWORD"], admin["requiredActions"]!.AsArray().Select(x => (string?)x));
@@ -165,9 +167,39 @@ public class Ops039RenderRealmTests
         var demo = Ops039RealmRenders.Realm("Demo")["users"]!.AsArray().Select(u => (string?)u!["username"]).ToList();
         Assert.Contains("hradmin", demo);
         Assert.DoesNotContain(Ops039RealmRenders.BootstrapAdmin, demo);
-        var acceptance = Ops039RealmRenders.Realm("Acceptance")["users"]!.AsArray();
+        var acceptance = Ops039RealmRenders.Realm("Acceptance")["users"]!.AsArray().Where(u => u!["serviceAccountClientId"] is null).ToList();
         Assert.Equal(HRManagement.ServiceDefaults.Seeding.AcceptancePersonaCatalog.ApprovedPersonaCount, acceptance.Count);
         Assert.DoesNotContain(acceptance, u => (string?)u!["username"] == "hradmin" || (string?)u!["username"] == Ops039RealmRenders.BootstrapAdmin);
+    }
+
+    /// <summary>
+    /// PLAN-62 (P-7): every profile gives the directory-sync service account exactly realm-management's manage-users, view-users and
+    /// query-users (the sync is required in Production), and the reconcile plan carries the same grant and every declared attribute.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(AllProfiles))]
+    public void The_directory_sync_service_account_holds_exactly_its_three_admin_roles(string profile)
+    {
+        var accounts = Ops039RealmRenders.Realm(profile)["users"]!.AsArray().Where(u => u!["serviceAccountClientId"] is not null).ToList();
+        var account = Assert.Single(accounts)!;
+        Assert.Equal("directory-sync", (string?)account["serviceAccountClientId"]);
+        Assert.Equal("service-account-directory-sync", (string?)account["username"]);
+        var clientRoles = account["clientRoles"]!.AsObject();
+        Assert.Equal(["realm-management"], clientRoles.Select(c => c.Key));
+        Assert.Equal(["manage-users", "query-users", "view-users"],
+            clientRoles["realm-management"]!.AsArray().Select(r => (string?)r).OrderBy(r => r, StringComparer.Ordinal));
+        Assert.Null(account["credentials"]);
+    }
+
+    /// <summary>PLAN-62 (P-7): the Local template gives the service account the same three roles, so Development's enabled sync works.</summary>
+    [Fact]
+    public void The_local_template_gives_the_directory_sync_service_account_its_three_admin_roles()
+    {
+        var template = JsonNode.Parse(System.IO.File.ReadAllText(Path.Combine(HRManagement.TestSupport.RepoPaths.Root, "docker", "keycloak",
+            "realm-hrmanagement-dev.template.json")))!;
+        var account = Assert.Single(template["users"]!.AsArray(), u => (string?)u!["serviceAccountClientId"] == "directory-sync")!;
+        Assert.Equal(["manage-users", "query-users", "view-users"],
+            account["clientRoles"]!["realm-management"]!.AsArray().Select(r => (string?)r).OrderBy(r => r, StringComparer.Ordinal));
     }
 
     [Theory]

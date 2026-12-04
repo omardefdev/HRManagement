@@ -67,17 +67,18 @@ public abstract class HirePartyAckConsumerBase(string partyName) : IConsumer<IEx
 
         await PartyAckFlow.RunAsync(context, async () =>
         {
+            string? evidence = null;
             if (m.Compensate)
                 await CompensateAsync(context);
             else
-                await ExecuteAsync(context);
+                evidence = await ExecuteWithEvidenceAsync(context);
 
             await context.Publish<IHirePartyCompleted>(new
             {
                 m.ServiceTransactionId,
                 m.EmployeeId,
                 m.Party,
-                EvidenceRef = m.Compensate ? $"{partyName}:compensate" : $"{partyName}:ack",
+                EvidenceRef = m.Compensate ? $"{partyName}:compensate" : evidence ?? $"{partyName}:ack",
                 m.CorrelationId,
                 m.TenantId
             });
@@ -93,6 +94,16 @@ public abstract class HirePartyAckConsumerBase(string partyName) : IConsumer<IEx
     }
 
     protected virtual Task ExecuteAsync(ConsumeContext<IExecuteHireParty> context) => Task.CompletedTask;
+
+    /// <summary>
+    /// PLAN-62: a hire party that names its evidence (Auth.Directory's <c>auth:kc:{KeycloakUserId}</c>) overrides this one; the default
+    /// runs <see cref="ExecuteAsync"/> and keeps <c>{party}:ack</c>, so the other parties do not change.
+    /// </summary>
+    protected virtual async Task<string?> ExecuteWithEvidenceAsync(ConsumeContext<IExecuteHireParty> context)
+    {
+        await ExecuteAsync(context);
+        return null;
+    }
 
     /// <summary>FUN-001: light compensate (deactivate/ticket close) — not full separation reverse.</summary>
     protected virtual Task CompensateAsync(ConsumeContext<IExecuteHireParty> context) => Task.CompletedTask;

@@ -42,7 +42,10 @@ builder.Services.AddScoped<IIdentitySnapshotStore, IdentitySnapshotStore>();
 builder.Services.AddScoped<IdentityLeaverService>();
 builder.Services.AddScoped<IdentityLeaverReconciler>();
 builder.Services.AddScoped<IdentityDriftQuery>();
+builder.Services.AddScoped<IdentityProvisioningService>();
 builder.Services.AddHostedService<IdentityLeaverReconciliationJob>();
+// PLAN-62 (§2): a hire's default realm role is within the allowed list (hr-employee only, D-IDA-5), or the service does not start.
+DirectorySyncSettings.ValidateDefaultRoles(builder.Configuration);
 builder.Services.AddHrCoreLookupClient(builder.Configuration);
 builder.Services.AddScoped<HRManagement.SharedKernel.Interfaces.IDirectoryEntrySyncService, Auth.Directory.Infrastructure.Services.DirectoryEntrySyncService>();
 builder.Services.AddScoped<DbContext>(sp => sp.GetRequiredService<AuthDirectoryDbContext>());
@@ -53,6 +56,11 @@ builder.Services.AddServiceMassTransit(
 builder.Services.AddModuleAuthentication(builder.Configuration, builder.Environment);
 builder.Services.AddHrManagementAuthorizationPolicies();
 builder.Services.AddHrServiceHealthChecks<AuthDirectoryDbContext>(builder.Configuration);
+// PLAN-62 (D-IDA-5): with Keycloak:DirectorySync:Required, readiness is red when the sync cannot work.
+builder.Services.AddSingleton<Auth.Directory.Infrastructure.Health.KeycloakDirectorySyncHealthCheck>();
+builder.Services.AddHealthChecks()
+    .AddCheck<Auth.Directory.Infrastructure.Health.KeycloakDirectorySyncHealthCheck>(
+        Auth.Directory.Infrastructure.Health.KeycloakDirectorySyncHealthCheck.Name, tags: ["ready"]);
 
 var app = builder.Build();
 app.UseHrProductionMiddleware(app.Configuration);
