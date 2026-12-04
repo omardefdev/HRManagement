@@ -97,7 +97,7 @@ Main folder: `/home/omar/HRManagement` (the owner's Linux notebook). Branch `fea
   changes; a provisioned user keeps its three attributes, a 409 links by name + attribute, its cut-off is confirmed by real Keycloak
   (sessions 0, grants revoked, password grant refused) and its compensation gives back roles and attributes.
 
-## P3 — the clearance, HR.Health, version 3 (P-8, P-9, P-10) — in progress
+## P3 — the clearance, HR.Health, version 3 (P-8, P-9, P-10)
 
 - Contracts `ISeparationClearanceItemsReported`, `ISeparationClearanceItemClosed` (+ `SeparationClearanceResolutions`,
   `SeparationClearanceItemTypes`), `ISeparationClearanceStatusChanged`; rows in the inventory and the matrix.
@@ -113,8 +113,14 @@ Main folder: `/home/omar/HRManagement` (the owner's Linux notebook). Branch `fea
   in the ack and finalize consumers; the record's «براءة الذمة» table; HR.Health the eighth party (`Sagas:Separation:MandatoryParties`
   written out; the saga dedupes because the binder appends to the defaults); `InsuranceClosed`; `SchemaVersion = 3`; the four consumers
   accept 3.
-- Tests so far: `Sep062ClearanceStatusTests` (11), `Sep062ClearancePartiesTests` (6), Sep060/Wf045/Peripheral adapted; unit 671/671 on
-  P3's filter; architecture 444/444; integration `Sep062SeparationCompletedVersionTests` (2) and `Sep062ClearancePostgresTests` (2) green.
+- `SeparationWorkflowRules.AreAllPartiesAcknowledged`: an acknowledged clearance item counts (its party acknowledged; the clearance is
+  shown apart); the PLAN-60 reconciler adds `InsuranceClosed` only to a record not executed yet (D14).
+- Tests: `Sep062ClearanceStatusTests` (11), `Sep062ClearancePartiesTests` (6), Sep060/Wf045/Peripheral adapted; unit 1108/1108 on the
+  widened filter (Sep062, Sep060, Fun002, Wf045, Outbox R1-R4, TEN-002, PartyAck, Ops039, ProductionWiring, Syr, Fun001/005, Iam05);
+  architecture 444/444; integration with Testcontainers (Sep062 version + PostgreSQL, PeripheralConsumer, Int003, Fun002, Sep060*,
+  G3, EndToEnd, ContractLifecycle, Msg040, CrossTenantRls, Ac33, Fun001, Ops039 Keycloak): green after two fixes (D14, and
+  AreAllPartiesAcknowledged); `has-pending-model-changes` clean for HR.Contracts, Admin.Logistics, IT.Infra.
+- Finished (UTC): 2026-12-04T10:47Z
 
 ## Decisions (with reasons)
 
@@ -139,6 +145,11 @@ Main folder: `/home/omar/HRManagement` (the owner's Linux notebook). Branch `fea
 - **D12 (P-10) the saga dedupes `MandatoryParties`**: the configuration binder appends a configured array to the property's defaults.
 - **D13 (P-10) finding: a publisher that omits `SchemaVersion` sends none; the consumer reads 0, not the interface default 3**
   (`Sep062SeparationCompletedVersionTests`); the saga now sets 3 and the four consumers accept 3.
+- **D14 (P-10) the PLAN-60 reconciler adds `InsuranceClosed` only to a record not executed yet** (Draft, PendingApproval, Approved):
+  an Executing/AwaitingIntervention record from before keeps its ten items (its saga started with seven parties); on the demo the 10
+  Drafts get the item at the deploy's start, the 16 seeded Executing records keep 10 (AcSep60VpsChecks' «exactly 10» adapts).
+- **D15 (P-9) `AreAllPartiesAcknowledged`** counts AssetsReturned/ItAccessRevoked as acknowledged when the item carries its party's
+  acknowledgement: `Completed` still means every mandatory party acknowledged; the clearance is shown apart.
 
 ## Server changes and their undo
 
@@ -150,6 +161,7 @@ none yet
 
 ## Next step
 
-P2's provisioning container test rerun (admin-cli offline scope mapping), then commit P2 (Auth.Directory, PartyAckConsumerBase, realm
-files, reconcile.sh, prod-like overlay, P2 tests) apart from P3's files; then finish P3 (rebuild unit project with IT.Infra.Web
-reference + lock file, rerun Sep062ClearanceParties, format, P3 commit).
+P4 — the fixture's options (account password through the admin API, custody, device, insurance), `AcSep62AccessClearanceTests`
+(a..h) with its overlays and compose list, the older classes of P-13 (AC-SEP-60/61 item counts, AcSep60VpsChecks' 10 items,
+AcIam52VpsChecks' sync, hire journeys), ci-scope/ac-ownership, `sep062-validate.ps1` (+ -SelfTest), `sep062-identity-drift-report.ps1`,
+then the read-only reference check (subagent) before the first stack.

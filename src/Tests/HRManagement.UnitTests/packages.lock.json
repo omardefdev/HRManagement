@@ -942,6 +942,18 @@
           "SQLitePCLRaw.bundle_e_sqlite3": "[2.1.12, )"
         }
       },
+      "it.infra.web": {
+        "type": "Project",
+        "dependencies": {
+          "HRManagement.MessageContracts": "[1.0.0, )",
+          "HRManagement.ServiceDefaults": "[1.0.0, )",
+          "HRManagement.SharedKernel": "[1.0.0, )",
+          "HRManagement.Web.Shared": "[1.0.0, )",
+          "IT.Infra.Infrastructure": "[1.0.0, )",
+          "IT.Infrastructure.Domain": "[1.0.0, )",
+          "SQLitePCLRaw.bundle_e_sqlite3": "[2.1.12, )"
+        }
+      },
       "it.infrastructure.domain": {
         "type": "Project",
         "dependencies": {

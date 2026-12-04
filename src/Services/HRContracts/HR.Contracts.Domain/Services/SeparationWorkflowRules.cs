@@ -235,7 +235,10 @@ public static class SeparationWorkflowRules
     public static bool AreAllPartiesAcknowledged(IEnumerable<SeparationChecklist> steps)
     {
         var parties = steps.Where(s => s.IsRequired && s.CompletionMode == SeparationStepCompletionMode.PartyAck).ToList();
-        return parties.Count > 0 && parties.All(s => s.IsCompleted);
+        // PLAN-62 (§3): AssetsReturned and ItAccessRevoked complete with their clearance; their party acknowledged when the item carries
+        // its acknowledgement (D-SEP-5: the record completes with the clearance open, shown apart).
+        return parties.Count > 0 && parties.All(s => s.IsCompleted
+            || (SeparationClearanceRules.ServiceFor(s.Step) is not null && !string.IsNullOrWhiteSpace(s.EvidenceRef)));
     }
 
     public static IReadOnlyList<SeparationChecklist> GetIncompleteRequiredSteps(IEnumerable<SeparationChecklist> steps) =>

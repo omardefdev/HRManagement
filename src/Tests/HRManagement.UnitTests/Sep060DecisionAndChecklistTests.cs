@@ -169,7 +169,8 @@ public sealed class Sep060ChecklistModeTests
     [Fact]
     public void Every_step_has_its_mode_and_every_party_ack_its_saga_party()
     {
-        Assert.Equal(10, SeparationChecklistDefaults.DefaultSteps.Count);
+        // PLAN-62 (§4): eleven — InsuranceClosed (HR.Health) appended.
+        Assert.Equal(11, SeparationChecklistDefaults.DefaultSteps.Count);
         Assert.Equal(SeparationStepCompletionMode.System, SeparationChecklistDefaults.ModeFor(SeparationStep.DecisionIssued));
         Assert.Equal(SeparationStepCompletionMode.System, SeparationChecklistDefaults.ModeFor(SeparationStep.ContractTerminated));
         Assert.Equal(SeparationStepCompletionMode.Manual, SeparationChecklistDefaults.ModeFor(SeparationStep.EmployeeNotified));
@@ -177,7 +178,7 @@ public sealed class Sep060ChecklistModeTests
             .Where(s => SeparationChecklistDefaults.ModeFor(s) == SeparationStepCompletionMode.PartyAck)
             .Select(SeparationChecklistDefaults.PartyFor)
             .ToList();
-        // The seven PartyAck items are exactly the saga's mandatory parties, by ProcessParties' names.
+        // The eight PartyAck items are exactly the saga's mandatory parties, by ProcessParties' names (PLAN-62: HR.Health the eighth).
         Assert.Equal(new SeparationSagaOptions().MandatoryParties.Order(), parties.Order()!);
         Assert.Contains(ProcessParties.ItInfra, parties);
         Assert.Contains(ProcessParties.HrCore, parties);
@@ -333,18 +334,23 @@ public sealed class Sep060ChecklistModeTests
                 c.Message == Mock.Of<ISeparationPartyCompleted>(m => m.SeparationRecordId == record && m.Party == party && m.EvidenceRef == evidence)
                 && c.CancellationToken == CancellationToken.None)));
 
+    /// <summary>
+    /// PLAN-62 (§3): the meaning is kept for every item; ItAccessRevoked's acknowledgement completes it only when it says nothing is open
+    /// (<c>:clear</c>) — an open item of its service keeps it open until IT closes that item (Sep062ClearanceStatusTests).
+    /// </summary>
     [Theory]
-    [InlineData(ProcessParties.Payroll, SeparationStep.PayrollSettled)]
-    [InlineData(ProcessParties.ItInfra, SeparationStep.ItAccessRevoked)]
-    [InlineData(ProcessParties.HrCore, SeparationStep.HrCoreUpdated)]
-    [InlineData(ProcessParties.Archive, SeparationStep.Archived)]
-    public async Task An_executions_acknowledgement_completes_its_partys_item_with_no_person(string party, SeparationStep step)
+    [InlineData(ProcessParties.Payroll, SeparationStep.PayrollSettled, "payroll:settlement:1")]
+    [InlineData(ProcessParties.ItInfra, SeparationStep.ItAccessRevoked, "it-infra:perm=1:clear")]
+    [InlineData(ProcessParties.HrCore, SeparationStep.HrCoreUpdated, "payroll:settlement:1")]
+    [InlineData(ProcessParties.Archive, SeparationStep.Archived, "payroll:settlement:1")]
+    [InlineData(ProcessParties.Health, SeparationStep.InsuranceClosed, "health:insurance-cancelled:1")]
+    public async Task An_executions_acknowledgement_completes_its_partys_item_with_no_person(string party, SeparationStep step, string evidence)
     {
         await using var h = new Sep060ApprovalHarness();
         var record = await ExecutingAsync(h, "AwaitingParties");
-        await AckAsync(h, record.Id, party);
+        await AckAsync(h, record.Id, party, evidence);
         var item = await Sep060Approved.ItemAsync(h, record.Id, step);
-        Assert.Equal((true, (Guid?)null, party, "payroll:settlement:1"), (item.IsCompleted, item.CompletedBy, item.SourceSystem!, item.EvidenceRef!));
+        Assert.Equal((true, (Guid?)null, party, evidence), (item.IsCompleted, item.CompletedBy, item.SourceSystem!, item.EvidenceRef!));
     }
 
     [Theory]

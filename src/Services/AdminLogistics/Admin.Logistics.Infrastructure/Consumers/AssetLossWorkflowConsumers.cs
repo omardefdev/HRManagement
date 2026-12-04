@@ -48,6 +48,19 @@ public class AssetLossApprovedConsumer(
         AssetLostRules.ApplyLost(report.Asset, open, report, holderName);
         report.SettlementApprovedAt = m.OccurredAt;
         report.SettlementApprovedBy = m.SourceSystem;
+
+        // PLAN-62 (§3): a leaver's custody (marked by its separation) closes its clearance item on the approved loss — written off for
+        // damage beyond repair, lost otherwise — with the loss report as its evidence and the asset's value as the book value.
+        var resolution = report.Reason == AssetLossReason.DamagedBeyondRepair
+            ? SeparationClearanceResolutions.WrittenOff
+            : SeparationClearanceResolutions.Lost;
+        foreach (var assignment in open.Where(a => a.PendingSeparationRecordId is not null))
+        {
+            await SeparationClearanceReporting.PublishClosedAsync(
+                context, assignment, resolution, $"loss-report:{report.Id:N}", null, report.Asset.Value,
+                report.TenantId == Guid.Empty ? null : report.TenantId, context.CancellationToken);
+        }
+
         await db.SaveChangesAsync(context.CancellationToken);
         logger.LogInformation("Asset loss report {ReportId} confirmed after approval", m.LossReportId);
     }

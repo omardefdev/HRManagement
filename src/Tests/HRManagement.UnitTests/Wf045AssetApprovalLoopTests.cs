@@ -519,21 +519,28 @@ public sealed class Wf045AssetApprovalLoopTests
         public Task<string?> RunCompensateAsync(ConsumeContext<IExecuteSeparationParty> context) => CompensateAsync(context);
     }
 
-    private static ConsumeContext<IExecuteSeparationParty> SeparationOf(Guid employee)
+    private static ConsumeContext<IExecuteSeparationParty> SeparationOf(Guid employee, Guid? separation = null)
     {
         var message = new Mock<IExecuteSeparationParty>();
         message.SetupGet(m => m.EmployeeId).Returns(employee);
+        message.SetupGet(m => m.SeparationRecordId).Returns(separation ?? Guid.Empty);
         var context = new Mock<ConsumeContext<IExecuteSeparationParty>>();
         context.SetupGet(c => c.Message).Returns(message.Object);
         context.SetupGet(c => c.CancellationToken).Returns(CancellationToken.None);
         return context.Object;
     }
 
+    /// <summary>
+    /// PLAN-62 (§3): the premise flipped — the separation's party no longer returns custody. It marks the leaver's open custody and
+    /// reports it, leaving the asset in use; its compensation gives back only what this separation took (its marks), and custody someone
+    /// else closed is never touched. (Before PLAN-62: the execution set ReturnedAt and stored the asset, the compensation reopened them.)
+    /// </summary>
     [Fact]
     public async Task Compensation_reopens_what_the_saga_closed_and_nothing_someone_else_closed()
     {
         await using var db = NewDb();
         var employee = Guid.NewGuid();
+        var separation = Guid.NewGuid();
         var now = DateTime.UtcNow;
         Asset Stored(string tag, AssetStatus status) => new() { Name = "Laptop", TagNumber = tag, Status = status };
         var (held, withdrawn, rejected, returned) = (Stored("H", AssetStatus.InUse), Stored("W", AssetStatus.InStorage), Stored("R", AssetStatus.InStorage), Stored("B", AssetStatus.InStorage));
@@ -549,14 +556,18 @@ public sealed class Wf045AssetApprovalLoopTests
         db.AssetAssignments.AddRange(closed);
         await db.SaveChangesAsync();
         var consumer = new Compensating(db);
-        var context = SeparationOf(employee);
+        var context = SeparationOf(employee, separation);
 
-        await consumer.RunExecuteAsync(context);
-        Assert.NotNull(active.ReturnedAt);
-        Assert.Equal(AssetStatus.InStorage, held.Status);
+        Assert.Equal("admin-logistics:open=1", await consumer.RunExecuteAsync(context));
+        Assert.Null(active.ReturnedAt);
+        Assert.Equal(AssetAssignmentStatus.Active, active.Status);
+        Assert.Equal(AssetStatus.InUse, held.Status);
+        Assert.Equal(separation, active.PendingSeparationRecordId);
+        Assert.All(closed, a => Assert.Null(a.PendingSeparationRecordId));
 
-        await consumer.RunCompensateAsync(context);
+        Assert.Equal("admin-logistics:compensate-withdrawn:1", await consumer.RunCompensateAsync(context));
 
+        Assert.Null(active.PendingSeparationRecordId);
         Assert.Null(active.ReturnedAt);
         Assert.Equal(AssetStatus.InUse, held.Status);
         Assert.All(closed, a => Assert.NotNull(a.ReturnedAt));

@@ -56,6 +56,7 @@
     <ProjectReference Include="..\..\Services\Compliance\Compliance.Web\Compliance.Web.csproj" />
     <ProjectReference Include="..\..\Services\ITInfrastructure\IT.Infrastructure.Domain\IT.Infrastructure.Domain.csproj" />
     <ProjectReference Include="..\..\Services\ITInfrastructure\IT.Infra.Infrastructure\IT.Infra.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Services\ITInfrastructure\IT.Infra.Web\IT.Infra.Web.csproj" />
     <ProjectReference Include="..\..\Services\DevAnalytics\Dev.Analytics.Application\Dev.Analytics.Application.csproj" />
     <ProjectReference Include="..\..\Services\DevAnalytics\Dev.Analytics.Domain\Dev.Analytics.Domain.csproj" />
     <ProjectReference Include="..\..\Services\DevAnalytics\Dev.Analytics.Infrastructure\Dev.Analytics.Infrastructure.csproj" />

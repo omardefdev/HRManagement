@@ -10,8 +10,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace IT.Infra.Web.Controllers;
 
-public class UserDevicesController(ITInfraDbContext db, ICodeGenerationClient codeClient) : Controller
+public class UserDevicesController(ITInfraDbContext db, ICodeGenerationClient codeClient, MassTransit.IPublishEndpoint publish) : Controller
 {
+    public const string ReturnEvidenceRequiredMessage = "مرجع دليل الاستلام مطلوب لاستلام جهاز من موظف منفصل.";
+    public const string NotPendingSeparationMessage = "هذا الجهاز غير معلّق بفصل.";
+
     public async Task<IActionResult> Index() =>
         View(await db.UserDevices.AsNoTracking().OrderByDescending(x => x.CreatedAt).Take(SearchFilterBase.MaxPageSize).ToListAsync());
 
@@ -38,6 +41,9 @@ public class UserDevicesController(ITInfraDbContext db, ICodeGenerationClient co
         }
 
         model.AssetTag = tag!;
+        // PLAN-62: a device's clearance mark and its return evidence are set by the separation and by ReturnFromLeaver only.
+        model.PendingSeparationRecordId = null;
+        model.ReturnEvidenceRef = null;
 
         if (!ModelState.IsValid) return View(model);
         db.UserDevices.Add(model);
@@ -69,6 +75,44 @@ public class UserDevicesController(ITInfraDbContext db, ICodeGenerationClient co
         e.Status = model.Status;
         await db.SaveChangesAsync();
         TempData["Success"] = "تم التحديث";
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    /// <summary>
+    /// PLAN-62 (§3, P-8): IT receives a device from a leaver — it is detached (<c>AssignedTo</c> cleared), its mark cleared, and its
+    /// clearance item closed <c>Returned</c> with the evidence reference, which is required. Only a device a separation holds.
+    /// </summary>
+    [Authorize(Policy = HrManagementPolicies.ItInfraWrite)]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ReturnFromLeaver(Guid id, string? returnEvidenceRef)
+    {
+        var device = await db.UserDevices.FirstOrDefaultAsync(x => x.Id == id, HttpContext.RequestAborted);
+        if (device is null) return NotFound();
+        if (device.PendingSeparationRecordId is not Guid separationRecordId || device.AssignedTo is not Guid employeeId)
+        {
+            TempData["Error"] = NotPendingSeparationMessage;
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        var evidence = returnEvidenceRef?.Trim();
+        if (string.IsNullOrEmpty(evidence) || evidence.Length > 256)
+        {
+            TempData["Error"] = ReturnEvidenceRequiredMessage;
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        device.ReturnEvidenceRef = evidence;
+        device.AssignedTo = null;
+        device.PendingSeparationRecordId = null;
+        var closedBy = Guid.TryParse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? User.FindFirst("sub")?.Value, out var u)
+            ? u
+            : (Guid?)null;
+        await IT.Infra.Infrastructure.Consumers.SeparationClearanceReporting.PublishClosedAsync(
+            publish, device, separationRecordId, employeeId, HRManagement.MessageContracts.Events.SeparationClearanceResolutions.Returned, evidence, closedBy,
+            device.TenantId == Guid.Empty ? null : device.TenantId, HttpContext.RequestAborted);
+        await db.SaveChangesAsync(HttpContext.RequestAborted);
+        TempData["Success"] = "تم استلام الجهاز من الموظف المنفصل";
         return RedirectToAction(nameof(Details), new { id });
     }
 }

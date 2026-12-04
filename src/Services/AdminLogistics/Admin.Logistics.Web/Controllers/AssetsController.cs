@@ -31,7 +31,8 @@ public class AssetsController(
     AssetApprovalLoop approvalLoop,
     IPolicyEnforceClient policyClient,
     ICodeGenerationClient codeClient,
-    IAssetClassifier assetClassifier) : Controller
+    IAssetClassifier assetClassifier,
+    MassTransit.IPublishEndpoint publish) : Controller
 {
     public async Task<IActionResult> Index(
         string? q,
@@ -694,6 +695,16 @@ public class AssetsController(
         if (!string.IsNullOrWhiteSpace(evidenceRef))
             assignment.EvidenceRef = evidenceRef.Trim();
         if (asset is not null) asset.Status = AssetStatus.InStorage;
+
+        // PLAN-62 (§3): a leaver's custody (marked by its separation) closes its clearance item here, by its owner, with the evidence.
+        if (assignment.PendingSeparationRecordId is not null)
+        {
+            var evidence = !string.IsNullOrWhiteSpace(evidenceRef) ? evidenceRef.Trim() : returnFileId is Guid file ? $"file:{file:N}" : null;
+            await Admin.Logistics.Infrastructure.Consumers.SeparationClearanceReporting.PublishClosedAsync(
+                publish, assignment, HRManagement.MessageContracts.Events.SeparationClearanceResolutions.Returned, evidence, CurrentUserId(), null,
+                assignment.TenantId == Guid.Empty ? null : assignment.TenantId, HttpContext.RequestAborted);
+        }
+
         await db.SaveChangesAsync();
         TempData["Success"] = "تم استرداد العهدة";
         return RedirectToAction(nameof(Details), new { id = assetId });

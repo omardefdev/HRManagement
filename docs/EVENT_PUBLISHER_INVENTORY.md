@@ -120,6 +120,7 @@ outbox on every receive endpoint.
 | `IExecuteHireParty`, `IHireCaseCompleted`, `IProcessInterventionRequested`, `HirePartyTimeoutMsg` | `HireCaseStateMachine` | ConsumerOutbox |
 | `IExecuteSeparationParty`, `ISeparationCompleted`, `ISeparationSagaFinalized`, `IProcessInterventionRequested`, `SeparationPartyTimeoutMsg` | `SeparationStateMachine` | ConsumerOutbox |
 | `ISeparationPartyCompleted` | `ContractsSeparationPartyConsumer` | ConsumerOutbox |
+| `ISeparationClearanceStatusChanged` (PLAN-62: the clearance moved; PLAN-64 consumes it) | `SeparationClearanceConsumer` | ConsumerOutbox |
 
 ### Payroll
 
@@ -146,6 +147,18 @@ outbox on every receive endpoint.
 | `ILegalJudgmentIssued` | **No publisher** since PLAN-61 (§4, G-ER-03): `LegalCasesController.Close` published it with an empty employee for every case (a `LegalCase` has no employee and no outcome). The contract and HR.Contracts' `LegalJudgmentIssuedConsumer` stay; linking a case to an employee and a judgment with an employment effect is ER-F's (wave 2). A judicial separation is made by hand meanwhile (type judicial, the judgment's reference). | — |
 | `IDisciplinaryActionTaken` (PLAN-46: only on the approval of compliance then the authority; message id from the action; actions published before PLAN-46 are `ApprovedBeforeEngine` and never published again. PLAN-61: consumed by Payroll — its deduction and marker, no profile change — and by HR.Contracts' `DisciplinaryDismissalSeparationConsumer`, a `Dismissal` opening one separation Draft) | `DisciplinaryApprovalOutcomeConsumer.StageActionTakenAsync`, from the consumer of `IWorkflowOutcomeDecided` and from the owner-side sweep, both through `DisciplinaryApprovalService.ApplyOutcomeAsync` with the status change in one save | ConsumerOutbox |
 | `IExportJobRequested` | `ComplianceExportJobService.EnqueueAsync` | SingleSave |
+
+### Admin.Logistics, IT.Infra (PLAN-62: the clearance)
+
+| Event | Publisher | Pattern |
+|-------|-----------|---------|
+| `ISeparationClearanceItemsReported` (the leaver's open custody, marked with the separation; empty or not) | Admin.Logistics `SeparationPartyAckConsumer`, `SeparationCompletedConsumer` through `SeparationClearanceReporting.PublishReportAsync` (`[StagesOutboxMessages]`) | ConsumerOutbox |
+| `ISeparationClearanceItemClosed` (`Returned`, with the evidence) | Admin.Logistics `AssetsController.ReturnAssignment` through `SeparationClearanceReporting.PublishClosedAsync` | SingleSave |
+| `ISeparationClearanceItemClosed` (`Lost` or `WrittenOff`, the loss report and the asset's value) | Admin.Logistics `AssetLossApprovedConsumer` | ConsumerOutbox |
+| `ISeparationClearanceItemClosed` (`Withdrawn`) | Admin.Logistics `SeparationPartyAckConsumer` (compensation) | ConsumerOutbox |
+| `ISeparationClearanceItemsReported` (the devices assigned to the leaver, marked with the separation; empty or not) | IT.Infra `SeparationPartyAckConsumer`, `SeparationCompletedConsumer` through `SeparationClearanceReporting.PublishReportAsync` (`[StagesOutboxMessages]`) | ConsumerOutbox |
+| `ISeparationClearanceItemClosed` (`Returned`, a reference required) | IT.Infra `UserDevicesController.ReturnFromLeaver` through `SeparationClearanceReporting.PublishClosedAsync` | SingleSave |
+| `ISeparationClearanceItemClosed` (`Withdrawn`) | IT.Infra `SeparationPartyAckConsumer` (compensation) | ConsumerOutbox |
 
 ### Records.Archive, Dev.Analytics
 

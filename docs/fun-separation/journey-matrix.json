@@ -123,6 +123,18 @@
       "event": "IExecuteSeparationParty"
     },
     {
+      "id": "InsuranceClosed",
+      "separationStep": "InsuranceClosed",
+      "completionMode": "PartyAck",
+      "party": "HR.Health",
+      "mandatory": true,
+      "ownerRole": "hr-health",
+      "slaHours": 48,
+      "evidenceType": "party:HR.Health",
+      "service": "HR.Health",
+      "event": "IExecuteSeparationParty"
+    },
+    {
       "id": "SeparationCompleted",
       "separationStep": null,
       "completionMode": null,

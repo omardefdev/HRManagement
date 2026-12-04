@@ -158,6 +158,9 @@ namespace Admin.Logistics.Infrastructure.Migrations
                     b.Property<bool>("NeedsIntervention")
                         .HasColumnType("boolean");
 
+                    b.Property<Guid?>("PendingSeparationRecordId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("RequestedByName")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");

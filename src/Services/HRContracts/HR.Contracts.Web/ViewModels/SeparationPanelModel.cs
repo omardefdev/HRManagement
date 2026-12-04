@@ -21,6 +21,9 @@ public sealed class SeparationPanelModel
 
     public required IReadOnlyList<SeparationChecklist> Items { get; init; }
 
+    /// <summary>PLAN-62 (§3): the clearance («براءة الذمة») item by item, as the owning services reported and closed them. Read only.</summary>
+    public IReadOnlyList<SeparationClearanceItem> ClearanceItems { get; init; } = [];
+
     public string? EmployeeName { get; init; }
 
     public AdministrativeDecision? Decision { get; init; }
@@ -82,6 +85,10 @@ public sealed class SeparationPanelBuilder(
             .Where(c => c.SeparationRecordId == id)
             .OrderBy(c => c.Step)
             .ToListAsync(ct);
+        var clearance = await db.SeparationClearanceItems.AsNoTracking()
+            .Where(c => c.SeparationRecordId == id)
+            .OrderBy(c => c.Service).ThenBy(c => c.ReportedAt).ThenBy(c => c.ItemRef)
+            .ToListAsync(ct);
         var decision = record.DecisionId is Guid decisionId
             ? await db.AdministrativeDecisions.AsNoTracking().FirstOrDefaultAsync(d => d.Id == decisionId, ct)
             : null;
@@ -127,6 +134,7 @@ public sealed class SeparationPanelBuilder(
             RuleArticleLabel = HR.Contracts.Application.Services.SeparationTypeCatalog.ArticleLabel(rule?.Article),
             Record = record,
             Items = items,
+            ClearanceItems = clearance,
             EmployeeName = name,
             Decision = decision,
             Approval = approval,

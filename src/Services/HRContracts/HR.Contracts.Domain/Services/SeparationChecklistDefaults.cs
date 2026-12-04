@@ -16,6 +16,7 @@ public static class SeparationChecklistDefaults
     public const string PartyAdminLogistics = "Admin.Logistics";
     public const string PartyItInfra = "IT.Infra";
     public const string PartyArchive = "Records.Archive";
+    public const string PartyHealth = "HR.Health";
 
     public static IReadOnlyList<SeparationStep> DefaultSteps { get; } =
         Enum.GetValues<SeparationStep>().ToList();
@@ -32,6 +33,7 @@ public static class SeparationChecklistDefaults
         SeparationStep.EmployeeNotified => ("hr-contracts", 48),
         SeparationStep.ItAccessRevoked => ("it-infra", 48),
         SeparationStep.HrCoreUpdated => ("hr-core", 24),
+        SeparationStep.InsuranceClosed => ("hr-health", 48),
         _ => ("hr-contracts", 48)
     };
 
@@ -57,6 +59,7 @@ public static class SeparationChecklistDefaults
         SeparationStep.Archived => PartyArchive,
         SeparationStep.ItAccessRevoked => PartyItInfra,
         SeparationStep.HrCoreUpdated => PartyHrCore,
+        SeparationStep.InsuranceClosed => PartyHealth,
         _ => null
     };
 

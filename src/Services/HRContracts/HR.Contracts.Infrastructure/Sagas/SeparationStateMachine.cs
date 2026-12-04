@@ -36,6 +36,11 @@ public class SeparationSagaState : SagaStateMachineInstance
 public sealed class SeparationSagaOptions
 {
     public const string SectionName = "Sagas:Separation";
+    /// <summary>
+    /// The parties every separation waits for. PLAN-62 (§4): HR.Health is the eighth (its insurance cancelled with the separation's
+    /// marker); the list is also written out in HR.Contracts.Web/appsettings.json (<c>Sagas:Separation:MandatoryParties</c>). A saga
+    /// already running keeps the list it started with (its pending parties).
+    /// </summary>
     public string[] MandatoryParties { get; set; } =
     [
         ProcessParties.Payroll,
@@ -44,7 +49,8 @@ public sealed class SeparationSagaOptions
         ProcessParties.AuthDirectory,
         ProcessParties.AdminLogistics,
         ProcessParties.ItInfra,
-        ProcessParties.Archive
+        ProcessParties.Archive,
+        ProcessParties.Health
     ];
     public int PartyTimeoutMinutes { get; set; } = 30;
 }
@@ -58,6 +64,8 @@ public class SeparationStateMachine : MassTransitStateMachine<SeparationSagaStat
     {
         var opts = options.Value;
         var timeout = TimeSpan.FromMinutes(Math.Max(1, opts.PartyTimeoutMinutes));
+        // PLAN-62: the configuration binder appends Sagas:Separation:MandatoryParties to the defaults; each party is waited for once.
+        var mandatoryParties = string.Join(',', opts.MandatoryParties.Where(p => !string.IsNullOrWhiteSpace(p)).Distinct(StringComparer.OrdinalIgnoreCase));
 
         InstanceState(x => x.CurrentState);
 
@@ -95,7 +103,7 @@ public class SeparationStateMachine : MassTransitStateMachine<SeparationSagaStat
                     ctx.Saga.PayrollRegimeCode = ctx.Message.PayrollRegimeCode;
                     ctx.Saga.BusinessCorrelationId = ctx.Message.CorrelationId;
                     ctx.Saga.TenantId = ctx.Message.TenantId ?? Guid.Empty;
-                    ctx.Saga.PendingParties = string.Join(',', opts.MandatoryParties);
+                    ctx.Saga.PendingParties = mandatoryParties;
                     ctx.Saga.CompletedParties = "";
                     ctx.Saga.CreatedAt = DateTime.UtcNow;
                     ctx.Saga.UpdatedAt = DateTime.UtcNow;
@@ -272,7 +280,9 @@ public class SeparationStateMachine : MassTransitStateMachine<SeparationSagaStat
             SeparationRecordId = ctx.Saga.SeparationRecordId,
             TenantId = ctx.Saga.TenantId == Guid.Empty ? (Guid?)null : ctx.Saga.TenantId,
             ctx.Saga.SourceLegalRegimeId,
-            ctx.Saga.PayrollRegimeCode
+            ctx.Saga.PayrollRegimeCode,
+            // PLAN-62 (§4): the contract's version is on the wire, explicitly (an anonymous object without it carries none).
+            SchemaVersion = 3
         });
 
         await ctx.Publish<ISeparationSagaFinalized>(new

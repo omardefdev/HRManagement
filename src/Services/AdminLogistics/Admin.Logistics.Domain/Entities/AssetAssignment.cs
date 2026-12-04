@@ -78,5 +78,12 @@ public class AssetAssignment : AuditableEntity, IAssetApprovalRequest
     [Display(Name = "سبب السحب")]
     public string? WithdrawnReason { get; set; }
 
+    /// <summary>
+    /// PLAN-62 (§3): the separation whose clearance holds this custody open. Its party marks it and reports it; the item closes only by
+    /// the custody's own return with evidence, or an approved loss; the separation's compensation clears the mark.
+    /// </summary>
+    [Display(Name = "معلّقة بفصل")]
+    public Guid? PendingSeparationRecordId { get; set; }
+
     public Asset Asset { get; set; } = default!;
 }
