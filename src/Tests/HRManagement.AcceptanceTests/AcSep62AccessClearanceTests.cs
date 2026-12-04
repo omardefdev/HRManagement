@@ -1074,7 +1074,11 @@ public class AcSep62AccessClearanceTests
             Assert.True(summary.RootElement.GetProperty("drift").GetInt32() >= 1, $"leaver-reconcile found no drift: {body}");
             Assert.False(await Sep62Keycloak.EnabledAsync(admin, account.KeycloakUserId));
             Assert.True(OnlyDefaultRoles(await Sep62Keycloak.RealmRolesAsync(admin, account.KeycloakUserId)));
-            var after = await Sep62Stack.CounterAsync("auth-directory-web", "identity_leaver_drift_total");
+            // The exporter caches a scrape briefly (300 ms by default): on a fast runner the next read can still be the one before the
+            // reconciliation, so the rise is waited for (PR #65's first run read 0 → 0 within that window).
+            var after = before;
+            Assert.True(await PollAsync(async () => (after = await Sep62Stack.CounterAsync("auth-directory-web", "identity_leaver_drift_total")) >= before + 1,
+                TimeSpan.FromSeconds(15), TimeSpan.FromSeconds(1)), $"identity_leaver_drift_total stayed at {after} (before: {before}).");
             Assert.Equal(before + 1, after);
 
             using var contracts = await Sep62Api.AntiforgeryClientAsync(Maker, ReconcileAntiforgery);
