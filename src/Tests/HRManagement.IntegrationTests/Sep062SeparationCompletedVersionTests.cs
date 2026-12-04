@@ -144,19 +144,17 @@ public sealed class Sep062SeparationCompletedVersionTests
         });
 
         Assert.Equal(3, await SeenAsync(separation));
-        Assert.True(await env.Harness.Consumed.Any<ISeparationCompleted>(m => m.Context.Message.SeparationRecordId == separation));
-        IssuedCard? card = null;
-        for (var i = 0; i < 200; i++)
-        {
-            using var scope = env.Provider.CreateScope();
+        // The IDCard consumer itself has consumed the event, and the bus is idle: the one SQLite connection is read only then (a read
+        // beside the consumer's context raced on it: «unable to delete/modify user-function due to active statements»).
+        Assert.True(await env.Harness.GetConsumerHarness<IdCardSeparationConsumer>().Consumed
+            .Any<ISeparationCompleted>(m => m.Context.Message.SeparationRecordId == separation));
+        await env.Harness.InactivityTask;
+        IssuedCard card;
+        using (var scope = env.Provider.CreateScope())
             card = await scope.ServiceProvider.GetRequiredService<IDCardDbContext>().IssuedCards.AsNoTracking().SingleAsync(c => c.EmployeeId == employee);
-            if (card.Status != CardStatus.Active)
-                break;
-            await Task.Delay(50);
-        }
 
         // IDCard accepts version 3 (supportedMax: 3): it was not skipped, the leaver's card is revoked.
-        Assert.Equal(CardStatus.Revoked, card!.Status);
+        Assert.Equal(CardStatus.Revoked, card.Status);
     }
 
     /// <summary>
