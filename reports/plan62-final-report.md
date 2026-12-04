@@ -5,7 +5,6 @@ Branch `feature/plan-62-sep-access-cutoff-clearance` from `origin/main` `e75e1ed
 ([PLAN-62-AGENT-PROMPT](../docs/acceptance-plans/execution/PLAN-62-AGENT-PROMPT.md)) wins where it departs from it. The checkpoint with every
 reading is [plan62-progress.md](plan62-progress.md).
 
-<!-- DRAFT until P9: sections 2, 13 (the PR run), 14, 16 and 18 are completed with P7, P8 and the merge. -->
 
 ## 1. Summary per phase
 
@@ -16,11 +15,11 @@ reading is [plan62-progress.md](plan62-progress.md).
 | P2 | The provisioning at hire (created or linked, `hr-employee` only, read back), the visible failure and the real retry, the hire party; the sync required in Production with its readiness; the realm's sync client roles and profile attributes | `4fbcadad` |
 | P3 | The clearance: Admin.Logistics and IT.Infra report the leaver's custody and devices, their owners close each item with evidence, the record shows its clearance; HR.Health the eighth party; `ISeparationCompleted` published and read as version 3 | `48fbf624` |
 | P4 | AC-SEP-62a..h, the leaver fixture's options, the older classes, CI placement, `sep062-validate.ps1` and the drift report script; the reference check | `c4018a9a` |
-| P5 | Images and the prod-like stack; AC-SEP-62 twice alone, the other groups after it; leastpriv; the lab groups; the Testcontainers step; the independent review and its fixes | (P5) |
-| P6 | The documents and the «الحالة» lines | (P6) |
-| P7 | Local gates, the release branch, the PR | (P7) |
-| P8 | The demo server, beside the PR's checks | (P8) |
-| P9 | This report, the merge, the merge note | (P9) |
+| P5 | Images and the prod-like stack; AC-SEP-62 twice alone, the other groups after it; leastpriv; the lab groups; the Testcontainers step; the independent review and its fixes | `d49d858f` |
+| P6 | The documents and the «الحالة» lines | `18962b64` |
+| P7 | Local gates (two fixes), the release branch, PR #65 | `02380147`, `f760ca55`, `0e8391da`, `6c298949` |
+| P8 | The demo server beside the PR's checks; two test races CI found, fixed | `29ee2b77`, `083731b6`, `fe557092` |
+| P9 | This report, the merge, the merge note | this commit |
 
 ## 2. Commits
 
@@ -43,6 +42,8 @@ On `release/plan-62` (`git log e75e1ed5..release/plan-62`, oldest first; the P8 
 | `6c298949` | P7 | the feature merged `--no-ff` into `release/plan-62` (tree identical to `0e8391da`) |
 | `29ee2b77` | P8 | CI's first finding: 62h waits for the drift counter's rise |
 | `083731b6` | P8 | CI's second finding: 62g reads the roles once the login is restored |
+| `fe557092` | P8 | the demo server's results, the OPS deploy table |
+| (P9) | P9 | this report |
 
 ## 3. Decisions applied and deviations
 
@@ -361,7 +362,26 @@ the local file `artifacts/plan62/vps/drift-report-demo.txt`):
 
 ## 18. Timing
 
-(Completed at P9.)
+- **Started** 2026-12-04T08:12:37Z; P8 finished 22:20Z; the merge follows this report (its time in the merge note). **Wall-clock to the
+  report: ~14 h 10 min**, one continuous session (a context summary at P4 is not a stop); no stop, no `Resumed` line, no owner question.
+- **Phases (UTC):** P0 08:12–08:50 (the baseline stack 15 min 29 s); P1 → 09:10 (commit `6ce0c3a5`); P2 → 10:26 (`4fbcadad`); P3 →
+  10:47 (`48fbf624`); P4 10:48–11:45 (the reference check, a subagent, 20 min); P5 11:46–16:03 (4 h 17 min: images, three stacks, leastpriv,
+  Testcontainers, the review); P6 16:03–16:04; P7 16:03–17:57 (two fresh-clone CI-step runs); P8 17:58–22:20 (the server, beside the PR's
+  checks); P9 22:20–.
+- **Active vs waiting:** almost all of P5, P7 and P8 is waiting on builds, stacks, test runs and server checks, with the documents written
+  during those waits; waiting for CI overlapped the server work entirely (PR open 17:57Z, all green 21:39Z: 3 h 42 min over three runs).
+- **Builds:** baseline Debug `-warnaserror` 8 min 6 s; later Debug builds 2–5 min; Release `-warnaserror` 5 min 9 s. **Images:** 16 services
+  one at a time 22.5 min; 4 rebuilt after the review 5.6 min; the migrator 21 min. **Stacks:** prod-like 15 min 51 s, 15 min 36 s; lab 15 min
+  23 s; leastpriv stack 221 s (stage 11 min 16 s). **Testcontainers step** 17 min 24 s. **Local CI steps** 44 min (run 1), 46 min 50 s (run 2).
+- **AC-SEP-62 runs:** run 1 11 min 26 s, run 2 10 min 15 s, run 3 (first on a fresh stack) 11 min 39 s; CI 9 min 44 s, 9 min 9 s, then
+  green (stage 21 min). **Keycloak stops/starts** (each run: b and d): stopped in ~0.56 s, back and ready in 15.8–19.0 s.
+- **Server:** backup 21 s; the GHCR build 12 min 5 s; the deploy 480 s (pull 164, up 191, bootstrap 88, reconcile 37, healthy 15); downtime
+  of the services within the up stretch (~3 min); the eight pictures 13–17 min each pass; the five PLAN-62 checks 4 min; the older checks
+  3 h 21 min; the smoke 55 s.
+- **Actions minutes** (job time, `release/plan-62`): CI run 1 ~295 min, run 2 ~338 min, run 3 with its re-runs ~315 min, the GHCR build
+  ~48 min — about 1,000 runner-minutes, plus the documents-only run of the P8/P9 commits (reused).
+- **`scripts/plan-timing.ps1 -From 25 -To 67`** (Riyadh time, before the merge): `PLAN-62  14  2026-12-04 11:12  2026-12-04 11:13
+  2026-12-05 01:20  False 14:06` (14 commits, wall-clock 14 h 06 min to the P8 commit); PLAN-61 11:10, PLAN-60 15:53, PLAN-59 6:27.
 
 ## 19. Readiness note
 

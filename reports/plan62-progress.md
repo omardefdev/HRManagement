@@ -349,6 +349,10 @@ Main folder: `/home/omar/HRManagement` (the owner's Linux notebook). Branch `fea
   the `Acceptance` aggregate followed it. The failed jobs re-run (`gh run rerun --failed`, attempt 2) at 20:56:18Z; no code changed.
 
 
+## P9 — the final report, the merge, the merge note
+
+- Started 22:20Z. `reports/plan62-final-report.md` completed (19 sections).
+
 ## Decisions (with reasons)
 
 - **D1 (P-4) the snapshot store commits on its own scope/connection** (`IdentitySnapshotStore`), then the caller's tracked login is
