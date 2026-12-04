@@ -406,6 +406,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ci-local.ps1 -SkipTe
   ومطلوبة؛ كل منها يلغي ما لا يبقيه عبر `POST api/payroll/runs/{id}/cancel`. `Ac22PayrollResumeAfterKillTests` يبقى في `excluded[]`
   لأنه يقتل Payroll على مكدس مشترك (تمرين QA-G)، ويُثبت على المكدس prod-like المحلي.
 - `prodlike-policy` (PLAN-49) تحمل `AcPol49EnforceOverlayTests` وحده: مكدس prod-like جديد، ثم طبقة `pol49` عليه. وهي وظيفة مستقلة لأن الطبقة تغيّر المكدس، ولأن بدء مكدس ثانٍ داخل `prodlike` كان يتجاوز مهلتها.
+- `prodlike-identity` (PLAN-62) تحمل `AcSep62AccessClearanceTests` وحده (المجموعة `identity`): مكدس prod-like جديد بـ Keycloak القبول
+  والمزامنة مطلوبة. الصنف يوقف Keycloak ويعيد إنشاء `auth-directory-web` و`hr-contracts-web` بطبقتين (`docker-compose.acceptance-sep062-sync-off.yml`
+  و`-timeout.yml`) ويوقف `hr-health-web`، ويعيد كل ذلك كما تعرّفه ملفاته في آخر كل سيناريو؛ ومدته (~11 دقيقة) كانت قد تتجاوز بوظيفة
+  `prodlike` ستين دقيقة، فصارت وظيفته مستقلة، و`prodlike-final` ينتظرها. مهلتها 47 دقيقة (قاعدة QA-066).
 - `meta` تبدأ مكدسها وتنتظر نتائج `CI` كما كانت.
 - `E2E` لا ينتظر `CI`: لم يكن يأخذ منه غير نجاحه.
 - دفعة جديدة إلى PR تلغي تشغيله السابق كله (`concurrency` على مستوى سير العمل).

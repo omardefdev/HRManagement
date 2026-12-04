@@ -112,6 +112,7 @@
   - **موجب:** على ملف شبيه بالإنتاج مع Keycloak حقيقي، يُفصل موظف بدور `hr-core`. خلال دقائق يتحقق التالي: `enabled=false` في Keycloak، رفض الجلسة المفتوحة، لا أدوار realm، و`IdpDisabledAt` مسجّل.
   - **سالب:** Keycloak متوقف أثناء الفصل ← الطرف Faulted، والملحمة في `AwaitingIntervention`، ولا `ISeparationCompleted`. بعد الاستئناف تكتمل.
   - **سالب:** Auth.Directory يقلع في Production والمزامنة معطّلة ← health أحمر.
+- **الحالة:** ✅ عولجت في [PLAN-62](acceptance-plans/PLAN-62-sep-access-cutoff-clearance.md) (التعطيل والتزويد) — الفصل يسحب أدوار المغادر ويعطّله وينهي جلساته في Keycloak، ولا يُقرّ الطرف قبل تأكيد Keycloak؛ وتعذّر Keycloak أو المزامنة المعطّلة في الإنتاج يجعلان الطرف متعثراً بتدخل، بلا إقرار. الدليل: AC-SEP-62a وb وc وh في مجلد `AC-SEP-62` من تشغيل طلب الدمج.
 
 #### G-IDA-02 — حلقة اعتماد العهدة المميزة وفقدها لا تُغلق في الإنتاج
 
@@ -237,6 +238,7 @@
 - **التحقق المطلوب:**
   - **موجب:** تعيين مع Keycloak ← الإقرار يحمل `KeycloakUserId`.
   - **سالب:** Keycloak متوقف ← فشل ظاهر في القائمة، وإعادة المحاولة بعد عودته تنجح، والملحمة لا تكتمل قبل ذلك.
+- **الحالة:** ⚠️ عولج جزء في [PLAN-62](acceptance-plans/PLAN-62-sep-access-cutoff-clearance.md) — طرف Auth في saga التعيين يُقرّ بـ `auth:kc:<id>` لحساب زُوِّد في Keycloak وقُرئ راجعاً فقط، وحالة التزويد (`Pending`/`Succeeded`/`Failed` مع السبب) ظاهرة في «فشل التزويد»، و`RetryProvision` يعيد التزويد فعلاً. إقرارات IDCard وIT عند التعيين ← الموجة 2. الدليل: AC-SEP-62d في مجلد `AC-SEP-62` من تشغيل طلب الدمج.
 
 #### G-IDA-08 — النقل لا يغيّر نطاق الوصول ولا الأدوار
 
@@ -275,6 +277,7 @@
   - **سالب:** منح `hr-admin` دون اعتماد الشخص الثاني ← يبقى معلّقاً.
   - **سالب:** إعادة تسمية دور محمول ← رفض.
   - **موجب:** معيَّن جديد ← `hr-employee` فقط.
+- **الحالة:** ⚠️ عولج جزء في [PLAN-62](acceptance-plans/PLAN-62-sep-access-cutoff-clearance.md) — الدور الافتراضي `hr-employee` وحده (`Keycloak:DirectorySync:DefaultRealmRoles`)، والإقلاع يرفض دوراً خارج `AllowedDefaultRoles`؛ والحساب الجديد يحمل `hr-employee` و`default-roles-*` فقط. المعتمد الثاني الحقيقي لمنح الأدوار وإعادة تسميتها ← الموجة 2. الدليل: AC-SEP-62d و`Sep062DefaultRoleValidationTests`.
 
 #### G-IDA-10 — آلة حالة العهدة قابلة للتجاوز، وIDOR في إرجاع العهدة
 
