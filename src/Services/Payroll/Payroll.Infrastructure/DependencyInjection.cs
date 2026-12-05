@@ -42,9 +42,12 @@ public static class DependencyInjection
             services.AddHrPayrollExternalIntegrations(configuration);
             services.AddHrCoreLookupClient(configuration);
             services.AddHrCoreServiceRegimeClient(configuration);
+            // PLAN-64 (§3): a settlement's recalculation reads HR.Core's service record again.
+            services.AddHrCoreServiceRecordClient(configuration);
         }
         else
         {
+            services.AddHrCoreServiceRecordClient(null);
             services.AddHttpClient(HrCoreLookupClient.HttpClientName);
             services.AddScoped<IHrCoreLookupClient, HrCoreLookupClient>();
             services.Configure<HRManagement.SharedKernel.Exports.ExportJobOptions>(_ => { });

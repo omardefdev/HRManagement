@@ -56,6 +56,7 @@ public class ContractSeparationChainIntegrationTests
         var payrollDb = scope.GetDb<Payroll.Infrastructure.Data.PayrollDbContext>();
         var empId = Guid.NewGuid();
         payrollDb.EmployeePayProfiles.Add(TestDataFactory.CreateActivePayProfile(empId, 8000m));
+        Sep064PayrollTestData.SeedGoverningVersions(payrollDb);
         await payrollDb.SaveChangesAsync();
 
         var sepId = Guid.NewGuid();
@@ -70,7 +71,15 @@ public class ContractSeparationChainIntegrationTests
             CorrelationId = (string?)null,
             TenantId = (Guid?)null,
             Compensate = false,
-            RemainingLeaveDays = 0
+            RemainingLeaveDays = 0,
+            // PLAN-64 (§1): the execution's service snapshot (messages v4); the settlement is calculated by the governing version's rule.
+            SourceLegalRegimeId = "law50",
+            PayrollRegimeCode = "LAW_50_2004",
+            ServiceStartDate = (DateTime?)new DateTime(2015, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+            ServiceInterruptionDays = (int?)0,
+            LeaveDaysBalance = (decimal?)0m,
+            LeaveBalanceBasis = "اختبار",
+            SchemaVersion = 4
         });
 
         await IntegrationTestHelpers.AssertConsumedAsync<IExecuteSeparationParty>(scope.Harness);

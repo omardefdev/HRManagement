@@ -37,6 +37,8 @@ internal static class PayrollIntegrationTestSetup
         // QA-034 (moved from PLAN-59): the calculator asks HR.Core for service-regime payroll blockers and refuses without
         // a client; integration hosts get the declared fake (nobody blocked). The blocked path itself is PLAN-59.
         services.TryAddScoped<IHrCoreServiceRegimeClient, FakeHrCoreServiceRegimeClient>();
+        // PLAN-64 (P-5): a settlement passes the interim gate as a run does; integration hosts hold the real catalog's exceptions.
+        services.TryAddSingleton<IPayrollLegalControlGuard>(new Pay054CatalogGuard());
         services.AddScoped<PaymentOrderService>();
         services.AddScoped<IPaymentOrderCoordinator, PaymentOrderCoordinator>();
         services.AddScoped<PaymentBatchFileWriter>();

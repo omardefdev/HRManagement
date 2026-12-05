@@ -301,7 +301,8 @@ public class MassTransitEventPublisher(IPublishEndpoint publishEndpoint, IExecut
         int remainingLeaveDays = 0,
         string? sourceLegalRegimeId = null,
         string? payrollRegimeCode = null,
-        string? decisionNumber = null) =>
+        string? decisionNumber = null,
+        SeparationServiceSnapshot? service = null) =>
         publishEndpoint.Publish<HRManagement.MessageContracts.Commands.IStartSeparationSaga>(new
         {
             SeparationRecordId = separationRecordId,
@@ -316,7 +317,12 @@ public class MassTransitEventPublisher(IPublishEndpoint publishEndpoint, IExecut
             PayrollRegimeCode = payrollRegimeCode,
             // PLAN-63 (§1): the decision's number reaches HR.Core's vacated position version through the saga.
             DecisionNumber = decisionNumber,
-            SchemaVersion = 3
+            // PLAN-64 (§1): the execution's service snapshot; Payroll settles with it.
+            ServiceStartDate = service?.ServiceStartDate is DateOnly start ? start.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc) : (DateTime?)null,
+            ServiceInterruptionDays = service?.ServiceInterruptionDays,
+            LeaveDaysBalance = service?.LeaveDaysBalance,
+            LeaveBalanceBasis = service?.LeaveBalanceBasis,
+            SchemaVersion = 4
         }, ct);
 
     [StagesOutboxMessages]

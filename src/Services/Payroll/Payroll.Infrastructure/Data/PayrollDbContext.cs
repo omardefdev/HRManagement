@@ -35,6 +35,10 @@ public class PayrollDbContext : TenantAwareDbContext
     public DbSet<EmployeePayProfile> EmployeePayProfiles => Set<EmployeePayProfile>();
     public DbSet<SalaryLineComponent> SalaryLineComponents => Set<SalaryLineComponent>();
     public DbSet<EndOfServiceSettlement> EndOfServiceSettlements => Set<EndOfServiceSettlement>();
+    public DbSet<EndOfServiceSettlementLine> EndOfServiceSettlementLines => Set<EndOfServiceSettlementLine>();
+    public DbSet<EmployeeReceivable> EmployeeReceivables => Set<EmployeeReceivable>();
+    public DbSet<SeparationClearanceState> SeparationClearanceStates => Set<SeparationClearanceState>();
+    public DbSet<EosRule> EosRules => Set<EosRule>();
     public DbSet<PayrollConfiguration> PayrollConfigurations => Set<PayrollConfiguration>();
     public DbSet<TaxBracket> TaxBrackets => Set<TaxBracket>();
     public DbSet<StatutoryDeductionRule> StatutoryDeductionRules => Set<StatutoryDeductionRule>();
@@ -334,6 +338,10 @@ public class PayrollDbContext : TenantAwareDbContext
             entity.Property(e => e.Origin).HasConversion<string>().HasMaxLength(20);
             entity.HasIndex(e => new { e.TenantId, e.ApprovalStatus })
                   .HasDatabaseName("IX_DeductionRecords_Tenant_ApprovalStatus");
+            // PLAN-64 (§2): the settlement that took a free deduction; the loader skips a marked row.
+            entity.HasIndex(e => e.SettledBySettlementId)
+                  .HasDatabaseName("IX_DeductionRecords_SettledBySettlementId")
+                  .HasFilter("\"SettledBySettlementId\" IS NOT NULL");
             // PLAN-58 (P-11): a free deduction is taken by one run only: the second of two runs calculating at once is refused.
             entity.ConfigureOptimisticConcurrency(this);
         });
@@ -460,10 +468,54 @@ public class PayrollDbContext : TenantAwareDbContext
             entity.Property(e => e.Status)
                   .HasConversion<string>()
                   .HasMaxLength(50);
+            // PLAN-64 (§3): the held stage is a status too, stored as text like it.
+            entity.Property(e => e.StatusBeforeHold)
+                  .HasConversion<string>()
+                  .HasMaxLength(50);
             entity.HasIndex(e => e.EmployeeId);
+            // One settlement per separation; its revisions are its lines', never a second settlement.
             entity.HasIndex(e => e.SeparationRecordId)
                   .IsUnique()
                   .HasFilter("\"SeparationRecordId\" IS NOT NULL");
+            entity.Property(e => e.InputsHash).HasMaxLength(EndOfServiceSettlement.HashLength);
+            entity.HasMany(e => e.Lines)
+                  .WithOne(l => l.Settlement)
+                  .HasForeignKey(l => l.EndOfServiceSettlementId)
+                  .OnDelete(DeleteBehavior.Restrict);
+            // PLAN-64 (§3): two concurrent approvals (or an approval and a recalculation) — one wins.
+            entity.ConfigureOptimisticConcurrency(this);
+        });
+
+        // PLAN-64 (§2): a settlement's explained lines, every revision kept. New tables store their enums as integers (PLAN-57's rule).
+        modelBuilder.Entity<EndOfServiceSettlementLine>(entity =>
+        {
+            entity.HasIndex(e => new { e.EndOfServiceSettlementId, e.Revision, e.SortOrder })
+                  .HasDatabaseName("IX_EndOfServiceSettlementLines_Settlement_Revision");
+        });
+
+        // PLAN-64 (§2): a debt beyond the entitlement, recorded (its collection is wave 2's).
+        modelBuilder.Entity<EmployeeReceivable>(entity =>
+        {
+            entity.HasIndex(e => e.EmployeeId);
+            entity.HasIndex(e => e.EndOfServiceSettlementId);
+        });
+
+        // PLAN-64 (§4): the latest clearance status per separation, before or after its settlement exists.
+        modelBuilder.Entity<SeparationClearanceState>(entity =>
+        {
+            entity.HasIndex(e => new { e.TenantId, e.SeparationRecordId })
+                  .IsUnique()
+                  .HasDatabaseName("IX_SeparationClearanceStates_Tenant_Separation");
+            entity.ConfigureOptimisticConcurrency(this);
+        });
+
+        // PLAN-64 (§2): the end-of-service rules of a framework version, one per (service regime, type or "*").
+        modelBuilder.Entity<EosRule>(entity =>
+        {
+            entity.HasIndex(e => new { e.PayrollConfigurationId, e.RegimeCode, e.SeparationTypeCode })
+                  .IsUnique()
+                  .HasDatabaseName("IX_EosRules_Version_Regime_Type");
+            entity.Property(e => e.LegalStatus).HasConversion<string>().HasMaxLength(20);
         });
 
         modelBuilder.Entity<PayrollConfiguration>(entity =>
@@ -501,6 +553,10 @@ public class PayrollDbContext : TenantAwareDbContext
             entity.HasMany(e => e.FieldSources)
                   .WithOne(f => f.PayrollConfiguration)
                   .HasForeignKey(f => f.PayrollConfigurationId)
+                  .OnDelete(DeleteBehavior.Cascade);
+            entity.HasMany(e => e.EosRules)
+                  .WithOne(r => r.PayrollConfiguration)
+                  .HasForeignKey(r => r.PayrollConfigurationId)
                   .OnDelete(DeleteBehavior.Cascade);
             entity.HasMany(e => e.Editors)
                   .WithOne(x => x.PayrollConfiguration)

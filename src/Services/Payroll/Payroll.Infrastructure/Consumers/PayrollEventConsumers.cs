@@ -6,6 +6,7 @@ using MassTransit;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Payroll.Application.Features.InboundEvents;
+using Payroll.Domain.Services.EndOfService;
 using Payroll.Infrastructure.Data;
 
 namespace Payroll.Infrastructure.Consumers;
@@ -51,20 +52,27 @@ public class SeparationPartyConsumer(IMediator mediator, PayrollDbContext db) : 
             }
             else
             {
+                // PLAN-64 (§1): the execution's service snapshot (v4); a message without it faults in the handler.
                 await mediator.Send(new HandleSeparationCompletedCommand(
                     m.EmployeeId,
                     m.SeparationType,
                     m.EffectiveDate,
                     m.SeparationRecordId,
-                    m.RemainingLeaveDays,
-                    m.PayrollRegimeCode),
+                    m.SourceLegalRegimeId,
+                    m.PayrollRegimeCode,
+                    m.ServiceStartDate,
+                    m.ServiceInterruptionDays,
+                    m.LeaveDaysBalance,
+                    m.LeaveBalanceBasis),
                     context.CancellationToken);
+                // PLAN-64 (§1): the evidence is the settlement, always — never «payroll:settled» without one.
                 var eosId = await db.EndOfServiceSettlements.AsNoTracking()
                     .Where(e => e.SeparationRecordId == m.SeparationRecordId)
                     .OrderByDescending(e => e.CreatedAt)
                     .Select(e => (Guid?)e.Id)
-                    .FirstOrDefaultAsync(context.CancellationToken);
-                evidence = eosId.HasValue ? $"eos:{eosId}" : "payroll:settled";
+                    .FirstOrDefaultAsync(context.CancellationToken)
+                    ?? throw new EndOfServiceCalculationException("لم تُنشأ تسوية نهاية الخدمة للفصل");
+                evidence = $"eos:{eosId}";
             }
 
             // PLAN-63 (§2): the acknowledgement says which command it answers.

@@ -26,6 +26,9 @@ public interface IPayrollRepository
     IQueryable<SalaryLine> SalaryLines { get; }
     IQueryable<SalaryLineComponent> SalaryLineComponents { get; }
     IQueryable<EndOfServiceSettlement> EndOfServiceSettlements { get; }
+    IQueryable<EndOfServiceSettlementLine> EndOfServiceSettlementLines { get; }
+    IQueryable<EmployeeReceivable> EmployeeReceivables { get; }
+    IQueryable<SeparationClearanceState> SeparationClearanceStates { get; }
     IQueryable<PayslipDelivery> PayslipDeliveries { get; }
     IQueryable<PayGrade> PayGrades { get; }
     IQueryable<PayrollAuditRecord> PayrollAuditRecords { get; }
@@ -59,6 +62,10 @@ public interface IPayrollRepository
 
     /// <summary>A version with every table that governs pay (not tracked): brackets, statutory deductions, holidays, priority rules, field sources.</summary>
     Task<PayrollConfiguration?> GetConfigurationByIdAsync(Guid id, CancellationToken ct);
+
+    /// <summary>PLAN-64 (§2): the version that governs <paramref name="day"/> for a regime (its code or regime code), with its tables and
+    /// end-of-service rules — the separation's effective date, never today.</summary>
+    Task<PayrollConfiguration?> GetGoverningConfigurationAsync(DateTime day, string regimeCode, CancellationToken ct);
 
     /// <summary>PLAN-54: a version with all of its tables and its editors, tracked for a change of the cycle or of a draft.</summary>
     Task<PayrollConfiguration?> GetFrameworkForUpdateAsync(Guid id, CancellationToken ct);

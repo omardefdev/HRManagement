@@ -7,41 +7,6 @@ using Payroll.Domain.Services;
 
 namespace Payroll.Application.Features.EndOfService;
 
-public record CalculateEndOfServiceCommand(
-    Guid EmployeeId,
-    Guid? SeparationRecordId,
-    DateTime CommencementDate,
-    DateTime SeparationDate,
-    decimal BaseSalary,
-    int RemainingLeaveDays,
-    decimal OutstandingAdvances,
-    decimal OtherCompensation = 0) : IRequest<(bool Success, Guid? SettlementId, string? Error)>;
-
-public class CalculateEndOfServiceHandler(IPayrollRepository repository)
-    : IRequestHandler<CalculateEndOfServiceCommand, (bool Success, Guid? SettlementId, string? Error)>
-{
-    public async Task<(bool Success, Guid? SettlementId, string? Error)> Handle(
-        CalculateEndOfServiceCommand request,
-        CancellationToken cancellationToken)
-    {
-        var config = await repository.GetActiveConfigurationAsync(cancellationToken);
-        var settlement = EndOfServiceCalculation.CreateSettlement(
-            request.EmployeeId,
-            request.SeparationRecordId,
-            request.CommencementDate,
-            request.SeparationDate,
-            request.BaseSalary,
-            request.RemainingLeaveDays,
-            request.OutstandingAdvances,
-            request.OtherCompensation,
-            config);
-
-        await repository.AddAsync(settlement, cancellationToken);
-        await repository.SaveChangesAsync(cancellationToken);
-        return (true, settlement.Id, null);
-    }
-}
-
 public record ApproveEosSettlementCommand(Guid SettlementId, Guid ApproverId) : IRequest<(bool Success, string? Error)>;
 
 public class ApproveEosSettlementHandler(IPayrollRepository repository)

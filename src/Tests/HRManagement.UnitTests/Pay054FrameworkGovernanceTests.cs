@@ -489,7 +489,8 @@ public sealed class Pay054FrameworkGovernanceTests
             }
 
             foreach (var field in p["fields"]!.AsObject()) Sign(field.Value);
-            foreach (var table in new[] { "taxBrackets", "statutoryDeductions", "holidays", "priorityRules" })
+            // PLAN-64: the end-of-service rules are governed values too.
+            foreach (var table in new[] { "taxBrackets", "statutoryDeductions", "holidays", "priorityRules", "eosRules" })
                 foreach (var row in p[table]!.AsArray()) Sign(row);
         });
         var (h, id) = await DraftAsync(signed);

@@ -73,14 +73,30 @@ public static class AcceptancePayrollSeeder
         AcceptanceAgency agency,
         CancellationToken ct)
     {
+        await EnsureLegacyVersionAsync(db, agency, "LAW_50_2004", "payroll-config-law50-v1", "tax-bracket", ct);
+        // PLAN-64 (P-5): the law-53 version a law-53 separation's settlement is governed by (as Program's seed gives the demo), inactive, so
+        // a run still takes the active law-50 version first (ResolveGoverning) and no payroll result moves.
+        await EnsureLegacyVersionAsync(db, agency, "LAW_53_2021", "payroll-config-law53-v1", "law53-tax-bracket", ct);
+    }
+
+    private static async Task EnsureLegacyVersionAsync(
+        PayrollDbContext db,
+        AcceptanceAgency agency,
+        string code,
+        string idKey,
+        string bracketKey,
+        CancellationToken ct)
+    {
         var config = await db.PayrollConfigurations
             .Include(c => c.TaxBrackets)
-            .FirstOrDefaultAsync(c => c.Code == "LAW_50_2004", ct);
+            .FirstOrDefaultAsync(c => c.Code == code, ct);
         if (config is not null)
             return;
 
-        config = PayrollRegimeSeed.CreateLaw50Configuration(isActive: true);
-        config.Id = AcceptanceSeedCatalog.DeterministicGuid(agency.Code, "payroll-config-law50-v1");
+        config = code == "LAW_53_2021"
+            ? PayrollRegimeSeed.CreateLaw53Configuration(isActive: false)
+            : PayrollRegimeSeed.CreateLaw50Configuration(isActive: true);
+        config.Id = AcceptanceSeedCatalog.DeterministicGuid(agency.Code, idKey);
         config.TenantId = agency.Id;
         config.PublishedAt = AcceptanceSeedCatalog.ReferenceDate.AddYears(-1);
         config.ApprovedAt = AcceptanceSeedCatalog.ReferenceDate.AddYears(-1).AddDays(-2);
@@ -90,12 +106,22 @@ public static class AcceptancePayrollSeeder
         var index = 0;
         foreach (var bracket in config.TaxBrackets)
         {
-            bracket.Id = AcceptanceSeedCatalog.DeterministicGuid(agency.Code, $"tax-bracket-{index:D2}");
+            bracket.Id = AcceptanceSeedCatalog.DeterministicGuid(agency.Code, $"{bracketKey}-{index:D2}");
             bracket.TenantId = agency.Id;
             bracket.PayrollConfigurationId = config.Id;
             bracket.CreatedAt = config.CreatedAt;
             bracket.UpdatedAt = config.UpdatedAt;
             index++;
+        }
+
+        // PLAN-64 (P-5): the interim end-of-service rules the seed gives its legacy version (not in its v1 fingerprint).
+        foreach (var rule in config.EosRules)
+        {
+            rule.Id = AcceptanceSeedCatalog.DeterministicGuid(agency.Code, $"{idKey}-eos-{rule.RegimeCode}-{rule.SeparationTypeCode}");
+            rule.TenantId = agency.Id;
+            rule.PayrollConfigurationId = config.Id;
+            rule.CreatedAt = config.CreatedAt;
+            rule.UpdatedAt = config.UpdatedAt;
         }
 
         config.ContentHash = PayrollConfigurationHashService.ComputeContentHash(config);

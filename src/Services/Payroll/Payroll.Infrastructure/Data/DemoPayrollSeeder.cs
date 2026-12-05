@@ -577,6 +577,9 @@ public static class DemoPayrollSeeder
                 Status = n % 3 == 0 ? EosStatus.Paid : n % 3 == 1 ? EosStatus.Approved : EosStatus.Draft,
                 CalculatedAt = now.AddDays(-rng.Next(10, 120)),
                 ApprovedBy = n % 3 != 2 ? DemoSeedIds.EmployeeId(0) : null,
+                // PLAN-64 (P-7): typed, with no inputs' snapshot — a legacy settlement, read-only.
+                NetPayable = Math.Max(0m, net),
+                IsLegacy = true,
                 CreatedAt = now,
                 UpdatedAt = now,
             });

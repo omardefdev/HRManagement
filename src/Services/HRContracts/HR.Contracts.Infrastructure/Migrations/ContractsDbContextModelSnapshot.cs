@@ -997,6 +997,13 @@ namespace HR.Contracts.Infrastructure.Migrations
                     b.Property<string>("LaterSourceReferences")
                         .HasColumnType("text");
 
+                    b.Property<string>("LeaveBalanceBasis")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<decimal?>("LeaveDaysBalance")
+                        .HasColumnType("numeric");
+
                     b.Property<string>("LegalRuleStatus")
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)");
@@ -1026,6 +1033,16 @@ namespace HR.Contracts.Infrastructure.Migrations
                         .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
+
+                    b.Property<int?>("ServiceInterruptionDays")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ServiceRecordSummary")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateOnly?>("ServiceStartDate")
+                        .HasColumnType("date");
 
                     b.Property<Guid?>("SourceEntityId")
                         .HasColumnType("uuid");
@@ -1340,6 +1357,12 @@ namespace HR.Contracts.Infrastructure.Migrations
                     b.Property<string>("LastFaultReason")
                         .HasColumnType("text");
 
+                    b.Property<string>("LeaveBalanceBasis")
+                        .HasColumnType("text");
+
+                    b.Property<decimal?>("LeaveDaysBalance")
+                        .HasColumnType("numeric");
+
                     b.Property<string>("PayrollRegimeCode")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
@@ -1361,6 +1384,12 @@ namespace HR.Contracts.Infrastructure.Migrations
                     b.Property<string>("SeparationType")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<int?>("ServiceInterruptionDays")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("ServiceStartDate")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("SourceLegalRegimeId")
                         .HasMaxLength(50)

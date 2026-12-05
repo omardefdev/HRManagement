@@ -16,6 +16,9 @@ public static partial class PackContract
     public static readonly IReadOnlyList<string> RequiredTopLevel =
         ["schema", "code", "regimeCode", "nameAr", "effectiveFrom", "fields", "taxBrackets", "statutoryDeductions", "holidays", "priorityRules", "decisions"];
 
+    /// <summary>PLAN-64: the optional top-level tables (a pack without them is a v2 pack, as before).</summary>
+    public static readonly IReadOnlyList<string> OptionalTopLevel = ["eosRules"];
+
     public static readonly IReadOnlyList<string> LegalStatuses = [nameof(PayrollLegalValueStatus.Signed), nameof(PayrollLegalValueStatus.Interim)];
     public static readonly IReadOnlyList<string> BaseKinds = [nameof(StatutoryDeductionBaseKind.GrossPay), nameof(StatutoryDeductionBaseKind.BaseSalary)];
     public static readonly IReadOnlyList<string> InsuranceBodies = StatutoryDeductionRule.InsuranceBodies;
@@ -24,6 +27,18 @@ public static partial class PackContract
     public static readonly IReadOnlyList<string> ProrationBases = Enum.GetNames<ProrationDaysBasis>();
     public static readonly IReadOnlyList<string> RoundingModes = Enum.GetNames<PayrollRoundingMode>();
     public static readonly IReadOnlyList<string> DecisionStatuses = ["ApprovedInterim", "PendingEnactment", "Superseded", "Enacted"];
+
+    /// <summary>PLAN-64: the service regimes of <c>docs/syr/service-regimes.json</c>, the key of an end-of-service rule.</summary>
+    public static readonly IReadOnlyList<string> ServiceRegimeCodes = ["law50", "law53", "special_banking", "special_judiciary"];
+
+    /// <summary>PLAN-64: HR.Contracts' separation types (and <c>*</c>, every type of the regime without its own rule).</summary>
+    public static readonly IReadOnlyList<string> SeparationTypes =
+        [EosRule.AnyType, "Resignation", "Termination", "EndOfContract", "Retirement", "Medical", "Judicial", "Disciplinary", "Death"];
+
+    public static readonly IReadOnlyList<string> GratuityModes = Enum.GetNames<EosGratuityMode>();
+    public static readonly IReadOnlyList<string> GratuityBases = Enum.GetNames<EosGratuityBase>();
+    public static readonly IReadOnlyList<string> TaxTreatments = Enum.GetNames<EosTaxTreatment>();
+    public static readonly IReadOnlyList<string> PayeeKinds = Enum.GetNames<EosPayeeKind>();
 
     /// <summary>The fields of a pack, in camel case: the governed fields of <see cref="PayrollConfigurationFieldSource"/>.</summary>
     public static readonly IReadOnlyList<string> FieldNames =
@@ -40,6 +55,8 @@ public static partial class PackContract
             "value", "legalReference", "legalStatus", "interimExceptionId", "upperLimit", "ratePercent", "nameAr", "employeePercent",
             "employerPercent", "fixedAmount", "baseKind", "ceiling", "insuranceBody", "date", "isRecurring", "category", "priority",
             "minimumAmount", "decisionId", "configField", "ruleId", "officialSource", "issueRef", "owner", "approvalStatus", "notes",
+            "eosRules", "regimeCode", "separationType", "gratuityMode", "tiers", "upToYears", "rate", "gratuityBase", "leavePayout",
+            "leavePayoutMaxDays", "leaveDailyDivisor", "finalPay", "taxTreatment", "payeeKind", "article",
         ]),
         StringComparer.Ordinal);
 
@@ -129,7 +146,74 @@ public static partial class PayrollFrameworkPackValidator
         ValidateHolidays(pack, Add);
         ValidatePriorityRules(pack, Add);
         ValidateDecisions(pack, Add);
+        ValidateEosRules(pack, Add);
         return errors;
+    }
+
+    /// <summary>
+    /// PLAN-64 (§2, P-5): a pack's end-of-service rules (optional): each with its key from the lists, one rule per key, its values in
+    /// range, ascending tiers for a tiered gratuity and none otherwise, and its legal source (an interim rule cites its exception).
+    /// </summary>
+    private static void ValidateEosRules(PayrollFrameworkPack pack, Action<string, string> add)
+    {
+        var rows = pack.EosRules;
+        if (rows is null)
+            return;
+        if (rows.Count > PayrollFrameworkPackReader.MaxRows)
+            add("$.eosRules", FormattableString.Invariant($"قواعد نهاية الخدمة لا تتجاوز {PayrollFrameworkPackReader.MaxRows} صف"));
+
+        var keys = new HashSet<(string, string)>();
+        for (var i = 0; i < rows.Count; i++)
+        {
+            var row = rows[i];
+            var path = $"$.eosRules[{i}]";
+            var label = FormattableString.Invariant($"قاعدة نهاية الخدمة {i + 1}");
+            if (row is null)
+            {
+                add(path, $"{label}: الصف فارغ");
+                continue;
+            }
+
+            var regimeOk = row.RegimeCode is not null && PackContract.ServiceRegimeCodes.Contains(row.RegimeCode);
+            var typeOk = row.SeparationType is not null && PackContract.SeparationTypes.Contains(row.SeparationType);
+            if (!regimeOk)
+                add($"{path}.regimeCode", $"{label}: نظام الخدمة إلزامي ومن القائمة: " + string.Join("، ", PackContract.ServiceRegimeCodes));
+            if (!typeOk)
+                add($"{path}.separationType", $"{label}: نوع الإنهاء إلزامي ومن القائمة: " + string.Join("، ", PackContract.SeparationTypes));
+            if (regimeOk && typeOk && !keys.Add((row.RegimeCode!, row.SeparationType!)))
+                add($"{path}.separationType", $"{label}: قاعدة ثانية للنظام والنوع نفسيهما — قاعدة واحدة لكل مفتاح");
+
+            if (row.GratuityMode is null || !PackContract.GratuityModes.Contains(row.GratuityMode))
+                add($"{path}.gratuityMode", $"{label}: نمط المكافأة إلزامي ومن القائمة: " + string.Join("، ", PackContract.GratuityModes));
+            else if (row.GratuityMode == nameof(EosGratuityMode.Tiered))
+            {
+                var tiers = (row.Tiers ?? []).Select(t => new EosGratuityTier(t?.UpToYears, t?.Rate ?? -1m)).ToList();
+                if (EosGratuityTiers.Problem(tiers) is string problem)
+                    add($"{path}.tiers", $"{label}: {problem} (حدود تصاعدية، والأخيرة بلا حد، والمعدل بين 0 و12)");
+                else if (tiers.Any(t => t.UpToYears is decimal y && !HasAtMostTwoDecimals(y)) || tiers.Any(t => !HasAtMostTwoDecimals(t.Rate)))
+                    add($"{path}.tiers", $"{label}: حدود الشرائح ومعدلاتها بمنزلتين عشريتين على الأكثر");
+            }
+            else if (row.Tiers is { Count: > 0 })
+                add($"{path}.tiers", $"{label}: لا شرائح لقاعدة بلا مكافأة");
+
+            if (row.GratuityBase is null || !PackContract.GratuityBases.Contains(row.GratuityBase))
+                add($"{path}.gratuityBase", $"{label}: أساس المكافأة إلزامي ومن القائمة: " + string.Join("، ", PackContract.GratuityBases));
+            if (row.LeavePayout is null)
+                add($"{path}.leavePayout", $"{label}: بدل الإجازات إلزامي (true أو false)");
+            if (row.LeavePayoutMaxDays is int max && (max < 0 || max > 3650))
+                add($"{path}.leavePayoutMaxDays", $"{label}: سقف أيام بدل الإجازات بين 0 و3650، أو null بلا سقف");
+            if (row.LeaveDailyDivisor is not int divisor || divisor < 1 || divisor > 31)
+                add($"{path}.leaveDailyDivisor", $"{label}: قاسم اليوم لبدل الإجازات إلزامي بين 1 و31");
+            if (row.FinalPay is null)
+                add($"{path}.finalPay", $"{label}: راتب الأيام الأخيرة إلزامي (true أو false)");
+            if (row.TaxTreatment is null || !PackContract.TaxTreatments.Contains(row.TaxTreatment))
+                add($"{path}.taxTreatment", $"{label}: المعاملة الضريبية إلزامية ومن القائمة: " + string.Join("، ", PackContract.TaxTreatments));
+            if (row.PayeeKind is null || !PackContract.PayeeKinds.Contains(row.PayeeKind))
+                add($"{path}.payeeKind", $"{label}: المستفيد إلزامي ومن القائمة: " + string.Join("، ", PackContract.PayeeKinds));
+            if (row.Article is { Length: > EosRule.ArticleMaxLength })
+                add($"{path}.article", FormattableString.Invariant($"{label}: المادة لا تتجاوز {EosRule.ArticleMaxLength} حرفاً"));
+            ValidateSource(row, path, add);
+        }
     }
 
     private static void ValidateSource(PackSourcedValue value, string path, Action<string, string> add)
@@ -426,6 +510,7 @@ public static partial class PayrollFrameworkPackValidator
         for (var i = 0; i < (pack.StatutoryDeductions?.Count ?? 0); i++) Take(pack.StatutoryDeductions![i], $"$.statutoryDeductions[{i}]");
         for (var i = 0; i < (pack.Holidays?.Count ?? 0); i++) Take(pack.Holidays![i], $"$.holidays[{i}]");
         for (var i = 0; i < (pack.PriorityRules?.Count ?? 0); i++) Take(pack.PriorityRules![i], $"$.priorityRules[{i}]");
+        for (var i = 0; i < (pack.EosRules?.Count ?? 0); i++) Take(pack.EosRules![i], $"$.eosRules[{i}]");
         return cited;
     }
 }

@@ -56,6 +56,11 @@ public class OutboxAtomicityIntegrationTests
         public IQueryable<SalaryLine> SalaryLines => _inner.SalaryLines;
         public IQueryable<SalaryLineComponent> SalaryLineComponents => _inner.SalaryLineComponents;
         public IQueryable<EndOfServiceSettlement> EndOfServiceSettlements => _inner.EndOfServiceSettlements;
+        public IQueryable<EndOfServiceSettlementLine> EndOfServiceSettlementLines => _inner.EndOfServiceSettlementLines;
+        public IQueryable<EmployeeReceivable> EmployeeReceivables => _inner.EmployeeReceivables;
+        public IQueryable<SeparationClearanceState> SeparationClearanceStates => _inner.SeparationClearanceStates;
+        public Task<PayrollConfiguration?> GetGoverningConfigurationAsync(DateTime day, string regimeCode, CancellationToken ct) =>
+            _inner.GetGoverningConfigurationAsync(day, regimeCode, ct);
         public IQueryable<PayslipDelivery> PayslipDeliveries => _inner.PayslipDeliveries;
         public IQueryable<PayGrade> PayGrades => _inner.PayGrades;
         public IQueryable<PayrollAuditRecord> PayrollAuditRecords => _inner.PayrollAuditRecords;
@@ -317,7 +322,7 @@ public class OutboxAtomicityIntegrationTests
         public Task StartSeparationSagaAsync(
             Guid separationRecordId, Guid employeeId, string separationType, DateOnly effectiveDate, CancellationToken ct,
             Guid? contractId = null, int remainingLeaveDays = 0, string? sourceLegalRegimeId = null, string? payrollRegimeCode = null,
-            string? decisionNumber = null) =>
+            string? decisionNumber = null, SeparationServiceSnapshot? service = null) =>
             Task.CompletedTask;
 
         public Task CancelSeparationSagaAsync(Guid separationRecordId, string reason, CancellationToken ct) =>

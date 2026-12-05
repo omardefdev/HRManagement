@@ -32,6 +32,9 @@ public class PayrollRepository(PayrollDbContext db, IPayrollCalendar? calendar =
     public IQueryable<SalaryLine> SalaryLines => db.SalaryLines;
     public IQueryable<SalaryLineComponent> SalaryLineComponents => db.SalaryLineComponents;
     public IQueryable<EndOfServiceSettlement> EndOfServiceSettlements => db.EndOfServiceSettlements;
+    public IQueryable<EndOfServiceSettlementLine> EndOfServiceSettlementLines => db.EndOfServiceSettlementLines;
+    public IQueryable<EmployeeReceivable> EmployeeReceivables => db.EmployeeReceivables;
+    public IQueryable<SeparationClearanceState> SeparationClearanceStates => db.SeparationClearanceStates;
     public IQueryable<PayslipDelivery> PayslipDeliveries => db.PayslipDeliveries;
     public IQueryable<PayGrade> PayGrades => db.PayGrades;
     public IQueryable<PayrollAuditRecord> PayrollAuditRecords => db.PayrollAuditRecords;
@@ -72,6 +75,7 @@ public class PayrollRepository(PayrollDbContext db, IPayrollCalendar? calendar =
             .Include(c => c.Holidays)
             .Include(c => c.PriorityRules)
             .Include(c => c.FieldSources)
+            .Include(c => c.EosRules)
             .AsSplitQuery();
 
     /// <summary>
@@ -97,6 +101,9 @@ public class PayrollRepository(PayrollDbContext db, IPayrollCalendar? calendar =
 
     public Task<PayrollConfiguration?> GetConfigurationByRegimeCodeAsync(string regimeCode, CancellationToken ct) =>
         GoverningAsync(Today(), regimeCode, ct);
+
+    public Task<PayrollConfiguration?> GetGoverningConfigurationAsync(DateTime day, string regimeCode, CancellationToken ct) =>
+        GoverningAsync(day, regimeCode, ct);
 
     public Task<PayrollConfiguration?> GetPublishedConfigurationForPeriodAsync(
         DateTime periodStart,

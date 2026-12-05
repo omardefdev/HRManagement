@@ -46,6 +46,13 @@ public class SeparationSagaState : SagaStateMachineInstance
 
     /// <summary>PLAN-63 (§1): the record's decision number (<c>DEC-SEP-YYYY-#####</c>), sent to every party.</summary>
     public string? DecisionNumber { get; set; }
+
+    /// <summary>PLAN-64 (§1): the execution's service snapshot, sent to every party (Payroll settles with it). Null for a saga started
+    /// before this release.</summary>
+    public DateTime? ServiceStartDate { get; set; }
+    public int? ServiceInterruptionDays { get; set; }
+    public decimal? LeaveDaysBalance { get; set; }
+    public string? LeaveBalanceBasis { get; set; }
 }
 
 public sealed class SeparationSagaOptions
@@ -155,6 +162,10 @@ public class SeparationStateMachine : MassTransitStateMachine<SeparationSagaStat
                     ctx.Saga.SourceLegalRegimeId = ctx.Message.SourceLegalRegimeId;
                     ctx.Saga.PayrollRegimeCode = ctx.Message.PayrollRegimeCode;
                     ctx.Saga.DecisionNumber = ctx.Message.DecisionNumber;
+                    ctx.Saga.ServiceStartDate = ctx.Message.ServiceStartDate;
+                    ctx.Saga.ServiceInterruptionDays = ctx.Message.ServiceInterruptionDays;
+                    ctx.Saga.LeaveDaysBalance = ctx.Message.LeaveDaysBalance;
+                    ctx.Saga.LeaveBalanceBasis = ctx.Message.LeaveBalanceBasis;
                     ctx.Saga.BusinessCorrelationId = ctx.Message.CorrelationId;
                     ctx.Saga.TenantId = ctx.Message.TenantId ?? Guid.Empty;
                     ctx.Saga.PendingParties = mandatoryParties;
@@ -494,7 +505,11 @@ public class SeparationStateMachine : MassTransitStateMachine<SeparationSagaStat
             ctx.Saga.SourceLegalRegimeId,
             ctx.Saga.PayrollRegimeCode,
             ctx.Saga.DecisionNumber,
-            SchemaVersion = 3
+            ctx.Saga.ServiceStartDate,
+            ctx.Saga.ServiceInterruptionDays,
+            ctx.Saga.LeaveDaysBalance,
+            ctx.Saga.LeaveBalanceBasis,
+            SchemaVersion = 4
         });
 
     /// <summary>

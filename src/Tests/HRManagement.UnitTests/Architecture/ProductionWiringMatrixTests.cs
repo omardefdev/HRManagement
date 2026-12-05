@@ -108,7 +108,9 @@ public partial class ProductionWiringMatrixTests
             // admits exactly its three matrix callers; it used to admit every client that owned any of the twenty domains.
             "ServicePolicies.PolicyEnforceS2S",
             // PLAN-50: the delegations of a user, for the movement approvals only.
-            "ServicePolicies.ApprovalDelegationRead"
+            "ServicePolicies.ApprovalDelegationRead",
+            // PLAN-64: an employee's service record, for hr-contracts (the execution) and payroll (a recalculation) only.
+            "ServicePolicies.HrCoreServiceRecordS2S"
         };
         var allClients = ServiceClientIds.All.Append(ServiceClientIds.Gateway).ToArray();
         var problems = new List<string>();
