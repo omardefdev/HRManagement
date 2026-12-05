@@ -241,8 +241,39 @@ Main folder: `/home/omar/HRManagement` (the owner's Linux notebook). Branch `fea
   CI AC-PAY-59 has its own stack; AC-PAY-59 and AC-IAM-53 rerun together on a fresh stack without AC-SEP-64.
 - leastpriv via `scripts/ci/acceptance-job.ps1 -Stage prodLike:leastpriv -NoBuild` 19:19:53Z: stopped at the stack — `hr-migrate:local`
   missing and the legacy builder cannot `COPY --exclude`; the migrator built through Compose (BuildKit), as PLAN-63 did.
+- The migrator's first build (19:21Z) hit my 30-min limit in its EF bundles after NuGet connection resets (`MIG_EXIT 124`); retried
+  after the lab runs with BuildKit's finished layers.
+- Lab stack 19:37:22Z → 19:54:44Z (17 min 22 s), verification Pass; journey 1/1 (24 s); main 54 classes 159 passed + 1 skipped
+  (Ac09's shadow-policy case, not required, as in PLAN-62/63) 19:55:21Z → 20:09:10Z (13 min 45 s) — AC-24 and AC-25 (the payment path)
+  green; reset (down, volumes deleted).
+- Documents committed (P6): `5f554a2a`. `origin/main` unchanged (`8e99e0c9`): no merge needed.
+- The migrator's second build (20:10Z) was killed with the session that ran it (it ended at ~20:30Z, exit 137, no reboot); the session
+  resumed at 20:35Z from this file. The build restarted detached (`setsid nohup`) at 20:36Z. Two `reports/tenant-assignment-*.json` files
+  a lab class wrote (`scripts/assign-tenants.ps1`) moved under `artifacts/plan64/local-run-reports/` (local-run evidence, never committed).
+- Migrator built 20:36Z → 20:56:46Z (20 min, `hr-migrate:local` 5.12 GB). leastpriv (`acceptance-job.ps1 -Stage prodLike:leastpriv
+  -NoBuild`) 20:57Z → 21:07:23Z: stack 221 s, AcOps38FirstBoot + AcTen48LeastPrivilege **9/9**, guard PASS, nothing left.
+- A fresh prod-like stack for AC-PAY-59 and then AC-IAM-53 alone (no AC-SEP-64 on it) started 21:08Z.
+- That stack 21:07:45Z → 21:23:18Z; AC-PAY-59 **1/1** (6 min 38 s), AC-IAM-53 alone **5/5** (25 s): their earlier failures were the
+  shared stack's (AC-SEP-64h's current-month runs and rehired copy), D25. Reset (down, volumes deleted); nothing left.
+- P5 in sum: AC-SEP-64 9/9 three times (runs 2, 3 alone on one stack; run 6 on a fresh stack with the review-fixed image); journey,
+  main (but AC-IAM-53 there, proved apart), isolated each alone, AC-SEP-62, AC-SEP-63, s2s42 (Ac42i local-only), cycle (apart), leastpriv,
+  lab journey and main (AC-24, AC-25) green.
+- Finished (UTC): 2026-12-05T21:30Z (P5).
+
+## P6 — the documents
+
+- Commit `5f554a2a` (19:27:15Z): PAYROLL_CONFIG_VERSIONING, the FUN_002 journey matrix and reconciliation checklist, the event inventory
+  and message matrix, the golden cases' document, the gap studies' status lines (G-SEP-08, G-SEP-09, G-PAY-14), the OPS section (the
+  server's results in P8), the final report's draft. `origin/main` = `8e99e0c9`, unchanged: no merge.
+- Finished (UTC): 2026-12-05T19:27Z (P6; committed beside P5's last stack runs).
+
+## P7 — local gates, the release branch, the PR (started 2026-12-05T21:33Z)
+
+- The host's Release build `-warnaserror` and the full Testcontainers step are the CI steps' own `Build` and `Integration tests
+  (Testcontainers)`, run in the fresh clone below (one pass, natively, CI's filter).
 
 ## Next step
 
-P5: `bash artifacts/plan64/stack-up.sh` (reset + up, ProdLike, local bases, no build), then AC-SEP-64 alone with `RUN_ACCEPTANCE=true
-ACCEPTANCE_REQUIRE_ALL=true`, then again alone on the same stack; then the journey group, the other groups (P-13).
+P5: when `artifacts/plan64/p5-cycle2.log` shows `C2_EXIT`, read AC-PAY-59's and AC-IAM-53's results, reset the stack, write P5's end
+(Finished stamp). Then P7: the host Testcontainers step (CI's filter), the Release build, the CI steps in a fresh clone (env vars of the
+memory note), `plan035-prepush.ps1`, the release branch with `reports/plan64-pr.md`, push, PR.
