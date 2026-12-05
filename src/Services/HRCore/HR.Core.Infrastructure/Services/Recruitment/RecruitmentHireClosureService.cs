@@ -220,6 +220,7 @@ public sealed class RecruitmentHireClosureService(
 
         Employee employee;
         Guid? previousOrgUnitId = null;
+        EmploymentStatus? rehiredFrom = null;
         var isInternalMobility = app.SourceInternalApplicationId.HasValue;
 
         if (linkExistingEmployeeId is Guid existingId)
@@ -227,6 +228,8 @@ public sealed class RecruitmentHireClosureService(
             employee = await db.Employees.FirstOrDefaultAsync(e => e.Id == existingId, cancellationToken)
                 ?? throw new InvalidOperationException("الموظف المحدد غير موجود في النواة.");
             RecordNationalIdMismatch(app, HireNationalIdRules.EmployeeHash(employee), "LinkExisting", justification);
+            // PLAN-63 (§4, G-SEP-14): a leaver comes back by rule — his eligibility, a review where it is needed — to PendingActivation.
+            rehiredFrom = Rehire(employee, app, justification);
         }
         else if (isInternalMobility && app.SourceInternalApplication?.EmployeeId is Guid internalEmployeeId)
         {
@@ -290,7 +293,8 @@ public sealed class RecruitmentHireClosureService(
             employee.PrimaryOrgUnitId = resolvedOrg;
 
         var positionTitle = ResolvePositionTitle(app, position);
-        await SeedEmployeeSideEffectsAsync(employee, positionTitle, orgUnitId, offer, employmentType, cancellationToken);
+        await SeedEmployeeSideEffectsAsync(employee, positionTitle, orgUnitId, offer, employmentType, cancellationToken,
+            statusRecorded: rehiredFrom is not null);
         RecordEmploymentTypeChange(app, employmentType, defaultEmploymentType, justification);
 
         app.Status = RecruitmentApplicationStatus.Hired;
@@ -330,13 +334,54 @@ public sealed class RecruitmentHireClosureService(
             isInternalMobility,
             previousOrgUnitId,
             orgUnitId,
-            cancellationToken);
+            cancellationToken,
+            rehiredFrom);
         if (requisitionClosed)
             await Analytics.RecruitmentRequisitionClosedEvent.StageAsync(db, publish, requisition!, cancellationToken);
 
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return employee;
+    }
+
+    /// <summary>
+    /// PLAN-63 (§4): the link of an employee in a terminal status is a rehire — refused with its reason (Deceased, ineligible, a review
+    /// missing, or the review's approver being the hirer), else the move to PendingActivation (source Rehire) with its history row and an
+    /// audit entry. The previous episode (its separation record, its settlement) is never touched here. Null when this is no rehire.
+    /// </summary>
+    private EmploymentStatus? Rehire(Employee employee, RecruitmentApplication app, HireClosureJustification? justification)
+    {
+        if (!RehireRules.IsRehire(employee))
+            return null;
+        var refusal = RehireRules.RefusalFor(employee, justification?.ActorUserId);
+        if (refusal is not null)
+            throw new HireClosureException(HireClosureErrorKind.InvalidState, refusal);
+
+        var from = employee.CurrentStatus;
+        var history = new List<EmploymentStatusHistory>();
+        var (ok, error) = EmployeeLifecycleService.Rehire(employee, "إعادة تعيين من طلب توظيف", justification?.ActorUserId, history);
+        if (!ok)
+            throw new HireClosureException(HireClosureErrorKind.InvalidState, error ?? EmployeeLifecycleService.RehireRefusedMessage(from));
+        db.EmploymentStatusHistories.AddRange(history);
+        db.AuditLogs.Add(new HRManagement.SharedKernel.Entities.EntityAuditLog
+        {
+            EntityType = nameof(Employee),
+            EntityId = employee.Id,
+            Action = "Rehire",
+            UserId = justification?.ActorUserId,
+            ChangedFields = JsonSerializer.Serialize(new
+            {
+                from = from.ToString(),
+                to = EmploymentStatus.PendingActivation.ToString(),
+                eligibility = RehireRules.EffectiveEligibility(employee).ToString(),
+                lastSeparationRecordId = employee.LastSeparationRecordId,
+                lastSeparationType = employee.LastSeparationType,
+                reviewApproverId = employee.RehireApproverId,
+                applicationId = app.Id
+            })
+        });
+        logger.LogInformation("Hire closure: employee {EmployeeId} rehired from {Status}.", employee.Id, from);
+        return from;
     }
 
     private static string ResolvePositionTitle(RecruitmentApplication app, FundedPosition? position)
@@ -407,18 +452,23 @@ public sealed class RecruitmentHireClosureService(
         Guid? defaultOrgUnitId,
         OfferLetter? offer,
         EmploymentType employmentType,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool statusRecorded = false)
     {
         if (!employee.PrimaryOrgUnitId.HasValue && defaultOrgUnitId.HasValue)
             employee.PrimaryOrgUnitId = defaultOrgUnitId;
 
-        db.EmploymentStatusHistories.Add(new EmploymentStatusHistory
+        // A rehire wrote its own status row (old → PendingActivation).
+        if (!statusRecorded)
         {
-            EmployeeId = employee.Id,
-            NewStatus = employee.CurrentStatus.ToString(),
-            ChangedAt = DateTime.UtcNow,
-            Reason = "تعيين من طلب توظيف"
-        });
+            db.EmploymentStatusHistories.Add(new EmploymentStatusHistory
+            {
+                EmployeeId = employee.Id,
+                NewStatus = employee.CurrentStatus.ToString(),
+                ChangedAt = DateTime.UtcNow,
+                Reason = "تعيين من طلب توظيف"
+            });
+        }
 
         if (!await db.EmploymentRecords.AnyAsync(e => e.EmployeeId == employee.Id, cancellationToken))
         {
@@ -490,9 +540,25 @@ public sealed class RecruitmentHireClosureService(
         bool isInternalMobility,
         Guid? fromOrgUnitId,
         Guid? toOrgUnitId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        EmploymentStatus? rehiredFrom = null)
     {
         var correlationId = CorrelationIdFlow.Get() ?? Guid.NewGuid().ToString();
+
+        // PLAN-63 (§4): the rehire's status change — Auth.Directory enables the login a separation disabled, with the default role only.
+        if (rehiredFrom is EmploymentStatus from)
+        {
+            await publish.Publish<IEmployeeStatusChanged>(new
+            {
+                EmployeeId = employee.Id,
+                OldStatus = from.ToString(),
+                NewStatus = EmploymentStatus.PendingActivation.ToString(),
+                Reason = "إعادة تعيين",
+                ChangedAt = DateTime.UtcNow,
+                CorrelationId = correlationId,
+                TenantId = employee.TenantId
+            }, cancellationToken);
+        }
 
         if (!isInternalMobility)
         {

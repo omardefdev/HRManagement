@@ -9,6 +9,16 @@ public static class EmployeeLifecycleService
     /// <summary>PLAN-61 (§2): a terminal status from any path but its own source.</summary>
     public const string TerminalSourceMessage = "الحالات النهائية تأتي من رحلة إنهاء الخدمة فقط.";
 
+    /// <summary>PLAN-63 (§4, G-SEP-14): a service-ending status is left only by a rehire (or anonymized by the legal lifecycle).</summary>
+    public const string LeaveOnlyByRehireMessage = "لا يُخرج من حالة منتهية الخدمة إلا بإعادة التعيين.";
+
+    public static string RehireRefusedMessage(EmploymentStatus from) =>
+        $"لا تُتاح إعادة التعيين من الحالة «{from}»: تُعاد الحالات المنتهية بالفصل أو الاستقالة أو التقاعد فقط إلى «بانتظار التفعيل».";
+
+    /// <summary>PLAN-63 (§4): the statuses a rehire leaves (to PendingActivation). Deceased, Merged and Anonymized never.</summary>
+    public static bool CanRehireFrom(EmploymentStatus status) =>
+        status is EmploymentStatus.Terminated or EmploymentStatus.Resigned or EmploymentStatus.Retired;
+
     /// <summary>The statuses that end a service: only the separation journey's completion sets them.</summary>
     public static bool IsServiceEnding(EmploymentStatus status) =>
         status is EmploymentStatus.Terminated or EmploymentStatus.Retired or EmploymentStatus.Resigned or EmploymentStatus.Deceased;
@@ -47,8 +57,21 @@ public static class EmployeeLifecycleService
         if (!SourceAllows(source, newStatus))
             return (false, TerminalSourceMessage);
 
-        if (!allowAdminOverride && !EmploymentStatusRules.CanTransition(oldStatus, newStatus))
+        // PLAN-63 (§4): Rehire is the one way out of a service-ending status — Terminated, Resigned or Retired to PendingActivation, never
+        // Deceased — whatever the override; and Rehire does nothing else. Anonymizing a terminal status stays the legal lifecycle's.
+        if (source == StatusChangeSource.Rehire)
+        {
+            if (!CanRehireFrom(oldStatus) || newStatus != EmploymentStatus.PendingActivation)
+                return (false, RehireRefusedMessage(oldStatus));
+        }
+        else if (IsServiceEnding(oldStatus) && newStatus != EmploymentStatus.Anonymized)
+        {
+            return (false, LeaveOnlyByRehireMessage);
+        }
+        else if (!allowAdminOverride && !EmploymentStatusRules.CanTransition(oldStatus, newStatus))
+        {
             return (false, $"لا يمكن الانتقال من {oldStatus} إلى {newStatus}.");
+        }
 
         if (employee.LegalHold && newStatus == EmploymentStatus.Anonymized)
             return (false, "لا يمكن إخفاء الهوية أثناء الحجز القانوني (Legal Hold).");
@@ -66,4 +89,12 @@ public static class EmployeeLifecycleService
 
         return (true, null);
     }
+
+    /// <summary>
+    /// PLAN-63 (§4): the rehire's move — Terminated, Resigned or Retired to PendingActivation, with its history row and the source
+    /// <see cref="StatusChangeSource.Rehire"/>. The hire's link decides who may come back (<see cref="RehireRules"/>); this only moves.
+    /// </summary>
+    public static (bool Success, string? Error) Rehire(
+        Employee employee, string? reason, Guid? changedBy, ICollection<EmploymentStatusHistory> historyEntries) =>
+        TryChangeStatus(employee, EmploymentStatus.PendingActivation, reason, changedBy, historyEntries, StatusChangeSource.Rehire);
 }

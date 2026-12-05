@@ -43,6 +43,8 @@
 "src/Services/HRCore/HR.Core.Domain/Services/RecruitmentKpi/TimeToFillRules.cs","HRCore","","محلي"
 "src/Services/HRCore/HR.Core.Domain/Services/RecruitmentLegalSourceRules.cs","HRCore","","محلي"
 "src/Services/HRCore/HR.Core.Domain/Services/RecruitmentWorkflowRules.cs","HRCore","","محلي"
+"src/Services/HRCore/HR.Core.Domain/Services/RehireEligibilityRules.cs","HRCore","","محلي"
+"src/Services/HRCore/HR.Core.Domain/Services/RehireRules.cs","HRCore","","محلي"
 "src/Services/HRCore/HR.Core.Domain/Services/RequisitionWorkflowRules.cs","HRCore","Core.Recruitment","محكوم"
 "src/Services/HRCore/HR.Core.Domain/Services/SelectionCommitteeRules.cs","HRCore","Core.Recruitment","محكوم"
 "src/Services/HRCore/HR.Core.Domain/Services/SelectionWorkflowRules.cs","HRCore","","محلي"

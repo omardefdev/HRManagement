@@ -61,6 +61,16 @@ public sealed class Sep061StatusSourceTests
         var employee = NewEmployee(start);
         var history = new List<EmploymentStatusHistory>();
         var (ok, error) = EmployeeLifecycleService.TryChangeStatus(employee, target, "اختبار", null, history, source, allowAdminOverride: true);
+        if (source == StatusChangeSource.Rehire && expected)
+        {
+            // PLAN-63 (§4): the premise flipped for Rehire, unused until then — it is the one way out of a terminal status
+            // (Terminated, Resigned, Retired → PendingActivation, Sep063RehireRulesTests) and does nothing else.
+            Assert.Equal((false, EmployeeLifecycleService.RehireRefusedMessage(start)), (ok, error));
+            Assert.Equal(start, employee.CurrentStatus);
+            Assert.Empty(history);
+            return;
+        }
+
         if (expected)
         {
             Assert.True(ok, error);
