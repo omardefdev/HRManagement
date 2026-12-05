@@ -4,6 +4,7 @@ using Payroll.Domain.Entities;
 using Payroll.Domain.Enums;
 using Payroll.Domain.Services;
 using Payroll.Domain.Services.EndOfService;
+using HRManagement.TestSupport;
 
 namespace HRManagement.UnitTests;
 
@@ -229,6 +230,65 @@ public sealed class Sep064CalculatorGoldenTests
         var brackets = c.Version.TaxBrackets.OrderBy(b => b.SortOrder)
             .Select(b => new PayrollEngine.TaxBracketEntry(b.UpperLimit, b.RatePercent / 100m)).ToList();
         Assert.Equal(-PayrollEngine.CalculateTax(r.Entitlements, brackets, c.Version), Amount(r, EosLineKind.Tax));
+    }
+
+    public const string DocumentPath = "docs/fun-separation/sep064-golden-cases.md";
+    private const string WriteVariable = "SEP064_WRITE_GOLDEN";
+
+    /// <summary>
+    /// The signature document holds every case exactly as the calculator renders it, so a signed table is the calculation the product runs.
+    /// <c>SEP064_WRITE_GOLDEN=1</c> writes the document again (its introduction and its signature table included).
+    /// </summary>
+    [Fact]
+    public void The_signature_document_holds_every_case_as_the_calculator_gives_it()
+    {
+        var path = Path.Combine(RepoPaths.Root, DocumentPath);
+        var cases = Cases().Select(c => Render(c).Replace("\r\n", "\n", StringComparison.Ordinal)).ToList();
+        if (Environment.GetEnvironmentVariable(WriteVariable) == "1")
+            System.IO.File.WriteAllText(path, Document(cases), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+
+        var document = System.IO.File.ReadAllText(path).Replace("\r\n", "\n", StringComparison.Ordinal);
+        Assert.All(cases, c => Assert.Contains(c, document, StringComparison.Ordinal));
+        Assert.Contains("| Case | Legal (name, date, signature) | Payroll (name, date, signature) |", document, StringComparison.Ordinal);
+    }
+
+    private static string Document(IReadOnlyList<string> cases)
+    {
+        var text = new StringBuilder();
+        text.Append("""
+            # PLAN-64 — the golden cases of the final settlement (for the legal and payroll signatures)
+
+            > **الحالة:** القواعد كلها مؤقتة (`Interim`) باستثناءات STR-002 (`EX-STR2-LAW50-UNCERTIFIED`، `EX-STR2-LAW53-UNCERTIFIED`) حتى
+            > 2027-01-31 — هذا الجدول هو ما يُعرض على الشؤون القانونية والرواتب للتوقيع قبل اعتماد القواعد.
+            >
+            > **Status:** every rule here is interim (`Interim`) under STR-002's exceptions until 2027-01-31. This table is what the legal and
+            > payroll owners sign before the rules are ratified.
+
+            Each case is a unit test of `Sep064CalculatorGoldenTests` (`src/Tests/HRManagement.UnitTests/`): its inputs, the end-of-service rule of
+            its framework version (the packs' interim rules: `docs/syr/payroll-framework-packs/law50-interim.json`, `law53-interim.json`), and
+            the lines the one calculator (`EndOfServiceCalculator`) gives. The test `The_signature_document_holds_every_case_as_the_calculator_gives_it`
+            keeps this document equal to the calculation (`SEP064_WRITE_GOLDEN=1` writes it again). The acceptance class AC-SEP-64 computes each
+            scenario's table the same way on the production-like stack; its tables are in the PR run's evidence (folder `AC-SEP-64`).
+
+            Read a table as: the last days (one line per unpaid month, by the version's proration basis), the leave payout (the balance, capped
+            by the rule, × the base ÷ the rule's divisor), the gratuity (none for a regime with a pension — D-SEP-2; by the law53 tiers —
+            D-PAY-7), what a posted run paid past the effective date (recovered), the unapplied advance installments (once), then the net: a
+            positive net is payable, a negative one is a receivable on the employee (never cut to zero).
+
+
+            """.Replace("\r\n", "\n", StringComparison.Ordinal));
+        foreach (var c in cases)
+            text.Append(c).Append('\n');
+        text.Append("""
+            ## Signatures
+
+            | Case | Legal (name, date, signature) | Payroll (name, date, signature) |
+            |---|---|---|
+
+            """.Replace("\r\n", "\n", StringComparison.Ordinal));
+        foreach (var c in Cases())
+            text.Append(CultureInfo.InvariantCulture, $"| {c.Id} — {c.Title} |  |  |\n");
+        return text.ToString();
     }
 
     /// <summary>The table of a case as the signature document shows it: its inputs, its rule, its lines and its net.</summary>
