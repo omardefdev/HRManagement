@@ -21,10 +21,9 @@
     { "name": "lab-main", "stages": ["lab:main"] },
     { "name": "lab-rest", "stages": ["lab:journey", "lab:isolated"] },
     { "name": "prodlike", "stages": ["prodLike:journey", "prodLike:main", "prodLike:isolated", "prodLike:s2s42"] },
-    { "name": "prodlike-identity", "stages": ["prodLike:identity"] },
-    { "name": "prodlike-compensation", "stages": ["prodLike:compensation"] },
+    { "name": "prodlike-identity", "stages": ["prodLike:identity", "prodLike:compensation"] },
     { "name": "prodlike-cycle", "stages": ["prodLike:cycle"] },
-    { "name": "prodlike-final", "stages": ["prodLike:final"], "waitFor": ["lab-main", "lab-rest", "prodlike", "prodlike-identity", "prodlike-compensation", "prodlike-cycle"] },
+    { "name": "prodlike-final", "stages": ["prodLike:final"], "waitFor": ["lab-main", "lab-rest", "prodlike", "prodlike-identity", "prodlike-cycle"] },
     { "name": "prodlike-policy", "stages": ["prodLike:pol49"] },
     { "name": "leastpriv", "stages": ["prodLike:leastpriv"] },
     { "name": "meta", "stages": ["lab:meta"] }

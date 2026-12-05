@@ -72,9 +72,9 @@ public sealed class Lva057MigrationPostgreSqlTests(PostgreSqlFixture fixture)
     /// <summary>
     /// An employee of an agency, written as the superuser on the previous schema. PLAN-63 added columns to <c>Employees</c> after this
     /// migration (the rehire's), so the current model no longer fits the previous schema: the row is written by SQL with the previous
-    /// schema's own required columns (read from it), the employee's identity as before.
+    /// schema's own required columns (read from it), the employee's identity as before. IAM-052's migration test seeds the same way.
     /// </summary>
-    private static async Task<Guid> EmployeeAsync(string admin, Guid tenant)
+    internal static async Task<Guid> EmployeeAsync(string admin, Guid tenant, Guid? primaryOrgUnit = null)
     {
         var id = Guid.NewGuid();
         var required = (await Pol047Pg.ScalarAsync<string>(admin, """
@@ -93,6 +93,8 @@ public sealed class Lva057MigrationPostgreSqlTests(PostgreSqlFixture fixture)
             ["Gender"] = ((int)Gender.Male).ToString(System.Globalization.CultureInfo.InvariantCulture),
             ["CurrentStatus"] = ((int)EmploymentStatus.Active).ToString(System.Globalization.CultureInfo.InvariantCulture)
         };
+        if (primaryOrgUnit is Guid unit)
+            known["PrimaryOrgUnitId"] = $"'{unit}'";
         var columns = new List<string>();
         var values = new List<string>();
         foreach (var column in required)
