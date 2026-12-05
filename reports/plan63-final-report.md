@@ -12,15 +12,33 @@ Branch `feature/plan-63-sep-saga-compensation-core-effects` → release branch `
 | P1 + P2 | HR.Core's party and the saga (mode, flag, late and stale acknowledgements, compensation timeout, end, old sagas); the record's cancel and every party's compensation by marker | one commit (D11): the two share the saga's mode and the record's end |
 | P3 | Rehire by rule | eligibility, `Rehire`, the hire's link with its review, the login with the default role only |
 | P4 | AC-SEP-63a..h, the fixture's options, the older classes, CI, the scripts, the reference check | three product gaps the rehire scenario found (D12–D14) fixed with tests; eight reference-check findings fixed |
-| P5 | Local stacks, the independent review | _(filled after the runs)_ |
-| P6 | Documents, `main` merged | _(filled)_ |
-| P7 | Local gates, release branch, PR | _(filled)_ |
-| P8 | Demo server through GHCR | _(filled)_ |
-| P9 | This report, the merge, the merge note | _(filled)_ |
+| P5 | Images, the migrator, the prod-like stack (AC-SEP-63 twice), the other groups, leastpriv, lab, Testcontainers; the independent review | AC-SEP-63 8/8 twice; review: 6 of 7 findings fixed; the leave balance page's pre-existing 500 fixed; IAM-052's migration test seeding fixed |
+| P6 | Documents; `main` (unchanged since the base: no merge) | the saga, the compensation table, the cancel by status, the rehire, the event matrix, the ops section, the gap study's status |
+| P7 | Release build, the CI steps in a fresh clone (three runs), the pre-push check, `release/plan-63`, PR #66 | run 3: 87 passed, 5 named not run; SYR-006's reflective test fixed; stale MSBuild nodes found as run 2's cause |
+| P8 | Backup, picture, GHCR build, deploy `61d2711d4d20`, checks | deploy first attempt 428 s; 8/8 pictures, 5/5 PLAN-63 checks, 95 older 91 + 2 reruns + the 2 known |
+| P9 | This report, the merge, the merge note | see the merge note |
 
 ## 2. Commits
 
-_(filled at P9 from `git log origin/main..release/plan-63`.)_
+On `release/plan-63` (oldest first; the merge commit `61d2711d` brings the feature branch in `--no-ff`):
+
+- `1a444d0e` docs(sep062): merge note — PR #65 merged after green checks, its runs, the merge commit, the post-merge run
+- `d8527b8c` docs(sep063): the agent prompt for PLAN-63, written from the session's text
+- `37d6783e` chore(sep063): baseline — the positions left occupied by leavers, the sagas by state, the records left waiting after a cancel, the paths that cancel or compensate, the demo's picture
+- `d2326535` feat(sep063): HR.Core's party vacates the position with the decision's number and checks the status first; the saga keeps its mode, answers late and stale acknowledgements, times out a co
+- `03ad3773` feat(sep063): rehire by rule — the eligibility a completed separation records, the move from a terminal status to PendingActivation, the hire's link with its review, the login enabled w
+- `e3fd1dd4` test(sep063): AC-SEP-63a..h with the leaver's history and the rehire subjects; the older classes on the cancel, the ninth party and the end; CI placement; sep063-validate and the orphan p
+- `65a7535f` test(sep063): the reference check's findings on AC-SEP-63 — the hired copy starts today, the transaction history's column, HR.Health's marker and fan-out, the agency's role, the saga's 
+- `1f072132` fix(sep063): the independent review's findings — Auth.Directory compensated whenever it is a party, a cancel told only to a started and unfinished saga, a cancel that came too late comp
+- `3e72ba2d` fix(sep063): the leave balance's create page renders its view model; AC-SEP-63 reads a saga row not written yet
+- `b2efe255` test(sep063): AC-SEP-63a..h pass on the prod-like stack, twice, with the other groups after them; the repair run on the stack; review fixes
+- `e16f27ec` docs(sep063): the saga's compensation, resume and late acknowledgements; the compensation table by marker; the cancel by status; the rehire move; G-SEP-05, G-SEP-07, G-SEP-13 and G-SEP-14
+- `387858c3` test(sep063): SYR-006's hire test passes the rehire's start to the closure's seeding (reflection fills no optional parameter); the PR's description
+- `61d2711d` Merge PLAN-63: a true cancel and compensation, HR.Core's effects, and rehire (SEP-D)
+- `fe2d28da` test(sep063): the demo server on this release — the migrations, the nine parties, the repair's dry run, a cancel without a saga refused
+- `81be1631` ci(sep063): the prodlike-identity job's limit from PR #66's first run — 25m26s with AC-SEP-62 and AC-SEP-63, so 40 (QA-066's rule)
+
+This report and the documents' last changes follow in one documents-only commit.
 
 ## 3. Decisions applied and deviations
 
@@ -178,15 +196,43 @@ fixed); run 2 **8/8** in 6 min 48 s; run 3 **8/8** in 6 min 48 s. Then AC-SEP-62
 
 `sep063-validate.ps1` (ten checks, `-SelfTest` 25 planted defects refused); `sep062-validate.ps1`'s last-step check now allows only the values
 later plans appended (self-test 26/26); `PayProfileWritersTests` (six writers kept), `Pay054`, `Iam053`, `OutboxPublishOrderingArchitectureTests`,
-`TerminalStatusSourceTests` (Rehire restricted), `GatewayApproverReachTests` (the review's row), the policy inventory. _(results filled.)_
+`TerminalStatusSourceTests` (Rehire restricted), `GatewayApproverReachTests` (the review's row), the policy inventory — all green in the
+unit (7,804) and architecture (444) runs.
 
 ## 13. Results
 
-_(filled: unit, architecture, integration, acceptance; the PR run's artifact.)_
+- **Unit:** 7,804/7,804 (the CI steps' run 3); the plan's own filters green on the host throughout.
+- **Architecture:** 444/444. **Integration (in-memory):** 709 (+4 skipped). **Testcontainers:** 362 (+1 skipped) in the clone's run 1, after
+  IAM-052's migration test was fixed (it seeded through today's model on its older schema).
+- **Acceptance, local prod-like stack:** journey 1/1; AC-SEP-63 8/8 twice (6 min 48 s each); AC-SEP-62 8/8; main 102/102; isolated 48/48
+  each alone; s2s42 8/10 (Ac42i: no `kubectl` here; Ac46j: the known flake, 1/1 alone); leastpriv 9/9; lab journey 1/1, main 159 (+1 known
+  non-required skip). Seeded counts DATA-AUTH 73, DATA-DIRECTORY 64, DATA-SEPARATION 86.
+- **Validators:** `sep063-validate` (+ `-SelfTest` 25), `sep062` (26), `sep061` (25), `sep060` (23) PASS.
+- **PR #66:** https://github.com/omardefdev/HRManagement/pull/66 — run 47504797470 on `fe2d28da`: 17/17 green (CI 40m, prodlike-identity
+  25m26s with AC-SEP-62 and AC-SEP-63, prodlike 40m35s, prodlike-final 41m47s, meta 39m48s); run 47510595143 on `81be1631` (the identity
+  job's limit). **The evidence of record is that run's artifact** (the folder `AC-SEP-63`).
 
 ## 14. The server
 
-_(filled at P8.)_
+- **Before:** the demo ran `6c2989498f62` (PLAN-62, on `origin/main`), 16 containers healthy; the picture (P-16) taken in P0 and again
+  before the deploy — identical, Payroll's checksums included. 15 GB free.
+- **Backup:** `/opt/hrm/backups/pre-plan63-20261205T085545Z` (700/600): `pg_dumpall.sql` 106,329,960 bytes, 17 `CREATE DATABASE`,
+  `env.backup`, `SHA256SUMS` verified.
+- **Changes and their undo:** 119 images of seven release tags older than the running one removed (15 → 55 GB free; undo: pull from GHCR);
+  the GHCR build of `release/plan-63` (run 47501607471, 13 min 12 s, 17 images, Trivy-clean, signed); the deploy of `61d2711d4d20`, first
+  attempt, 428 s (pull 132, up 195 with the bootstrap 79 and the Keycloak reconcile 31 with no change, healthy 19); the smoke 50 pass,
+  0 fail, 1 warn (the client-side port check). Downtime about 3 min 15 s. Undo: `scripts/vps/deploy.ps1 -Rollback` (possible, not advised).
+- **The migrations' result:** the six SEP063 migrations applied once each by their migrator roles (`migrationsAppliedTotal` 6), each the
+  last of its context; their data step changed nothing on the demo (no compensating saga, no PLAN-62 leftover); FORCE back on.
+- **After:** the eight pictures of the older plans 8/8 (nothing moved); `AC_SEP_63_vps_*` 5/5 first run; the 95 older server checks (PLAN-62's 90 and its own five; each alone, 09:29:40Z →
+  11:34:59Z) **91/95** at first; `AC_UX_67`'s tour (`net::ERR_NETWORK_CHANGED` from this machine) and `AC_WF_46_vps_the_sweeps_run` passed
+  rerun alone (as PLAN-62's); the two left are PLAN-61's and PLAN-62's known ones — `AC_POL_47`'s migration (its local before-file left with
+  the Windows machine) and `AC_POL_49`'s migration (PLAN-59's template drafts). The smoke `-RequireIntegrationWiring` 50 pass, 0 fail, 1 warn.
+  The demo ends healthy on `61d2711d4d20`, 49 GB free.
+- **Rollback note:** the previous tag ignores the new columns and table but does not know `Compensating` or `PendingRequestsClosed`; no record
+  on the demo carries either today (nothing was executed or cancelled there).
+- **What the checks leave:** one dry run of the repair (nothing vacated), one refused cancel of a seed record with no saga (nothing changed),
+  a record's page read. No user added or written; nothing executed, cancelled, compensated, resumed or rehired.
 
 ## 15. Changes for operators and API clients
 
@@ -202,7 +248,12 @@ _(filled at P8.)_
 
 ## 16. For the owner
 
-_(filled at P8: the repair's list on the demo and the command that applies it.)_
+- **The repair's list on the demo is empty:** the dry run as `hradmin` found no funded position occupied by a separated employee (the seeds
+  vacated every leaver's position), so nothing needs applying now. Should one appear later:
+  `pwsh -NoProfile -File scripts/sep063-vacate-orphan-positions.ps1 -GatewayBaseUrl https://<APP_DOMAIN> -CookieHeader "<hradmin's session>" -Apply`
+  (it lists first by default; the CSV it writes is the undo list).
+- **The 16 seed records `Executing` with no saga** cannot be cancelled by the system («فصل سابق لـ PLAN-63 — تعويض يدوي»): they are the
+  demo's seed, undone by hand if ever needed.
 
 ## 17. Items other plans own, and defects for later plans
 
@@ -213,7 +264,23 @@ _(filled at P8: the repair's list on the demo and the command that applies it.)_
 
 ## 18. Timing
 
-_(filled at P9.)_
+- **Wall clock:** started 2026-12-04T23:23:44Z; P0 → 00:02Z; P1–P3 → 01:34Z; P4 → ~05:25Z (with the reference check and three product gaps);
+  P5 → 06:24Z (images, migrator, stacks, review); P6 → 06:24Z; P7 → 08:55Z (three clone runs); P8 → 11:37Z; P9 and the merge after.
+- **Stops:** one context compaction (~01:35Z); none from the owner. **Waiting for CI:** PR #66's two runs ran beside the server phase
+  (09:32Z → 10:39Z, then the identity limit's run from 10:40Z), so no time was spent waiting on CI alone until the merge.
+- **Builds:** 16 service images 23 min 16 s (+ HR.Contracts twice, 100 s and 67 s); the migrator 22 min 16 s; solution builds 8 min each
+  (Debug, Release). **Stacks:** prod-like 13 min 38 s, lab 13 min 32 s. **AC-SEP-63:** run 1 5/8 (6 min), runs 2 and 3 8/8 (6 min 48 s
+  each); in them hr-health-web stopped and started in b, c, g and h, idcard-web in c, records-archive-web in h, hr-contracts-web recreated
+  with the one-minute overlay and back in c and h. **Deploy:** 428 s, downtime ~3 min 15 s; GHCR build 13 min 12 s.
+- **Actions minutes (job-minutes):** run 47501540250 (cancelled by the next push) 232, run 47504797470 319, GHCR build 47; the run on
+  `81be1631` and the post-merge run to add (the repository's minutes are not billed).
+- **`scripts/plan-timing.ps1 -From 25 -To 67`** (local times; this plan's row before the merge):
+
+```
+PLAN-61      12 2026-12-03 14:55 2026-12-03 15:02 2026-12-04 02:12  False 11:10
+PLAN-62      16 2026-12-04 11:12 2026-12-04 11:13 2026-12-05 01:45  False 14:32
+PLAN-63      13 2026-12-05 02:23 2026-12-05 02:29 2026-12-05 13:39  False 11:10
+```
 
 ## 19. Readiness note
 

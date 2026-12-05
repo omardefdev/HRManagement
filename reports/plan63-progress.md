@@ -213,7 +213,93 @@ Main folder: `/home/omar/HRManagement` (the owner's Linux notebook). Branch `fea
 - Documents drafted during P4/P5 (uncommitted): PROCESS_SAGAS, FUN_002_RECONCILIATION_CHECKLIST, FUN_002_EXCEPTION_PATHS, EMPLOYEE_LIFECYCLE,
   MESSAGE_EVENT_MATRIX, FUN_002_SEPARATION_GAP_STUDY (status lines), OPS_VPS_SINGLE_HOST (section, the server facts at P8), the final report.
 
+- `main` unchanged since the base (`47991f7f`): no merge. Documents committed (e16f27ec). Two `reports/tenant-assignment-*.json` written by
+  the lab run moved to artifacts/plan63 (never committed). Finished (UTC): 2026-12-05T06:24Z (P6).
+
+## P7 — work log (started 2026-12-05T06:25Z)
+
+- Release build `-warnaserror` 06:26:18Z → 06:34:25Z (8 min 5 s): 0 warnings, 0 errors.
+- CI steps in a fresh clone of e16f27ec (`/home/omar/plan63-ci-clone`, `run-steps.sh --all --continue-on-error --skip "Verify Docker
+  builds"`; the Testcontainers step included — the integration project changed after P5's native run), started 06:34:42Z.
+- Early P8 read-only look: SSH host key = the pinned ED25519 fingerprint; the demo runs `6c2989498f62` (16 containers healthy), 15 GB free
+  of 145 GB; `6c2989498f62` is on origin/main; older release images present (efcac7c22d4f, b48068776b84, 8e022f910a36, …).
+
+- CI steps run 1 (clone of e16f27ec, 06:34:42Z → 07:24:29Z, 49 min 47 s): 89 passed, 2 failed, 1 not run — Unit tests 7803/7804
+  (`Syr006ServiceRegimeBindingTests` called `SeedEmployeeSideEffectsAsync` by reflection with its old arguments: fixed, 387858c3);
+  `Generate coverage report`: this machine's global ReportGenerator runs on the system .NET 9 (environment). Architecture 444,
+  integration in-memory 709 (+4 skipped), **Testcontainers 362 (+1 skipped)** (Iam052 fixed), Coverage gate passed. Summary kept in
+  artifacts/plan63/ci-local-run1.
+- CI steps run 2 (clone of 387858c3), started 07:26Z: skipping, named, the Testcontainers step (run 1 green; only a unit test changed
+  since), the coverage trio (the environment's ReportGenerator), Verify Docker builds (images built here one at a time).
+
+- CI steps run 2 (clone of 387858c3, 07:26Z → 08:05:22Z): 85 passed, 2 failed, 5 not run — `Check pending EF model changes` (every
+  per-project build "failed") and `Integration tests (MassTransit InMemory)` (hang in Int037PublishOutputTests' `dotnet publish`), both green
+  in run 1. Cause: stale MSBuild nodes (`nodeReuse:true`) from my host-side unit test build at 07:22 — the clone's builds attached to them.
+  `dotnet build-server shutdown`, the last node stopped by its PID (1308987); the EF step alone in the clone with node reuse off: 15/15 no
+  changes. Unit 7804/7804, architecture 444 in run 2. Summary kept in artifacts/plan63/ci-local-run2.
+- CI steps run 3 (fresh clone of 387858c3, `MSBUILDDISABLENODEREUSE=1 DOTNET_CLI_USE_MSBUILD_SERVER=0`, the same five named not-run),
+  started 08:10Z. No host .NET build while it runs.
+
+- CI steps run 3 (fresh clone of 387858c3, 08:10Z → 08:52:48Z, 42 min): **87 passed, 0 failed, 5 not run and named**. Unit 7804, architecture
+  444, integration (in-memory) 709 (+4 skipped).
+- `plan035-prepush.ps1` on 387858c3 (with the five in `-AllowNotRun`): gitleaks, actionlint, cilocal, forbidden, nonprod, signatures —
+  PASS. `testdata/syr006/out/validate-report.json` (rewritten by the host's Syr006 run) restored, never committed.
+- `release/plan-63` = origin/main `47991f7f` + the feature merged `--no-ff` (61d2711d, tree 52eed48e identical to 387858c3's), upstream to
+  main removed. **One push** 08:55:13Z. **PR #66** https://github.com/omardefdev/HRManagement/pull/66, bound in the app.
+- Finished (UTC): 2026-12-05T08:55Z (P7).
+
+## P8 — work log (started 2026-12-05T08:56Z)
+
+- SSH `hrm-vps`: host key = the pinned ED25519 fingerprint. The demo runs `6c2989498f62` (on origin/main), 16 containers healthy.
+- **Backup** 08:55:45Z: `/opt/hrm/backups/pre-plan63-20261205T085545Z` (700, files 600): `pg_dumpall.sql` 106,329,960 bytes, 17
+  `CREATE DATABASE`, `env.backup`, `SHA256SUMS` verified. Undo: delete the folder when not needed.
+- **GHCR build** triggered 08:56:08Z: `deploy.yml action=build` on `release/plan-63`, run 47501607471, tag `61d2711d4d20`.
+- **The picture again** (read-only, sep063-picture.sh): identical to P0's (Payroll's checksums included).
+- **The eight picture checks on the old tag** (no variables, each alone, 08:56:38Z → 09:04:35Z): AC-PAY-54, 55, 56, 58, AC-LVA-57 pass;
+  AC-PAY-59 and both AC-SEP-60 fail only for want of their variables, as predicted. Today's values (the demo moved money since PLAN-62:
+  runs 30, lines 5,525, linked 3) → `artifacts/plan63/vps/older.env`, tags `61d2711d4d20`; `sep062.env` (24 enabled realm users, read
+  today); `sep063.env` (tag, repair 0). Recordings kept under artifacts/plan63/vps/pre-recordings.
+- **Disk:** 15 GB free → removed 119 images of 7 release tags older than the running one (0dd3564560b6 25be64cf9fa8 8086ac8629af
+  8e022f910a36 b48068776b84 d6b6880ead87 efcac7c22d4f; the running tag's 17 kept, no volume touched) → 55 GB free.
+
+- **GHCR build** run 47501607471: 08:56:08Z → 09:09:20Z (13 min 12 s), 17 image jobs green (Trivy-clean, signed), deploy and rollback
+  skipped.
+- **Deploy** `61d2711d4d20` (previous `6c2989498f62`), first attempt, 09:09:46Z → 09:16:54Z (428 s): pull 132, up 195 (bootstrap 79: the six
+  SEP063 migrations by their migrator roles, `migrationsAppliedTotal` 6; Keycloak reconcile 31 s, 0 changes), healthy 19; smoke 50 pass,
+  0 fail, 1 warn (the client-side port check, as before). Downtime: the up stretch, about 3 min 15 s. Undo: `scripts/vps/deploy.ps1
+  -Rollback` (possible, not advised: fix forward).
+- **The eight pictures after the deploy** (older.env + sep062.env, each alone, 09:17:30Z → 09:25:12Z): **8/8** — nothing moved.
+- **AcSep63VpsChecks** (sep063.env, each alone, 09:25Z → 09:29:22Z): **5/5 first run** — the release (16 containers on 61d2711d4d20,
+  healthy; each SEP063 migration applied once, the last of its context; nine parties, HR.Contracts first, no override); the migrations'
+  data (no compensating saga, no leftover closed, no effect, no marker; FORCE back on the four HR.Contracts tables and SeparationEffects);
+  the repair's dry run as hradmin (0 listed, 0 vacated, versions 500 before and after); a seed record Executing with no saga — the cancel
+  by e2e-maker-contracts refused «فصل سابق لـ PLAN-63 — تعويض يدوي», nothing changed; a record's page (Executing, its ten items).
+- **The 95 older server checks** (90 of PLAN-62's list + AC-SEP-62's five), each alone, started 09:29:40Z.
+
+- `AcSep63VpsChecks.cs` committed on release/plan-63 (fe2d28da; its owner-command text corrected to `-GatewayBaseUrl … -CookieHeader …`),
+  gitleaks/forbidden PASS (13 commits), pushed 09:32:39Z.
+- PR #66's run on fe2d28da: **17/17 green** at 10:39Z (CI 40m0s, Acceptance images 17m37s, lab-main 25m1s, lab-rest 19m17s, prodlike
+  40m35s, prodlike-identity 25m26s with AC-SEP-62 and AC-SEP-63, prodlike-cycle 18m6s, prodlike-policy 9m22s, prodlike-final 41m47s,
+  leastpriv 10m56s, meta 39m48s).
+- The identity job's limit from that first run (QA-066's rule, ~1.5 × 25m26s): 40 (81be1631), gitleaks/actionlint/forbidden PASS, pushed
+  10:40:39Z.
+
+- **The 95 older server checks** (older.env + sep062.env, each alone, 09:29:40Z → 11:34:59Z, 2 h 5 min): **91/95** at first. Rerun alone
+  11:35Z: `AC_UX_67_vps_the_portal_is_styled…` (`net::ERR_NETWORK_CHANGED` in the tour: this machine's flicker) and
+  `AC_WF_46_vps_the_sweeps_run…` (as in PLAN-62) — both pass. The two left, as in PLAN-61 and PLAN-62: `AC_POL_47` the migration
+  (`artifacts/plan47/vps/fingerprint-before.json` gone with the Windows machine) and `AC_POL_49` the migration (`Core.Recruitment`,
+  `IDCard.Lifecycle` drafts from PLAN-59's checks).
+- Smoke `-RequireIntegrationWiring` 11:36:43Z: 50 pass, 0 fail, 1 warn. The demo: 16 containers on 61d2711d4d20, healthy, 49 GB free.
+- Finished (UTC): 2026-12-05T11:37Z (P8). The ops document's PLAN-63 section and the report's server sections filled.
+
+## P9 — work log (started 2026-12-05T11:38Z)
+
+- PR #66's run 47510595143 on 81be1631 (the identity job's limit 40): **17/17 green** at 11:40Z.
+- The final report completed (`reports/plan63-final-report.md`); committed on release/plan-63 with the ops document's server section and
+  this file (documents only: the PR's green run is reused).
+
 ## Next step (exact)
 
-P6: check the documents against the code (paths, names), EVENT_PUBLISHER_INVENTORY rows for the review's changes, commit the docs; then
-`git fetch origin` and merge origin/main (fix conflicts if any, rerun affected tests); then P7.
+P9: the final report (commits, results §13, timing §18 with plan-timing.ps1), committed on release/plan-63 with the documents (docs-only:
+reuses the green run); wait for PR #66 green; `gh pr merge 66 --merge`; main pulled; the merge note on `docs/plan-63-merge-note`; stop the
+keep-awake by PID 3533787.
