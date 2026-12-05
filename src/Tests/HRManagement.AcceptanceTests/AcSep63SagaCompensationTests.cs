@@ -119,9 +119,16 @@ public class AcSep63SagaCompensationTests
         ReadAsync(Sep62Db.Health, "SELECT \"Status\"::text || '|' || \"IsCancelled\"::text || '|' || COALESCE(\"CancellationReason\",'') " +
                                   $"FROM \"InsuranceCards\" WHERE \"Id\"='{card:D}';");
 
-    /// <summary>HR.Health's inbox records of its separation party's commands (an execution or a compensation, each once).</summary>
+    /// <summary>
+    /// HR.Health's inbox records on its separation party's queue. Every party's command is fanned out to every party's queue (a party's
+    /// consumer skips the others'), and the inbox records each: the count moves by every command the saga publishes, not by HR.Health's alone.
+    /// </summary>
     private static Task<long> HealthPartyReceiptsAsync() =>
         CountAsync(Sep62Db.Health, "SELECT count(*) FROM \"IntegrationMessageReceipts\" WHERE \"ConsumerType\" LIKE '%separation-party-ack%';");
+
+    /// <summary>An insurance card's last change (HR.Health stamps <c>UpdatedAt</c> on every save).</summary>
+    private static Task<string> InsuranceChangedAtAsync(Guid card) =>
+        ReadAsync(Sep62Db.Health, $"SELECT to_char(\"UpdatedAt\", 'YYYY-MM-DD\"T\"HH24:MI:SS.US') FROM \"InsuranceCards\" WHERE \"Id\"='{card:D}';");
 
     /// <summary>Payroll's inbox records of <c>ILeaveCancelled</c> (its consumer records the message under its own name).</summary>
     private static Task<long> PayrollLeaveCancelledReceiptsAsync() =>
@@ -169,7 +176,8 @@ public class AcSep63SagaCompensationTests
     /// </summary>
     private static async Task<(LeaverCopy Copy, Guid Position)> HiredAsync(string tag, EvidenceRecorder recorder)
     {
-        var (employeeText, transaction) = await AcHcm29HireContractTests.HireThroughTheSagaAsync(tag);
+        // Hired today (the UTC date, never after Damascus's): the separation executes today, and a contract that starts later refuses it.
+        var (employeeText, transaction) = await AcHcm29HireContractTests.HireThroughTheSagaAsync(tag, expectedStart: DateOnly.FromDateTime(DateTime.UtcNow));
         var employee = Guid.Parse(employeeText);
         var status = await AcceptanceLeaverFixture.PollReadAsync(Core, $"SELECT \"CurrentStatus\"::text FROM \"Employees\" WHERE \"Id\"='{employee:D}';", "0", HireWindow);
         Assert.True(status == "0", $"The hired employee {employee:D} is not Active after the hire saga ({status}).");
@@ -373,21 +381,33 @@ public class AcSep63SagaCompensationTests
         return problems;
     }
 
-    /// <summary>The held HR.Health command of a cancelled separation, answered with its compensation once the service starts (P-5).</summary>
-    private static async Task<object> ReleaseHeldHealthAsync(Guid record, Guid? card = null)
+    /// <summary>
+    /// The held HR.Health command of a cancelled separation, answered with its compensation once the service starts (P-5). The copy's
+    /// active insurance card proves both: it changes (the held execution cancels it) and comes back as it was (its compensation), so it
+    /// ends as before with a later <c>UpdatedAt</c> — a state the execution alone never leaves. The saga and the record stay Cancelled.
+    /// </summary>
+    private static async Task<object> ReleaseHeldHealthAsync(Guid record, Guid card)
     {
         var receipts = await HealthPartyReceiptsAsync();
-        var cardBefore = card is Guid c ? await InsuranceAsync(c) : null;
+        var cardBefore = await InsuranceAsync(card);
+        var changedBefore = await InsuranceChangedAtAsync(card);
+        Assert.StartsWith("1|false|", cardBefore, StringComparison.Ordinal);
         await Sep62Stack.StartServiceAsync(HealthService);
         Assert.Equal(200, await Sep62Stack.AwaitReadyStatusAsync(HealthDirect, 200));
-        Assert.True(await PollAsync(async () => await HealthPartyReceiptsAsync() >= receipts + 2, JourneyWindow),
-            $"HR.Health did not receive its held execution and its compensation ({await HealthPartyReceiptsAsync()} after {receipts}).");
+        Assert.True(await PollAsync(async () => await InsuranceAsync(card) == cardBefore && await InsuranceChangedAtAsync(card) != changedBefore, JourneyWindow),
+            $"HR.Health's held execution was not answered with its compensation: the card is {await InsuranceAsync(card)}, changed at {await InsuranceChangedAtAsync(card)} (before {changedBefore}).");
         Assert.Equal("Cancelled", (await SagaAsync(record))[0]);
         Assert.Equal("Cancelled", await StatusAsync(record));
-        var cardAfter = card is Guid d ? await InsuranceAsync(d) : null;
-        if (card is not null)
-            Assert.Equal(cardBefore, cardAfter);
-        return new { receiptsBefore = receipts, receiptsAfter = await HealthPartyReceiptsAsync(), cardBefore, cardAfter, insuranceClosed = await ChecklistAsync(record, "InsuranceClosed") };
+        return new
+        {
+            receiptsBefore = receipts,
+            receiptsAfter = await HealthPartyReceiptsAsync(),
+            cardBefore,
+            cardAfter = await InsuranceAsync(card),
+            changedBefore,
+            changedAfter = await InsuranceChangedAtAsync(card),
+            insuranceClosed = await ChecklistAsync(record, "InsuranceClosed")
+        };
     }
 
     // ------------------------------------------------------------------------------------------------ a
@@ -585,7 +605,7 @@ public class AcSep63SagaCompensationTests
             Assert.Equal(("Pending||", "Pending||"), (after["pendingLeave"], after["advance"]));
             Assert.StartsWith($"Cancelled|{record.Value:D}|", after["approvedLeave"], StringComparison.Ordinal);
             var reEntry = await CountAsync(Contracts,
-                "SELECT count(*) FROM \"ServiceTransactionStateHistories\" h JOIN \"ServiceTransactions\" t ON t.\"Id\"=h.\"ServiceTransactionId\" " +
+                "SELECT count(*) FROM \"ServiceTransactionStateHistories\" h JOIN \"ServiceTransactions\" t ON t.\"Id\"=h.\"TransactionId\" " +
                 $"WHERE t.\"SeparationRecordId\"='{record.Value:D}' AND h.\"Reason\" LIKE '%{requests.ApprovedLeave:D}%';");
             Assert.Equal(1, reEntry);
 
@@ -636,9 +656,9 @@ public class AcSep63SagaCompensationTests
         var s = await StartAsync("63c",
             "AC-SEP-63c: a compensation interrupted (IDCard stopped after its acknowledgement) times out into its intervention with the saga " +
             "still compensating; resumed while IDCard is still down → Compensating again; IDCard back → Cancelled; never Executing again",
-            Checker, Maker, CoreStep, Management);
+            Checker, Maker, CoreStep, Management, Health);
         s.Steps("""
-            1. Fixture: a copy with an active card (IDCard's approval path).
+            1. Fixture: a copy with an active card (IDCard's approval path) and an active insurance card.
             2. hr-contracts-web recreated with docker-compose.acceptance-sep062-timeout.yml (one-minute timeout); hr-health-web stopped.
             3. The separation executed; once IDCard acknowledged (the card Revoked), idcard-web stopped and the separation cancelled on the
                record's page → the compensation waits for IDCard and times out into its intervention: the record AwaitingIntervention, the
@@ -646,7 +666,8 @@ public class AcSep63SagaCompensationTests
             4. The intervention resumed while idcard-web is still stopped → the record and the saga Compensating again.
             5. idcard-web started → IDCard's compensation completes → Cancelled; the card Active again.
             6. Negative: from the cancel on, the record is never Executing and the saga never AwaitingParties (every state polled is kept).
-            7. hr-health-web started → its held execution answered with its compensation; hr-contracts-web recreated as its files define it.
+            7. hr-health-web started → its held execution answered with its compensation (the insurance card changed and back as before);
+               hr-contracts-web recreated as its files define it.
             """);
         var template = await AcceptanceLeaverFixture.TemplateFingerprintAsync();
         var copy = await AcceptanceLeaverFixture.CreateAsync(Template, s.Recorder, AcceptanceLeaverFixture.Marker63);
@@ -658,7 +679,8 @@ public class AcSep63SagaCompensationTests
         try
         {
             var card = await AcceptanceLeaverFixture.CardAsync(copy, s.Recorder);
-            s.Before(new { copy = copy.Label, card, cardStatus = await AcceptanceLeaverFixture.CardStatusAsync(card) });
+            var insurance = await AcceptanceLeaverFixture.InsuranceAsync(copy, s.Recorder);
+            s.Before(new { copy = copy.Label, card, cardStatus = await AcceptanceLeaverFixture.CardStatusAsync(card), insurance });
 
             await Sep62Stack.RecreateAsync("hr-contracts-web", Sep62Stack.TimeoutOverlay);
             Assert.Equal(200, await Sep62Stack.AwaitReadyStatusAsync(Sep62Stack.HrContractsDirect, 200));
@@ -685,6 +707,9 @@ public class AcSep63SagaCompensationTests
 
             Assert.Equal(HttpStatusCode.OK, await Sep62Api.InterventionAsync(Checker, intervention!.Value, "resume"));
             Assert.Equal("Compensating", await ObserveAsync(record.Value, statuses, states, TimeSpan.FromSeconds(60), "Compensating"));
+            // The resume API moves the record before the saga consumes IResumeSeparationSaga: the saga's own state is polled.
+            Assert.True(await PollAsync(async () => (await SagaAsync(record.Value))[0] == "Compensating", TimeSpan.FromSeconds(60)),
+                $"The saga is not compensating again after the resume: {string.Join('|', await SagaAsync(record.Value))}");
             var resumed = await SagaAsync(record.Value);
             Assert.Equal(("Compensating", "true"), (resumed[0], resumed[1]));
 
@@ -697,7 +722,7 @@ public class AcSep63SagaCompensationTests
             Assert.DoesNotContain("AwaitingParties", states);
             Assert.Equal(0, await OpenInterventionsAsync(record.Value));
 
-            var held = await ReleaseHeldHealthAsync(record.Value);
+            var held = await ReleaseHeldHealthAsync(record.Value, insurance);
             checks = new
             {
                 copy = copy.Label,
@@ -892,6 +917,7 @@ public class AcSep63SagaCompensationTests
     {
         var role = (await ReadAsync(Sep62Db.Auth,
             "SELECT \"Id\"::text || '|' || \"Name\" FROM \"Roles\" WHERE \"Name\" IN ('hr-training','hr-health','hr-movements') " +
+            $"AND \"TenantId\"='{AcceptanceSeedIds.AgencyAId:D}' " +
             "ORDER BY array_position(ARRAY['hr-training','hr-health','hr-movements'], \"Name\") LIMIT 1;")).Split('|');
         AcceptanceGate.RequireData(s.Recorder, role.Length == 2,
             "لا يوجد في الدليل دور غير حساس يُمنح للنسخة", "No non-privileged role (hr-training, hr-health, hr-movements) is in the directory.");
@@ -1175,9 +1201,9 @@ public class AcSep63SagaCompensationTests
             "AC-SEP-63g: the position a held-back separation vacated is given to someone else, then the separation is cancelled → HR.Core's " +
             "compensation Faulted («المنصب أُسند لغيره …»), the record AwaitingIntervention, the new assignment intact; the assignment undone and " +
             "the intervention resumed → Cancelled",
-            Checker, Maker, CoreStep, Management);
+            Checker, Maker, CoreStep, Management, Health);
         s.Steps("""
-            1. Fixture: a copy occupying a position (the fixture's allowance) and a second copy, the «someone else».
+            1. Fixture: a copy occupying a position (the class's allowance), with an active insurance card, and a second copy, the «someone else».
             2. hr-health-web stopped; the separation executed → HR.Core's party vacated the position (hrcore:vacated:{position}).
             3. The position given to the second copy (the scenario's named SQL allowance); the separation cancelled on the record's page.
             4. → HR.Core's compensation faults with «المنصب أُسند لغيره أو له طلب شاغر مفتوح — يلزم تدخل»; the record AwaitingIntervention, the
@@ -1198,7 +1224,8 @@ public class AcSep63SagaCompensationTests
         try
         {
             position = await OccupyPositionAllowanceAsync(copy, s.Recorder);
-            s.Before(new { copy = copy.Label, other = other.Label, position, positionBefore = await AcceptanceLeaverFixture.PositionAsync(position.Value) });
+            var insurance = await AcceptanceLeaverFixture.InsuranceAsync(copy, s.Recorder);
+            s.Before(new { copy = copy.Label, other = other.Label, position, insurance, positionBefore = await AcceptanceLeaverFixture.PositionAsync(position.Value) });
 
             await Sep62Stack.StopServiceAsync(HealthService);
             using var maker = await ScreenSession.OpenAsync(Maker, s.Recorder);
@@ -1232,7 +1259,7 @@ public class AcSep63SagaCompensationTests
             var back = await AcceptanceLeaverFixture.PositionAsync(position.Value);
             Assert.Equal(("Occupied", copy.EmployeeId.ToString("D"), "Occupied"), (back[0], back[1], back[2]));
 
-            var held = await ReleaseHeldHealthAsync(record.Value);
+            var held = await ReleaseHeldHealthAsync(record.Value, insurance);
             checks = new
             {
                 copy = copy.Label,
@@ -1280,8 +1307,10 @@ public class AcSep63SagaCompensationTests
             2. hr-contracts-web recreated with the one-minute timeout; hr-health-web and records-archive-web stopped; the separation executed
                → the saga times out into its intervention, waiting for both.
             3. hr-health-web started → its late acknowledgement recorded: HR.Health among the completed parties, only Records.Archive pending,
-               the record still AwaitingIntervention; HR.Health's inbox holds one execution; the card cancelled with the separation's marker.
-            4. a-contracts-checker resumes the intervention → only Records.Archive is sent again: HR.Health's inbox and its card unchanged.
+               the record still AwaitingIntervention; HR.Health's queue took the nine held commands (every party's command reaches every
+               party's queue); the card cancelled with the separation's marker.
+            4. a-contracts-checker resumes the intervention → only Records.Archive is sent again: exactly one more command on HR.Health's
+               queue (two if HR.Health were sent again), its card and its last change unchanged.
             5. records-archive-web started → Completed; both services and hr-contracts-web restored.
             """);
         var template = await AcceptanceLeaverFixture.TemplateFingerprintAsync();
@@ -1320,8 +1349,13 @@ public class AcSep63SagaCompensationTests
             var late = await SagaAsync(record.Value);
             Assert.Equal(("AwaitingIntervention", "Records.Archive"), (late[0], late[2]));
             Assert.Equal("AwaitingIntervention", await StatusAsync(record.Value));
-            Assert.Equal(receipts + 1, await HealthPartyReceiptsAsync());
+            // Each of the nine commands the execution published was fanned out to HR.Health's queue while it was stopped; each recorded once.
+            Assert.True(await PollAsync(async () => await HealthPartyReceiptsAsync() >= receipts + 9, TimeSpan.FromSeconds(60)),
+                $"HR.Health did not take its held queue: {await HealthPartyReceiptsAsync()} after {receipts}.");
+            var held = await HealthPartyReceiptsAsync();
+            Assert.Equal(receipts + 9, held);
             var cardLate = await InsuranceAsync(insurance);
+            var changedLate = await InsuranceChangedAtAsync(insurance);
             Assert.Contains("|true|", cardLate, StringComparison.Ordinal);
             Assert.Contains($"separation-saga:{record.Value:N}", cardLate, StringComparison.OrdinalIgnoreCase);
 
@@ -1330,14 +1364,16 @@ public class AcSep63SagaCompensationTests
                 $"The resume did not send the missing party: {string.Join('|', await SagaAsync(record.Value))}");
             var resumed = await SagaAsync(record.Value);
             Assert.Equal("Records.Archive", resumed[2]);
-            await Task.Delay(TimeSpan.FromSeconds(15));
-            Assert.Equal(receipts + 1, await HealthPartyReceiptsAsync());
+            // The resume publishes one command — Records.Archive's — which reaches HR.Health's queue too: exactly one more record, never two.
+            Assert.True(await PollAsync(async () => await HealthPartyReceiptsAsync() >= held + 1, TimeSpan.FromSeconds(60)),
+                "The resume's command did not reach the queues.");
 
+            // A second one-minute timeout may come before Records.Archive answers; its late acknowledgement then ends the saga the same way.
             await Sep62Stack.StartServiceAsync(ArchiveService);
             Assert.Equal(200, await Sep62Stack.AwaitReadyStatusAsync(ArchiveDirect, 200));
-            Assert.Equal("Completed", await PollStatusAsync(record.Value, JourneyWindow, "Completed", "AwaitingIntervention"));
-            Assert.Equal(receipts + 1, await HealthPartyReceiptsAsync());
-            Assert.Equal(cardLate, await InsuranceAsync(insurance));
+            Assert.Equal("Completed", await PollStatusAsync(record.Value, JourneyWindow, "Completed"));
+            Assert.Equal(held + 1, await HealthPartyReceiptsAsync());
+            Assert.Equal((cardLate, changedLate), (await InsuranceAsync(insurance), await InsuranceChangedAtAsync(insurance)));
             checks = new
             {
                 copy = copy.Label,
@@ -1346,7 +1382,7 @@ public class AcSep63SagaCompensationTests
                 intervention,
                 late,
                 resumed,
-                healthReceipts = new { before = receipts, after = await HealthPartyReceiptsAsync() },
+                healthReceipts = new { before = receipts, held, afterTheResume = await HealthPartyReceiptsAsync() },
                 card = cardLate,
                 end = new { record = await StatusAsync(record.Value), saga = await SagaAsync(record.Value) }
             };

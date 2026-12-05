@@ -323,7 +323,7 @@ public class AcHcm29HireContractTests
     /// Returns the employee and the appointment transaction.
     /// </summary>
     internal static async Task<(string EmployeeId, string TransactionId)> HireThroughTheSagaAsync(
-        string tag, Func<Task>? beforeHire = null, Func<string, Task>? afterHire = null)
+        string tag, Func<Task>? beforeHire = null, Func<string, Task>? afterHire = null, DateOnly? expectedStart = null)
     {
         var s = await StartAsync(tag, "PLAN-62 (AC-SEP-62d): a hire through the hire saga, as AC-HCM-29 hires");
         var req = await CreateRankedRequisitionAsync(s, tag, rankedCount: 1);
@@ -340,7 +340,8 @@ public class AcHcm29HireContractTests
 
         if (beforeHire is not null)
             await beforeHire();
-        await s.Central.PostAsync($"{tag}-hire", "ui/hr-core/RecruitmentApplications/Hire", HirePage(appId), HireForm(appId, nationalId, req.OrgUnitId));
+        await s.Central.PostAsync($"{tag}-hire", "ui/hr-core/RecruitmentApplications/Hire", HirePage(appId),
+            HireForm(appId, nationalId, req.OrgUnitId, expectedStart: expectedStart));
         Assert.Equal(AppHired, await AppStatusAsync(appId));
         var employeeId = await Sql($"SELECT \"HiredEmployeeId\" FROM \"RecruitmentApplications\" WHERE \"Id\"='{appId}';");
         if (afterHire is not null)
@@ -656,7 +657,8 @@ public class AcHcm29HireContractTests
         string nationalId,
         string orgUnitId,
         string employmentCategory = "Permanent",
-        string? mismatchReason = null)
+        string? mismatchReason = null,
+        DateOnly? expectedStart = null)
     {
         var form = new List<KeyValuePair<string, string>>
         {
@@ -668,7 +670,8 @@ public class AcHcm29HireContractTests
             new("BirthDate", DateTime.UtcNow.Date.AddYears(-29).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)),
             new("Gender", "Female"),
             new("PrimaryOrgUnitId", orgUnitId),
-            new("ExpectedStartDate", DateTime.UtcNow.Date.AddDays(14).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)),
+            // PLAN-63 (AC-SEP-63b): a hire separated the same day starts today (the contract starts on it; an execution before it is refused).
+            new("ExpectedStartDate", (expectedStart ?? DateOnly.FromDateTime(DateTime.UtcNow.Date.AddDays(14))).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)),
             new("EmploymentCategory", employmentCategory)
         };
         if (mismatchReason is not null)
