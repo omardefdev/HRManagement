@@ -316,7 +316,9 @@ public class AcPay54LegalFrameworkTests
             "(SELECT count(*) FROM \"StatutoryDeductionRules\" d WHERE d.\"PayrollConfigurationId\" = c.\"Id\")::text || '|' || " +
             "(SELECT count(*) FROM \"OfficialHolidays\" h WHERE h.\"PayrollConfigurationId\" = c.\"Id\")::text || '|' || " +
             "(SELECT count(*) FROM \"DisbursementPriorityRules\" r WHERE r.\"PayrollConfigurationId\" = c.\"Id\")::text || '|' || " +
-            "(SELECT count(*) FROM \"PayrollConfigurationFieldSources\" f WHERE f.\"PayrollConfigurationId\" = c.\"Id\")::text " +
+            "(SELECT count(*) FROM \"PayrollConfigurationFieldSources\" f WHERE f.\"PayrollConfigurationId\" = c.\"Id\")::text || '|' || " +
+            // PLAN-64: the pack's interim end-of-service rules (a version that carries them is fingerprinted v3).
+            "(SELECT count(*) FROM \"EosRules\" e WHERE e.\"PayrollConfigurationId\" = c.\"Id\")::text " +
             $"FROM \"PayrollConfigurations\" c WHERE c.\"Id\"='{id}';");
         // Every value of the version: interim, with a reference, under one of the two exceptions. COALESCE: a missing exception
         // or reference must be counted, not skipped by a NULL comparison.
@@ -327,7 +329,8 @@ public class AcPay54LegalFrameworkTests
             "(SELECT count(*) FROM \"StatutoryDeductionRules\" WHERE \"PayrollConfigurationId\"='" + id + "' AND " + NotSourced("LegalReference") + ") + " +
             "(SELECT count(*) FROM \"OfficialHolidays\" WHERE \"PayrollConfigurationId\"='" + id + "' AND " + NotSourced("LegalReference") + ") + " +
             "(SELECT count(*) FROM \"DisbursementPriorityRules\" WHERE \"PayrollConfigurationId\"='" + id + "' AND " + NotSourced("LegalSource") + ") + " +
-            "(SELECT count(*) FROM \"PayrollConfigurationFieldSources\" WHERE \"PayrollConfigurationId\"='" + id + "' AND " + NotSourced("LegalReference") + ");");
+            "(SELECT count(*) FROM \"PayrollConfigurationFieldSources\" WHERE \"PayrollConfigurationId\"='" + id + "' AND " + NotSourced("LegalReference") + ") + " +
+            "(SELECT count(*) FROM \"EosRules\" WHERE \"PayrollConfigurationId\"='" + id + "' AND " + NotSourced("LegalSourceId") + ");");
 
         // 4. The cycle, by three people.
         await ActAsync(approver, "approve", id, "approve");
@@ -384,7 +387,7 @@ public class AcPay54LegalFrameworkTests
         Assert.Equal(HttpStatusCode.BadRequest, malformed);
         Assert.Equal("$.taxBrackets[2].ratePercent", malformedPath);
         Assert.Equal(rowsBefore, rowsAfterMalformed);
-        Assert.Equal($"Draft|2|{TenantA}|2031-01-01|5|4|4|3|19", draft);
+        Assert.Equal($"Draft|3|{TenantA}|2031-01-01|5|4|4|3|19|6", draft);
         Assert.Equal(0, unclassified);
         Assert.StartsWith("Approved|false|", afterApproval, StringComparison.Ordinal);
         Assert.Equal(64, afterApproval.Split('|')[2].Length);

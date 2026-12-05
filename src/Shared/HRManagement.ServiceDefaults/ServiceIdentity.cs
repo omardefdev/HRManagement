@@ -61,6 +61,8 @@ public static class ServicePolicies
     public const string HrCoreInternalS2S = "Service.HrCoreInternal";
     /// <summary>PLAN-42: the legal-hold flags of an employee, for the services that act on them.</summary>
     public const string HrCoreLifecycleS2S = "Service.HrCoreLifecycle";
+    /// <summary>PLAN-64 (§1, P-4): an employee's service record, for the services that settle an end of service (hr-contracts, payroll).</summary>
+    public const string HrCoreServiceRecordS2S = "Service.HrCoreServiceRecord";
     /// <summary>PLAN-42: an official number; the kind each client owns is checked per request.</summary>
     public const string CodeGenerate = "Service.CodeGenerate";
     public const string FileStorageReferences = "Service.FileStorageReferences";

@@ -73,14 +73,20 @@ public class PayrollConfiguration : BaseEntity
     [Display(Name = "حد أشهر التصحيح الرجعي")]
     public int MaxRetroCorrectionMonths { get; set; } = 12;
 
-    [Display(Name = "نسبة تعويض نهاية الخدمة — الفترة الأولى")]
-    public decimal EosGratuityRateFirstPeriod { get; set; } = 0.5m;
+    /// <summary>
+    /// PLAN-64 (§2): one of the four end-of-service fields older versions carry. Kept in a version's content (so no v1 or v2 fingerprint
+    /// changes), with no default in code, and read by no calculation: the version's <see cref="EosRules"/> decide a settlement.
+    /// </summary>
+    [Display(Name = "نسبة تعويض نهاية الخدمة — الفترة الأولى (قديم)")]
+    public decimal EosGratuityRateFirstPeriod { get; set; }
 
-    [Display(Name = "حد سنوات الفترة الأولى")]
-    public int EosGratuityFirstYearsThreshold { get; set; } = 5;
+    /// <summary>PLAN-64: kept in the content, no default, read by no calculation (see <see cref="EosGratuityRateFirstPeriod"/>).</summary>
+    [Display(Name = "حد سنوات الفترة الأولى (قديم)")]
+    public int EosGratuityFirstYearsThreshold { get; set; }
 
-    [Display(Name = "نسبة تعويض نهاية الخدمة — بعد الحد")]
-    public decimal EosGratuityRateAfterThreshold { get; set; } = 1.0m;
+    /// <summary>PLAN-64: kept in the content, no default, read by no calculation (see <see cref="EosGratuityRateFirstPeriod"/>).</summary>
+    [Display(Name = "نسبة تعويض نهاية الخدمة — بعد الحد (قديم)")]
+    public decimal EosGratuityRateAfterThreshold { get; set; }
 
     /// <summary>Comma-separated DayOfWeek names, e.g. Friday,Saturday.</summary>
     [Required, MaxLength(100)]
@@ -97,8 +103,9 @@ public class PayrollConfiguration : BaseEntity
     [Display(Name = "مبلغ الإعفاء الضريبي")]
     public decimal TaxExemptionAmount { get; set; }
 
-    [Display(Name = "قاسم احتساب بدل الإجازات")]
-    public int LeavePayoutDailyDivisor { get; set; } = 30;
+    /// <summary>PLAN-64: kept in the content, no default, read by no calculation: a rule's <see cref="EosRule.LeaveDailyDivisor"/> decides.</summary>
+    [Display(Name = "قاسم احتساب بدل الإجازات (قديم)")]
+    public int LeavePayoutDailyDivisor { get; set; }
 
     /// <summary>PAY-002: legal money rounding mode for this version.</summary>
     [Display(Name = "نمط التقريب")]
@@ -124,6 +131,16 @@ public class PayrollConfiguration : BaseEntity
     public const int LegacyHashSchemaVersion = 1;
     public const int CurrentHashSchemaVersion = 2;
 
+    /// <summary>
+    /// PLAN-64 (§2): the fingerprint of a version that carries end-of-service rules — v2's content plus its rules in a fixed order. A
+    /// version of schema 3 is not legacy (every «legacy or current» answer is the same as for schema 2); 1 and 2 stay as they are and are
+    /// verified by their own schema. A legacy version (1) that gained the interim rules keeps schema 1: its fingerprint hashes no rules.
+    /// </summary>
+    public const int RulesHashSchemaVersion = 3;
+
+    /// <summary>The schema a non-legacy version's fingerprint takes: 3 with rules, 2 without.</summary>
+    public int NonLegacySchemaFor() => EosRules.Count > 0 ? RulesHashSchemaVersion : CurrentHashSchemaVersion;
+
     /// <summary>True for a version older than PLAN-54: its run reads the general deduction types, holidays and priority rules.</summary>
     public bool IsLegacyFramework => HashSchemaVersion < CurrentHashSchemaVersion;
 
@@ -141,6 +158,9 @@ public class PayrollConfiguration : BaseEntity
     /// <summary>PLAN-54: the legal source of each governed numeric field (v2).</summary>
     public ICollection<PayrollConfigurationFieldSource> FieldSources { get; set; } = new List<PayrollConfigurationFieldSource>();
 
+    /// <summary>PLAN-64 (§2): the end-of-service rules of the version, one per (service regime, separation type or <c>*</c>).</summary>
+    public ICollection<EosRule> EosRules { get; set; } = new List<EosRule>();
+
     /// <summary>PLAN-54: everyone who created, imported into or edited this version. Not part of the fingerprint.</summary>
     public ICollection<PayrollConfigurationEditor> Editors { get; set; } = new List<PayrollConfigurationEditor>();
 
@@ -150,7 +170,9 @@ public class PayrollConfiguration : BaseEntity
             .Concat(TaxBrackets.OrderBy(b => b.SortOrder).ThenBy(b => b.UpperLimit))
             .Concat(StatutoryDeductions.OrderBy(d => d.SortOrder).ThenBy(d => d.Code, StringComparer.Ordinal))
             .Concat(Holidays.OrderBy(h => h.Date).ThenBy(h => h.NameAr, StringComparer.Ordinal))
-            .Concat(PriorityRules.OrderBy(r => r.Priority).ThenBy(r => r.Category, StringComparer.Ordinal));
+            .Concat(PriorityRules.OrderBy(r => r.Priority).ThenBy(r => r.Category, StringComparer.Ordinal))
+            .Concat(EosRules.OrderBy(r => r.SortOrder).ThenBy(r => r.RegimeCode, StringComparer.Ordinal)
+                .ThenBy(r => r.SeparationTypeCode, StringComparer.Ordinal));
 
     /// <summary>Records <paramref name="userId"/> as an editor of this version (once per person and kind).</summary>
     public void RecordEditor(Guid userId, PayrollFrameworkEditKind kind, DateTime atUtc)

@@ -9,7 +9,7 @@ namespace HRManagement.UnitTests.Architecture;
 /// <list type="bullet">
 /// <item>no <c>new PaymentBatch</c> outside <c>PaymentBatchIssuer</c>, and the seed's named construction <c>PaymentBatch.Seeded</c>
 /// called from the demo seeder only;</item>
-/// <item>no call of the issuer's <c>IssueAsync</c> but from <c>PostPayrollRunHandler</c> (PLAN-64's final settlement will be the second);</item>
+/// <item>no call of the issuer's <c>IssueAsync</c> but from <c>PostPayrollRunHandler</c> and (PLAN-64) <c>RequestEosPaymentHandler</c>, a final settlement's payment request;</item>
 /// <item>no <c>EnsureAndSubmitOrdersAsync</c> outside <c>ProcessPaymentBatchHandler</c> and <c>SubmitHeldPaymentOrdersHandler</c>;</item>
 /// <item>no settlement or rejection of a batch (<c>SettlePaymentBatchCommand</c>, <c>RejectPaymentBatchCommand</c>) but from the four-eyes
 /// decision (<c>PayrollDualControlService</c>);</item>
@@ -28,6 +28,9 @@ public sealed partial class Pay058SinglePaymentPathArchitectureTests
     public const string RunHandlers = "Services/Payroll/Payroll.Application/Features/PayrollRuns/PayrollRunHandlers.cs";
     public const string DualControl = "Services/Payroll/Payroll.Application/Services/PayrollDualControlService.cs";
     public const string Coordinator = "Services/Payroll/Payroll.Infrastructure/Services/PaymentOrderCoordinator.cs";
+
+    /// <summary>PLAN-64 (P-8): the issuer's second caller — a final settlement's payment request.</summary>
+    public const string EosHandlers = "Services/Payroll/Payroll.Application/Features/EndOfService/EndOfServiceHandlers.cs";
 
     /// <summary>The declarations of the sending method (its interface and its one implementation), not calls.</summary>
     public static readonly IReadOnlySet<string> SendingDeclarations = new HashSet<string>(StringComparer.Ordinal)
@@ -128,8 +131,10 @@ public sealed partial class Pay058SinglePaymentPathArchitectureTests
             {
                 if (source.Relative == Issuer)
                     continue;
-                if (!(source.Relative == RunHandlers && EnclosingType(code, m.Index) == "PostPayrollRunHandler"))
-                    violations.Add($"{source.Relative}:{Line(code, m.Index)}: the issuer called outside PostPayrollRunHandler");
+                // The posting of a run, and (PLAN-64) a final settlement's payment request: the issuer's two callers.
+                if (!(source.Relative == RunHandlers && EnclosingType(code, m.Index) == "PostPayrollRunHandler")
+                    && !(source.Relative == EosHandlers && EnclosingType(code, m.Index) == "RequestEosPaymentHandler"))
+                    violations.Add($"{source.Relative}:{Line(code, m.Index)}: the issuer called outside PostPayrollRunHandler and RequestEosPaymentHandler");
             }
 
             foreach (Match m in Sending().Matches(code))
@@ -178,6 +183,8 @@ public sealed partial class Pay058SinglePaymentPathArchitectureTests
         Assert.Matches(SeededBatch(), sources[Seeder]);
         var post = sources[RunHandlers];
         Assert.Contains(IssuerCall().Matches(post), m => EnclosingType(post, m.Index) == "PostPayrollRunHandler");
+        var eos = sources[EosHandlers];
+        Assert.Contains(IssuerCall().Matches(eos), m => EnclosingType(eos, m.Index) == "RequestEosPaymentHandler");
         var handlers = sources[BatchHandlers];
         Assert.Contains(Sending().Matches(handlers), m => EnclosingType(handlers, m.Index) == "ProcessPaymentBatchHandler");
         Assert.Contains(Sending().Matches(handlers), m => EnclosingType(handlers, m.Index) == "SubmitHeldPaymentOrdersHandler");
@@ -202,6 +209,12 @@ public sealed partial class Pay058SinglePaymentPathArchitectureTests
             "public class PostPayrollRunHandler\n{\n    async Task A() { await issuer.IssueAsync(run, lines, s, ct); }\n}\n" +
             "public class ApprovePayrollRunHandler\n{\n    async Task B() { await issuer.IssueAsync(run, lines, s, ct); }\n}\n")]),
             v => v.Contains("issuer called outside PostPayrollRunHandler", StringComparison.Ordinal));
+
+    [Fact]
+    public void Planted_an_issuer_called_by_another_settlement_handler_is_caught() =>
+        Assert.Contains("EndOfServiceHandlers.cs:7", Assert.Single(Violations([new Source(EosHandlers,
+            "public class RequestEosPaymentHandler\n{\n    async Task A() { await issuer.IssueAsync(s, a, ct); }\n}\n" +
+            "public class ApproveEosSettlementHandler\n{\n    async Task B() { await issuer.IssueAsync(s, a, ct); }\n}\n")])), StringComparison.Ordinal);
 
     [Fact]
     public void Planted_a_second_sending_path_is_caught()

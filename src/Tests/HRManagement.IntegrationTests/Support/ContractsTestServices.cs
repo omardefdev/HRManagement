@@ -41,8 +41,25 @@ public static class ContractsTestServices
         services.TryAddSingleton<HRManagement.ServiceDefaults.Localization.ICalendarService>(
             _ => new HRManagement.ServiceDefaults.Localization.DamascusCalendarService());
         services.TryAddSingleton<SeparationClock>();
+        // PLAN-64 (§1): HR.Core's service record the execution snapshots (a host may register its own first).
+        services.TryAddSingleton<HRManagement.ServiceDefaults.Integration.IHrCoreServiceRecordClient, FakeHrCoreServiceRecordClient>();
         return services;
     }
+}
+
+/// <summary>
+/// PLAN-64 (§1): HR.Core's service record as a test holds it — a hire and a first record on <see cref="Start"/>, never separated, no
+/// interruption — unless the test sets <see cref="Next"/> (a record, or a refusal).
+/// </summary>
+public sealed class FakeHrCoreServiceRecordClient : HRManagement.ServiceDefaults.Integration.IHrCoreServiceRecordClient
+{
+    public static readonly DateOnly Start = new(2015, 1, 1);
+
+    public HRManagement.ServiceDefaults.Integration.ServiceRecordLookup? Next { get; set; }
+
+    public Task<HRManagement.ServiceDefaults.Integration.ServiceRecordLookup> GetAsync(Guid employeeId, DateOnly? asOf, CancellationToken ct = default) =>
+        Task.FromResult(Next ?? new HRManagement.ServiceDefaults.Integration.ServiceRecordLookup(
+            new HRManagement.SharedKernel.Employment.ServiceRecordDto(employeeId, Start, Start, null, [], asOf), null));
 }
 
 /// <summary>PLAN-60: names an employee «موظف اختبار» and knows no unit (a host may register its own first).</summary>

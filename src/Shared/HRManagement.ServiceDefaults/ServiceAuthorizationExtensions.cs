@@ -86,6 +86,13 @@ public static class ServiceAuthorizationExtensions
                 && ServiceCallerPrincipal.HasScope(ctx.User, ServiceScopes.HrCoreLookup)
                 && IsAllowedClient(ctx.User, ServiceClientIds.HrContracts, ServiceClientIds.HrMovements)));
 
+            // PLAN-64 (§1, P-4): the service record an end-of-service settlement reads — HR.Contracts at the execution, Payroll at a
+            // recalculation. Its own policy: HrCoreLifecycleS2S admits no Payroll, and widening it is not this plan's.
+            options.AddPolicy(ServicePolicies.HrCoreServiceRecordS2S, p => p.RequireAssertion(ctx =>
+                ServiceCallerPrincipal.IsServiceAccount(ctx.User)
+                && ServiceCallerPrincipal.HasScope(ctx.User, ServiceScopes.HrCoreLookup)
+                && IsAllowedClient(ctx.User, ServiceClientIds.HrContracts, ServiceClientIds.Payroll)));
+
             // PLAN-42 (G-COD-05): the internal generate and preview; which kind a client owns is checked per request.
             options.AddPolicy(ServicePolicies.CodeGenerate, p => p.RequireAssertion(ctx =>
                 ServiceCallerPrincipal.IsServiceAccount(ctx.User)

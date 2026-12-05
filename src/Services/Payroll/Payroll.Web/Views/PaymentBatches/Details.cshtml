@@ -9,7 +9,7 @@
 }
 <div class="card mb-3">
     <div class="card-header d-flex justify-content-between align-items-center">
-        <h3 class="card-title mb-0">دفعة الصرف — @Html.HrDate(run?.PeriodStart) إلى @Html.HrDate(run?.PeriodEnd)</h3>
+        <h3 class="card-title mb-0">دفعة الصرف — @(run is null ? "تسوية نهائية" : "") @Html.HrDate(run?.PeriodStart) @(run is null ? "" : "إلى") @Html.HrDate(run?.PeriodEnd)</h3>
         <span class="badge bg-secondary">@Html.HrEnumDisplay(batch.Status)</span>
     </div>
     <div class="card-body">
@@ -18,8 +18,17 @@
             ثم ملف مصرفي يُنشأ مرة واحدة لكل إرسال. أوامر المحجوزين تبقى خارج الإرسال حتى يُفرج عنهم بأربع عيون، ثم تُرسل بملف تكميلي.
         </p>
         <dl class="row mb-0">
-            <dt class="col-sm-3">التشغيل</dt>
-            <dd class="col-sm-9"><a asp-controller="PayrollRuns" asp-action="Details" asp-route-id="@batch.PayrollRunId">عرض التشغيل</a></dd>
+            @if (batch.EndOfServiceSettlementId is Guid settlementId)
+            {
+                @* PLAN-64 (P-8): a final settlement's batch pays a settlement, not a run. *@
+                <dt class="col-sm-3">التسوية النهائية</dt>
+                <dd class="col-sm-9"><a asp-controller="EndOfService" asp-action="Details" asp-route-id="@settlementId" data-testid="batch-settlement">عرض التسوية</a></dd>
+            }
+            else
+            {
+                <dt class="col-sm-3">التشغيل</dt>
+                <dd class="col-sm-9"><a asp-controller="PayrollRuns" asp-action="Details" asp-route-id="@batch.PayrollRunId">عرض التشغيل</a></dd>
+            }
             <dt class="col-sm-3">صافي التشغيل</dt>
             <dd class="col-sm-9">@batch.TotalAmount.ToString("N2")</dd>
             <dt class="col-sm-3">المتأخرات بقرار التمويل</dt>

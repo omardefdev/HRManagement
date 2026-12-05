@@ -188,7 +188,8 @@ public sealed class Pay054EmptyDatabaseFirstRunPostgreSqlTests(PostgreSqlFixture
 
         var version = await host.WithDbAsync(db => db.Set<PayrollConfiguration>().AsNoTracking().Include(c => c.StatutoryDeductions).SingleAsync(c => c.Id == id));
         Assert.Equal(PayrollConfigPublicationStatus.Published, version.PublicationStatus);
-        Assert.Equal(PayrollConfiguration.CurrentHashSchemaVersion, version.HashSchemaVersion);
+        // PLAN-64: the law-50 pack carries its interim end-of-service rules, so the version is fingerprinted v3 (v2's content plus them).
+        Assert.Equal(PayrollConfiguration.RulesHashSchemaVersion, version.HashSchemaVersion);
         Assert.Equal(October, version.EffectiveFrom);
 
         // 6. The first calculation.
@@ -239,7 +240,7 @@ public sealed class Pay054EmptyDatabaseFirstRunPostgreSqlTests(PostgreSqlFixture
 
         using var provenance = JsonDocument.Parse(await processor.GetStringAsync($"/api/payroll/runs/{run:D}/provenance"));
         Assert.Equal(id, provenance.RootElement.GetProperty("payrollConfigurationId").GetGuid());
-        Assert.Equal(2, provenance.RootElement.GetProperty("frameworkHashSchemaVersion").GetInt32());
+        Assert.Equal(PayrollConfiguration.RulesHashSchemaVersion, provenance.RootElement.GetProperty("frameworkHashSchemaVersion").GetInt32());
         Assert.StartsWith("إطار مؤقت — استثناء ", provenance.RootElement.GetProperty("interimIndicator").GetString(), StringComparison.Ordinal);
         Assert.DoesNotContain("data-testid=\"no-published-framework\"", await Pay054FrameworkHttpTests.PageAsync(processor, "/Dashboard"), StringComparison.Ordinal);
     }

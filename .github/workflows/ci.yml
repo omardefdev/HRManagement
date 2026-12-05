@@ -645,6 +645,12 @@ jobs:
           - name: prodlike-cycle
             stages: prodLike:cycle
             timeout: 27
+          # PLAN-64 (P-13, D5): AC-SEP-64a..i on a prod-like stack of their own: the class posts a full regular month of agency A and
+          # runs nine separations, so it stays out of prodlike (65) and prodlike-identity (40). First limit from the local measurement
+          # (P5), by QA-066's rule (about 1.5 times the measured duration); revised from the PR's first run.
+          - name: prodlike-settlement
+            stages: prodLike:settlement
+            timeout: 45
           - name: prodlike-final
             stages: prodLike:final
             timeout: 60

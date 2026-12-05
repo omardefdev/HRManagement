@@ -37,10 +37,14 @@ internal sealed class Pay054CatalogGuard : IPayrollLegalControlGuard
     public const string Tax = "EX-STR2-TAX-INTERIM";
     public const string Law50 = "EX-STR2-LAW50-UNCERTIFIED";
 
+    /// <summary>PLAN-64: the law-53 pack's exception (its end-of-service rules).</summary>
+    public const string Law53 = "EX-STR2-LAW53-UNCERTIFIED";
+
     public Dictionary<string, DateOnly> LastDays { get; } = new(StringComparer.Ordinal)
     {
         [Tax] = new DateOnly(2027, 1, 31),
         [Law50] = new DateOnly(2027, 1, 31),
+        [Law53] = new DateOnly(2027, 1, 31),
     };
 
     public string? ValidatePayrollRelease() => null;

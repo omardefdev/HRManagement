@@ -296,8 +296,12 @@ public class PayrollRunLifecycleIntegrationTests
         Assert.Equal("يجب ترحيل التشغيل قبل التصدير.", ex.Message);
     }
 
+    /// <summary>
+    /// PLAN-64 (§4): «MarkPaid» is gone — a settlement is paid only through its batch's confirmed settlement. Its meaning stays: the
+    /// approver never asks for its payment.
+    /// </summary>
     [Fact]
-    public async Task MarkPaid_WhenApproverIsPayer_ReturnsError()
+    public async Task RequestPayment_WhenApproverIsRequester_ReturnsError()
     {
         var (root, scope, db, mediator) = await CreatePayrollScopeAsync();
         await using var _ = scope;
@@ -310,15 +314,19 @@ public class PayrollRunLifecycleIntegrationTests
             EmployeeId = Guid.NewGuid(),
             BaseSalary = 5000m,
             NetSettlement = 5000m,
+            NetPayable = 5000m,
             Status = EosStatus.Approved,
+            ClearanceStatus = SeparationClearanceState.Closed,
             ApprovedBy = approverId
         };
         db.EndOfServiceSettlements.Add(settlement);
         await db.SaveChangesAsync();
 
-        var (success, error) = await mediator.Send(new MarkEosSettlementPaidCommand(settlement.Id, approverId));
+        var (success, batchId, error) = await mediator.Send(new RequestEosPaymentCommand(settlement.Id, approverId));
 
         Assert.False(success);
-        Assert.Equal("لا يمكن لنفس المستخدم اعتماد التسوية وتسجيل صرفها.", error);
+        Assert.Null(batchId);
+        Assert.Equal(EosSettlementMessages.RequesterIsApprover, error);
+        Assert.Empty(db.PaymentBatches.Where(b => b.EndOfServiceSettlementId == settlement.Id));
     }
 }

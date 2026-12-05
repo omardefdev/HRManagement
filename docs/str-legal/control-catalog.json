@@ -127,9 +127,32 @@
       "expiresOn": "2027-01-31",
       "linkedRequirementIds": ["CTRL-ARC-RETENTION"],
       "note": "GOV-001 retention ADR; national schedule not certified"
+    },
+    {
+      "exceptionId": "EX-STR2-LAW53-UNCERTIFIED",
+      "title": "Law 53/2021 end-of-service rules without certified corpus",
+      "status": "Active",
+      "signedByRoles": ["legal", "payroll"],
+      "expiresOn": "2027-01-31",
+      "linkedRequirementIds": ["CTRL-CS-LAW53-EOS"],
+      "note": "PLAN-64: the owner accepted D-PAY-7 and D-SEP-2 on 2026-10-31 (law53 tiered gratuity 0.5 to 5 years then 1.0; last days and leave payout); legal and payroll sign the golden cases (docs/fun-separation/sep064-golden-cases.md) before a production pin"
     }
   ],
   "controls": [
+    {
+      "requirementId": "CTRL-CS-LAW53-EOS",
+      "domain": "civil_service",
+      "title": "End-of-service rule per service regime and separation type (Law 53/2021 tiered gratuity), in the framework version",
+      "sourceRef": "D-PAY-7; D-SEP-2; LD-EOS-FORMULA",
+      "confidence": "B",
+      "cardIds": ["STR-002", "PAY-002", "FUN-002"],
+      "controlOwner": "legal",
+      "evidencePath": "docs/fun-separation/sep064-golden-cases.md",
+      "testRef": "Sep064CalculatorGoldenTests",
+      "frequency": "on-rule-change",
+      "exceptionId": "EX-STR2-LAW53-UNCERTIFIED",
+      "status": "Partial"
+    },
     {
       "requirementId": "CTRL-CS-LAW50-REGIME",
       "domain": "civil_service",

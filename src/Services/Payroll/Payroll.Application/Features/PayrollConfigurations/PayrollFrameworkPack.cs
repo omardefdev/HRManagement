@@ -31,6 +31,9 @@ public sealed class PayrollFrameworkPack
     public List<PackHoliday>? Holidays { get; set; }
     public List<PackPriorityRule>? PriorityRules { get; set; }
     public List<PackDecision>? Decisions { get; set; }
+
+    /// <summary>PLAN-64 (§2): the version's end-of-service rules (optional; a version that carries them is fingerprinted v3).</summary>
+    public List<PackEosRule>? EosRules { get; set; }
 }
 
 /// <summary>The three things every value of a pack says about its legal source.</summary>
@@ -87,6 +90,30 @@ public sealed class PackPriorityRule : PackSourcedValue
     public string? Category { get; set; }
     public int? Priority { get; set; }
     public decimal? MinimumAmount { get; set; }
+}
+
+/// <summary>PLAN-64 (§2): one end-of-service rule of a pack — the key (service regime, separation type or <c>*</c>) and its values.</summary>
+public sealed class PackEosRule : PackSourcedValue
+{
+    public string? RegimeCode { get; set; }
+    public string? SeparationType { get; set; }
+    public string? GratuityMode { get; set; }
+    public List<PackEosTier>? Tiers { get; set; }
+    public string? GratuityBase { get; set; }
+    public bool? LeavePayout { get; set; }
+    public int? LeavePayoutMaxDays { get; set; }
+    public int? LeaveDailyDivisor { get; set; }
+    public bool? FinalPay { get; set; }
+    public string? TaxTreatment { get; set; }
+    public string? PayeeKind { get; set; }
+    public string? Article { get; set; }
+}
+
+/// <summary>A gratuity tier: the years up to <see cref="UpToYears"/> (none on the last tier) at <see cref="Rate"/> months a year.</summary>
+public sealed class PackEosTier
+{
+    public decimal? UpToYears { get; set; }
+    public decimal? Rate { get; set; }
 }
 
 public sealed class PackDecision

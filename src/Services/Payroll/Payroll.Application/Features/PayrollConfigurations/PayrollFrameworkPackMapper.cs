@@ -114,6 +114,33 @@ public static class PayrollFrameworkPackMapper
                 TenantId = draft.TenantId
             });
         }
+
+        // PLAN-64 (§2): the end-of-service rules, in the pack's order.
+        var order = 0;
+        foreach (var row in pack.EosRules ?? [])
+        {
+            draft.EosRules.Add(new EosRule
+            {
+                PayrollConfigurationId = draft.Id,
+                RegimeCode = row.RegimeCode!,
+                SeparationTypeCode = row.SeparationType!,
+                GratuityMode = Enum.Parse<EosGratuityMode>(row.GratuityMode!),
+                GratuityTiersJson = EosGratuityTiers.Serialize((row.Tiers ?? []).Select(t => new EosGratuityTier(t.UpToYears, t.Rate!.Value))),
+                GratuityBase = Enum.Parse<EosGratuityBase>(row.GratuityBase!),
+                LeavePayout = row.LeavePayout!.Value,
+                LeavePayoutMaxDays = row.LeavePayoutMaxDays,
+                LeaveDailyDivisor = row.LeaveDailyDivisor!.Value,
+                FinalPay = row.FinalPay!.Value,
+                TaxTreatment = Enum.Parse<EosTaxTreatment>(row.TaxTreatment!),
+                PayeeKind = Enum.Parse<EosPayeeKind>(row.PayeeKind!),
+                LegalSourceId = row.LegalReference!.Trim(),
+                Article = string.IsNullOrWhiteSpace(row.Article) ? null : row.Article.Trim(),
+                LegalStatus = Status(row),
+                InterimExceptionId = Exception(row),
+                SortOrder = order++,
+                TenantId = draft.TenantId
+            });
+        }
     }
 
     /// <summary>Writes a pack's decision onto a register row (a new one, or the one with the same decision id).</summary>
@@ -230,6 +257,35 @@ public static class PayrollFrameworkPackMapper
             var item = new PackPriorityRule { Category = row.Category, Priority = row.Priority, MinimumAmount = row.MinimumAmount };
             Source(row, item);
             pack.PriorityRules.Add(item);
+        }
+
+        // PLAN-64 (§2): the version's end-of-service rules (none on a version without them: the property is left out).
+        if (version.EosRules.Count > 0)
+        {
+            pack.EosRules = [];
+            foreach (var row in version.EosRules.OrderBy(r => r.SortOrder).ThenBy(r => r.RegimeCode, StringComparer.Ordinal)
+                         .ThenBy(r => r.SeparationTypeCode, StringComparer.Ordinal))
+            {
+                var item = new PackEosRule
+                {
+                    RegimeCode = row.RegimeCode,
+                    SeparationType = row.SeparationTypeCode,
+                    GratuityMode = row.GratuityMode.ToString(),
+                    Tiers = row.Tiers.Select(t => new PackEosTier { UpToYears = t.UpToYears, Rate = t.Rate }).ToList(),
+                    GratuityBase = row.GratuityBase.ToString(),
+                    LeavePayout = row.LeavePayout,
+                    LeavePayoutMaxDays = row.LeavePayoutMaxDays,
+                    LeaveDailyDivisor = row.LeaveDailyDivisor,
+                    FinalPay = row.FinalPay,
+                    TaxTreatment = row.TaxTreatment.ToString(),
+                    PayeeKind = row.PayeeKind.ToString(),
+                    Article = row.Article,
+                    LegalReference = row.LegalSourceId,
+                    LegalStatus = row.LegalStatus.ToString(),
+                    InterimExceptionId = row.InterimExceptionId
+                };
+                pack.EosRules.Add(item);
+            }
         }
 
         foreach (var row in decisions.OrderBy(d => d.DecisionId, StringComparer.Ordinal))

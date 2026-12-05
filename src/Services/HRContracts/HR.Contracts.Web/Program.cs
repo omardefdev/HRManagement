@@ -52,6 +52,9 @@ builder.Services.AddScoped<HR.Contracts.Web.ViewModels.SeparationPanelBuilder>()
 builder.Services.AddWorkflowApprovalSweep<HR.Contracts.Infrastructure.Workflow.SeparationApprovalOwnerStore>(builder.Configuration);
 builder.Services.Configure<HR.Contracts.Application.Features.SeparationRecords.SeparationOptions>(
     builder.Configuration.GetSection(HR.Contracts.Application.Features.SeparationRecords.SeparationOptions.SectionName));
+// PLAN-64 (§1, D-SEP-3): the settlement's leave carry-over (Separation:Settlement:LeaveCarryOverYears).
+builder.Services.Configure<HR.Contracts.Application.Services.SeparationSettlementOptions>(
+    builder.Configuration.GetSection(HR.Contracts.Application.Services.SeparationSettlementOptions.SectionName));
 builder.Services.AddHrFileReferenceClient(builder.Configuration);
 builder.Services.AddHrCoreLookupClient(builder.Configuration);
 builder.Services.AddHrCoreActiveRegimeClient(builder.Configuration);

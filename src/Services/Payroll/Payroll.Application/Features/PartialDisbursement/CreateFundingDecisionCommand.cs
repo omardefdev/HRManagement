@@ -15,6 +15,8 @@ public static class FundingDecisionMessages
     public const string AfterPostingOnly =
         "قرار التمويل يُتخذ بعد الترحيل فقط، على دفعة الصرف «قيد الانتظار»: هذا التشغيل لم يُرحَّل بعد.";
     public const string BatchNotPending = "قرار التمويل يُتخذ على دفعة «قيد الانتظار» فقط، قبل إرسالها.";
+    /// <summary>PLAN-64 (P-8).</summary>
+    public const string NotForAFinalSettlement = "لا قرار تمويل جزئي لدفعة تسوية نهائية: أمر واحد بصافي تسوية موظف واحد.";
     public const string AlreadyFunded = "لهذه الدفعة قرار تمويل من قبل؛ لا يُتخذ قرار ثانٍ.";
     public const string RatioOutOfRange = "نسبة التمويل يجب أن تكون بين 0 و 1.";
     public const string AmountOutOfRange = "المبلغ المعتمد يجب أن يكون بين صفر وصافي التشغيل المستحق.";
@@ -86,8 +88,11 @@ public class CreateFundingDecisionHandler(IPayrollRepository repository, Partial
             return RunActResult.NotFound(PaymentBatchMessages.BatchNotFound);
         if (batch.BatchKind != PaymentBatchKind.Disbursement)
             return RunActResult.Invalid(PaymentBatchMessages.NotADisbursement);
+        // PLAN-64 (P-8): a final settlement's batch is one order for one person's net — no partial funding of it.
+        if (batch.PayrollRunId is not Guid runId)
+            return RunActResult.Invalid(FundingDecisionMessages.NotForAFinalSettlement);
 
-        var run = await repository.GetPayrollRunAsync(batch.PayrollRunId, includeLines: true, cancellationToken);
+        var run = await repository.GetPayrollRunAsync(runId, includeLines: true, cancellationToken);
         if (run is null)
             return RunActResult.NotFound(RunLifecycleMessages.RunNotFound);
         if (run.Status != PayrollRunStatus.Posted)

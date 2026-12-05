@@ -20,6 +20,9 @@ public sealed class PaymentOrderService(PayrollDbContext db)
             .ThenInclude(r => r!.SalaryLines)
             .FirstOrDefaultAsync(b => b.Id == paymentBatchId, cancellationToken)
             ?? throw new InvalidOperationException("دفعة الصرف غير موجودة");
+        // PLAN-64 (P-8): a final settlement's batch is issued with its one order and has no run's lines.
+        if (batch.PayrollRun is null)
+            return [];
 
         var existing = (await db.PaymentOrders.AsNoTracking().Where(o => o.PayrollRunId == batch.PayrollRunId)
             .Select(o => o.IdempotencyKey).ToListAsync(cancellationToken)).ToHashSet(StringComparer.Ordinal);

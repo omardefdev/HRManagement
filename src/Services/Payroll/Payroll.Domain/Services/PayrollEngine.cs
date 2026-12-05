@@ -62,16 +62,6 @@ public static class PayrollEngine
         return config?.RoundMoney(tax) ?? decimal.Round(tax, 2, MidpointRounding.AwayFromZero);
     }
 
-    public static decimal CalculateEndOfServiceReal(
-        DateTime hireDate,
-        DateTime separationDate,
-        decimal lastBaseSalary,
-        PayrollConfiguration? config = null)
-    {
-        var serviceYears = EndOfServiceCalculation.CalculateServiceYears(hireDate, separationDate);
-        return EndOfServiceCalculation.CalculateGratuity(lastBaseSalary, serviceYears, config);
-    }
-
     public static (SalaryLine Line, List<SalaryLineComponent> Components) BuildSalaryLines(
         Guid payrollRunId,
         Guid employeeId,

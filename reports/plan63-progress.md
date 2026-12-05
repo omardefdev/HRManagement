@@ -298,8 +298,16 @@ Main folder: `/home/omar/HRManagement` (the owner's Linux notebook). Branch `fea
 - The final report completed (`reports/plan63-final-report.md`); committed on release/plan-63 with the ops document's server section and
   this file (documents only: the PR's green run is reused).
 
+- PR #66 https://github.com/omardefdev/HRManagement/pull/66 merged with `gh pr merge 66 --merge` at 2026-12-05T12:03:43Z, every check green
+  on its head `274c2eed` (MERGEABLE, CLEAN, 17/17): Acceptance pass (29s); Acceptance images pass (12s); Acceptance stage (lab-main) pass (7s); Acceptance stage (lab-rest) pass (8s); Acceptance stage (leastpriv) pass (9s); Acceptance stage (meta) pass (14s); Acceptance stage (prodlike) pass (13s); Acceptance stage (prodlike-cycle) pass (7s); Acceptance stage (prodlike-final) pass (7s); Acceptance stage (prodlike-identity) pass (10s); Acceptance stage (prodlike-policy) pass (7s); CI pass (36s); CodeQL pass (21m35s); Dedupe post-merge run pass (8s); E2E pass (11s); Gitleaks pass (1m4s); Reuse check pass (28s);
+- Its runs: 47501540250 (61d2711d, cancelled by the next push), 47504797470 (fe2d28da, 17/17 green), 47510595143 (81be1631, 17/17 green),
+  47515738739 (274c2eed, documents only: reused, CodeQL green). The GHCR build 47501607471 (61d2711d4d20, deployed on the demo).
+- **Merge commit** `8e99e0c93840` on main; `main` = `origin/main` = `8e99e0c93840` after `git pull --ff-only`.
+- **Post-merge run** 47517639587 on main: success, 12:03:45Z → 12:04:35Z (the green run reused).
+- The older server checks' rewrites of committed `acceptance-evidence/` restored with `git checkout`; their stray summaries and the MSG-040
+  replay report moved to artifacts/plan63/vps/stray (never committed).
+- Merged by agent on owner instruction (UTC): 2026-12-05T12:04:57Z
+
 ## Next step (exact)
 
-P9: the final report (commits, results §13, timing §18 with plan-timing.ps1), committed on release/plan-63 with the documents (docs-only:
-reuses the green run); wait for PR #66 green; `gh pr merge 66 --merge`; main pulled; the merge note on `docs/plan-63-merge-note`; stop the
-keep-awake by PID 3533787.
+PLAN-63 is merged. Nothing left but stopping the keep-awake (PID 3533787) — done at the end of this turn.

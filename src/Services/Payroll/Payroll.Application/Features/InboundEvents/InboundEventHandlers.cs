@@ -8,10 +8,12 @@ using Payroll.Application.Abstractions;
 using Payroll.Application.Features.PayProfileChanges;
 using Payroll.Application.Options;
 using Payroll.Application.Services;
+using Payroll.Application.Services.EndOfService;
 using Payroll.Domain.Constants;
 using Payroll.Domain.Entities;
 using Payroll.Domain.Enums;
 using Payroll.Domain.Services;
+using Payroll.Domain.Services.EndOfService;
 
 namespace Payroll.Application.Features.InboundEvents;
 
@@ -241,20 +243,53 @@ public record HandleSeparationCompletedCommand(
     string SeparationType,
     DateTime EffectiveDate,
     Guid? SeparationRecordId,
-    int RemainingLeaveDays = 0,
-    string? PayrollRegimeCode = null) : IRequest;
+    string? SourceLegalRegimeId = null,
+    string? PayrollRegimeCode = null,
+    DateTime? ServiceStartDate = null,
+    int? ServiceInterruptionDays = null,
+    decimal? LeaveDaysBalance = null,
+    string? LeaveBalanceBasis = null) : IRequest;
 
-public class HandleSeparationCompletedHandler(IPayrollRepository repository)
+/// <summary>
+/// PLAN-64 (§1, §2): Payroll's part of a separation — the profile closed and the end-of-service settlement calculated, never typed and
+/// never skipped.
+/// <list type="bullet">
+/// <item>A message without the execution's service snapshot (a saga started before this release) faults «رسالة فصل بلا لقطة خدمة»:
+/// nothing falls back to the old remaining-leave number or to the profile's date.</item>
+/// <item>The profile: the active one (closed here, with PLAN-63's marker), else the employee's latest (named in the inputs); none faults
+/// «لا ملف أجر للموظف» — never <c>payroll:settled</c> without a settlement.</item>
+/// <item>The calculation (<see cref="EndOfServiceSettlementBuilder"/>): the rule of the version that governs the effective date; a missing
+/// rule faults; the free installments and correction recoveries it takes are marked with the settlement in this same save, and no
+/// <c>AdvanceFinalRecovery</c> is created any more.</item>
+/// <item>A debt beyond the entitlement is a receivable; the settlement is held while the clearance is not closed, and an estate's.</item>
+/// </list>
+/// Idempotent: a settlement of the separation already there changes nothing.
+/// </summary>
+public class HandleSeparationCompletedHandler(
+    IPayrollRepository repository,
+    IPayrollCalendar? calendar = null,
+    IPayrollLegalControlGuard? legalGuard = null)
     : IRequestHandler<HandleSeparationCompletedCommand>
 {
+    public const string NoSeparationMessage = "رسالة فصل بلا سجل فصل — لا تُحسب تسوية";
+    public const string ActiveProfileReason = "ملف الأجر النشط عند التنفيذ";
+    public const string LatestProfileReason = "لا ملف أجر نشط — أحدث ملف للموظف";
+
+    private readonly IPayrollCalendar _calendar = calendar ?? new PayrollCalendar(TimeProvider.System);
+
     public async Task Handle(HandleSeparationCompletedCommand request, CancellationToken cancellationToken)
     {
-        if (request.SeparationRecordId.HasValue &&
-            await repository.EndOfServiceSettlements.AnyAsync(
-                e => e.SeparationRecordId == request.SeparationRecordId, cancellationToken))
+        if (request.SeparationRecordId is not Guid separationId)
+            throw new EndOfServiceCalculationException(NoSeparationMessage);
+        // The clearance consumer takes the same lock: the settlement starts from the clearance it heard, or the consumer finds it.
+        await repository.LockSeparationAsync(separationId, cancellationToken);
+        if (await repository.EndOfServiceSettlements.AnyAsync(e => e.SeparationRecordId == separationId, cancellationToken))
             return;
+        if (request.ServiceStartDate is null && request.LeaveDaysBalance is null)
+            throw new EndOfServiceCalculationException(EndOfServiceSettlementBuilder.NoSnapshotMessage);
 
         var profile = await repository.GetActiveProfileAsync(request.EmployeeId, cancellationToken);
+        var reason = ActiveProfileReason;
         if (profile is not null)
         {
             await repository.AddAsync(
@@ -264,44 +299,51 @@ public class HandleSeparationCompletedHandler(IPayrollRepository repository)
             profile.EffectiveTo = request.EffectiveDate;
             profile.IsActive = false;
             // PLAN-63 (P-7): the separation's marker — its compensation reactivates this profile and no other.
-            profile.DeactivatedBySeparationId = request.SeparationRecordId;
-
-            var outstanding = await repository.DeductionRecords
-                .Where(d => d.EmployeeId == request.EmployeeId
-                            && d.AppliedInRunId == null
-                            && d.DeductionType == "AdvanceRecovery"
-                            // PLAN-54 (D-PAY-6): a manual deduction counts only after a second person approved it.
-                            && d.ApprovalStatus == ManualInputApprovalStatus.Approved)
-                .SumAsync(d => d.Amount, cancellationToken);
-
-            var config = await ResolveConfigurationAsync(repository, request.PayrollRegimeCode, cancellationToken);
-            var settlement = EndOfServiceCalculation.CreateSettlement(
-                request.EmployeeId,
-                request.SeparationRecordId,
-                profile.EffectiveFrom,
-                request.EffectiveDate,
-                profile.BaseSalary,
-                request.RemainingLeaveDays,
-                outstanding,
-                config: config);
-
-            await repository.AddAsync(settlement, cancellationToken);
-
-            if (outstanding > 0)
-            {
-                await repository.AddAsync(new DeductionRecord
-                {
-                    EmployeeId = request.EmployeeId,
-                    DeductionType = "AdvanceFinalRecovery",
-                    Amount = outstanding,
-                    Reason = $"استرداد سلف متبقية عند إنهاء الخدمة — SeparationCompleted-{request.EmployeeId}-{request.EffectiveDate:yyyyMMdd}",
-                    // PLAN-63 (P-7): the separation's deduction carries it, so its compensation finds this one and no other.
-                    SourceReference = request.SeparationRecordId is Guid separationId
-                        ? SeparationCompensation.DeductionSourceReference(separationId)
-                        : null
-                }, cancellationToken);
-            }
+            profile.DeactivatedBySeparationId = separationId;
         }
+        else
+        {
+            profile = await repository.EmployeePayProfiles.AsNoTracking()
+                .Where(p => p.EmployeeId == request.EmployeeId)
+                .OrderByDescending(p => p.EffectiveFrom).ThenByDescending(p => p.CreatedAt)
+                .FirstOrDefaultAsync(cancellationToken)
+                ?? throw new EndOfServiceCalculationException(EndOfServiceSettlementBuilder.NoProfileMessage);
+            reason = LatestProfileReason;
+        }
+
+        var facts = new EosSeparationFacts(
+            request.EmployeeId,
+            separationId,
+            request.SeparationType,
+            DateOnly.FromDateTime(request.EffectiveDate),
+            request.SourceLegalRegimeId,
+            request.PayrollRegimeCode,
+            request.ServiceStartDate is DateTime start ? DateOnly.FromDateTime(start) : null,
+            request.ServiceInterruptionDays ?? 0,
+            null,
+            request.LeaveDaysBalance,
+            request.LeaveBalanceBasis);
+
+        var settlement = new EndOfServiceSettlement
+        {
+            EmployeeId = request.EmployeeId,
+            SeparationRecordId = separationId,
+            Status = EosStatus.Draft,
+            CalculatedBy = null,
+            CreatedBy = null
+        };
+        var calc = await new EndOfServiceSettlementBuilder(repository, _calendar, legalGuard)
+            .CalculateAsync(facts, profile, reason, settlement.Id, cancellationToken);
+        var now = _calendar.UtcNow;
+        var (lines, receivable) = EndOfServiceSettlementWriter.Apply(settlement, calc, revision: 1, now);
+        foreach (var line in lines)
+            settlement.Lines.Add(line);
+        EndOfServiceSettlementWriter.MarkTaken(settlement, calc);
+        EosSettlementRules.ApplyHolds(settlement);
+
+        await repository.AddAsync(settlement, cancellationToken);
+        if (receivable is not null)
+            await repository.AddAsync(receivable, cancellationToken);
 
         await repository.AddAsync(new PayrollAdjustment
         {
@@ -311,21 +353,6 @@ public class HandleSeparationCompletedHandler(IPayrollRepository repository)
         }, cancellationToken);
 
         await repository.SaveChangesAsync(cancellationToken);
-    }
-
-    private static async Task<PayrollConfiguration?> ResolveConfigurationAsync(
-        IPayrollRepository repository,
-        string? payrollRegimeCode,
-        CancellationToken cancellationToken)
-    {
-        if (!string.IsNullOrWhiteSpace(payrollRegimeCode))
-        {
-            var byRegime = await repository.GetConfigurationByRegimeCodeAsync(payrollRegimeCode, cancellationToken);
-            if (byRegime is not null)
-                return byRegime;
-        }
-
-        return await repository.GetActiveConfigurationAsync(cancellationToken);
     }
 
     /// <summary>

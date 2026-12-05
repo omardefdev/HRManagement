@@ -38,7 +38,15 @@ public interface IExecuteSeparationParty
     /// version. Null from a saga started before this release.</summary>
     string? DecisionNumber => null;
 
-    int SchemaVersion => 3;
+    /// <summary>PLAN-64 (§1): the service snapshot HR.Contracts took at the execution — the start of the counted service (HR.Core's service
+    /// record), the interruption days, the leave balance prorated to the effective date and its basis. Null from a saga started before
+    /// this release: Payroll's party then faults «رسالة فصل بلا لقطة خدمة».</summary>
+    DateTime? ServiceStartDate => null;
+    int? ServiceInterruptionDays => null;
+    decimal? LeaveDaysBalance => null;
+    string? LeaveBalanceBasis => null;
+
+    int SchemaVersion => 4;
 }
 
 public interface ISeparationPartyCompleted
@@ -92,7 +100,13 @@ public interface IStartSeparationSaga
     /// <summary>PLAN-63 (§1): the record's administrative decision number, kept on the saga and carried to every party.</summary>
     string? DecisionNumber => null;
 
-    int SchemaVersion => 3;
+    /// <summary>PLAN-64 (§1): the execution's service snapshot, kept on the saga and carried to every party (Payroll settles with it).</summary>
+    DateTime? ServiceStartDate => null;
+    int? ServiceInterruptionDays => null;
+    decimal? LeaveDaysBalance => null;
+    string? LeaveBalanceBasis => null;
+
+    int SchemaVersion => 4;
 }
 
 public interface IResumeSeparationSaga

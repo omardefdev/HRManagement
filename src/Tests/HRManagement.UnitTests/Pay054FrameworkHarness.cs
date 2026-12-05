@@ -19,10 +19,14 @@ public sealed class Pay054FakeLegalGuard : IPayrollLegalControlGuard
     public const string Tax = "EX-STR2-TAX-INTERIM";
     public const string Law50 = "EX-STR2-LAW50-UNCERTIFIED";
 
+    /// <summary>PLAN-64: the law-53 pack's exception (its end-of-service rules), with the same last day as its siblings.</summary>
+    public const string Law53 = "EX-STR2-LAW53-UNCERTIFIED";
+
     public Dictionary<string, DateOnly> LastDays { get; } = new(StringComparer.Ordinal)
     {
         [Tax] = new DateOnly(2027, 1, 31),
         [Law50] = new DateOnly(2027, 1, 31),
+        [Law53] = new DateOnly(2027, 1, 31),
     };
 
     public string? ValidatePayrollRelease() => null;
@@ -83,6 +87,9 @@ public sealed class Pay054FrameworkHarness : IDisposable
     }
 
     public static string PackPath => Path.Combine(RepoRoot, "docs", "syr", "payroll-framework-packs", "law50-interim.json");
+
+    /// <summary>PLAN-64: the law-53 interim pack (its end-of-service rules: the tiered gratuity).</summary>
+    public static string Law53PackPath => Path.Combine(RepoRoot, "docs", "syr", "payroll-framework-packs", "law53-interim.json");
 
     public static string SchemaPath => Path.Combine(RepoRoot, "docs", "syr", "payroll-framework-packs", "schema.v1.json");
 
@@ -210,6 +217,7 @@ public sealed class Pay054FrameworkHarness : IDisposable
             .Include(c => c.Holidays)
             .Include(c => c.PriorityRules)
             .Include(c => c.FieldSources)
+            .Include(c => c.EosRules)
             .Include(c => c.Editors)
             .AsNoTracking()
             .SingleAsync(c => c.Id == id);

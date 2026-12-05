@@ -77,7 +77,8 @@ public static class CorrectionRecoveryGate
         {
             if (await repository.DeductionRecords.AsNoTracking().AnyAsync(
                     d => d.DeductionType == CorrectionRecovery.DeductionType
-                         && d.AppliedInRunId != null
+                         // PLAN-64 (P-6): a recovery a final settlement took counts as applied — the settlement recovers it once.
+                         && (d.AppliedInRunId != null || d.SettledBySettlementId != null)
                          && d.SourceReference != null && chunk.Contains(d.SourceReference),
                     cancellationToken))
                 return true;

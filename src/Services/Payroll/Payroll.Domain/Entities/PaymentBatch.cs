@@ -7,9 +7,13 @@ namespace Payroll.Domain.Entities;
 [Display(Name = "دفعة الصرف")]
 public class PaymentBatch : BaseEntity
 {
-    [Required(ErrorMessage = "تشغيل الرواتب مطلوب")]
+    /// <summary>The posted run the batch pays. PLAN-64 (§4, P-8): none for a final settlement's batch (<see cref="EndOfServiceSettlementId"/>).</summary>
     [Display(Name = "تشغيل الرواتب")]
-    public Guid PayrollRunId { get; set; }
+    public Guid? PayrollRunId { get; set; }
+
+    /// <summary>PLAN-64 (§4, P-8): the end-of-service settlement a <see cref="PaymentBatchSource.FinalSettlement"/> batch pays (no run).</summary>
+    [Display(Name = "تسوية نهاية الخدمة")]
+    public Guid? EndOfServiceSettlementId { get; set; }
 
     [Display(Name = "مرجع التحويل البنكي")]
     public string? BankTransferReference { get; set; }
@@ -97,6 +101,9 @@ public class PaymentBatch : BaseEntity
             UpdatedAt = createdAt,
         };
 
-    public PayrollRun PayrollRun { get; set; } = null!;
+    public PayrollRun? PayrollRun { get; set; }
     public FundingDecision? FundingDecision { get; set; }
+
+    /// <summary>PLAN-64 (P-8): a final settlement's batch — no run, one order for the settlement's net.</summary>
+    public bool IsFinalSettlement => Source == PaymentBatchSource.FinalSettlement;
 }
