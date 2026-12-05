@@ -271,6 +271,14 @@ public class AcHcm29HireContractTests
 
     // ── Journey building blocks (pattern of AC-HCM-27) ──────────────────────
 
+    /// <summary>PLAN-63 (AC-SEP-63f): an accepted application ready for the hire's link, with its two steps (see PrepareRehireApplicationAsync).</summary>
+    internal sealed record RehireApplication(
+        string ApplicationId,
+        string RequisitionId,
+        string PositionId,
+        Func<Guid, string, Task<(bool Hired, string Page)>> LinkAsync,
+        Func<Guid, string, Task<string>> CompleteAsync);
+
     private sealed record Session(EvidenceRecorder Recorder, string Tag, Ui Central, Ui Br1, Ui Approver, Ui Maker, Ui Checker, string CorrelationId);
 
     private sealed record RankedRequisition(string Id, string PositionId, string OrgUnitId, string Grade, IReadOnlyList<string> Ranked);
@@ -341,10 +349,26 @@ public class AcHcm29HireContractTests
             s = await WithFreshTokensAsync(s);
         }
 
+        var (contractId, txnId, state) = await CompleteThroughTheSagaAsync(s, tag, employeeId);
+        WriteDbChecks(s, new { requisition = req.Id, offer, applicationId = appId, employeeId, contract = contractId, transaction = txnId, state });
+        s.Recorder.FlushTiming();
+        s.Recorder.WriteResult("Pass");
+        return (employeeId, txnId);
+    }
+
+    /// <summary>
+    /// After the Hire: the pending contract and the appointment transaction the hire opened, the contract activated (AC-29d's test-only
+    /// signature and commencement), the transaction moved to Executing with the non-PLAN-29 items completed (AC-29g's test-only
+    /// precondition), the appointment decision, then Step4Complete, which starts the hire saga. Answers the contract, the transaction and
+    /// its state. PLAN-63: a rehire's new contract and appointment (its earlier ones ended), never the previous episode's.
+    /// </summary>
+    private static async Task<(string ContractId, string TransactionId, string State)> CompleteThroughTheSagaAsync(Session s, string tag, string employeeId)
+    {
         var contractId = await WaitForTextAsync(s, $"{tag}-contract", TimeSpan.FromMinutes(2), () => ContractsSql(
-            $"SELECT \"Id\" FROM \"Contracts\" WHERE \"EmployeeId\"='{employeeId}' ORDER BY \"CreatedAt\" DESC LIMIT 1;"));
+            $"SELECT \"Id\" FROM \"Contracts\" WHERE \"EmployeeId\"='{employeeId}' AND \"Status\"='Pending' ORDER BY \"CreatedAt\" DESC LIMIT 1;"));
         var txnId = await WaitForTextAsync(s, $"{tag}-transaction", TimeSpan.FromMinutes(2), () => ContractsSql(
-            $"SELECT \"Id\" FROM \"ServiceTransactions\" WHERE \"EmployeeId\"='{employeeId}' AND \"TransactionType\"='Appointment';"));
+            $"SELECT \"Id\" FROM \"ServiceTransactions\" WHERE \"EmployeeId\"='{employeeId}' AND \"TransactionType\"='Appointment' " +
+            "AND \"State\" NOT IN ('Completed','Archived','Cancelled') ORDER BY \"CreatedAt\" DESC LIMIT 1;"));
 
         // AC-29d's test-only precondition, then the activation by the checker.
         await ContractsSql(
@@ -366,11 +390,56 @@ public class AcHcm29HireContractTests
         await s.Checker.PostAsync($"{tag}-complete", "ui/hr-contracts/HireWizard/Step4Complete", wizardStep4, [new("transactionId", txnId)]);
         var state = await ContractsSql($"SELECT \"State\" FROM \"ServiceTransactions\" WHERE \"Id\"='{txnId}';");
         Assert.True(state is "Completed" or "Archived", $"Step4Complete left the transaction {state}.");
-        WriteDbChecks(s, new { requisition = req.Id, offer, applicationId = appId, employeeId, contract = contractId, transaction = txnId, state });
-        s.Recorder.FlushTiming();
-        s.Recorder.WriteResult("Pass");
-        return (employeeId, txnId);
+        return (contractId, txnId, state);
     }
+
+    /// <summary>
+    /// PLAN-63 (AC-SEP-63f): an application whose offer is accepted, made as AC-HCM-29 makes one, for the hire's link of an existing employee
+    /// (a leaver). The application carries no national id (registered through the UI), so a link compares none. <see cref="RehireApplication.LinkAsync"/>
+    /// posts central-a's Hire in the link mode («ربط موجود») and says whether the application is Hired (else the page that refused it);
+    /// <see cref="RehireApplication.CompleteAsync"/> runs the rest of the hire through its saga for the linked employee. Each uses new tokens.
+    /// </summary>
+    internal static async Task<RehireApplication> PrepareRehireApplicationAsync(string tag)
+    {
+        var s = await StartAsync(tag, "PLAN-63 (AC-SEP-63f): an accepted offer for the hire's link of a leaver, as AC-HCM-29 prepares one");
+        var req = await CreateRankedRequisitionAsync(s, tag, rankedCount: 1);
+        var bounds = await RequireGradeBoundsAsync(s, req);
+        var offer = await CreateOfferAsync(s, $"{tag}-offer", req.Ranked[0], bounds.Mid, req.Grade);
+        await SubmitAndApproveAsync(s, tag, offer);
+        await s.Central.PostAsync($"{tag}-accept", "ui/hr-core/OfferLetters/AcceptOffer", OfferDetails(offer), OfferOnBehalfEvidence.AcceptFields(offer), withEvidence: true);
+        Assert.Equal(OfferAccepted, await OfferStatusAsync(offer));
+        var appId = req.Ranked[0];
+        s.Recorder.WriteResult("Pass");
+
+        return new RehireApplication(
+            appId,
+            req.Id,
+            req.PositionId,
+            async (employee, step) =>
+            {
+                var fresh = await WithFreshTokensAsync(s);
+                var page = await fresh.Central.PostAsync($"{tag}-{step}", "ui/hr-core/RecruitmentApplications/Hire", HirePage(appId), LinkForm(appId, employee));
+                return (await AppStatusAsync(appId) == AppHired, page);
+            },
+            async (employee, step) =>
+            {
+                var fresh = await WithFreshTokensAsync(s);
+                var (contract, transaction, state) = await CompleteThroughTheSagaAsync(fresh, $"{tag}-{step}", employee.ToString("D"));
+                WriteDbChecks(fresh, new { requisition = req.Id, offer, applicationId = appId, employeeId = employee, contract, transaction, state, rehire = true });
+                fresh.Recorder.FlushTiming();
+                return transaction;
+            });
+    }
+
+    /// <summary>PLAN-63 (AC-SEP-63f): the hire form in the link mode, for an existing employee.</summary>
+    private static List<KeyValuePair<string, string>> LinkForm(string appId, Guid employee) =>
+    [
+        new("ApplicationId", appId),
+        new("Mode", "LinkExisting"),
+        new("ExistingEmployeeId", employee.ToString("D")),
+        new("ExpectedStartDate", DateTime.UtcNow.Date.AddDays(14).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)),
+        new("EmploymentCategory", "Permanent")
+    ];
 
     private static async Task<Session> StartAsync(string tag, string scenario)
     {

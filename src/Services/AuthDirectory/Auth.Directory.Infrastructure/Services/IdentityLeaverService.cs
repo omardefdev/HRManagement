@@ -375,6 +375,20 @@ public sealed class IdentityLeaverService(
                 }
             }
 
+            // The directory's own role rows follow: the old ones go (AuthUsers/Edit would otherwise sync them back to Keycloak at its next
+            // save), the default ones are there.
+            var local = await db.UserRoles.Where(ur => ur.AuthUserId == login.Id)
+                .Join(db.Roles, ur => ur.RoleId, r => r.Id, (ur, r) => new { Row = ur, r.Name })
+                .ToListAsync(ct);
+            var dropped = local.Where(l => !defaults.Contains(l.Name, StringComparer.OrdinalIgnoreCase)).ToList();
+            db.UserRoles.RemoveRange(dropped.Select(l => l.Row));
+            foreach (var name in defaults.Where(d => !local.Any(l => string.Equals(l.Name, d, StringComparison.OrdinalIgnoreCase))))
+            {
+                var role = await db.Roles.FirstOrDefaultAsync(r => r.Name == name, ct);
+                if (role is not null)
+                    db.UserRoles.Add(new UserRole { AuthUserId = login.Id, RoleId = role.Id, AssignedAt = DateTime.UtcNow, AssignedBy = "system:rehire" });
+            }
+
             login.IsActive = true;
             login.IdpDisabledAt = null;
             login.IdpDisabledBySeparationId = null;
@@ -385,7 +399,7 @@ public sealed class IdentityLeaverService(
                 EntityType = nameof(AuthUser),
                 EntityId = login.Id,
                 PerformedBy = "system:rehire",
-                Details = $"employee={employeeId:D} roles={string.Join(",", defaults)}"
+                Details = $"employee={employeeId:D} roles={string.Join(",", defaults)} dropped={string.Join(",", dropped.Select(l => l.Name))}"
             });
             reactivated++;
         }

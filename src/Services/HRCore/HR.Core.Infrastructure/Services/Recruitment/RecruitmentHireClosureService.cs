@@ -294,7 +294,7 @@ public sealed class RecruitmentHireClosureService(
 
         var positionTitle = ResolvePositionTitle(app, position);
         await SeedEmployeeSideEffectsAsync(employee, positionTitle, orgUnitId, offer, employmentType, cancellationToken,
-            statusRecorded: rehiredFrom is not null);
+            rehireStart: rehiredFrom is not null ? expectedStartDate : null);
         RecordEmploymentTypeChange(app, employmentType, defaultEmploymentType, justification);
 
         app.Status = RecruitmentApplicationStatus.Hired;
@@ -453,13 +453,13 @@ public sealed class RecruitmentHireClosureService(
         OfferLetter? offer,
         EmploymentType employmentType,
         CancellationToken cancellationToken,
-        bool statusRecorded = false)
+        DateOnly? rehireStart = null)
     {
         if (!employee.PrimaryOrgUnitId.HasValue && defaultOrgUnitId.HasValue)
             employee.PrimaryOrgUnitId = defaultOrgUnitId;
 
         // A rehire wrote its own status row (old → PendingActivation).
-        if (!statusRecorded)
+        if (rehireStart is null)
         {
             db.EmploymentStatusHistories.Add(new EmploymentStatusHistory
             {
@@ -470,7 +470,9 @@ public sealed class RecruitmentHireClosureService(
             });
         }
 
-        if (!await db.EmploymentRecords.AnyAsync(e => e.EmployeeId == employee.Id, cancellationToken))
+        // PLAN-63 (§4): a rehire opens a new episode — its own pending record from the new start, which the hire's completion activates
+        // (HireCaseCompletedDiwanConsumer) — and leaves the previous episode's records as they are.
+        if (rehireStart is not null || !await db.EmploymentRecords.AnyAsync(e => e.EmployeeId == employee.Id, cancellationToken))
         {
             string? legalRegimeId = null;
             if (!string.IsNullOrWhiteSpace(offer?.LegalSourceId))
@@ -495,7 +497,7 @@ public sealed class RecruitmentHireClosureService(
             {
                 EmployeeId = employee.Id,
                 PositionTitle = string.IsNullOrWhiteSpace(positionTitle) ? "تعيين من التوظيف" : positionTitle,
-                StartDate = (employee.HireDate ?? DateTime.UtcNow.Date).AsUtc(),
+                StartDate = rehireStart?.ToDateTime(TimeOnly.MinValue).AsUtc() ?? (employee.HireDate ?? DateTime.UtcNow.Date).AsUtc(),
                 EmploymentType = employmentType,
                 Status = EmploymentStatus.PendingActivation.ToString(),
                 Notes = "سجل وظيفي أولي — بانتظار استكمال معالج التعيين",

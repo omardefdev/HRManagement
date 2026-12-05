@@ -637,6 +637,13 @@ jobs:
           - name: prodlike-identity
             stages: prodLike:identity
             timeout: 47
+          # PLAN-63 (P-13): AC-SEP-63a..h stop services and recreate hr-contracts-web (two of them wait out a one-minute timeout, two
+          # hire through the hire saga); estimated at about 45 min alone, so after AC-SEP-62 the identity job would pass 60 minutes: a
+          # stage job of its own, on its own stack (group compensation). QA-066's rule, provisional until the local measurement (P5)
+          # and the PR's first run: the stack (~20 min in CI) and the class, times 1.5.
+          - name: prodlike-compensation
+            stages: prodLike:compensation
+            timeout: 98
           # PLAN-59 (P-11): the monthly payroll cycle on a prod-like stack of its own (it gives every employee of agency A a verified
           # account). QA-066's rule: about 1.5 times the measured duration — 17m25s on PR #60's first run (locally ~26 min): 27.
           - name: prodlike-cycle

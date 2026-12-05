@@ -140,4 +140,42 @@ public sealed class Sep063CompensationPostgresTests(PostgreSqlFixture fixture)
             Assert.Equal(ProcessInterventionStatuses.Resolved, (await db.ProcessInterventions.AsNoTracking().SingleAsync(i => i.CorrelationId == record.Id)).Status);
         }
     }
+    [Trait("Category", "Testcontainers")]
+    [SkippableFact]
+    public async Task HR_Cores_refusal_after_the_completion_opens_an_intervention_and_keeps_the_record_completed()
+    {
+        Skip.IfNot(RealInfra.IsEnabled);
+        var connection = await fixture.CreateDatabaseAsync($"sep063pc_{Guid.NewGuid():N}"[..40]);
+        ContractsDbContext Db() => new(new DbContextOptionsBuilder<ContractsDbContext>().UseNpgsql(connection).Options, new Msg040FixedTenant(Tenant));
+        var record = new SeparationRecord { TenantId = Tenant, EmployeeId = Guid.NewGuid(), SeparationType = SeparationType.Termination, EffectiveDate = new DateOnly(2026, 11, 1) };
+        await using (var db = Db())
+        {
+            await db.Database.MigrateAsync();
+            foreach (var step in new[] { SeparationStatus.PendingApproval, SeparationStatus.Approved, SeparationStatus.Executing, SeparationStatus.Completed })
+                SeparationWorkflowRules.Transition(record, step, Guid.NewGuid(), null,
+                    step == SeparationStatus.PendingApproval ? new SeparationSubmission(Guid.NewGuid(), "SEPARATION-APPROVAL", 1) : null);
+            db.SeparationRecords.Add(record);
+            await db.SaveChangesAsync();
+        }
+
+        const string reason = "تعذر تطبيق الحالة في HR.Core: لا يُخرج من حالة منتهية الخدمة إلا بإعادة التعيين.";
+        for (var delivery = 0; delivery < 2; delivery++)
+        {
+            await using var db = Db();
+            var context = new Mock<ConsumeContext<ISeparationPostCompletionFaulted>>();
+            context.SetupGet(c => c.Message).Returns(Mock.Of<ISeparationPostCompletionFaulted>(m =>
+                m.SeparationRecordId == record.Id && m.EmployeeId == record.EmployeeId && m.Reason == reason));
+            context.SetupGet(c => c.CancellationToken).Returns(CancellationToken.None);
+            await new SeparationPostCompletionFaultedConsumer(db, NullLogger<SeparationPostCompletionFaultedConsumer>.Instance).Consume(context.Object);
+        }
+
+        await using (var db = Db())
+        {
+            var completed = await db.SeparationRecords.AsNoTracking().SingleAsync(r => r.Id == record.Id);
+            Assert.Equal((SeparationStatus.Completed, true), (completed.Status, completed.PostCompletionIssue));
+            var intervention = await db.ProcessInterventions.AsNoTracking().SingleAsync(i => i.CorrelationId == record.Id);
+            Assert.Equal((SagaTypeNames.Separation, ProcessInterventionStatuses.Open, "HR.Core", reason),
+                (intervention.SagaType, intervention.Status, intervention.FailedParty!, intervention.Reason));
+        }
+    }
 }

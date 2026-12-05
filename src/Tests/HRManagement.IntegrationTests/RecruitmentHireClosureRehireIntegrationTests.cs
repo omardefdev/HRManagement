@@ -120,6 +120,18 @@ public sealed class RecruitmentHireClosureRehireIntegrationTests
         var app = await OfferAcceptedAsync(db);
         var leaver = await LeaverAsync(db, EmploymentStatus.Resigned, RehireEligibility.Eligible, "Resignation");
         var lastSeparation = leaver.LastSeparationRecordId;
+        // The previous episode's record, as the separation left it.
+        var previous = new EmploymentRecord
+        {
+            EmployeeId = leaver.Id,
+            PositionTitle = "الحلقة السابقة",
+            StartDate = new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+            EndDate = new DateTime(2026, 10, 31, 0, 0, 0, DateTimeKind.Utc),
+            EmploymentType = HRManagement.SharedKernel.Enums.EmploymentType.Permanent,
+            Status = "Resigned"
+        };
+        db.EmploymentRecords.Add(previous);
+        await db.SaveChangesAsync();
 
         var hired = await HireAsync(integration, app, leaver.Id, Hirer);
 
@@ -127,6 +139,14 @@ public sealed class RecruitmentHireClosureRehireIntegrationTests
         var after = await db.Employees.AsNoTracking().SingleAsync(e => e.Id == leaver.Id);
         Assert.Equal((hired.Id, EmploymentStatus.PendingActivation), (after.Id, after.CurrentStatus));
         Assert.Equal(lastSeparation, after.LastSeparationRecordId);
+        // A new episode: its own pending record from the new start (the hire's completion activates it); the previous one unchanged.
+        var records = await db.EmploymentRecords.AsNoTracking().Where(r => r.EmployeeId == leaver.Id).ToListAsync();
+        Assert.Equal(2, records.Count);
+        var kept = records.Single(r => r.Id == previous.Id);
+        Assert.Equal(("Resigned", (DateTime?)new DateTime(2026, 10, 31, 0, 0, 0, DateTimeKind.Utc)), (kept.Status, kept.EndDate));
+        var episode = records.Single(r => r.Id != previous.Id);
+        Assert.Equal(("PendingActivation", "سجل وظيفي أولي — بانتظار استكمال معالج التعيين", DateTime.UtcNow.Date),
+            (episode.Status, episode.Notes!, episode.StartDate.Date));
         var row = await db.EmploymentStatusHistories.AsNoTracking().SingleAsync(h => h.EmployeeId == leaver.Id);
         Assert.Equal(("Resigned", "PendingActivation", (Guid?)Hirer), (row.OldStatus!, row.NewStatus, row.ChangedBy));
         Assert.True(await db.AuditLogs.AnyAsync(a => a.EntityId == leaver.Id && a.Action == "Rehire"));

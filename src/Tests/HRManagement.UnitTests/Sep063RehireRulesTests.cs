@@ -154,10 +154,14 @@ public sealed class Sep063RehireRulesTests
         var separation = Guid.NewGuid();
         var user = kc.Add(IdentityLeaverService.ProvisionedUsername(employee), employee, false);
         var secured = kc.Add("secured-63", employee, false, "hr-admin");
+        var oldRole = new Role { Name = "hr-contracts" };
+        var defaultRole = new Role { Name = "hr-employee" };
+        Guid rehiredLogin;
         using (var scope = provider.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AuthDirectoryDbContext>();
-            db.AuthUsers.Add(new AuthUser
+            db.Roles.AddRange(oldRole, defaultRole);
+            var login = new AuthUser
             {
                 Username = IdentityLeaverService.ProvisionedUsername(employee),
                 Email = "a@directory.local",
@@ -168,7 +172,11 @@ public sealed class Sep063RehireRulesTests
                 IdpDisabledAt = DateTime.UtcNow.AddDays(-3),
                 IdpDisabledBySeparationId = separation,
                 IdpRemovedRolesJson = "[\"hr-contracts\",\"payroll\"]"
-            });
+            };
+            db.AuthUsers.Add(login);
+            rehiredLogin = login.Id;
+            // The directory's own row of an old role (AuthUsers/Edit would sync it back at its next save).
+            db.UserRoles.Add(new UserRole { AuthUserId = login.Id, RoleId = oldRole.Id });
             db.AuthUsers.Add(new AuthUser
             {
                 Username = "secured-63",
@@ -207,6 +215,9 @@ public sealed class Sep063RehireRulesTests
             Assert.Equal((true, (DateTime?)null, (Guid?)null, (string?)null),
                 (rehired.IsActive, rehired.IdpDisabledAt, rehired.IdpDisabledBySeparationId, rehired.IdpRemovedRolesJson));
             Assert.False(logins.Single(l => l.KeycloakUserId == secured.Id).IsActive);
+            var localRoles = await scope.ServiceProvider.GetRequiredService<AuthDirectoryDbContext>().UserRoles.AsNoTracking()
+                .Where(ur => ur.AuthUserId == rehiredLogin).Select(ur => ur.RoleId).ToListAsync();
+            Assert.Equal([defaultRole.Id], localRoles);
         }
 
         await harness.Stop();
