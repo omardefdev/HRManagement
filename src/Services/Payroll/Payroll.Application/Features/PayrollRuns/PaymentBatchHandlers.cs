@@ -97,6 +97,9 @@ internal static class PaymentBatchSod
             return (RunActResult.NotFound(PaymentBatchMessages.SettlementNotFound), null);
         if (settlement.Status != EosStatus.PaymentRequested)
             return (RunActResult.Invalid(settlement.HoldReason is { Length: > 0 } hold ? hold : PaymentBatchMessages.SettlementNotRequested), null);
+        // Only the settlement's current request sends: an older batch of it (rejected, returned) never does.
+        if (settlement.PaymentBatchId != batch.Id)
+            return (RunActResult.Invalid(PaymentBatchMessages.SettlementNotRequested), null);
         if (RefusalForSettlement(settlement, actorId) is { } settlementSod)
             return (RunActResult.Invalid(settlementSod), null);
         return (null, null);
@@ -383,7 +386,7 @@ public class SettlePaymentBatchHandler(
         if (batch.IsFinalSettlement && batch.Status == PaymentBatchStatus.Settled && !batch.IsPartial)
         {
             var settlement = await repository.EndOfServiceSettlements.FirstOrDefaultAsync(e => e.Id == batch.EndOfServiceSettlementId, cancellationToken);
-            if (settlement is not null && settlement.Stage == EosStatus.PaymentRequested)
+            if (settlement is not null && settlement.Stage == EosStatus.PaymentRequested && settlement.PaymentBatchId == batch.Id)
             {
                 settlement.Status = EosStatus.Paid;
                 settlement.StatusBeforeHold = null;
@@ -460,7 +463,7 @@ internal static class FinalSettlementPayment
         if (!batch.IsFinalSettlement)
             return;
         var settlement = await repository.EndOfServiceSettlements.FirstOrDefaultAsync(e => e.Id == batch.EndOfServiceSettlementId, ct);
-        if (settlement is null || settlement.Stage is not (EosStatus.PaymentRequested or EosStatus.Paid))
+        if (settlement is null || settlement.Stage is not (EosStatus.PaymentRequested or EosStatus.Paid) || settlement.PaymentBatchId != batch.Id)
             return;
         Domain.Services.EndOfService.EosSettlementRules.MoveStage(settlement, EosStatus.Approved);
         settlement.PaidAt = null;

@@ -240,8 +240,10 @@ public class RequestEosPaymentHandler(IPayrollRepository repository, PaymentBatc
         {
             await repository.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateConcurrencyException)
+        catch (DbUpdateException)
         {
+            // Another request for the same settlement won (its row version, or the attempt's unique reference and order key):
+            // nothing of this one is saved.
             repository.ClearChangeTracker();
             return (false, null, EosSettlementMessages.ChangedMeanwhile);
         }

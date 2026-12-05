@@ -151,6 +151,36 @@ public class Pay056ReviewFixTests
     }
 
     [Fact]
+    public async Task A_posted_correction_whose_recovery_a_final_settlement_took_is_not_reversed_and_the_recovery_stays()
+    {
+        // PLAN-64 (P-6): a leaver's free correction recovery is taken by his final settlement (marked, never applied by a run). Reversing
+        // the correction would delete a recovery the settlement already deducts: the reversal is refused as for a recovery a run took.
+        await using var scope = await Pay056RunScope.CreateAsync();
+        var employee = await scope.EmployeeAsync();
+        var source = await scope.PostedRunAsync(2028, 1);
+        await scope.TargetedAdjustmentAsync(employee, -30_000m, source);
+        var correction = await CorrectAsync(scope, source);
+        await PostAsync(scope, correction);
+        var recovery = await RecoveryAsync(scope);
+        Assert.Null(recovery.AppliedInRunId);
+        var settlement = new EndOfServiceSettlement { EmployeeId = employee, SeparationRecordId = Guid.NewGuid(), Status = EosStatus.Approved };
+        scope.Db.EndOfServiceSettlements.Add(settlement);
+        var tracked = await scope.Db.DeductionRecords.SingleAsync(d => d.Id == recovery.Id);
+        tracked.SettledBySettlementId = settlement.Id;
+        await scope.Db.SaveChangesAsync();
+        var request = (await RequestAsync(scope, correction)).Id!.Value;
+
+        var decided = await DecideAsync(scope, request, approve: true);
+
+        Assert.Equal((RunActOutcome.Invalid, PayrollReversalMessages.RecoveryApplied), (decided.Outcome, decided.Error));
+        scope.Db.ChangeTracker.Clear();
+        Assert.Equal(PayrollRunStatus.Posted, (await scope.RunAsync(correction)).Status);
+        var kept = await RecoveryAsync(scope);
+        Assert.Equal((recovery.Id, (Guid?)settlement.Id, (Guid?)null), (kept.Id, kept.SettledBySettlementId, kept.AppliedInRunId));
+        Assert.Empty(scope.Events.Reversed);
+    }
+
+    [Fact]
     public async Task A_run_with_a_standing_correction_is_not_reversed_until_the_correction_is_cancelled()
     {
         await using var scope = await Pay056RunScope.CreateAsync();

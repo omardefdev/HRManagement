@@ -1,6 +1,8 @@
 using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Payroll.Application.Abstractions;
+using Payroll.Application.Features.BankAccounts;
 using Payroll.Application.Features.EndOfService;
 using Payroll.Application.Features.PartialDisbursement;
 using Payroll.Application.Features.PayrollRuns;
@@ -208,5 +210,46 @@ public sealed class Sep064PaymentPathTests
         var row = Encoding.UTF8.GetString(file.Content).Split('\n', StringSplitOptions.RemoveEmptyEntries)[1].Split(',');
         var run = await scope.RunAsync(runId);
         Assert.Equal((runId.ToString(), run.PeriodStart.ToString("yyyy-MM-dd"), run.PeriodEnd.ToString("yyyy-MM-dd")), (row[0], row[1], row[2]));
+    }
+
+    [Fact]
+    public async Task A_requested_settlement_s_order_follows_a_newly_verified_account_when_the_pinned_one_is_retired()
+    {
+        // The review's case: the payment was requested to account A; A is retired and B verified before the batch leaves. The pending
+        // batch's draft order takes B (on the order and the settlement), so the batch is never stuck holding an order no one can repin.
+        await using var scope = await Pay056RunScope.CreateAsync();
+        var (employee, settlementId, first) = await ApprovedAsync(scope);
+        var batchId = await RequestedAsync(scope, settlementId);
+        var pinned = await scope.Db.EmployeeBankAccounts.SingleAsync(a => a.Id == first.Id);
+        pinned.Status = BankAccountStatus.Retired;
+        var second = Pay055TestAccounts.Active(employee, variant: 2);
+        scope.Db.EmployeeBankAccounts.Add(second);
+        await scope.Db.SaveChangesAsync();
+
+        var repository = scope.Services.GetRequiredService<IPayrollRepository>();
+        Assert.Equal(1, await HeldOrderRepinning.RepinAsync(repository, second, Pay056RunScope.Approver, DateTime.UtcNow, default));
+        await repository.SaveChangesAsync(default);
+
+        var sent = await scope.Mediator.Send(new ProcessPaymentBatchCommand(batchId, Pay056RunScope.Poster));
+        Assert.True(sent.Success, sent.Error);
+        scope.Db.ChangeTracker.Clear();
+        var order = await scope.Db.PaymentOrders.AsNoTracking().SingleAsync(o => o.PaymentBatchId == batchId);
+        Assert.Equal((PaymentOrderStatus.Submitted, second.AccountNumber), (order.Status, order.BeneficiaryIban));
+        Assert.Equal(second.Id, (await SettlementAsync(scope, settlementId)).BankAccountId);
+    }
+
+    [Fact]
+    public async Task An_older_batch_of_the_settlement_never_sends_while_a_newer_request_is_live()
+    {
+        await using var scope = await Pay056RunScope.CreateAsync();
+        var (_, settlementId, _) = await ApprovedAsync(scope);
+        var first = await RequestedAsync(scope, settlementId);
+        // The settlement now names another batch (a newer request): the first one is refused at its sending and its order stays a draft.
+        var settlement = await scope.Db.EndOfServiceSettlements.SingleAsync(e => e.Id == settlementId);
+        settlement.PaymentBatchId = Guid.NewGuid();
+        await scope.Db.SaveChangesAsync();
+        Assert.Equal(PaymentBatchMessages.SettlementNotRequested, (await scope.Mediator.Send(new ProcessPaymentBatchCommand(first, Pay056RunScope.Poster))).Error);
+        scope.Db.ChangeTracker.Clear();
+        Assert.Equal(PaymentOrderStatus.Draft, (await scope.Db.PaymentOrders.AsNoTracking().SingleAsync(o => o.PaymentBatchId == first)).Status);
     }
 }

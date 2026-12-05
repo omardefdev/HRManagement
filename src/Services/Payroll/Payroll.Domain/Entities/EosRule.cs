@@ -151,6 +151,8 @@ public static class EosGratuityTiers
             var last = i == tiers.Count - 1;
             if (tier.UpToYears is null && !last)
                 return "شريحة مفتوحة قبل الأخيرة";
+            if (tier.UpToYears is not null && last)
+                return "الشريحة الأخيرة بلا حد (مفتوحة): وإلا لا تكسب الخدمة بعد آخر حد شيئاً";
             if (tier.UpToYears is decimal y)
             {
                 if (y <= previous)

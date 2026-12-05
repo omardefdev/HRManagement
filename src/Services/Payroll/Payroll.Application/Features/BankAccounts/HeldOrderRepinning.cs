@@ -58,7 +58,7 @@ public static class HeldOrderRepinning
             // PLAN-64 (P-8): a final settlement's order pins its account on the order and the settlement, not on a line.
             if (order.EndOfServiceSettlementId is Guid settlementId)
             {
-                moved += await RepinSettlementOrderAsync(repository, order, candidate.BatchStatus, settlementId, account, verifiedBy, now, ct);
+                moved += await RepinSettlementOrderAsync(repository, order, candidate.BatchStatus, settlementId, account, retired, verifiedBy, now, ct);
                 continue;
             }
 
@@ -127,28 +127,36 @@ public static class HeldOrderRepinning
     }
 
     /// <summary>
-    /// PLAN-64 (P-8): a final settlement's order held for its account (none pinned, or the pinned one retired) takes the employee's newly
-    /// verified account, on the order and on the settlement, with the same audit row; an order whose account is sound is left.
+    /// PLAN-64 (P-8): a final settlement's order that has not left — a draft of a pending batch, or an order held — whose account is gone
+    /// (none pinned, the pinned one retired, or held for either) takes the employee's newly verified account, on the order and on the
+    /// settlement, with the same audit row, as a run's order does (a draft whose pinned account was retired would otherwise be held at
+    /// every sending and never saved held, so no later verification would reach it). An order whose account is sound is left.
     /// </summary>
     private static async Task<int> RepinSettlementOrderAsync(
         IPayrollRepository repository, PaymentOrder order, PaymentBatchStatus batchStatus, Guid settlementId, EmployeeBankAccount account,
-        Guid verifiedBy, DateTime now, CancellationToken ct)
+        IReadOnlySet<Guid> retired, Guid verifiedBy, DateTime now, CancellationToken ct)
     {
-        if (order.Status != PaymentOrderStatus.Held
-            || order.HoldReason is not (PaymentOrderHoldReasons.NoAccount or PaymentOrderHoldReasons.AccountRetired))
-            return 0;
         var settlement = await repository.EndOfServiceSettlements.FirstOrDefaultAsync(e => e.Id == settlementId, ct);
         if (settlement is null || settlement.BankAccountId == account.Id)
+            return 0;
+        var heldForAccount = order.Status == PaymentOrderStatus.Held
+                             && order.HoldReason is PaymentOrderHoldReasons.NoAccount or PaymentOrderHoldReasons.AccountRetired;
+        var accountGone = settlement.BankAccountId is not Guid pinned || retired.Contains(pinned);
+        if (!heldForAccount && !accountGone)
             return 0;
 
         var fromAccount = settlement.BankAccountId;
         settlement.BankAccountId = account.Id;
         settlement.UpdatedAt = now;
         order.BeneficiaryIban = account.AccountNumber;
-        order.HoldReason = null;
         order.UpdatedAt = now;
-        if (batchStatus == PaymentBatchStatus.Pending)
-            order.Status = PaymentOrderStatus.Draft;
+        if (heldForAccount)
+        {
+            order.HoldReason = null;
+            // A batch not yet sent takes the order back into its first sending; a sent batch sends it by submit-held.
+            if (batchStatus == PaymentBatchStatus.Pending)
+                order.Status = PaymentOrderStatus.Draft;
+        }
 
         await repository.AddAsync(new EntityAuditLog
         {

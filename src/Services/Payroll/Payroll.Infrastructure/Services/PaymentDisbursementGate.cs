@@ -81,6 +81,9 @@ public sealed class PaymentDisbursementGate(PayrollDbContext db) : IPaymentDisbu
             return DisbursementGateResult.Stop(SettlementMissing);
         if (settlement.Status != EosStatus.PaymentRequested)
             return DisbursementGateResult.Stop(settlement.HoldReason is { Length: > 0 } hold ? hold : SettlementNotRequested);
+        // Only the settlement's current request sends: an older batch of it (rejected, returned) never does.
+        if (settlement.PaymentBatchId != batch.Id)
+            return DisbursementGateResult.Stop(SettlementNotRequested);
 
         var employee = settlement.EmployeeId;
         var account = settlement.BankAccountId is Guid accountId

@@ -3,7 +3,9 @@
 #   - every settlement older than PLAN-64 (typed by a person, or calculated with no inputs' snapshot): read-only, never approved,
 #     recalculated or paid by the new path;
 #   - every older AdvanceFinalRecovery deduction: applied by a run, marked by the SEP064 migration as covered by its separation's
-#     settlement (SettledBySettlementId), or left for a person to review (neither).
+#     settlement (SettledBySettlementId), or left for a person to review (neither, or marked by a legacy settlement never paid);
+#   - the advance installments still open of an employee with a legacy settlement (a legacy calculation deducted the outstanding
+#     advances without marking them): for a person to review before a rehire's run or a new settlement takes them.
 # The rows go to a CSV under artifacts/sep064/ (one row per item, a kind column), and a summary is printed.
 #
 # The demo and Production keep the password grant closed, so the script signs in with what a person already holds: a signed-in
@@ -46,6 +48,14 @@ function Get-Rows($report) {
             createdAt = $d.createdAt
         }
     }
+    foreach ($i in @($report.openInstallments | Where-Object { $null -ne $_ })) {
+        $rows += [pscustomobject][ordered]@{
+            kind = "openInstallment"; id = $i.id; employeeId = $i.employeeId; separationRecordId = ""; status = ""
+            amount = $i.amount; netPayable = ""; legacy = ""; hasSnapshot = ""
+            applied = $false; settledBySettlementId = ""; review = $true; sourceReference = $i.sourceReference
+            createdAt = $i.createdAt
+        }
+    }
     return ,$rows
 }
 
@@ -61,26 +71,31 @@ function Get-Lines($report, $rows) {
     $review = @($recoveries | Where-Object { $_.review -eq $true }).Count
     $lines.Add("Older AdvanceFinalRecovery deductions: $($recoveries.Count) (applied $applied, marked by the migration $marked, to review $review)")
     foreach ($r in @($recoveries | Where-Object { $_.review -eq $true })) { $lines.Add("  - review: $($r.id) employee $($r.employeeId) amount $($r.amount)") }
+    $open = @($rows | Where-Object { $_.kind -eq "openInstallment" })
+    $lines.Add("Open advance installments of employees with a legacy settlement (to review): $($open.Count)")
+    foreach ($i in $open) { $lines.Add("  - review: installment $($i.id) employee $($i.employeeId) amount $($i.amount)") }
     return $lines
 }
 
 if ($SelfTest) {
     $failures = @()
-    $sample = '{"generatedAt":"2026-12-05T00:00:00Z","legacySettlements":SETTLEMENTS,"finalRecoveries":RECOVERIES}'
+    $sample = '{"generatedAt":"2026-12-05T00:00:00Z","legacySettlements":SETTLEMENTS,"finalRecoveries":RECOVERIES,"openInstallments":INSTALLMENTS}'
     $settlement = '{"id":"00000000-0000-0000-0000-00000000000X","employeeId":"10000000-0000-0000-0000-00000000000X","separationRecordId":null,"status":"Paid","netSettlement":1.5,"netPayable":1.5,"isLegacy":true,"hasSnapshot":false,"createdAt":"2026-01-01T00:00:00Z"}'
     $recovery = '{"id":"20000000-0000-0000-0000-00000000000X","employeeId":"10000000-0000-0000-0000-00000000000X","amount":2.5,"applied":false,"settledBySettlementId":null,"review":true,"sourceReference":"s","createdAt":"2026-01-01T00:00:00Z"}'
+    $installment = '{"id":"30000000-0000-0000-0000-00000000000X","employeeId":"10000000-0000-0000-0000-00000000000X","amount":5000,"installmentNumber":X,"dueDate":"2026-01-01","sourceReference":"AdvanceRequestId=x","createdAt":"2026-01-01T00:00:00Z"}'
     foreach ($n in 0, 1, 2) {
         $s = "[" + ((@(1..2) | Select-Object -First $n | ForEach-Object { $settlement -creplace 'X', "$_" }) -join ",") + "]"
         $r = "[" + ((@(1..2) | Select-Object -First $n | ForEach-Object { $recovery -creplace 'X', "$_" }) -join ",") + "]"
-        $report = (($sample -creplace 'SETTLEMENTS', $s) -creplace 'RECOVERIES', $r) | ConvertFrom-Json
+        $o = "[" + ((@(1..2) | Select-Object -First $n | ForEach-Object { $installment -creplace 'X', "$_" }) -join ",") + "]"
+        $report = ((($sample -creplace 'SETTLEMENTS', $s) -creplace 'RECOVERIES', $r) -creplace 'INSTALLMENTS', $o) | ConvertFrom-Json
         $rows = Get-Rows $report
-        if (@($rows).Count -ne (2 * $n)) { $failures += "with $n items: $(@($rows).Count) rows, not $(2 * $n)" }
+        if (@($rows).Count -ne (3 * $n)) { $failures += "with $n items: $(@($rows).Count) rows, not $(3 * $n)" }
         $text = (Get-Lines $report $rows) -join "`n"
-        foreach ($label in @("Legacy settlements (typed, or with no inputs' snapshot): $n", "Older AdvanceFinalRecovery deductions: $n (applied 0, marked by the migration 0, to review $n)")) {
+        foreach ($label in @("Legacy settlements (typed, or with no inputs' snapshot): $n", "Older AdvanceFinalRecovery deductions: $n (applied 0, marked by the migration 0, to review $n)", "Open advance installments of employees with a legacy settlement (to review): $n")) {
             if (-not $text.Contains($label)) { $failures += "with $n items: '$label' missing" }
         }
         $csv = @($rows | ConvertTo-Csv -NoTypeInformation -WarningAction SilentlyContinue)
-        $expected = if ($n -eq 0) { 0 } else { 1 + 2 * $n }
+        $expected = if ($n -eq 0) { 0 } else { 1 + 3 * $n }
         if ($csv.Count -ne $expected) { $failures += "with $n items: $($csv.Count) CSV lines, not $expected" }
     }
     if ($failures.Count -gt 0) {

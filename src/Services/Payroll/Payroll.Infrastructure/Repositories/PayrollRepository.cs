@@ -225,7 +225,7 @@ public class PayrollRepository(PayrollDbContext db, IPayrollCalendar? calendar =
             {
                 var tracked = db.DeductionRecords.Local.FirstOrDefault(x => x.Id == d.Id)
                               ?? await db.DeductionRecords.FirstAsync(x => x.Id == d.Id, ct);
-                PayrollInputTakenException.ThrowIfTaken(tracked.AppliedInRunId, payrollRunId);
+                PayrollInputTakenException.ThrowIfTaken(tracked, payrollRunId);
                 tracked.AppliedInRunId = payrollRunId;
             }
             foreach (var a in package.AdjustmentsToApply)
@@ -333,7 +333,7 @@ public class PayrollRepository(PayrollDbContext db, IPayrollCalendar? calendar =
                 {
                     var tracked = db.DeductionRecords.Local.FirstOrDefault(x => x.Id == d.Id)
                                   ?? await db.DeductionRecords.FirstAsync(x => x.Id == d.Id, ct);
-                    PayrollInputTakenException.ThrowIfTaken(tracked.AppliedInRunId, payrollRunId);
+                    PayrollInputTakenException.ThrowIfTaken(tracked, payrollRunId);
                     tracked.AppliedInRunId = payrollRunId;
                 }
 
@@ -467,6 +467,8 @@ public class PayrollRepository(PayrollDbContext db, IPayrollCalendar? calendar =
             recoveriesDeleted += await db.DeductionRecords
                 .Where(d => d.DeductionType == CorrectionRecovery.DeductionType
                             && d.AppliedInRunId == null
+                            // PLAN-64 (P-6): never one a final settlement took (its line names it; the reversal refuses that run).
+                            && d.SettledBySettlementId == null
                             && d.SourceReference != null && chunk.Contains(d.SourceReference))
                 .ExecuteDeleteAsync(ct);
         }
