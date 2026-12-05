@@ -15,7 +15,8 @@ namespace HRManagement.AcceptanceTests;
 /// b's copy is made by the hire path (AC-HCM-29's hire through its saga, with that class's documented test-only preconditions), so it has a
 /// funded position, an active contract and a priced pay profile; the other copies' positions come from the fixture's named SQL allowance.
 /// The class writes SQL only through its named allowances (P-10, listed in scripts/sep063-validate.ps1): <c>OccupyPositionAllowanceAsync</c>
-/// (a copy's funded position), d's <c>RetiredAllowanceAsync</c>, g's <c>SomeoneElseAllowanceAsync</c> and its undo; they live here, not in
+/// (a copy's funded position), d's <c>RetiredAllowanceAsync</c>, g's <c>SomeoneElseAllowanceAsync</c> and its undo, and g's clean-up
+/// <c>ReleasePositionAllowanceAsync</c>; they live here, not in
 /// the shared fixture, which writes no SQL (PLAN-60/61's rule). psql otherwise only reads.
 /// </para>
 /// <para>
@@ -1194,6 +1195,28 @@ public class AcSep63SagaCompensationTests
         return row;
     }
 
+    /// <summary>
+    /// AC-SEP-63g's clean-up, a named SQL allowance (listed in scripts/sep063-validate.ps1): the position the class's allowance gave the copy
+    /// is vacant again — its open version closed, a Vacated version written — so the class leaves no position it took (P-11). Only while
+    /// the copy holds it.
+    /// </summary>
+    private static async Task<string> ReleasePositionAllowanceAsync(Guid position, Guid copy, EvidenceRecorder recorder)
+    {
+        var row = await ReadAsync(Core,
+            "WITH pos AS (UPDATE \"FundedPositions\" SET \"Status\"='Vacant', \"OccupantEmployeeId\"=NULL, \"UpdatedAt\"=now() " +
+            $"WHERE \"Id\"='{position:D}' AND \"OccupantEmployeeId\"='{copy:D}' AND \"Status\"='Occupied' RETURNING *), " +
+            "closed AS (UPDATE \"FundedPositionVersions\" SET \"ValidTo\"=now(), \"UpdatedAt\"=now() " +
+            "WHERE \"FundedPositionId\" IN (SELECT \"Id\" FROM pos) AND \"ValidTo\" IS NULL RETURNING 1), " +
+            "added AS (INSERT INTO \"FundedPositionVersions\" (\"Id\",\"TenantId\",\"FundedPositionId\",\"ValidFrom\",\"PositionCode\",\"GradeCode\",\"FTE\"," +
+            "\"BudgetYear\",\"Status\",\"OrgUnitId\",\"JobCatalogEntryId\",\"OccupantEmployeeId\",\"CostCenter\",\"FreezeReason\",\"OperationType\",\"CreatedAt\",\"UpdatedAt\") " +
+            "SELECT gen_random_uuid(), \"TenantId\", \"Id\", now(), \"PositionCode\", \"GradeCode\", \"FTE\", \"BudgetYear\", 'Vacant', \"OrgUnitId\", " +
+            "\"JobCatalogEntryId\", NULL, \"CostCenter\", \"FreezeReason\", 'Vacated', now(), now() FROM pos RETURNING \"Id\") " +
+            "SELECT (SELECT count(*) FROM pos) || '|' || (SELECT count(*) FROM closed) || '|' || (SELECT count(*) FROM added);");
+        recorder.CaptureHttp("63g-release-position", "FIXTURE", "/fixture/release-position-allowance", 200,
+            new { position, copy, allowance = nameof(ReleasePositionAllowanceAsync), written = row });
+        return row;
+    }
+
     [SkippableFact]
     public async Task Ac63g_A_compensation_never_writes_over_a_position_someone_else_now_holds()
     {
@@ -1283,6 +1306,14 @@ public class AcSep63SagaCompensationTests
                 await UndoSomeoneElseAllowanceAsync(p, other.EmployeeId, v, s.Recorder);
             restored = await RestoreStackAsync();
             leftovers = await EndAsync(s.Recorder, created, copy.EmployeeId, other.EmployeeId);
+            // The position the class gave the copy, vacant again once its separation ended (cancelled: the copy holds it again).
+            if (position is Guid taken)
+            {
+                await ReleasePositionAllowanceAsync(taken, copy.EmployeeId, s.Recorder);
+                var end = await AcceptanceLeaverFixture.PositionAsync(taken);
+                if (end[0] != "Vacant")
+                    leftovers.Add($"position {taken:D} is {end[0]} ({end[1]}) at the end");
+            }
         }
 
         Assert.Empty(restored);

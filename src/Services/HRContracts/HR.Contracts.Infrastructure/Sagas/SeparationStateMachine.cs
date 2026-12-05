@@ -291,7 +291,11 @@ public class SeparationStateMachine : MassTransitStateMachine<SeparationSagaStat
                 .ThenAsync(CompensateStaleExecution),
             When(PartyCompleted, ctx => !ctx.Saga.IsCompensating && IsCompensationAck(ctx.Saga, ctx.Message))
                 .Then(ctx => LogWrongMode(ctx.Saga, ctx.Message.Party, "compensation acknowledgement while executing")),
-            When(PartyFaulted)
+            // PLAN-63 (review): Auth.Directory's execution may have taken the roles before its fault (Keycloak is not transactional): one
+            // that faults after the cancel is answered with its compensation, limited to its own snapshot, which the cancel waits for.
+            When(PartyFaulted, ctx => ctx.Saga.IsCompensating && !ctx.Message.Compensated && IsAuthDirectory(ctx.Message.Party))
+                .ThenAsync(CompensateFaultedExecution),
+            When(PartyFaulted, ctx => !(ctx.Saga.IsCompensating && !ctx.Message.Compensated && IsAuthDirectory(ctx.Message.Party)))
                 .Then(ctx => logger.LogWarning(
                     "Separation {Id}: {Party} faulted while an intervention is open; left to the intervention.",
                     ctx.Saga.SeparationRecordId, ctx.Message.Party)),
@@ -323,7 +327,9 @@ public class SeparationStateMachine : MassTransitStateMachine<SeparationSagaStat
                 .Unschedule(TimeoutSchedule)
                 .ThenAsync(OpenIntervention)
                 .TransitionTo(AwaitingIntervention),
-            When(PartyFaulted, ctx => !ctx.Message.Compensated && !IsLegacyParty(ctx.Message.Party))
+            When(PartyFaulted, ctx => !ctx.Message.Compensated && !IsLegacyParty(ctx.Message.Party) && IsAuthDirectory(ctx.Message.Party))
+                .ThenAsync(CompensateFaultedExecution),
+            When(PartyFaulted, ctx => !ctx.Message.Compensated && !IsLegacyParty(ctx.Message.Party) && !IsAuthDirectory(ctx.Message.Party))
                 .Then(ctx => logger.LogInformation(
                     "Separation {Id}: {Party}'s execution faulted after the cancel; it rolled its work back, nothing to compensate.",
                     ctx.Saga.SeparationRecordId, ctx.Message.Party)),
@@ -368,11 +374,27 @@ public class SeparationStateMachine : MassTransitStateMachine<SeparationSagaStat
                     ctx.Saga.UpdatedAt = DateTime.UtcNow;
                 })
                 .ThenAsync(OpenIntervention),
-            When(PartyFaulted, ctx => !ctx.Message.Compensated)
+            When(PartyFaulted, ctx => !ctx.Message.Compensated && IsAuthDirectory(ctx.Message.Party))
+                .ThenAsync(ctx => PublishPartyCommand(ctx, ctx.Message.Party, compensate: true))
+                .Then(ctx => logger.LogWarning(
+                    "Separation {Id}: Auth.Directory's execution faulted after the end; its compensation was sent (its snapshot only).",
+                    ctx.Saga.SeparationRecordId)),
+            When(PartyFaulted, ctx => !ctx.Message.Compensated && !IsAuthDirectory(ctx.Message.Party))
                 .Then(ctx => logger.LogInformation(
                     "Separation {Id}: {Party}'s execution faulted after the cancel; nothing to compensate.",
                     ctx.Saga.SeparationRecordId, ctx.Message.Party)),
-            Ignore(Resume),
+            // PLAN-63 (review): that late compensation's intervention is resumed by a person once the party is fixed: its compensation is
+            // sent again (the record stays Cancelled).
+            When(Resume, ctx => HasFaultedParty(ctx.Saga))
+                .ThenAsync(async ctx =>
+                {
+                    foreach (var party in Split(ctx.Saga.LastFaultParty!))
+                        await PublishPartyCommand(ctx, party, compensate: true);
+                    ctx.Saga.LastFaultReason = null;
+                    ctx.Saga.UpdatedAt = DateTime.UtcNow;
+                }),
+            When(Resume, ctx => !HasFaultedParty(ctx.Saga))
+                .Then(ctx => logger.LogInformation("Separation {Id}: resumed after its end with nothing to send again.", ctx.Saga.SeparationRecordId)),
             Ignore(Cancel),
             Ignore(TimeoutSchedule.Received));
     }
@@ -490,6 +512,24 @@ public class SeparationStateMachine : MassTransitStateMachine<SeparationSagaStat
         await PublishPartyCommand(ctx, party, compensate: true);
     }
 
+    private static bool HasFaultedParty(SeparationSagaState saga) =>
+        !string.IsNullOrWhiteSpace(saga.LastFaultParty) && saga.LastFaultParty != "*";
+
+    private static bool IsAuthDirectory(string? party) =>
+        string.Equals(party, ProcessParties.AuthDirectory, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Auth.Directory's execution faulted after the cancel: its compensation (its own snapshot only) is sent and waited for.</summary>
+    private async Task CompensateFaultedExecution(BehaviorContext<SeparationSagaState, ISeparationPartyFaulted> ctx)
+    {
+        var party = ctx.Message.Party;
+        MarkPending(ctx.Saga, party);
+        ctx.Saga.UpdatedAt = DateTime.UtcNow;
+        _logger.LogWarning(
+            "Separation {Id}: {Party}'s execution faulted after the cancel (it may have taken roles first); its compensation was sent.",
+            ctx.Saga.SeparationRecordId, party);
+        await PublishPartyCommand(ctx, party, compensate: true);
+    }
+
     private static async Task PublishFinalCompleted(BehaviorContext<SeparationSagaState> ctx)
     {
         // PLAN-63 (§2, rule 3): only the execution's end publishes the completion; a compensating saga never reaches here.
@@ -556,7 +596,7 @@ public class SeparationStateMachine : MassTransitStateMachine<SeparationSagaStat
 
     /// <summary>
     /// The cancel: the parties that completed are compensated in reverse order of completion. PLAN-62 (§1): an Auth.Directory party that
-    /// faulted may have taken roles before its fault, so it is compensated too. PLAN-63 (P-9): HR.Contracts always is — the execution
+    /// faulted may have taken roles before its fault, so it is compensated too — since PLAN-63's review, whenever it is a party. PLAN-63 (P-9): HR.Contracts always is — the execution
     /// command ended the contract before any party ran — last, as it came first. The saga keeps the compensating mode from here on.
     /// </summary>
     private static async Task StartCompensation(BehaviorContext<SeparationSagaState> ctx)
@@ -564,7 +604,11 @@ public class SeparationStateMachine : MassTransitStateMachine<SeparationSagaStat
         var completed = Split(ctx.Saga.CompletedParties);
         var parties = Split(ctx.Saga.PendingParties).Concat(completed).ToList();
         completed.Reverse();
-        if (string.Equals(ctx.Saga.LastFaultParty, ProcessParties.AuthDirectory, StringComparison.OrdinalIgnoreCase)
+        // PLAN-63 (review): Auth.Directory is compensated whenever it is a party of this saga — completed, faulted, timed out with others
+        // (LastFaultParty then holds a list) or still retrying: its execution may have taken roles before it acknowledged, and its
+        // compensation gives back only its own snapshot (nothing when it took nothing).
+        if ((parties.Contains(ProcessParties.AuthDirectory, StringComparer.OrdinalIgnoreCase)
+             || Split(ctx.Saga.LastFaultParty ?? "").Contains(ProcessParties.AuthDirectory, StringComparer.OrdinalIgnoreCase))
             && !completed.Contains(ProcessParties.AuthDirectory, StringComparer.OrdinalIgnoreCase))
             completed.Insert(0, ProcessParties.AuthDirectory);
         if (parties.Contains(ProcessParties.Contracts, StringComparer.OrdinalIgnoreCase)

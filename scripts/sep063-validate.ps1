@@ -87,6 +87,7 @@ $allowances = @{
     "RetiredAllowanceAsync" = "AC-SEP-63d: an employee already Retired before his separation executes (the plan's documented SQL set-up)"
     "SomeoneElseAllowanceAsync" = "AC-SEP-63g: the vacated position given to someone else, undone in the scenario's clean-up"
     "UndoSomeoneElseAllowanceAsync" = "AC-SEP-63g's clean-up: the other assignment undone and the position vacant again"
+    "ReleasePositionAllowanceAsync" = "AC-SEP-63g's clean-up: the position the class gave the copy vacant again (P-11: no position left taken)"
 }
 
 function Test-Scope($scope, $ownership, [string]$classText) {

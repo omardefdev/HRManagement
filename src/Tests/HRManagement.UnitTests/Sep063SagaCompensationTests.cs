@@ -442,5 +442,87 @@ public sealed class Sep063SagaCompensationTests
         Assert.Equal(1, rig.Count<ISeparationSagaFinalized>(f => f.SeparationRecordId == rig.Separation && f.Cancelled));
     }
 
+    [Fact]
+    public async Task A_cancel_compensates_Auth_Directory_whenever_it_is_a_party_even_while_its_execution_is_still_retrying()
+    {
+        await using var rig = await StartRigAsync([ProcessParties.Contracts, A, ProcessParties.AuthDirectory]);
+        await rig.StartAsync();
+        await rig.InStateAsync(m => m.AwaitingParties);
+        await rig.AckAsync(A, compensated: false);
+        await rig.SettleAsync();
+        await rig.CancelAsync();
+        var saga = await rig.InStateAsync(m => m.Compensating);
+        await rig.SettleAsync();
+        // Its snapshot is its own: a compensation that finds nothing taken gives back nothing.
+        Assert.Equal([ProcessParties.AuthDirectory, A, ProcessParties.Contracts], rig.Commands().Where(c => c.Compensate).Select(c => c.Party).ToList());
+        Assert.Contains(ProcessParties.AuthDirectory, saga.PendingParties);
+    }
+
+    [Fact]
+    public async Task An_Auth_Directory_execution_that_faults_after_the_cancel_is_answered_with_its_compensation_during_and_after_it()
+    {
+        await using var rig = await StartRigAsync([A, ProcessParties.AuthDirectory]);
+        await rig.StartAsync();
+        await rig.InStateAsync(m => m.AwaitingParties);
+        await rig.AckAsync(A, compensated: false);
+        await rig.SettleAsync();
+        await rig.CancelAsync();
+        await rig.InStateAsync(m => m.Compensating);
+        await rig.SettleAsync();
+        int AuthCompensations() => rig.Commands().Count(c => c.Party == ProcessParties.AuthDirectory && c.Compensate);
+        Assert.Equal(1, AuthCompensations());
+
+        // Its last attempt took the roles, then faulted: the fault is answered with its compensation, which the cancel waits for.
+        await rig.FaultAsync(ProcessParties.AuthDirectory, compensated: false);
+        for (var i = 0; i < 100 && AuthCompensations() < 2; i++)
+            await Task.Delay(50);
+        Assert.Equal(2, AuthCompensations());
+        var saga = await rig.InStateAsync(m => m.Compensating);
+        Assert.Contains(ProcessParties.AuthDirectory, saga.PendingParties);
+        Assert.Equal(0, rig.Count<IProcessInterventionRequested>(i => i.CorrelationId == rig.Separation));
+
+        await rig.AckAsync(A, compensated: true);
+        await rig.AckAsync(ProcessParties.AuthDirectory, compensated: true);
+        await rig.InStateAsync(m => m.Cancelled);
+        await rig.SettleAsync();
+
+        // After the end too.
+        await rig.FaultAsync(ProcessParties.AuthDirectory, compensated: false);
+        for (var i = 0; i < 100 && AuthCompensations() < 3; i++)
+            await Task.Delay(50);
+        Assert.Equal(3, AuthCompensations());
+        Assert.Equal(0, rig.Count<ISeparationCompleted>(c => c.SeparationRecordId == rig.Separation));
+    }
+
+    [Fact]
+    public async Task A_compensation_that_faulted_after_the_end_is_sent_again_by_the_interventions_resume()
+    {
+        await using var rig = await StartRigAsync([A, B]);
+        await rig.StartAsync();
+        await rig.InStateAsync(m => m.AwaitingParties);
+        await rig.AckAsync(A, compensated: false);
+        await rig.SettleAsync();
+        await rig.CancelAsync();
+        await rig.InStateAsync(m => m.Compensating);
+        await rig.AckAsync(A, compensated: true);
+        await rig.InStateAsync(m => m.Cancelled);
+        await rig.SettleAsync();
+
+        // B's held execution ran after the end; its compensation faulted: a person's intervention, then the resume sends it again.
+        await rig.AckAsync(B, compensated: false);
+        await rig.CommandedAsync(B, compensate: true);
+        await rig.FaultAsync(B, compensated: true);
+        for (var i = 0; i < 100 && rig.Count<IProcessInterventionRequested>(x => x.CorrelationId == rig.Separation) == 0; i++)
+            await Task.Delay(50);
+        Assert.Equal(1, rig.Count<IProcessInterventionRequested>(x => x.CorrelationId == rig.Separation));
+        await rig.ResumeAsync();
+        for (var i = 0; i < 100 && rig.Commands().Count(c => c == (B, true)) < 2; i++)
+            await Task.Delay(50);
+        Assert.Equal(2, rig.Commands().Count(c => c == (B, true)));
+        Assert.Equal(SagaStateName(rig, m => m.Cancelled), (await rig.InStateAsync(m => m.Cancelled)).CurrentState);
+        // Never an execution again: B's only execution command is the start's.
+        Assert.Equal(1, rig.Commands().Count(c => c == (B, false)));
+    }
+
     private static string SagaStateName(Rig rig, Func<SeparationStateMachine, State> state) => state(rig.Saga.StateMachine).Name;
 }

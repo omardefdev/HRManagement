@@ -333,6 +333,12 @@ public class CancelSeparationHandler(IContractsRepository repository, Separation
         var saga = await repository.GetSeparationSagaAsync(entity.Id, cancellationToken);
         if (saga is { CompensatesByMarker: false })
             return (false, SeparationWorkflowRules.LegacyExecutionCancelMessage);
+        // PLAN-63 (review): a cancel is told to a saga that exists — before it consumed its start, the person retries in a moment — and
+        // never to one that completed already (the parties all acknowledged: a corrective decision, not a compensation).
+        if (saga is null)
+            return (false, SeparationWorkflowRules.SagaNotStartedCancelMessage);
+        if (string.Equals(saga.CurrentState, "Completed", StringComparison.Ordinal))
+            return (false, SeparationWorkflowRules.CompletedCancelMessage);
 
         if (entity.Status == SeparationStatus.AwaitingIntervention)
         {

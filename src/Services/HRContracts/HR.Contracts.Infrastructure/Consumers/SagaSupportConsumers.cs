@@ -73,6 +73,18 @@ public class SeparationSagaFinalizedConsumer(
     /// <summary>PLAN-63 (P-5): an intervention the saga's end left open (a late acknowledgement ended it, no person resumed it).</summary>
     public const string InterventionClosedByEndNote = "اكتملت الأطراف بعد التدخل (النظام)";
 
+    /// <summary>
+    /// PLAN-63 (review): a cancel staged while the saga completed (every party acknowledged first): the separation is complete and is not
+    /// cancelled; a person's intervention says so — undoing it now needs a corrective decision.
+    /// </summary>
+    public const string CancelAfterCompletionReason = "ورد إلغاء الفصل بعد اكتمال أطرافه: اكتمل الفصل ولم يُلغَ — يلزم قرار تصحيحي";
+
+    /// <summary>The interventions that outlive the saga's end: a person closes each (HR.Core's refusal after the completion, a late cancel).</summary>
+    public static bool OutlivesTheEnd(string? reason) =>
+        reason is not null
+        && (reason.StartsWith("تعذر تطبيق الحالة في HR.Core", StringComparison.Ordinal)
+            || reason.StartsWith(CancelAfterCompletionReason, StringComparison.Ordinal));
+
     /// <summary>The clearance items a cancelled separation gives back.</summary>
     public const string WithdrawnByCancelEvidence = "separation-cancelled";
 
@@ -98,6 +110,12 @@ public class SeparationSagaFinalizedConsumer(
         var record = await db.SeparationRecords.FirstOrDefaultAsync(r => r.Id == message.SeparationRecordId, context.CancellationToken);
         if (record is null || record.Status == SeparationStatus.Completed)
             return;
+        // PLAN-63 (review): the record's cancel was staged while the saga completed — the parties all acknowledged, ISeparationCompleted is
+        // out: the record completes (through AwaitingIntervention, its transaction along) and a person is told the cancel came too late.
+        var cancelCameTooLate = record.Status == SeparationStatus.Compensating;
+        if (cancelCameTooLate)
+            await SeparationStatusSync.TransitionAsync(
+                repository, record, SeparationStatus.AwaitingIntervention, null, CancelAfterCompletionReason, context.CancellationToken);
         if (record.Status is not (SeparationStatus.Executing or SeparationStatus.AwaitingIntervention))
         {
             logger.LogWarning("Separation {RecordId} finalized while {Status}; left as it is.", record.Id, record.Status);
@@ -137,6 +155,19 @@ public class SeparationSagaFinalizedConsumer(
         await SeparationStatusSync.TransitionAsync(
             repository, record, SeparationStatus.Completed, null, CompletedReason, context.CancellationToken);
         await CloseOpenInterventionsAsync(record.Id, context.CancellationToken);
+        if (cancelCameTooLate)
+        {
+            db.ProcessInterventions.Add(new ProcessIntervention
+            {
+                SagaType = SagaTypeNames.Separation,
+                CorrelationId = record.Id,
+                Reason = CancelAfterCompletionReason,
+                Status = ProcessInterventionStatuses.Open,
+                TenantId = record.TenantId
+            });
+            logger.LogWarning("Separation {RecordId}: its cancel came after every party acknowledged; completed, an intervention is open.", record.Id);
+        }
+
         await db.SaveChangesAsync(context.CancellationToken);
     }
 
@@ -198,7 +229,8 @@ public class SeparationSagaFinalizedConsumer(
             .Where(i => i.SagaType == SagaTypeNames.Separation && i.CorrelationId == separationRecordId
                         && i.Status == ProcessInterventionStatuses.Open)
             .ToListAsync(ct);
-        foreach (var intervention in open)
+        // PLAN-63 (review): a refusal after the completion (or a late cancel) is a person's to close, never the end's.
+        foreach (var intervention in open.Where(i => !OutlivesTheEnd(i.Reason)))
         {
             intervention.Status = ProcessInterventionStatuses.Resolved;
             intervention.ResolvedAt = DateTime.UtcNow;

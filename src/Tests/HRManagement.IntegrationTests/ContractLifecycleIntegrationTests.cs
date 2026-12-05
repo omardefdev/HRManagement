@@ -263,6 +263,7 @@ public class ContractLifecycleIntegrationTests
             var id = await SeparationJourneyDriver.ReadyToExecuteAsync(scope.ServiceProvider, employeeId, contract.Id, new DateOnly(2026, 6, 30));
             Assert.True((await SeparationJourneyDriver.ExecuteAsync(scope.ServiceProvider, id)).Success);
             Assert.Equal(1, spy.SeparationCompletedCount);
+            await SeparationJourneyDriver.SagaStartedAsync(scope.ServiceProvider, id);
 
             var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
             var update = await mediator.Send(new UpdateSeparationRecordCommand(id, new HR.Contracts.Application.Models.SeparationRecordDto(

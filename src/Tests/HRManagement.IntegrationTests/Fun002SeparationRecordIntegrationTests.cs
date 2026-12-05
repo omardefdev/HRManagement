@@ -160,6 +160,7 @@ public class Fun002SeparationRecordIntegrationTests
         {
             var id = await SeparationJourneyDriver.ReadyToExecuteAsync(scope.ServiceProvider, Guid.NewGuid(), null, DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-1)));
             Assert.True((await SeparationJourneyDriver.ExecuteAsync(scope.ServiceProvider, id)).Success);
+            await SeparationJourneyDriver.SagaStartedAsync(scope.ServiceProvider, id);
 
             var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
             var (ok, err) = await mediator.Send(new CancelSeparationCommand(id, "قبل النفاذ", Guid.NewGuid()));

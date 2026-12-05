@@ -28,9 +28,12 @@ public class SeparationPostCompletionFaultedConsumer(
         }
 
         record.PostCompletionIssue = true;
-        var open = await db.ProcessInterventions.AnyAsync(
-            i => i.SagaType == SagaTypeNames.Separation && i.CorrelationId == record.Id && i.Status == ProcessInterventionStatuses.Open,
-            context.CancellationToken);
+        // PLAN-63 (review): its own intervention, whatever else is open (the saga's end closes the others, never this one).
+        var open = (await db.ProcessInterventions
+                .Where(i => i.SagaType == SagaTypeNames.Separation && i.CorrelationId == record.Id && i.Status == ProcessInterventionStatuses.Open)
+                .Select(i => i.Reason)
+                .ToListAsync(context.CancellationToken))
+            .Any(r => r.StartsWith("تعذر تطبيق الحالة في HR.Core", StringComparison.Ordinal));
         if (!open)
         {
             var reason = string.IsNullOrWhiteSpace(m.Reason) ? "تعذر تطبيق الحالة في HR.Core" : m.Reason.Trim();

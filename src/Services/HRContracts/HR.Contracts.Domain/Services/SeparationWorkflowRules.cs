@@ -29,6 +29,9 @@ public static class SeparationWorkflowRules
 
     /// <summary>PLAN-63: a record already being compensated is not cancelled twice.</summary>
     public const string AlreadyCompensatingMessage = "سجل الفصل قيد التعويض: ينتهي بالإلغاء عند اكتمال التعويض.";
+
+    /// <summary>PLAN-63 (review): the saga has not consumed its start yet — a cancel now could find no saga to tell; the person retries.</summary>
+    public const string SagaNotStartedCancelMessage = "بدأ تنفيذ الفصل للتو ولم تستلمه الملحمة بعد — أعد الإلغاء بعد لحظات.";
     public const string NoInstanceMessage = "لا يُقدَّم سجل الفصل للاعتماد دون نسخة اعتماد في محرك سير العمل.";
     public const string CancelReasonRequiredMessage = "سبب الإلغاء إلزامي.";
 

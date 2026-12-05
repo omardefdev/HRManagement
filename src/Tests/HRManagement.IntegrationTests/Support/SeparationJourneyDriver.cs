@@ -21,6 +21,28 @@ public static class SeparationJourneyDriver
     public static readonly Guid Authority = Guid.Parse("60d00000-0000-4000-8000-0000000000a3");
     public static readonly Guid Checker = Guid.Parse("60d00000-0000-4000-8000-0000000000a4");
 
+    /// <summary>
+    /// PLAN-63 (review): the saga's row as the saga writes it when it consumes its start (these hosts' publisher is a spy, so no saga
+    /// runs): waiting for its parties, compensating by marker. A record's cancel after its execution needs it.
+    /// </summary>
+    public static Task SagaStartedAsync(IServiceProvider services, Guid record, string pendingParties = "Payroll") =>
+        InScopeAsync(services, async sp =>
+        {
+            var db = sp.GetRequiredService<HR.Contracts.Infrastructure.Data.ContractsDbContext>();
+            db.SeparationSagaStates.Add(new HR.Contracts.Infrastructure.Sagas.SeparationSagaState
+            {
+                CorrelationId = record,
+                SeparationRecordId = record,
+                CurrentState = "AwaitingParties",
+                EmployeeId = Guid.NewGuid(),
+                SeparationType = "Termination",
+                PendingParties = pendingParties,
+                CompensatesByMarker = true
+            });
+            await db.SaveChangesAsync();
+            return true;
+        });
+
     public static async Task<T> InScopeAsync<T>(IServiceProvider services, Func<IServiceProvider, Task<T>> work)
     {
         await using var scope = services.CreateAsyncScope();

@@ -325,6 +325,11 @@ public sealed class Sep060ExecutionTests
         using var h = await HostAsync();
         var id = await SeparationJourneyDriver.ReadyToExecuteAsync(h.Services, Guid.NewGuid(), null, new DateOnly(2026, 11, 1));
         Assert.True((await SeparationJourneyDriver.ExecuteAsync(h.Services, id)).Success);
+        var mediatorBefore = h.Services.GetRequiredService<IMediator>();
+        // Before the saga consumed its start, the cancel waits for it (the person retries); nothing moves.
+        Assert.Equal((false, SeparationWorkflowRules.SagaNotStartedCancelMessage),
+            await mediatorBefore.Send(new CancelSeparationCommand(id, "AC-SEP-63: إلغاء قبل أن تبدأ الملحمة", Guid.NewGuid())));
+        await SeparationJourneyDriver.SagaStartedAsync(h.Services, id);
         if (status != SeparationStatus.Executing)
         {
             var tracked = await h.Db.SeparationRecords.SingleAsync(r => r.Id == id);
@@ -373,6 +378,25 @@ public sealed class Sep060ExecutionTests
 
         Assert.Equal((false, SeparationWorkflowRules.CompletedCancelMessage),
             await h.Services.GetRequiredService<IMediator>().Send(new CancelSeparationCommand(id, "AC-SEP-63: إلغاء فصل مكتمل بلا قرار", Guid.NewGuid())));
+        Assert.Equal(0, h.Spy.SeparationSagaCancelledCount);
+    }
+
+    /// <summary>PLAN-63 (review): a cancel that meets a saga already completed (every party acknowledged) is refused like a completed record's.</summary>
+    [Fact]
+    public async Task A_cancel_that_meets_a_completed_saga_is_refused_and_moves_nothing()
+    {
+        using var h = await HostAsync();
+        var id = await ExecutedAsync(h);
+        await SeparationJourneyDriver.SagaStartedAsync(h.Services, id);
+        var saga = await h.Db.SeparationSagaStates.SingleAsync(s => s.SeparationRecordId == id);
+        saga.CurrentState = "Completed";
+        saga.PendingParties = "";
+        await h.Db.SaveChangesAsync();
+
+        Assert.Equal((false, SeparationWorkflowRules.CompletedCancelMessage),
+            await h.Services.GetRequiredService<IMediator>().Send(new CancelSeparationCommand(id, "AC-SEP-63: إلغاء يصل بعد اكتمال الأطراف", Guid.NewGuid())));
+        h.Db.ChangeTracker.Clear();
+        Assert.Equal(SeparationStatus.Executing, (await ReadAsync(h, id)).Status);
         Assert.Equal(0, h.Spy.SeparationSagaCancelledCount);
     }
 
@@ -465,19 +489,14 @@ public sealed class Sep060ExecutionTests
     {
         using var h = await HostAsync();
         var id = await ExecutedAsync(h);
+        await SeparationJourneyDriver.SagaStartedAsync(h.Services, id);
         var mediator = h.Services.GetRequiredService<IMediator>();
         Assert.True((await mediator.Send(new CancelSeparationCommand(id, "AC-SEP-63: إلغاء التنفيذ ثم تعثر التعويض", Guid.NewGuid()))).Success);
-        h.Db.SeparationSagaStates.Add(new SeparationSagaState
-        {
-            CorrelationId = id,
-            SeparationRecordId = id,
-            CurrentState = "AwaitingIntervention",
-            EmployeeId = Guid.NewGuid(),
-            SeparationType = "Termination",
-            PendingParties = "IDCard",
-            CompensatesByMarker = true,
-            IsCompensating = true
-        });
+        // The saga compensated, and the compensation timed out into its intervention.
+        var saga = await h.Db.SeparationSagaStates.SingleAsync(s => s.SeparationRecordId == id);
+        saga.CurrentState = "AwaitingIntervention";
+        saga.PendingParties = "IDCard";
+        saga.IsCompensating = true;
         await h.Db.SaveChangesAsync();
         h.Db.ChangeTracker.Clear();
         var message = Mock.Of<IProcessInterventionRequested>(m =>
@@ -521,6 +540,7 @@ public sealed class Sep060ExecutionTests
     {
         using var h = await HostAsync();
         var id = await ExecutedAsync(h);
+        await SeparationJourneyDriver.SagaStartedAsync(h.Services, id);
         var tracked = await h.Db.SeparationRecords.SingleAsync(r => r.Id == id);
         SeparationWorkflowRules.Transition(tracked, SeparationStatus.AwaitingIntervention, null, "تعثر طرف (النظام)");
         var intervention = new ProcessIntervention { SagaType = SagaTypeNames.Separation, CorrelationId = id, Reason = "تعثر", Status = ProcessInterventionStatuses.Open };
