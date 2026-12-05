@@ -39,6 +39,9 @@ internal static class PayrollIntegrationTestSetup
         services.TryAddScoped<IHrCoreServiceRegimeClient, FakeHrCoreServiceRegimeClient>();
         // PLAN-64 (P-5): a settlement passes the interim gate as a run does; integration hosts hold the real catalog's exceptions.
         services.TryAddSingleton<IPayrollLegalControlGuard>(new Pay054CatalogGuard());
+        // PLAN-64 (P-7): a recalculation reads HR.Core's service record; a host that does not recalculate holds the refusing client.
+        services.TryAddSingleton<HRManagement.ServiceDefaults.Integration.IHrCoreServiceRecordClient,
+            HRManagement.ServiceDefaults.Integration.UnavailableHrCoreServiceRecordClient>();
         services.AddScoped<PaymentOrderService>();
         services.AddScoped<IPaymentOrderCoordinator, PaymentOrderCoordinator>();
         services.AddScoped<PaymentBatchFileWriter>();

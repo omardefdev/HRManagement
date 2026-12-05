@@ -105,6 +105,21 @@ public class PayrollRepository(PayrollDbContext db, IPayrollCalendar? calendar =
     public Task<PayrollConfiguration?> GetGoverningConfigurationAsync(DateTime day, string regimeCode, CancellationToken ct) =>
         GoverningAsync(day, regimeCode, ct);
 
+    public async Task LockSeparationAsync(Guid separationRecordId, CancellationToken ct)
+    {
+        if (!db.Database.IsNpgsql() || db.Database.CurrentTransaction is null)
+            return;
+        var key = SeparationLockKey(separationRecordId);
+        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock({key})", ct);
+    }
+
+    /// <summary>The separation's advisory lock key: its id's two halves, mixed with this lock's own salt.</summary>
+    public static long SeparationLockKey(Guid separationRecordId)
+    {
+        var bytes = separationRecordId.ToByteArray();
+        return BitConverter.ToInt64(bytes, 0) ^ BitConverter.ToInt64(bytes, 8) ^ 0x5E064E05_5E064E05L;
+    }
+
     public Task<PayrollConfiguration?> GetPublishedConfigurationForPeriodAsync(
         DateTime periodStart,
         CancellationToken ct) => GoverningAsync(periodStart, null, ct);

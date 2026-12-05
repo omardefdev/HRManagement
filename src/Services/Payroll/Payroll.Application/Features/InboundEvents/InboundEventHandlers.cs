@@ -281,6 +281,8 @@ public class HandleSeparationCompletedHandler(
     {
         if (request.SeparationRecordId is not Guid separationId)
             throw new EndOfServiceCalculationException(NoSeparationMessage);
+        // The clearance consumer takes the same lock: the settlement starts from the clearance it heard, or the consumer finds it.
+        await repository.LockSeparationAsync(separationId, cancellationToken);
         if (await repository.EndOfServiceSettlements.AnyAsync(e => e.SeparationRecordId == separationId, cancellationToken))
             return;
         if (request.ServiceStartDate is null && request.LeaveDaysBalance is null)

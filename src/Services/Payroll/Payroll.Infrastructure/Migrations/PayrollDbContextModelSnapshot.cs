@@ -2148,13 +2148,16 @@ namespace Payroll.Infrastructure.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 
+                    b.Property<Guid?>("EndOfServiceSettlementId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid?>("FundingDecisionId")
                         .HasColumnType("uuid");
 
                     b.Property<bool>("IsPartial")
                         .HasColumnType("boolean");
 
-                    b.Property<Guid>("PayrollRunId")
+                    b.Property<Guid?>("PayrollRunId")
                         .HasColumnType("uuid");
 
                     b.Property<DateTime?>("ProcessedAt")
@@ -2205,6 +2208,11 @@ namespace Payroll.Infrastructure.Migrations
 
                     b.HasIndex("FundingDecisionId")
                         .HasDatabaseName("IX_PaymentBatches_FundingDecisionId");
+
+                    b.HasIndex("EndOfServiceSettlementId", "BankTransferReference")
+                        .IsUnique()
+                        .HasDatabaseName("IX_PaymentBatches_Settlement_BankRef")
+                        .HasFilter("\"EndOfServiceSettlementId\" IS NOT NULL AND \"BankTransferReference\" IS NOT NULL");
 
                     b.HasIndex("PayrollRunId", "BankTransferReference")
                         .IsUnique()
@@ -2399,6 +2407,9 @@ namespace Payroll.Infrastructure.Migrations
                     b.Property<Guid>("EmployeeId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("EndOfServiceSettlementId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("ExternalReference")
                         .HasMaxLength(128)
                         .HasColumnType("character varying(128)");
@@ -2418,7 +2429,7 @@ namespace Payroll.Infrastructure.Migrations
                     b.Property<Guid>("PaymentBatchId")
                         .HasColumnType("uuid");
 
-                    b.Property<Guid>("PayrollRunId")
+                    b.Property<Guid?>("PayrollRunId")
                         .HasColumnType("uuid");
 
                     b.Property<DateTime?>("RejectedAt")
@@ -2428,7 +2439,7 @@ namespace Payroll.Infrastructure.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
-                    b.Property<Guid>("SalaryLineId")
+                    b.Property<Guid?>("SalaryLineId")
                         .HasColumnType("uuid");
 
                     b.Property<DateTime?>("SettledAt")
@@ -2459,6 +2470,8 @@ namespace Payroll.Infrastructure.Migrations
                         .HasColumnName("xmin");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("EndOfServiceSettlementId");
 
                     b.HasIndex("PaymentBatchFileId");
 
@@ -4084,8 +4097,7 @@ namespace Payroll.Infrastructure.Migrations
                     b.HasOne("Payroll.Domain.Entities.PayrollRun", "PayrollRun")
                         .WithMany("PaymentBatches")
                         .HasForeignKey("PayrollRunId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("FundingDecision");
 

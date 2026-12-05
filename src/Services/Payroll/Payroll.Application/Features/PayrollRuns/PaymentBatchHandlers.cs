@@ -23,6 +23,11 @@ public static class PaymentBatchMessages
     public const string ExecutorIsCreator = "لا ينفذ منشئ التشغيل صرفه.";
     public const string ExecutorIsApprover = "لا ينفذ صرفَ التشغيل أحدُ معتمديه.";
     public const string ExecutorIsFundingDecider = "لا ينفذ صرفَ الدفعة من قرّر تمويلها.";
+    /// <summary>PLAN-64 (P-8): a final settlement's batch.</summary>
+    public const string ExecutorIsSettlementApprover = "لا ينفذ صرفَ التسوية النهائية معتمدُها.";
+    public const string ExecutorIsSettlementMaker = "لا ينفذ صرفَ التسوية النهائية من أنشأها أو حسبها أو أعاد حسابها.";
+    public const string SettlementNotFound = "تسوية نهاية الخدمة لهذه الدفعة غير موجودة.";
+    public const string SettlementNotRequested = "لا تُرسل دفعة تسوية نهائية إلا وتسويتها «طُلب صرفها» وغير محجوزة.";
     public const string ChannelReferenceRequired = "مرجع القناة مطلوب لتسجيل الإشعار.";
     public const string NothingToAcknowledge = "لا أمر مُرسَل بانتظار إشعار القناة في هذه الدفعة.";
     public const string SettlementReferenceRequired = "مرجع كشف المصرف مطلوب لإثبات تنفيذ التحويل.";
@@ -48,6 +53,53 @@ internal static class PaymentBatchSod
             && await repository.FundingDecisions.AsNoTracking().AnyAsync(d => d.Id == decisionId && d.ApprovedBy == actorId, ct))
             return PaymentBatchMessages.ExecutorIsFundingDecider;
         return null;
+    }
+
+    /// <summary>
+    /// PLAN-64 (§4, P-8): the separation of duties of a final settlement's sending — the sender is neither the settlement's approver nor
+    /// the person who calculated or recalculated it (as a run's sender is neither its creator nor an approver).
+    /// </summary>
+    public static string? RefusalForSettlement(EndOfServiceSettlement settlement, Guid actorId)
+    {
+        if (settlement.ApprovedBy == actorId)
+            return PaymentBatchMessages.ExecutorIsSettlementApprover;
+        if (Domain.Services.EndOfService.EosSettlementRules.Makers(settlement).Contains(actorId))
+            return PaymentBatchMessages.ExecutorIsSettlementMaker;
+        return null;
+    }
+
+    /// <summary>
+    /// What a sending checks before the gate: a run's batch — its posted run, the separation of duties and the run's fraud scan; a final
+    /// settlement's batch (PLAN-64) — its settlement «طُلب صرفها» and not held, the separation of duties (the employee's own fraud check is
+    /// the gate's settlement branch). Returns the refusal, or the run (null for a settlement's batch).
+    /// </summary>
+    public static async Task<(RunActResult? Refusal, PayrollRun? Run)> BeforeSendingAsync(
+        IPayrollRepository repository, IMediator mediator, PaymentBatch batch, Guid actorId, CancellationToken ct)
+    {
+        if (batch.PayrollRunId is Guid runId)
+        {
+            var run = await repository.GetPayrollRunAsync(runId, includeLines: false, ct);
+            if (run is null || run.Status != PayrollRunStatus.Posted)
+                return (RunActResult.Invalid(PaymentBatchMessages.RunNotPosted), null);
+            if (await RefusalAsync(repository, run, batch, actorId, ct) is { } sod)
+                return (RunActResult.Invalid(sod), null);
+
+            // The fraud scan of this request: its alerts and holds are saved before the gate reads them.
+            await mediator.Send(new Fraud.RunPayrollFraudScanCommand(run.Id), ct);
+            return (null, run);
+        }
+
+        if (!batch.IsFinalSettlement)
+            return (RunActResult.Invalid(PaymentBatchMessages.RunNotPosted), null);
+        var settlement = await repository.EndOfServiceSettlements.AsNoTracking()
+            .FirstOrDefaultAsync(e => e.Id == batch.EndOfServiceSettlementId, ct);
+        if (settlement is null)
+            return (RunActResult.NotFound(PaymentBatchMessages.SettlementNotFound), null);
+        if (settlement.Status != EosStatus.PaymentRequested)
+            return (RunActResult.Invalid(settlement.HoldReason is { Length: > 0 } hold ? hold : PaymentBatchMessages.SettlementNotRequested), null);
+        if (RefusalForSettlement(settlement, actorId) is { } settlementSod)
+            return (RunActResult.Invalid(settlementSod), null);
+        return (null, null);
     }
 }
 
@@ -80,14 +132,9 @@ public class ProcessPaymentBatchHandler(
         if (!PaymentBatchTransitions.CanTransition(batch.Status, PaymentBatchStatus.Submitted))
             return RunActResult.Invalid($"لا يمكن إرسال دفعة في الحالة {batch.Status}.");
 
-        var run = await repository.GetPayrollRunAsync(batch.PayrollRunId, includeLines: false, cancellationToken);
-        if (run is null || run.Status != PayrollRunStatus.Posted)
-            return RunActResult.Invalid(PaymentBatchMessages.RunNotPosted);
-        if (await PaymentBatchSod.RefusalAsync(repository, run, batch, request.ActorId, cancellationToken) is { } sod)
-            return RunActResult.Invalid(sod);
-
-        // The fraud scan of this request: its alerts and holds are saved before the gate reads them.
-        await mediator.Send(new Fraud.RunPayrollFraudScanCommand(run.Id), cancellationToken);
+        var (refusal, run) = await PaymentBatchSod.BeforeSendingAsync(repository, mediator, batch, request.ActorId, cancellationToken);
+        if (refusal is not null)
+            return refusal;
 
         var gate = await disbursementGate.EvaluateAsync(batch, cancellationToken);
         if (gate.Stopped)
@@ -106,10 +153,13 @@ public class ProcessPaymentBatchHandler(
         batch.SubmittedAt = DateTime.UtcNow;
         batch.UpdatedAt = batch.SubmittedAt.Value;
 
-        var job = await repository.PayrollRunJobs
-            .Where(j => j.PayrollRunId == run.Id)
-            .OrderByDescending(j => j.CreatedAt)
-            .FirstOrDefaultAsync(cancellationToken);
+        // A run's job moves to its pay phase; a final settlement's batch has no run and no job.
+        var job = run is null
+            ? null
+            : await repository.PayrollRunJobs
+                .Where(j => j.PayrollRunId == run.Id)
+                .OrderByDescending(j => j.CreatedAt)
+                .FirstOrDefaultAsync(cancellationToken);
         if (job is not null)
         {
             job.Phase = PayrollRunJobPhase.Pay;
@@ -147,13 +197,10 @@ public class SubmitHeldPaymentOrdersHandler(
         if (batch.Status is not (PaymentBatchStatus.Submitted or PaymentBatchStatus.Acked or PaymentBatchStatus.Settled))
             return RunActResult.Invalid(PaymentBatchMessages.NotSentYet);
 
-        var run = await repository.GetPayrollRunAsync(batch.PayrollRunId, includeLines: false, cancellationToken);
-        if (run is null || run.Status != PayrollRunStatus.Posted)
-            return RunActResult.Invalid(PaymentBatchMessages.RunNotPosted);
-        if (await PaymentBatchSod.RefusalAsync(repository, run, batch, request.ActorId, cancellationToken) is { } sod)
-            return RunActResult.Invalid(sod);
+        var (refusal, _) = await PaymentBatchSod.BeforeSendingAsync(repository, mediator, batch, request.ActorId, cancellationToken);
+        if (refusal is not null)
+            return refusal;
 
-        await mediator.Send(new Fraud.RunPayrollFraudScanCommand(run.Id), cancellationToken);
         var gate = await disbursementGate.EvaluateAsync(batch, cancellationToken);
         if (gate.Stopped)
             return RunActResult.Invalid(gate.StopReason!);
@@ -331,6 +378,21 @@ public class SettlePaymentBatchHandler(
         batch.IsPartial = batch.IsPartial || batch.DisbursedAmount < batch.TotalAmount;
         batch.UpdatedAt = now;
 
+        // PLAN-64 (§4, P-8): a final settlement is «مدفوعة» only here — its batch's settlement confirmed by two people (the four-eyes
+        // decision that calls this handler). Nothing else sets Paid.
+        if (batch.IsFinalSettlement && batch.Status == PaymentBatchStatus.Settled && !batch.IsPartial)
+        {
+            var settlement = await repository.EndOfServiceSettlements.FirstOrDefaultAsync(e => e.Id == batch.EndOfServiceSettlementId, cancellationToken);
+            if (settlement is not null && settlement.Stage == EosStatus.PaymentRequested)
+            {
+                settlement.Status = EosStatus.Paid;
+                settlement.StatusBeforeHold = null;
+                settlement.HoldReason = null;
+                settlement.PaidAt = now;
+                settlement.UpdatedAt = now;
+            }
+        }
+
         var saved = await PaymentBatchSave.CommitAsync(repository, batch, cancellationToken);
         if (saved.Success)
             await bankReconciliationCoordinator.ReconcileBatchAsync(batch.Id, cancellationToken);
@@ -367,6 +429,7 @@ public class RejectPaymentBatchHandler(
             batch.RejectionReason = reason;
             batch.DisbursedAmount = 0;
             batch.UpdatedAt = DateTime.UtcNow;
+            await FinalSettlementPayment.BackToApprovedAsync(repository, batch, reason, cancellationToken);
             return await PaymentBatchSave.CommitAsync(repository, batch, cancellationToken);
         }
 
@@ -381,6 +444,29 @@ public class RejectPaymentBatchHandler(
             batch.Status = PaymentBatchStatus.Rejected;
         batch.RejectionReason = reason;
         batch.UpdatedAt = DateTime.UtcNow;
+        await FinalSettlementPayment.BackToApprovedAsync(repository, batch, reason, cancellationToken);
         return await PaymentBatchSave.CommitAsync(repository, batch, cancellationToken);
+    }
+}
+
+/// <summary>PLAN-64 (§4, P-8): what a final settlement's batch does to its settlement besides the confirmed payment.</summary>
+internal static class FinalSettlementPayment
+{
+    public const string ReturnedPrefix = "أعيدت دفعة الصرف: ";
+
+    /// <summary>A rejected or returned batch takes its settlement back to «معتمدة» with the batch's reason: a new request makes a new batch.</summary>
+    public static async Task BackToApprovedAsync(IPayrollRepository repository, PaymentBatch batch, string reason, CancellationToken ct)
+    {
+        if (!batch.IsFinalSettlement)
+            return;
+        var settlement = await repository.EndOfServiceSettlements.FirstOrDefaultAsync(e => e.Id == batch.EndOfServiceSettlementId, ct);
+        if (settlement is null || settlement.Stage is not (EosStatus.PaymentRequested or EosStatus.Paid))
+            return;
+        Domain.Services.EndOfService.EosSettlementRules.MoveStage(settlement, EosStatus.Approved);
+        settlement.PaidAt = null;
+        settlement.PaymentBatchId = null;
+        var text = ReturnedPrefix + reason;
+        settlement.PaymentReturnReason = text.Length <= EndOfServiceSettlement.ReasonMaxLength ? text : text[..EndOfServiceSettlement.ReasonMaxLength];
+        settlement.UpdatedAt = DateTime.UtcNow;
     }
 }

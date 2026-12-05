@@ -9,13 +9,49 @@ namespace Payroll.Infrastructure.Migrations
     /// <summary>
     /// PLAN-64: the end-of-service rules of a framework version; the settlement's governance (its people, revision, holds, payee, inputs'
     /// snapshot and fingerprint, legacy mark, xmin) and its explained lines; the receivable; the clearance Payroll heard per separation; the
-    /// deduction a settlement took. Data: <see cref="Sep064SettlementGovernanceData"/>.
+    /// deduction a settlement took; a final settlement's batch and order (no run, no line). Data: <see cref="Sep064SettlementGovernanceData"/>.
     /// </summary>
     public partial class SEP064_SettlementGovernance : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.AlterColumn<Guid>(
+                name: "SalaryLineId",
+                table: "PaymentOrders",
+                type: "uuid",
+                nullable: true,
+                oldClrType: typeof(Guid),
+                oldType: "uuid");
+
+            migrationBuilder.AlterColumn<Guid>(
+                name: "PayrollRunId",
+                table: "PaymentOrders",
+                type: "uuid",
+                nullable: true,
+                oldClrType: typeof(Guid),
+                oldType: "uuid");
+
+            migrationBuilder.AddColumn<Guid>(
+                name: "EndOfServiceSettlementId",
+                table: "PaymentOrders",
+                type: "uuid",
+                nullable: true);
+
+            migrationBuilder.AlterColumn<Guid>(
+                name: "PayrollRunId",
+                table: "PaymentBatches",
+                type: "uuid",
+                nullable: true,
+                oldClrType: typeof(Guid),
+                oldType: "uuid");
+
+            migrationBuilder.AddColumn<Guid>(
+                name: "EndOfServiceSettlementId",
+                table: "PaymentBatches",
+                type: "uuid",
+                nullable: true);
+
             migrationBuilder.AddColumn<DateTime>(
                 name: "ApprovedAt",
                 table: "EndOfServiceSettlements",
@@ -336,6 +372,18 @@ namespace Payroll.Infrastructure.Migrations
                 });
 
             migrationBuilder.CreateIndex(
+                name: "IX_PaymentOrders_EndOfServiceSettlementId",
+                table: "PaymentOrders",
+                column: "EndOfServiceSettlementId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_PaymentBatches_Settlement_BankRef",
+                table: "PaymentBatches",
+                columns: new[] { "EndOfServiceSettlementId", "BankTransferReference" },
+                unique: true,
+                filter: "\"EndOfServiceSettlementId\" IS NOT NULL AND \"BankTransferReference\" IS NOT NULL");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_DeductionRecords_SettledBySettlementId",
                 table: "DeductionRecords",
                 column: "SettledBySettlementId",
@@ -394,8 +442,24 @@ namespace Payroll.Infrastructure.Migrations
                 name: "SeparationClearanceStates");
 
             migrationBuilder.DropIndex(
+                name: "IX_PaymentOrders_EndOfServiceSettlementId",
+                table: "PaymentOrders");
+
+            migrationBuilder.DropIndex(
+                name: "IX_PaymentBatches_Settlement_BankRef",
+                table: "PaymentBatches");
+
+            migrationBuilder.DropIndex(
                 name: "IX_DeductionRecords_SettledBySettlementId",
                 table: "DeductionRecords");
+
+            migrationBuilder.DropColumn(
+                name: "EndOfServiceSettlementId",
+                table: "PaymentOrders");
+
+            migrationBuilder.DropColumn(
+                name: "EndOfServiceSettlementId",
+                table: "PaymentBatches");
 
             migrationBuilder.DropColumn(
                 name: "ApprovedAt",
@@ -520,6 +584,36 @@ namespace Payroll.Infrastructure.Migrations
             migrationBuilder.DropColumn(
                 name: "SettledBySettlementId",
                 table: "DeductionRecords");
+
+            migrationBuilder.AlterColumn<Guid>(
+                name: "SalaryLineId",
+                table: "PaymentOrders",
+                type: "uuid",
+                nullable: false,
+                defaultValue: new Guid("00000000-0000-0000-0000-000000000000"),
+                oldClrType: typeof(Guid),
+                oldType: "uuid",
+                oldNullable: true);
+
+            migrationBuilder.AlterColumn<Guid>(
+                name: "PayrollRunId",
+                table: "PaymentOrders",
+                type: "uuid",
+                nullable: false,
+                defaultValue: new Guid("00000000-0000-0000-0000-000000000000"),
+                oldClrType: typeof(Guid),
+                oldType: "uuid",
+                oldNullable: true);
+
+            migrationBuilder.AlterColumn<Guid>(
+                name: "PayrollRunId",
+                table: "PaymentBatches",
+                type: "uuid",
+                nullable: false,
+                defaultValue: new Guid("00000000-0000-0000-0000-000000000000"),
+                oldClrType: typeof(Guid),
+                oldType: "uuid",
+                oldNullable: true);
         }
     }
 }

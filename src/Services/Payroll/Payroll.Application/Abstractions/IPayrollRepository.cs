@@ -67,6 +67,12 @@ public interface IPayrollRepository
     /// end-of-service rules — the separation's effective date, never today.</summary>
     Task<PayrollConfiguration?> GetGoverningConfigurationAsync(DateTime day, string regimeCode, CancellationToken ct);
 
+    /// <summary>
+    /// PLAN-64 (§4): a lock on one separation for the rest of the open transaction (PostgreSQL; nothing elsewhere): the party that makes
+    /// its settlement and the consumer that hears its clearance take it first, so one always sees the other's committed work.
+    /// </summary>
+    Task LockSeparationAsync(Guid separationRecordId, CancellationToken ct);
+
     /// <summary>PLAN-54: a version with all of its tables and its editors, tracked for a change of the cycle or of a draft.</summary>
     Task<PayrollConfiguration?> GetFrameworkForUpdateAsync(Guid id, CancellationToken ct);
     Task<EmployeePayProfile?> GetActiveProfileAsync(Guid employeeId, CancellationToken ct);

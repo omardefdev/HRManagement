@@ -47,7 +47,7 @@ public static class HeldOrderRepinning
         if (candidates.Count == 0)
             return 0;
 
-        var lineIds = candidates.Select(c => c.Order.SalaryLineId).ToList();
+        var lineIds = candidates.Where(c => c.Order.SalaryLineId != null).Select(c => c.Order.SalaryLineId!.Value).ToList();
         var lines = await repository.SalaryLines.Where(l => lineIds.Contains(l.Id)).ToDictionaryAsync(l => l.Id, ct);
 
         var moved = 0;
@@ -55,7 +55,14 @@ public static class HeldOrderRepinning
         foreach (var candidate in candidates)
         {
             var order = candidate.Order;
-            if (!lines.TryGetValue(order.SalaryLineId, out var line))
+            // PLAN-64 (P-8): a final settlement's order pins its account on the order and the settlement, not on a line.
+            if (order.EndOfServiceSettlementId is Guid settlementId)
+            {
+                moved += await RepinSettlementOrderAsync(repository, order, candidate.BatchStatus, settlementId, account, verifiedBy, now, ct);
+                continue;
+            }
+
+            if (order.SalaryLineId is not Guid salaryLineId || !lines.TryGetValue(salaryLineId, out var line))
                 continue;
             var accountProblem = line.BankAccountId is null || retired.Contains(line.BankAccountId.Value)
                                  || order.HoldReason is PaymentOrderHoldReasons.NoAccount or PaymentOrderHoldReasons.AccountRetired;
@@ -92,7 +99,8 @@ public static class HeldOrderRepinning
                     rule = "PLAN-58 §6 rule 3: the one exception to D-PAY-15, for an order that has not left",
                 }),
             }, ct);
-            runs.Add(order.PayrollRunId);
+            if (order.PayrollRunId is Guid runId)
+                runs.Add(runId);
             moved++;
         }
 
@@ -116,5 +124,48 @@ public static class HeldOrderRepinning
         }
 
         return moved;
+    }
+
+    /// <summary>
+    /// PLAN-64 (P-8): a final settlement's order held for its account (none pinned, or the pinned one retired) takes the employee's newly
+    /// verified account, on the order and on the settlement, with the same audit row; an order whose account is sound is left.
+    /// </summary>
+    private static async Task<int> RepinSettlementOrderAsync(
+        IPayrollRepository repository, PaymentOrder order, PaymentBatchStatus batchStatus, Guid settlementId, EmployeeBankAccount account,
+        Guid verifiedBy, DateTime now, CancellationToken ct)
+    {
+        if (order.Status != PaymentOrderStatus.Held
+            || order.HoldReason is not (PaymentOrderHoldReasons.NoAccount or PaymentOrderHoldReasons.AccountRetired))
+            return 0;
+        var settlement = await repository.EndOfServiceSettlements.FirstOrDefaultAsync(e => e.Id == settlementId, ct);
+        if (settlement is null || settlement.BankAccountId == account.Id)
+            return 0;
+
+        var fromAccount = settlement.BankAccountId;
+        settlement.BankAccountId = account.Id;
+        settlement.UpdatedAt = now;
+        order.BeneficiaryIban = account.AccountNumber;
+        order.HoldReason = null;
+        order.UpdatedAt = now;
+        if (batchStatus == PaymentBatchStatus.Pending)
+            order.Status = PaymentOrderStatus.Draft;
+
+        await repository.AddAsync(new EntityAuditLog
+        {
+            TenantId = order.TenantId,
+            EntityType = nameof(PaymentOrder),
+            EntityId = order.Id,
+            Action = AuditAction,
+            UserId = verifiedBy,
+            ChangedFields = JsonSerializer.Serialize(new
+            {
+                paymentOrderId = order.Id,
+                endOfServiceSettlementId = settlementId,
+                fromBankAccountId = fromAccount,
+                toBankAccountId = account.Id,
+                rule = "PLAN-58 §6 rule 3 (PLAN-64): the one exception to D-PAY-15, for a final settlement's order that has not left",
+            }),
+        }, ct);
+        return 1;
     }
 }

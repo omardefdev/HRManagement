@@ -102,9 +102,11 @@ public class PayrollDbContext : TenantAwareDbContext
                   .HasForeignKey(e => e.PayrollRunId)
                   .OnDelete(DeleteBehavior.Restrict);
 
+            // PLAN-64 (P-8): optional — a final settlement's batch pays a settlement, not a run.
             entity.HasMany(e => e.PaymentBatches)
                   .WithOne(e => e.PayrollRun)
                   .HasForeignKey(e => e.PayrollRunId)
+                  .IsRequired(false)
                   .OnDelete(DeleteBehavior.Restrict);
 
             entity.HasMany(e => e.Approvals)
@@ -168,6 +170,11 @@ public class PayrollDbContext : TenantAwareDbContext
                   .OnDelete(DeleteBehavior.SetNull);
             entity.HasIndex(e => e.FundingDecisionId)
                 .HasDatabaseName("IX_PaymentBatches_FundingDecisionId");
+            // PLAN-64 (P-8): a final settlement's batch has no run; its reference is unique per settlement, as a run's per run.
+            entity.HasIndex(e => new { e.EndOfServiceSettlementId, e.BankTransferReference })
+                .IsUnique()
+                .HasDatabaseName("IX_PaymentBatches_Settlement_BankRef")
+                .HasFilter("\"EndOfServiceSettlementId\" IS NOT NULL AND \"BankTransferReference\" IS NOT NULL");
 
             entity.ConfigureOptimisticConcurrency(this);
         });
@@ -180,6 +187,7 @@ public class PayrollDbContext : TenantAwareDbContext
             entity.HasIndex(e => new { e.TenantId, e.IdempotencyKey }).IsUnique();
             entity.HasIndex(e => new { e.PayrollRunId, e.EmployeeId });
             entity.HasIndex(e => e.PaymentBatchId);
+            entity.HasIndex(e => e.EndOfServiceSettlementId);
             entity.ConfigureOptimisticConcurrency(this);
         });
 

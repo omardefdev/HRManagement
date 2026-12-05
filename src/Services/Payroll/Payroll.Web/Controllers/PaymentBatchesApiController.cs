@@ -47,6 +47,8 @@ public sealed class PaymentBatchesApiController(IMediator mediator, PayrollDbCon
         {
             batch.Id,
             batch.PayrollRunId,
+            // PLAN-64 (P-8): a final settlement's batch names its settlement (no run).
+            batch.EndOfServiceSettlementId,
             status = batch.Status.ToString(),
             source = batch.Source.ToString(),
             batch.TotalAmount,
@@ -94,6 +96,7 @@ public sealed class PaymentBatchesApiController(IMediator mediator, PayrollDbCon
                 o.Id,
                 o.EmployeeId,
                 o.SalaryLineId,
+                o.EndOfServiceSettlementId,
                 o.Status,
                 o.Amount,
                 o.HoldReason,
@@ -112,6 +115,7 @@ public sealed class PaymentBatchesApiController(IMediator mediator, PayrollDbCon
                 id = o.Id,
                 employeeId = o.EmployeeId,
                 salaryLineId = o.SalaryLineId,
+                endOfServiceSettlementId = o.EndOfServiceSettlementId,
                 status = o.Status.ToString(),
                 amount = o.Amount,
                 holdReason = o.HoldReason,
