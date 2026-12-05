@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using HRManagement.ServiceDefaults;
 using static HRManagement.AcceptanceTests.SeparationJourney;
 
@@ -175,6 +176,15 @@ public class AcSep64FinalSettlementTests
 
     private static Task<ScreenPage> ActAsync(ScreenSession session, string step, Guid settlement, string action, IReadOnlyDictionary<string, string>? fields = null) =>
         session.PostAsync(step, SettlementPage(settlement), $"ui/payroll/EndOfService/{action}/{settlement:D}", fields);
+
+    /// <summary>
+    /// The refusal the act left on the page (its <c>eos-error</c> alert), apart from the hold banner a held settlement always shows.
+    /// </summary>
+    private static string ErrorOf(ScreenPage page)
+    {
+        var m = Regex.Match(page.Html, "data-testid=\"eos-error\"[^>]*>(?<text>.*?)</div>", RegexOptions.Singleline);
+        return m.Success ? WebUtility.HtmlDecode(m.Groups["text"].Value).Trim() : "";
+    }
 
     private static async Task<JsonElement> SettlementApiAsync(PayrollApi api, string step, Guid settlement) =>
         await api.ReadAsync(step, $"api/payroll/end-of-service/settlements/{settlement:D}");
@@ -476,6 +486,51 @@ public class AcSep64FinalSettlementTests
         return left;
     }
 
+    /// <summary>
+    /// What the recruitment path may leave behind since <paramref name="since"/> (AC-SEP-63f's clean-up): an open Hire intervention (the
+    /// commencement watcher's, should it run between a hire and its commencement) cancelled with a reason, and an AC-HCM-29 requisition
+    /// still open cancelled by central-a. Answers what could not be cleaned.
+    /// </summary>
+    private static async Task<List<string>> EndHireLeftoversAsync(EvidenceRecorder recorder, DateTime since)
+    {
+        var problems = new List<string>();
+        try
+        {
+            var open = (await ReadAsync(Contracts,
+                    "SELECT COALESCE(string_agg(\"Id\"::text, ','), '') FROM \"ProcessInterventions\" WHERE \"SagaType\"='Hire' AND \"Status\"='Open' " +
+                    $"AND \"CreatedAt\" >= '{since:yyyy-MM-dd HH:mm:ss}';"))
+                .Split(',', StringSplitOptions.RemoveEmptyEntries);
+            foreach (var id in open)
+            {
+                var cancelled = await Sep62Api.InterventionAsync(Checker, Guid.Parse(id), "cancel", CleanupReason);
+                if (cancelled != HttpStatusCode.OK)
+                    problems.Add($"hire intervention {id}: cancel answered {(int)cancelled}");
+            }
+
+            var requisitions = (await ReadAsync(Core,
+                    "SELECT COALESCE(string_agg(\"Id\"::text, ','), '') FROM \"RecruitmentRequisitions\" WHERE \"JobTitle\"='وظيفة AC-HCM-29' " +
+                    $"AND \"Status\" IN ('Draft','PendingApproval','Approved','Published') AND \"CreatedAt\" >= '{since:yyyy-MM-dd HH:mm:ss}';"))
+                .Split(',', StringSplitOptions.RemoveEmptyEntries);
+            if (requisitions.Length > 0)
+            {
+                using var central = await ScreenSession.OpenAsync(CoreStep, recorder);
+                foreach (var id in requisitions)
+                {
+                    var page = await central.PostAsync("64-cleanup-requisition", $"ui/hr-core/RecruitmentRequisitions/Details/{id}",
+                        $"ui/hr-core/RecruitmentRequisitions/Cancel/{id}", new Dictionary<string, string> { ["reason"] = CleanupReason });
+                    if (await ReadAsync(Core, $"SELECT \"Status\" FROM \"RecruitmentRequisitions\" WHERE \"Id\"='{id}';") != "Cancelled")
+                        problems.Add($"requisition {id} is left open ({(int)page.Status} {page.Alerts})");
+                }
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            problems.Add(ex.Message);
+        }
+
+        return problems;
+    }
+
     // ── AC-SEP-64a and d's month: one regular month of agency A, posted with both copies in its scope.
 
     private sealed record PostedMonth(DateOnly Month, string RunId, string BatchId, LeaverCopy A, LeaverCopy D, LeaverAdvance Advance, object Evidence);
@@ -509,6 +564,7 @@ public class AcSep64FinalSettlementTests
         using var approver = await PayrollApi.PayrollAsync(recorder, Approver, "64m");
         using var poster = await PayrollApi.PayrollAsync(recorder, Poster, "64m");
         using var central = await PayrollApi.AttendanceAsync(recorder, CoreStep, "64m");
+        var since = DateTime.UtcNow;
         var (month, run, refused) = await PayrollCycleDriver.CycleMonthAsync(processor, central, recorder, "64m-month", Ac, Stack);
         try
         {
@@ -538,6 +594,8 @@ public class AcSep64FinalSettlementTests
             var applied = await CountAsync(Payroll,
                 $"SELECT count(*) FROM \"DeductionRecords\" WHERE \"SourceReference\"='AdvanceRequestId={advance.AdvanceId:D}' AND \"AppliedInRunId\"='{run}';");
             Assert.Equal(3, applied);
+            var leftovers = await EndHireLeftoversAsync(recorder, since);
+            Assert.Empty(leftovers);
             return new PostedMonth(month, run, batch, a, d, advance,
                 new { month = AcceptancePayrollMonths.Ym(month), run, batch, refused, approvals, review, applied, a = a.Label, d = d.Label });
         }
@@ -768,6 +826,7 @@ public class AcSep64FinalSettlementTests
             """);
         var template = await AcceptanceLeaverFixture.TemplateFingerprintAsync();
         var created = new List<Guid>();
+        var since = DateTime.UtcNow;
         var start = new DateOnly(TodayInDamascus().Year, TodayInDamascus().Month, 1).AddMonths(-1);
         var copy = await AcceptanceLeaverFixture.HiredAsync("64e", start, s.Recorder);
         var second = await AcceptanceLeaverFixture.CreateAsync(Template, s.Recorder, AcceptanceLeaverFixture.Marker64);
@@ -778,6 +837,7 @@ public class AcSep64FinalSettlementTests
         var custody = await AcceptanceLeaverFixture.CustodyAsync(copy, s.Recorder);
         var custodyReturned = false;
         object checks;
+        List<string> leftovers;
         try
         {
             s.Before(new { copy = copy.Label, second = second.Label, account, custody, start = Iso(start) });
@@ -803,7 +863,7 @@ public class AcSep64FinalSettlementTests
             Assert.Equal(("OnHold", "Approved"), ((await SettlementStateAsync(settlement))[0], (await SettlementStateAsync(settlement))[3]));
             using (var page = await ScreenSession.OpenAsync(Poster, s.Recorder))
                 refused = await ActAsync(page, "64e-request-held", settlement, "RequestPayment");
-            Assert.Contains(ClearanceHold, refused.Alerts, StringComparison.Ordinal);
+            Assert.Contains(ClearanceHold, ErrorOf(refused), StringComparison.Ordinal);
             Assert.Equal(0, await CountAsync(Payroll, $"SELECT count(*) FROM \"PaymentBatches\" WHERE \"EndOfServiceSettlementId\"='{settlement:D}';"));
 
             await AcceptanceLeaverFixture.ReturnCustodyAsync(copy, custody, s.Recorder);
@@ -853,7 +913,7 @@ public class AcSep64FinalSettlementTests
                 multiRequest = await ActAsync(page, "64e-multirole-request", secondSettlement, "RequestPayment");
             }
 
-            Assert.Contains(RequesterIsApprover, multiRequest.Alerts, StringComparison.Ordinal);
+            Assert.Contains(RequesterIsApprover, ErrorOf(multiRequest), StringComparison.Ordinal);
             Assert.Equal("Approved", (await SettlementStateAsync(secondSettlement))[0]);
             Assert.Equal(0, await CountAsync(Payroll, $"SELECT count(*) FROM \"PaymentBatches\" WHERE \"EndOfServiceSettlementId\"='{secondSettlement:D}';"));
             checks = new
@@ -872,7 +932,10 @@ public class AcSep64FinalSettlementTests
         {
             if (!custodyReturned)
                 await AcceptanceLeaverFixture.ReturnCustodyAsync(copy, custody, s.Recorder);
+            leftovers = await EndHireLeftoversAsync(s.Recorder, since);
         }
+
+        Assert.Empty(leftovers);
 
         Assert.Equal(template, await AcceptanceLeaverFixture.TemplateFingerprintAsync());
         await s.AuditAsync([.. created.Select(c => (Guid?)c)]);
@@ -926,7 +989,7 @@ public class AcSep64FinalSettlementTests
             $"SELECT \"Revision\"::text || '|' || COALESCE(\"RecalculatedBy\"::text,'') || '|' || COALESCE(\"RecalculationReason\",'') FROM \"EndOfServiceSettlements\" WHERE \"Id\"='{settlement:D}';")).Split('|');
         Assert.Equal(("2", multiroleId.ToString("D"), RecalculationReason), (after[0], after[1], after[2]));
         var approve = await ActAsync(multirole, "64f-approve", settlement, "Approve");
-        Assert.Contains(ApproverIsMaker, approve.Alerts, StringComparison.Ordinal);
+        Assert.Contains(ApproverIsMaker, ErrorOf(approve), StringComparison.Ordinal);
         Assert.Equal("Draft", (await SettlementStateAsync(settlement))[0]);
         Assert.Equal(0, await CountAsync(Payroll, $"SELECT count(*) FROM \"EndOfServiceSettlements\" WHERE \"EmployeeId\"='{copy.EmployeeId:D}' AND \"SeparationRecordId\" IS NULL;"));
         Assert.Equal(template, await AcceptanceLeaverFixture.TemplateFingerprintAsync());
@@ -981,7 +1044,9 @@ public class AcSep64FinalSettlementTests
             var saga = await SagaAsync(record.Value);
             Assert.Equal("Payroll", saga[4]);
             Assert.StartsWith(NoRulePrefix, saga[5], StringComparison.Ordinal);
-            Assert.Equal(1, await OpenInterventionsAsync(record.Value));
+            // The record's status and the intervention's row are written by two consumers of one message: wait for the row.
+            Assert.True(await PollAsync(async () => await OpenInterventionsAsync(record.Value) == 1, TimeSpan.FromSeconds(30)),
+                $"No open intervention for the faulted separation: {await OpenInterventionsAsync(record.Value)}");
             Assert.Null(await SettlementOfAsync(record.Value));
             Assert.StartsWith("false|", await ChecklistAsync(record.Value, "PayrollSettled"), StringComparison.Ordinal);
             faulted = new { saga, intervention = await OpenInterventionsAsync(record.Value), checklist = await ChecklistAsync(record.Value, "PayrollSettled") };
@@ -1031,6 +1096,7 @@ public class AcSep64FinalSettlementTests
         var since = DateTime.UtcNow;
         string? run = null;
         object checks;
+        List<string> leftovers;
         try
         {
             Guid record;
@@ -1076,7 +1142,10 @@ public class AcSep64FinalSettlementTests
         {
             var cancelled = run is null ? "no run" : await PayrollCycleDriver.CancelUnlessPostedAsync(processor, approver, "64h-cleanup", run, CleanupReason);
             s.Recorder.CaptureHttp("64h-cleanup-run", "CLEANUP", "/cleanup/run", 200, new { run, cancelled, since });
+            leftovers = await EndHireLeftoversAsync(s.Recorder, since);
         }
+
+        Assert.Empty(leftovers);
 
         Assert.Equal("Cancelled", AcceptancePayrollMonths.RunStatus(await AcceptancePayrollMonths.ReadRunAsync(processor.Http, run!)));
         Assert.Equal(template, await AcceptanceLeaverFixture.TemplateFingerprintAsync());
@@ -1120,7 +1189,7 @@ public class AcSep64FinalSettlementTests
         Assert.Equal(("OnHold", "Approved"), ((await SettlementStateAsync(settlement))[0], (await SettlementStateAsync(settlement))[3]));
         using (var page = await ScreenSession.OpenAsync(Poster, s.Recorder))
             refused = await ActAsync(page, "64i-request", settlement, "RequestPayment");
-        Assert.Contains(EstateNoPayment, refused.Alerts, StringComparison.Ordinal);
+        Assert.Contains(EstateNoPayment, ErrorOf(refused), StringComparison.Ordinal);
         Assert.Equal(0, await CountAsync(Payroll, $"SELECT count(*) FROM \"PaymentBatches\" WHERE \"EndOfServiceSettlementId\"='{settlement:D}';"));
         Assert.Equal(template, await AcceptanceLeaverFixture.TemplateFingerprintAsync());
         await s.AuditAsync(record);

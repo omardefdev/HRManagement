@@ -147,5 +147,8 @@ internal static partial class AcceptanceLeaverFixture
                 ["evidenceRef"] = $"{Marker64}-RETURN-{copy.Label}"
             });
         Assert.True((int)page.Status < 400, $"Assets/ReturnAssignment: {(int)page.Status} {page.Alerts}");
+        // A refused return redirects too: the assignment itself says whether it was returned.
+        Assert.True(await CustodyJourney.AssignmentStatusAsync(custody.AssignmentId) != CustodyJourney.Active,
+            $"The custody of {copy.Label} is still active after its return: {page.Alerts}");
     }
 }
