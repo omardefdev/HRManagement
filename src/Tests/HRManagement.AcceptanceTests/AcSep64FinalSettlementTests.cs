@@ -39,8 +39,6 @@ public class AcSep64FinalSettlementTests
     private const string CleanupReason = "AC-SEP-64: تنظيف بعد السيناريو — إلغاء ما لم يُرحَّل";
     private const string ClearanceHold = "بانتظار براءة الذمة";
     private const string EstateHold = "بانتظار حصر الإرث";
-    private const string RequesterIsApprover = "طالب الصرف لا يكون معتمد التسوية.";
-    private const string ApproverIsMaker = "لا يعتمد التسوية من أنشأها أو حسبها أو أعاد حسابها.";
     private const string EstateNoPayment = "تسوية تركة — بانتظار حصر الإرث";
     private const string NoRulePrefix = "لا قاعدة نهاية خدمة منشورة للنظام law50/النوع";
     private const string RuleKeySuffix = "~sep064g";
@@ -571,6 +569,10 @@ public class AcSep64FinalSettlementTests
             var a = await AcceptanceLeaverFixture.HiredAsync("64a", month, recorder);
             var d = await AcceptanceLeaverFixture.HiredAsync("64d", month, recorder);
             await AcceptanceLeaverFixture.EmploymentRecordAsync(a, new DateOnly(2006, 3, 1), month.AddDays(-1), recorder);
+            // a's annual entitlement: the effective year's (prorated at the execution) and the year before's (carried over, D-SEP-3).
+            var leaveYear = EffectiveOfA(month).Year;
+            await AcceptanceLeaverFixture.LeaveBalanceAsync(a, leaveYear - 1, 30, recorder);
+            await AcceptanceLeaverFixture.LeaveBalanceAsync(a, leaveYear, 30, recorder);
             var advance = await AcceptanceLeaverFixture.AdvanceAsync(a, 30_000m, recorder);
             Assert.True(advance.Installments.Count >= 4, $"The advance has {advance.Installments.Count} installments; the scenario needs some left after M0.");
             Assert.Equal(3, await InstallmentsDueAllowanceAsync(advance, month, 3, recorder));
@@ -608,6 +610,9 @@ public class AcSep64FinalSettlementTests
 
     // ------------------------------------------------------------------------------------------------ a
 
+    /// <summary>a's effective date: the 15th of M0+1, or today when M0+1 is the current month and its 15th is still ahead.</summary>
+    private static DateOnly EffectiveOfA(DateOnly month) => new[] { month.AddMonths(1).AddDays(14), TodayInDamascus() }.Min();
+
     [SkippableFact]
     public async Task Ac64a_Law50_the_last_days_the_leave_and_the_advance_once_from_a_service_since_2006()
     {
@@ -620,7 +625,8 @@ public class AcSep64FinalSettlementTests
         s.Steps("""
             1. M0 (D-PAY-22 on prodlike-settlement): its regular run created first; two copies hired by AC-HCM-29's path from M0's first day;
                a's employment record 2006-03-01 → the day before M0 (HR.Core's form, central-a); a's advance of 30 000 (a-contracts-maker,
-               a-contracts-checker) → six installments by Payroll; the first three due on M0's first day (the named allowance).
+               a-contracts-checker) → six installments by Payroll; the first three due on M0's first day (the named allowance); a's
+               annual entitlement of 30 days for the effective year and the year before (LeaveBalances, a-contracts-maker).
             2. M0 calculated, approved, reviewed and posted (payroll-processor, payroll-approver, a-payroll-approver-2, the auditors,
                a-payroll-poster): the copies' lines in it; three installments applied.
             3. a resigned (notice exception) with an effective date in M0+1, executed by a-contracts-checker → Completed.
@@ -636,7 +642,7 @@ public class AcSep64FinalSettlementTests
         using (var maker = await ScreenSession.OpenAsync(Maker, s.Recorder))
         using (var checker = await ScreenSession.OpenAsync(Checker, s.Recorder))
         {
-            var effective = new[] { month.Month.AddMonths(1).AddDays(14), TodayInDamascus() }.Min();
+            var effective = EffectiveOfA(month.Month);
             record = await ExecutedAsync(maker, checker, month.A, s, created, "Resignation", effective, Notice);
         }
 
@@ -667,6 +673,9 @@ public class AcSep64FinalSettlementTests
         }
 
         Assert.Equal(0, await FinalRecoveriesAsync(month.A.EmployeeId));
+        // The leave payout by the balance (the effective year's prorated entitlement and the year before's remaining) and the rule's cap.
+        Assert.True(inputs.GetProperty("leaveDaysBalance").GetDecimal() > 30m, $"a's leave balance: {inputs.GetProperty("leaveDaysBalance").GetDecimal()}");
+        Assert.Contains(body.GetProperty("lines").EnumerateArray(), l => l.GetProperty("kind").GetString() == "LeavePayout" && l.GetProperty("amount").GetDecimal() > 0);
         checks = new { record, settlement, table, installments = settled, profileFrom, evidence = await ChecklistAsync(record.Value, "PayrollSettled") };
         Assert.Equal(template, await AcceptanceLeaverFixture.TemplateFingerprintAsync());
         await s.AuditAsync(record);
@@ -822,7 +831,9 @@ public class AcSep64FinalSettlementTests
             4. The custody returned (a-logistics-maker) → Closed → the settlement Approved; a-payroll-poster's request → accepted: one batch,
                one order of the net payable to the verified account.
             5. a-payroll-poster processes and acknowledges; asks the settlement with the statement; payroll-approver decides → Paid.
-            6. Negative: a second copy terminated → Draft; a-payroll-multirole approves it, then asks its payment → refused.
+            6. Negative: a second copy terminated → Draft; a-payroll-multirole (every payroll role in one token) approves it, then asks its
+               payment → both refused by Payroll's conflict check (D-PAY-20: such a token passes no financial act, 403); nothing changes.
+               The application's own rule behind it (the approver never asks the payment) is Sep064PaymentPathTests' and the state tests'.
             """);
         var template = await AcceptanceLeaverFixture.TemplateFingerprintAsync();
         var created = new List<Guid>();
@@ -902,19 +913,20 @@ public class AcSep64FinalSettlementTests
                 $"The settlement is {(await SettlementStateAsync(settlement))[0]} after the batch's settlement.");
             Assert.Equal("Settled", await ReadAsync(Payroll, $"SELECT \"Status\" FROM \"PaymentBatches\" WHERE \"Id\"='{batch}';"));
 
-            // The negative: the second copy's settlement, approved and then asked by one person.
+            // The negative: one person who would approve the second copy's settlement and then ask its payment. a-payroll-multirole's token
+            // carries every payroll role, and Payroll's conflict check (D-PAY-20) refuses it both acts before the settlement's own rule.
             var secondSettlement = await AwaitSettlementAsync(secondRecord, second.Label);
             await AwaitClearanceAsync(secondSettlement, "Closed", second.Label);
             ScreenPage multiApprove, multiRequest;
             using (var page = await ScreenSession.OpenAsync(Multirole, s.Recorder))
             {
                 multiApprove = await ActAsync(page, "64e-multirole-approve", secondSettlement, "Approve");
-                Assert.Equal("Approved", (await SettlementStateAsync(secondSettlement))[0]);
                 multiRequest = await ActAsync(page, "64e-multirole-request", secondSettlement, "RequestPayment");
             }
 
-            Assert.Contains(RequesterIsApprover, ErrorOf(multiRequest), StringComparison.Ordinal);
-            Assert.Equal("Approved", (await SettlementStateAsync(secondSettlement))[0]);
+            Assert.Equal((HttpStatusCode.Forbidden, HttpStatusCode.Forbidden), (multiApprove.Status, multiRequest.Status));
+            Assert.Equal("Draft", (await SettlementStateAsync(secondSettlement))[0]);
+            Assert.Equal("", await ReadAsync(Payroll, $"SELECT COALESCE(\"ApprovedBy\"::text,'') FROM \"EndOfServiceSettlements\" WHERE \"Id\"='{secondSettlement:D}';"));
             Assert.Equal(0, await CountAsync(Payroll, $"SELECT count(*) FROM \"PaymentBatches\" WHERE \"EndOfServiceSettlementId\"='{secondSettlement:D}';"));
             checks = new
             {
@@ -925,7 +937,7 @@ public class AcSep64FinalSettlementTests
                 order,
                 refused = refused.Alerts,
                 requested = requested.Alerts,
-                second = new { secondRecord, secondSettlement, approve = multiApprove.Alerts, request = multiRequest.Alerts }
+                second = new { secondRecord, secondSettlement, approve = (int)multiApprove.Status, request = (int)multiRequest.Status }
             };
         }
         finally
@@ -950,13 +962,15 @@ public class AcSep64FinalSettlementTests
     {
         var s = await StartAsync("64f",
             "AC-SEP-64f: POST ui/payroll/EndOfService/Create with amounts → 404, its GET → 404; a-payroll-multirole recalculates with a reason " +
-            "and then approves → refused; MarkPaid → 404",
-            [Template], Checker, Maker, CoreStep, Management, Multirole);
+            "and then approves → refused (Payroll's conflict check, D-PAY-20); the recalculator never approves; MarkPaid → 404",
+            [Template], Checker, Maker, CoreStep, Management, Multirole, Processor, Approver);
         s.Steps("""
             1. Fixture: a copy of a-leaver, terminated today → its settlement Draft (no clearance item: Closed).
             2. GET and POST ui/payroll/EndOfService/Create (with amounts) → 404; POST ui/payroll/EndOfService/MarkPaid/{id} → 404.
-            3. a-payroll-multirole recalculates it with a reason → revision 2, recalculated by him; then approves it → refused (a maker
-               never approves); the settlement stays Draft.
+            3. a-payroll-multirole (every payroll role in one token) recalculates it with a reason → 403, then approves it → 403 (D-PAY-20:
+               such a token passes no financial act); nothing changes.
+            4. payroll-processor recalculates it with a reason → revision 2, recalculated by him (HR.Core's service record read again);
+               his approval → 403 (the recalculator holds no approval); payroll-approver, another person, approves → Approved.
             """);
         var template = await AcceptanceLeaverFixture.TemplateFingerprintAsync();
         var copy = await AcceptanceLeaverFixture.CreateAsync(Template, s.Recorder, AcceptanceLeaverFixture.Marker64);
@@ -982,15 +996,35 @@ public class AcSep64FinalSettlementTests
         var markPaid = await multirole.PostAsync("64f-mark-paid", SettlementPage(settlement), $"ui/payroll/EndOfService/MarkPaid/{settlement:D}");
         Assert.Equal((HttpStatusCode.NotFound, HttpStatusCode.NotFound, HttpStatusCode.NotFound), (createGet.Status, createPost.Status, markPaid.Status));
 
-        var recalculated = await ActAsync(multirole, "64f-recalculate", settlement, "Recalculate", new Dictionary<string, string> { ["reason"] = RecalculationReason });
-        Assert.True((int)recalculated.Status < 400, $"Recalculate: {(int)recalculated.Status} {recalculated.Alerts}");
-        var multiroleId = await PersonaIdAsync(Multirole);
-        var after = (await ReadAsync(Payroll,
-            $"SELECT \"Revision\"::text || '|' || COALESCE(\"RecalculatedBy\"::text,'') || '|' || COALESCE(\"RecalculationReason\",'') FROM \"EndOfServiceSettlements\" WHERE \"Id\"='{settlement:D}';")).Split('|');
-        Assert.Equal(("2", multiroleId.ToString("D"), RecalculationReason), (after[0], after[1], after[2]));
-        var approve = await ActAsync(multirole, "64f-approve", settlement, "Approve");
-        Assert.Contains(ApproverIsMaker, ErrorOf(approve), StringComparison.Ordinal);
+        Task<string[]> RevisionAsync() => ReadAsync(Payroll,
+                "SELECT \"Revision\"::text || '|' || COALESCE(\"RecalculatedBy\"::text,'') || '|' || COALESCE(\"RecalculationReason\",'') || '|' || COALESCE(\"ApprovedBy\"::text,'') " +
+                $"FROM \"EndOfServiceSettlements\" WHERE \"Id\"='{settlement:D}';")
+            .ContinueWith(t => t.Result.Split('|'), TaskScheduler.Default);
+        var multiRecalculate = await ActAsync(multirole, "64f-multirole-recalculate", settlement, "Recalculate", new Dictionary<string, string> { ["reason"] = RecalculationReason });
+        var multiApprove = await ActAsync(multirole, "64f-multirole-approve", settlement, "Approve");
+        Assert.Equal((HttpStatusCode.Forbidden, HttpStatusCode.Forbidden), (multiRecalculate.Status, multiApprove.Status));
+        Assert.Equal(["1", "", "", ""], await RevisionAsync());
+
+        ScreenPage recalculated, processorApprove, approved;
+        using (var processor = await ScreenSession.OpenAsync(Processor, s.Recorder))
+        {
+            recalculated = await ActAsync(processor, "64f-recalculate", settlement, "Recalculate", new Dictionary<string, string> { ["reason"] = RecalculationReason });
+            Assert.True((int)recalculated.Status < 400 && ErrorOf(recalculated).Length == 0, $"Recalculate: {(int)recalculated.Status} {ErrorOf(recalculated)}");
+            processorApprove = await ActAsync(processor, "64f-processor-approve", settlement, "Approve");
+        }
+
+        var processorId = await PersonaIdAsync(Processor);
+        var after = await RevisionAsync();
+        Assert.Equal(("2", processorId.ToString("D"), RecalculationReason, ""), (after[0], after[1], after[2], after[3]));
+        Assert.Equal(HttpStatusCode.Forbidden, processorApprove.Status);
         Assert.Equal("Draft", (await SettlementStateAsync(settlement))[0]);
+        using (var approver = await ScreenSession.OpenAsync(Approver, s.Recorder))
+            approved = await ActAsync(approver, "64f-approve", settlement, "Approve");
+        Assert.True((int)approved.Status < 400 && ErrorOf(approved).Length == 0, $"Approve: {(int)approved.Status} {ErrorOf(approved)}");
+        Assert.Equal("Approved", (await SettlementStateAsync(settlement))[0]);
+        var approverId = await PersonaIdAsync(Approver);
+        Assert.Equal(approverId.ToString("D"), (await RevisionAsync())[3]);
+        Assert.NotEqual(processorId, approverId);
         Assert.Equal(0, await CountAsync(Payroll, $"SELECT count(*) FROM \"EndOfServiceSettlements\" WHERE \"EmployeeId\"='{copy.EmployeeId:D}' AND \"SeparationRecordId\" IS NULL;"));
         Assert.Equal(template, await AcceptanceLeaverFixture.TemplateFingerprintAsync());
         await s.AuditAsync(record);
@@ -1001,8 +1035,10 @@ public class AcSep64FinalSettlementTests
             createGet = (int)createGet.Status,
             createPost = (int)createPost.Status,
             markPaid = (int)markPaid.Status,
+            multirole = new { recalculate = (int)multiRecalculate.Status, approve = (int)multiApprove.Status },
             recalculation = after,
-            approve = approve.Alerts,
+            processorApprove = (int)processorApprove.Status,
+            approvedBy = (await RevisionAsync())[3],
             state = await SettlementStateAsync(settlement)
         });
         s.Recorder.WriteResult("Pass");

@@ -127,6 +127,24 @@ internal static partial class AcceptanceLeaverFixture
         return new LeaverAdvance(advance, amount, installments);
     }
 
+    /// <summary>
+    /// An annual leave entitlement of <paramref name="days"/> for <paramref name="year"/>, on HR.Contracts' own form (a-contracts-maker): the
+    /// balance the execution prorates (the effective year) or carries over (the year before), PLAN-64's D-SEP-3.
+    /// </summary>
+    public static async Task LeaveBalanceAsync(LeaverCopy copy, int year, int days, EvidenceRecorder recorder)
+    {
+        using var maker = await ScreenSession.OpenAsync("a-contracts-maker", recorder);
+        var page = await maker.PostAsync($"balance-{copy.Label}-{year}", "ui/hr-contracts/LeaveBalances/Create", "ui/hr-contracts/LeaveBalances/Create",
+            new Dictionary<string, string>
+            {
+                ["EmployeeId"] = copy.EmployeeId.ToString("D"),
+                ["LeaveType"] = "Annual",
+                ["Year"] = year.ToString(CultureInfo.InvariantCulture),
+                ["TotalEntitlement"] = days.ToString(CultureInfo.InvariantCulture)
+            });
+        Assert.True((int)page.Status is >= 300 and < 400, $"LeaveBalances/Create: {(int)page.Status} {page.Alerts} {SeparationJourney.ValidationErrors(page.Html)}");
+    }
+
     /// <summary>A verified account (AC-PAY-59's step 2): registered by payroll-processor, verified by payroll-approver. Answers its id.</summary>
     public static async Task<string> VerifiedAccountAsync(LeaverCopy copy, PayrollApi processor, PayrollApi approver, string mark, EvidenceRecorder recorder)
     {
