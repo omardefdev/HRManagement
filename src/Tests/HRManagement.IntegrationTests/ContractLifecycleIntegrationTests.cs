@@ -244,7 +244,9 @@ public class ContractLifecycleIntegrationTests
     }
 
     // PLAN-60: «Delete» is gone (a record is never deleted); its successor, the cancellation, is refused after the execution as the
-    // edit is — the name is AC-QA-34e's.
+    // edit is — the name is AC-QA-34e's. PLAN-63 (P-12, the premise flipped): an executed record's cancel is no longer a direct cancel —
+    // a short reason is refused and the record stays Executing; with its reason the record goes to Compensating (never Cancelled at once),
+    // and its edit stays refused.
     [Fact]
     public async Task UpdateAndDeleteSeparation_AfterPublish_AreBlocked()
     {
@@ -261,6 +263,7 @@ public class ContractLifecycleIntegrationTests
             var id = await SeparationJourneyDriver.ReadyToExecuteAsync(scope.ServiceProvider, employeeId, contract.Id, new DateOnly(2026, 6, 30));
             Assert.True((await SeparationJourneyDriver.ExecuteAsync(scope.ServiceProvider, id)).Success);
             Assert.Equal(1, spy.SeparationCompletedCount);
+            await SeparationJourneyDriver.SagaStartedAsync(scope.ServiceProvider, id);
 
             var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
             var update = await mediator.Send(new UpdateSeparationRecordCommand(id, new HR.Contracts.Application.Models.SeparationRecordDto(
@@ -270,7 +273,16 @@ public class ContractLifecycleIntegrationTests
             Assert.False(update.Success);
             Assert.Equal(UpdateSeparationRecordHandler.NotDraftMessage, update.Error);
             Assert.False(cancel.Success);
-            Assert.Equal(SeparationWorkflowRules.ExecutingCancelMessage, cancel.Error);
+            Assert.Equal(SeparationWorkflowRules.ExecutionCancelReasonTooShortMessage, cancel.Error);
+
+            var compensation = await mediator.Send(new CancelSeparationCommand(id, "AC-QA-34e: إلغاء الفصل بعد تنفيذه بسبب كافٍ", Guid.NewGuid()));
+            Assert.True(compensation.Success, compensation.Error);
+            db.ChangeTracker.Clear();
+            var stored = await db.SeparationRecords.AsNoTracking().SingleAsync(r => r.Id == id);
+            Assert.Equal(SeparationStatus.Compensating, stored.Status);
+            Assert.False(stored.IsCancelled);
+            Assert.False((await mediator.Send(new UpdateSeparationRecordCommand(id, new HR.Contracts.Application.Models.SeparationRecordDto(
+                id, employeeId, contract.Id, SeparationType.Resignation, new DateOnly(2026, 6, 30), "changed again", null)))).Success);
         }
     }
 

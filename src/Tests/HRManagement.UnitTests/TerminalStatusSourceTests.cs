@@ -23,7 +23,9 @@ public sealed class TerminalStatusSourceTests
     private static readonly IReadOnlyDictionary<string, string> RestrictedSources = new Dictionary<string, string>
     {
         ["SeparationCompleted"] = "SeparationCompletedConsumer",
-        ["LegalLifecycle"] = "EmployeeLegalLifecycleService"
+        ["LegalLifecycle"] = "EmployeeLegalLifecycleService",
+        // PLAN-63 (§4): the one way out of a terminal status, through EmployeeLifecycleService.Rehire only.
+        ["Rehire"] = "EmployeeLifecycleService"
     };
 
     /// <summary>

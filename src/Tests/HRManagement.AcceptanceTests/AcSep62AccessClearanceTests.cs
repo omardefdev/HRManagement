@@ -906,7 +906,9 @@ public class AcSep62AccessClearanceTests
             4. Both cancelled through their interventions (POST api/process-interventions/{id}/cancel, with a reason) → the saga compensates:
                the first account enabled again, its realm roles exactly the snapshot's, its attributes kept (a new token carries
                employee_id); the second stays disabled.
-            5. hr-health-web started, hr-contracts-web recreated as its files define it; what HR.Health's held command did is recorded (PLAN-63).
+            5. PLAN-63: the cancel is the record's (through Compensating to Cancelled, with its transaction); hr-health-web started → its held
+               command executes and is answered with its compensation (the saga stays Cancelled, InsuranceClosed completes nothing);
+               hr-contracts-web recreated as its files define it.
             6. At the end, as in every scenario, each copy's Keycloak user is left disabled (the isolation rule of P-11).
             """);
         var template = await AcceptanceLeaverFixture.TemplateFingerprintAsync();
@@ -986,18 +988,36 @@ public class AcSep62AccessClearanceTests
             Assert.Equal(("true", "false", ""), (firstLogin[0], firstLogin[1], firstLogin[2]));
             Assert.Equal("false", secondLogin[0]);
 
-            // HR.Health back: what its held command does (PLAN-63's question), recorded.
+            // PLAN-63 (P-12): the premise flipped — the record's own end follows its compensation (Cancelled, its transaction too).
+            foreach (var record in new[] { firstRecord.Value, secondRecord.Value })
+            {
+                Assert.Equal("Cancelled", await PollStatusAsync(record, JourneyWindow, "Cancelled"));
+                Assert.Equal("Cancelled", await ReadAsync(Contracts, $"SELECT \"State\" FROM \"ServiceTransactions\" WHERE \"SeparationRecordId\"='{record:D}';"));
+            }
+
+            // HR.Health back: its held command executes after the end and is answered with its compensation (AC-SEP-62g's finding,
+            // PLAN-63 P-5): one execution and one compensation received per record, the saga still Cancelled, no item completed.
             var heldBefore = new { first = await SagaAsync(firstRecord.Value), second = await SagaAsync(secondRecord.Value) };
+            var receiptsBefore = await CountAsync(Sep62Db.Health, "SELECT count(*) FROM \"IntegrationMessageReceipts\";");
             await Sep62Stack.StartServiceAsync("hr-health-web");
             Assert.Equal(200, await Sep62Stack.AwaitReadyStatusAsync("http://localhost:6230/", 200));
-            await Task.Delay(TimeSpan.FromSeconds(20));
+            Assert.True(await PollAsync(async () => await CountAsync(Sep62Db.Health, "SELECT count(*) FROM \"IntegrationMessageReceipts\";") >= receiptsBefore + 4,
+                JourneyWindow), "HR.Health did not receive its held executions and their compensations.");
+            foreach (var record in new[] { firstRecord.Value, secondRecord.Value })
+            {
+                Assert.Equal("Cancelled", (await SagaAsync(record))[0]);
+                Assert.Equal("Cancelled", await StatusAsync(record));
+                Assert.StartsWith("false|", await ChecklistAsync(record, "InsuranceClosed"), StringComparison.Ordinal);
+            }
+
             var heldAfter = new
             {
                 first = await SagaAsync(firstRecord.Value),
                 second = await SagaAsync(secondRecord.Value),
                 firstRecordStatus = await StatusAsync(firstRecord.Value),
                 firstInsuranceClosed = await ChecklistAsync(firstRecord.Value, "InsuranceClosed"),
-                healthReceipts = await CountAsync(Sep62Db.Health, "SELECT count(*) FROM \"IntegrationMessageReceipts\";")
+                healthReceipts = await CountAsync(Sep62Db.Health, "SELECT count(*) FROM \"IntegrationMessageReceipts\";"),
+                healthReceiptsBefore = receiptsBefore
             };
             checks = new
             {

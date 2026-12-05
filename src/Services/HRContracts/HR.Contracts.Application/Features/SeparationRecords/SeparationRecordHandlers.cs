@@ -21,7 +21,11 @@ public record UpdateSeparationRecordCommand(Guid Id, SeparationRecordDto Model) 
 /// <summary>PLAN-60 (§5): the execution replaces the publication — only on an approved record, with its decision and items, on Damascus's date.</summary>
 public record ExecuteSeparationCommand(Guid Id, Guid? ActorUserId) : IRequest<(bool Success, string? Error)>;
 
-/// <summary>PLAN-60 (§5): a cancellation needs a reason, and runs from Draft, PendingApproval or Approved only. A record is never deleted.</summary>
+/// <summary>
+/// PLAN-60 (§5): a cancellation needs a reason; a record is never deleted. PLAN-63 (D-SEP-6): it also runs from Executing or
+/// AwaitingIntervention (the caller holds <c>HrContractsApprove</c>; a reason of 20 characters or more) — the one cancel of an executed
+/// separation: the record goes to Compensating and the saga compensates its parties.
+/// </summary>
 public record CancelSeparationCommand(Guid Id, string? Reason, Guid? ActorUserId) : IRequest<(bool Success, string? Error)>;
 
 public class GetSeparationRecordsHandler(IContractsRepository repository) : IRequestHandler<GetSeparationRecordsQuery, IReadOnlyList<SeparationRecord>>
@@ -189,8 +193,14 @@ public class ExecuteSeparationHandler(
         if (entity.Status != SeparationStatus.Approved)
             return (false, NotApprovedMessage);
 
-        if (entity.DecisionId is not Guid decisionId
-            || !await repository.AdministrativeDecisions.AnyAsync(d => d.Id == decisionId, cancellationToken))
+        // PLAN-63 (§1): the decision's number travels with the saga to HR.Core's vacated position version.
+        if (entity.DecisionId is not Guid decisionId)
+            return (false, NoDecisionMessage);
+        var decision = await repository.AdministrativeDecisions.AsNoTracking()
+            .Where(d => d.Id == decisionId)
+            .Select(d => new { d.DecisionNumber })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (decision is null)
             return (false, NoDecisionMessage);
 
         var checklists = await repository.SeparationChecklists
@@ -247,7 +257,8 @@ public class ExecuteSeparationHandler(
             contractId: entity.ContractId,
             remainingLeaveDays: remainingLeaveDays,
             sourceLegalRegimeId: entity.SourceLegalRegimeId,
-            payrollRegimeCode: entity.PayrollRegimeCode);
+            payrollRegimeCode: entity.PayrollRegimeCode,
+            decisionNumber: decision.DecisionNumber);
 
         // The record's transition moves its own transaction, with the actor (P-4).
         await SeparationStatusSync.TransitionAsync(
@@ -258,15 +269,22 @@ public class ExecuteSeparationHandler(
     }
 }
 
-public class CancelSeparationHandler(IContractsRepository repository, SeparationApprovalService approvals)
+public class CancelSeparationHandler(IContractsRepository repository, SeparationApprovalService approvals, IEventPublisher eventPublisher)
     : IRequestHandler<CancelSeparationCommand, (bool Success, string? Error)>
 {
     public const string ReasonRequiredMessage = "سبب الإلغاء إلزامي.";
 
+    /// <summary>The intervention the record's cancel closes keeps this note with the reason.</summary>
+    public const string InterventionClosedNote = "أُلغي الفصل بسبب";
+
     /// <summary>
-    /// PLAN-60 (§5): from Draft, PendingApproval or Approved only, with a reason; the transaction follows. From PendingApproval the
-    /// engine's instance is withdrawn first: when it had ended, its outcome is applied and the request is judged again on the status that
-    /// results. From Approved no saga exists, and a decision already issued stays linked, as history. After the execution: PLAN-63.
+    /// PLAN-60 (§5): from Draft, PendingApproval or Approved, with a reason; the transaction follows. From PendingApproval the engine's
+    /// instance is withdrawn first: when it had ended, its outcome is applied and the request is judged again on the status that results.
+    /// From Approved no saga exists, and a decision already issued stays linked, as history.
+    /// PLAN-63 (P-6, D-SEP-6): from Executing or AwaitingIntervention, a reason of 20 characters or more; the record goes to Compensating
+    /// with its actor and <c>ICancelSeparationSaga</c> is staged in the same save (the outbox); from AwaitingIntervention the record's open
+    /// intervention is closed (Cancelled, with the reason), whichever page the cancel came from. A record executed before this release, or
+    /// whose saga started before it, is refused («فصل سابق لـ PLAN-63 — تعويض يدوي»), nothing changed. Completed needs a corrective decision.
     /// </summary>
     public async Task<(bool Success, string? Error)> Handle(CancelSeparationCommand request, CancellationToken cancellationToken)
     {
@@ -276,6 +294,13 @@ public class CancelSeparationHandler(IContractsRepository repository, Separation
 
         var entity = await repository.GetSeparationRecordAsync(request.Id, cancellationToken);
         if (entity is null) return (false, null);
+
+        if (SeparationWorkflowRules.IsExecutionCancel(entity.Status))
+            return await CancelExecutionAsync(entity, reason, request.ActorUserId, cancellationToken);
+        // Compensating → Cancelled is the compensation's own end (the saga's), never a person's second cancel.
+        if (entity.Status == SeparationStatus.Compensating)
+            return (false, SeparationWorkflowRules.AlreadyCompensatingMessage);
+
         if (SeparationWorkflowRules.RefusalFor(entity.Status, SeparationStatus.Cancelled) is { } refusal)
             return (false, refusal);
 
@@ -292,6 +317,49 @@ public class CancelSeparationHandler(IContractsRepository repository, Separation
         }
 
         await SeparationStatusSync.TransitionAsync(repository, entity, SeparationStatus.Cancelled, request.ActorUserId, reason, cancellationToken);
+        await repository.SaveChangesAsync(cancellationToken);
+        return (true, null);
+    }
+
+    private async Task<(bool Success, string? Error)> CancelExecutionAsync(
+        SeparationRecord entity, string reason, Guid? actor, CancellationToken cancellationToken)
+    {
+        if (reason.Length < SeparationWorkflowRules.ExecutionCancelReasonMinLength)
+            return (false, SeparationWorkflowRules.ExecutionCancelReasonTooShortMessage);
+
+        // An older execution (the seed's records have no saga row; an older saga's parties marked nothing): a person undoes it by hand.
+        if (!entity.CompensatesByMarker)
+            return (false, SeparationWorkflowRules.LegacyExecutionCancelMessage);
+        var saga = await repository.GetSeparationSagaAsync(entity.Id, cancellationToken);
+        if (saga is { CompensatesByMarker: false })
+            return (false, SeparationWorkflowRules.LegacyExecutionCancelMessage);
+        // PLAN-63 (review): a cancel is told to a saga that exists — before it consumed its start, the person retries in a moment — and
+        // never to one that completed already (the parties all acknowledged: a corrective decision, not a compensation).
+        if (saga is null)
+            return (false, SeparationWorkflowRules.SagaNotStartedCancelMessage);
+        if (string.Equals(saga.CurrentState, "Completed", StringComparison.Ordinal))
+            return (false, SeparationWorkflowRules.CompletedCancelMessage);
+
+        if (entity.Status == SeparationStatus.AwaitingIntervention)
+        {
+            var open = await repository.ProcessInterventions
+                .Where(i => i.SagaType == HRManagement.SharedKernel.Entities.SagaTypeNames.Separation
+                            && i.CorrelationId == entity.Id
+                            && i.Status == HRManagement.SharedKernel.Entities.ProcessInterventionStatuses.Open)
+                .ToListAsync(cancellationToken);
+            foreach (var intervention in open)
+            {
+                intervention.Status = HRManagement.SharedKernel.Entities.ProcessInterventionStatuses.Cancelled;
+                intervention.ResolvedAt = DateTime.UtcNow;
+                intervention.ResolvedBy = actor;
+                var note = $"{InterventionClosedNote}: {reason}";
+                intervention.ResolutionNotes = note.Length <= 500 ? note : note[..500];
+            }
+        }
+
+        // The cancel and the record's status in one save: the saga is told through the outbox only if the record moved.
+        await eventPublisher.CancelSeparationSagaAsync(entity.Id, reason, cancellationToken);
+        await SeparationStatusSync.TransitionAsync(repository, entity, SeparationStatus.Compensating, actor, reason, cancellationToken);
         await repository.SaveChangesAsync(cancellationToken);
         return (true, null);
     }

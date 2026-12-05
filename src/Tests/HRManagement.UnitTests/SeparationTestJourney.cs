@@ -25,6 +25,8 @@ internal static class SeparationTestJourney
             SeparationStatus.Executing => ToExecuted,
             SeparationStatus.AwaitingIntervention => [.. ToExecuted, SeparationStatus.AwaitingIntervention],
             SeparationStatus.Completed => [.. ToExecuted, SeparationStatus.Completed],
+            // PLAN-63: a cancelled execution compensates first.
+            SeparationStatus.Compensating => [.. ToExecuted, SeparationStatus.Compensating],
             SeparationStatus.Cancelled => [SeparationStatus.Cancelled],
             _ => Array.Empty<SeparationStatus>()
         };
@@ -35,7 +37,7 @@ internal static class SeparationTestJourney
                 record,
                 next,
                 actor ?? Guid.NewGuid(),
-                next is SeparationStatus.Cancelled or SeparationStatus.Rejected ? "اختبار" : null,
+                next is SeparationStatus.Cancelled or SeparationStatus.Rejected or SeparationStatus.Compensating ? "اختبار" : null,
                 next == SeparationStatus.PendingApproval
                     ? new SeparationSubmission(Guid.NewGuid(), "SEPARATION-APPROVAL", record.SubmissionNo + 1)
                     : null);

@@ -59,6 +59,50 @@
             </div>
         </div>
 
+        @if (HR.Core.Domain.Services.RehireRules.IsRehire(emp))
+        {
+            <div class="card" id="rehire" data-emp-panel="rehire">
+                <div class="card-header"><h3 class="card-title">إعادة التعيين</h3></div>
+                <div class="card-body">
+                    <dl class="row mb-2">
+                        <dt class="col-sm-5">الأهلية</dt>
+                        <dd class="col-sm-7" data-emp-field="rehire-eligibility">
+                            @if (emp.RehireEligibility is { } eligibility)
+                            {
+                                @Html.HrEnumDisplay(eligibility)
+                            }
+                            else
+                            {
+                                <span>لم تُسجَّل (فصل سابق) — تتطلب مراجعة</span>
+                            }
+                        </dd>
+                        <dt class="col-sm-5">المراجعة</dt>
+                        <dd class="col-sm-7" data-emp-field="rehire-review">
+                            @if (HR.Core.Domain.Services.RehireRules.HasReview(emp))
+                            {
+                                <span>@Html.HrUserName(emp.RehireApproverId) — @Html.HrDate(emp.RehireReviewedAt)</span>
+                                <div class="small text-muted">@emp.RehireReviewReason</div>
+                            }
+                            else
+                            {
+                                <span>لا مراجعة مسجلة لآخر فصل</span>
+                            }
+                        </dd>
+                    </dl>
+                    @if (Model.CanReviewRehire && emp.CurrentStatus != HRManagement.SharedKernel.Enums.EmploymentStatus.Deceased
+                         && HR.Core.Domain.Services.RehireRules.EffectiveEligibility(emp) != HR.Core.Domain.Enums.RehireEligibility.Ineligible)
+                    {
+                        <form asp-action="RecordRehireReview" asp-route-id="@emp.Id" method="post" data-emp-action="rehire-review">
+                            @Html.AntiForgeryToken()
+                            <label for="rehire-reason" class="form-label">سبب مراجعة إعادة التعيين (20 حرفاً على الأقل)</label>
+                            <textarea id="rehire-reason" name="reason" class="form-control mb-2" rows="2" required minlength="20"></textarea>
+                            <button type="submit" class="btn btn-outline-primary btn-sm">تسجيل المراجعة</button>
+                        </form>
+                    }
+                </div>
+            </div>
+        }
+
         <div class="card">
             <div class="card-header"><h3 class="card-title">البيانات الأساسية</h3></div>
             <div class="card-body p-0">

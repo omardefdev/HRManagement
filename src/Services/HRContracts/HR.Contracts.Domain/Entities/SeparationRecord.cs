@@ -94,6 +94,23 @@ public class SeparationRecord : AuditableEntity
     public DateTime? CompletedAt { get; internal set; }
 
     /// <summary>
+    /// PLAN-63 (P-5): set when this release's execution starts the saga (its parties mark what they change). A record executed before
+    /// (false) is never cancelled by the compensation: «فصل سابق لـ PLAN-63 — تعويض يدوي».
+    /// </summary>
+    public bool CompensatesByMarker { get; internal set; }
+
+    /// <summary>PLAN-63 (§2): who cancelled the execution (the record went to Compensating), and when.</summary>
+    public Guid? CompensationRequestedBy { get; internal set; }
+
+    public DateTime? CompensationRequestedAt { get; internal set; }
+
+    /// <summary>
+    /// PLAN-63 (P-4): HR.Core could not apply the completed separation (its status refused the transition): a person's intervention is
+    /// open, the record stays Completed, and its page shows the issue. Cleared when the intervention is resolved.
+    /// </summary>
+    public bool PostCompletionIssue { get; set; }
+
+    /// <summary>
     /// PLAN-60 (P-5, rule 3): a record written before the state machine that the backfill set to Draft. The list shows «سجل قديم — يتطلب
     /// اعتماداً» until its first submission.
     /// </summary>

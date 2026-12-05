@@ -57,6 +57,8 @@ public class ITInfraDbContext : TenantAwareDbContext
         });
 
         modelBuilder.ConfigureUtcDateTimeProperties();
+        // PLAN-63 (P-7): a separation's compensation finds the permissions it revoked by this marker.
+        modelBuilder.Entity<SystemPermissionRecord>().HasIndex(p => p.RevokedBySeparationId);
         modelBuilder.ConfigureTenantQueryFilters(this);
     }
 }

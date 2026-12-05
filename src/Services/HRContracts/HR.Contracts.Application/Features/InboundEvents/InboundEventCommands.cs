@@ -76,19 +76,26 @@ public class ProcessCandidateAcceptedHandler(
         }
 
         var employmentType = HireEmploymentTypes.Normalize(request.EmploymentType, request.EmploymentCategory);
+        // PLAN-63 (§4): a rehire is a new episode. An appointment completed for another application is the previous episode's, not this
+        // one's (a redelivery of this application's message still finds its own, whatever its state).
         var hasAppointment = await repository.ServiceTransactions.AnyAsync(
             x => x.EmployeeId == request.EmployeeId
                  && x.TransactionType == ServiceTransactionType.Appointment
                  && x.State != ServiceTransactionState.Cancelled
-                 && x.State != ServiceTransactionState.Archived,
+                 && x.State != ServiceTransactionState.Archived
+                 && (x.State != ServiceTransactionState.Completed
+                     || request.RecruitmentApplicationId == null
+                     || x.RecruitmentApplicationId == request.RecruitmentApplicationId),
             cancellationToken);
 
         ServiceTransaction transaction;
         if (hasAppointment)
         {
+            // This application's own appointment first (a redelivery), else the latest.
             transaction = await repository.ServiceTransactions
                 .Where(x => x.EmployeeId == request.EmployeeId && x.TransactionType == ServiceTransactionType.Appointment)
-                .OrderByDescending(x => x.CreatedAt)
+                .OrderByDescending(x => request.RecruitmentApplicationId != null && x.RecruitmentApplicationId == request.RecruitmentApplicationId)
+                .ThenByDescending(x => x.CreatedAt)
                 .FirstAsync(cancellationToken);
         }
         else
@@ -100,7 +107,11 @@ public class ProcessCandidateAcceptedHandler(
                 employmentType,
                 request.OfferLetterId);
             var unresolved = false;
-            if (!await repository.Contracts.AnyAsync(x => x.EmployeeId == request.EmployeeId, cancellationToken))
+            // PLAN-63 (§4): a rehire whose earlier contracts all ended (the separation terminated them) gets its own pending contract; the
+            // previous episode's contracts are never reused or changed.
+            if (!await repository.Contracts.AnyAsync(
+                    x => x.EmployeeId == request.EmployeeId && (x.Status == ContractStatus.Pending || x.Status == ContractStatus.Active),
+                    cancellationToken))
             {
                 // FUN-029 (F2): contract type from the regime map; DEFAULT only when the fallback is enabled.
                 var resolution = await new ContractTypeResolver(repository, contractOptions.Value)

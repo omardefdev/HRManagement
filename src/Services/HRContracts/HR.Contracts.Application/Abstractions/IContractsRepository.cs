@@ -24,6 +24,17 @@ public interface IContractsRepository
     IQueryable<HRManagement.SharedKernel.Entities.EmployeeOrgUnitSnapshot> EmployeeOrgUnitSnapshots =>
         Enumerable.Empty<HRManagement.SharedKernel.Entities.EmployeeOrgUnitSnapshot>().AsQueryable();
 
+    /// <summary>
+    /// PLAN-63 (P-6): what the record's cancel needs of its saga — its state, its mode, and whether this release started it. Null when the
+    /// saga has no row (yet, or ever: the seed's records). None by default (test doubles).
+    /// </summary>
+    Task<SeparationSagaView?> GetSeparationSagaAsync(Guid separationRecordId, CancellationToken ct) =>
+        Task.FromResult<SeparationSagaView?>(null);
+
+    /// <summary>PLAN-63 (P-6): the process interventions (tracked), so the record's cancel closes its own. None by default (test doubles).</summary>
+    IQueryable<HRManagement.SharedKernel.Entities.ProcessIntervention> ProcessInterventions =>
+        Enumerable.Empty<HRManagement.SharedKernel.Entities.ProcessIntervention>().AsQueryable();
+
     Task<LeaveRequest?> GetLeaveRequestAsync(Guid id, CancellationToken ct);
     Task<AdvanceRequest?> GetAdvanceRequestAsync(Guid id, CancellationToken ct);
     Task<AdministrativeDecision?> GetAdministrativeDecisionAsync(Guid id, CancellationToken ct);
@@ -46,3 +57,6 @@ public interface IContractsRepository
     /// </summary>
     Task<T> ExecuteAtomicAsync<T>(Func<CancellationToken, Task<T>> body, CancellationToken ct);
 }
+
+/// <summary>PLAN-63 (P-6): a separation saga's row as the record's cancel reads it.</summary>
+public sealed record SeparationSagaView(string CurrentState, bool IsCompensating, bool CompensatesByMarker);

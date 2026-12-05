@@ -70,8 +70,12 @@ public static class SeparationStatusReconciler
     {
         // Rules 1 and 2 (and 4): a record cancelled while open, started (published, or with a saga row) while not yet executed,
         // executing while its saga has ended, or a draft with no employee. ReconcileFromLegacyFlags judges each by its latest saga row.
-        var executedOrLater = new[] { SeparationStatus.Executing, SeparationStatus.AwaitingIntervention, SeparationStatus.Completed };
-        var running = new[] { SeparationStatus.Executing, SeparationStatus.AwaitingIntervention };
+        // PLAN-63 (P-6): Compensating is executed-or-later and running: a compensating record is never set back to Executing here.
+        var executedOrLater = new[]
+        {
+            SeparationStatus.Executing, SeparationStatus.AwaitingIntervention, SeparationStatus.Completed, SeparationStatus.Compensating
+        };
+        var running = SeparationWorkflowRules.RunningStatuses.ToArray();
         var disagreeing = await db.SeparationRecords
             .Where(r => (r.IsCancelled && r.Status != SeparationStatus.Cancelled)
                         || ((r.SeparationEventPublished || db.SeparationSagaStates.Any(s => s.SeparationRecordId == r.Id))
@@ -89,8 +93,14 @@ public static class SeparationStatusReconciler
                 .OrderByDescending(s => s.UpdatedAt)
                 .Select(s => s.CurrentState)
                 .FirstOrDefaultAsync(ct);
-            if (SeparationWorkflowRules.ReconcileFromLegacyFlags(record, saga))
-                records++;
+            var from = record.Status;
+            if (!SeparationWorkflowRules.ReconcileFromLegacyFlags(record, saga))
+                continue;
+            records++;
+
+            // PLAN-63 (P-6): a running record whose saga ended Cancelled — its transaction is cancelled too, as the finalized consumer does.
+            if (record.Status == SeparationStatus.Cancelled && running.Contains(from))
+                await CancelTransactionAsync(db, record, from, ct);
         }
 
         // Saved first: the next rules read which records are open from the database.
@@ -127,7 +137,9 @@ public static class SeparationStatusReconciler
             {
                 // PLAN-62 (§4): InsuranceClosed only on a record not executed yet (its saga will wait for HR.Health); a record whose saga
                 // started before it keeps its items, and HR.Health's acknowledgement completes nothing on it.
-                if (step == SeparationStep.InsuranceClosed && openRecord.Status is SeparationStatus.Executing or SeparationStatus.AwaitingIntervention)
+                // PLAN-63 (§3): PendingRequestsClosed likewise (HR.Contracts' party joined the saga with this release).
+                if (step is SeparationStep.InsuranceClosed or SeparationStep.PendingRequestsClosed
+                    && SeparationWorkflowRules.RunningStatuses.Contains(openRecord.Status))
                     continue;
 
                 // The record's own tenant, explicitly: an item the tenant filter cannot see would be added again on the next start.
@@ -176,5 +188,20 @@ public static class SeparationStatusReconciler
         if (items + added + links > 0)
             await db.SaveChangesAsync(ct);
         return new SeparationReconcileResult(records, items, added, links);
+    }
+
+    /// <summary>PLAN-63: the reconciled record's transaction follows it to Cancelled (with its history row), never further.</summary>
+    private static async Task CancelTransactionAsync(ContractsDbContext db, SeparationRecord record, SeparationStatus from, CancellationToken ct)
+    {
+        var transaction = await db.ServiceTransactions
+            .Include(t => t.StateHistory)
+            .FirstOrDefaultAsync(t => t.SeparationRecordId == record.Id, ct);
+        if (transaction is null)
+            return;
+        var before = transaction.StateHistory.Count;
+        Application.Features.SeparationRecords.SeparationStatusSync.Follow(
+            transaction, from, SeparationStatus.Cancelled, null, "مطابقة عند البدء: انتهت رحلة الفصل بالإلغاء (النظام)");
+        foreach (var row in transaction.StateHistory.Skip(before).ToList())
+            db.Add(row);
     }
 }

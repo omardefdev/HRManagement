@@ -23,5 +23,10 @@ public enum SeparationStatus
     [Display(Name = "مكتمل")]
     Completed,
     [Display(Name = "ملغى")]
-    Cancelled
+    Cancelled,
+
+    /// <summary>PLAN-63 (§2): an executing separation cancelled with its reason, its parties being compensated; then Cancelled. Added at the
+    /// end (the stored text keeps every older value).</summary>
+    [Display(Name = "قيد التعويض")]
+    Compensating
 }

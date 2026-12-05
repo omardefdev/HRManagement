@@ -273,24 +273,6 @@ public class MassTransitEventPublisher(IPublishEndpoint publishEndpoint, IExecut
         }, ct);
 
     [StagesOutboxMessages]
-    public Task PublishSeparationStepCompletedAsync(
-        Guid separationRecordId,
-        Guid employeeId,
-        string stepName,
-        string? notes,
-        CancellationToken ct) =>
-        publishEndpoint.Publish<ISeparationStepCompleted>(new
-        {
-            SeparationRecordId = separationRecordId,
-            EmployeeId = employeeId,
-            StepName = stepName,
-            CompletedAt = DateTime.UtcNow,
-            Notes = notes,
-            SourceSystem = CurrentSourceSystem,
-            CorrelationId = CurrentCorrelationId
-        }, ct);
-
-    [StagesOutboxMessages]
     public Task PublishHireCaseCompletedAsync(
         Guid employeeId,
         Guid serviceTransactionId,
@@ -318,7 +300,8 @@ public class MassTransitEventPublisher(IPublishEndpoint publishEndpoint, IExecut
         Guid? contractId = null,
         int remainingLeaveDays = 0,
         string? sourceLegalRegimeId = null,
-        string? payrollRegimeCode = null) =>
+        string? payrollRegimeCode = null,
+        string? decisionNumber = null) =>
         publishEndpoint.Publish<HRManagement.MessageContracts.Commands.IStartSeparationSaga>(new
         {
             SeparationRecordId = separationRecordId,
@@ -330,7 +313,10 @@ public class MassTransitEventPublisher(IPublishEndpoint publishEndpoint, IExecut
             TenantId = TenantIdFlow.Get(),
             RemainingLeaveDays = remainingLeaveDays,
             SourceLegalRegimeId = sourceLegalRegimeId,
-            PayrollRegimeCode = payrollRegimeCode
+            PayrollRegimeCode = payrollRegimeCode,
+            // PLAN-63 (§1): the decision's number reaches HR.Core's vacated position version through the saga.
+            DecisionNumber = decisionNumber,
+            SchemaVersion = 3
         }, ct);
 
     [StagesOutboxMessages]

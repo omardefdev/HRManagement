@@ -9,6 +9,8 @@ public static class EstablishmentDependencyInjection
         services.AddScoped<IJobCatalogVersionService, JobCatalogVersionService>();
         services.AddScoped<IFundedPositionVersionService, FundedPositionVersionService>();
         services.AddScoped<EstablishmentAsOfService>();
+        // PLAN-63 (§1): the separation party's position effects, and the repair of positions left occupied by leavers.
+        services.AddScoped<HR.Core.Infrastructure.Services.Separation.SeparationHrCoreEffectsService>();
         return services;
     }
 

@@ -634,9 +634,12 @@ jobs:
           # stack), which could take the prodlike job past 60 minutes (35m34s on PR #64, about 52 min on the night of 2026-12-04). So a
           # stage job of its own, on its own stack (group identity). QA-066's rule: the stack (~16 min locally, ~20 in CI) and the class,
           # about 31 min, times 1.5: 47.
+          # PLAN-63 (P-13): AC-SEP-63a..h stop services and recreate hr-contracts-web, so they run alone, as the group compensation after
+          # AC-SEP-62 on the same stack: 6m48s twice locally. The job, with the stack, AC-SEP-62 and AC-SEP-63, took 25m26s on PR #66's
+          # first run; QA-066's rule (about 1.5 times the measured duration) gives 40.
           - name: prodlike-identity
-            stages: prodLike:identity
-            timeout: 47
+            stages: prodLike:identity,prodLike:compensation
+            timeout: 40
           # PLAN-59 (P-11): the monthly payroll cycle on a prod-like stack of its own (it gives every employee of agency A a verified
           # account). QA-066's rule: about 1.5 times the measured duration — 17m25s on PR #60's first run (locally ~26 min): 27.
           - name: prodlike-cycle

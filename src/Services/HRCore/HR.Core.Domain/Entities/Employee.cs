@@ -98,6 +98,33 @@ public class Employee : AuditableEntity
     /// <summary>DATA-002: when CurrentStatus is Merged, points at surviving employee.</summary>
     public Guid? MergedIntoEmployeeId { get; set; }
 
+    /// <summary>
+    /// PLAN-63 (§4, D-SEP-7): set by the completion of the employee's last separation from its type; null for a separation before this
+    /// release (a rehire then needs a review). Never cleared by a rehire: the next separation writes it again.
+    /// </summary>
+    public HR.Core.Domain.Enums.RehireEligibility? RehireEligibility { get; set; }
+
+    /// <summary>PLAN-63: the separation record that set <see cref="RehireEligibility"/>.</summary>
+    public Guid? LastSeparationRecordId { get; set; }
+
+    /// <summary>PLAN-63: that separation's type (its name, as the saga carries it).</summary>
+    [MaxLength(50)]
+    public string? LastSeparationType { get; set; }
+
+    /// <summary>
+    /// PLAN-63 (§4): the review a <see cref="HR.Core.Domain.Enums.RehireEligibility.RequiresReview"/> rehire needs — its reason (20 characters
+    /// or more) and the approver who recorded it in his own session (an <c>hr-management-approver</c>, never the hirer). Kept for the
+    /// separation it answers (<see cref="RehireReviewSeparationRecordId"/>): a review of an older separation counts for nothing.
+    /// </summary>
+    [MaxLength(1000)]
+    public string? RehireReviewReason { get; set; }
+
+    public Guid? RehireApproverId { get; set; }
+
+    public DateTime? RehireReviewedAt { get; set; }
+
+    public Guid? RehireReviewSeparationRecordId { get; set; }
+
     public virtual ICollection<EmployeeProfile> Profiles { get; set; } = new List<EmployeeProfile>();
     public virtual ICollection<EmploymentRecord> EmploymentRecords { get; set; } = new List<EmploymentRecord>();
     public virtual ICollection<EmployeeDocument> Documents { get; set; } = new List<EmployeeDocument>();

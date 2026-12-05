@@ -124,6 +124,13 @@ namespace HR.Contracts.Infrastructure.Migrations
                     b.Property<Guid?>("ApprovedBy")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("CancellationReason")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid?>("CancelledBySeparationId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -163,6 +170,8 @@ namespace HR.Contracts.Infrastructure.Migrations
                         .HasColumnName("xmin");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CancelledBySeparationId");
 
                     b.ToTable("AdvanceRequests");
                 });
@@ -239,6 +248,9 @@ namespace HR.Contracts.Infrastructure.Migrations
                     b.Property<DateOnly?>("EndDate")
                         .HasColumnType("date");
 
+                    b.Property<DateOnly?>("EndDateBeforeSeparation")
+                        .HasColumnType("date");
+
                     b.Property<string>("GradeCode")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
@@ -267,7 +279,14 @@ namespace HR.Contracts.Infrastructure.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
 
+                    b.Property<string>("StatusBeforeSeparation")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
                     b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("TerminatedBySeparationId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("Terms")
@@ -288,6 +307,8 @@ namespace HR.Contracts.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("ContractTypeId");
+
+                    b.HasIndex("TerminatedBySeparationId");
 
                     b.HasIndex("TenantId", "EmployeeId")
                         .IsUnique()
@@ -591,6 +612,13 @@ namespace HR.Contracts.Infrastructure.Migrations
                     b.Property<Guid?>("ApprovedBy")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("CancellationReason")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid?>("CancelledBySeparationId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -628,6 +656,10 @@ namespace HR.Contracts.Infrastructure.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
 
+                    b.Property<string>("StatusBeforeSeparation")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid");
 
@@ -644,6 +676,8 @@ namespace HR.Contracts.Infrastructure.Migrations
                         .HasColumnName("xmin");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CancelledBySeparationId");
 
                     b.HasIndex("TenantId", "EmployeeId", "Status")
                         .HasDatabaseName("IX_LeaveRequests_Tenant_Employee_Status");
@@ -899,6 +933,15 @@ namespace HR.Contracts.Infrastructure.Migrations
                         .HasColumnType("character varying(16)")
                         .HasDefaultValue("NotStarted");
 
+                    b.Property<bool>("CompensatesByMarker")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("CompensationRequestedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CompensationRequestedBy")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime?>("CompletedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -965,6 +1008,9 @@ namespace HR.Contracts.Infrastructure.Migrations
                     b.Property<string>("PayrollRegimeCode")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
+
+                    b.Property<bool>("PostCompletionIssue")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("Reason")
                         .HasColumnType("text");
@@ -1048,7 +1094,7 @@ namespace HR.Contracts.Infrastructure.Migrations
                     b.HasIndex("TenantId", "EmployeeId")
                         .IsUnique()
                         .HasDatabaseName("IX_SeparationRecords_Tenant_Employee_Open")
-                        .HasFilter("\"Status\" IN ('Draft', 'PendingApproval', 'Approved', 'Executing', 'AwaitingIntervention')");
+                        .HasFilter("\"Status\" IN ('Draft', 'PendingApproval', 'Approved', 'Executing', 'AwaitingIntervention', 'Compensating')");
 
                     b.HasIndex("TenantId", "SourceKind", "SourceEntityId")
                         .IsUnique()
@@ -1256,6 +1302,9 @@ namespace HR.Contracts.Infrastructure.Migrations
                     b.Property<string>("BusinessCorrelationId")
                         .HasColumnType("text");
 
+                    b.Property<bool>("CompensatesByMarker")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("CompletedParties")
                         .IsRequired()
                         .HasMaxLength(500)
@@ -1272,11 +1321,18 @@ namespace HR.Contracts.Infrastructure.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
+                    b.Property<string>("DecisionNumber")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<DateTime>("EffectiveDate")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid>("EmployeeId")
                         .HasColumnType("uuid");
+
+                    b.Property<bool>("IsCompensating")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("LastFaultParty")
                         .HasColumnType("text");

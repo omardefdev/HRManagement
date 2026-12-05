@@ -27,6 +27,15 @@ internal sealed record LeaverAccount(Guid LoginId, string Username, string Keycl
 internal sealed record LeaverCustody(Guid AssetId, Guid AssignmentId);
 
 /// <summary>
+/// PLAN-63 (P-10): what a copy held before its separation and the separation must not touch — an old card reported lost beside an active
+/// one, an old custody returned with proof, an old IT permission revoked.
+/// </summary>
+internal sealed record LeaverHistory(Guid LostCard, Guid ActiveCard, Guid CustodyAsset, Guid ReturnedAssignment, Guid RevokedPermission);
+
+/// <summary>PLAN-63 (P-10): a copy's requests — a pending leave, an approved leave starting after the effective date, a pending advance.</summary>
+internal sealed record LeaverRequests(Guid PendingLeave, Guid ApprovedLeave, Guid PendingAdvance, int ApprovedYear, int ApprovedDays);
+
+/// <summary>
 /// PLAN-60 (P-12): the leaver fixture. Each scenario that separates someone takes a new copy of the template persona <c>a-leaver</c>
 /// (agency A, HQ), made by the screens alone — the URL and the token each page renders — and never the template itself:
 /// <list type="bullet">
@@ -299,6 +308,237 @@ internal static class AcceptanceLeaverFixture
         return card;
     }
 
+    // ── PLAN-63 (P-10): the leaver's history and requests, each on the products' own screens by the people who own them, and the reads of
+    // a funded position. The fixture writes no SQL (PLAN-60/61's rule): the position allowance and the hire-made copy, which reaches
+    // AC-HCM-29's test-only preconditions, live in AcSep63SagaCompensationTests. The templates are never changed.
+
+    public const string Marker63 = "AC-SEP-63";
+    private const string Idcard = "idcard_db";
+    private const int CardLost = 1;
+    private const int AssignmentReturned = 2;
+
+    /// <summary>
+    /// A card issued to the copy through IDCard's approval, as AC-WF-46 drives it: a-idcard's request (Create, Submit), a-idcard-2's approval
+    /// from the inbox, a-idcard's processing into an active card. Answers the card.
+    /// </summary>
+    public static async Task<Guid> CardAsync(LeaverCopy copy, EvidenceRecorder recorder)
+    {
+        using var http = await AcS2s42TrustBoundaryTests.UiClientAsync("a-idcard");
+        var request = await CrossServiceJourney.CardDraftAsync(http, copy.EmployeeId);
+        var submitted = await CustodyJourney.PostFormAsync(http, CrossServiceJourney.CardPage(request), "Submit");
+        var instance = await CrossServiceJourney.CardInstanceAsync(request);
+        Assert.True(instance != Guid.Empty, $"The card request of {copy.Label} has no instance: {AcS2s42TrustBoundaryTests.Alerts(submitted)}");
+        await CustodyJourney.ApproveFromInboxAsync("a-idcard-2", instance, recorder);
+        Assert.Equal(CrossServiceJourney.CardApproved,
+            await CustodyJourney.PollAsync(() => CrossServiceJourney.CardStatusAsync(request), CrossServiceJourney.CardApproved));
+        var processed = await CustodyJourney.PostFormAsync(http, CrossServiceJourney.CardPage(request), "ProcessRequest");
+        var row = (await CustodyJourney.ScalarAsync(Idcard,
+            "SELECT COALESCE(c.\"Id\"::text,'') || '|' || COALESCE(c.\"Status\"::text,'') FROM \"CardRequests\" r " +
+            $"LEFT JOIN \"IssuedCards\" c ON c.\"Id\"=r.\"IssuedCardId\" WHERE r.\"Id\"='{request:D}';")).Split('|');
+        Assert.True(row.Length == 2 && Guid.TryParse(row[0], out _) && row[1] == CrossServiceJourney.CardActive.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            $"No active card for {copy.Label}: {string.Join('|', row)} {AcS2s42TrustBoundaryTests.Alerts(processed)}");
+        recorder.CaptureHttp($"copy-card-{copy.Label}-{row[0][..8]}", "FIXTURE", "/fixture/leaver-card", 200, new { copy = copy.Label, request, instance, card = row[0] });
+        return Guid.Parse(row[0]);
+    }
+
+    /// <summary>A card's status (IDCard's CardStatus: Active 0, Lost 1, Expired 2, Revoked 3).</summary>
+    public static Task<string> CardStatusAsync(Guid card) =>
+        CustodyJourney.ScalarAsync(Idcard, $"SELECT \"Status\"::text FROM \"IssuedCards\" WHERE \"Id\"='{card:D}';");
+
+    /// <summary>
+    /// PLAN-63 (P-10): the copy's history — a card issued and reported lost by a-idcard (IssuedCards/MarkLost, the card page's token), a second
+    /// card issued; a privileged custody handed over (PLAN-62's custody) and returned with proof by a-logistics-maker (the asset page's return
+    /// form); an IT permission granted and revoked by a-it (SystemPermissionRecords/Create, then Revoke on its page).
+    /// </summary>
+    public static async Task<LeaverHistory> HistoryAsync(LeaverCopy copy, EvidenceRecorder recorder)
+    {
+        var lost = await CardAsync(copy, recorder);
+        using (var idcard = await AcS2s42TrustBoundaryTests.UiClientAsync("a-idcard"))
+        {
+            var (status, _) = await CustodyJourney.PostWithoutFormAsync(idcard, $"ui/idcard/IssuedCards/Details/{lost:D}", $"ui/idcard/IssuedCards/MarkLost/{lost:D}");
+            Assert.True((int)status < 400, $"IssuedCards/MarkLost: {(int)status}");
+        }
+
+        Assert.Equal(CardLost.ToString(System.Globalization.CultureInfo.InvariantCulture), await CardStatusAsync(lost));
+        var active = await CardAsync(copy, recorder);
+
+        var custody = await CustodyAsync(copy, recorder);
+        using (var logistics = await AcS2s42TrustBoundaryTests.UiClientAsync("a-logistics-maker"))
+        {
+            await CustodyJourney.PostFormAsync(logistics, CustodyJourney.AssetPage(custody.AssetId), "ReturnAssignment",
+                new Dictionary<string, string> { ["evidenceRef"] = $"{Marker63}-RETURN-{copy.Label}" });
+        }
+
+        Assert.Equal(AssignmentReturned, await CustodyJourney.AssignmentStatusAsync(custody.AssignmentId));
+
+        var system = $"{Marker63}-{copy.Label}";
+        Guid permission;
+        using (var it = await ScreenSession.OpenAsync("a-it", recorder))
+        {
+            var created = await it.PostAsync($"permission-{copy.Label}", "ui/it-infra/SystemPermissionRecords/Create", "ui/it-infra/SystemPermissionRecords/Create",
+                new Dictionary<string, string>
+                {
+                    ["UserId"] = copy.EmployeeId.ToString("D"),
+                    ["System"] = system,
+                    ["Roles"] = "viewer",
+                    ["GrantedAt"] = DateTime.UtcNow.AddDays(-30).ToString("yyyy-MM-ddTHH:mm", System.Globalization.CultureInfo.InvariantCulture)
+                });
+            Assert.True((int)created.Status is >= 300 and < 400, $"SystemPermissionRecords/Create: {(int)created.Status} {created.Alerts} {SeparationJourney.ValidationErrors(created.Html)}");
+            var id = await SeparationJourney.ReadAsync(Sep62Db.It, $"SELECT \"Id\" FROM \"SystemPermissionRecords\" WHERE \"UserId\"='{copy.EmployeeId:D}' AND \"System\"='{system}' LIMIT 1;");
+            Assert.True(Guid.TryParse(id, out permission), $"No permission {system}.");
+            var revoked = await it.PostAsync($"permission-revoke-{copy.Label}", $"ui/it-infra/SystemPermissionRecords/Details/{permission:D}",
+                $"ui/it-infra/SystemPermissionRecords/Revoke/{permission:D}");
+            Assert.True((int)revoked.Status < 400, $"SystemPermissionRecords/Revoke: {(int)revoked.Status} {revoked.Alerts}");
+        }
+
+        Assert.Equal("true|", await PermissionAsync(permission));
+        var history = new LeaverHistory(lost, active, custody.AssetId, custody.AssignmentId, permission);
+        recorder.CaptureHttp($"copy-history-{copy.Label}", "FIXTURE", "/fixture/leaver-history", 200, new { copy = copy.Label, history });
+        return history;
+    }
+
+    /// <summary>An IT permission: revoked|the separation that revoked it.</summary>
+    public static Task<string> PermissionAsync(Guid permission) =>
+        SeparationJourney.ReadAsync(Sep62Db.It,
+            $"SELECT (\"RevokedAt\" IS NOT NULL)::text || '|' || COALESCE(\"RevokedBySeparationId\"::text,'') FROM \"SystemPermissionRecords\" WHERE \"Id\"='{permission:D}';");
+
+    /// <summary>
+    /// PLAN-63 (P-10): the copy's requests, by HR.Contracts' maker and checker — an annual balance for the leaves' years (LeaveBalances/Create);
+    /// a leave starting at least fourteen days ahead (the leave policy's notice) approved by the checker, and a later one left pending
+    /// (LeaveRequests/Create; two working days each, Sunday and Monday); an advance left pending (AdvanceRequests/Create).
+    /// </summary>
+    public static async Task<LeaverRequests> RequestsAsync(LeaverCopy copy, EvidenceRecorder recorder)
+    {
+        var approvedStart = NextSunday(SeparationJourney.TodayInDamascus().AddDays(14));
+        var pendingStart = approvedStart.AddDays(7);
+        const int days = 2;
+        using var maker = await ScreenSession.OpenAsync("a-contracts-maker", recorder);
+        foreach (var year in new[] { approvedStart.Year, pendingStart.Year }.Distinct())
+        {
+            var balance = await maker.PostAsync($"balance-{copy.Label}-{year}", "ui/hr-contracts/LeaveBalances/Create", "ui/hr-contracts/LeaveBalances/Create",
+                new Dictionary<string, string>
+                {
+                    ["EmployeeId"] = copy.EmployeeId.ToString("D"),
+                    ["LeaveType"] = "Annual",
+                    ["Year"] = year.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    ["TotalEntitlement"] = "30"
+                });
+            Assert.True((int)balance.Status is >= 300 and < 400, $"LeaveBalances/Create: {(int)balance.Status} {balance.Alerts} {SeparationJourney.ValidationErrors(balance.Html)}");
+        }
+
+        var approved = await LeaveAsync(maker, copy, approvedStart, approvedStart.AddDays(days - 1), days, "approved");
+        var pending = await LeaveAsync(maker, copy, pendingStart, pendingStart.AddDays(days - 1), days, "pending");
+        using (var checker = await ScreenSession.OpenAsync("a-contracts-checker", recorder))
+        {
+            var page = await checker.PostAsync($"leave-approve-{copy.Label}", "ui/hr-contracts/LeaveRequests/Index", $"ui/hr-contracts/LeaveRequests/Approve/{approved:D}");
+            Assert.True((int)page.Status < 400, $"LeaveRequests/Approve: {(int)page.Status} {page.Alerts}");
+        }
+
+        Assert.Equal("Approved", await LeaveStatusAsync(approved));
+        Assert.Equal(days, await BalanceUsedAsync(copy, approvedStart.Year));
+
+        var advance = await maker.PostAsync($"advance-{copy.Label}", "ui/hr-contracts/AdvanceRequests/Create", "ui/hr-contracts/AdvanceRequests/Create",
+            new Dictionary<string, string>
+            {
+                ["EmployeeId"] = copy.EmployeeId.ToString("D"),
+                ["Amount"] = "25000",
+                ["Reason"] = $"{Marker63}: سلفة معلقة لنسخة المغادر"
+            });
+        Assert.True((int)advance.Status is >= 300 and < 400, $"AdvanceRequests/Create: {(int)advance.Status} {advance.Alerts} {SeparationJourney.ValidationErrors(advance.Html)}");
+        var advanceId = await SeparationJourney.ReadAsync(SeparationJourney.Contracts,
+            $"SELECT \"Id\" FROM \"AdvanceRequests\" WHERE \"EmployeeId\"='{copy.EmployeeId:D}' AND \"Status\"='Pending' LIMIT 1;");
+        Assert.True(Guid.TryParse(advanceId, out var pendingAdvance), $"No pending advance for {copy.Label}.");
+
+        var requests = new LeaverRequests(pending, approved, pendingAdvance, approvedStart.Year, days);
+        recorder.CaptureHttp($"copy-requests-{copy.Label}", "FIXTURE", "/fixture/leaver-requests", 200,
+            new { copy = copy.Label, requests, approvedStart = SeparationJourney.Iso(approvedStart), pendingStart = SeparationJourney.Iso(pendingStart) });
+        return requests;
+    }
+
+    private static async Task<Guid> LeaveAsync(ScreenSession maker, LeaverCopy copy, DateOnly start, DateOnly end, int days, string kind)
+    {
+        var page = await maker.PostAsync($"leave-{kind}-{copy.Label}", "ui/hr-contracts/LeaveRequests/Create", "ui/hr-contracts/LeaveRequests/Create",
+            new Dictionary<string, string>
+            {
+                ["EmployeeId"] = copy.EmployeeId.ToString("D"),
+                ["LeaveType"] = "Annual",
+                ["StartDate"] = SeparationJourney.Iso(start),
+                ["EndDate"] = SeparationJourney.Iso(end),
+                ["DurationDays"] = days.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ["Notes"] = $"{Marker63}: إجازة {kind}"
+            });
+        Assert.True((int)page.Status is >= 300 and < 400, $"LeaveRequests/Create ({kind}): {(int)page.Status} {page.Alerts} {SeparationJourney.ValidationErrors(page.Html)}");
+        var id = await SeparationJourney.ReadAsync(SeparationJourney.Contracts,
+            $"SELECT \"Id\" FROM \"LeaveRequests\" WHERE \"EmployeeId\"='{copy.EmployeeId:D}' AND \"StartDate\"='{SeparationJourney.Iso(start)}' LIMIT 1;");
+        Assert.True(Guid.TryParse(id, out var leave), $"No {kind} leave for {copy.Label}.");
+        return leave;
+    }
+
+    /// <summary>A leave's status (stored as text).</summary>
+    public static Task<string> LeaveStatusAsync(Guid leave) =>
+        SeparationJourney.ReadAsync(SeparationJourney.Contracts, $"SELECT \"Status\" FROM \"LeaveRequests\" WHERE \"Id\"='{leave:D}';");
+
+    /// <summary>The days used of the copy's annual balance of <paramref name="year"/>.</summary>
+    public static Task<long> BalanceUsedAsync(LeaverCopy copy, int year) =>
+        SeparationJourney.CountAsync(SeparationJourney.Contracts,
+            $"SELECT COALESCE(SUM(\"Used\"),0) FROM \"LeaveBalances\" WHERE \"EmployeeId\"='{copy.EmployeeId:D}' AND \"LeaveType\"='Annual' AND \"Year\"={year};");
+
+    private static DateOnly NextSunday(DateOnly from)
+    {
+        var day = from;
+        while (day.DayOfWeek != DayOfWeek.Sunday)
+            day = day.AddDays(1);
+        return day;
+    }
+
+    /// <summary>
+    /// A vacant, graded (G1..G10) agency-A position under BR1 with no requisition that blocks it, from HR.Core's own list of vacant positions
+    /// (as AC-HCM-29 picks one); the plan's stop condition when none is left.
+    /// </summary>
+    public static async Task<Guid> FreePositionAsync(EvidenceRecorder recorder)
+    {
+        using var central = await ScreenSession.OpenAsync("central-a", recorder);
+        var list = await central.GetAsync("vacant-positions", $"ui/hr-core/api/recruitment/vacant-positions?orgUnitId={AcceptanceSeedIds.Br1OrgUnitId:D}");
+        Assert.True(list.Status == System.Net.HttpStatusCode.OK, $"vacant-positions: {(int)list.Status}");
+        using var doc = System.Text.Json.JsonDocument.Parse(list.Html);
+        foreach (var item in doc.RootElement.EnumerateArray())
+        {
+            var id = item.GetProperty("id").GetString()!;
+            var free = await SeparationJourney.ReadAsync(SeparationJourney.Core,
+                "SELECT (p.\"Status\"='Vacant' AND p.\"OccupantEmployeeId\" IS NULL AND COALESCE(p.\"GradeCode\",'') ~ '^G([1-9]|10)$' AND NOT EXISTS (" +
+                "SELECT 1 FROM \"RecruitmentRequisitions\" q WHERE q.\"FundedPositionId\"=p.\"Id\" AND q.\"Status\" IN ('Draft','PendingApproval','Approved','Published')))::text " +
+                $"FROM \"FundedPositions\" p WHERE p.\"Id\"='{id}';");
+            if (free == "true")
+                return Guid.Parse(id);
+        }
+
+        AcceptanceGate.RequireData(recorder, false,
+            "لم يتبقَّ في الجهة (أ) منصب ممول شاغر مُدرَّج في الفرع الأول دون طلب شاغر يحجبه",
+            "No graded vacant BR1 funded position without a blocking requisition is left in agency A (the plan's stop condition).");
+        return Guid.Empty;
+    }
+
+    /// <summary>A position: Status|Occupant|the open version's OperationType|its DecisionReference.</summary>
+    public static async Task<string[]> PositionAsync(Guid position) =>
+        (await SeparationJourney.ReadAsync(SeparationJourney.Core,
+            "SELECT p.\"Status\" || '|' || COALESCE(p.\"OccupantEmployeeId\"::text,'') || '|' || COALESCE(v.\"OperationType\",'') || '|' || " +
+            "COALESCE(v.\"DecisionReference\",'') FROM \"FundedPositions\" p LEFT JOIN LATERAL (SELECT \"OperationType\", \"DecisionReference\" " +
+            "FROM \"FundedPositionVersions\" WHERE \"FundedPositionId\"=p.\"Id\" AND \"ValidTo\" IS NULL ORDER BY \"ValidFrom\" DESC, \"CreatedAt\" DESC LIMIT 1) v ON true " +
+            $"WHERE p.\"Id\"='{position:D}';")).Split('|');
+
+    internal static async Task<string> PollReadAsync(string database, string sql, string expected, TimeSpan window)
+    {
+        var deadline = DateTime.UtcNow + window;
+        var value = await SeparationJourney.ReadAsync(database, sql);
+        while (value != expected && DateTime.UtcNow < deadline)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(2));
+            value = await SeparationJourney.ReadAsync(database, sql);
+        }
+
+        return value;
+    }
+
     /// <summary>
     /// PLAN-62 (P-13): the employees whose login is linked to a Keycloak user (the personas', and copies'), as a SQL list for NOT IN. A class
     /// that executes a seeded employee's separation picks outside it: the real cut-off would disable a persona that other classes sign in as.
@@ -311,7 +551,7 @@ internal static class AcceptanceLeaverFixture
             .DefaultIfEmpty("'00000000-0000-0000-0000-000000000000'"));
     }
 
-    private static async Task AwaitUnitAsync(Guid employee, Guid unit, string label)
+    internal static async Task AwaitUnitAsync(Guid employee, Guid unit, string label)
     {
         var deadline = DateTime.UtcNow + SnapshotWindow;
         long snapshot;

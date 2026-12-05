@@ -34,6 +34,8 @@ public class IDCardDbContext : TenantAwareDbContext
         modelBuilder.Entity<IssuedCard>(entity =>
         {
             entity.HasKey(e => e.Id);
+            // PLAN-63 (P-7): the compensation finds a separation's cards by this marker.
+            entity.HasIndex(e => e.RevokedBySeparationId);
 
             entity.HasOne(e => e.CardDesign)
                   .WithMany()

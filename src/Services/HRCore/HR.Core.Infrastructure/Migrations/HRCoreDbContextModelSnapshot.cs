@@ -1770,6 +1770,13 @@ namespace HR.Core.Infrastructure.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<Guid?>("LastSeparationRecordId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("LastSeparationType")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
                     b.Property<bool>("LegalHold")
                         .HasColumnType("boolean");
 
@@ -1817,6 +1824,23 @@ namespace HR.Core.Infrastructure.Migrations
 
                     b.Property<Guid?>("PrimaryOrgUnitId")
                         .HasColumnType("uuid");
+
+                    b.Property<Guid?>("RehireApproverId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("RehireEligibility")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("RehireReviewReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<Guid?>("RehireReviewSeparationRecordId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("RehireReviewedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid");
@@ -5675,6 +5699,57 @@ namespace HR.Core.Infrastructure.Migrations
                     b.HasIndex("TenantId", "SessionId");
 
                     b.ToTable("SelectionCommitteeVotes");
+                });
+
+            modelBuilder.Entity("HR.Core.Domain.Entities.SeparationEffect", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("CompensatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DecisionNumber")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("ExecutedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PreviousEmploymentStatus")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<Guid>("SeparationRecordId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("VacatedPositionId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SeparationRecordId")
+                        .IsUnique();
+
+                    b.HasIndex("VacatedPositionId");
+
+                    b.HasIndex("TenantId", "EmployeeId");
+
+                    b.ToTable("SeparationEffects", (string)null);
                 });
 
             modelBuilder.Entity("HR.Core.Domain.Entities.ServiceRegimeException", b =>

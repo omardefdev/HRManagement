@@ -30,6 +30,19 @@ public static class ManualInputApproval
 
     public const string IgnoredWarning =
         "Payroll:ManualInputs:RequireApproval=false is honoured in Development only and is ignored in {Environment}: a manual allowance, deduction or adjustment still waits for a second person.";
+
+    /// <summary>
+    /// PLAN-63 (§2, P-7): a cancelled separation's own unapplied deduction (its <c>SourceReference</c>) is rejected with the
+    /// compensation's note — never deleted, never one already applied in a run (the compensation faults first). The one setter of an
+    /// input's approval state outside the person's decision, kept in this file (PLAN-54's rule).
+    /// </summary>
+    public static void RejectForCancelledSeparation(DeductionRecord deduction, string note)
+    {
+        ArgumentNullException.ThrowIfNull(deduction);
+        deduction.ApprovalStatus = ManualInputApprovalStatus.Rejected;
+        deduction.DecisionNote = note;
+        deduction.ApprovedAt = DateTime.UtcNow;
+    }
 }
 
 /// <summary>The three kinds of pay input a person may enter by hand.</summary>

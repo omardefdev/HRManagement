@@ -25,7 +25,8 @@ public partial class AcOps36VpsBootTests
     private const string Sep60Marker = "PLAN-60 server check";
     private const string Sep60Contracts = "hr_contracts_db";
     private const string Sep60Core = "hr_core_db";
-    private const string Sep60OpenStatuses = "'Draft','PendingApproval','Approved','Executing','AwaitingIntervention'";
+    // PLAN-63 (P-12): Compensating is an open status too (the partial index's filter includes it).
+    private const string Sep60OpenStatuses = "'Draft','PendingApproval','Approved','Executing','AwaitingIntervention','Compensating'";
 
     private static readonly string Sep60Out = Path.Combine(AcceptanceHarness.RepoRoot, "artifacts", "plan60", "vps");
 
@@ -90,8 +91,9 @@ public partial class AcOps36VpsBootTests
             "select indexdef from pg_indexes where indexname = 'IX_SeparationRecords_Tenant_Employee_Open'");
         var itemsShort = Sep60One(Sep60Contracts,
             $"select count(*) from \"SeparationRecords\" r where r.\"Status\" in ({Sep60OpenStatuses}) and " +
-            // PLAN-62 (P-13): PLAN-60's ten items, whatever the eleventh — InsuranceClosed, which the reconciler adds to a record not executed yet.
-            "(select count(*) from \"SeparationChecklists\" c where c.\"SeparationRecordId\" = r.\"Id\" and c.\"Step\" <> 'InsuranceClosed') <> 10");
+            // PLAN-62 (P-13): PLAN-60's ten items, whatever the eleventh — InsuranceClosed, which the reconciler adds to a record not executed yet;
+            // PLAN-63 (P-12): and the twelfth, PendingRequestsClosed (HR.Contracts' party), added the same way.
+            "(select count(*) from \"SeparationChecklists\" c where c.\"SeparationRecordId\" = r.\"Id\" and c.\"Step\" not in ('InsuranceClosed', 'PendingRequestsClosed')) <> 10");
         var modes = Sql(Sep60Contracts,
             "select \"CompletionMode\", count(*) from \"SeparationChecklists\" group by 1 order by 1").ToList();
         var linked = Sep60One(Sep60Contracts,

@@ -18,21 +18,32 @@
 | 12 | ProcessIntervention مفتوح؟ | api/process-interventions |
 | 13 | براءة الذمة (PLAN-62): `SeparationRecord.ClearanceStatus` (`NotStarted`/`Open`/`Closed`) و`SeparationClearanceItems` (مفتوح/مغلق/مسحوب مع الدليل)؛ `AssetsReturned` و`ItAccessRevoked` تكتملان بإغلاق بنود خدمتهما | HR.Contracts، صفحة السجل «براءة الذمة» |
 | 14 | `InsuranceClosed`: بطاقة التأمين ملغاة بالعلامة `separation-saga:{id:N}` (HR.Health طرف إلزامي ثامن) | HR.Health |
+| 15 | `PendingRequestsClosed` (PLAN-63): طلبات الإجازة والسلف المعلقة، والإجازات المعتمدة التي تبدأ بعد تاريخ النفاذ، ملغاة بعلامة الفصل (`CancelledBySeparationId`) وسبب «إنهاء خدمة» (HR.Contracts طرف إلزامي، الأول) | HR.Contracts |
+| 16 | المنصب الممول (PLAN-63): `Vacant` بنسخة `Vacated` تحمل رقم القرار، و`SeparationEffects` للفصل | HR.Core |
 
 **براءة الذمة لا تؤخر اكتمال الفصل** (D-SEP-5): يكتمل السجل في تاريخه وبراءة الذمة مفتوحة، ويغلق كل بند مالكُه بدليل — إعادة العهدة
 (`Assets/ReturnAssignment` بدليل، أياً كان الأصل)، أو اعتماد فقدها/شطبها (`loss-report:{id}` مع القيمة)، أو استلام الجهاز
 (`UserDevices/ReturnFromLeaver` بمرجع). لا إجراء للموارد البشرية لإغلاق بند أو إعفائه.
 
-## تعويض عند Cancel
+## تعويض عند الإلغاء (PLAN-63: إلغاء حقيقي)
 
-`ICancelSeparationSaga` (أو CancelSeparation soft-cancel بعد النشر) يعيد إرسال `IExecuteSeparationParty` بـ`Compensate=true` للأطراف المكتملة (عكس الترتيب):
+الإلغاء بعد التنفيذ مسار واحد: `CancelSeparationCommand` (من صفحة السجل أو عبر التدخل)، بدور `HrContractsApprove` وسبب لا يقل عن 20
+حرفاً ← السجل `Compensating` ← `ICancelSeparationSaga` يرسل `IExecuteSeparationParty` بـ`Compensate=true` للأطراف المكتملة (عكس
+الترتيب)، ولـ Auth.Directory إن كان الطرف المتعثر، ولـ HR.Contracts دائماً وأخيراً. كل طرف يعيد ما أخذه **هذا الفصل وحده بعلامته**، ولا
+يمس صفاً أقدم، ولا يعيد بالموظف وحده:
 
-| طرف | تعويض v1 |
-|---|---|
-| Payroll | إلغاء مسودة EOS (`EosStatus.Cancelled`) — **ليس** PAY-003 Reverse لراتب مرحّل |
-| Auth.Directory | يعيد ما أخذه هذا الفصل وحده (PLAN-62): الحسابات التي يملكها (`IdpDisabledBySeparationId`) تُفعَّل في Keycloak بأدوار اللقطة نفسها ثم تُقرأ راجعاً؛ الحساب المعطّل لسبب آخر يبقى معطّلاً. ويُعوَّض أيضاً إن كان قد تعثّر بعد لقطته |
-| Admin.Logistics / IT.Infra | يسحبان علاماتهما ويغلقان بنودهما `Withdrawn` (PLAN-62)؛ IT يعيد الصلاحيات |
-| IDCard / Archive / HR.Core / HR.Health | ACK تعويض خفيف (وسم evidence) — التعويض بالعلامة لـ PLAN-63 |
+| طرف | العلامة | التعويض |
+|---|---|---|
+| HR.Contracts | `Contract.TerminatedBySeparationId` (+ الحالة وتاريخ النهاية قبل الفصل)؛ `LeaveRequest/AdvanceRequest.CancelledBySeparationId` | العقد بحالته وتاريخ نهايته السابقين؛ الطلبات المعلقة `Pending` من جديد؛ الإجازات المعتمدة الملغاة تبقى ملغاة وتُسرد على معاملة الفصل «تُعاد يدوياً» (لا يُنشر اعتماد مرة أخرى) |
+| Payroll | `EmployeePayProfile.DeactivatedBySeparationId`؛ استقطاعات الفصل `SourceReference=SeparationRecordId={id}` | يعيد تفعيل الملف الذي أغلقه الفصل (يرفض إن وُجد ملف أحدث نشط: «يوجد ملف أجر أحدث — يلزم تدخل»)؛ يرفض استقطاعات الفصل غير المطبقة؛ يلغي مسودة EOS فقط — تسوية معتمدة أو مدفوعة أو استقطاع مطبق ← «تسوية معتمدة — يلزم عكس مالي» (تدخل؛ لا نقل أموال) |
+| HR.Core | `SeparationEffects` (المنصب الذي أخلاه) | يشغل المنصب من جديد إن بقي شاغراً بلا طلب شاغر مفتوح؛ وإلا «المنصب أُسند لغيره أو له طلب شاغر مفتوح — يلزم تدخل» |
+| IDCard | `IssuedCard.RevokedBySeparationId` (+ الحالة وتاريخ الإلغاء والإلغاء العاجل قبل الفصل) | كل بطاقة بحالتها السابقة حرفياً (المفقودة تبقى `Lost`) |
+| IT.Infra | `SystemPermissionRecord.RevokedBySeparationId`؛ `UserDevice.PendingSeparationRecordId` | الصلاحيات التي سحبها هذا الفصل وحده تعود؛ بنود الأجهزة `Withdrawn` (PLAN-62) |
+| Admin.Logistics | `AssetAssignment.PendingSeparationRecordId` | بنود العهد `Withdrawn`؛ لا تُعاد عهدة آلياً (PLAN-62) |
+| Auth.Directory | `AuthUser.IdpDisabledBySeparationId` ولقطة الأدوار | يفعّل الحساب بأدوار اللقطة نفسها ثم يقرأها راجعاً؛ المعطّل لسبب آخر يبقى معطّلاً (PLAN-62) |
+| HR.Health | بطاقة التأمين بعلامة `separation-saga:{id:N}` | تُعاد البطاقة التي ألغاها هذا الفصل وحده |
+| Records.Archive | — | إقرار تعويض (لا أثر يُعاد) |
 
-Resume يعيد Dispatch للأطراف المعلّقة فقط. إلغاء التنفيذ عبر التدخل (`POST api/process-interventions/{id}/cancel`) يتطلب دور الاعتماد
-(`HrContractsApprove`) وسبباً لا يقل عن 20 حرفاً؛ ومصير السجل بعد التعويض (يبقى `AwaitingIntervention` ظاهراً) لـ PLAN-63.
+تعذّر تعويض طرف ← `ISeparationPartyFaulted` بـ`Compensated=true` ← تدخل، والملحمة تبقى في وضع التعويض (`IsCompensating`). الاستئناف
+يرسل التعويض للأطراف المعلّقة وحدها، ولا يُنفّذ الفصل أبداً. اكتمال التعويض ← السجل والمعاملة `Cancelled` في حفظ واحد، وبنود براءة الذمة
+المفتوحة `Withdrawn`. لا `ISeparationCompleted` في مسار الإلغاء.
