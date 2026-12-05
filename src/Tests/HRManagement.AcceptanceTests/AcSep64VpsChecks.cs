@@ -224,7 +224,7 @@ public partial class AcOps36VpsBootTests
 
         // The script, as the owner runs it: the cookie header in a variable of the child process only.
         Directory.CreateDirectory(Sep64Out);
-        var start = new ProcessStartInfo("pwsh", ["-NoProfile", "-File", Path.Combine(AcceptanceHarness.RepoRoot, "scripts", "sep064-legacy-settlements-report.ps1"),
+        var start = new ProcessStartInfo("pwsh", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", Path.Combine(AcceptanceHarness.RepoRoot, "scripts", "sep064-legacy-settlements-report.ps1"),
             "-BaseUrl", $"https://{AppDomain}", "-OutDir", Sep64Out])
         { RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = AcceptanceHarness.RepoRoot };
         start.Environment["HRM_SESSION_COOKIE"] = cookies.GetCookieHeader(new Uri($"https://{AppDomain}/ui/payroll/"));
