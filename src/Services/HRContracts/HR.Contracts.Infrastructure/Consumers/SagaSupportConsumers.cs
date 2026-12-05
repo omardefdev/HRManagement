@@ -1,5 +1,7 @@
 using HR.Contracts.Application.Abstractions;
+using HR.Contracts.Application.Features.LeaveRequests;
 using HR.Contracts.Application.Features.SeparationRecords;
+using HR.Contracts.Domain.Entities;
 using HR.Contracts.Domain.Enums;
 using HR.Contracts.Domain.Services;
 using HR.Contracts.Infrastructure.Data;
@@ -7,7 +9,9 @@ using HR.Contracts.Infrastructure.Sagas;
 using HRManagement.MessageContracts.Commands;
 using HRManagement.MessageContracts.Events;
 using HRManagement.ServiceDefaults;
+using HRManagement.ServiceDefaults.Messaging;
 using HRManagement.SharedKernel.Entities;
+using HRManagement.SharedKernel.Enums;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -63,6 +67,15 @@ public class SeparationSagaFinalizedConsumer(
 {
     public const string CompletedReason = "اكتملت رحلة الفصل: أقرّت جميع الأطراف الإلزامية (النظام)";
 
+    /// <summary>PLAN-63 (P-6): the compensation's end, the system as the actor.</summary>
+    public const string CancelledReason = "اكتمل التعويض: أُلغي الفصل (النظام)";
+
+    /// <summary>PLAN-63 (P-5): an intervention the saga's end left open (a late acknowledgement ended it, no person resumed it).</summary>
+    public const string InterventionClosedByEndNote = "اكتملت الأطراف بعد التدخل (النظام)";
+
+    /// <summary>The clearance items a cancelled separation gives back.</summary>
+    public const string WithdrawnByCancelEvidence = "separation-cancelled";
+
     /// <summary>
     /// PLAN-60 (§5): a successful saga completes the record — <c>Executing</c> (or <c>AwaitingIntervention</c> resumed) → <c>Completed</c> —
     /// and its own transaction, found by <c>SeparationRecordId</c>, follows. The saga's row is the parties' truth: an item of a party it
@@ -74,7 +87,9 @@ public class SeparationSagaFinalizedConsumer(
         var message = context.Message;
         if (!message.Success)
         {
-            // Compensated or abandoned: the record stays where it is, visible (PLAN-63 owns the compensation).
+            // PLAN-63 (P-6): the compensation ended — the record and its transaction are cancelled; anything else stays as it is, visible.
+            if (message.Cancelled)
+                await CancelledAsync(context, message.SeparationRecordId, context.CancellationToken);
             return;
         }
 
@@ -121,7 +136,74 @@ public class SeparationSagaFinalizedConsumer(
                 repository, record, SeparationStatus.Executing, null, "استئناف آلي عند اكتمال الأطراف (النظام)", context.CancellationToken);
         await SeparationStatusSync.TransitionAsync(
             repository, record, SeparationStatus.Completed, null, CompletedReason, context.CancellationToken);
+        await CloseOpenInterventionsAsync(record.Id, context.CancellationToken);
         await db.SaveChangesAsync(context.CancellationToken);
+    }
+
+    /// <summary>
+    /// PLAN-63 (P-6): <c>Cancelled=true</c> — the record <c>Cancelled</c> (through Compensating when an intervention still held it) and its
+    /// transaction <c>Cancelled</c>, found by <c>SeparationRecordId</c>, in one save; its open clearance items withdrawn and its clearance
+    /// status recomputed; an intervention its end left open closed. Idempotent: a record already cancelled is left as it is.
+    /// </summary>
+    private async Task CancelledAsync(ConsumeContext context, Guid separationRecordId, CancellationToken ct)
+    {
+        await SeparationClearanceChecklist.LockAsync(db, separationRecordId, ct);
+        var record = await db.SeparationRecords.FirstOrDefaultAsync(r => r.Id == separationRecordId, ct);
+        if (record is null || record.Status == SeparationStatus.Cancelled)
+            return;
+        if (!SeparationWorkflowRules.RunningStatuses.Contains(record.Status))
+        {
+            logger.LogWarning("Separation {RecordId} cancelled by its saga while {Status}; left as it is.", record.Id, record.Status);
+            return;
+        }
+
+        var reason = record.CancellationReason ?? CancelledReason;
+        if (record.Status != SeparationStatus.Compensating)
+            await SeparationStatusSync.TransitionAsync(repository, record, SeparationStatus.Compensating, null, reason, ct);
+        // The cancel's own reason stays the record's; the actor is the system (null).
+        await SeparationStatusSync.TransitionAsync(repository, record, SeparationStatus.Cancelled, null, reason, ct);
+
+        var items = await db.SeparationClearanceItems.Where(i => i.SeparationRecordId == record.Id).ToListAsync(ct);
+        foreach (var item in items.Where(i => i.Status == SeparationClearanceItemStatus.Open))
+        {
+            item.Status = SeparationClearanceItemStatus.Withdrawn;
+            item.Resolution = SeparationClearanceResolutions.Withdrawn;
+            item.EvidenceRef = WithdrawnByCancelEvidence;
+            item.ClosedAt = DateTime.UtcNow;
+        }
+
+        var status = SeparationClearanceRules.Compute(SeparationClearanceRules.ReportedServices(record), items);
+        if (status != record.ClearanceStatus)
+        {
+            record.ClearanceStatus = status;
+            await context.Publish<ISeparationClearanceStatusChanged>(new
+            {
+                SeparationRecordId = record.Id,
+                record.EmployeeId,
+                Status = status.ToString(),
+                OpenItems = SeparationClearanceRules.OpenCount(items),
+                ChangedAt = DateTime.UtcNow,
+                TenantId = record.TenantId == Guid.Empty ? (Guid?)null : record.TenantId,
+                SchemaVersion = 1
+            }, ct);
+        }
+
+        await CloseOpenInterventionsAsync(record.Id, ct);
+        await db.SaveChangesAsync(ct);
+    }
+
+    private async Task CloseOpenInterventionsAsync(Guid separationRecordId, CancellationToken ct)
+    {
+        var open = await db.ProcessInterventions
+            .Where(i => i.SagaType == SagaTypeNames.Separation && i.CorrelationId == separationRecordId
+                        && i.Status == ProcessInterventionStatuses.Open)
+            .ToListAsync(ct);
+        foreach (var intervention in open)
+        {
+            intervention.Status = ProcessInterventionStatuses.Resolved;
+            intervention.ResolvedAt = DateTime.UtcNow;
+            intervention.ResolutionNotes = InterventionClosedByEndNote;
+        }
     }
 }
 
@@ -151,16 +233,24 @@ public class SeparationPartyAckChecklistConsumer(
             return;
         }
 
+        if (m.Compensated)
+        {
+            logger.LogInformation("Separation {RecordId}: {Party}'s acknowledgement of a compensation completes no item.", m.SeparationRecordId, m.Party);
+            return;
+        }
+
         if (record is null || record.Status is not (SeparationStatus.Executing or SeparationStatus.AwaitingIntervention))
             return;
 
+        // PLAN-63 (P-5): the saga's mode, not its state's name — any acknowledgement while compensating (or after the cancel) completes
+        // no item, wherever the saga waits (an intervention included).
         var saga = await db.SeparationSagaStates.AsNoTracking()
             .Where(s => s.SeparationRecordId == m.SeparationRecordId)
-            .Select(s => s.CurrentState)
+            .Select(s => new { s.CurrentState, s.IsCompensating })
             .FirstOrDefaultAsync(context.CancellationToken);
-        if (saga is "Compensating" or "Cancelled")
+        if (saga is not null && (saga.IsCompensating || saga.CurrentState == "Cancelled"))
         {
-            logger.LogInformation("Separation {RecordId}: {Party}'s acknowledgement of a compensation completes no item.", m.SeparationRecordId, m.Party);
+            logger.LogInformation("Separation {RecordId}: {Party}'s acknowledgement while compensating completes no item.", m.SeparationRecordId, m.Party);
             return;
         }
 
@@ -244,43 +334,186 @@ public class SeparationPartyAckChecklistConsumer(
     }
 }
 
-/// <summary>INT-003: Contracts party — marks checklist mirror from saga ACK path for ContractTerminated evidence already done pre-start.</summary>
+/// <summary>
+/// PLAN-63 (§3, P-9): HR.Contracts' separation party, the first of the saga's parties (through <see cref="PartyAckFlow"/>).
+/// <list type="bullet">
+/// <item>Its execution cancels the leaver's pending leave and advance requests («إنهاء خدمة», the separation's marker), and his approved
+/// leaves that start after the effective date through the leave's own cancellation (the balance credited back, the transaction
+/// cancelled, <c>ILeaveCancelled</c> published here); evidence <c>contracts:leave={n}:advance={m}</c> (its item PendingRequestsClosed).</item>
+/// <item>Its compensation gives back the contract the execution ended (its status and end date before), the pending requests it cancelled
+/// (Pending again), and lists the approved leaves it cancelled for manual re-entry on the separation's transaction — never publishing an
+/// approval again. Nothing older is touched: every step filters on this separation's marker.</item>
+/// </list>
+/// </summary>
 public class ContractsSeparationPartyConsumer(
     ContractsDbContext db,
+    IContractsRepository repository,
     ILogger<ContractsSeparationPartyConsumer> logger) : IConsumer<IExecuteSeparationParty>
 {
+    public const string SeparationCancellationReason = "إنهاء خدمة";
+    public const string ReEntryNote = "إجازات معتمدة أُلغيت بإنهاء الخدمة ثم أُلغي الفصل — تُعاد يدوياً";
+
     public async Task Consume(ConsumeContext<IExecuteSeparationParty> context)
     {
         var m = context.Message;
         if (!string.Equals(m.Party, ProcessParties.Contracts, StringComparison.OrdinalIgnoreCase))
             return;
 
-        if (m.Compensate)
+        await PartyAckFlow.RunAsync(context, async () =>
         {
-            // PLAN-60: the record's status follows its own transitions; undoing an execution is PLAN-63's compensation.
+            var evidence = m.Compensate ? await CompensateAsync(m, context.CancellationToken) : await ExecuteAsync(context);
             await context.Publish<ISeparationPartyCompleted>(new
             {
                 m.SeparationRecordId,
                 m.EmployeeId,
                 m.Party,
-                EvidenceRef = "contracts:compensate-unpublished",
+                EvidenceRef = evidence,
                 m.CorrelationId,
-                m.TenantId
+                m.TenantId,
+                Compensated = m.Compensate
             });
-            return;
-        }
-
-        logger.LogInformation("Contracts separation party ACK for {Id}", m.SeparationRecordId);
-        await context.Publish<ISeparationPartyCompleted>(new
+        }, ex => context.Publish<ISeparationPartyFaulted>(new
         {
             m.SeparationRecordId,
             m.EmployeeId,
             m.Party,
-            EvidenceRef = "contracts:ack",
+            Reason = ex.Message,
             m.CorrelationId,
-            m.TenantId
-        });
-        await db.SaveChangesAsync(context.CancellationToken);
+            m.TenantId,
+            Compensated = m.Compensate
+        }));
+    }
+
+    private async Task<string> ExecuteAsync(ConsumeContext<IExecuteSeparationParty> context)
+    {
+        var m = context.Message;
+        var ct = context.CancellationToken;
+        // One command of this separation at a time (the bus runs up to eight of the endpoint at once).
+        await SeparationClearanceChecklist.LockAsync(db, m.SeparationRecordId, ct);
+
+        var pendingLeaves = await db.LeaveRequests
+            .Where(l => l.EmployeeId == m.EmployeeId && l.Status == ApprovalStatus.Pending)
+            .ToListAsync(ct);
+        foreach (var leave in pendingLeaves)
+            Mark(leave, m.SeparationRecordId, ApprovalStatus.Pending);
+
+        var pendingAdvances = await db.AdvanceRequests
+            .Where(a => a.EmployeeId == m.EmployeeId && a.Status == ApprovalStatus.Pending)
+            .ToListAsync(ct);
+        foreach (var advance in pendingAdvances)
+        {
+            advance.Status = ApprovalStatus.Cancelled;
+            advance.CancelledBySeparationId = m.SeparationRecordId;
+            advance.CancellationReason = SeparationCancellationReason;
+        }
+
+        var effective = DateOnly.FromDateTime(m.EffectiveDate);
+        var approvedLater = await db.LeaveRequests
+            .Where(l => l.EmployeeId == m.EmployeeId && l.Status == ApprovalStatus.Approved && l.StartDate > effective)
+            .ToListAsync(ct);
+        var approvedCancelled = 0;
+        foreach (var leave in approvedLater)
+        {
+            if (!await LeaveCancellation.CancelApprovedAsync(repository, leave, null, $"{SeparationCancellationReason} (النظام)", ct))
+                continue;
+            leave.CancelledBySeparationId = m.SeparationRecordId;
+            leave.StatusBeforeSeparation = ApprovalStatus.Approved;
+            leave.CancellationReason = SeparationCancellationReason;
+            approvedCancelled++;
+            // PLAN-63 (§3): the leave's own cancellation's event, published by this party (Payroll and HR.Core consume it).
+            await context.Publish<ILeaveCancelled>(new
+            {
+                TransactionId = leave.ServiceTransactionId ?? Guid.Empty,
+                LeaveRequestId = leave.Id,
+                leave.EmployeeId,
+                CancelledBy = Guid.Empty,
+                OccurredAt = DateTime.UtcNow,
+                m.CorrelationId,
+                SourceSystem = "HR.Contracts",
+                LeaveType = leave.LeaveType.ToString(),
+                StartDate = leave.StartDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
+                EndDate = leave.EndDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
+                leave.DurationDays
+            }, ct);
+        }
+
+        await db.SaveChangesAsync(ct);
+        logger.LogInformation("Separation {Id}: HR.Contracts closed {Leaves} leave(s) ({Approved} approved later) and {Advances} advance(s).",
+            m.SeparationRecordId, pendingLeaves.Count + approvedCancelled, approvedCancelled, pendingAdvances.Count);
+        return $"contracts:leave={pendingLeaves.Count + approvedCancelled}:advance={pendingAdvances.Count}";
+    }
+
+    private static void Mark(LeaveRequest leave, Guid separationRecordId, ApprovalStatus before)
+    {
+        leave.Status = ApprovalStatus.Cancelled;
+        leave.CancelledBySeparationId = separationRecordId;
+        leave.StatusBeforeSeparation = before;
+        leave.CancellationReason = SeparationCancellationReason;
+    }
+
+    private async Task<string> CompensateAsync(IExecuteSeparationParty m, CancellationToken ct)
+    {
+        await SeparationClearanceChecklist.LockAsync(db, m.SeparationRecordId, ct);
+
+        var contracts = await db.Contracts
+            .Where(c => c.EmployeeId == m.EmployeeId && c.TerminatedBySeparationId == m.SeparationRecordId)
+            .ToListAsync(ct);
+        foreach (var contract in contracts)
+        {
+            contract.Status = contract.StatusBeforeSeparation ?? contract.Status;
+            contract.EndDate = contract.EndDateBeforeSeparation;
+            contract.TerminatedBySeparationId = null;
+            contract.StatusBeforeSeparation = null;
+            contract.EndDateBeforeSeparation = null;
+        }
+
+        var leaves = await db.LeaveRequests
+            .Where(l => l.EmployeeId == m.EmployeeId && l.CancelledBySeparationId == m.SeparationRecordId)
+            .ToListAsync(ct);
+        var restoredLeaves = 0;
+        foreach (var leave in leaves.Where(l => l.StatusBeforeSeparation == ApprovalStatus.Pending && l.Status == ApprovalStatus.Cancelled))
+        {
+            leave.Status = ApprovalStatus.Pending;
+            leave.CancelledBySeparationId = null;
+            leave.StatusBeforeSeparation = null;
+            leave.CancellationReason = null;
+            restoredLeaves++;
+        }
+
+        var advances = await db.AdvanceRequests
+            .Where(a => a.EmployeeId == m.EmployeeId && a.CancelledBySeparationId == m.SeparationRecordId && a.Status == ApprovalStatus.Cancelled)
+            .ToListAsync(ct);
+        foreach (var advance in advances)
+        {
+            advance.Status = ApprovalStatus.Pending;
+            advance.CancelledBySeparationId = null;
+            advance.CancellationReason = null;
+        }
+
+        // The approved leaves this separation cancelled stay cancelled (no approval is ever published again): listed for re-entry.
+        var reEnter = leaves.Where(l => l.StatusBeforeSeparation == ApprovalStatus.Approved).Select(l => l.Id).ToList();
+        if (reEnter.Count > 0)
+        {
+            var transaction = await db.ServiceTransactions.Include(t => t.StateHistory)
+                .FirstOrDefaultAsync(t => t.SeparationRecordId == m.SeparationRecordId, ct);
+            var line = $"{ReEntryNote}: {string.Join("، ", reEnter)}";
+            if (transaction is not null && !transaction.StateHistory.Any(h => h.Reason == line))
+            {
+                var before = transaction.StateHistory.Count;
+                transaction.AppendHistory(null, line);
+                foreach (var row in transaction.StateHistory.Skip(before).ToList())
+                    db.Add(row);
+            }
+
+            logger.LogWarning("Separation {Id} compensated: {Count} approved leave(s) to re-enter by hand: {Leaves}",
+                m.SeparationRecordId, reEnter.Count, string.Join(",", reEnter));
+        }
+
+        await db.SaveChangesAsync(ct);
+        var evidence = $"contracts:compensated:contract={contracts.Count}:leave={restoredLeaves}:advance={advances.Count}:reenter={reEnter.Count}";
+        if (reEnter.Count > 0)
+            evidence += ":" + string.Join(",", reEnter.Select(id => id.ToString("N")[..8]));
+        return evidence.Length <= 256 ? evidence : evidence[..256];
     }
 }
 

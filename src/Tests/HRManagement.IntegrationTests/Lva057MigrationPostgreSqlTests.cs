@@ -70,25 +70,53 @@ public sealed class Lva057MigrationPostgreSqlTests(PostgreSqlFixture fixture)
     }
 
     /// <summary>
-    /// An employee of an agency, written through the model as the superuser on the previous schema (the Employees table is not
-    /// changed by this migration, so the current model writes it as it stands).
+    /// An employee of an agency, written as the superuser on the previous schema. PLAN-63 added columns to <c>Employees</c> after this
+    /// migration (the rehire's), so the current model no longer fits the previous schema: the row is written by SQL with the previous
+    /// schema's own required columns (read from it), the employee's identity as before.
     /// </summary>
     private static async Task<Guid> EmployeeAsync(string admin, Guid tenant)
     {
         var id = Guid.NewGuid();
-        await using var db = Db(admin, tenant);
-        db.Employees.Add(new Employee
+        var required = (await Pol047Pg.ScalarAsync<string>(admin, """
+            SELECT string_agg(column_name || ':' || data_type, ',') FROM information_schema.columns
+            WHERE table_schema = 'public' AND table_name = 'Employees' AND is_nullable = 'NO' AND column_default IS NULL
+            """)).Split(',', StringSplitOptions.RemoveEmptyEntries);
+        var known = new Dictionary<string, string>
         {
-            Id = id,
-            FirstName = "موظف",
-            LastName = "ترحيل",
-            FullName = "موظف ترحيل",
-            NationalId = "N" + id.ToString("N")[..10],
-            BirthDate = new DateTime(1990, 1, 1, 0, 0, 0, DateTimeKind.Utc),
-            Gender = Gender.Male,
-            CurrentStatus = EmploymentStatus.Active
-        });
-        await db.SaveChangesAsync();
+            ["Id"] = $"'{id}'",
+            ["TenantId"] = $"'{tenant}'",
+            ["FirstName"] = "'موظف'",
+            ["LastName"] = "'ترحيل'",
+            ["FullName"] = "'موظف ترحيل'",
+            ["NationalId"] = $"'N{id.ToString("N")[..10]}'",
+            ["BirthDate"] = "'1990-01-01'",
+            ["Gender"] = ((int)Gender.Male).ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["CurrentStatus"] = ((int)EmploymentStatus.Active).ToString(System.Globalization.CultureInfo.InvariantCulture)
+        };
+        var columns = new List<string>();
+        var values = new List<string>();
+        foreach (var column in required)
+        {
+            var parts = column.Split(':', 2);
+            columns.Add($"\"{parts[0]}\"");
+            values.Add(known.TryGetValue(parts[0], out var value) ? value : parts[1] switch
+            {
+                "uuid" => $"'{Guid.Empty}'",
+                "integer" or "smallint" or "bigint" or "numeric" => "0",
+                "boolean" => "false",
+                "date" => "'1990-01-01'",
+                var t when t.StartsWith("timestamp", StringComparison.Ordinal) => "now()",
+                _ => "''"
+            });
+        }
+
+        foreach (var (column, value) in known.Where(k => !required.Any(r => r.StartsWith(k.Key + ":", StringComparison.Ordinal))))
+        {
+            columns.Add($"\"{column}\"");
+            values.Add(value);
+        }
+
+        await Pol047Pg.ExecAsync(admin, $"INSERT INTO \"Employees\" ({string.Join(",", columns)}) VALUES ({string.Join(",", values)});");
         return id;
     }
 

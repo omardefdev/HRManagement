@@ -86,6 +86,9 @@ public static class IntegrationTestHelpers
             return mock.Object;
         });
         HR.Core.Infrastructure.AttendanceDependencyInjection.AddHrAttendance(services);
+        // PLAN-63 (§4): the separation's completion reads Separation:Rehire:EligibilityByType (the host's configuration; none here: the defaults).
+        Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddSingleton<Microsoft.Extensions.Configuration.IConfiguration>(
+            services, new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build());
         services.AddScoped<HR.Core.Infrastructure.Integration.AttendanceIntegrationService>();
         services.AddScoped<HR.Core.Infrastructure.Integration.EmployeeIntegrationService>();
     }

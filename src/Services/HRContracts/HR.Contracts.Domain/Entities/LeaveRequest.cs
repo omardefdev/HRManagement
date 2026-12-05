@@ -39,4 +39,16 @@ public class LeaveRequest : AuditableEntity
     public string? Notes { get; set; }
 
     public Guid? ServiceTransactionId { get; set; }
+
+    /// <summary>
+    /// PLAN-63 (§3): the separation whose HR.Contracts party cancelled this request («إنهاء خدمة»), and its status before (Pending, or an
+    /// approved leave that started after the effective date). Its compensation gives a pending one back to Pending; an approved one it
+    /// lists for manual re-entry (the approval is never published again).
+    /// </summary>
+    public Guid? CancelledBySeparationId { get; set; }
+
+    public HRManagement.SharedKernel.Enums.ApprovalStatus? StatusBeforeSeparation { get; set; }
+
+    [System.ComponentModel.DataAnnotations.MaxLength(200)]
+    public string? CancellationReason { get; set; }
 }

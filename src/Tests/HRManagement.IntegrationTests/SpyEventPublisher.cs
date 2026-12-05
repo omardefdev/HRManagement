@@ -7,6 +7,7 @@ public sealed class SpyEventPublisher : IEventPublisher
 {
     public int ContractActivatedCount { get; private set; }
     public int SeparationCompletedCount { get; private set; }
+    public string? LastDecisionNumber { get; private set; }
     public int SeparationSagaStartedCount { get; private set; }
     public int SeparationSagaCancelledCount { get; private set; }
     public int LeaveApprovedCount { get; private set; }
@@ -134,9 +135,11 @@ public sealed class SpyEventPublisher : IEventPublisher
         Guid? contractId = null,
         int remainingLeaveDays = 0,
         string? sourceLegalRegimeId = null,
-        string? payrollRegimeCode = null)
+        string? payrollRegimeCode = null,
+        string? decisionNumber = null)
     {
         SeparationSagaStartedCount++;
+        LastDecisionNumber = decisionNumber;
         SeparationCompletedCount++; // legacy assertion alias: orchestration started
         LastSeparationEmployeeId = employeeId;
         return Task.CompletedTask;
@@ -149,10 +152,4 @@ public sealed class SpyEventPublisher : IEventPublisher
         return Task.CompletedTask;
     }
 
-    public Task PublishSeparationStepCompletedAsync(
-        Guid separationRecordId,
-        Guid employeeId,
-        string stepName,
-        string? notes,
-        CancellationToken ct) => Task.CompletedTask;
 }

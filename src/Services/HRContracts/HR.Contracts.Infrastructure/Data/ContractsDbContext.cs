@@ -13,8 +13,9 @@ public class ContractsDbContext : TenantAwareDbContext
     /// <summary>PLAN-60 (§6): at most one open separation record per employee; its violation reads «يوجد سجل فصل مفتوح لهذا الموظف».</summary>
     public const string SeparationRecordOpenIndexName = "IX_SeparationRecords_Tenant_Employee_Open";
 
+    /// <summary>PLAN-63 (P-6): Compensating is open too (the record still holds the employee until the compensation ends).</summary>
     public const string SeparationRecordOpenIndexFilter =
-        "\"Status\" IN ('Draft', 'PendingApproval', 'Approved', 'Executing', 'AwaitingIntervention')";
+        "\"Status\" IN ('Draft', 'PendingApproval', 'Approved', 'Executing', 'AwaitingIntervention', 'Compensating')";
 
     public const string ServiceTransactionSeparationIndexName = "IX_ServiceTransactions_SeparationRecordId";
 
@@ -86,6 +87,12 @@ public class ContractsDbContext : TenantAwareDbContext
             entity.Property(e => e.Status)
                   .HasConversion<string>()
                   .HasMaxLength(50);
+
+            // PLAN-63 (P-9): the separation's marker on the contract it ended, with the status before (as the status is stored).
+            entity.Property(e => e.StatusBeforeSeparation)
+                  .HasConversion<string>()
+                  .HasMaxLength(50);
+            entity.HasIndex(e => e.TerminatedBySeparationId);
 
             // FUN-029: offer terms from ICandidateAccepted v4.
             entity.Property(e => e.GradeCode).HasMaxLength(50);
@@ -201,6 +208,12 @@ public class ContractsDbContext : TenantAwareDbContext
             entity.HasIndex(e => new { e.TenantId, e.EmployeeId, e.Status })
                 .HasDatabaseName("IX_LeaveRequests_Tenant_Employee_Status");
 
+            // PLAN-63 (§3): the separation that cancelled the request, and its status before.
+            entity.Property(e => e.StatusBeforeSeparation)
+                  .HasConversion<string>()
+                  .HasMaxLength(50);
+            entity.HasIndex(e => e.CancelledBySeparationId);
+
             entity.ConfigureOptimisticConcurrency(this);
         });
 
@@ -212,6 +225,9 @@ public class ContractsDbContext : TenantAwareDbContext
             entity.Property(e => e.Status)
                   .HasConversion<string>()
                   .HasMaxLength(50);
+
+            // PLAN-63 (§3): the separation that cancelled the pending request.
+            entity.HasIndex(e => e.CancelledBySeparationId);
 
             entity.ConfigureOptimisticConcurrency(this);
         });
@@ -364,6 +380,8 @@ public class ContractsDbContext : TenantAwareDbContext
             e.Property(x => x.CompletedParties).HasMaxLength(500);
             e.Property(x => x.SourceLegalRegimeId).HasMaxLength(50);
             e.Property(x => x.PayrollRegimeCode).HasMaxLength(50);
+            // PLAN-63 (P-5): the saga's mode, whether this release started it (older rows: false), and the decision's number.
+            e.Property(x => x.DecisionNumber).HasMaxLength(64);
         });
         modelBuilder.Entity<HR.Contracts.Infrastructure.Sagas.HireCaseSagaState>(e =>
         {

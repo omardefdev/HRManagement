@@ -34,6 +34,10 @@ internal static class SeparationRecordSupport
         if (record.EffectiveDate < contract.StartDate)
             return (contract, $"تاريخ النفاذ ({record.EffectiveDate:yyyy-MM-dd}) يسبق بداية العقد ({contract.StartDate:yyyy-MM-dd}).");
 
+        // PLAN-63 (P-9): the contract keeps what it was before this separation, so a cancel gives back exactly that.
+        contract.TerminatedBySeparationId = record.Id;
+        contract.StatusBeforeSeparation = contract.Status;
+        contract.EndDateBeforeSeparation = contract.EndDate;
         ContractWorkflowRules.Terminate(contract, record.EffectiveDate);
         return (contract, null);
     }

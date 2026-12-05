@@ -316,7 +316,8 @@ public class OutboxAtomicityIntegrationTests
 
         public Task StartSeparationSagaAsync(
             Guid separationRecordId, Guid employeeId, string separationType, DateOnly effectiveDate, CancellationToken ct,
-            Guid? contractId = null, int remainingLeaveDays = 0, string? sourceLegalRegimeId = null, string? payrollRegimeCode = null) =>
+            Guid? contractId = null, int remainingLeaveDays = 0, string? sourceLegalRegimeId = null, string? payrollRegimeCode = null,
+            string? decisionNumber = null) =>
             Task.CompletedTask;
 
         public Task CancelSeparationSagaAsync(Guid separationRecordId, string reason, CancellationToken ct) =>
@@ -325,10 +326,6 @@ public class OutboxAtomicityIntegrationTests
         public Task StartHireSagaAsync(
             Guid serviceTransactionId, Guid employeeId, Guid? contractId, CancellationToken ct,
             Guid? recruitmentApplicationId = null) =>
-            Task.CompletedTask;
-
-        public Task PublishSeparationStepCompletedAsync(
-            Guid separationRecordId, Guid employeeId, string stepName, string? notes, CancellationToken ct) =>
             Task.CompletedTask;
 
         public Task PublishHireCaseCompletedAsync(

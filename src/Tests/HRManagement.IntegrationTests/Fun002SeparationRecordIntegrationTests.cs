@@ -148,10 +148,12 @@ public class Fun002SeparationRecordIntegrationTests
         }
     }
 
-    // PLAN-60 (§1, rule 2): before, an executed record was cancelled while its date was in the future and its saga compensated. An
-    // executing separation is never cancelled here: undoing it is PLAN-63's compensation path.
+    // PLAN-60 (§1, rule 2): before, an executed record was cancelled while its date was in the future and its saga compensated; PLAN-60
+    // refused any cancel after the execution. PLAN-63 (P-12, the premise flipped): the executed record's cancel is the compensation —
+    // with a reason of 20 characters or more the record goes to Compensating (not Cancelled: the saga's end cancels it) and the saga is
+    // told once; with a short reason nothing moves.
     [Fact]
-    public async Task Cancel_after_the_execution_is_refused_until_PLAN63()
+    public async Task Cancel_after_the_execution_goes_through_the_compensation()
     {
         var (scope, spy, db) = await CreateScopeAsync();
         using (scope)
@@ -162,14 +164,19 @@ public class Fun002SeparationRecordIntegrationTests
             var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
             var (ok, err) = await mediator.Send(new CancelSeparationCommand(id, "قبل النفاذ", Guid.NewGuid()));
             Assert.False(ok);
-            Assert.Equal(SeparationWorkflowRules.ExecutingCancelMessage, err);
+            Assert.Equal(SeparationWorkflowRules.ExecutionCancelReasonTooShortMessage, err);
             Assert.Equal(0, spy.SeparationSagaCancelledCount);
+
+            (ok, err) = await mediator.Send(new CancelSeparationCommand(id, "FUN-002: إلغاء فصل قيد التنفيذ بسبب كافٍ", Guid.NewGuid()));
+            Assert.True(ok, err);
+            Assert.Equal(1, spy.SeparationSagaCancelledCount);
+            Assert.Equal(id, spy.LastCancelledSeparationRecordId);
             Assert.Equal(1, spy.SeparationSagaStartedCount);
 
             db.ChangeTracker.Clear();
             var stored = await db.SeparationRecords.SingleAsync(r => r.Id == id);
             Assert.False(stored.IsCancelled);
-            Assert.Equal(SeparationStatus.Executing, stored.Status);
+            Assert.Equal(SeparationStatus.Compensating, stored.Status);
         }
     }
 

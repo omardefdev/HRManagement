@@ -3,7 +3,9 @@ using HR.Core.Domain.Enums;
 using HR.Core.Domain.Services;
 using HR.Core.Infrastructure.Data;
 using HR.Core.Infrastructure.Services.Establishment;
+using HR.Core.Infrastructure.Services.Separation;
 using HRManagement.MessageContracts.Commands;
+using HRManagement.ServiceDefaults.Messaging;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -33,22 +35,46 @@ public class ProcessPartyAckConsumers :
         _logger = logger;
     }
 
+    /// <summary>
+    /// PLAN-63 (§1): HR.Core's separation party is real. Its execution checks the status can change (or faults with the transition's
+    /// message, rule: no silent warning), vacates the employee's position with a <c>Vacated</c> version carrying the decision's number, and
+    /// acknowledges <c>hrcore:vacated:{positionId}</c> (or <c>hrcore:no-position</c>). Its compensation occupies that position again when
+    /// it is still vacant with no requisition open on it, or faults into an intervention. Both through <see cref="PartyAckFlow"/>.
+    /// </summary>
     public async Task Consume(ConsumeContext<IExecuteSeparationParty> context)
     {
         var m = context.Message;
         if (!string.Equals(m.Party, ProcessParties.HrCore, StringComparison.OrdinalIgnoreCase))
             return;
 
-        _logger.LogInformation("HR.Core separation party for {Id}", m.SeparationRecordId);
-        await context.Publish<ISeparationPartyCompleted>(new
+        _logger.LogInformation("HR.Core separation party for {Id} (compensate={Compensate})", m.SeparationRecordId, m.Compensate);
+        var effects = new SeparationHrCoreEffectsService(_db, _establishmentService, _fundedPositionVersions);
+        await PartyAckFlow.RunAsync(context, async () =>
+        {
+            var evidence = m.Compensate
+                ? await effects.CompensateAsync(m.SeparationRecordId, m.EmployeeId, context.CancellationToken)
+                : await effects.ExecuteAsync(
+                    m.SeparationRecordId, m.EmployeeId, m.SeparationType, m.EffectiveDate, m.DecisionNumber, context.CancellationToken);
+            await context.Publish<ISeparationPartyCompleted>(new
+            {
+                m.SeparationRecordId,
+                m.EmployeeId,
+                m.Party,
+                EvidenceRef = evidence,
+                m.CorrelationId,
+                m.TenantId,
+                Compensated = m.Compensate
+            });
+        }, ex => context.Publish<ISeparationPartyFaulted>(new
         {
             m.SeparationRecordId,
             m.EmployeeId,
             m.Party,
-            EvidenceRef = "hrcore:ack",
+            Reason = ex.Message,
             m.CorrelationId,
-            m.TenantId
-        });
+            m.TenantId,
+            Compensated = m.Compensate
+        }));
     }
 
     public async Task Consume(ConsumeContext<IExecuteHireParty> context)

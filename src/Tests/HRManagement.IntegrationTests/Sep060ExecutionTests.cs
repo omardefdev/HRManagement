@@ -311,11 +311,16 @@ public sealed class Sep060ExecutionTests
         Assert.Equal(0, h.Spy.SeparationSagaCancelledCount);
     }
 
+    /// <summary>
+    /// PLAN-63 (P-12): the premise flipped — PLAN-60 refused any cancel after the execution («… (PLAN-63)»). D-SEP-6: from Executing or
+    /// AwaitingIntervention, with a reason of 20 characters or more, the record goes to Compensating with its actor, its transaction stays
+    /// Executing with a history row, and the saga is told in the same save; a short reason is refused with nothing changed; the direct
+    /// move Executing → Cancelled stays refused.
+    /// </summary>
     [Theory]
     [InlineData(SeparationStatus.Executing)]
     [InlineData(SeparationStatus.AwaitingIntervention)]
-    [InlineData(SeparationStatus.Completed)]
-    public async Task An_executed_record_is_refused_with_PLAN63s_message(SeparationStatus status)
+    public async Task An_executing_record_is_cancelled_to_Compensating_with_its_reason_and_the_saga_is_told(SeparationStatus status)
     {
         using var h = await HostAsync();
         var id = await SeparationJourneyDriver.ReadyToExecuteAsync(h.Services, Guid.NewGuid(), null, new DateOnly(2026, 11, 1));
@@ -327,8 +332,93 @@ public sealed class Sep060ExecutionTests
             await h.Db.SaveChangesAsync();
         }
 
-        Assert.Equal((false, SeparationWorkflowRules.ExecutingCancelMessage),
-            await h.Services.GetRequiredService<IMediator>().Send(new CancelSeparationCommand(id, "إلغاء بعد التنفيذ", Guid.NewGuid())));
+        var mediator = h.Services.GetRequiredService<IMediator>();
+        Assert.Equal((false, SeparationWorkflowRules.ExecutionCancelReasonTooShortMessage),
+            await mediator.Send(new CancelSeparationCommand(id, "إلغاء بعد التنفيذ", Guid.NewGuid())));
+        Assert.Equal(0, h.Spy.SeparationSagaCancelledCount);
+
+        var actor = Guid.NewGuid();
+        const string reason = "AC-SEP-63: عدول الإدارة عن الفصل بعد التنفيذ";
+        Assert.Equal((true, (string?)null), await mediator.Send(new CancelSeparationCommand(id, reason, actor)));
+
+        h.Db.ChangeTracker.Clear();
+        var record = await ReadAsync(h, id);
+        Assert.Equal(SeparationStatus.Compensating, record.Status);
+        Assert.Equal((actor, reason), (record.CompensationRequestedBy!.Value, record.CancellationReason!));
+        Assert.False(record.IsCancelled);
+        Assert.Equal((1, id), (h.Spy.SeparationSagaCancelledCount, h.Spy.LastCancelledSeparationRecordId!.Value));
+        var transaction = await h.Db.ServiceTransactions.AsNoTracking().Include(t => t.StateHistory).SingleAsync(t => t.SeparationRecordId == id);
+        Assert.Equal(ServiceTransactionState.Executing, transaction.State);
+        Assert.Contains(transaction.StateHistory, x => x.Reason != null && x.Reason.Contains(reason) && x.ChangedBy == actor);
+
+        // A second cancel while compensating is refused; the record ends only with the compensation.
+        Assert.Equal((false, SeparationWorkflowRules.AlreadyCompensatingMessage),
+            await mediator.Send(new CancelSeparationCommand(id, reason, actor)));
+        var executing = new SeparationRecord { EmployeeId = Guid.NewGuid(), EffectiveDate = new DateOnly(2026, 11, 1) };
+        SeparationWorkflowRules.ApplyLegacyBackfill(executing, wasPublished: true, sagaState: null);
+        var direct = Assert.Throws<SeparationTransitionException>(() =>
+            SeparationWorkflowRules.Transition(executing, SeparationStatus.Cancelled, actor, reason));
+        Assert.Equal(SeparationWorkflowRules.ExecutingCancelMessage, direct.Message);
+    }
+
+    [Fact]
+    public async Task A_completed_record_is_cancelled_only_by_a_corrective_decision()
+    {
+        using var h = await HostAsync();
+        var id = await SeparationJourneyDriver.ReadyToExecuteAsync(h.Services, Guid.NewGuid(), null, new DateOnly(2026, 11, 1));
+        Assert.True((await SeparationJourneyDriver.ExecuteAsync(h.Services, id)).Success);
+        var tracked = await h.Db.SeparationRecords.SingleAsync(r => r.Id == id);
+        SeparationWorkflowRules.Transition(tracked, SeparationStatus.Completed, null, "اختبار (النظام)");
+        await h.Db.SaveChangesAsync();
+
+        Assert.Equal((false, SeparationWorkflowRules.CompletedCancelMessage),
+            await h.Services.GetRequiredService<IMediator>().Send(new CancelSeparationCommand(id, "AC-SEP-63: إلغاء فصل مكتمل بلا قرار", Guid.NewGuid())));
+        Assert.Equal(0, h.Spy.SeparationSagaCancelledCount);
+    }
+
+    /// <summary>PLAN-63 (P-6): an execution from before this release — the seed's records (no saga row) or an older saga — is a person's to undo.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task An_older_execution_is_refused_as_a_manual_compensation_with_nothing_changed(bool olderSagaRow)
+    {
+        using var h = await HostAsync();
+        Guid id;
+        if (olderSagaRow)
+        {
+            id = await SeparationJourneyDriver.ReadyToExecuteAsync(h.Services, Guid.NewGuid(), null, new DateOnly(2026, 11, 1));
+            Assert.True((await SeparationJourneyDriver.ExecuteAsync(h.Services, id)).Success);
+            h.Db.SeparationSagaStates.Add(new SeparationSagaState
+            {
+                CorrelationId = id,
+                SeparationRecordId = id,
+                CurrentState = "AwaitingParties",
+                EmployeeId = Guid.NewGuid(),
+                SeparationType = "Termination",
+                PendingParties = "Payroll",
+                CompensatesByMarker = false
+            });
+        }
+        else
+        {
+            var seeded = new SeparationRecord
+            {
+                EmployeeId = Guid.NewGuid(),
+                EffectiveDate = new DateOnly(2026, 10, 1),
+                SeparationType = SeparationType.Termination
+            };
+            SeparationWorkflowRules.ApplyLegacyBackfill(seeded, wasPublished: true, sagaState: null);
+            h.Db.SeparationRecords.Add(seeded);
+            id = seeded.Id;
+        }
+
+        await h.Db.SaveChangesAsync();
+        Assert.Equal((false, SeparationWorkflowRules.LegacyExecutionCancelMessage),
+            await h.Services.GetRequiredService<IMediator>().Send(
+                new CancelSeparationCommand(id, "AC-SEP-63: إلغاء فصل سابق لهذا الإصدار", Guid.NewGuid())));
+        h.Db.ChangeTracker.Clear();
+        Assert.Equal(SeparationStatus.Executing, (await ReadAsync(h, id)).Status);
+        Assert.Equal(0, h.Spy.SeparationSagaCancelledCount);
     }
 
     // ── The interventions and the saga's end.
@@ -367,16 +457,72 @@ public sealed class Sep060ExecutionTests
     }
 
     /// <summary>
-    /// The premise flipped in PLAN-62 (P-12 g): the interventions' cancel of a separation no longer refuses. As PLAN-63's D-SEP-6 will
-    /// require of any cancelled execution, it needs the approver's policy and a reason of 20 characters or more; then it publishes the
-    /// saga's own cancellation (its compensation runs) and closes the intervention; the record's status stays as it is (PLAN-63 owns it).
-    /// Refused, nothing moves.
+    /// PLAN-63 (P-6): the intervention's resume follows the saga's mode — a compensation waiting for a person goes back to Compensating,
+    /// never to Executing; an intervention opened after the record completed is neither resumed nor cancelled here.
     /// </summary>
     [Fact]
-    public async Task The_interventions_cancel_of_a_separation_needs_the_approver_and_a_reason_then_starts_the_compensation()
+    public async Task The_resume_of_a_compensation_goes_back_to_Compensating_and_a_post_completion_intervention_is_not_resumed()
     {
         using var h = await HostAsync();
         var id = await ExecutedAsync(h);
+        var mediator = h.Services.GetRequiredService<IMediator>();
+        Assert.True((await mediator.Send(new CancelSeparationCommand(id, "AC-SEP-63: إلغاء التنفيذ ثم تعثر التعويض", Guid.NewGuid()))).Success);
+        h.Db.SeparationSagaStates.Add(new SeparationSagaState
+        {
+            CorrelationId = id,
+            SeparationRecordId = id,
+            CurrentState = "AwaitingIntervention",
+            EmployeeId = Guid.NewGuid(),
+            SeparationType = "Termination",
+            PendingParties = "IDCard",
+            CompensatesByMarker = true,
+            IsCompensating = true
+        });
+        await h.Db.SaveChangesAsync();
+        h.Db.ChangeTracker.Clear();
+        var message = Mock.Of<IProcessInterventionRequested>(m =>
+            m.SagaType == SagaTypeNames.Separation && m.CorrelationId == id && m.Reason == "انتهت مهلة انتظار إقرار التعويض" && m.FailedParty == ProcessParties.IdCard);
+        await new SeparationInterventionStatusConsumer(h.Db, h.Services.GetRequiredService<IContractsRepository>())
+            .Consume(Mock.Of<ConsumeContext<IProcessInterventionRequested>>(c => c.Message == message && c.CancellationToken == CancellationToken.None));
+        Assert.Equal(SeparationStatus.AwaitingIntervention, (await ReadAsync(h, id)).Status);
+
+        var intervention = new ProcessIntervention { SagaType = SagaTypeNames.Separation, CorrelationId = id, Reason = "مهلة التعويض", Status = ProcessInterventionStatuses.Open };
+        h.Db.ProcessInterventions.Add(intervention);
+        await h.Db.SaveChangesAsync();
+        var controller = new ProcessInterventionsController(h.Db, new Mock<IPublishEndpoint>().Object, h.Services.GetRequiredService<IContractsRepository>())
+        {
+            ControllerContext = new ControllerContext { HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext() }
+        };
+        Assert.IsType<OkObjectResult>(await controller.Resume(intervention.Id, CancellationToken.None));
+        h.Db.ChangeTracker.Clear();
+        Assert.Equal(SeparationStatus.Compensating, (await ReadAsync(h, id)).Status);
+
+        // A completed record's intervention (HR.Core refused the status after the completion): no resume.
+        var completedId = await ExecutedAsync(h);
+        var tracked = await h.Db.SeparationRecords.SingleAsync(r => r.Id == completedId);
+        SeparationWorkflowRules.Transition(tracked, SeparationStatus.Completed, null, "اختبار (النظام)");
+        var afterCompletion = new ProcessIntervention { SagaType = SagaTypeNames.Separation, CorrelationId = completedId, Reason = "تعذر تطبيق الحالة في HR.Core", Status = ProcessInterventionStatuses.Open };
+        h.Db.ProcessInterventions.Add(afterCompletion);
+        await h.Db.SaveChangesAsync();
+        var refused = Assert.IsType<BadRequestObjectResult>(await controller.Resume(afterCompletion.Id, CancellationToken.None));
+        Assert.Equal(ProcessInterventionsController.PostCompletionNoResumeMessage, refused.Value);
+        h.Db.ChangeTracker.Clear();
+        Assert.Equal(ProcessInterventionStatuses.Open, (await h.Db.ProcessInterventions.AsNoTracking().SingleAsync(i => i.Id == afterCompletion.Id)).Status);
+    }
+
+    /// <summary>
+    /// PLAN-62 (P-12 g) let the interventions' cancel of a separation start the compensation itself; PLAN-63 (P-6, P-12) makes it the one
+    /// cancel path: through <c>CancelSeparationCommand</c>, with the approver's policy and a reason of 20 characters or more. Refused,
+    /// nothing moves. Accepted, the record goes to Compensating with this person, the saga is told once (through the command's outbox, never
+    /// the controller's own publish), and the intervention is closed with the reason.
+    /// </summary>
+    [Fact]
+    public async Task The_interventions_cancel_of_a_separation_goes_through_the_records_cancel_with_the_approver_and_a_reason()
+    {
+        using var h = await HostAsync();
+        var id = await ExecutedAsync(h);
+        var tracked = await h.Db.SeparationRecords.SingleAsync(r => r.Id == id);
+        SeparationWorkflowRules.Transition(tracked, SeparationStatus.AwaitingIntervention, null, "تعثر طرف (النظام)");
         var intervention = new ProcessIntervention { SagaType = SagaTypeNames.Separation, CorrelationId = id, Reason = "تعثر", Status = ProcessInterventionStatuses.Open };
         h.Db.ProcessInterventions.Add(intervention);
         await h.Db.SaveChangesAsync();
@@ -385,6 +531,7 @@ public sealed class Sep060ExecutionTests
         {
             ControllerContext = new ControllerContext { HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext() }
         };
+        var mediator = h.Services.GetRequiredService<IMediator>();
         static IAuthorizationService Approver(bool approves)
         {
             var authorization = new Mock<IAuthorizationService>();
@@ -393,19 +540,22 @@ public sealed class Sep060ExecutionTests
             return authorization.Object;
         }
 
-        const string reason = "AC-SEP-62: إلغاء التنفيذ عبر التدخل بعد تعثر طرف";
-        Assert.IsType<ForbidResult>(await controller.Cancel(intervention.Id, new ProcessInterventionsController.CancelRequest { Reason = reason }, Approver(false), CancellationToken.None));
-        Assert.IsType<BadRequestObjectResult>(await controller.Cancel(intervention.Id, new ProcessInterventionsController.CancelRequest { Reason = " " }, Approver(true), CancellationToken.None));
-        var tooShort = Assert.IsType<BadRequestObjectResult>(await controller.Cancel(intervention.Id, new ProcessInterventionsController.CancelRequest { Reason = "إلغاء" }, Approver(true), CancellationToken.None));
+        const string reason = "AC-SEP-63: إلغاء التنفيذ عبر التدخل بعد تعثر طرف";
+        Assert.IsType<ForbidResult>(await controller.Cancel(intervention.Id, new ProcessInterventionsController.CancelRequest { Reason = reason }, Approver(false), mediator, CancellationToken.None));
+        Assert.IsType<BadRequestObjectResult>(await controller.Cancel(intervention.Id, new ProcessInterventionsController.CancelRequest { Reason = " " }, Approver(true), mediator, CancellationToken.None));
+        var tooShort = Assert.IsType<BadRequestObjectResult>(await controller.Cancel(intervention.Id, new ProcessInterventionsController.CancelRequest { Reason = "إلغاء" }, Approver(true), mediator, CancellationToken.None));
         Assert.Equal(SeparationWorkflowRules.ExecutionCancelReasonTooShortMessage, tooShort.Value);
         Assert.Equal(ProcessInterventionStatuses.Open, (await h.Db.ProcessInterventions.AsNoTracking().SingleAsync(i => i.Id == intervention.Id)).Status);
-        publish.Verify(p => p.Publish<ICancelSeparationSaga>(It.IsAny<object>(), It.IsAny<CancellationToken>()), Times.Never);
+        Assert.Equal(0, h.Spy.SeparationSagaCancelledCount);
 
-        Assert.IsType<OkObjectResult>(await controller.Cancel(intervention.Id, new ProcessInterventionsController.CancelRequest { Reason = reason }, Approver(true), CancellationToken.None));
-        publish.Verify(p => p.Publish<ICancelSeparationSaga>(It.IsAny<object>(), It.IsAny<CancellationToken>()), Times.Once);
+        Assert.IsType<OkObjectResult>(await controller.Cancel(intervention.Id, new ProcessInterventionsController.CancelRequest { Reason = reason }, Approver(true), mediator, CancellationToken.None));
+        publish.Verify(p => p.Publish<ICancelSeparationSaga>(It.IsAny<object>(), It.IsAny<CancellationToken>()), Times.Never);
+        Assert.Equal((1, id), (h.Spy.SeparationSagaCancelledCount, h.Spy.LastCancelledSeparationRecordId!.Value));
         h.Db.ChangeTracker.Clear();
-        Assert.Equal(ProcessInterventionStatuses.Cancelled, (await h.Db.ProcessInterventions.AsNoTracking().SingleAsync(i => i.Id == intervention.Id)).Status);
-        Assert.Equal(SeparationStatus.Executing, (await ReadAsync(h, id)).Status);
+        var closed = await h.Db.ProcessInterventions.AsNoTracking().SingleAsync(i => i.Id == intervention.Id);
+        Assert.Equal(ProcessInterventionStatuses.Cancelled, closed.Status);
+        Assert.Contains(reason, closed.ResolutionNotes);
+        Assert.Equal(SeparationStatus.Compensating, (await ReadAsync(h, id)).Status);
     }
 
     [Fact]

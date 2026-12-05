@@ -69,6 +69,7 @@ outbox on every receive endpoint.
 | `IRecruitmentRequisitionClosed` | `RecruitmentRequisitionClosedEvent.StageAsync` (hire closure, lifecycle close and cancel, establishment freeze) | SingleSave |
 | `IEmployeeStatusChanged` | `EmployeeIntegrationService.PublishStatusChangedIfNeededAsync` (`EmployeeLifecycleController`, `EmployeesController.Edit`) | SingleSave |
 | `IEmployeeStatusChanged` (separation) | `SeparationCompletedConsumer` | ConsumerOutbox |
+| `ISeparationPostCompletionFaulted` | `SeparationCompletedConsumer.PublishFaultAsync` (PLAN-63 §1: the completed separation's status refused — never only a warning; HR.Contracts opens a person's intervention) | ConsumerOutbox |
 | `IOrgUnitChanged` (create, edit, move) | `OrgUnitsController`, `OrgStructureApiController` | OutboxUnitOfWork |
 | `IOrgUnitChanged` (delete) | `OrgUnitsController.Delete` | SingleSave |
 | `IOrgUnitChanged` (full re-sync) | `OrgUnitIntegrationService.PublishAllOrgUnitsAsync` (start-up, onboarding, `resync/org-units`) | SingleSave |
@@ -81,7 +82,7 @@ outbox on every receive endpoint.
 | `IAttendanceSummaryPublished` (PLAN-57: one version of one employee's attendance summary for one period, schema v1; absolute counts, `Version` 1 at the close and +1 per approved correction; `TenantId` set explicitly and the tenant header; consumed by Payroll's `AttendanceSummaryPublishedConsumer`) | `AttendancePeriodService.PublishSummaryAsync`, staged by `AttendancePeriodService.CloseAsync` (the close: every summary, the closure row and the events in one save) and by `AttendanceCorrectionService` (an approved correction, and a leave decision on a locked day: the day, the summary's next version, the correction and the event in one save). It replaces the old close's event (`AttendanceIntegrationService.ClosePeriodAndPublishAsync`, removed), whose contract is marked obsolete and has no publisher and no consumer | SingleSave |
 | `ILeaveRequested`, `IAdvanceRequested` | `EssPortalController` (HRContracts owns the persistence) | SingleSave |
 | `IExportJobRequested` | `HRCoreExportJobService.EnqueueAsync` | SingleSave |
-| `ISeparationPartyCompleted`, `IHirePartyCompleted`, `IHirePartyFaulted`, `ITransferPartyCompleted` | `ProcessPartyAckConsumers` | ConsumerOutbox |
+| `ISeparationPartyCompleted`, `ISeparationPartyFaulted`, `IHirePartyCompleted`, `IHirePartyFaulted`, `ITransferPartyCompleted` | `ProcessPartyAckConsumers` (PLAN-63: HR.Core's separation party through `PartyAckFlow`: the vacate and its compensation, with the `Compensated` flag) | ConsumerOutbox |
 
 ### HR.Movements
 
@@ -104,23 +105,24 @@ outbox on every receive endpoint.
 |-------|-----------|---------|
 | `ILeaveApproved` | `ApproveLeaveRequestHandler` | OutboxUnitOfWork |
 | `ILeaveCancelled` | `CancelLeaveRequestHandler` | OutboxUnitOfWork |
+| `ILeaveCancelled` | `ContractsSeparationPartyConsumer` (PLAN-63 §3: an approved leave that starts after the separation's effective date, cancelled through the leave's own cancellation by HR.Contracts' party) | ConsumerOutbox |
 | `IAdvanceApproved` | `ApproveAdvanceRequestHandler` | SingleSave |
 | `IConfirmationApproved` | `CreateProbationRecordHandler` | SingleSave |
 | `IJobUpdateApplied` | `CreateAdministrativeDecisionHandler` | SingleSave |
-| `ISeparationStepCompleted` | `CompleteManualStepHandler` (PLAN-60: a manual item completed with its evidence) | SingleSave |
 | `IContractActivated` | `ActivateContractHandler` | SingleSave |
 | `ICommencementRecorded` | `CreateCommencementRecordHandler` | OutboxUnitOfWork |
 | `IStartHireSaga` | `PublishHireCaseHandler` | OutboxUnitOfWork |
 | `IStartSeparationSaga` | `ExecuteSeparationHandler` (PLAN-60: the execution alone, in the save that ends the contract and moves the record to `Executing`) | SingleSave |
-| `ICancelSeparationSaga` | `ProcessInterventionsController.Cancel` (PLAN-62: a separation in its intervention, with a reason; the saga compensates its acknowledged parties; `CancelSeparationHandler` still cancels a record before its execution only, and the record's fate after a compensation is PLAN-63's) | SingleSave |
+| `ICancelSeparationSaga` | `CancelSeparationHandler` → `MassTransitEventPublisher.CancelSeparationSagaAsync` (PLAN-63, D-SEP-6: the one cancel of an executing separation — from its page or its intervention — in the save that moves the record to `Compensating`) | SingleSave |
 | `IResumeSeparationSaga`, `IResumeHireSaga`, `ICancelHireSaga` | `ProcessInterventionsController` | SingleSave |
 | `IProcessInterventionRequested` | `HireCommencementWatcher` (hosted service) | SingleSave |
 | `IProcessInterventionRequested` | `ProcessCandidateAcceptedHandler` (from `CandidateAcceptedConsumer`, `EmployeeOfferAcceptedConsumer`) | ConsumerOutbox |
 | `IExportJobRequested` | `ContractsExportJobService.EnqueueAsync` | SingleSave |
 | `IExecuteHireParty`, `IHireCaseCompleted`, `IProcessInterventionRequested`, `HirePartyTimeoutMsg` | `HireCaseStateMachine` | ConsumerOutbox |
 | `IExecuteSeparationParty`, `ISeparationCompleted`, `ISeparationSagaFinalized`, `IProcessInterventionRequested`, `SeparationPartyTimeoutMsg` | `SeparationStateMachine` | ConsumerOutbox |
-| `ISeparationPartyCompleted` | `ContractsSeparationPartyConsumer` | ConsumerOutbox |
+| `ISeparationPartyCompleted`, `ISeparationPartyFaulted` | `ContractsSeparationPartyConsumer` (PLAN-63: HR.Contracts' party through `PartyAckFlow`, with the `Compensated` flag) | ConsumerOutbox |
 | `ISeparationClearanceStatusChanged` (PLAN-62: the clearance moved; PLAN-64 consumes it) | `SeparationClearanceConsumer` | ConsumerOutbox |
+| `ISeparationClearanceStatusChanged` | `SeparationSagaFinalizedConsumer` (PLAN-63: a cancelled separation's open items withdrawn, its clearance recomputed) | ConsumerOutbox |
 
 ### Payroll
 

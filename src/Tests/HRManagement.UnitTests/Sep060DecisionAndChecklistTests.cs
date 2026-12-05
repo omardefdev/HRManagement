@@ -169,8 +169,8 @@ public sealed class Sep060ChecklistModeTests
     [Fact]
     public void Every_step_has_its_mode_and_every_party_ack_its_saga_party()
     {
-        // PLAN-62 (§4): eleven — InsuranceClosed (HR.Health) appended.
-        Assert.Equal(11, SeparationChecklistDefaults.DefaultSteps.Count);
+        // PLAN-62 (§4): eleven — InsuranceClosed (HR.Health) appended; PLAN-63 (§3): twelve — PendingRequestsClosed (HR.Contracts).
+        Assert.Equal(12, SeparationChecklistDefaults.DefaultSteps.Count);
         Assert.Equal(SeparationStepCompletionMode.System, SeparationChecklistDefaults.ModeFor(SeparationStep.DecisionIssued));
         Assert.Equal(SeparationStepCompletionMode.System, SeparationChecklistDefaults.ModeFor(SeparationStep.ContractTerminated));
         Assert.Equal(SeparationStepCompletionMode.Manual, SeparationChecklistDefaults.ModeFor(SeparationStep.EmployeeNotified));
@@ -178,10 +178,13 @@ public sealed class Sep060ChecklistModeTests
             .Where(s => SeparationChecklistDefaults.ModeFor(s) == SeparationStepCompletionMode.PartyAck)
             .Select(SeparationChecklistDefaults.PartyFor)
             .ToList();
-        // The eight PartyAck items are exactly the saga's mandatory parties, by ProcessParties' names (PLAN-62: HR.Health the eighth).
+        // The nine PartyAck items are exactly the saga's mandatory parties, by ProcessParties' names (PLAN-62: HR.Health the eighth;
+        // PLAN-63: HR.Contracts the ninth, first in the saga's list).
         Assert.Equal(new SeparationSagaOptions().MandatoryParties.Order(), parties.Order()!);
         Assert.Contains(ProcessParties.ItInfra, parties);
         Assert.Contains(ProcessParties.HrCore, parties);
+        Assert.Contains(ProcessParties.Contracts, parties);
+        Assert.Equal(ProcessParties.Contracts, new SeparationSagaOptions().MandatoryParties[0]);
     }
 
     [Fact]
@@ -316,6 +319,8 @@ public sealed class Sep060ChecklistModeTests
                     CorrelationId = record.Id,
                     SeparationRecordId = record.Id,
                     CurrentState = sagaState,
+                    // PLAN-63 (P-5): the consumer reads the saga's mode, not its state's name.
+                    IsCompensating = sagaState is "Compensating" or "Cancelled",
                     TenantId = Sep060ApprovalHarness.Tenant,
                     EmployeeId = record.EmployeeId,
                     SeparationType = "Resignation",
@@ -327,11 +332,13 @@ public sealed class Sep060ChecklistModeTests
         return record;
     }
 
-    private static Task AckAsync(Sep060ApprovalHarness h, Guid record, string party, string? evidence = "payroll:settlement:1") =>
+    private static Task AckAsync(
+        Sep060ApprovalHarness h, Guid record, string party, string? evidence = "payroll:settlement:1", bool compensated = false) =>
         h.InScopeAsync(sp => new SeparationPartyAckChecklistConsumer(sp.GetRequiredService<ContractsDbContext>(),
                 NullLogger<SeparationPartyAckChecklistConsumer>.Instance)
             .Consume(Mock.Of<ConsumeContext<ISeparationPartyCompleted>>(c =>
-                c.Message == Mock.Of<ISeparationPartyCompleted>(m => m.SeparationRecordId == record && m.Party == party && m.EvidenceRef == evidence)
+                c.Message == Mock.Of<ISeparationPartyCompleted>(m => m.SeparationRecordId == record && m.Party == party
+                                                                     && m.EvidenceRef == evidence && m.Compensated == compensated)
                 && c.CancellationToken == CancellationToken.None)));
 
     /// <summary>
@@ -344,6 +351,7 @@ public sealed class Sep060ChecklistModeTests
     [InlineData(ProcessParties.HrCore, SeparationStep.HrCoreUpdated, "payroll:settlement:1")]
     [InlineData(ProcessParties.Archive, SeparationStep.Archived, "payroll:settlement:1")]
     [InlineData(ProcessParties.Health, SeparationStep.InsuranceClosed, "health:insurance-cancelled:1")]
+    [InlineData(ProcessParties.Contracts, SeparationStep.PendingRequestsClosed, "contracts:leave=0:advance=0")]
     public async Task An_executions_acknowledgement_completes_its_partys_item_with_no_person(string party, SeparationStep step, string evidence)
     {
         await using var h = new Sep060ApprovalHarness();
@@ -361,6 +369,16 @@ public sealed class Sep060ChecklistModeTests
         await using var h = new Sep060ApprovalHarness();
         var record = await ExecutingAsync(h, sagaState);
         await AckAsync(h, record.Id, ProcessParties.Payroll);
+        Assert.False((await Sep060Approved.ItemAsync(h, record.Id, SeparationStep.PayrollSettled)).IsCompleted);
+    }
+
+    /// <summary>PLAN-63 (P-5): the acknowledgement's own flag — a compensation's acknowledgement completes no item, whatever the saga's state.</summary>
+    [Fact]
+    public async Task An_acknowledgement_flagged_as_a_compensation_completes_nothing()
+    {
+        await using var h = new Sep060ApprovalHarness();
+        var record = await ExecutingAsync(h, "AwaitingParties");
+        await AckAsync(h, record.Id, ProcessParties.Payroll, compensated: true);
         Assert.False((await Sep060Approved.ItemAsync(h, record.Id, SeparationStep.PayrollSettled)).IsCompleted);
     }
 

@@ -395,13 +395,17 @@ public class SeparationWorkflowRulesTests
     public void Cancel_Draft_IsAllowed() =>
         Assert.True(SeparationWorkflowRules.IsCancellable(MakeRecord().Status));
 
+    /// <summary>PLAN-63 (P-12, the premise flipped): an executing record is cancellable — through Compensating, never directly.</summary>
     [Fact]
-    public void Cancel_Executed_IsRefusedWithPlan63sMessage()
+    public void Cancel_Executed_GoesThroughTheCompensation()
     {
         var record = MakeRecord(SeparationStatus.Executing);
-        Assert.False(SeparationWorkflowRules.IsCancellable(record.Status));
+        Assert.True(SeparationWorkflowRules.IsCancellable(record.Status));
+        Assert.True(SeparationWorkflowRules.CanTransition(record.Status, SeparationStatus.Compensating));
         Assert.Equal(SeparationWorkflowRules.ExecutingCancelMessage,
             SeparationWorkflowRules.RefusalFor(record.Status, SeparationStatus.Cancelled));
+        Assert.Equal(SeparationWorkflowRules.CompletedCancelMessage,
+            SeparationWorkflowRules.RefusalFor(SeparationStatus.Completed, SeparationStatus.Cancelled));
     }
 
     [Fact]

@@ -269,13 +269,17 @@ public sealed class Sep062ClearanceStatusTests
         Assert.Equal(SeparationStatus.Completed, (await h.ReadAsync(record.Id)).Status);
     }
 
+    /// <summary>PLAN-62's meaning kept: HR.Health is a mandatory party with its own item. PLAN-63 (§3) adds HR.Contracts (nine parties) and
+    /// appends its item after InsuranceClosed (InsuranceClosed is the one before last).</summary>
     [Fact]
-    public void HR_Health_is_the_eighth_mandatory_party_with_its_item_at_the_end()
+    public void HR_Health_is_a_mandatory_party_with_its_item_after_PLAN_60s()
     {
         var parties = new SeparationSagaOptions().MandatoryParties;
-        Assert.Equal(8, parties.Length);
+        Assert.Equal(9, parties.Length);
         Assert.Contains(ProcessParties.Health, parties);
-        Assert.Equal(SeparationStep.InsuranceClosed, Enum.GetValues<SeparationStep>().Last());
+        var steps = Enum.GetValues<SeparationStep>();
+        Assert.Equal(SeparationStep.InsuranceClosed, steps[^2]);
+        Assert.Equal(SeparationStep.PendingRequestsClosed, steps[^1]);
         Assert.Equal(SeparationStepCompletionMode.PartyAck, SeparationChecklistDefaults.ModeFor(SeparationStep.InsuranceClosed));
         Assert.Equal(ProcessParties.Health, SeparationChecklistDefaults.PartyFor(SeparationStep.InsuranceClosed));
         Assert.Equal(("hr-health", 48), SeparationChecklistDefaults.GovernanceFor(SeparationStep.InsuranceClosed));

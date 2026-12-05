@@ -56,6 +56,9 @@ public static class EmployeePayProfileVersioning
         nameof(EmployeePayProfile.IsActive),
         nameof(EmployeePayProfile.BaseSalary),
         nameof(EmployeePayProfile.PayGradeId),
+        // PLAN-63 (P-7): a separation's marker belongs to the row that separation closed; a new version (a rehire's activation, a change)
+        // starts unmarked, so no compensation of that older separation ever reaches it.
+        nameof(EmployeePayProfile.DeactivatedBySeparationId),
     };
 
     /// <summary>A calendar date as the profile stores it: 00:00 UTC of that date, never shifted by a zone (PLAN-67's rule).</summary>

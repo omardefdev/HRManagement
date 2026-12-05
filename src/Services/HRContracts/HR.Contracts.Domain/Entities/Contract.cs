@@ -23,6 +23,16 @@ public class Contract : AuditableEntity
     [Display(Name = "تاريخ النهاية")]
     public DateOnly? EndDate { get; set; }
 
+    /// <summary>
+    /// PLAN-63 (P-9): the separation whose execution ended this contract, and the contract's status and end date before it. HR.Contracts'
+    /// party gives back exactly those when the separation is cancelled; a contract another act ended is never touched.
+    /// </summary>
+    public Guid? TerminatedBySeparationId { get; set; }
+
+    public ContractStatus? StatusBeforeSeparation { get; set; }
+
+    public DateOnly? EndDateBeforeSeparation { get; set; }
+
     [Display(Name = "الحالة")]
     public ContractStatus Status { get; set; }
 

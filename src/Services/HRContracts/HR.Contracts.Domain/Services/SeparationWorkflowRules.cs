@@ -18,7 +18,17 @@ public sealed class SeparationTransitionException(string message) : InvalidOpera
 /// </summary>
 public static class SeparationWorkflowRules
 {
-    public const string ExecutingCancelMessage = "إلغاء فصل قيد التنفيذ يتطلب مسار التعويض (PLAN-63)";
+    /// <summary>PLAN-63 (D-SEP-6): an executing separation is never cancelled directly — its cancel goes through the compensation.</summary>
+    public const string ExecutingCancelMessage = "لا يُلغى فصل قيد التنفيذ مباشرة: يمر الإلغاء بالتعويض (قيد التعويض) ثم يُلغى.";
+
+    /// <summary>PLAN-63 (D-SEP-6): a completed separation is cancelled only by a corrective decision (wave 2).</summary>
+    public const string CompletedCancelMessage = "يلزم قرار تصحيحي لإلغاء فصل مكتمل";
+
+    /// <summary>PLAN-63 (P-6): a record executed before this release, or with no saga row (the seed), is not compensated by this path.</summary>
+    public const string LegacyExecutionCancelMessage = "فصل سابق لـ PLAN-63 — تعويض يدوي";
+
+    /// <summary>PLAN-63: a record already being compensated is not cancelled twice.</summary>
+    public const string AlreadyCompensatingMessage = "سجل الفصل قيد التعويض: ينتهي بالإلغاء عند اكتمال التعويض.";
     public const string NoInstanceMessage = "لا يُقدَّم سجل الفصل للاعتماد دون نسخة اعتماد في محرك سير العمل.";
     public const string CancelReasonRequiredMessage = "سبب الإلغاء إلزامي.";
 
@@ -38,8 +48,12 @@ public static class SeparationWorkflowRules
                 [SeparationStatus.Approved, SeparationStatus.Rejected, SeparationStatus.Draft, SeparationStatus.Cancelled],
             [SeparationStatus.Rejected] = [SeparationStatus.Draft, SeparationStatus.Cancelled],
             [SeparationStatus.Approved] = [SeparationStatus.Executing, SeparationStatus.Cancelled],
-            [SeparationStatus.Executing] = [SeparationStatus.AwaitingIntervention, SeparationStatus.Completed],
-            [SeparationStatus.AwaitingIntervention] = [SeparationStatus.Executing],
+            // PLAN-63 (§2): a cancelled execution goes through Compensating; a fault or a timeout of the compensation waits for an
+            // intervention, and a resume of it compensates again. Never Executing → Cancelled directly.
+            [SeparationStatus.Executing] =
+                [SeparationStatus.AwaitingIntervention, SeparationStatus.Completed, SeparationStatus.Compensating],
+            [SeparationStatus.AwaitingIntervention] = [SeparationStatus.Executing, SeparationStatus.Compensating],
+            [SeparationStatus.Compensating] = [SeparationStatus.AwaitingIntervention, SeparationStatus.Cancelled],
             [SeparationStatus.Completed] = [],
             [SeparationStatus.Cancelled] = []
         };
@@ -51,20 +65,39 @@ public static class SeparationWorkflowRules
         SeparationStatus.PendingApproval,
         SeparationStatus.Approved,
         SeparationStatus.Executing,
+        SeparationStatus.AwaitingIntervention,
+        SeparationStatus.Compensating
+    ];
+
+    /// <summary>
+    /// The statuses a person may cancel (the record's page offers the cancel there). PLAN-63 (D-SEP-6): an executing record, or one
+    /// waiting for an intervention, with <c>HrContractsApprove</c> and a reason of 20 characters or more — to Compensating, then Cancelled.
+    /// </summary>
+    public static IReadOnlyList<SeparationStatus> CancellableStatuses { get; } =
+    [
+        SeparationStatus.Draft,
+        SeparationStatus.PendingApproval,
+        SeparationStatus.Approved,
+        SeparationStatus.Executing,
         SeparationStatus.AwaitingIntervention
     ];
 
-    /// <summary>The statuses this plan may cancel. Anything after the execution needs PLAN-63's compensation.</summary>
-    public static IReadOnlyList<SeparationStatus> CancellableStatuses { get; } =
-        [SeparationStatus.Draft, SeparationStatus.PendingApproval, SeparationStatus.Approved];
+    /// <summary>PLAN-63: the statuses whose cancel is a compensation (the saga started).</summary>
+    public static bool IsExecutionCancel(SeparationStatus status) =>
+        status is SeparationStatus.Executing or SeparationStatus.AwaitingIntervention;
 
     public static bool IsOpen(SeparationStatus status) => OpenStatuses.Contains(status);
 
     public static bool IsCancellable(SeparationStatus status) => CancellableStatuses.Contains(status);
 
-    /// <summary>The saga started: the parties were told.</summary>
+    /// <summary>The saga started: the parties were told. PLAN-63: Compensating too (the start-up reconciler must leave it).</summary>
     public static bool IsExecutedOrLater(SeparationStatus status) =>
-        status is SeparationStatus.Executing or SeparationStatus.AwaitingIntervention or SeparationStatus.Completed;
+        status is SeparationStatus.Executing or SeparationStatus.AwaitingIntervention or SeparationStatus.Completed
+            or SeparationStatus.Compensating;
+
+    /// <summary>PLAN-63: the statuses of a saga still running (executing, waiting for a person, or compensating).</summary>
+    public static IReadOnlyList<SeparationStatus> RunningStatuses { get; } =
+        [SeparationStatus.Executing, SeparationStatus.AwaitingIntervention, SeparationStatus.Compensating];
 
     public static bool CanTransition(SeparationStatus from, SeparationStatus to) =>
         Allowed.TryGetValue(from, out var next) && next.Contains(to);
@@ -78,7 +111,14 @@ public static class SeparationWorkflowRules
         if (CanTransition(from, to))
             return null;
         if (to == SeparationStatus.Cancelled)
-            return from == SeparationStatus.Cancelled ? AlreadyCancelledMessage : ExecutingCancelMessage;
+        {
+            return from switch
+            {
+                SeparationStatus.Cancelled => AlreadyCancelledMessage,
+                SeparationStatus.Completed => CompletedCancelMessage,
+                _ => ExecutingCancelMessage
+            };
+        }
         return $"لا يمكن نقل سجل الفصل من «{DisplayName(from)}» إلى «{DisplayName(to)}».";
     }
 
@@ -127,6 +167,16 @@ public static class SeparationWorkflowRules
             case SeparationStatus.Executing when record.Status == SeparationStatus.Approved:
                 record.ExecutedBy = actor;
                 record.ExecutedAt = now;
+                // PLAN-63 (P-5): this release's execution — its parties mark what they change, so its cancel compensates by marker.
+                record.CompensatesByMarker = true;
+                break;
+            case SeparationStatus.Compensating:
+                if (string.IsNullOrWhiteSpace(reason))
+                    throw new SeparationTransitionException(CancelReasonRequiredMessage);
+                // The first cancel keeps its person, time and reason; a resume of the compensation keeps them as they are.
+                record.CompensationRequestedBy ??= actor;
+                record.CompensationRequestedAt ??= now;
+                record.CancellationReason ??= Trim(reason, 500);
                 break;
             case SeparationStatus.Completed:
                 record.CompletedAt = now;
@@ -171,7 +221,7 @@ public static class SeparationWorkflowRules
             || (started && !record.IsCancelled && !IsExecutedOrLater(record.Status) && record.Status != SeparationStatus.Cancelled)
             // The previous tag ended the saga (completed, or compensated and the flag reset) without moving the status.
             || (sagaState is "Completed" or "Cancelled"
-                && record.Status is SeparationStatus.Executing or SeparationStatus.AwaitingIntervention)
+                && record.Status is SeparationStatus.Executing or SeparationStatus.AwaitingIntervention or SeparationStatus.Compensating)
             || (record.EmployeeId == Guid.Empty && record.Status == SeparationStatus.Draft);
         if (!disagrees)
             return false;
@@ -209,6 +259,8 @@ public static class SeparationWorkflowRules
                 "Completed" => SeparationStatus.Completed,
                 "AwaitingIntervention" => SeparationStatus.AwaitingIntervention,
                 "Cancelled" => SeparationStatus.Cancelled,
+                // PLAN-63 (P-6): a compensating saga's record is Compensating (Executing would execute it again in the record's eyes).
+                "Compensating" => SeparationStatus.Compensating,
                 _ => SeparationStatus.Executing
             };
             return (fromSaga, fromSaga == SeparationStatus.Cancelled ? "إلغاء رحلة الفصل" : null);

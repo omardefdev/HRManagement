@@ -33,6 +33,11 @@ public interface IExecuteSeparationParty
     int RemainingLeaveDays { get; }
     string? SourceLegalRegimeId => null;
     string? PayrollRegimeCode => null;
+
+    /// <summary>PLAN-63 (§1): the separation's administrative decision (<c>DEC-SEP-YYYY-#####</c>), carried to HR.Core's vacated position
+    /// version. Null from a saga started before this release.</summary>
+    string? DecisionNumber => null;
+
     int SchemaVersion => 3;
 }
 
@@ -44,6 +49,14 @@ public interface ISeparationPartyCompleted
     string? EvidenceRef { get; }
     string? CorrelationId { get; }
     Guid? TenantId { get; }
+
+    /// <summary>
+    /// PLAN-63 (§2): true when this acknowledges a compensation (the command's <c>Compensate</c>), false for an execution. The saga takes an
+    /// acknowledgement in its own mode only; a service older than this release omits it (false), see
+    /// <c>Sagas:Separation:LegacyCompensationAckParties</c>.
+    /// </summary>
+    bool Compensated => false;
+
     int SchemaVersion => 1;
 }
 
@@ -55,6 +68,11 @@ public interface ISeparationPartyFaulted
     string Reason { get; }
     string? CorrelationId { get; }
     Guid? TenantId { get; }
+
+    /// <summary>PLAN-63 (§2): true when a compensation faulted. An execution's fault seen while the saga compensates undid nothing (the party
+    /// rolled its work back) and is not an intervention of the compensation.</summary>
+    bool Compensated => false;
+
     int SchemaVersion => 1;
 }
 
@@ -70,6 +88,10 @@ public interface IStartSeparationSaga
     int RemainingLeaveDays { get; }
     string? SourceLegalRegimeId => null;
     string? PayrollRegimeCode => null;
+
+    /// <summary>PLAN-63 (§1): the record's administrative decision number, kept on the saga and carried to every party.</summary>
+    string? DecisionNumber => null;
+
     int SchemaVersion => 3;
 }
 

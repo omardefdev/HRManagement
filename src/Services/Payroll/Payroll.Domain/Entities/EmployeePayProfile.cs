@@ -34,6 +34,12 @@ public class EmployeePayProfile : BaseEntity
     [Display(Name = "فعّال")]
     public bool IsActive { get; set; } = true;
 
+    /// <summary>
+    /// PLAN-63 (§2, P-7): the separation whose Payroll party closed this profile. Its compensation reactivates this profile only (with a
+    /// history snapshot), and only when no newer active profile exists; any other closed profile is never touched.
+    /// </summary>
+    public Guid? DeactivatedBySeparationId { get; set; }
+
     [Display(Name = "الوحدة التنظيمية")]
     public Guid? OrgUnitId { get; set; }
 

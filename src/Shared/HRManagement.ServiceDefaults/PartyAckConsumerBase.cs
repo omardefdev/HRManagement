@@ -28,6 +28,7 @@ public abstract class SeparationPartyAckConsumerBase(string partyName) : IConsum
                 evidence = await ExecuteAsync(context) ?? $"{partyName}:ack";
             }
 
+            // PLAN-63 (§2): the acknowledgement says which command it answers; the saga takes it in its own mode only.
             await context.Publish<ISeparationPartyCompleted>(new
             {
                 m.SeparationRecordId,
@@ -35,7 +36,8 @@ public abstract class SeparationPartyAckConsumerBase(string partyName) : IConsum
                 m.Party,
                 EvidenceRef = evidence,
                 m.CorrelationId,
-                m.TenantId
+                m.TenantId,
+                Compensated = m.Compensate
             });
         }, ex => context.Publish<ISeparationPartyFaulted>(new
         {
@@ -44,7 +46,8 @@ public abstract class SeparationPartyAckConsumerBase(string partyName) : IConsum
             m.Party,
             Reason = ex.Message,
             m.CorrelationId,
-            m.TenantId
+            m.TenantId,
+            Compensated = m.Compensate
         }));
     }
 
@@ -52,7 +55,10 @@ public abstract class SeparationPartyAckConsumerBase(string partyName) : IConsum
     protected virtual Task<string?> ExecuteAsync(ConsumeContext<IExecuteSeparationParty> context) =>
         Task.FromResult<string?>(null);
 
-    /// <summary>FUN-002: light compensate — not full PAY-003 posted reverse.</summary>
+    /// <summary>
+    /// PLAN-63 (§2, rule 1): a party's compensation gives back only what this separation's execution changed — the rows carrying its
+    /// marker (<c>SeparationRecordId</c>) — idempotently, and never restores by the employee alone.
+    /// </summary>
     protected virtual Task<string?> CompensateAsync(ConsumeContext<IExecuteSeparationParty> context) =>
         Task.FromResult<string?>(null);
 }

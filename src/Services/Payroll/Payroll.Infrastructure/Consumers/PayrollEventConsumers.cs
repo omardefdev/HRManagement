@@ -46,7 +46,8 @@ public class SeparationPartyConsumer(IMediator mediator, PayrollDbContext db) : 
             string evidence;
             if (m.Compensate)
             {
-                evidence = await VoidDraftEosAsync(m.SeparationRecordId, m.EmployeeId, context.CancellationToken);
+                // PLAN-63 (§2, P-7): by the separation's markers only; an approved settlement or an applied deduction faults.
+                evidence = await mediator.Send(new CompensateSeparationCommand(m.EmployeeId, m.SeparationRecordId), context.CancellationToken);
             }
             else
             {
@@ -66,6 +67,7 @@ public class SeparationPartyConsumer(IMediator mediator, PayrollDbContext db) : 
                 evidence = eosId.HasValue ? $"eos:{eosId}" : "payroll:settled";
             }
 
+            // PLAN-63 (§2): the acknowledgement says which command it answers.
             await context.Publish<ISeparationPartyCompleted>(new
             {
                 m.SeparationRecordId,
@@ -73,7 +75,8 @@ public class SeparationPartyConsumer(IMediator mediator, PayrollDbContext db) : 
                 m.Party,
                 EvidenceRef = evidence,
                 m.CorrelationId,
-                m.TenantId
+                m.TenantId,
+                Compensated = m.Compensate
             });
         }, ex => context.Publish<ISeparationPartyFaulted>(new
         {
@@ -82,22 +85,9 @@ public class SeparationPartyConsumer(IMediator mediator, PayrollDbContext db) : 
             m.Party,
             Reason = ex.Message,
             m.CorrelationId,
-            m.TenantId
+            m.TenantId,
+            Compensated = m.Compensate
         }));
-    }
-
-    private async Task<string> VoidDraftEosAsync(Guid separationRecordId, Guid employeeId, CancellationToken ct)
-    {
-        var drafts = await db.EndOfServiceSettlements
-            .Where(e => e.SeparationRecordId == separationRecordId
-                        && e.EmployeeId == employeeId
-                        && e.Status == Payroll.Domain.Enums.EosStatus.Draft)
-            .ToListAsync(ct);
-        foreach (var d in drafts)
-            d.Status = Payroll.Domain.Enums.EosStatus.Cancelled;
-        if (drafts.Count > 0)
-            await db.SaveChangesAsync(ct);
-        return drafts.Count > 0 ? $"payroll:eos-cancelled:{drafts.Count}" : "payroll:compensate";
     }
 }
 
