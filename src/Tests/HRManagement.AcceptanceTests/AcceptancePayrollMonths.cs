@@ -24,6 +24,9 @@ internal static class AcceptancePayrollMonths
     public const string MainStack = "prodlike-main";
     public const string CycleStack = "prodlike-cycle";
 
+    /// <summary>PLAN-64 (D5): the registry's stack of AC-SEP-64's stage job (prodlike-settlement).</summary>
+    public const string SettlementStack = "prodlike-settlement";
+
     private static readonly string[] SeedOwners = ["seed", "seed-scenarios"];
 
     internal sealed record Entry(string Owner, IReadOnlyList<string> Stacks, IReadOnlyList<DateOnly> Months, string? Rule);
