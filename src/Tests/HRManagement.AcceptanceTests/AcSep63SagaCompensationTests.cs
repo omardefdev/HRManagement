@@ -60,11 +60,15 @@ public class AcSep63SagaCompensationTests
     // ── Reads.
 
     /// <summary>The saga's row: CurrentState|IsCompensating|PendingParties|CompletedParties|LastFaultParty|LastFaultReason.</summary>
-    private static async Task<string[]> SagaAsync(Guid record) =>
-        (await ReadAsync(Contracts,
+    private static async Task<string[]> SagaAsync(Guid record)
+    {
+        // Six fields, empty while the saga has not written its row yet.
+        var parts = (await ReadAsync(Contracts,
             "SELECT \"CurrentState\" || '|' || \"IsCompensating\"::text || '|' || \"PendingParties\" || '|' || \"CompletedParties\" || '|' || " +
             "COALESCE(\"LastFaultParty\",'') || '|' || COALESCE(\"LastFaultReason\",'') FROM \"SeparationSagaStates\" " +
             $"WHERE \"SeparationRecordId\"='{record:D}' ORDER BY \"CreatedAt\" DESC LIMIT 1;")).Split('|', 6);
+        return parts.Length == 6 ? parts : [.. parts, .. Enumerable.Repeat("", 6 - parts.Length)];
+    }
 
     private static string[] Parties(string list) => list.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
