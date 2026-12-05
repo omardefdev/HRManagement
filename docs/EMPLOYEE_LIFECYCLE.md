@@ -25,13 +25,19 @@ stateDiagram-v2
   Terminated --> Anonymized: PolicyPurge
   Resigned --> Anonymized: PolicyPurge
   Retired --> Anonymized: PolicyPurge
+  Terminated --> PendingActivation: Rehire
+  Resigned --> PendingActivation: Rehire
+  Retired --> PendingActivation: Rehire
+  PendingActivation --> Active: HireCompleted
   Deceased --> Anonymized: PolicyPurge
   OnLeave --> Active
   Suspended --> Active
   Seconded --> Active
 ```
 
-القواعد في `EmploymentStatusRules` / `EmployeeLifecycleService`. الحالات الطرفية لا تُعاد إلا عبر مسار تصحيح إداري (`allowAdminOverride`).
+القواعد في `EmploymentStatusRules` / `EmployeeLifecycleService`. **PLAN-63:** لا يُخرج من حالة منتهية الخدمة (`Terminated`, `Resigned`,
+`Retired`, `Deceased`) إلا إعادة التعيين (`StatusChangeSource.Rehire`) — أو `Anonymized` بالدورة القانونية — حتى مع `allowAdminOverride`:
+«لا يُخرج من حالة منتهية الخدمة إلا بإعادة التعيين.»
 
 ## مصدر واحد للحالات النهائية (PLAN-61)
 
@@ -46,13 +52,25 @@ stateDiagram-v2
   (`LimitedDuties`) لا تفتح شيئاً.
 - الاختبار المعماري `TerminalStatusSourceTests` يقرأ كل استدعاء في الشيفرة، و`scripts/sep061-validate.ps1` يكرر الفحص.
 
+## إعادة التعيين (PLAN-63)
+
+- `EmployeeLifecycleService.Rehire`: `Terminated` / `Resigned` / `Retired` ← `PendingActivation` بالمصدر `Rehire` وحده، بسطر تاريخ حالة
+  وسجل تدقيق؛ و`Deceased` و`Merged` و`Anonymized` مرفوضة. لا مصدر آخر يُخرج من حالة منتهية الخدمة.
+- يستدعيها ربط موظف قائم في التعيين (`RecruitmentHireClosureService`) وفق الأهلية التي سجلها الفصل الأخير (`RehireEligibility`،
+  `LastSeparationRecordId`، `LastSeparationType`): مؤهل ← يُقبل؛ يتطلب مراجعة (أو بلا أهلية مسجلة) ← يُقبل فقط بمراجعة للفصل الأخير
+  يسجلها معتمد بنفسه (`Employees/RecordRehireReview`، `HrManagementApprove`، سبب ≥ 20 حرفاً)، وليس هو المُعيِّن؛ غير مؤهل أو متوفى ← رفض.
+- الحلقة الجديدة سجل وظيفي معلق جديد من تاريخ المباشرة، يُنشطه اكتمال التعيين (`HireCaseCompletedDiwanConsumer`) ← `Active`؛ والحلقة
+  السابقة كما هي.
+- `IEmployeeStatusChanged` (حالة منتهية ← `PendingActivation`) يجعل Auth.Directory يفعّل الحساب الذي عطّله الفصل وحده، بالدور الافتراضي
+  وحده (`hr-employee`)، ويحذف أدواره القديمة من Keycloak ومن صفوف الدليل؛ الحساب المعطّل لسبب آخر يبقى معطّلاً.
+
 ## مصفوفة الأحداث
 
 | حدث | الناشر | أثر HR.Core |
 |---|---|---|
 | `IEmployeeCreated` | `EmployeeIntegrationService` | تعيين أولي + تاريخ حالة |
 | `IEmployeeStatusChanged` | `EmployeeIntegrationService.PublishStatusChangedIfNeededAsync` | يُنشر بعد كل انتقال عبر lifecycle (فصل، anonymize، merge، واجهة التعديل) |
-| `ISeparationCompleted` | HR.Contracts | `SeparationCompletedConsumer`: سجل وظيفي + تعيين حالة طرفية (Terminated/Resigned/Retired/Deceased) + `IEmployeeStatusChanged` — المصدر الوحيد للحالة الطرفية (PLAN-61) |
+| `ISeparationCompleted` | HR.Contracts | `SeparationCompletedConsumer`: سجل وظيفي + تعيين حالة طرفية (Terminated/Resigned/Retired/Deceased) + `IEmployeeStatusChanged` — المصدر الوحيد للحالة الطرفية (PLAN-61)؛ ويسجّل أهلية إعادة التعيين ونوع التوظيف الأخير (PLAN-63)؛ وتعذّر الحالة ← `ISeparationPostCompletionFaulted` (تدخل) |
 
 ## حذف قانوني
 
