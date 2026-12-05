@@ -56,9 +56,11 @@ public partial class AcOps36VpsBootTests
         var expectedTag = Environment.GetEnvironmentVariable("PAY059_VPS_TAG") ?? "";
         var tags = Sh("docker ps --format '{{.Image}}' | grep -o ':[0-9a-f]\\{12\\}$' | sort | uniq -c").Output.Trim();
         var unhealthy = Sh("docker ps --format '{{.Names}} {{.Status}}' | grep -v '(healthy)' | grep -ci 'starting\\|unhealthy' || true").Output.Trim();
+        // PLAN-64: a migration's id starts with its timestamp; Sep064SettlementGovernanceData.cs beside them is no migration.
         var latest = Directory.GetFiles(Path.Combine(AcceptanceHarness.RepoRoot, "src", "Services", "Payroll", "Payroll.Infrastructure", "Migrations"), "*.cs")
             .Select(Path.GetFileNameWithoutExtension)
-            .Where(n => n is not null && !n.EndsWith(".Designer", StringComparison.Ordinal) && !n.EndsWith("ModelSnapshot", StringComparison.Ordinal))
+            .Where(n => n is not null && n.Length > 0 && char.IsAsciiDigit(n[0])
+                        && !n.EndsWith(".Designer", StringComparison.Ordinal) && !n.EndsWith("ModelSnapshot", StringComparison.Ordinal))
             .Order(StringComparer.Ordinal)
             .Last();
         var applied = Pay58One("select \"MigrationId\" from \"__EFMigrationsHistory\" order by \"MigrationId\" desc limit 1");
