@@ -145,7 +145,8 @@ public class EmployeesController : Controller
         return View(vm);
     }
 
-    public async Task<IActionResult> Details(Guid id, string? openModal = null)
+    public async Task<IActionResult> Details(
+        Guid id, string? openModal = null, [FromServices] IAuthorizationService? authorization = null)
     {
         var employee = await _context.Employees
             .Include(e => e.PrimaryOrgUnit)
@@ -159,8 +160,51 @@ public class EmployeesController : Controller
 
         vm.DisplayNationalId = EmployeeNationalIdPresentation.ResolveDisplayNationalId(vm.Employee, User);
         vm.CanViewFullNationalId = EmployeeNationalIdPresentation.CanViewFullNationalId(User);
+        vm.CanReviewRehire = authorization is not null
+                             && (await authorization.AuthorizeAsync(User, HrManagementPolicies.HrManagementApprove)).Succeeded;
 
         return View(vm);
+    }
+
+    /// <summary>
+    /// PLAN-63 (§4, D-SEP-7): the review a <c>RequiresReview</c> rehire needs (or a separation from before this release), recorded by the
+    /// approver himself in his own session — an <c>hr-management-approver</c> (<see cref="HrManagementPolicies.HrManagementApprove"/>) —
+    /// with a reason of 20 characters or more, for the employee's last separation. The hire's link then accepts the rehire unless its
+    /// hirer is this approver. Audited (who, when, why).
+    /// </summary>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [Authorize(Policy = HrManagementPolicies.HrManagementApprove)]
+    public async Task<IActionResult> RecordRehireReview(Guid id, string? reason)
+    {
+        var employee = await _context.Employees.FirstOrDefaultAsync(e => e.Id == id);
+        if (employee == null) return NotFound();
+        if (!await CanAccessEmployeeAsync(employee)) return Forbid();
+        if (ParseUserId(User) is not Guid approver) return Forbid();
+
+        var refusal = HR.Core.Domain.Services.RehireRules.RecordReview(employee, reason, approver, DateTime.UtcNow);
+        if (refusal is not null)
+        {
+            TempData["Error"] = refusal;
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        _context.AuditLogs.Add(new HRManagement.SharedKernel.Entities.EntityAuditLog
+        {
+            EntityType = nameof(Employee),
+            EntityId = employee.Id,
+            Action = "RehireReviewRecorded",
+            UserId = approver,
+            ChangedFields = System.Text.Json.JsonSerializer.Serialize(new
+            {
+                separationRecordId = employee.RehireReviewSeparationRecordId,
+                eligibility = HR.Core.Domain.Services.RehireRules.EffectiveEligibility(employee).ToString(),
+                reason = employee.RehireReviewReason
+            })
+        });
+        await _context.SaveChangesAsync();
+        TempData["Success"] = "سُجّلت مراجعة إعادة التعيين: يُقبل التعيين من مُعيِّن غيرك.";
+        return RedirectToAction(nameof(Details), new { id });
     }
 
     [Authorize(Policy = HrManagementPolicies.HrCoreWrite)]

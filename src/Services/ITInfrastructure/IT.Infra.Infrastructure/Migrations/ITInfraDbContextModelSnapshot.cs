@@ -484,6 +484,9 @@ namespace IT.Infra.Infrastructure.Migrations
                     b.Property<DateTime?>("RevokedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("RevokedBySeparationId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Roles")
                         .HasColumnType("text");
 
@@ -501,6 +504,8 @@ namespace IT.Infra.Infrastructure.Migrations
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("RevokedBySeparationId");
 
                     b.ToTable("SystemPermissionRecords");
                 });

@@ -208,4 +208,58 @@ public class HRCoreConsumerTests
             h.EmployeeId == empId && h.NewStatus == nameof(HRManagement.SharedKernel.Enums.EmploymentStatus.Resigned)));
         Assert.True(await db.EmploymentRecords.AnyAsync(r => r.EmployeeId == empId));
     }
+    /// <summary>
+    /// PLAN-63 (§1, G-SEP-13): a status HR.Core cannot set after the completion is no silent warning — the consumer publishes
+    /// <c>ISeparationPostCompletionFaulted</c> with its reason, records nothing of the separation, and leaves the status as it was.
+    /// </summary>
+    [Fact]
+    public async Task SeparationCompleted_That_Cannot_Set_The_Status_Publishes_The_Post_Completion_Fault()
+    {
+        await using var scope = await CreateScopeAsync();
+        var db = scope.GetDb<HRCoreDbContext>();
+        var empId = Guid.NewGuid();
+        var record = Guid.NewGuid();
+
+        db.Employees.Add(new Employee
+        {
+            Id = empId,
+            FirstName = "موظف",
+            LastName = "متقاعد",
+            FullName = "موظف متقاعد",
+            NationalId = "789",
+            BirthDate = new DateTime(1960, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+            Gender = HRManagement.SharedKernel.Enums.Gender.Male,
+            CurrentStatus = HRManagement.SharedKernel.Enums.EmploymentStatus.Retired
+        });
+        await db.SaveChangesAsync();
+
+        await scope.Harness.Bus.Publish<ISeparationCompleted>(new
+        {
+            EmployeeId = empId,
+            SeparationType = "Termination",
+            EffectiveDate = DateTime.UtcNow.Date,
+            OccurredAt = DateTime.UtcNow,
+            ContractId = (Guid?)null,
+            SeparationRecordId = (Guid?)record,
+            CorrelationId = (string?)null,
+            SourceSystem = "Test"
+        });
+
+        await IntegrationTestHelpers.AssertConsumedAsync<ISeparationCompleted>(scope.Harness);
+        ISeparationPostCompletionFaulted? fault = null;
+        for (var i = 0; i < 100 && fault is null; i++)
+        {
+            fault = scope.Harness.Published.Select<ISeparationPostCompletionFaulted>().Select(p => p.Context.Message).FirstOrDefault();
+            if (fault is null)
+                await Task.Delay(50);
+        }
+
+        Assert.NotNull(fault);
+        Assert.Equal((record, empId), (fault!.SeparationRecordId, fault.EmployeeId));
+        Assert.StartsWith(SeparationCompletedConsumer.PostCompletionPrefix, fault.Reason, StringComparison.Ordinal);
+        db.ChangeTracker.Clear();
+        var employee = await db.Employees.AsNoTracking().SingleAsync(e => e.Id == empId);
+        Assert.Equal(HRManagement.SharedKernel.Enums.EmploymentStatus.Retired, employee.CurrentStatus);
+        Assert.False(await db.EmploymentStatusHistories.AnyAsync(h => h.EmployeeId == empId));
+    }
 }

@@ -5,6 +5,9 @@ namespace HR.Core.Web.ViewModels;
 public class EmployeeDetailsViewModel
 {
     public Employee Employee { get; set; } = null!;
+
+    /// <summary>PLAN-63 (§4): the signed-in person may record a rehire review (HrManagementApprove).</summary>
+    public bool CanReviewRehire { get; set; }
     public IReadOnlyList<Qualification> Qualifications { get; set; } = [];
     public IReadOnlyList<ContactInfo> Contacts { get; set; } = [];
     public IReadOnlyList<EmployeeDocument> Documents { get; set; } = [];

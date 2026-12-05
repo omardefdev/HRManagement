@@ -39,4 +39,17 @@ public class IssuedCard : AuditableEntity
     public int RevokeSlaHours { get; set; } = 48;
     public bool UrgentRevoke { get; set; }
     public Guid? ReplacesCardId { get; set; }
+
+    /// <summary>
+    /// PLAN-63 (§2, P-7): the separation whose IDCard party revoked this card, and what the card was before it — its status, its revocation
+    /// time and its urgent flag. The separation's compensation gives back exactly those, on the cards it marked only (a lost card goes back
+    /// to Lost; an older revocation is never touched).
+    /// </summary>
+    public Guid? RevokedBySeparationId { get; set; }
+
+    public CardStatus? StatusBeforeSeparation { get; set; }
+
+    public DateTime? RevokedAtBeforeSeparation { get; set; }
+
+    public bool? UrgentRevokeBeforeSeparation { get; set; }
 }

@@ -108,7 +108,8 @@ public class Syr006ServiceRegimeBindingTests
 
         var seedTask = typeof(RecruitmentHireClosureService)
             .GetMethod("SeedEmployeeSideEffectsAsync", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
-            .Invoke(closure, [employee, "محلل", (Guid?)null, offer, HRManagement.SharedKernel.Enums.EmploymentType.Permanent, CancellationToken.None]) as Task;
+            // PLAN-63: the last argument is the rehire's start (none: a new hire); reflection fills no optional parameter.
+            .Invoke(closure, [employee, "محلل", (Guid?)null, offer, HRManagement.SharedKernel.Enums.EmploymentType.Permanent, CancellationToken.None, (DateOnly?)null]) as Task;
         Assert.NotNull(seedTask);
         await seedTask!;
 

@@ -135,6 +135,18 @@
       "event": "IExecuteSeparationParty"
     },
     {
+      "id": "PendingRequestsClosed",
+      "separationStep": "PendingRequestsClosed",
+      "completionMode": "PartyAck",
+      "party": "HR.Contracts",
+      "mandatory": true,
+      "ownerRole": "hr-contracts",
+      "slaHours": 24,
+      "evidenceType": "party:HR.Contracts (contracts:leave={n}:advance={m})",
+      "service": "HR.Contracts",
+      "event": "IExecuteSeparationParty"
+    },
+    {
       "id": "SeparationCompleted",
       "separationStep": null,
       "completionMode": null,

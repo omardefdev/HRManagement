@@ -103,6 +103,50 @@ public class Fun029CandidateAcceptedV4HandlerTests
         Assert.Equal(command.RecruitmentApplicationId, txn.RecruitmentApplicationId);
     }
 
+    /// <summary>
+    /// PLAN-63 (§4): a rehire is a new episode — after a separation ended the contract and the first appointment completed, the next
+    /// application's message opens its own appointment and its own pending contract; the previous episode's rows are left as they are.
+    /// </summary>
+    [Fact]
+    public async Task A_rehire_after_its_contracts_ended_opens_a_new_appointment_and_a_new_pending_contract()
+    {
+        await using var db = CreateDb();
+        await SeedContractTypeAsync(db, "DEFAULT");
+        var employeeId = Guid.NewGuid();
+        var first = V4Command(employeeId);
+        await CreateHandler(db).Handle(first, CancellationToken.None);
+
+        var oldContract = await db.Contracts.SingleAsync(c => c.EmployeeId == employeeId);
+        oldContract.Status = ContractStatus.Terminated;
+        var oldAppointment = await db.ServiceTransactions.SingleAsync(t => t.EmployeeId == employeeId);
+        foreach (var state in new[] { ServiceTransactionState.PendingApproval, ServiceTransactionState.Approved, ServiceTransactionState.Executing,
+                     ServiceTransactionState.PostProcessing, ServiceTransactionState.Completed })
+            oldAppointment.MoveTo(state, null);
+        await db.SaveChangesAsync();
+
+        var rehire = V4Command(employeeId);
+        await CreateHandler(db).Handle(rehire, CancellationToken.None);
+
+        var contracts = await db.Contracts.AsNoTracking().Where(c => c.EmployeeId == employeeId).ToListAsync();
+        Assert.Equal(2, contracts.Count);
+        Assert.Equal(ContractStatus.Terminated, contracts.Single(c => c.Id == oldContract.Id).Status);
+        Assert.Equal(ContractStatus.Pending, contracts.Single(c => c.Id != oldContract.Id).Status);
+        var appointments = await db.ServiceTransactions.AsNoTracking().Where(t => t.EmployeeId == employeeId).ToListAsync();
+        Assert.Equal(2, appointments.Count);
+        Assert.Equal((ServiceTransactionState.Completed, first.RecruitmentApplicationId),
+            (appointments.Single(t => t.Id == oldAppointment.Id).State, appointments.Single(t => t.Id == oldAppointment.Id).RecruitmentApplicationId));
+        Assert.Equal(rehire.RecruitmentApplicationId, appointments.Single(t => t.Id != oldAppointment.Id).RecruitmentApplicationId);
+
+        // A redelivery of the rehire's message adds nothing; one of the first application's still finds its own completed appointment,
+        // and leaves the rehire's as it is.
+        var rehireNotes = appointments.Single(t => t.Id != oldAppointment.Id).Notes;
+        await CreateHandler(db).Handle(rehire, CancellationToken.None);
+        await CreateHandler(db).Handle(first, CancellationToken.None);
+        Assert.Equal(2, await db.ServiceTransactions.CountAsync(t => t.EmployeeId == employeeId));
+        Assert.Equal(2, await db.Contracts.CountAsync(c => c.EmployeeId == employeeId));
+        Assert.Equal(rehireNotes, (await db.ServiceTransactions.AsNoTracking().SingleAsync(t => t.EmployeeId == employeeId && t.Id != oldAppointment.Id)).Notes);
+    }
+
     [Theory]
     [InlineData("Permanent", null, "Permanent")]
     [InlineData(null, "PERMANENT", "Permanent")]

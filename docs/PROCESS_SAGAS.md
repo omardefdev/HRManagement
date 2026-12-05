@@ -31,7 +31,7 @@ Orchestrated process managers for **hire**, **separation**, **transfer**, and **
 
 | Journey | Parties |
 |---------|---------|
-| Separation | Payroll, HR.Core, IDCard, Auth.Directory, Admin.Logistics, IT.Infra, Records.Archive, **HR.Health** (PLAN-62: eight parties; its item `InsuranceClosed` is the checklist's last) |
+| Separation | **HR.Contracts** (PLAN-63, first: the leaver's pending requests; item `PendingRequestsClosed`), Payroll, HR.Core, IDCard, Auth.Directory, Admin.Logistics, IT.Infra, Records.Archive, **HR.Health** (PLAN-62; item `InsuranceClosed`) — nine parties |
 | Hire | HR.Core, Payroll, **Auth.Directory**, IDCard, Archive, IT.Infra |
 | Transfer | Payroll, HR.Core, Auth.Directory, Admin.Logistics |
 | Secondment | Payroll, Auth.Directory |
@@ -45,7 +45,7 @@ IT.Infra, IDCard) accept.
 
 | Journey | On cancel / compensate |
 |---------|------------------------|
-| Separation | Re-dispatch `IExecuteSeparationParty` with `Compensate=true` to completed parties (reverse order), and to Auth.Directory when it was the party that faulted (PLAN-62: its snapshot may own taken roles; its compensation gives back only that)؛ **FUN-002:** soft-cancel يحافظ على السجل؛ Payroll يلغي مسودة EOS فقط — انظر FUN_002_RECONCILIATION_CHECKLIST |
+| Separation | **PLAN-63: a true cancel.** `IExecuteSeparationParty` with `Compensate=true` to the completed parties (reverse order), to Auth.Directory when it was the party that faulted (PLAN-62), and always to HR.Contracts, last (the execution command ended the contract before any party ran). Each party gives back only what its separation took, by its marker (the compensation table: FUN_002_RECONCILIATION_CHECKLIST); a party that cannot faults into the intervention (`Compensated=true`). Payroll moves no money: it reactivates the profile its separation closed and cancels only a Draft settlement |
 | Hire | Intervention + resume؛ **FUN-001:** `ICancelHireSaga` يعيد إرسال parties بـ`Compensate=true` (تعويض خفيف — انظر FUN_001_RECONCILIATION_CHECKLIST) |
 | Transfer / Secondment | **FUN-003:** `ICancelTransferSaga` / `ICancelSecondmentSaga` → Compensating؛ soft-cancel على السجلات؛ Loan عبر `ILoanAssignmentEnded` — انظر FUN_003_RECONCILIATION_CHECKLIST |
 
@@ -72,10 +72,51 @@ after the finalize replaces only the finalize's `saga:{Party}` placeholder with 
 devices (`ISeparationClearanceItemsReported`), their owners close each item with evidence (`ISeparationClearanceItemClosed`), and the record
 shows its clearance (`ClearanceStatus`, `ISeparationClearanceStatusChanged`); a record completes on its date with its clearance open.
 
-Cancelling a separation is refused once it executes (the record's own cancel), until PLAN-63. **One exception since PLAN-62:** an
-execution waiting in its intervention is cancelled through it (`POST api/process-interventions/{id}/cancel`, `HrContractsApprove`, a reason of
-20 characters or more, as PLAN-63's D-SEP-6 will ask): the saga compensates; the record stays as it is (visible, `AwaitingIntervention`)
-until PLAN-63 gives it its end.
+### The cancel after the execution, and the compensation (PLAN-63)
+
+One cancel path: `CancelSeparationCommand`, from the record's page or through its intervention (`POST api/process-interventions/{id}/cancel`
+goes through the same command). From `Executing` or `AwaitingIntervention`, under `HrContractsApprove` and with a reason of 20 characters or
+more, it stages `ICancelSeparationSaga` through the outbox and moves the record to `Compensating` («قيد التعويض») with its actor, in one
+save; an open intervention of the record is closed with the reason. A `Completed` record needs a corrective decision (wave 2). A record
+executed before PLAN-63 (no saga row, or a saga that does not compensate by marker: `CompensatesByMarker` false) is refused with «فصل سابق
+لـ PLAN-63 — تعويض يدوي», nothing changed.
+
+The saga keeps its mode (`IsCompensating`):
+
+- **Compensating:** it waits for the compensations' acknowledgements (`ISeparationPartyCompleted` with `Compensated=true`); an execution's
+  acknowledgement that arrives now (a party that was held back) is answered with that party's compensation (P-5) and the saga waits for it
+  too. All compensated → `ISeparationSagaFinalized(Success=false, Cancelled=true)` → the record `Cancelled` with its reason and its
+  transaction `Cancelled` in one save, its open clearance items `Withdrawn`, an intervention left open closed. **`ISeparationCompleted` is never
+  published from a compensation**, nor after it.
+- **A compensation's fault or timeout** (the same `PartyTimeoutMinutes`, reason «انتهت مهلة انتظار إقرار التعويض») → `AwaitingIntervention`,
+  `IsCompensating` kept; the record `AwaitingIntervention`. Its **resume** sends `Compensate=true` to the parties still pending and moves the
+  record back to `Compensating`: a resume never executes a separation that is being compensated. A second cancel there resumes the
+  compensation.
+- **A late acknowledgement:** one that arrives in `AwaitingIntervention` is recorded (the party moves to the completed list); the resume then
+  sends only the parties still missing. One that arrives after the end (`Completed` or `Cancelled`) changes nothing; after `Cancelled`, an
+  execution's acknowledgement is answered with its compensation.
+- The start-up reconciler knows `Compensating` (executed-or-later, open, mapped from the saga's state), and a saga ended `Cancelled` cancels
+  the record and the transaction too.
+- **Auth.Directory** is compensated by every cancel in which it is a party (its compensation gives back only its own snapshot, nothing when
+  it took nothing), and its execution's fault after the cancel is answered with its compensation: Keycloak is not transactional, so a last
+  attempt may have taken the roles before it faulted.
+- **A cancel is told to a saga that exists and has not completed:** before the saga consumed its start the command refuses («بدأ تنفيذ الفصل
+  للتو…» — the person retries), and once every party acknowledged it refuses as for a completed record. A cancel staged in the very moment
+  the saga completed leaves the separation complete: the record completes with its transaction, and an intervention says the cancel came
+  too late (a corrective decision).
+- **After the end:** a compensation that faults after `Cancelled` opens an intervention whose resume sends that compensation again.
+  HR.Core's refusal after the completion keeps its own intervention beside any other, and the saga's end never closes it.
+
+### HR.Core's party (PLAN-63)
+
+HR.Core is a real party: before it acknowledges it checks that the employee's status can move to the separation's (else it faults with the
+transition's message — an intervention, never a silent warning); it vacates the leaver's funded position with a `Vacated` version carrying
+the decision's number (evidence `hrcore:vacated:{positionId}`, or `hrcore:no-position`), recorded in `SeparationEffects`. Its compensation
+occupies that position again only if it is still vacant with no open requisition (else «المنصب أُسند لغيره أو له طلب شاغر مفتوح — يلزم
+تدخل»). A refusal after the completion (`SeparationCompletedConsumer` cannot set the status) publishes `ISeparationPostCompletionFaulted`:
+the record keeps `Completed` with its `PostCompletionIssue`, and an intervention opens that neither resumes nor cancels — `resolve` closes it
+with a note once a person fixed HR.Core. The positions left `Occupied` by leavers before this release are listed (and, by the owner, vacated)
+by `scripts/sep063-vacate-orphan-positions.ps1`.
 
 ## Metrics (`HRManagement.Saga`)
 

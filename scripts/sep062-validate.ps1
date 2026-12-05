@@ -8,7 +8,8 @@
 #   4. Production's settings say Keycloak:DirectorySync Enabled and Required true, the default role is hr-employee only, and the
 #      prod-like compose file mirrors Enabled, Required and AdminClientId.
 #   5. The separation saga sets SchemaVersion = 3, and the four SeparationCompletedConsumers accept 3.
-#   6. HR.Health is a mandatory party in the code and in HR.Contracts.Web/appsettings.json; InsuranceClosed is SeparationStep's last value.
+#   6. HR.Health is a mandatory party in the code and in HR.Contracts.Web/appsettings.json; InsuranceClosed is SeparationStep's last value
+#      (PLAN-63: but the values later plans appended after it, PendingRequestsClosed).
 #   7. reconcile.sh grants no role but manage-users, view-users and query-users, to no account but directory-sync's service account: one
 #      add-roles, guarded to that client and realm-management; no remove-roles; no user or group write but the profile.
 #   8. The four SEP062 migrations exist, without a byte order mark.
@@ -150,7 +151,11 @@ function Test-Health([string]$saga, [string]$settings, [string]$step) {
     if ($parties -notcontains "HR.Health") { $problems += "HR.Health is not in Sagas:Separation:MandatoryParties" }
     $body = [regex]::Match((Remove-Comments $step), 'enum SeparationStep\s*\{([\s\S]*?)\}')
     $values = @([regex]::Matches(($body.Groups[1].Value -replace '\[[^\]]*\]', ''), '\b([A-Z][A-Za-z]+)\b') | ForEach-Object { $_.Groups[1].Value })
-    if ($values.Count -eq 0 -or $values[$values.Count - 1] -ne "InsuranceClosed") { $problems += "InsuranceClosed is not SeparationStep's last value" }
+    # PLAN-63 appended PendingRequestsClosed after it: InsuranceClosed stays appended, never inserted - only the values later plans
+    # appended may follow it.
+    $index = [array]::IndexOf($values, "InsuranceClosed")
+    $after = @($values | Select-Object -Skip ($index + 1) | Where-Object { @("PendingRequestsClosed") -notcontains $_ })
+    if ($values.Count -eq 0 -or $index -lt 0 -or $after.Count -gt 0) { $problems += "InsuranceClosed is not SeparationStep's last value (but the values later plans appended)" }
     return $problems
 }
 
@@ -267,7 +272,7 @@ if ($SelfTest) {
     $contracts = Read-Text $paths.ContractsSettings; $step = Read-Text $paths.Step
     $planted++; if ((Test-Health ($saga -replace 'ProcessParties\.Archive,\s*ProcessParties\.Health', 'ProcessParties.Archive') $contracts $step).Count -eq 0) { $failures += "HR.Health missing from the code was not refused" }
     $planted++; if ((Test-Health $saga ($contracts -replace '"HR.Health"', '"HR.Planted"') $step).Count -eq 0) { $failures += "HR.Health missing from the settings was not refused" }
-    $planted++; if ((Test-Health $saga $contracts ($step -replace 'InsuranceClosed\s*\}', "InsuranceClosed,`n    Planted`n}")).Count -eq 0) { $failures += "InsuranceClosed not last was not refused" }
+    $planted++; if ((Test-Health $saga $contracts ($step -replace 'InsuranceClosed,', "InsuranceClosed,`n    Planted,")).Count -eq 0) { $failures += "InsuranceClosed not last was not refused" }
 
     # 7.
     $reconcile = Read-Text $paths.Reconcile

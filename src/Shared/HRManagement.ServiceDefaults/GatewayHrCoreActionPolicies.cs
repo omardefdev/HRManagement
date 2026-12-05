@@ -28,6 +28,8 @@ public static class GatewayHrCoreActionPolicies
         new("Delegations", "Create", HrManagementPolicies.ManageDelegations, "PLAN-50"),
         new("Delegations", "Revoke", HrManagementPolicies.ManageDelegations, "PLAN-50"),
         new("PolicyTemplates", "PublishFromUi", HrManagementPolicies.PolicyApprover, "PLAN-47"),
+        // PLAN-63 (§4): the rehire review, recorded by an hr-management-approver himself on the employee's page.
+        new("Employees", "RecordRehireReview", HrManagementPolicies.HrManagementApprove, "PLAN-63"),
     ];
 
     public static readonly IReadOnlyList<ApiRow> ApiRows =

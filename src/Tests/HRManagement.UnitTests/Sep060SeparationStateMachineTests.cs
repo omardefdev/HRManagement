@@ -19,8 +19,10 @@ public sealed class Sep060SeparationStateMachineTests
             [SeparationStatus.Approved, SeparationStatus.Rejected, SeparationStatus.Draft, SeparationStatus.Cancelled],
         [SeparationStatus.Rejected] = [SeparationStatus.Draft, SeparationStatus.Cancelled],
         [SeparationStatus.Approved] = [SeparationStatus.Executing, SeparationStatus.Cancelled],
-        [SeparationStatus.Executing] = [SeparationStatus.AwaitingIntervention, SeparationStatus.Completed],
-        [SeparationStatus.AwaitingIntervention] = [SeparationStatus.Executing],
+        // PLAN-63 (P-6): a cancelled execution goes through Compensating; a compensation's fault or timeout waits for a person.
+        [SeparationStatus.Executing] = [SeparationStatus.AwaitingIntervention, SeparationStatus.Completed, SeparationStatus.Compensating],
+        [SeparationStatus.AwaitingIntervention] = [SeparationStatus.Executing, SeparationStatus.Compensating],
+        [SeparationStatus.Compensating] = [SeparationStatus.AwaitingIntervention, SeparationStatus.Cancelled],
         [SeparationStatus.Completed] = [],
         [SeparationStatus.Cancelled] = []
     };
@@ -65,16 +67,42 @@ public sealed class Sep060SeparationStateMachineTests
         Assert.Equal(from, record.Status);
     }
 
+    /// <summary>
+    /// PLAN-63 (P-12, the premise flipped): an executing separation is cancellable (the record's page offers the cancel) but never
+    /// cancelled directly — it goes through Compensating; a completed one needs a corrective decision; a compensating one is not cancelled
+    /// twice (the command's own refusal: Compensating → Cancelled is the compensation's end). The messages name no plan.
+    /// </summary>
     [Theory]
-    [InlineData(SeparationStatus.Executing)]
-    [InlineData(SeparationStatus.AwaitingIntervention)]
-    [InlineData(SeparationStatus.Completed)]
-    public void An_executed_separation_is_never_cancelled_here(SeparationStatus status)
+    [InlineData(SeparationStatus.Executing, true, SeparationWorkflowRules.ExecutingCancelMessage)]
+    [InlineData(SeparationStatus.AwaitingIntervention, true, SeparationWorkflowRules.ExecutingCancelMessage)]
+    [InlineData(SeparationStatus.Completed, false, SeparationWorkflowRules.CompletedCancelMessage)]
+    public void An_executed_separation_is_cancelled_through_its_compensation_never_directly(
+        SeparationStatus status, bool cancellable, string message)
     {
         var refused = Assert.Throws<SeparationTransitionException>(() =>
             SeparationWorkflowRules.Transition(RecordIn(status), SeparationStatus.Cancelled, Guid.NewGuid(), "سبب"));
-        Assert.Equal("إلغاء فصل قيد التنفيذ يتطلب مسار التعويض (PLAN-63)", refused.Message);
-        Assert.False(SeparationWorkflowRules.IsCancellable(status));
+        Assert.Equal(message, refused.Message);
+        Assert.DoesNotContain("PLAN-", refused.Message);
+        Assert.Equal(cancellable, SeparationWorkflowRules.IsCancellable(status));
+        Assert.Equal(cancellable, SeparationWorkflowRules.IsExecutionCancel(status));
+
+        if (!cancellable)
+            return;
+        var record = RecordIn(status);
+        SeparationWorkflowRules.Transition(record, SeparationStatus.Compensating, Guid.NewGuid(), "AC-SEP-63: سبب الإلغاء بعد التنفيذ");
+        Assert.Equal((SeparationStatus.Compensating, false), (record.Status, record.IsCancelled));
+        Assert.True(SeparationWorkflowRules.IsOpen(record.Status) && SeparationWorkflowRules.IsExecutedOrLater(record.Status));
+        SeparationWorkflowRules.Transition(record, SeparationStatus.Cancelled, null, "AC-SEP-63: سبب الإلغاء بعد التنفيذ");
+        Assert.Equal((SeparationStatus.Cancelled, true), (record.Status, record.IsCancelled));
+    }
+
+    [Fact]
+    public void This_releases_execution_compensates_by_marker_and_a_seeded_one_does_not()
+    {
+        Assert.True(RecordIn(SeparationStatus.Executing).CompensatesByMarker);
+        var seeded = new SeparationRecord { EmployeeId = Guid.NewGuid() };
+        SeparationWorkflowRules.ApplyLegacyBackfill(seeded, wasPublished: true, sagaState: null);
+        Assert.Equal((SeparationStatus.Executing, false), (seeded.Status, seeded.CompensatesByMarker));
     }
 
     [Fact]
@@ -177,10 +205,12 @@ public sealed class Sep060SeparationStateMachineTests
         Assert.Equal(published, RecordIn(status).SeparationEventPublished);
 
     [Fact]
-    public void The_open_statuses_are_the_five_the_partial_index_holds()
+    public void The_open_statuses_are_the_six_the_partial_index_holds()
     {
+        // PLAN-63 (P-6): Compensating holds the employee too, until the compensation ends.
         Assert.Equal(
-            [SeparationStatus.Draft, SeparationStatus.PendingApproval, SeparationStatus.Approved, SeparationStatus.Executing, SeparationStatus.AwaitingIntervention],
+            [SeparationStatus.Draft, SeparationStatus.PendingApproval, SeparationStatus.Approved, SeparationStatus.Executing,
+             SeparationStatus.AwaitingIntervention, SeparationStatus.Compensating],
             Enum.GetValues<SeparationStatus>().Where(SeparationWorkflowRules.IsOpen));
         foreach (var status in SeparationWorkflowRules.OpenStatuses)
             Assert.Contains($"'{status}'", HR.Contracts.Infrastructure.Data.ContractsDbContext.SeparationRecordOpenIndexFilter);
@@ -195,13 +225,14 @@ public sealed class Sep060SeparationStateMachineTests
     [InlineData(false, true, "AwaitingIntervention", SeparationStatus.AwaitingIntervention)]
     [InlineData(false, true, "Cancelled", SeparationStatus.Cancelled)]
     [InlineData(false, true, "AwaitingParties", SeparationStatus.Executing)]
-    [InlineData(false, true, "Compensating", SeparationStatus.Executing)]
+    // PLAN-63 (P-6): a compensating saga's record is Compensating (Executing would show it executing again).
+    [InlineData(false, true, "Compensating", SeparationStatus.Compensating)]
     [InlineData(false, true, "Faulted", SeparationStatus.Executing)]
     [InlineData(false, true, null, SeparationStatus.Executing)]
     [InlineData(false, false, null, SeparationStatus.Draft)]
     // P6's review (finding 5): the old compensation reset the flag and kept the saga row; the row says the saga started.
     [InlineData(false, false, "Cancelled", SeparationStatus.Cancelled)]
-    [InlineData(false, false, "Compensating", SeparationStatus.Executing)]
+    [InlineData(false, false, "Compensating", SeparationStatus.Compensating)]
     public void The_legacy_rules_give_each_combination_its_status(bool cancelled, bool published, string? saga, SeparationStatus expected) =>
         Assert.Equal(expected, SeparationWorkflowRules.LegacyStatus(cancelled, published, Guid.NewGuid(), saga).Status);
 

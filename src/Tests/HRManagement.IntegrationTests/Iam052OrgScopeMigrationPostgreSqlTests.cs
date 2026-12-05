@@ -105,9 +105,10 @@ public sealed class Iam052OrgScopeMigrationPostgreSqlTests(PostgreSqlFixture fix
         var definition = await db.WorkflowDefinitions.IgnoreQueryFilters().AsNoTracking().FirstAsync(d => d.Code == "RECRUITMENT-REQUISITION-APPROVAL");
         var position = await Hcm026PostgresFixture.SeedVacantPositionAsync(db, tenant);
         var unit = position.OrgUnitId;
-        var employee = new Employee { TenantId = tenant, FirstName = "A", LastName = "B", FullName = "A B", NationalId = Guid.NewGuid().ToString("N")[..11], PrimaryOrgUnitId = unit };
-        var noUnit = new Employee { TenantId = tenant, FirstName = "C", LastName = "D", FullName = "C D", NationalId = Guid.NewGuid().ToString("N")[..11] };
-        db.Employees.AddRange(employee, noUnit);
+        // PLAN-63: the employees through SQL with the previous schema's own columns — the current model has the rehire's columns, which
+        // this schema does not (as LVA-057's migration test does).
+        var employee = new { Id = await Lva057MigrationPostgreSqlTests.EmployeeAsync(admin, tenant, unit) };
+        var noUnit = new { Id = await Lva057MigrationPostgreSqlTests.EmployeeAsync(admin, tenant) };
         var requisition = Hcm026PostgresFixture.NewRequisition(tenant, position.Id, RequisitionStatus.PendingApproval);
         db.RecruitmentRequisitions.Add(requisition);
         var application = new RecruitmentApplication

@@ -434,11 +434,20 @@ namespace IDCard.Infrastructure.Migrations
                     b.Property<DateTime?>("RevokedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTime?>("RevokedAtBeforeSeparation")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("RevokedBySeparationId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("SerialNumber")
                         .IsRequired()
                         .HasColumnType("text");
 
                     b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("StatusBeforeSeparation")
                         .HasColumnType("integer");
 
                     b.Property<Guid>("TenantId")
@@ -453,12 +462,17 @@ namespace IDCard.Infrastructure.Migrations
                     b.Property<bool>("UrgentRevoke")
                         .HasColumnType("boolean");
 
+                    b.Property<bool?>("UrgentRevokeBeforeSeparation")
+                        .HasColumnType("boolean");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CardDesignId");
 
                     b.HasIndex("DeliveryRecordId")
                         .IsUnique();
+
+                    b.HasIndex("RevokedBySeparationId");
 
                     b.ToTable("IssuedCards");
                 });

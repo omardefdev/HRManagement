@@ -323,6 +323,98 @@ public sealed class IdentityLeaverService(
         return logins.Count;
     }
 
+    /// <summary>
+    /// PLAN-63 (§4, G-SEP-14): a rehire (a terminal status back to PendingActivation) enables again only the logins a separation disabled
+    /// (<see cref="AuthUser.IdpDisabledBySeparationId"/> set) — with the realm's default roles for a new employee
+    /// (<c>Keycloak:DirectorySync:DefaultRealmRoles</c>, hr-employee) and nothing else: the old roles are never given back, the snapshot is
+    /// not read, and any other non-default role is removed. A login disabled for another reason (security, an administrator) stays
+    /// disabled. The disable fields and the snapshot are cleared, the login active. Returns how many it enabled and how many it kept.
+    /// </summary>
+    public async Task<(int Reactivated, int KeptDisabled)> ReactivateForRehireAsync(Guid employeeId, CancellationToken ct = default)
+    {
+        var logins = await db.AuthUsers.Where(u => u.EmployeeId == employeeId).ToListAsync(ct);
+        var defaults = DirectorySyncSettings.DefaultRealmRoles(configuration);
+        var reactivated = 0;
+        foreach (var login in logins.Where(l => l.IdpDisabledBySeparationId is not null))
+        {
+            var touchedKeycloak = login.IdpDisabledAt is not null || login.IdpRemovedRolesJson is not null;
+            if (!string.IsNullOrWhiteSpace(login.KeycloakUserId) && (touchedKeycloak || DirectorySyncSettings.Enabled(configuration)))
+            {
+                var enabled = await keycloak.TryEnableUserAsync(login.KeycloakUserId, ct);
+                if (enabled.Outcome == KeycloakOutcome.Disabled && touchedKeycloak)
+                    throw new IdentityLifecycleException($"{RehirePrefix}: {IdentityLifecycleMessages.SyncDisabledRequired}");
+                if (enabled.Outcome == KeycloakOutcome.Failed)
+                    throw IdentityLifecycleMessages.For(RehirePrefix, "تفعيل المستخدم", enabled);
+
+                if (enabled.Outcome == KeycloakOutcome.Succeeded)
+                {
+                    var held = await keycloak.GetRealmRolesAsync(login.KeycloakUserId, ct);
+                    if (held.Result.Outcome != KeycloakOutcome.Succeeded)
+                        throw IdentityLifecycleMessages.For(RehirePrefix, "قراءة الأدوار", held.Result);
+                    var extra = (held.Value ?? []).Where(r => !IsDefaultRole(r) && !defaults.Contains(r, StringComparer.OrdinalIgnoreCase)).ToArray();
+                    if (extra.Length > 0)
+                    {
+                        var removed = await keycloak.RemoveRealmRolesAsync(login.KeycloakUserId, extra, ct);
+                        if (removed.Outcome != KeycloakOutcome.Succeeded)
+                            throw IdentityLifecycleMessages.For(RehirePrefix, "سحب الأدوار القديمة", removed);
+                    }
+
+                    var missing = defaults.Except(held.Value ?? [], StringComparer.OrdinalIgnoreCase).ToArray();
+                    if (missing.Length > 0)
+                    {
+                        var assigned = await keycloak.TryAssignRealmRolesAsync(login.KeycloakUserId, missing, ct);
+                        if (assigned.Outcome != KeycloakOutcome.Succeeded)
+                            throw IdentityLifecycleMessages.For(RehirePrefix, "منح الدور الافتراضي", assigned);
+                    }
+
+                    var user = await keycloak.GetUserAsync(login.KeycloakUserId, ct);
+                    if (user.Result.Outcome != KeycloakOutcome.Succeeded || user.Value is null)
+                        throw IdentityLifecycleMessages.For(RehirePrefix, "التحقق من التفعيل", user.Result);
+                    if (!user.Value.Enabled)
+                        throw new IdentityLifecycleException($"{RehirePrefix}: بقي المستخدم معطّلاً بعد التفعيل");
+                }
+            }
+
+            // The directory's own role rows follow: the old ones go (AuthUsers/Edit would otherwise sync them back to Keycloak at its next
+            // save), the default ones are there.
+            var local = await db.UserRoles.Where(ur => ur.AuthUserId == login.Id)
+                .Join(db.Roles, ur => ur.RoleId, r => r.Id, (ur, r) => new { Row = ur, r.Name })
+                .ToListAsync(ct);
+            var dropped = local.Where(l => !defaults.Contains(l.Name, StringComparer.OrdinalIgnoreCase)).ToList();
+            db.UserRoles.RemoveRange(dropped.Select(l => l.Row));
+            foreach (var name in defaults.Where(d => !local.Any(l => string.Equals(l.Name, d, StringComparison.OrdinalIgnoreCase))))
+            {
+                var role = await db.Roles.FirstOrDefaultAsync(r => r.Name == name, ct);
+                if (role is not null)
+                    db.UserRoles.Add(new UserRole { AuthUserId = login.Id, RoleId = role.Id, AssignedAt = DateTime.UtcNow, AssignedBy = "system:rehire" });
+            }
+
+            login.IsActive = true;
+            login.IdpDisabledAt = null;
+            login.IdpDisabledBySeparationId = null;
+            login.IdpRemovedRolesJson = null;
+            db.AuthAuditLogs.Add(new AuthAuditLog
+            {
+                Action = "RehireReactivated",
+                EntityType = nameof(AuthUser),
+                EntityId = login.Id,
+                PerformedBy = "system:rehire",
+                Details = $"employee={employeeId:D} roles={string.Join(",", defaults)} dropped={string.Join(",", dropped.Select(l => l.Name))}"
+            });
+            reactivated++;
+        }
+
+        var kept = logins.Count(l => l.IdpDisabledBySeparationId is null && (!l.IsActive || l.IdpDisabledAt is not null));
+        if (reactivated > 0)
+            await db.SaveChangesAsync(ct);
+        logger.LogInformation(
+            "Identity rehire for employee {EmployeeId}: {Reactivated} login(s) enabled with the default roles, {Kept} disabled for another reason kept.",
+            employeeId, reactivated, kept);
+        return (reactivated, kept);
+    }
+
+    public const string RehirePrefix = "تعذّر إعادة تفعيل حساب الموظف المعاد تعيينه";
+
     private async Task GiveBackAsync(AuthUser login, CancellationToken ct)
     {
         var touchedKeycloak = login.IdpDisabledAt is not null || login.IdpRemovedRolesJson is not null;

@@ -49,9 +49,13 @@ public interface IEventPublisher
         Guid? contractId = null,
         int remainingLeaveDays = 0,
         string? sourceLegalRegimeId = null,
-        string? payrollRegimeCode = null);
+        string? payrollRegimeCode = null,
+        string? decisionNumber = null);
 
-    /// <summary>FUN-002: abort in-flight separation saga with party compensate.</summary>
+    /// <summary>
+    /// FUN-002 / PLAN-63 (P-6): the cancel of an executing separation — its parties compensated by marker, the record told the end. Its one
+    /// caller is <c>CancelSeparationHandler</c> (the record's page and the intervention's cancel both go through it).
+    /// </summary>
     [StagesOutboxMessages]
     Task CancelSeparationSagaAsync(
         Guid separationRecordId,
@@ -65,14 +69,6 @@ public interface IEventPublisher
         Guid? contractId,
         CancellationToken ct,
         Guid? recruitmentApplicationId = null);
-
-    [StagesOutboxMessages]
-    Task PublishSeparationStepCompletedAsync(
-        Guid separationRecordId,
-        Guid employeeId,
-        string stepName,
-        string? notes,
-        CancellationToken ct);
 
     [StagesOutboxMessages]
     Task PublishHireCaseCompletedAsync(Guid employeeId, Guid serviceTransactionId, Guid? contractId, CancellationToken ct, Guid? recruitmentApplicationId = null);

@@ -70,7 +70,7 @@ public static class SeparationChecklistRules
         : null;
 }
 
-public class CompleteManualStepHandler(IContractsRepository repository, IEventPublisher eventPublisher)
+public class CompleteManualStepHandler(IContractsRepository repository)
     : IRequestHandler<CompleteManualStepCommand, (bool Success, string? Error)>
 {
     public async Task<(bool Success, string? Error)> Handle(CompleteManualStepCommand request, CancellationToken cancellationToken)
@@ -99,7 +99,7 @@ public class CompleteManualStepHandler(IContractsRepository repository, IEventPu
         item.SourceSystem = "HRContracts";
         item.Notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim();
 
-        await eventPublisher.PublishSeparationStepCompletedAsync(record.Id, record.EmployeeId, request.Step.ToString(), item.Notes, cancellationToken);
+        // PLAN-63 (§3): ISeparationStepCompleted is no longer published (it never had a consumer); the item itself is the record.
         await repository.SaveChangesAsync(cancellationToken);
         return (true, null);
     }

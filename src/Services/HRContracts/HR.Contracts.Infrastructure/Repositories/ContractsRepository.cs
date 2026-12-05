@@ -25,6 +25,15 @@ public class ContractsRepository(ContractsDbContext db) : IContractsRepository
     public IQueryable<SeparationChecklist> SeparationChecklists => db.SeparationChecklists;
     public IQueryable<HireChecklist> HireChecklists => db.HireChecklists;
 
+    public IQueryable<HRManagement.SharedKernel.Entities.ProcessIntervention> ProcessInterventions => db.ProcessInterventions;
+
+    public Task<SeparationSagaView?> GetSeparationSagaAsync(Guid separationRecordId, CancellationToken ct) =>
+        db.SeparationSagaStates.AsNoTracking()
+            .Where(s => s.SeparationRecordId == separationRecordId)
+            .OrderByDescending(s => s.UpdatedAt)
+            .Select(s => new SeparationSagaView(s.CurrentState, s.IsCompensating, s.CompensatesByMarker))
+            .FirstOrDefaultAsync(ct);
+
     public Task<LeaveRequest?> GetLeaveRequestAsync(Guid id, CancellationToken ct) =>
         db.LeaveRequests.FirstOrDefaultAsync(x => x.Id == id, ct);
 

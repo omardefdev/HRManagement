@@ -22,4 +22,7 @@ public class SystemPermissionRecord : BaseEntity
 
     [Display(Name = "تاريخ السحب")]
     public DateTime? RevokedAt { get; set; }
+
+    /// <summary>PLAN-63 (§2, P-7): the separation whose IT.Infra party revoked this permission; its compensation restores only these.</summary>
+    public Guid? RevokedBySeparationId { get; set; }
 }

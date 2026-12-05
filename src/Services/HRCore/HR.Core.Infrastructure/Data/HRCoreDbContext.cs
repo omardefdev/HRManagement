@@ -113,6 +113,9 @@ public class HRCoreDbContext : TenantAwareDbContext
     public DbSet<EstablishmentChangeLog> EstablishmentChangeLogs => Set<EstablishmentChangeLog>();
     public DbSet<JobCatalogVersion> JobCatalogVersions => Set<JobCatalogVersion>();
     public DbSet<FundedPositionVersion> FundedPositionVersions => Set<FundedPositionVersion>();
+
+    /// <summary>PLAN-63 (§1): what HR.Core's separation party did, one row per separation.</summary>
+    public DbSet<SeparationEffect> SeparationEffects => Set<SeparationEffect>();
     public DbSet<RecruitmentRequisition> RecruitmentRequisitions => Set<RecruitmentRequisition>();
     public DbSet<RecruitmentCompetition> RecruitmentCompetitions => Set<RecruitmentCompetition>();
     public DbSet<CompetitionLine> CompetitionLines => Set<CompetitionLine>();
@@ -1201,6 +1204,21 @@ public class HRCoreDbContext : TenantAwareDbContext
                   .WithMany()
                   .HasForeignKey(e => e.JobCatalogEntryId)
                   .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<SeparationEffect>(entity =>
+        {
+            entity.ToTable("SeparationEffects");
+            entity.HasIndex(e => e.SeparationRecordId).IsUnique();
+            entity.HasIndex(e => new { e.TenantId, e.EmployeeId });
+            entity.HasIndex(e => e.VacatedPositionId);
+            entity.Property(e => e.PreviousEmploymentStatus).HasConversion<string>().HasMaxLength(32);
+            entity.Property(e => e.DecisionNumber).HasMaxLength(64);
+        });
+
+        modelBuilder.Entity<Employee>(entity =>
+        {
+            entity.Property(e => e.RehireEligibility).HasConversion<string>().HasMaxLength(32);
         });
 
         modelBuilder.Entity<FundedPositionVersion>(entity =>

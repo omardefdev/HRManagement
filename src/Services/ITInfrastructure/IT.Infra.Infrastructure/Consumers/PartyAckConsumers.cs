@@ -10,8 +10,8 @@ namespace IT.Infra.Infrastructure.Consumers;
 /// <summary>
 /// PLAN-62 (§3, P-8): the separation's IT.Infra party revokes the leaver's system permissions, as before, but no longer detaches a device:
 /// the devices assigned to him are marked with the separation and reported; evidence <c>it-infra:perm={p}:open={n}</c> or
-/// <c>it-infra:perm={p}:clear</c>. Its compensation restores the permissions (as before), clears this separation's marks and withdraws
-/// their items.
+/// <c>it-infra:perm={p}:clear</c>. PLAN-63 (§2, P-7): each permission it revokes carries the separation; its
+/// compensation restores only those (an older revocation stays revoked), clears this separation's device marks and withdraws their items.
 /// </summary>
 public class SeparationPartyAckConsumer(ITInfraDbContext db)
     : SeparationPartyAckConsumerBase(ProcessParties.ItInfra)
@@ -23,7 +23,10 @@ public class SeparationPartyAckConsumer(ITInfraDbContext db)
             .Where(p => p.UserId == m.EmployeeId && p.RevokedAt == null)
             .ToListAsync(context.CancellationToken);
         foreach (var p in openPermissions)
+        {
             p.RevokedAt = DateTime.UtcNow;
+            p.RevokedBySeparationId = m.SeparationRecordId;
+        }
 
         var items = await SeparationClearanceReporting.MarkAssignedDevicesAsync(db, m.EmployeeId, m.SeparationRecordId, onlyNewlyMarked: false, context.CancellationToken);
         await SeparationClearanceReporting.PublishReportAsync(context, m.SeparationRecordId, m.EmployeeId, m.TenantId, items, context.CancellationToken);
@@ -37,10 +40,13 @@ public class SeparationPartyAckConsumer(ITInfraDbContext db)
     {
         var m = context.Message;
         var revokedPermissions = await db.SystemPermissionRecords
-            .Where(p => p.UserId == m.EmployeeId && p.RevokedAt != null)
+            .Where(p => p.UserId == m.EmployeeId && p.RevokedBySeparationId == m.SeparationRecordId)
             .ToListAsync(context.CancellationToken);
         foreach (var p in revokedPermissions)
+        {
             p.RevokedAt = null;
+            p.RevokedBySeparationId = null;
+        }
 
         var marked = await db.UserDevices
             .Where(d => d.PendingSeparationRecordId == m.SeparationRecordId)

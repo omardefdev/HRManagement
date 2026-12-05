@@ -1,6 +1,6 @@
 # Message Event Matrix (MassTransit)
 
-**Last updated:** 2026-10-29 — PLAN-33 recruitment rows re-checked against `HRManagement.MessageContracts` and the code (fields, `SchemaVersion`, publishers, consumers; hire `IEmployeeCreated`; correlation finding in §6); PLAN-32 `IRecruitmentRequisitionClosed` → Dev.Analytics (§2); PLAN-31 competition events → candidate notifications (§5a); PLAN-30 internal application events → candidate notifications (§5a); 2026-05-29 — hire case workflow, checklist, diwan on completion.
+**Last updated:** 2026-12-05 — PLAN-63: `ISeparationPostCompletionFaulted` added, `ISeparationStepCompleted` retired, `ILeaveCancelled` also published by HR.Contracts' separation party, the separation party messages' `Compensated` flag (§2); 2026-10-29 — PLAN-33 recruitment rows re-checked against `HRManagement.MessageContracts` and the code (fields, `SchemaVersion`, publishers, consumers; hire `IEmployeeCreated`; correlation finding in §6); PLAN-32 `IRecruitmentRequisitionClosed` → Dev.Analytics (§2); PLAN-31 competition events → candidate notifications (§5a); PLAN-30 internal application events → candidate notifications (§5a); 2026-05-29 — hire case workflow, checklist, diwan on completion.
 
 Event categories: **domain** | **workflow integration** | **external seam** | **dead-end**.  
 Publishing rules: [EVENT_MESH_AUDIT.md](./EVENT_MESH_AUDIT.md) | Idempotency: [INBOX_IDEMPOTENCY.md](./INBOX_IDEMPOTENCY.md) / [IDEMPOTENCY_STRATEGY.md](./IDEMPOTENCY_STRATEGY.md) | Sagas: [PROCESS_SAGAS.md](./PROCESS_SAGAS.md)
@@ -33,7 +33,8 @@ Publishing rules: [EVENT_MESH_AUDIT.md](./EVENT_MESH_AUDIT.md) | Idempotency: [I
 | `ICardIssued` | IDCard | HR.Contracts `CardIssuedHireChecklistConsumer` | checklist step | — |
 | `IComplaintResolved` | Compliance | Dev.Analytics, Records.Archive | payload `referenceKey` / ref `CMP-RES-*` | — |
 | `ICardIssued` | IDCard | HR.Contracts, Dev.Analytics | checklist / payload ref | Integration |
-| `ISeparationStepCompleted` | HR.Contracts | — (workflow telemetry) | — | — |
+| `ISeparationStepCompleted` | — (PLAN-63: retired; marked `[Obsolete]`, published nowhere — the manual items complete on the record itself) | — | — | `sep063-validate.ps1` |
+| `ISeparationPostCompletionFaulted` (PLAN-63, v1: `SeparationRecordId`, `EmployeeId`, `Reason`, `OccurredAt`, `TenantId`) | HR.Core `SeparationCompletedConsumer` (the status cannot be set after the completion, through its outbox) | HR.Contracts `SeparationPostCompletionFaultedConsumer` (the record keeps `Completed` with its `PostCompletionIssue`; an intervention that `resolve` closes) | Inbox | `HRCoreConsumerTests`, `Sep063CompensationPostgresTests` |
 | `ILoanAssignmentExecuted` | HR.Movements | — (v1 publish) | — | — |
 
 ## 2. Workflow integration events
@@ -41,6 +42,8 @@ Publishing rules: [EVENT_MESH_AUDIT.md](./EVENT_MESH_AUDIT.md) | Idempotency: [I
 | Event | Publisher | Consumers | Idempotency | Outbox | Tests |
 |-------|-----------|-----------|-------------|--------|-------|
 | `ILeaveApproved` / `IAdvanceApproved` | HR.Contracts | Payroll, HR.Core, Archive | marker / ref / reason | Yes | Payroll, Unit |
+| `ILeaveCancelled` | HR.Contracts `CancelLeaveRequestHandler`; PLAN-63: also its separation party (`ContractsSeparationPartyConsumer`), for an approved leave that starts after the effective date, cancelled through the leave's own cancellation | Payroll `LeaveCancelledConsumer`, HR.Core | Payroll: inbox receipt; HR.Core: inbox | Yes | `Sep063ContractsCompensateTests`, AC-SEP-63e |
+| `IExecuteSeparationParty` / `ISeparationPartyCompleted` / `ISeparationPartyFaulted` (PLAN-63: `DecisionNumber` on the command; `Compensated` on both acknowledgements, set by every party from the command's `Compensate`) | HR.Contracts' separation saga; each of the nine parties | the parties; the saga (an acknowledgement taken in its mode: execution or compensation) | Inbox (`PartyAckFlow`) | Yes | `Sep063SagaCompensationTests`, `Sep063PartyCompensationTests` |
 | `ITransferExecuted` | HR.Movements | Payroll, Auth.Directory, HR.Core, Admin.Logistics | Payroll: marker; Admin: inbox | — | Admin |
 | `ISecondmentExecuted` | HR.Movements | Payroll, Auth.Directory | Payroll: marker; Auth: audit | — | Payroll |
 | `ITrainingCompleted` | HR.Training | HR.Core, Payroll | `IntegrationMessageReceipts` / Payroll marker | — | HR.Core, Payroll |

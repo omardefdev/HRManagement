@@ -184,38 +184,8 @@ public class CancelLeaveRequestHandler(IContractsRepository repository, IEventPu
         if (request.CancelledBy is null)
             return (false, "تعذر تحديد المستخدم المنفّذ للإلغاء.");
 
-        var balance = await repository.LeaveBalances
-            .FirstOrDefaultAsync(b => b.EmployeeId == entity.EmployeeId
-                && b.LeaveType == entity.LeaveType
-                && b.Year == entity.StartDate.Year, cancellationToken);
-
-        var claimed = await repository.LeaveRequests
-            .Where(x => x.Id == entity.Id && x.Status == HRManagement.SharedKernel.Enums.ApprovalStatus.Approved)
-            .ExecuteUpdateAsync(
-                s => s
-                    .SetProperty(x => x.Status, HRManagement.SharedKernel.Enums.ApprovalStatus.Cancelled)
-                    .SetProperty(x => x.ApprovedBy, request.CancelledBy)
-                    .SetProperty(x => x.UpdatedAt, _ => DateTime.UtcNow),
-                cancellationToken);
-        if (claimed == 0)
+        if (!await LeaveCancellation.CancelApprovedAsync(repository, entity, request.CancelledBy, "إلغاء طلب إجازة معتمد", cancellationToken))
             return (false, "الطلب ليس معتمداً أو تم إلغاؤه بالفعل.");
-
-        // PLAN-38: same as the approval — the claim changed xmin; re-read the entity instead of saving it against the old one.
-        await repository.ReloadAsync(entity, cancellationToken);
-
-        await CreditBalanceBackAsync(repository, balance, entity.DurationDays, cancellationToken);
-
-        if (entity.ServiceTransactionId.HasValue)
-        {
-            var transaction = await repository.GetServiceTransactionAsync(entity.ServiceTransactionId.Value, cancellationToken);
-            if (transaction is not null)
-            {
-                var historyBefore = transaction.StateHistory.Count;
-                ServiceTransactionWorkflowHelper.AdvanceToCancelled(transaction, request.CancelledBy, "إلغاء طلب إجازة معتمد");
-                await repository.TrackNewHistoryAsync(transaction, historyBefore, cancellationToken);
-            }
-        }
-
 
         var transactionId = entity.ServiceTransactionId ?? Guid.Empty;
         await eventPublisher.PublishLeaveCancelledAsync(
@@ -232,22 +202,67 @@ public class CancelLeaveRequestHandler(IContractsRepository repository, IEventPu
         await repository.SaveChangesAsync(cancellationToken);
         return (true, null);
     }
+}
 
-    private static async Task CreditBalanceBackAsync(
-        IContractsRepository repository,
-        LeaveBalance? balance,
-        int days,
-        CancellationToken cancellationToken)
+/// <summary>
+/// The cancellation of an approved leave — its claim (Approved → Cancelled, decided by the UPDATE), the balance credited back and its
+/// transaction cancelled — shared by the person's cancel (<see cref="CancelLeaveRequestHandler"/>) and, PLAN-63 (§3), by HR.Contracts'
+/// separation party for an approved leave that starts after the effective date. Each caller publishes <c>ILeaveCancelled</c> itself and
+/// saves. <paramref name="cancelledBy"/> null (the system) keeps the approver on the request.
+/// </summary>
+public static class LeaveCancellation
+{
+    public static async Task<bool> CancelApprovedAsync(
+        IContractsRepository repository, LeaveRequest entity, Guid? cancelledBy, string transactionReason, CancellationToken cancellationToken)
     {
-        if (balance is null || days <= 0) return;
+        var balance = await repository.LeaveBalances
+            .FirstOrDefaultAsync(b => b.EmployeeId == entity.EmployeeId
+                && b.LeaveType == entity.LeaveType
+                && b.Year == entity.StartDate.Year, cancellationToken);
 
-        await repository.LeaveBalances
-            .Where(b => b.Id == balance.Id)
-            .ExecuteUpdateAsync(
+        var claim = repository.LeaveRequests
+            .Where(x => x.Id == entity.Id && x.Status == HRManagement.SharedKernel.Enums.ApprovalStatus.Approved);
+        var claimed = cancelledBy is Guid by
+            ? await claim.ExecuteUpdateAsync(
                 s => s
-                    .SetProperty(b => b.Used, b => Math.Max(0, b.Used - days))
-                    .SetProperty(b => b.UpdatedAt, _ => DateTime.UtcNow),
+                    .SetProperty(x => x.Status, HRManagement.SharedKernel.Enums.ApprovalStatus.Cancelled)
+                    .SetProperty(x => x.ApprovedBy, by)
+                    .SetProperty(x => x.UpdatedAt, _ => DateTime.UtcNow),
+                cancellationToken)
+            : await claim.ExecuteUpdateAsync(
+                s => s
+                    .SetProperty(x => x.Status, HRManagement.SharedKernel.Enums.ApprovalStatus.Cancelled)
+                    .SetProperty(x => x.UpdatedAt, _ => DateTime.UtcNow),
                 cancellationToken);
+        if (claimed == 0)
+            return false;
+
+        // PLAN-38: the claim changed xmin; re-read the entity instead of saving it against the old one.
+        await repository.ReloadAsync(entity, cancellationToken);
+
+        if (balance is not null && entity.DurationDays > 0)
+        {
+            await repository.LeaveBalances
+                .Where(b => b.Id == balance.Id)
+                .ExecuteUpdateAsync(
+                    s => s
+                        .SetProperty(b => b.Used, b => Math.Max(0, b.Used - entity.DurationDays))
+                        .SetProperty(b => b.UpdatedAt, _ => DateTime.UtcNow),
+                    cancellationToken);
+        }
+
+        if (entity.ServiceTransactionId.HasValue)
+        {
+            var transaction = await repository.GetServiceTransactionAsync(entity.ServiceTransactionId.Value, cancellationToken);
+            if (transaction is not null)
+            {
+                var historyBefore = transaction.StateHistory.Count;
+                ServiceTransactionWorkflowHelper.AdvanceToCancelled(transaction, cancelledBy, transactionReason);
+                await repository.TrackNewHistoryAsync(transaction, historyBefore, cancellationToken);
+            }
+        }
+
+        return true;
     }
 }
 

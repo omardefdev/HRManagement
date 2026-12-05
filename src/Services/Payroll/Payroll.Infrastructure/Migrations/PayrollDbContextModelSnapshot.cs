@@ -1134,6 +1134,9 @@ namespace Payroll.Infrastructure.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("DeactivatedBySeparationId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime>("EffectiveFrom")
                         .HasColumnType("timestamp with time zone");
 

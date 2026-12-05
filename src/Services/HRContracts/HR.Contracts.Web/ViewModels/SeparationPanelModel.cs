@@ -46,7 +46,17 @@ public sealed class SeparationPanelModel
 
     public string RuleArticleLabel { get; init; } = HR.Contracts.Application.Services.SeparationTypeCatalog.ArticlePending;
 
+    /// <summary>PLAN-63 (P-6): the saga's parties as the page shows them (pending and done), and its mode.</summary>
+    public string? SagaPendingParties { get; init; }
+
+    public string? SagaCompletedParties { get; init; }
+
+    public bool SagaCompensating { get; init; }
+
     public SeparationStatus Status => Record.Status;
+
+    /// <summary>PLAN-63 (D-SEP-6): the cancel of an executing record is its compensation (a reason of 20 characters or more).</summary>
+    public bool CancelIsCompensation => SeparationWorkflowRules.IsExecutionCancel(Status);
 
     public bool CanSubmit => CanWrite && Status == SeparationStatus.Draft;
 
@@ -127,9 +137,18 @@ public sealed class SeparationPanelBuilder(
         var rule = HRManagement.SharedKernel.Legal.ServiceRegimeSeparationRules.GetTypeRule(
             regime, HRManagement.SharedKernel.Legal.ServiceRegimeSeparationRules.ToSeparationTypeCode(record.SeparationType.ToString()));
 
+        var saga = await db.SeparationSagaStates.AsNoTracking()
+            .Where(s => s.SeparationRecordId == record.Id)
+            .OrderByDescending(s => s.UpdatedAt)
+            .Select(s => new { s.PendingParties, s.CompletedParties, s.IsCompensating })
+            .FirstOrDefaultAsync(ct);
+
         var userId = Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier) ?? user.FindFirstValue("sub"), out var u) ? u : (Guid?)null;
         return new SeparationPanelModel
         {
+            SagaPendingParties = saga?.PendingParties,
+            SagaCompletedParties = saga?.CompletedParties,
+            SagaCompensating = saga?.IsCompensating == true,
             RuleSourceLabel = HR.Contracts.Application.Services.SeparationTypeCatalog.SourceLabel(rule?.LegalSourceId),
             RuleArticleLabel = HR.Contracts.Application.Services.SeparationTypeCatalog.ArticleLabel(rule?.Article),
             Record = record,

@@ -28,4 +28,11 @@ public class AdvanceRequest : AuditableEntity
     public Guid? ApprovedBy { get; set; }
 
     public Guid? ServiceTransactionId { get; set; }
+
+    /// <summary>PLAN-63 (§3): the separation whose HR.Contracts party cancelled this pending request («إنهاء خدمة»); its compensation gives it
+    /// back to Pending.</summary>
+    public Guid? CancelledBySeparationId { get; set; }
+
+    [System.ComponentModel.DataAnnotations.MaxLength(200)]
+    public string? CancellationReason { get; set; }
 }

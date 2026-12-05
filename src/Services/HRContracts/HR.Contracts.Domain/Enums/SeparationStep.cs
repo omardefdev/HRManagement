@@ -3,8 +3,8 @@ using System.ComponentModel.DataAnnotations;
 namespace HR.Contracts.Domain.Enums;
 
 /// <summary>
-/// The clearance items of a separation, stored as text. PLAN-60 adds four at the end, PLAN-62 one (never in the middle: the stored text
-/// keeps every older value).
+/// The clearance items of a separation, stored as text. PLAN-60 adds four at the end, PLAN-62 one, PLAN-63 one (never in the middle: the
+/// stored text keeps every older value).
 /// </summary>
 public enum SeparationStep
 {
@@ -31,5 +31,9 @@ public enum SeparationStep
 
     /// <summary>PLAN-62 (§4): HR.Health's party cancels the leaver's insurance; appended at the end (the stored text keeps every older value).</summary>
     [Display(Name = "إلغاء التأمين")]
-    InsuranceClosed
+    InsuranceClosed,
+
+    /// <summary>PLAN-63 (§3): HR.Contracts' party closes the leaver's pending requests (leaves, advances); appended at the end.</summary>
+    [Display(Name = "إغلاق الطلبات المعلقة")]
+    PendingRequestsClosed
 }

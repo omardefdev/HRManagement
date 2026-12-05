@@ -1,5 +1,6 @@
 @model HR.Contracts.Web.ViewModels.SeparationPanelModel
 @using HR.Contracts.Domain.Enums
+@using HR.Contracts.Domain.Services
 @{
     // PLAN-60 (P-11): the record's status, its approval in HR.Core's inbox, its decision, its clearance items by mode, and the actions
     // its status allows. HR.Contracts has no approval button: the approval is taken in HR.Core's work inbox.
@@ -21,6 +22,31 @@
             <span class="text-danger">سبب الرفض: @r.RejectionReason</span>
         }
     </div>
+    @if (Model.SagaPendingParties is not null && SeparationWorkflowRules.IsExecutedOrLater(r.Status))
+    {
+        <div class="card-body border-bottom py-2" data-sep-field="parties">
+            <span class="fw-semibold">@(Model.SagaCompensating ? "أطراف التعويض" : "أطراف التنفيذ"):</span>
+            <span data-sep-field="parties-pending">بانتظار: @(string.IsNullOrWhiteSpace(Model.SagaPendingParties) ? "لا أحد" : Model.SagaPendingParties)</span>
+            —
+            <span data-sep-field="parties-done">@(Model.SagaCompensating ? "أُنجز تعويضها" : "أقرّت"): @(string.IsNullOrWhiteSpace(Model.SagaCompletedParties) ? "لا أحد" : Model.SagaCompletedParties)</span>
+        </div>
+    }
+    @if (r.Status == SeparationStatus.Compensating)
+    {
+        <div class="alert alert-warning m-2 mb-0" data-sep-field="compensating">
+            قيد التعويض: يعيد كل طرف ما غيّره هذا الفصل وحده، ثم يُلغى السجل ومعاملته.
+            @if (!string.IsNullOrWhiteSpace(r.CancellationReason))
+            {
+                <span>سبب الإلغاء: @r.CancellationReason</span>
+            }
+        </div>
+    }
+    @if (r.PostCompletionIssue)
+    {
+        <div class="alert alert-danger m-2 mb-0" data-sep-field="post-completion-issue">
+            تعذر تطبيق الحالة في سجل الموظف المركزي بعد اكتمال الفصل — تدخل مفتوح يعالجه شخص في السجل المركزي ثم يغلقه.
+        </div>
+    }
     <div class="card-body">
         <dl class="row mb-0">
             <dt class="col-sm-3">المنشئ</dt>
@@ -205,12 +231,24 @@
     <div class="card mb-3 border-danger" id="cancel" data-sep-panel="cancel">
         <div class="card-header"><h5 class="mb-0">إلغاء سجل الفصل</h5></div>
         <div class="card-body">
+            @if (Model.CancelIsCompensation)
+            {
+                <p class="mb-2" data-sep-field="cancel-compensation">
+                    إلغاء فصل قيد التنفيذ يمر بالتعويض: يعيد كل طرف ما غيّره هذا الفصل وحده (ملف الأجر، العقد، المنصب، البطاقات، الصلاحيات،
+                    الطلبات المعلقة)، ثم يُلغى السجل. التسوية المعتمدة أو المصروفة والمنصب المسند لغيره يفتحان تدخلاً ولا يُعكسان آلياً.
+                </p>
+                @if (!r.CompensatesByMarker)
+                {
+                    <div class="alert alert-secondary py-2" data-sep-field="cancel-legacy">@SeparationWorkflowRules.LegacyExecutionCancelMessage</div>
+                }
+            }
             <form asp-controller="SeparationRecords" asp-action="Cancel" asp-route-id="@r.Id" method="post" data-sep-action="cancel"
-                  data-hr-confirm="إلغاء سجل الفصل نهائي، ويبقى السجل للتاريخ. هل أنت متأكد؟">
+                  data-hr-confirm="@(Model.CancelIsCompensation ? "سيُعوَّض كل طرف ثم يُلغى الفصل. هل أنت متأكد؟" : "إلغاء سجل الفصل نهائي، ويبقى السجل للتاريخ. هل أنت متأكد؟")">
                 @Html.AntiForgeryToken()
-                <label for="cancel-reason" class="form-label">سبب الإلغاء (إلزامي)</label>
-                <textarea id="cancel-reason" name="reason" class="form-control mb-2" rows="2" required></textarea>
-                <button type="submit" class="btn btn-outline-danger">إلغاء السجل</button>
+                <label for="cancel-reason" class="form-label">سبب الإلغاء (إلزامي@(Model.CancelIsCompensation ? "، 20 حرفاً على الأقل" : ""))</label>
+                <textarea id="cancel-reason" name="reason" class="form-control mb-2" rows="2" required
+                          minlength="@(Model.CancelIsCompensation ? SeparationWorkflowRules.ExecutionCancelReasonMinLength : 1)"></textarea>
+                <button type="submit" class="btn btn-outline-danger">@(Model.CancelIsCompensation ? "إلغاء التنفيذ وتعويض الأطراف" : "إلغاء السجل")</button>
             </form>
             @if (r.DecisionId is not null)
             {

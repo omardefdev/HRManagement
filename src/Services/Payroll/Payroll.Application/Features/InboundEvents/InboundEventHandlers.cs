@@ -263,6 +263,8 @@ public class HandleSeparationCompletedHandler(IPayrollRepository repository)
 
             profile.EffectiveTo = request.EffectiveDate;
             profile.IsActive = false;
+            // PLAN-63 (P-7): the separation's marker — its compensation reactivates this profile and no other.
+            profile.DeactivatedBySeparationId = request.SeparationRecordId;
 
             var outstanding = await repository.DeductionRecords
                 .Where(d => d.EmployeeId == request.EmployeeId
@@ -292,7 +294,11 @@ public class HandleSeparationCompletedHandler(IPayrollRepository repository)
                     EmployeeId = request.EmployeeId,
                     DeductionType = "AdvanceFinalRecovery",
                     Amount = outstanding,
-                    Reason = $"استرداد سلف متبقية عند إنهاء الخدمة — SeparationCompleted-{request.EmployeeId}-{request.EffectiveDate:yyyyMMdd}"
+                    Reason = $"استرداد سلف متبقية عند إنهاء الخدمة — SeparationCompleted-{request.EmployeeId}-{request.EffectiveDate:yyyyMMdd}",
+                    // PLAN-63 (P-7): the separation's deduction carries it, so its compensation finds this one and no other.
+                    SourceReference = request.SeparationRecordId is Guid separationId
+                        ? SeparationCompensation.DeductionSourceReference(separationId)
+                        : null
                 }, cancellationToken);
             }
         }
@@ -320,6 +326,35 @@ public class HandleSeparationCompletedHandler(IPayrollRepository repository)
         }
 
         return await repository.GetActiveConfigurationAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// PLAN-63 (§2, P-7): the other half of this handler's own write — a cancelled separation's compensation reactivates the profile this
+    /// separation closed (its marker), with a history snapshot, and only when no newer active profile exists (otherwise it faults and
+    /// reactivates nothing). Kept in the class that closes the profile: the writers of a pay profile never grow (PLAN-53). Nothing is
+    /// saved here; returns how many it reactivated.
+    /// </summary>
+    public static async Task<int> ReactivateClosedProfileAsync(
+        IPayrollRepository repository, Guid employeeId, Guid separationRecordId, CancellationToken cancellationToken)
+    {
+        var closed = await repository.EmployeePayProfiles
+            .Where(p => p.EmployeeId == employeeId && p.DeactivatedBySeparationId == separationRecordId)
+            .ToListAsync(cancellationToken);
+        foreach (var profile in closed)
+        {
+            var newer = await repository.EmployeePayProfiles
+                .AnyAsync(p => p.EmployeeId == employeeId && p.IsActive && p.Id != profile.Id, cancellationToken);
+            if (newer)
+                throw new SeparationCompensationException(SeparationCompensation.NewerProfileMessage);
+
+            await repository.AddAsync(
+                EmployeePayProfileRules.CreateHistorySnapshot(profile, SeparationCompensation.CompensationNote), cancellationToken);
+            profile.IsActive = true;
+            profile.EffectiveTo = null;
+            profile.DeactivatedBySeparationId = null;
+        }
+
+        return closed.Count;
     }
 }
 

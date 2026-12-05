@@ -24,7 +24,8 @@ public sealed class SeparationInterventionStatusConsumer(ContractsDbContext db, 
             return;
 
         var record = await db.SeparationRecords.FirstOrDefaultAsync(r => r.Id == m.CorrelationId, context.CancellationToken);
-        if (record is not { Status: SeparationStatus.Executing })
+        // PLAN-63 (P-6): a compensation's fault or timeout waits for a person too (Compensating → AwaitingIntervention).
+        if (record is not { Status: SeparationStatus.Executing or SeparationStatus.Compensating })
             return;
 
         var reason = $"تعثّر طرف ({m.FailedParty ?? "غير معروف"}): {m.Reason} — رحلة الفصل (النظام)";
