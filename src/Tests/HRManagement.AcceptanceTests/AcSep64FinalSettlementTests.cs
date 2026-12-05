@@ -42,6 +42,7 @@ public class AcSep64FinalSettlementTests
     private const string EstateNoPayment = "تسوية تركة — بانتظار حصر الإرث";
     private const string NoRulePrefix = "لا قاعدة نهاية خدمة منشورة للنظام law50/النوع";
     private const string RuleKeySuffix = "~sep064g";
+    private const string MonthBlockedAr = "لا شهر حر من أشهر الصنف للجهة A على هذا المكدس (سجل أشهر الرواتب) — يلزم مكدس جديد";
     private static readonly string TenantA = AcceptanceSeedIds.AgencyAId.ToString("D");
     private static readonly TimeSpan JourneyWindow = TimeSpan.FromMinutes(4);
     private static readonly TimeSpan SettlementWindow = TimeSpan.FromSeconds(120);
@@ -637,7 +638,18 @@ public class AcSep64FinalSettlementTests
         var created = new List<Guid>();
         object checks;
         Guid? record = null;
-        var month = await PostedMonthAsync(s.Recorder);
+        PostedMonth month;
+        try
+        {
+            month = await PostedMonthAsync(s.Recorder);
+        }
+        catch (SkipException ex)
+        {
+            // The month's gate ran inside the shared set-up, where its stack walk finds no test: decided here, at the test.
+            AcceptanceGate.RequireData(s.Recorder, false, MonthBlockedAr, ex.Message);
+            throw;
+        }
+
         s.Before(new { month = month.Evidence });
         using (var maker = await ScreenSession.OpenAsync(Maker, s.Recorder))
         using (var checker = await ScreenSession.OpenAsync(Checker, s.Recorder))
@@ -787,7 +799,18 @@ public class AcSep64FinalSettlementTests
             """);
         var template = await AcceptanceLeaverFixture.TemplateFingerprintAsync();
         var created = new List<Guid>();
-        var month = await PostedMonthAsync(s.Recorder);
+        PostedMonth month;
+        try
+        {
+            month = await PostedMonthAsync(s.Recorder);
+        }
+        catch (SkipException ex)
+        {
+            // The month's gate ran inside the shared set-up, where its stack walk finds no test: decided here, at the test.
+            AcceptanceGate.RequireData(s.Recorder, false, MonthBlockedAr, ex.Message);
+            throw;
+        }
+
         s.Before(new { month = month.Evidence });
         Guid record;
         using (var maker = await ScreenSession.OpenAsync(Maker, s.Recorder))
@@ -1156,7 +1179,19 @@ public class AcSep64FinalSettlementTests
             var start = DateOnly.Parse(from, CultureInfo.InvariantCulture);
             var month = new DateOnly(start.Year, start.Month, 1);
 
-            var (runMonth, runId, refused) = await AcceptancePayrollMonths.CreateRunAsync(processor.Http, s.Recorder, "64h-run", [month]);
+            DateOnly runMonth;
+            string runId;
+            IReadOnlyList<string> refused;
+            try
+            {
+                (runMonth, runId, refused) = await AcceptancePayrollMonths.CreateRunAsync(processor.Http, s.Recorder, "64h-run", [month]);
+            }
+            catch (SkipException ex)
+            {
+                AcceptanceGate.RequireData(s.Recorder, false, MonthBlockedAr, ex.Message);
+                throw;
+            }
+
             run = runId;
             Assert.Equal(month, runMonth);
             await AcceptancePayrollRegime.ClassifyRecordsAddedSinceTheSeedAsync(TenantA);
