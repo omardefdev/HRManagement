@@ -4,7 +4,14 @@ using HRManagement.E2E;
 
 namespace HRManagement.AcceptanceTests;
 
-/// <summary>AC-19: analytics read-model drift detection + reconcile + documented report.</summary>
+/// <summary>
+/// AC-19: analytics read-model drift is detected, reconciled, and a second run finds nothing. PLAN-65: the read model's fingerprint read
+/// from analytics_db after the injected drift (the named SQL allowance: the drift is the scenario), after the live reconciliation and
+/// after the second run, asserted here beside the API's answers.
+/// </summary>
+[RequiredAcceptance]
+[Trait("Plan", "65")]
+[Trait("Wave", "1")]
 public class Ac19AnalyticsReconciliationTests
 {
     [SkippableFact]
@@ -28,6 +35,8 @@ public class Ac19AnalyticsReconciliationTests
         var readModelId = discovery.RootElement.GetProperty("readModelId").GetGuid();
         Assert.True(discovery.RootElement.GetProperty("driftInjected").GetBoolean());
         recorder.WriteBefore(discovery.RootElement.GetProperty("before").Clone());
+        var fingerprintSql = $"SELECT COALESCE(\"LastFingerprint\", '') || '|' || COALESCE(\"Schema\", '') FROM \"ReadModels\" WHERE \"Id\"='{readModelId:D}';";
+        var drifted = await V1Evidence.TextAsync("analytics_db", fingerprintSql);
 
         using var http = await AcceptanceHarness.CreateAuthorizedClientAsync(persona, correlationId);
         var reconcileBase = $"api/dev-analytics/api/analytics/read-models/{readModelId:D}/reconcile";
@@ -50,6 +59,7 @@ public class Ac19AnalyticsReconciliationTests
         using var liveDoc = JsonDocument.Parse(liveBody);
         Assert.True(liveDoc.RootElement.GetProperty("driftDetected").GetBoolean());
         Assert.True(liveDoc.RootElement.GetProperty("corrected").GetBoolean());
+        var reconciled = await V1Evidence.TextAsync("analytics_db", fingerprintSql);
 
         var secondResp = await http.PostAsync($"{reconcileBase}?dryRun=false", null);
         var secondBody = await secondResp.Content.ReadAsStringAsync();
@@ -60,14 +70,27 @@ public class Ac19AnalyticsReconciliationTests
         using var secondDoc = JsonDocument.Parse(secondBody);
         Assert.False(secondDoc.RootElement.GetProperty("driftDetected").GetBoolean());
         Assert.False(secondDoc.RootElement.GetProperty("corrected").GetBoolean());
+        var afterSecond = await V1Evidence.TextAsync("analytics_db", fingerprintSql);
 
         recorder.WriteAfter(new
         {
             readModelId,
-            liveCorrected = true,
-            secondRunDriftDetected = false
+            liveCorrected = liveDoc.RootElement.GetProperty("corrected").GetBoolean(),
+            secondRunDriftDetected = secondDoc.RootElement.GetProperty("driftDetected").GetBoolean()
         });
-        recorder.WriteDbChecks(new { scriptExitCode = scriptExit, scriptOutput, readModelId });
+        recorder.WriteDbChecks(new
+        {
+            source = "analytics_db.ReadModels (LastFingerprint|Schema)",
+            readModelId,
+            afterTheInjectedDrift = drifted,
+            afterTheLiveReconciliation = reconciled,
+            afterTheSecondRun = afterSecond
+        });
+
+        Assert.StartsWith("DEADBEEF|", drifted, StringComparison.Ordinal);
+        Assert.False(reconciled.StartsWith("DEADBEEF|", StringComparison.Ordinal), "the live reconciliation left the drifted fingerprint");
+        Assert.NotEqual(drifted, reconciled);
+        Assert.Equal(reconciled, afterSecond);
         recorder.RecordTiming("elapsedMs", (DateTime.UtcNow - startedAt).TotalMilliseconds);
         recorder.FlushTiming();
         recorder.WriteResult("Pass");

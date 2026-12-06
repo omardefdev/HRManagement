@@ -9,6 +9,8 @@ namespace HRManagement.AcceptanceTests;
 /// they began. PLAN-49: the tour runs on a domain the engine governs; Analytics.ETL, which it used, is retired and takes no draft. So
 /// each run adds two versions to the national leave policy in force, and a tour that stops half-way discards the draft it left.
 /// </summary>
+[Trait("Plan", "47")]
+[Trait("Wave", "1")]
 public partial class AcOps36VpsBootTests
 {
     private const string Pol47Author = "e2e-policy-author";
@@ -89,7 +91,7 @@ public partial class AcOps36VpsBootTests
         var inventory = logs.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Where(l => l.Contains(" rule ", StringComparison.Ordinal)).Select(l => l[l.IndexOf("PLAN-47", StringComparison.Ordinal)..]).Distinct().ToList();
 
-        recorder.WriteScenarioDbChecks(new { applications, hireRowsAnywhere = hireAnywhere, publishedBefore = before.Count, changed, addedSinceBefore = added.Count, refusedUpdate = true, inventory });
+        recorder.WriteScenarioDbChecks(new { applications, hireRowsAnywhere = hireAnywhere, publishedBefore = before.Count, changed, addedSinceBefore = added.Count, refusedUpdate = new { exitCode = code, byTheTrigger = output.Contains("PLAN-47 policy immutability", StringComparison.Ordinal) }, inventory });
         recorder.WriteScenarioSteps(
             "psql: POL047_PolicyRuleLifecycle recorded, both triggers present, PolicyVersionEdits under forced row security; the realm holds policy-author and policy-approver;\n" +
             "PolicySeedApplications holds both change sets; R-REC-HIRE is not in the effective Core.Recruitment version; every version published before the deploy has the same hash;\n" +
@@ -153,7 +155,8 @@ public partial class AcOps36VpsBootTests
                 Assert.Equal(rollback, Effective());
                 var second = Sql("hr_core_db", $"select \"Kind\" || '|' || \"RolledBackFromVersionId\" || '|' || \"MakerUserId\" || '|' || \"CheckerUserId\" from \"PolicyPublications\" where \"PolicyTemplateVersionId\" = '{rollback}'").Single();
                 Assert.Equal($"Rollback|{start}|{authorId}|{approverId}", second);
-                Assert.Equal(startRules, Pol47RulesPrint(rollback!));
+                var rolledBackRules = Pol47RulesPrint(rollback!);
+                Assert.Equal(startRules, rolledBackRules);
 
                 // The history shows both publications.
                 var history = await Wf45PageAsync(approver, details);
@@ -161,7 +164,7 @@ public partial class AcOps36VpsBootTests
                 Assert.Contains("<strong>تراجع</strong>", System.Net.WebUtility.HtmlDecode(history));
                 Assert.Contains("<strong>يدوي</strong>", System.Net.WebUtility.HtmlDecode(history));
 
-                recorder.WriteScenarioDbChecks(new { template, start, copy, rollback, first, second, selfPublish = selfStatus, rulesUnchanged = true });
+                recorder.WriteScenarioDbChecks(new { template, start, copy, rollback, first, second, selfPublish = selfStatus, rulesUnchanged = Equals(startRules, rolledBackRules) });
                 recorder.WriteScenarioSteps(
                     "1. e2e-policy-author (policy-author only) creates a draft of Contracts.Leave from its page: the rules are the effective version's; its own PublishFromUi is refused (403).\n" +
                     "2. e2e-checker-mgmt opens the draft and publishes it from the rendered form (with the revision): Manual, maker the author, checker the approver.\n" +

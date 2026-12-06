@@ -15,6 +15,7 @@ namespace HRManagement.AcceptanceTests;
 /// Reports are read-only GETs: no fixture is changed, so the journey can be repeated.
 /// </summary>
 [RequiredAcceptance]
+[Trait("Plan", "32")]
 public class AcHcm32RecruitmentReportsTests
 {
     private const string Ac = "AC-HCM-32";
@@ -38,15 +39,17 @@ public class AcHcm32RecruitmentReportsTests
             """);
 
         var page = await s.Central.GetAsync("32a-requisition", $"ui/hr-core/RecruitmentReports/Requisition/{Req1}");
-        Assert.Equal([6, 4, 3, 3, 3, 3, 2, 1, 1], TableCounts(page, "requisition-funnel-table"));
-        Assert.Contains("زمن الملء 37", page);
+        var funnel = TableCounts(page, "requisition-funnel-table");
+        Assert.Equal([6, 4, 3, 3, 3, 3, 2, 1, 1], funnel);
+        var timeToFill = Regex.Match(page, @"زمن الملء (\d+)").Groups[1].Value;
+        Assert.Equal("37", timeToFill);
 
         var index = await s.Central.GetAsync("32a-index", $"ui/hr-core/RecruitmentReports?RequisitionId={Req1}&{Period}");
         Assert.Equal([6, 4, 3, 3, 3, 3, 2, 1, 1], TableCounts(index, "funnel-table", columnIndex: 0));
         Assert.Matches(new Regex(@"زمن الملء \(أيام\)</h3>\s*<p class=""h4 mb-1"">37 <small"), index);
         Assert.Matches(new Regex(@"P90: 37 · n = 1"), index);
 
-        s.Recorder.WriteDbChecks(new { requisition = AcceptanceSeedIds.RecruitmentReportsRequisition1Number, funnel = "6,4,3,3,3,3,2,1,1", timeToFillDays = 37 });
+        s.Recorder.WriteDbChecks(new { requisitionPage = $"RecruitmentReports/Requisition/{Req1}", funnel = string.Join(",", funnel), timeToFillDays = timeToFill });
         s.Recorder.FlushTiming();
         s.Recorder.WriteResult("Pass");
     }
@@ -76,8 +79,10 @@ public class AcHcm32RecruitmentReportsTests
 
         var (status, _, _) = await s.Br1.GetRawAsync("32b-other-requisition", $"ui/hr-core/RecruitmentReports/Requisition/{Req2}");
         Assert.Equal(HttpStatusCode.NotFound, status);
+        var visible = own.Contains(AcceptanceSeedIds.RecruitmentReportsRequisition1Number, StringComparison.Ordinal);
+        var hiddenListed = own.Contains(AcceptanceSeedIds.RecruitmentReportsRequisition2Number, StringComparison.Ordinal);
 
-        s.Recorder.WriteDbChecks(new { visible = AcceptanceSeedIds.RecruitmentReportsRequisition1Number, hidden = AcceptanceSeedIds.RecruitmentReportsRequisition2Number });
+        s.Recorder.WriteDbChecks(new { ownRequisitionListed = visible, otherRequisitionListed = hiddenListed, otherRequisitionStatus = (int)status });
         s.Recorder.FlushTiming();
         s.Recorder.WriteResult("Pass");
     }
@@ -150,7 +155,7 @@ public class AcHcm32RecruitmentReportsTests
         Assert.Contains("2026-09-01 09:00 UTC", table);
         Assert.Contains("/RecruitmentRequisitions/Details/" + AcceptanceSeedIds.RecruitmentReportsRequisition3Id.ToString("D"), table);
 
-        s.Recorder.WriteDbChecks(new { overdue = AcceptanceSeedIds.RecruitmentReportsRequisition3Number });
+        s.Recorder.WriteDbChecks(new { overdueListed = table.Contains(AcceptanceSeedIds.RecruitmentReportsRequisition3Number, StringComparison.Ordinal), since = table.Contains("2026-09-01 09:00 UTC", StringComparison.Ordinal) });
         s.Recorder.FlushTiming();
         s.Recorder.WriteResult("Pass");
     }

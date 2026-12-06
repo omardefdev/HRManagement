@@ -26,6 +26,8 @@ namespace HRManagement.AcceptanceTests;
 /// Ten048NationalRlsIntegrationTests.
 /// </summary>
 [RequiredAcceptance]
+[Trait("Plan", "48")]
+[Trait("Wave", "1")]
 public class AcTen48NationalScopeTests
 {
     private const string Ac = "AC-TEN-48";
@@ -166,8 +168,9 @@ public class AcTen48NationalScopeTests
 
         var (page, _, pageText) = await SendAsync(central, HttpMethod.Get, "ui/hr-core/CodePolicies");
         Assert.Equal(HttpStatusCode.OK, page);
-        Assert.Contains("data-testid=\"badge-inherited\"", pageText, StringComparison.Ordinal);
-        a.WriteScenarioDbChecks(new { reqPreview, offPreview, citPreview, issued = issuedA, prefixlessIssuances = prefixless, codePoliciesInherited = true });
+        var codePoliciesInherited = pageText.Contains("data-testid=\"badge-inherited\"", StringComparison.Ordinal);
+        Assert.True(codePoliciesInherited, "the code policies page shows no inherited national policy");
+        a.WriteScenarioDbChecks(new { reqPreview, offPreview, citPreview, issued = issuedA, prefixlessIssuances = prefixless, codePoliciesInherited });
         a.WriteScenarioSteps(
             "1. central-a previews a requisition for the next budget year, an offer and a citizen reference: REQ-<budget year>-#####, OFF-YYYY-#####, CIT-YYYY-######.\n" +
             "2. By psql: every requisition and offer number of agency A and every citizen reference issued on this stack has its prefix; no issuance starts with '-'.\n" +
@@ -322,7 +325,16 @@ public class AcTen48NationalScopeTests
         Assert.Contains(Strings(classify, "explanations"), s => s.Contains(PolicyCeiling.ExplanationAr, StringComparison.Ordinal) && s.Contains("ACC-R-OLD-UNPRIV", StringComparison.Ordinal));
         e.WriteScenarioDbChecks(new
         {
-            agencyOverride = new { domain = PolicyDomains.ContractsLeave, leaveVersion, leaveScope, leaveKey, sandboxDenied = true, ordinaryLeaveAllowed = true, ownLeaveStillDeniedByTheNationalRule = true },
+            agencyOverride = new
+            {
+                domain = PolicyDomains.ContractsLeave,
+                leaveVersion,
+                leaveScope,
+                leaveKey,
+                sandboxDenied = !sandbox.GetProperty("allowed").GetBoolean(),
+                ordinaryLeaveAllowed = ordinaryLeave.GetProperty("allowed").GetBoolean(),
+                ownLeaveStillDeniedByTheNationalRule = !ownLeave.GetProperty("allowed").GetBoolean() && Strings(ownLeave, "matchedRuleIds").Contains("R-LEAVE-SELF")
+            },
             agencyB = new { bTemplate, refusedAtAdd, publishStatus = (int)bPublish, publishIssues = publishIssues.Select(i => i.Code), bPublishedBefore },
             agencyC = new { assign = assign.ToString(), classify = classify.ToString() }
         });

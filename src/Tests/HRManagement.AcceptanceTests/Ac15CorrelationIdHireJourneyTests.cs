@@ -1,60 +1,74 @@
 using System.Text.Json;
 using HRManagement.E2E;
-using HRManagement.ServiceDefaults;
 
 namespace HRManagement.AcceptanceTests;
 
-/// <summary>AC-15: one CorrelationId visible across gateway + services + Rabbit.</summary>
+/// <summary>
+/// AC-15: one correlation id across the hire. PLAN-65: a real hire on the prod-like stack — the prod-like recruitment journey's own path
+/// (requisition, approvals, a citizen's application, assessment, offer, acceptance, hire), its evidence under AC-15/journey — and then
+/// the run's correlation id traced (scripts/acceptance-correlation-trace.ps1) through the gateway, HR.Core, HR.Contracts, Payroll and
+/// Auth.Directory, each hop asserted here and their count with it.
+/// </summary>
+[RequiredAcceptance]
+[Trait("Plan", "65")]
+[Trait("Wave", "1")]
 public class Ac15CorrelationIdHireJourneyTests
 {
+    private const string Ac = "AC-15";
+
+    private static readonly string[] Hops =
+    [
+        "gateway-audit", "gateway-log", "hr-core-log", "hr-contracts-log", "payroll-log", "auth-directory-consumer-log", "auth-directory-side-effect"
+    ];
+
     [SkippableFact]
     public async Task Hire_journey_preserves_correlation_id_across_hops()
     {
         AcceptanceEnv.RequireEnabled();
-        var correlationId = Guid.NewGuid().ToString("D");
         var persona = AcceptanceHarness.RequirePersona("central-a");
-        var (_, _) = await AcceptanceHarness.LoginAsync(persona);
-        var recorder = new EvidenceRecorder("AC-15", correlationId);
-        recorder.WriteMetadata("AC-15 correlation trace hire journey", persona.Id);
-        recorder.WriteSteps("""
-            1. Gateway requests with fixed X-Correlation-ID.
-            2. Publish IEmployeeCreated with same correlation (Auth.Directory consumer).
-            3. Run acceptance-correlation-trace.ps1 (audit + logs + rabbit).
+        var (_, login) = await AcceptanceHarness.LoginAsync(persona);
+        var recorder = new EvidenceRecorder(Ac, login) { ScenarioKey = "15" };
+        recorder.WriteMetadata("AC-15 a real hire's correlation id in the gateway, HR.Core, HR.Contracts, Payroll and Auth.Directory", persona.Id);
+        recorder.WriteScenarioSteps($"""
+            1. The prod-like recruitment journey (RecruitmentToHireJourneyProdLikeE2ETests' path) hires a citizen; every request of the run
+               carries one X-Correlation-ID. Its own evidence: AC-15/journey.
+            2. scripts/acceptance-correlation-trace.ps1 -CorrelationId <the run's> -EmployeeId <the hire>: {string.Join(", ", Hops)}.
+            3. Every hop is found, asserted one by one here (not the script's verdict), and their count equals the hops asked.
             """);
 
-        using var http = await AcceptanceHarness.CreateAuthorizedClientAsync(persona, correlationId);
-        var lookupResp = await http.GetAsync("api/hr-core/api/lookup/employees?q=فرع&page=1&pageSize=5");
-        var lookupBody = await lookupResp.Content.ReadAsStringAsync();
-        recorder.CaptureHttp("lookup-employees", "GET", "/api/hr-core/api/lookup/employees",
-            (int)lookupResp.StatusCode, JsonSerializer.Deserialize<object>(lookupBody));
-        Assert.True(lookupResp.IsSuccessStatusCode, lookupBody);
-        Assert.Contains(correlationId, lookupResp.Headers.GetValues(CorrelationIdMiddleware.HeaderName));
-
-        var contractsResp = await http.GetAsync("api/hr-contracts/health/live");
-        recorder.CaptureHttp("contracts-health", "GET", "/api/hr-contracts/health/live",
-            (int)contractsResp.StatusCode, null);
-        Assert.Contains(correlationId, contractsResp.Headers.GetValues(CorrelationIdMiddleware.HeaderName));
-
-        var employeeId = Guid.NewGuid();
-        var messageId = await AcceptanceMessagingHelper.PublishEmployeeCreatedAsync(
-            employeeId, AcceptanceSeedIds.AgencyAId, correlationId);
-
+        var hire = await RecruitmentJourney.RunAsync($"{Ac}/journey", "journey", prodLike: true);
         var (exitCode, output) = await AcceptanceMessagingHelper.RunScriptAsync(
             "acceptance-correlation-trace.ps1",
-            ("CorrelationId", correlationId),
-            ("EmployeeId", employeeId.ToString("D")),
-            ("MessageId", messageId.ToString("D")),
-            ("SinceMinutes", "5"));
+            ("CorrelationId", hire.CorrelationId),
+            ("EmployeeId", hire.EmployeeId),
+            ("SinceMinutes", "20"),
+            ("OutputPath", Path.Combine(recorder.Folder, "correlation-trace.json")));
+        using var trace = AcceptanceMessagingHelper.TryParseJson(output);
+        Assert.True(trace is not null, $"the trace printed no report (exit {exitCode}): {output}");
 
-        var trace = AcceptanceMessagingHelper.TryParseJson(output);
-        recorder.WriteAudit(new { correlationId, traceFound = trace?.RootElement.GetProperty("foundCount").GetInt32() });
-        if (trace is not null)
-            File.WriteAllText(Path.Combine(recorder.Folder, "correlation-trace.json"), trace.RootElement.GetRawText());
+        var found = trace.RootElement.GetProperty("hops").EnumerateArray()
+            .ToDictionary(h => h.GetProperty("name").GetString()!, h => h.GetProperty("found").GetBoolean());
+        var authUsers = await V1Evidence.CountAsync("auth_directory_db", $"SELECT count(*) FROM \"AuthUsers\" WHERE \"EmployeeId\"='{hire.EmployeeId}';");
+        var gatewayRows = await V1Evidence.CountAsync(V1Evidence.AuditDb, $"SELECT count(*) FROM gateway_audit_entries WHERE \"CorrelationId\"='{hire.CorrelationId}';");
 
-        Assert.Equal(0, exitCode);
-        Assert.NotNull(trace);
-        Assert.True(trace.RootElement.GetProperty("ok").GetBoolean());
-        recorder.WriteDbChecks(new { employeeId, messageId, correlationId, hopsRequired = 5 });
+        recorder.WriteAudit(new { source = "gateway_audit_db.gateway_audit_entries", correlationId = hire.CorrelationId, rows = gatewayRows });
+        recorder.WriteScenarioDbChecks(new
+        {
+            hire.EmployeeId,
+            hire.CorrelationId,
+            hops = found,
+            foundCount = found.Count(h => h.Value),
+            asked = Hops.Length,
+            authUsersOfTheHire = authUsers,
+            gatewayAuditRows = gatewayRows,
+            scriptExit = exitCode
+        });
+
+        foreach (var hop in Hops)
+            Assert.True(found.TryGetValue(hop, out var ok) && ok, $"the correlation id of the hire does not reach the hop {hop}");
+        Assert.Equal(Hops.Length, found.Count(h => h.Value));
+        Assert.Equal(1, authUsers);
+        Assert.True(gatewayRows >= 2, $"only {gatewayRows} gateway audit rows carry the run's correlation id");
         recorder.WriteResult("Pass");
     }
 }

@@ -3,7 +3,10 @@ using HRManagement.E2E;
 
 namespace HRManagement.AcceptanceTests;
 
-/// <summary>AC-20: PostgreSQL service roles deny cross-DB CONNECT.</summary>
+/// <summary>AC-20: PostgreSQL service roles deny cross-DB CONNECT (PLAN-38's; PLAN-65 runs it required on the prod-like stack).</summary>
+[RequiredAcceptance]
+[Trait("Plan", "38")]
+[Trait("Wave", "1")]
 public class Ac20DatabaseIsolationTests
 {
     [SkippableFact]

@@ -6,7 +6,14 @@ using HRManagement.ServiceDefaults;
 
 namespace HRManagement.AcceptanceTests;
 
-/// <summary>AC-31: hidden admin fields in logistics create form are not persisted.</summary>
+/// <summary>
+/// AC-31: fields the form does not offer (Id, TenantId, CreatedAt, ApprovedBy) are not taken from a forged post. PLAN-65: one answer
+/// (302 to the list), and admin_db read for what was written: a server id, agency A, a creation time of now and the maker as creator —
+/// never the forged values — and no approver column the forged ApprovedBy could have reached.
+/// </summary>
+[RequiredAcceptance]
+[Trait("Plan", "65")]
+[Trait("Wave", "1")]
 public class Ac31MassAssignmentTests
 {
     [SkippableFact]
@@ -14,13 +21,15 @@ public class Ac31MassAssignmentTests
     {
         AcceptanceEnv.RequireEnabled();
         var persona = AcceptanceHarness.RequirePersona("a-logistics-maker");
-        var (_, correlationId) = await AcceptanceHarness.LoginAsync(persona);
+        var (token, correlationId) = await AcceptanceHarness.LoginAsync(persona);
+        var makerId = AcceptanceHarness.ParseJwt(token).Subject;
         var recorder = new EvidenceRecorder("AC-31", correlationId);
         recorder.WriteMetadata("AC-31 mass assignment protection", persona.Id);
         recorder.WriteSteps("""
             1. Open the inventory create form as the Agency A logistics maker.
-            2. Submit valid business fields plus forged Id, TenantId, CreatedAt, and ApprovedBy fields.
-            3. Locate the created row in Agency A and prove its server-generated Id differs from the forged Id.
+            2. Submit valid business fields plus forged Id, TenantId, CreatedAt (five years ago) and ApprovedBy fields -> 302.
+            3. admin_db.InventoryItems: the row has a server-generated Id (not the forged one), agency A's tenant (not the forged one), a
+               CreatedAt of this run (not five years ago) and the maker as CreatedBy; the table has no ApprovedBy column.
             4. Search for the same unique row as Agency B and prove tenant isolation hides it.
             """);
 
@@ -38,6 +47,8 @@ public class Ac31MassAssignmentTests
 
         var evilTenant = Guid.Parse("aaaaaaaa-aaaa-4000-8000-000000000099");
         var evilId = Guid.NewGuid();
+        var startedAt = DateTime.UtcNow;
+        var forgedCreatedAt = startedAt.AddYears(-5);
         var probeName = $"AC31-{evilId:N}";
         var form = new Dictionary<string, string>
         {
@@ -49,7 +60,7 @@ public class Ac31MassAssignmentTests
             ["ReorderThreshold"] = "1",
             ["TenantId"] = evilTenant.ToString("D"),
             ["Id"] = evilId.ToString("D"),
-            ["CreatedAt"] = DateTime.UtcNow.AddYears(-5).ToString("O"),
+            ["CreatedAt"] = forgedCreatedAt.ToString("O"),
             ["ApprovedBy"] = Guid.NewGuid().ToString("D")
         };
 
@@ -58,8 +69,7 @@ public class Ac31MassAssignmentTests
         recorder.CaptureHttp("post-with-hidden-fields", "POST", $"/{createPath}",
             (int)post.StatusCode, new { bodyLength = postBody.Length, location = post.Headers.Location?.ToString() });
 
-        Assert.True(post.StatusCode is HttpStatusCode.Redirect or HttpStatusCode.OK,
-            $"Unexpected POST status: {post.StatusCode}");
+        Assert.Equal(HttpStatusCode.Redirect, post.StatusCode);
 
         var agencyAPath = $"ui/admin-logistics/InventoryItems?q={Uri.EscapeDataString(probeName)}&page=1&pageSize=20";
         var agencyAResponse = await http.GetAsync(agencyAPath);
@@ -74,9 +84,14 @@ public class Ac31MassAssignmentTests
 
         var persisted = await AcceptanceMessagingHelper.QueryAcceptancePostgresTextAsync(
             "admin_db",
-            $"SELECT \"Id\"::text || '|' || \"TenantId\"::text FROM \"InventoryItems\" WHERE \"Name\" = '{probeName}' ORDER BY \"CreatedAt\" DESC LIMIT 1;");
+            "SELECT \"Id\"::text || '|' || \"TenantId\"::text || '|' || to_char(\"CreatedAt\", 'YYYY-MM-DD\"T\"HH24:MI:SS') || '|' || COALESCE(\"CreatedBy\"::text, '') " +
+            $"FROM \"InventoryItems\" WHERE \"Name\" = '{probeName}' ORDER BY \"CreatedAt\" DESC LIMIT 1;");
         var persistedParts = persisted.Split('|');
-        Assert.Equal(2, persistedParts.Length);
+        Assert.Equal(4, persistedParts.Length);
+        var persistedCreatedAt = DateTime.Parse(persistedParts[2], System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.AssumeUniversal | System.Globalization.DateTimeStyles.AdjustToUniversal);
+        var approverColumns = await AcceptanceMessagingHelper.QueryAcceptancePostgresScalarAsync("admin_db",
+            "SELECT count(*) FROM information_schema.columns WHERE table_name = 'InventoryItems' AND column_name = 'ApprovedBy';");
         var actualId = Guid.Parse(persistedParts[0]);
         var actualTenant = Guid.Parse(persistedParts[1]);
         Assert.NotEqual(evilId, actualId);
@@ -93,14 +108,22 @@ public class Ac31MassAssignmentTests
 
         recorder.WriteDbChecks(new
         {
-            expectedTenant = AcceptanceSeedIds.AgencyAId,
             rejectedTenant = evilTenant,
             forgedId = evilId,
             persistedId = actualId,
             persistedTenant = actualTenant,
-            agencyAVisible = true,
-            agencyBVisible = false
+            persistedCreatedAt,
+            forgedCreatedAt,
+            persistedCreatedBy = persistedParts[3],
+            makerId,
+            approvedByColumns = approverColumns,
+            agencyAVisible = resultCell.IsMatch(agencyAHtml),
+            agencyBVisible = resultCell.IsMatch(agencyBHtml)
         });
+        // The clocks of the test machine and the containers may differ by seconds: «now» within two minutes.
+        Assert.True(persistedCreatedAt > startedAt.AddMinutes(-2), $"CreatedAt {persistedCreatedAt:o} is not this run's (forged {forgedCreatedAt:o})");
+        Assert.Equal(makerId, persistedParts[3]);
+        Assert.Equal(0, approverColumns);
         recorder.WriteAfter(new { postStatus = (int)post.StatusCode, evilTenant, evilId, actualId, probeName });
         recorder.WriteResult("Pass");
     }

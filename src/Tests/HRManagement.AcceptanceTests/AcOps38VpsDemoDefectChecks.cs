@@ -13,6 +13,8 @@ namespace HRManagement.AcceptanceTests;
 /// was. <c>hradmin</c> issues an ID card through <c>IssuedCards/Create</c>. The demo users' password is read from the
 /// server's .env into memory only; evidence (<c>acceptance-evidence/AC-OPS-38/vps/</c>) holds ids and states.
 /// </summary>
+[Trait("Plan", "38")]
+[Trait("Wave", "1")]
 public partial class AcOps36VpsBootTests
 {
     private const string LeaveMaker = "e2e-maker-contracts";

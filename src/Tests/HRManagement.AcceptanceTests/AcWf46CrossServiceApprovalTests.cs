@@ -142,6 +142,8 @@ internal static class CrossServiceJourney
 /// Isolated: AC-WF-46i stops <c>hr-core-web</c>. AC-WF-46j runs with a policy overlay (<see cref="AcWf46PolicyOrphanTests"/>).
 /// </summary>
 [RequiredAcceptance]
+[Trait("Plan", "46")]
+[Trait("Wave", "1")]
 public class AcWf46CrossServiceApprovalTests
 {
     private const string Ac = "AC-WF-46";
@@ -231,9 +233,11 @@ public class AcWf46CrossServiceApprovalTests
         var (renewStatus, _) = await CustodyJourney.PostWithoutFormAsync(http, $"ui/idcard/IssuedCards/Details/{cardId:D}", $"ui/idcard/IssuedCards/Renew/{cardId:D}");
         r.CaptureHttp("renew", "POST", $"/ui/idcard/IssuedCards/Renew/{cardId:D}", (int)renewStatus);
         Assert.Equal(cardsBefore, await CustodyJourney.CountAsync("idcard_db", "SELECT count(*) FROM \"IssuedCards\";"));
-        Assert.Equal(CrossServiceJourney.CardActive.ToString(), await CustodyJourney.ScalarAsync("idcard_db", $"SELECT \"Status\" FROM \"IssuedCards\" WHERE \"Id\"='{cardId:D}';"));
-        Assert.Equal(1, await CustodyJourney.CountAsync("idcard_db",
-            $"SELECT count(*) FROM \"CardRequests\" WHERE \"ReplacesCardId\"='{cardId:D}' AND \"Purpose\" = 1 AND \"Status\" = 0 AND \"EmployeeId\"='{employee:D}';"));
+        var cardStatus = await CustodyJourney.ScalarAsync("idcard_db", $"SELECT \"Status\" FROM \"IssuedCards\" WHERE \"Id\"='{cardId:D}';");
+        Assert.Equal(CrossServiceJourney.CardActive.ToString(), cardStatus);
+        var replacementRequests = await CustodyJourney.CountAsync("idcard_db",
+            $"SELECT count(*) FROM \"CardRequests\" WHERE \"ReplacesCardId\"='{cardId:D}' AND \"Purpose\" = 1 AND \"Status\" = 0 AND \"EmployeeId\"='{employee:D}';");
+        Assert.Equal(1, replacementRequests);
 
         var design = await CustodyJourney.ScalarAsync("idcard_db", $"SELECT \"Id\" FROM \"CardDesigns\" WHERE \"TenantId\"='{AcceptanceSeedIds.AgencyAId:D}' LIMIT 1;");
         var refused = await CustodyJourney.PostFormAsync(http, "ui/idcard/IssuedCards/Create", "Create", new Dictionary<string, string>
@@ -246,7 +250,7 @@ public class AcWf46CrossServiceApprovalTests
         Assert.Equal(cardsBefore, await CustodyJourney.CountAsync("idcard_db", "SELECT count(*) FROM \"IssuedCards\";"));
         Assert.Contains("الإصدار يتطلب طلباً معتمداً", refused, StringComparison.Ordinal);
 
-        r.WriteScenarioDbChecks(new { cardId, cardsBefore, replacementRequests = 1, cardStillActive = true });
+        r.WriteScenarioDbChecks(new { cardId, cardsBefore, replacementRequests, cardStatus });
         r.WriteScenarioSteps(
             "1. a-idcard renews an active card: no new card; a Replacement draft for the same employee points at the card, which stays Active (psql).\n" +
             "2. Negative: IssuedCards/Create with no approved request is refused with «الإصدار يتطلب طلباً معتمداً», and no card is issued, so no ICardIssued (psql).");
@@ -455,6 +459,8 @@ public class AcWf46CrossServiceApprovalTests
 /// TriggerWorkflow ID-CARD-ISSUANCE): the count this scenario keeps now holds because no rule is left to fire.
 /// </summary>
 [RequiredAcceptance]
+[Trait("Plan", "46")]
+[Trait("Wave", "1")]
 public class AcWf46PolicyOrphanTests
 {
     private static readonly string[] Orphans = ["HIRE-WIZARD", "TRANSFER-APPROVAL", "IT-TICKET", "SEPARATION-WIZARD"];

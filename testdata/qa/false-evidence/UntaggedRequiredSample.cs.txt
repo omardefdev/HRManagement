@@ -1,0 +1,16 @@
+// PLAN-65 (AC-V1-65d): planted acceptance classes, never compiled, read with ci-scope-planted.json.
+// AcPlantedUntaggedTests is required in the planted scope but has no [RequiredAcceptance] and no Plan trait.
+// AcPlantedUnlistedTests carries [RequiredAcceptance] and PLAN-50's Plan trait, but no Wave trait and no scope entry.
+public class AcPlantedUntaggedTests
+{
+    [SkippableFact]
+    public void Runs_without_its_tag() => Assert.True(Probe());
+}
+
+[RequiredAcceptance]
+[Trait("Plan", "50")]
+public class AcPlantedUnlistedTests
+{
+    [SkippableFact]
+    public void Runs_outside_the_scope() => Assert.True(Probe());
+}

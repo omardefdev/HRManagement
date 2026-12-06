@@ -145,8 +145,10 @@ public class Int003ProcessSagaTests
             TenantId = (Guid?)null
         });
 
-        Assert.True(await env.Harness.Consumed.Any<IResumeSeparationSaga>()
-                    || await env.Harness.Published.Any<ISeparationCompleted>());
+        // PLAN-65 (§2): one outcome each, never «consumed or published». The saga takes the resume; the Payroll party has not
+        // completed, so the resume completes nothing.
+        Assert.True(await env.Harness.Consumed.Any<IResumeSeparationSaga>(x => x.Context.Message.SeparationRecordId == separationId));
+        Assert.False(await env.Harness.Published.Any<ISeparationCompleted>());
     }
 
     [Fact]

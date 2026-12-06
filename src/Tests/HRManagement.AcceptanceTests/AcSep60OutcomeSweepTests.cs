@@ -12,6 +12,8 @@ namespace HRManagement.AcceptanceTests;
 /// instance is ignored and logged.
 /// </summary>
 [RequiredAcceptance]
+[Trait("Plan", "60")]
+[Trait("Wave", "1")]
 public class AcSep60OutcomeSweepTests
 {
     private const string Template = AcceptanceLeaverFixture.TemplatePersona;

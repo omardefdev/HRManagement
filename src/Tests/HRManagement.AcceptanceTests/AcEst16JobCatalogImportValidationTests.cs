@@ -5,6 +5,8 @@ using HRManagement.ServiceDefaults;
 namespace HRManagement.AcceptanceTests;
 
 /// <summary>AC-EST-16: invalid grade in CSV rejected with line reference.</summary>
+[RequiredAcceptance]
+[Trait("Plan", "19")]
 public class AcEst16JobCatalogImportValidationTests
 {
     [SkippableFact]
@@ -34,7 +36,7 @@ public class AcEst16JobCatalogImportValidationTests
         Assert.False(importResponse.IsSuccessStatusCode);
         Assert.Contains("السطر", importBody, StringComparison.Ordinal);
 
-        recorder.WriteDbChecks(new { rejected = true, body = importBody });
+        recorder.WriteDbChecks(new { status = (int)importResponse.StatusCode, rejected = !importResponse.IsSuccessStatusCode, body = importBody });
         recorder.WriteResult("Pass");
     }
 }

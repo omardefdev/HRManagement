@@ -14,6 +14,8 @@ namespace HRManagement.AcceptanceTests;
 /// The races that need a barrier to happen on every run are in <c>Wf044InstanceIntegrityPostgresTests</c>.
 /// </summary>
 [RequiredAcceptance]
+[Trait("Plan", "44")]
+[Trait("Wave", "1")]
 public class AcWf44InstanceIntegrityTests
 {
     private const string Ac = "AC-WF-44";

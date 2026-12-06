@@ -18,6 +18,7 @@ namespace HRManagement.AcceptanceTests;
 /// Flash (TempData) messages are not observable through the gateway, so negatives are asserted on database state.
 /// </summary>
 [RequiredAcceptance]
+[Trait("Plan", "28")]
 public class AcHcm28CommitteeAppealTests
 {
     private const string Ac = "AC-HCM-28";

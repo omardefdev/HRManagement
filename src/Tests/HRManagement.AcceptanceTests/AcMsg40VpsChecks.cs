@@ -10,6 +10,8 @@ namespace HRManagement.AcceptanceTests;
 /// replay runs as a dry run only (D-40-4). Run after the PLAN-38 server scenario, which is the tour (a leave approval and an
 /// ID card): the unsaved counter and the <c>_error</c> queues are read after real traffic.
 /// </summary>
+[Trait("Plan", "40")]
+[Trait("Wave", "1")]
 public partial class AcOps36VpsBootTests
 {
     /// <summary>Faulted <c>ITransactionArchived</c> messages from before PLAN-40 (the state-history defect it fixed).</summary>

@@ -4,6 +4,8 @@ using System.Text.RegularExpressions;
 namespace HRManagement.AcceptanceTests;
 
 /// <summary>Static verification that AC-01..AC-37 each have at least one acceptance test class.</summary>
+[RequiredAcceptance]
+[Trait("Plan", "00")]
 public class AcceptanceCoverageTests
 {
     private static readonly string[] ExpectedAcCodes = Enumerable.Range(1, 37)

@@ -11,13 +11,16 @@ param(
     [string]$PostgresUser = $env:POSTGRES_USER ?? "hrm_ci",
     [string]$PostgresPassword = $env:POSTGRES_PASSWORD ?? $env:PGPASSWORD,
     [string]$HrCoreDatabase = "hr_core_db",
-    [string]$ReportPath = ""
+    [string]$ReportPath = "",
+    # PLAN-65 (rule 2): a new orphan for each run, so the scenario repeats on one stack without resetting a row.
+    [string]$EmployeeId = "",
+    [string]$NationalId = ""
 )
 
 $ErrorActionPreference = "Stop"
 $DefaultTenantId = "00000000-0000-4000-8000-000000000001"
-$EmployeeId = "a0000001-0000-4000-8000-000000000901"
-$NationalId = "AC080000001"
+if ([string]::IsNullOrWhiteSpace($EmployeeId)) { $EmployeeId = [guid]::NewGuid().ToString("D") }
+if ([string]::IsNullOrWhiteSpace($NationalId)) { $NationalId = "AC08" + [guid]::NewGuid().ToString("N").Substring(0, 7).ToUpperInvariant() }
 $NationalIdHash = [Convert]::ToHexString(
     [Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($NationalId.Trim()))
 ).ToLowerInvariant()
@@ -49,10 +52,11 @@ function Invoke-PgNonQuery([string]$Sql) {
 
 Write-Host "=== AC-08 Quarantine acceptance flow ===" -ForegroundColor Cyan
 
-# 1. Seed orphan employee on PLATFORM tenant (no org match)
+# 1. Seed the orphan employee on the PLATFORM tenant (no org match): a record from before the tenant migration, which no API
+# makes on purpose (tests/acceptance/sql-write-allowlist.json, SQLW-AC08-ORPHAN-INSERT). Its id is new for each run.
 $exists = Invoke-PgScalar "SELECT COUNT(*) FROM `"Employees`" WHERE `"Id`" = '$EmployeeId';"
-if ([int]$exists -eq 0) {
-    Invoke-PgNonQuery @"
+if ([int]$exists -ne 0) { throw "Employee $EmployeeId exists already: pass a new id (each run seeds its own orphan)." }
+Invoke-PgNonQuery @"
 INSERT INTO "Employees" (
     "Id", "TenantId", "NationalId", "NationalIdHash", "FirstName", "LastName", "FullName",
     "BirthDate", "Gender", "MaritalStatus", "CurrentStatus", "Cadre", "WorkScheduleMode",
@@ -62,17 +66,7 @@ INSERT INTO "Employees" (
     '1990-01-01T00:00:00Z', 0, 0, 0, 0, 0, NOW(), NOW()
 );
 "@ | Out-Null
-    Write-Host "Seeded orphan employee $EmployeeId on PLATFORM tenant."
-} else {
-    Invoke-PgNonQuery "UPDATE `"Employees`" SET `"TenantId`" = '$DefaultTenantId', `"PrimaryOrgUnitId`" = NULL, `"NationalIdHash`" = '$NationalIdHash' WHERE `"Id`" = '$EmployeeId';" | Out-Null
-    Write-Host "Reset orphan employee $EmployeeId to PLATFORM tenant."
-}
-
-# Clear prior quarantine for idempotent runs
-Invoke-PgNonQuery @"
-DELETE FROM "TenantQuarantineEntries"
-WHERE "ServiceName" = 'HRCore' AND "TableName" = 'Employees' AND "RecordId" = '$EmployeeId';
-"@ | Out-Null
+Write-Host "Seeded orphan employee $EmployeeId on PLATFORM tenant."
 
 # 2. assign-tenants (dry-run then live)
 $assignScript = Join-Path $PSScriptRoot "assign-tenants.ps1"
@@ -91,7 +85,7 @@ LIMIT 1;
 "@
 
 if (-not $entryId) {
-    Write-Warning "No open quarantine entry for employee $EmployeeId — agencies may be unseeded."
+    Write-Warning "No open quarantine entry for employee $EmployeeId - agencies may be unseeded."
     exit 2
 }
 

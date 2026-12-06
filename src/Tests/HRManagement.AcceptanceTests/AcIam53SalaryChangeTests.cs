@@ -36,6 +36,8 @@ public sealed class ScenarioNameOrderer : ITestCaseOrderer
 /// </summary>
 [RequiredAcceptance]
 [TestCaseOrderer(ScenarioNameOrderer.TypeName, ScenarioNameOrderer.AssemblyName)]
+[Trait("Plan", "53")]
+[Trait("Wave", "1")]
 public class AcIam53SalaryChangeTests
 {
     private const string Ac = "AC-IAM-53";
@@ -212,7 +214,7 @@ public class AcIam53SalaryChangeTests
         s.Recorder.WriteAudit(new
         {
             scenario = s.Key,
-            explicitAuditQuery = true,
+            auditQuery = "explicit",
             source = "payroll_db.AuditLogs",
             entityIds,
             rows = rows.Split('\n', StringSplitOptions.RemoveEmptyEntries)
@@ -281,7 +283,7 @@ public class AcIam53SalaryChangeTests
         s.Recorder.WriteBefore(new
         {
             scenario = "53a",
-            explicitDomainSnapshot = true,
+            domainSnapshot = "explicit",
             month = Day(month),
             runsOfTheMonth = runsBefore,
             runsOfTheMonthFormat = "kind:status:frozen:lines",
@@ -470,7 +472,7 @@ public class AcIam53SalaryChangeTests
                 RowsAsync("PayGrades", $"t.\"Id\"='{target.Grade}'"),
                 RowsAsync("PayrollReferenceChangeRequests", $"t.\"TenantId\"='{TenantA}'")));
             var before = await RowsNowAsync();
-            s.Recorder.WriteBefore(new { scenario = "53b", explicitDomainSnapshot = true, request, target = target.Employee, deduction, grade = target.GradeCode, rows = before });
+            s.Recorder.WriteBefore(new { scenario = "53b", domainSnapshot = "explicit", request, target = target.Employee, deduction, grade = target.GradeCode, rows = before });
 
             var details = $"{ChangesUi}/Details/{request}";
             var (approverForm, _) = await approver.PostWithStatusAsync("53b-approver-form", "ui/payroll/EmployeePayProfiles/Create", details,
@@ -558,7 +560,7 @@ public class AcIam53SalaryChangeTests
         var next = MonthStart.AddMonths(1);
         var pick = await PickEmployeeAsync(s.Recorder, "53c");
         var profilesBefore = await ProfilesAsync(pick.Employee);
-        s.Recorder.WriteBefore(new { scenario = "53c", explicitDomainSnapshot = true, employee = pick.Employee, grade = pick.GradeCode, requests = 0, profiles = profilesBefore });
+        s.Recorder.WriteBefore(new { scenario = "53c", domainSnapshot = "explicit", employee = pick.Employee, grade = pick.GradeCode, requests = 0, profiles = profilesBefore });
 
         var form = $"ui/payroll/EmployeePayProfiles/Create?employeeId={pick.Employee}";
         var (outside, outsideBody) = await processor.PostWithStatusAsync("53c-outside-bounds", "ui/payroll/EmployeePayProfiles/Create", form,
@@ -668,7 +670,7 @@ public class AcIam53SalaryChangeTests
             s.Recorder.WriteBefore(new
             {
                 scenario = "53d",
-                explicitDomainSnapshot = true,
+                domainSnapshot = "explicit",
                 month = Day(month),
                 run,
                 scheduledEmployee = future.Employee,
@@ -795,7 +797,7 @@ public class AcIam53SalaryChangeTests
         Task<long> RequestRowsAsync() => Count($"SELECT count(*) FROM \"PayrollReferenceChangeRequests\" WHERE \"EntityId\"='{g.Id}';");
         var valuesBefore = await GradeValuesAsync();
         var rowBefore = await RowsAsync("PayGrades", $"t.\"Id\"='{g.Id}'");
-        s.Recorder.WriteBefore(new { scenario = "53e", explicitDomainSnapshot = true, grade = g.Id, code = g.Code, values = valuesBefore, row = rowBefore });
+        s.Recorder.WriteBefore(new { scenario = "53e", domainSnapshot = "explicit", grade = g.Id, code = g.Code, values = valuesBefore, row = rowBefore });
 
         var edit = $"ui/payroll/PayGrades/Edit/{g.Id}";
         var gradeDetails = $"ui/payroll/PayGrades/Details/{g.Id}";

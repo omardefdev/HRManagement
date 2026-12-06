@@ -15,6 +15,8 @@ namespace HRManagement.AcceptanceTests;
 /// </para>
 /// </summary>
 [RequiredAcceptance]
+[Trait("Plan", "59")]
+[Trait("Wave", "1")]
 public class AcPay59FullCycleTests
 {
     private const string Steps = """
@@ -80,7 +82,7 @@ public class AcPay59FullCycleTests
             recorder.WriteAudit(new
             {
                 scenario = "AC-PAY-59",
-                explicitAuditQuery = false,
+                auditQuery = "none",
                 source = "the API's own answers: the salary change's requester and decider, the review's opener and closer, the settlement's requester and decider",
                 cleanUp = new { change = checks.GetValueOrDefault("finally-change"), run = checks.GetValueOrDefault("finally-run") },
             });

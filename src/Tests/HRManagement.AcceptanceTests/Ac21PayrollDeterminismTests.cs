@@ -12,6 +12,8 @@ namespace HRManagement.AcceptanceTests;
 /// the class cancels whatever the script did not.
 /// </summary>
 [RequiredAcceptance]
+[Trait("Plan", "59")]
+[Trait("Wave", "1")]
 public class Ac21PayrollDeterminismTests
 {
     private const string Owner = "AC-21";

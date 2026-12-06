@@ -8,6 +8,7 @@ namespace HRManagement.AcceptanceTests;
 /// (<c>excluded[]</c>: it kills Payroll on a shared stack, QA-G's drill) and is proved on the local prod-like stack.
 /// </summary>
 [RequiredAcceptance]
+[Trait("Plan", "06")]
 public class Ac22PayrollResumeAfterKillTests
 {
     private const string Owner = "AC-22";

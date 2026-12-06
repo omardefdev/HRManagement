@@ -17,6 +17,8 @@ namespace HRManagement.AcceptanceTests;
 /// its scope (the type codes and prefixes are this class's own, so no other class moves those counters). No number crosses scopes.
 /// </summary>
 [RequiredAcceptance]
+[Trait("Plan", "48")]
+[Trait("Wave", "1")]
 public class Ac13ParallelCodeGenerationTests
 {
     private const string Ac = "AC-13";

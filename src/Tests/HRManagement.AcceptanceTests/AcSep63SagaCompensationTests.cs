@@ -28,6 +28,8 @@ namespace HRManagement.AcceptanceTests;
 /// </para>
 /// </summary>
 [RequiredAcceptance]
+[Trait("Plan", "63")]
+[Trait("Wave", "1")]
 public class AcSep63SagaCompensationTests
 {
     private const string Ac = "AC-SEP-63";

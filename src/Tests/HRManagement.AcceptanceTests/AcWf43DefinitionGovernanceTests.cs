@@ -13,6 +13,8 @@ namespace HRManagement.AcceptanceTests;
 /// instance) are in <c>Wf043GovernanceIntegrationTests</c>.
 /// </summary>
 [RequiredAcceptance]
+[Trait("Plan", "43")]
+[Trait("Wave", "1")]
 public class AcWf43DefinitionGovernanceTests
 {
     private const string Ac = "AC-WF-43";

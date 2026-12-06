@@ -16,6 +16,7 @@ namespace HRManagement.AcceptanceTests;
 /// cancels through the application.
 /// </summary>
 [RequiredAcceptance]
+[Trait("Plan", "67")]
 public class AcUx67ReadableInterfaceTests
 {
     private const string Ac = "AC-UX-67";

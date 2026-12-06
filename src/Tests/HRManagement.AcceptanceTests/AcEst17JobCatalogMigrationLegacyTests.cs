@@ -7,6 +7,8 @@ using HRManagement.SharedKernel.Legal;
 namespace HRManagement.AcceptanceTests;
 
 /// <summary>AC-EST-17: migration mode preserves LegacyJobCode on apply.</summary>
+[RequiredAcceptance]
+[Trait("Plan", "19")]
 public class AcEst17JobCatalogMigrationLegacyTests
 {
     [SkippableFact]

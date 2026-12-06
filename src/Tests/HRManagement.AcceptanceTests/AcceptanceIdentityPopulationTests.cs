@@ -3,6 +3,9 @@ using HRManagement.ServiceDefaults.Seeding;
 
 namespace HRManagement.AcceptanceTests;
 
+[RequiredAcceptance]
+[Trait("Plan", "41")]
+[Trait("Wave", "1")]
 public class AcceptanceIdentityPopulationTests
 {
     [SkippableFact]

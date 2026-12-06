@@ -19,6 +19,8 @@ namespace HRManagement.AcceptanceTests;
 /// legacy deactivation (<see cref="AcceptanceLegacyDeactivation"/>) — and the fixture's own two.
 /// </summary>
 [RequiredAcceptance]
+[Trait("Plan", "61")]
+[Trait("Wave", "1")]
 public class AcSep61LegalTypesSingleEntryTests
 {
     private const string Ac = "AC-SEP-61";

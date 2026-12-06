@@ -17,6 +17,7 @@ namespace HRManagement.AcceptanceTests;
 /// moving an interview/closing date into the past (time travel) and inserting an Issued offer (AC-HCM-26h).
 /// </summary>
 [RequiredAcceptance]
+[Trait("Plan", "26")]
 public class AcHcm26AssessmentInterviewTests
 {
     private const string Ac = "AC-HCM-26";

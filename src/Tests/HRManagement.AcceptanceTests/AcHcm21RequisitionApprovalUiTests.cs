@@ -9,6 +9,7 @@ namespace HRManagement.AcceptanceTests;
 /// Flash messages are not observable through the gateway, so refusals are asserted on database state.
 /// </summary>
 [RequiredAcceptance]
+[Trait("Plan", "21")]
 public class AcHcm21RequisitionApprovalUiTests
 {
     private const string Ac = "AC-HCM-21";

@@ -16,6 +16,8 @@ namespace HRManagement.AcceptanceTests;
 /// Ten048NationalRlsIntegrationTests (OwnOrNational through EF as a non-owner role).
 /// </summary>
 [RequiredAcceptance]
+[Trait("Plan", "48")]
+[Trait("Wave", "1")]
 public class AcTen48LeastPrivilegeTests
 {
     /// <summary>psql as the administrator in the hrm-leastpriv stack's postgres (the acceptance helper looks in hrm-acceptance).</summary>
@@ -88,7 +90,7 @@ public class AcTen48LeastPrivilegeTests
         var code = JsonDocument.Parse(previewText).RootElement.GetProperty("code").GetString()!;
         Assert.Matches($@"^REQ-{nextYear}-\d{{5}}$", code);
 
-        recorder.WriteScenarioDbChecks(new { hrCoreApp = role, hrCoreAppSessions = sessions, nationalSharedReadPolicies = policies, policyTemplatesForced = forced, rules, denied = true, preview = code });
+        recorder.WriteScenarioDbChecks(new { hrCoreApp = role, hrCoreAppSessions = sessions, nationalSharedReadPolicies = policies, policyTemplatesForced = forced, rules, denied = !decision.GetProperty("allowed").GetBoolean(), preview = code });
         recorder.WriteScenarioSteps(
             "1. By psql: hr_core_app is neither superuser nor BYPASSRLS, HR.Core holds sessions as hr_core_app, national_shared_read (FOR SELECT) is on the ten tables, PolicyTemplates is FORCE ROW LEVEL SECURITY.\n" +
             "2. b-approver (agency B) reads GET api/policies/snapshots/Core.Recruitment: the national rules; outsider-b (agency B) evaluates a publish of an unapproved requisition: denied by the national R-REQ-PUBLISH-DENY.\n" +

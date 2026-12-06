@@ -16,6 +16,9 @@ namespace HRManagement.AcceptanceTests;
 /// <c>partial-disburse</c> answers 404; the processor sending answers 403; a second sending answers 409 and makes no second file.
 /// The month is April 2027 of agency A (lab), as before.
 /// </summary>
+[RequiredAcceptance]
+[Trait("Plan", "58")]
+[Trait("Wave", "1")]
 public class Ac24PartialDisbursementTests
 {
     [SkippableFact]

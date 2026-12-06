@@ -16,6 +16,8 @@ namespace HRManagement.AcceptanceTests;
 /// started for it; it stops and recreates no container of the stack (the start-up refusal uses one more container, removed after).
 /// </summary>
 [RequiredAcceptance]
+[Trait("Plan", "49")]
+[Trait("Wave", "1")]
 public class AcPol49EnforceOverlayTests
 {
     private const string WeakRule = "ACC-POL49-WEAK-OFFER";
@@ -211,7 +213,7 @@ public class AcPol49EnforceOverlayTests
                 firstCancelled = cancelledId,
                 ledger = new { exceptionRow.Mode, exceptionRow.Instance, workflow = exceptionRow.Decision.GetWorkflowCode() },
                 audit,
-                refusalShownOnThePage = true
+                refusalShownOnThePage = refusedPage.Contains(RefusedMessage, StringComparison.Ordinal)
             }
         });
         s.Recorder.WriteResult("Pass");
@@ -251,7 +253,8 @@ public class AcPol49EnforceOverlayTests
         Assert.NotEqual("0", exitCode);
 
         // The stack is as it was: the same container, never restarted, still ready; the one-off container is gone.
-        Assert.Equal(before, await ContainerIdentityAsync("hr-core-web"));
+        var identityAfter = await ContainerIdentityAsync("hr-core-web");
+        Assert.Equal(before, identityAfter);
         await HrCoreReadyAsync();
         var (_, leftovers) = await AcceptanceMessagingHelper.RunProcessAsync("docker", "ps", "-a", "--filter", "name=pol049-boot-", "--format", "{{.Names}}");
         Assert.Equal(string.Empty, leftovers.Trim());
@@ -267,8 +270,8 @@ public class AcPol49EnforceOverlayTests
             exit,
             oneOffExitCode = exitCode,
             message = output.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.Contains("must be Off", StringComparison.Ordinal)),
-            runningContainerUnchanged = true,
-            leftovers = 0,
+            runningContainerUnchanged = Equals(before, identityAfter),
+            leftovers = leftovers.Trim(),
             governedModeOfTheRunningService = governedMode
         });
         r.WriteScenarioSteps(

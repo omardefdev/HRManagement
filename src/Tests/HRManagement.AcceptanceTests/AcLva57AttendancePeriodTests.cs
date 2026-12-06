@@ -43,6 +43,8 @@ namespace HRManagement.AcceptanceTests;
 /// </summary>
 [RequiredAcceptance]
 [TestCaseOrderer(ScenarioNameOrderer.TypeName, ScenarioNameOrderer.AssemblyName)]
+[Trait("Plan", "57")]
+[Trait("Wave", "1")]
 public class AcLva57AttendancePeriodTests
 {
     private const string Ac = "AC-LVA-57";
@@ -485,7 +487,7 @@ public class AcLva57AttendancePeriodTests
         var tree = (await TreeEmployeesAsync(Rif, month)).Split(',', StringSplitOptions.RemoveEmptyEntries);
         AcceptanceGate.RequireData(s.Recorder, tree.Contains(Employee) && tree.Contains(SubUnitEmployee) && tree.Contains(Leaver),
             "شجرة فرع ريف دمشق لا تضم موظفي البذرة", "RIF's tree does not hold the seeded employees; run scripts/acceptance-reset.ps1.");
-        s.Recorder.WriteBefore(new { scenario = "57a", explicitDomainSnapshot = true, month = Ym(month), employeesInTheTree = tree.Length, leaver = Leaver });
+        s.Recorder.WriteBefore(new { scenario = "57a", domainSnapshot = "explicit", month = Ym(month), employeesInTheTree = tree.Length, leaver = Leaver });
 
         var absences = new[] { new DateOnly(2025, 1, 6), new DateOnly(2025, 1, 7) };
         await FillAndCloseAsync(s, "57a", month, absences);
@@ -1267,7 +1269,7 @@ public class AcLva57AttendancePeriodTests
         AcceptanceGate.RequireData(s.Recorder, dayBefore.Split('|').ElementAtOrDefault(1) == "1",
             "يوم 7 كانون الثاني ليس «غائب» لموظف فرع ريف دمشق", "7 January is not «absent» for the RIF employee (a leftover of an earlier run of 57g): run 57a again.");
         var rowsBefore = await RowsAsync(start.Id);
-        s.Recorder.WriteBefore(new { scenario = "57g", explicitDomainSnapshot = true, start = start.ToString(), dayBefore, rowsBefore });
+        s.Recorder.WriteBefore(new { scenario = "57g", domainSnapshot = "explicit", start = start.ToString(), dayBefore, rowsBefore });
 
         var leave = Guid.NewGuid();
         var correlation = Guid.NewGuid().ToString("D");

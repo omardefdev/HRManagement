@@ -19,6 +19,8 @@ namespace HRManagement.AcceptanceTests;
 /// f: agency onboarding is the platform administrator's, and <c>apply-file</c> is gone. Nothing stops or recreates a container.
 /// </summary>
 [RequiredAcceptance]
+[Trait("Plan", "51")]
+[Trait("Wave", "1")]
 public class AcIam51ExplicitPolicyTests
 {
     private const string Ac = "AC-IAM-51";
@@ -133,7 +135,8 @@ public class AcIam51ExplicitPolicyTests
         Assert.Equal("0", await Sql($"SELECT \"Status\"::text FROM \"EmployeeCorrections\" WHERE \"Id\"='{correction}';"));
 
         await s[EssApprover].PostAsync("51a-own-path-approve", $"ui/hr-core/EmployeeCorrections/Approve/{correction}", "ui/hr-core/Delegations/Create", []);
-        Assert.Equal("1", await Sql($"SELECT \"Status\"::text FROM \"EmployeeCorrections\" WHERE \"Id\"='{correction}';"));
+        var statusAfterOwnPath = await Sql($"SELECT \"Status\"::text FROM \"EmployeeCorrections\" WHERE \"Id\"='{correction}';");
+        Assert.Equal("1", statusAfterOwnPath);
 
         s.Checks(new
         {
@@ -144,7 +147,7 @@ public class AcIam51ExplicitPolicyTests
             essDelegationsCreate = (int)essDelegation,
             essCorrectionApprove = (int)essApprove,
             correction,
-            approvedOnOwnPath = true
+            statusAfterOwnPath
         });
         s.Recorder.WriteResult("Pass");
     }

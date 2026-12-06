@@ -4,6 +4,8 @@ namespace HRManagement.AcceptanceTests;
 
 /// <summary>AC-33: a privileged asset reported lost goes through both approvals; the asset ends Lost, with its settlement and snapshots.</summary>
 [RequiredAcceptance]
+[Trait("Plan", "45")]
+[Trait("Wave", "1")]
 public class Ac33AssetLossLiveTests
 {
     [SkippableFact]

@@ -23,6 +23,7 @@ namespace HRManagement.AcceptanceTests;
 /// Test-only SQL preconditions are documented at each use. One-time codes and national ids never reach the evidence.
 /// </summary>
 [RequiredAcceptance]
+[Trait("Plan", "30")]
 public class AcHcm30CandidateExperienceTests
 {
     private const string Ac = "AC-HCM-30";

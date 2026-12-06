@@ -16,6 +16,8 @@ namespace HRManagement.AcceptanceTests;
 /// the movement service's cache time he is refused. Each scenario revokes the delegations it creates. The delegate is <c>central-a2</c>.
 /// </summary>
 [RequiredAcceptance]
+[Trait("Plan", "50")]
+[Trait("Wave", "1")]
 public class AcIam50ApproverReachDelegationTests
 {
     private const string Ac = "AC-IAM-50";

@@ -22,6 +22,7 @@ namespace HRManagement.AcceptanceTests;
 /// evidence.
 /// </summary>
 [RequiredAcceptance]
+[Trait("Plan", "31")]
 public class AcHcm31CompetitionTests
 {
     private const string Ac = "AC-HCM-31";

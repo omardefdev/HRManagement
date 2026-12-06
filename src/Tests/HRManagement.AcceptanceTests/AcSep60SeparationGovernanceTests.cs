@@ -12,6 +12,8 @@ namespace HRManagement.AcceptanceTests;
 /// <see cref="AcSep60OutcomeSweepTests"/> in the isolated group.
 /// </summary>
 [RequiredAcceptance]
+[Trait("Plan", "60")]
+[Trait("Wave", "1")]
 public class AcSep60SeparationGovernanceTests
 {
     private const string Template = AcceptanceLeaverFixture.TemplatePersona;

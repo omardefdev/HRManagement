@@ -8,6 +8,8 @@ namespace HRManagement.AcceptanceTests;
 /// from the server's .env into memory only. Evidence goes under <c>artifacts/plan46/vps</c>: it is never committed. The checks leave, on the
 /// demo server, a processed card request and a withdrawn one, and an approved warning whose notes read as a real note with a short token the check finds it by (PLAN-67, P-11).
 /// </summary>
+[Trait("Plan", "46")]
+[Trait("Wave", "1")]
 public partial class AcOps36VpsBootTests
 {
     private const string Wf46CardMaker = "e2e-idcard-maker";

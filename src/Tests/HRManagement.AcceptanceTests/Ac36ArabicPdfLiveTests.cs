@@ -3,6 +3,7 @@ using HRManagement.E2E;
 namespace HRManagement.AcceptanceTests;
 
 /// <summary>AC-36: generate and structurally verify the Arabic PDF evidence bundle.</summary>
+[Trait("Plan", "13")]
 public class Ac36ArabicPdfLiveTests
 {
     [SkippableFact]
@@ -36,8 +37,9 @@ public class Ac36ArabicPdfLiveTests
             Assert.True(File.Exists(path), $"Expected Arabic PDF sample is missing: {fileName}\n{output}");
             var bytes = await File.ReadAllBytesAsync(path);
             Assert.True(bytes.Length > 1_000, $"Generated PDF sample is unexpectedly small: {fileName}");
-            Assert.Equal("%PDF-", System.Text.Encoding.ASCII.GetString(bytes, 0, 5));
-            checks.Add(new { fileName, bytes = bytes.Length, validHeader = true });
+            var header = System.Text.Encoding.ASCII.GetString(bytes, 0, 5);
+            Assert.Equal("%PDF-", header);
+            checks.Add(new { fileName, bytes = bytes.Length, header });
         }
 
         var checklistPath = Path.Combine(recorder.Folder, "review-checklist.md");
@@ -45,8 +47,8 @@ public class Ac36ArabicPdfLiveTests
         recorder.WriteAfter(new
         {
             generatedSamples = expectedFiles.Length,
-            automatedStructureChecksPassed = true,
-            humanVisualSignOffRequired = true,
+            automatedStructureChecks = checks,
+            humanVisualSignOff = "required: AC-36 needs a person's signature on the samples (QA-G)",
             checklist = checklistPath
         });
         recorder.WriteDbChecks(new { scriptExitCode = exitCode, samples = checks, scriptOutput = output });

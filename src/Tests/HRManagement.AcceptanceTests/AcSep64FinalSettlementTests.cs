@@ -24,6 +24,8 @@ namespace HRManagement.AcceptanceTests;
 /// published and no intervention open.
 /// </summary>
 [RequiredAcceptance]
+[Trait("Plan", "64")]
+[Trait("Wave", "1")]
 public class AcSep64FinalSettlementTests
 {
     private const string Ac = "AC-SEP-64";

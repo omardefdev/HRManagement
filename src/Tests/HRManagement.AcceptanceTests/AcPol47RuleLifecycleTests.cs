@@ -20,6 +20,8 @@ namespace HRManagement.AcceptanceTests;
 /// </summary>
 [RequiredAcceptance]
 [Collection(AcMsg40Collection.Name)]
+[Trait("Plan", "47")]
+[Trait("Wave", "1")]
 public class AcPol47RuleLifecycleTests
 {
     private const string Ac = "AC-POL-47";

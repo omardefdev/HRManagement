@@ -285,6 +285,8 @@ internal static class CustodyJourney
 /// being down, the withdrawal, and who sees the approval. Isolated: AC-WF-45b stops <c>hr-core-web</c>.
 /// </summary>
 [RequiredAcceptance]
+[Trait("Plan", "45")]
+[Trait("Wave", "1")]
 public class AcWf45AssetApprovalLoopTests
 {
     private const string Ac = "AC-WF-45";

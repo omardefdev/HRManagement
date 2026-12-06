@@ -12,6 +12,8 @@ namespace HRManagement.AcceptanceTests;
 /// signatures, and stage-skip blocked. The requester acts on no step.
 /// </summary>
 [RequiredAcceptance]
+[Trait("Plan", "45")]
+[Trait("Wave", "1")]
 public class Ac11PolicyWorkflowTests
 {
     [SkippableFact]
@@ -87,7 +89,8 @@ public class Ac11PolicyWorkflowTests
         await CustodyJourney.ApproveFromInboxAsync("a-logistics-checker", workflowInstanceId, recorder);
 
         using var checker = await AcS2s42TrustBoundaryTests.UiClientAsync("a-logistics-checker");
-        Assert.False(await CustodyJourney.HasFormAsync(checker, CustodyJourney.ApprovalPage(workflowInstanceId), CustodyJourney.ApproveAction));
+        var firstApproverHasStep2Form = await CustodyJourney.HasFormAsync(checker, CustodyJourney.ApprovalPage(workflowInstanceId), CustodyJourney.ApproveAction);
+        Assert.False(firstApproverHasStep2Form);
 
         await CustodyJourney.ApproveFromInboxAsync("a-management-approver", workflowInstanceId, recorder);
         Assert.Equal(CustodyJourney.Active, await CustodyJourney.PollAsync(() => CustodyJourney.AssignmentStatusAsync(assignment), CustodyJourney.Active));
@@ -121,9 +124,9 @@ public class Ac11PolicyWorkflowTests
             assignment,
             asset,
             signatureCount = sigDoc.RootElement.GetArrayLength(),
-            historySteps = 2,
-            stageSkipBlocked = true,
-            firstApproverBlockedOnStep2 = true,
+            historySteps = histDoc.RootElement.GetArrayLength(),
+            stageSkipStatus = (int)skipResp.StatusCode,
+            firstApproverBlockedOnStep2 = !firstApproverHasStep2Form,
             status = "Active"
         });
         recorder.WriteAfter(new { status = "Completed", workflowInstanceId });

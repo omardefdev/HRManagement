@@ -28,6 +28,8 @@ namespace HRManagement.AcceptanceTests;
 /// the live service is still healthy.
 /// </summary>
 [RequiredAcceptance]
+[Trait("Plan", "36")]
+[Trait("Wave", "1")]
 public partial class AcOps36VpsBootTests
 {
     private const string Ac = "AC-OPS-36";

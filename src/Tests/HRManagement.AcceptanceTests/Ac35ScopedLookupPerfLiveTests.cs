@@ -5,6 +5,7 @@ using HRManagement.ServiceDefaults;
 namespace HRManagement.AcceptanceTests;
 
 /// <summary>AC-35: measured scoped lookup performance through the live gateway.</summary>
+[Trait("Plan", "13")]
 public class Ac35ScopedLookupPerfLiveTests
 {
     [SkippableFact]
@@ -65,7 +66,7 @@ public class Ac35ScopedLookupPerfLiveTests
             min_ms = Math.Round(ordered[0], 3),
             max_ms = Math.Round(ordered[^1], 3),
             throughput_rps = Math.Round(throughput, 3),
-            sloClaimed = false
+            slo = "none claimed: a shared runner gives no stable timing (the performance run of wave 2, QA-G)"
         });
         recorder.WriteDbChecks(new
         {

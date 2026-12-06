@@ -17,6 +17,7 @@ namespace HRManagement.AcceptanceTests;
 /// only for evidence checks and for time travel (offer expiry date, reserve date).
 /// </summary>
 [RequiredAcceptance]
+[Trait("Plan", "27")]
 public class AcHcm27OfferMeritTests
 {
     private const string Ac = "AC-HCM-27";

@@ -1,7 +1,9 @@
 # PAY-004 — Treasury Liquidity, Partial Disbursement & Arrears Ledger
 
 **Card:** PAY-004
-**Status:** Done
+**Status:** Blocked — no live evidence (D-V1-1, PLAN-65). The arrears ledger and the partial disbursement are in the code (below);
+paying arrears in a later cycle, the tax of a settlement and a reconciliation report are not (PAY-I, wave 2). No live acceptance run,
+CI-linked output or named signature closes the card.
 **Priority:** P1-National / L
 **Owner:** Payroll + Treasury + Legal
 
@@ -11,51 +13,44 @@ Models the reality of constrained public treasury funding: when a payroll cycle 
 
 ## Arrears Model
 
-### ArrearsLedgerEntry
+### ArrearsLedgerEntry (what the code has)
 
-Each arrears entry is tracked as an `ArrearsLedgerEntry` in `SharedKernel/Payroll/ArrearsLedgerEntry.cs`:
+Each arrears row is an `ArrearsLedgerEntry` in `src/Services/Payroll/Payroll.Domain/Entities/ArrearsLedgerEntry.cs` (table
+`ArrearsLedgerEntries` in `payroll_db`). PLAN-65 deleted the unused model of the same name that `SharedKernel/Payroll/` held: nothing
+referred to it, and its fields and states were not the ones the payroll uses.
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `Id` | Guid | Unique entry identifier |
+| `Id`, `TenantId`, `CreatedAt`, `UpdatedAt` | — | From `AuditableEntity` |
 | `EmployeeId` | Guid | Person owed |
-| `PayrollRunId` | Guid | Originating payroll run |
-| `PeriodStart` | DateOnly | Period the arrears relate to |
-| `PeriodEnd` | DateOnly | Period end date |
-| `EntitledAmount` | decimal | Full entitled amount for the period |
-| `DisbursedAmount` | decimal | Amount actually paid |
-| `ArrearsBalance` | decimal | `EntitledAmount - DisbursedAmount` (computed) |
-| `CurrencyCode` | string | Currency at time of entitlement |
-| `CurrencyEra` | string | New/Old lira era |
-| `Reason` | string | Reason code for partial payment |
-| `Status` | enum | Open / PartiallySettled / Settled / WrittenOff |
-| `CreatedAt` | DateTimeOffset | When the entry was created |
-| `SettledAt` | DateTimeOffset? | When fully settled |
+| `PayrollRunId` | Guid | The run whose posted batch was partly funded |
+| `OriginalAmount` | decimal | What the employee was entitled to in that run |
+| `PaidAmount` | decimal | What was funded and paid |
+| `ArrearsAmount` | decimal | `OriginalAmount - PaidAmount` |
+| `Reason` | string? | Why the row was opened, or why it was voided |
+| `CurrencyEra` | string | `SYP-new` by default |
+| `Status` | `ArrearsLedgerStatus` | Pending / PartiallyPaid / FullyPaid / Voided |
+| `SettledByBatchId` | Guid? | The batch that settled it, when one does |
 
-### Invariants
+### Invariants the code holds
 
-- `DisbursedAmount + ArrearsBalance = EntitledAmount` for every entry and every person per cycle
-- Partial disbursement never marks the payroll run as fully paid
-- Catch-up payment reduces ArrearsBalance; no double-payment even if file re-sent
-- Priority rules sourced from signed legal text or authorized decision, not operator configuration
-- No manual arrears modification outside audited four-eyes workflow
-- Employee sees entitled, disbursed, and arrears balance in ESS-001
+- `PaidAmount + ArrearsAmount = OriginalAmount` after every change (`ApplyPayment`, `TryManualUpdate`).
+- A voided row is neither paid nor adjusted (`VoidForReversal`, PLAN-58: the reversal of a run whose funded batch never left).
+- A manual change of amounts needs a second person (`TryManualUpdate` refuses the same actor); through the API it is a request an
+  approver decides (PLAN-58, below).
+- The employee sees the entitled, paid and arrears totals (`ArrearsSettlementService.GetBalance`, used by `EssController` and
+  `ArrearsController`).
 
-## Disbursement Priority
+## Disbursement priority
 
-| Priority | Category | Rule Source |
-|----------|----------|-------------|
-| 1 | Minimum wage guarantee | Law 50/2004 Art. 73 |
-| 2 | Pension payments | Decree 135/2026 |
-| 3 | Critical agency staff | Authorized agency list |
-| 4 | Regular payroll by grade | Treasury circular |
+The order in which a partial funding pays is the pinned framework version's `DisbursementPriorityRules` (PLAN-54's legal framework;
+`FundingRules.ForRunAsync` in `CreateFundingDecisionCommand.cs`), not an operator setting.
 
-## Tax & Insurance Impact
+## What is not done (wave 2, PAY-I)
 
-- Arrears settled in a later period are taxed in the period of settlement
-- Insurance contributions calculated on actual disbursement, not entitlement
-- Currency era at time of catch-up payment applies (SYR-004)
-- Reconciliation report covers three cycles minimum
+- **Paying arrears in a later cycle.** `ArrearsSettlementService.Settle` describes what a settlement would pay; it saves nothing and
+  sends nothing (its own summary). When it is built, the money leaves through `PaymentBatchIssuer` like every other payment.
+- **Tax and insurance of a settlement, and a reconciliation report over cycles:** not in the code.
 
 ## Dependencies
 
@@ -63,9 +58,10 @@ PAY-002, PAY-003, EXT-003, EVD-001, SYR-004, SYR-005, SYR-011
 
 ## Artifacts
 
-- `SharedKernel/Payroll/ArrearsLedgerEntry.cs`
-- `scripts/pay004-validate.ps1`
-- `Pay004ArrearsTests`
+- `src/Services/Payroll/Payroll.Domain/Entities/ArrearsLedgerEntry.cs`, `Payroll.Domain/Enums/ArrearsLedgerStatus.cs`
+- `src/Services/Payroll/Payroll.Application/Services/ArrearsSettlementService.cs` (the balance; the settlement is described only)
+- `scripts/pay004-validate.ps1`, `Pay004ArrearsTests` (unit: the entity's rules and this document)
+- The behaviour through the API on a stack: AC-24 (the funding decision and its arrears) and AC-PAY-58a (prod-like)
 
 ## PLAN-58: holds per employee, and arrears on a reversal
 

@@ -19,6 +19,8 @@ namespace HRManagement.AcceptanceTests;
 /// raise through the screens.) The month is August 2027 of agency A (lab), which no other class uses (AC-12 takes June, AC-24 April).
 /// </summary>
 [RequiredAcceptance]
+[Trait("Plan", "58")]
+[Trait("Wave", "1")]
 public class Ac25FraudHoldTests
 {
     private const string Payroll = "payroll_db";

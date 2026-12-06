@@ -18,6 +18,7 @@ namespace HRManagement.AcceptanceTests;
 /// on the server-computed block reason.
 /// </summary>
 [RequiredAcceptance]
+[Trait("Plan", "25")]
 public class AcHcm25ProductionApprovalTests
 {
     private const string Ac = "AC-HCM-25";
@@ -89,10 +90,11 @@ public class AcHcm25ProductionApprovalTests
         Assert.Equal("RECRUITMENT-OFFER-APPROVAL", await WorkflowCodeAsync(state[1]));
         await ApproveOfferAsync(s["br1-mgr"], "25b-approve-1", offerId);
         await ApproveOfferAsync(s["a-management-approver"], "25b-approve-2", offerId);
-        Assert.Equal(OfferIssued.ToString(CultureInfo.InvariantCulture), (await OfferStateAsync(offerId)).Split('|')[0]);
+        var issuedState = (await OfferStateAsync(offerId)).Split('|')[0];
+        Assert.Equal(OfferIssued.ToString(CultureInfo.InvariantCulture), issuedState);
 
         await s.AuditAsync(offerId, appId);
-        s.Checks(new { offerId, workflowInstanceId = state[1], issued = true, profile });
+        s.Checks(new { offerId, workflowInstanceId = state[1], issuedState, profile });
         s.Recorder.WriteResult("Pass");
     }
 
@@ -191,12 +193,14 @@ public class AcHcm25ProductionApprovalTests
         // Two of the three non-chair members recuse (test-only SQL): 2 active members remain.
         var recused = members.Where(m => m != members[0]).Take(2).ToList();
         await Sql($"UPDATE \"SelectionCommitteeMembers\" SET \"Recused\"=true WHERE \"Id\" IN ('{string.Join("','", recused)}');");
+        var stepWithoutQuorum = 0L;
         try
         {
             var page = await s["br1-mgr"].GetAsync("25d-br1-details-2-active", SessionDetails(session));
             Assert.Contains("النصاب غير مكتمل", page, StringComparison.Ordinal);
             await ApproveCommitteeAsync(s["br1-mgr"], "25d-step-2-without-quorum", session);
-            Assert.Equal(2, await CommitteeStepAsync(session));
+            stepWithoutQuorum = await CommitteeStepAsync(session);
+            Assert.Equal(2, stepWithoutQuorum);
         }
         finally
         {
@@ -204,12 +208,13 @@ public class AcHcm25ProductionApprovalTests
         }
 
         await ApproveCommitteeAsync(s["br1-mgr"], "25d-step-2-with-quorum", session);
-        Assert.Equal(3, await CommitteeStepAsync(session));
+        var stepWithQuorum = await CommitteeStepAsync(session);
+        Assert.Equal(3, stepWithQuorum);
         await ApproveCommitteeAsync(s["a-management-approver"], "25d-step-3", session);
         Assert.Equal("true", await Sql($"SELECT (\"ApprovedAt\" IS NOT NULL)::text FROM \"SelectionCommitteeSessions\" WHERE \"Id\"='{session}';"));
 
         await s.AuditAsync(session, reqId, appId);
-        s.Checks(new { session, refusedWithTwoActive = true, approvedWithFourActive = true, expectedRefusal = "النصاب غير مكتمل" });
+        s.Checks(new { session, stepWithoutQuorum, stepWithQuorum, expectedRefusal = "النصاب غير مكتمل" });
         s.Recorder.WriteResult("Pass");
     }
 
@@ -255,7 +260,8 @@ public class AcHcm25ProductionApprovalTests
             [new("id", appeal2), new("reviewerEmployeeId", compliance2)]);
         await s["a-compliance-2"].PostWithStatusAsync("25e-other-compliance-decides", "ui/hr-core/RecruitmentAppeals/Decide", AppealDetails(appeal2),
             [new("id", appeal), new("outcome", "Upheld"), new("rationale", Rationale)]);
-        Assert.Equal($"{AppealPending}|", await Sql($"SELECT \"Status\"::text || '|' || COALESCE(\"Outcome\",'') FROM \"RecruitmentAppeals\" WHERE \"Id\"='{appeal}';"));
+        var afterOtherReviewer = await Sql($"SELECT \"Status\"::text || '|' || COALESCE(\"Outcome\",'') FROM \"RecruitmentAppeals\" WHERE \"Id\"='{appeal}';");
+        Assert.Equal($"{AppealPending}|", afterOtherReviewer);
 
         // Role: hr-core on the compliance step.
         var hrPage = await s["central-a"].GetAsync("25e-hr-core-appeal-details", AppealDetails(appeal));
@@ -275,7 +281,7 @@ public class AcHcm25ProductionApprovalTests
             [new("id", appeal2), new("outcome", "Dismissed"), new("rationale", Rationale)]);
 
         await s.AuditAsync(appeal, appeal2, appId, app2);
-        s.Checks(new { appeal, otherReviewerRefused = true, hrCoreRefused = ComplianceRoleMessage, decided = "Upheld" });
+        s.Checks(new { appeal, afterOtherReviewer, hrCoreRefused = ComplianceRoleMessage, decided = "Upheld" });
         s.Recorder.WriteResult("Pass");
     }
 
@@ -299,10 +305,11 @@ public class AcHcm25ProductionApprovalTests
             $"ui/hr-core/PublicJobPostings/Details/{posting}",
             [new("Id", posting), new("Title", "PLAN-25 25f"), new("Entity", "جهة"), new("IsPublished", "true")]);
         Assert.Equal(HttpStatusCode.Forbidden, status);
-        Assert.Equal(before, await Sql($"SELECT \"Title\" || '|' || COALESCE(\"ClosingDate\"::text,'') FROM \"PublicJobPostings\" WHERE \"Id\"='{posting}';"));
+        var after = await Sql($"SELECT \"Title\" || '|' || COALESCE(\"ClosingDate\"::text,'') FROM \"PublicJobPostings\" WHERE \"Id\"='{posting}';");
+        Assert.Equal(before, after);
 
         await s.AuditAsync(posting);
-        s.Checks(new { posting, status = (int)status, unchanged = true });
+        s.Checks(new { posting, status = (int)status, before, after });
         s.Recorder.WriteResult("Pass");
     }
 
@@ -389,7 +396,7 @@ public class AcHcm25ProductionApprovalTests
             [new("reason", "تنظيف بعد سيناريو قبول PLAN-25")]);
 
         await s.AuditAsync(reqId);
-        s.Checks(new { requisitionId = reqId, orphan, dryRunListed = true, applied = applied.Length > 300 ? applied[..300] : applied });
+        s.Checks(new { requisitionId = reqId, orphan, dryRunListed = dry.Contains(reqId, StringComparison.OrdinalIgnoreCase), applied = applied.Length > 300 ? applied[..300] : applied });
         s.Recorder.WriteResult("Pass");
     }
 

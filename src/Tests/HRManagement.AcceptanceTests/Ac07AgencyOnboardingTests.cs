@@ -1,80 +1,109 @@
 using System.Net;
-using System.Net.Http.Json;
 using System.Text.Json;
-using HRManagement.E2E;
+using System.Text.Json.Nodes;
 
 namespace HRManagement.AcceptanceTests;
 
-/// <summary>AC-07: idempotent agency onboarding — org tree + no duplication on re-apply.</summary>
+/// <summary>
+/// AC-07: onboarding an agency from its manifest is idempotent: the first apply makes the tenant and its org tree, the second changes
+/// nothing. PLAN-65: a pack and an agency unique to each run (the example manifest, renamed in memory), and the tree, the tenant and
+/// the recorded application counted in hr_core_db, never taken from the file.
+/// </summary>
+[RequiredAcceptance]
+[Trait("Plan", "65")]
+[Trait("Wave", "1")]
 public class Ac07AgencyOnboardingTests
 {
+    private const string Ac = "AC-07";
+    private const string ApplyUrl = "api/hr-core/api/onboarding/agencies/apply";
+
     [SkippableFact]
     public async Task Apply_twice_is_idempotent_with_org_tree()
     {
         AcceptanceEnv.RequireEnabled();
         var persona = AcceptanceHarness.RequirePersona("platform-admin");
         var (_, correlationId) = await AcceptanceHarness.LoginAsync(persona);
-        var recorder = new EvidenceRecorder("AC-07", correlationId);
-        recorder.WriteMetadata("AC-07 agency onboarding idempotent", persona.Id);
+        var recorder = new EvidenceRecorder(Ac, correlationId) { ScenarioKey = "07" };
+        recorder.WriteMetadata("AC-07 agency onboarding: a dry run, a first apply that makes the tenant and its tree, a second that changes nothing", persona.Id);
 
         var manifestPath = Path.Combine(AcceptanceHarness.RepoRoot, "seed-packs", "examples", "agency-acceptance-test.json");
         Assert.True(File.Exists(manifestPath));
-        var manifestJson = await File.ReadAllTextAsync(manifestPath);
-        using var manifestDoc = JsonDocument.Parse(manifestJson);
-        var packId = manifestDoc.RootElement.GetProperty("packId").GetString();
+        var manifest = JsonNode.Parse(await File.ReadAllTextAsync(manifestPath))!.AsObject();
+        var suffix = V1Evidence.RunTag("x")[2..];
+        var agencyId = $"agency-ac07-{suffix}";
+        var packId = $"onb-ac07-{suffix}-v1";
+        manifest["agencyId"] = agencyId;
+        manifest["packId"] = packId;
+        manifest["releaseDigest"] = $"sha256:{packId}";
+        manifest["rollbackRef"] = $"rollback/{packId}";
+        var body = manifest.ToJsonString();
+        var tenantCode = agencyId.ToUpperInvariant();
+        recorder.WriteScenarioSteps($"""
+            Persona platform-admin. The example manifest (seed-packs/examples/agency-acceptance-test.json) renamed for this run:
+            agency {agencyId}, pack {packId}.
+            1. POST {ApplyUrl}?dryRun=true -> 200, and hr_core_db holds no tenant {tenantCode}.
+            2. POST {ApplyUrl} -> 200, alreadyApplied false: hr_core_db holds the tenant, one recorded application of the pack, and its org units.
+            3. POST {ApplyUrl} again -> 200, alreadyApplied true: the same tenant, still one application and the same units (no duplicate).
+            """);
 
         using var http = await AcceptanceHarness.CreateAuthorizedClientAsync(persona, correlationId);
-        const string applyUrl = "api/hr-core/api/onboarding/agencies/apply";
 
-        var dryContent = new StringContent(manifestJson, System.Text.Encoding.UTF8, "application/json");
-        var dryResp = await http.PostAsync($"{applyUrl}?dryRun=true", dryContent);
-        var dryBody = await dryResp.Content.ReadAsStringAsync();
-        recorder.CaptureHttp("http-apply-dryrun", "POST", applyUrl, (int)dryResp.StatusCode,
-            ParseEvidenceBody(dryBody));
-        Assert.Equal(HttpStatusCode.OK, dryResp.StatusCode);
+        var (dryStatus, dryBody) = await PostAsync(http, recorder, "apply-dry-run", $"{ApplyUrl}?dryRun=true", body);
+        var tenantsAfterDryRun = await V1Evidence.CountAsync(V1Evidence.CoreDb, $"SELECT count(*) FROM \"Tenants\" WHERE \"Code\"='{tenantCode}';");
 
-        var apply1Content = new StringContent(manifestJson, System.Text.Encoding.UTF8, "application/json");
-        var apply1 = await http.PostAsync(applyUrl, apply1Content);
-        var apply1Body = await apply1.Content.ReadAsStringAsync();
-        recorder.CaptureHttp("http-apply-1", "POST", applyUrl, (int)apply1.StatusCode,
-            ParseEvidenceBody(apply1Body));
-        Assert.Equal(HttpStatusCode.OK, apply1.StatusCode);
+        var (firstStatus, firstBody) = await PostAsync(http, recorder, "apply-1", ApplyUrl, body);
+        Assert.Equal(HttpStatusCode.OK, firstStatus);
+        using var first = JsonDocument.Parse(firstBody);
+        var tenantId = first.RootElement.GetProperty("tenantId").GetString()!;
+        var afterFirst = await CountsAsync(tenantCode, tenantId, packId);
 
-        using var apply1Doc = JsonDocument.Parse(apply1Body);
-        Assert.False(apply1Doc.RootElement.GetProperty("alreadyApplied").GetBoolean());
-
-        var apply2Content = new StringContent(manifestJson, System.Text.Encoding.UTF8, "application/json");
-        var apply2 = await http.PostAsync(applyUrl, apply2Content);
-        var apply2Body = await apply2.Content.ReadAsStringAsync();
-        recorder.CaptureHttp("http-apply-2", "POST", applyUrl, (int)apply2.StatusCode,
-            ParseEvidenceBody(apply2Body));
-        Assert.Equal(HttpStatusCode.OK, apply2.StatusCode);
-
-        using var apply2Doc = JsonDocument.Parse(apply2Body);
-        Assert.True(apply2Doc.RootElement.GetProperty("alreadyApplied").GetBoolean());
-
-        recorder.WriteDbChecks(new
-        {
-            packId,
-            orgUnitsInManifest = manifestDoc.RootElement.GetProperty("orgStructure").GetProperty("units").GetArrayLength(),
-            secondApplyAlreadyApplied = true
-        });
+        var (secondStatus, secondBody) = await PostAsync(http, recorder, "apply-2", ApplyUrl, body);
+        Assert.Equal(HttpStatusCode.OK, secondStatus);
+        using var second = JsonDocument.Parse(secondBody);
+        var afterSecond = await CountsAsync(tenantCode, tenantId, packId);
+        var manifestUnits = manifest["orgStructure"]!["units"]!.AsArray().Count;
 
         recorder.WriteAfter(new
         {
-            firstApplyTenantId = apply1Doc.RootElement.GetProperty("tenantId").GetString(),
-            secondApplySteps = apply2Doc.RootElement.GetProperty("steps").EnumerateArray()
-                .Select(s => s.GetString()).ToArray()
+            dryRun = (int)dryStatus,
+            firstAlreadyApplied = first.RootElement.GetProperty("alreadyApplied").GetBoolean(),
+            secondAlreadyApplied = second.RootElement.GetProperty("alreadyApplied").GetBoolean(),
+            secondSteps = second.RootElement.GetProperty("steps").EnumerateArray().Select(x => x.GetString()).ToArray(),
+            tenantId,
+            secondTenantId = second.RootElement.GetProperty("tenantId").GetString()
         });
+        recorder.WriteScenarioDbChecks(new { source = "hr_core_db (Tenants, OrgUnits, SeedPackApplications)", tenantsAfterDryRun, afterFirst, afterSecond, manifestUnits });
 
+        Assert.Equal(HttpStatusCode.OK, dryStatus);
+        Assert.Equal(0, tenantsAfterDryRun);
+        Assert.False(first.RootElement.GetProperty("alreadyApplied").GetBoolean());
+        Assert.True(second.RootElement.GetProperty("alreadyApplied").GetBoolean());
+        Assert.Equal(tenantId, second.RootElement.GetProperty("tenantId").GetString());
+        Assert.Equal(1, afterFirst.Tenants);
+        Assert.Equal(1, afterFirst.Applications);
+        Assert.Equal(manifestUnits, afterFirst.OrgUnits);
+        Assert.Equal(afterFirst, afterSecond);
+        using (var dry = JsonDocument.Parse(dryBody))
+            Assert.True(dry.RootElement.GetProperty("dryRun").GetBoolean());
         recorder.WriteResult("Pass");
     }
 
-    private static object? ParseEvidenceBody(string body)
+    private sealed record Counts(long Tenants, long Applications, long OrgUnits);
+
+    private static async Task<Counts> CountsAsync(string tenantCode, string tenantId, string packId) => new(
+        await V1Evidence.CountAsync(V1Evidence.CoreDb, $"SELECT count(*) FROM \"Tenants\" WHERE \"Code\"='{tenantCode}';"),
+        await V1Evidence.CountAsync(V1Evidence.CoreDb, $"SELECT count(*) FROM \"SeedPackApplications\" WHERE \"TenantId\"='{tenantId}' AND \"PackId\"='{packId}';"),
+        await V1Evidence.CountAsync(V1Evidence.CoreDb, $"SELECT count(*) FROM \"OrgUnits\" WHERE \"TenantId\"='{tenantId}';"));
+
+    private static async Task<(HttpStatusCode Status, string Body)> PostAsync(HttpClient http, EvidenceRecorder recorder, string step, string url, string json)
     {
-        if (string.IsNullOrWhiteSpace(body))
-            return null;
-        try { return JsonSerializer.Deserialize<object>(body); }
-        catch (JsonException) { return body; }
+        using var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
+        var response = await http.PostAsync(url, content);
+        var text = await response.Content.ReadAsStringAsync();
+        object? evidence;
+        try { evidence = JsonSerializer.Deserialize<object>(text); }
+        catch (JsonException) { evidence = text; }
+        recorder.CaptureHttp(step, "POST", "/" + url, (int)response.StatusCode, evidence);
+        return (response.StatusCode, text);
     }
 }

@@ -17,6 +17,8 @@ namespace HRManagement.AcceptanceTests;
 /// <c>SEP060_VPS_EMPLOYEES</c> («key|count» joined by «;»), and Payroll's <c>SEP060_VPS_RUNS</c>, <c>_LINES</c>, <c>_BATCHES</c>,
 /// <c>_ORDERS</c>, <c>_ARREARS</c>, <c>_PROFILES</c> («count|md5»).
 /// </summary>
+[Trait("Plan", "60")]
+[Trait("Wave", "1")]
 public partial class AcOps36VpsBootTests
 {
     private const string Sep60Maker = "e2e-maker-contracts";

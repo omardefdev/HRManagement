@@ -17,6 +17,8 @@ namespace HRManagement.AcceptanceTests;
 /// its requester, in <c>finally</c>.
 /// </summary>
 [RequiredAcceptance]
+[Trait("Plan", "59")]
+[Trait("Wave", "1")]
 public class Ac23PayrollFreezeTests
 {
     /// <summary>The employee's current salary and a salary inside his grade's bounds that differs from it.</summary>

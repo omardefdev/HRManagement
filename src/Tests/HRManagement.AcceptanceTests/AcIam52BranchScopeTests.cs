@@ -18,6 +18,8 @@ namespace HRManagement.AcceptanceTests;
 /// AC-HCM-26). Nothing stops or recreates a container.
 /// </summary>
 [RequiredAcceptance]
+[Trait("Plan", "52")]
+[Trait("Wave", "1")]
 public class AcIam52BranchScopeTests
 {
     private const string Ac = "AC-IAM-52";
@@ -261,7 +263,7 @@ public class AcIam52BranchScopeTests
         // Negatives, every row read before and after.
         var refused = $"AC52-X-{tag}";
         var before = await ForeignRowsAsync(alep, rif, refused);
-        s.Recorder.WriteBefore(new { scenario = "52a", explicitDomainSnapshot = true, rows = before });
+        s.Recorder.WriteBefore(new { scenario = "52a", domainSnapshot = "explicit", rows = before });
 
         var answers = new Answers();
         const string attendancePage = "ui/hr-core/DailyAttendanceRecords";
@@ -326,7 +328,7 @@ public class AcIam52BranchScopeTests
         var unchanged = before.Keys.Where(k => before[k] == after[k]).ToList();
         var refusedRows = after.Where(kv => kv.Key.StartsWith("refused", StringComparison.Ordinal) && kv.Value != "0").Select(kv => kv.Key).ToList();
         await s.AuditAsync(alep.Diwan, alep.Statistic, alep.Inspection, alep.Attendance, alep.Roster, alep.KeyPosition, alep.Plan, rif.Attendance);
-        s.Checks(new { shift, rif, alep, lists, exportHasOwnEmployee = true, exportHasForeignEmployee = false, answers = answers.Evidence, before, after, refusedRows });
+        s.Checks(new { shift, rif, alep, lists, exportHasOwnEmployee = export.Contains(RifEmployee, StringComparison.OrdinalIgnoreCase), exportHasForeignEmployee = export.Contains(AlepEmployee, StringComparison.OrdinalIgnoreCase), answers = answers.Evidence, before, after, refusedRows });
 
         answers.AssertAll();
         Assert.True(unchanged.Count == before.Count, "52a: rows changed: " + string.Join(", ", before.Keys.Except(unchanged)));
@@ -416,7 +418,7 @@ public class AcIam52BranchScopeTests
                 RowsAsync(ContractsDb, "ServiceTransactionStateHistories", $"t.\"TransactionId\"='{alepTxn}'"),
                 Db(ContractsDb, "SELECT count(*)::text FROM \"AdministrativeDecisions\";")));
             var before = await ForeignAsync();
-            s.Recorder.WriteBefore(new { scenario = "52b", explicitDomainSnapshot = true, foreign = before });
+            s.Recorder.WriteBefore(new { scenario = "52b", domainSnapshot = "explicit", foreign = before });
 
             var answers = new Answers();
             foreach (var page in new[] { "Step2", "Step3", "Step4" })
@@ -519,7 +521,7 @@ public class AcIam52BranchScopeTests
             Db(LogisticsDb, $"SELECT count(*)::text FROM \"InventoryItems\" WHERE \"Name\"='{refused}';"),
             Db(LogisticsDb, $"SELECT count(*)::text FROM \"Vendors\" WHERE \"Name\"='{refused}';")));
         var before = await ForeignAsync();
-        s.Recorder.WriteBefore(new { scenario = "52c", explicitDomainSnapshot = true, foreign = before });
+        s.Recorder.WriteBefore(new { scenario = "52c", domainSnapshot = "explicit", foreign = before });
 
         var answers = new Answers();
         await GetAsync(answers, br1, "order-details", $"{orders}/Details/{alepOrder}", 404);
@@ -754,7 +756,7 @@ public class AcIam52BranchScopeTests
                 RowsAsync(Core, "InternalApplications", $"t.\"Id\"='{application}'"),
                 Db(Core, "SELECT count(*)::text FROM \"RecruitmentApplications\";")));
             var before = await RowsNowAsync();
-            s.Recorder.WriteBefore(new { scenario = "52e", explicitDomainSnapshot = true, foreign = before });
+            s.Recorder.WriteBefore(new { scenario = "52e", domainSnapshot = "explicit", foreign = before });
 
             var answers = new Answers();
             await GetAsync(answers, br1, "foreign-vacancy-details", $"{market}/Details/{vacancy}", 404);

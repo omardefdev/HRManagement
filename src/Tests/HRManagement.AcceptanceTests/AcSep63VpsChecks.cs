@@ -17,6 +17,8 @@ namespace HRManagement.AcceptanceTests;
 /// The expectations from the picture before the deploy, in the environment: <c>SEP063_VPS_TAG</c> (the deployed tag) and
 /// <c>SEP063_VPS_REPAIR</c> (the repair's predicted count, P0: 0).
 /// </summary>
+[Trait("Plan", "63")]
+[Trait("Wave", "1")]
 public partial class AcOps36VpsBootTests
 {
     private const string Sep63Admin = "hradmin";

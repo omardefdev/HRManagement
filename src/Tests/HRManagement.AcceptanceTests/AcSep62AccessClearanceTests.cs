@@ -17,6 +17,8 @@ namespace HRManagement.AcceptanceTests;
 /// its compose files define it, whatever happened, and no asset or device assigned to a copy. psql only reads.
 /// </summary>
 [RequiredAcceptance]
+[Trait("Plan", "62")]
+[Trait("Wave", "1")]
 public class AcSep62AccessClearanceTests
 {
     private const string Ac = "AC-SEP-62";

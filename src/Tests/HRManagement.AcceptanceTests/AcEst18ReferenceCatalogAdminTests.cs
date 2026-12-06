@@ -7,6 +7,8 @@ using HRManagement.ServiceDefaults;
 namespace HRManagement.AcceptanceTests;
 
 /// <summary>AC-EST-18: MDM admin UI — create grades/classifications, RBAC, deactivate impact.</summary>
+[RequiredAcceptance]
+[Trait("Plan", "20")]
 public class AcEst18ReferenceCatalogAdminTests
 {
     [SkippableFact]
@@ -158,9 +160,10 @@ public class AcEst18ReferenceCatalogAdminTests
         var afterResponse = await http.GetAsync(byCodeUrl);
         var afterBody = await afterResponse.Content.ReadAsStringAsync();
         using var afterDoc = JsonDocument.Parse(afterBody);
-        Assert.True(afterDoc.RootElement.GetProperty("isActive").GetBoolean(), "Grade should remain active after rejected deactivate.");
+        var stillActive = afterDoc.RootElement.GetProperty("isActive").GetBoolean();
+        Assert.True(stillActive, "Grade should remain active after rejected deactivate.");
 
-        recorder.WriteDbChecks(new { gradeId, gradeCode, stillActive = true });
+        recorder.WriteDbChecks(new { gradeId, gradeCode, stillActive });
         recorder.WriteResult("Pass");
     }
 }

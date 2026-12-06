@@ -33,6 +33,8 @@ namespace HRManagement.AcceptanceTests;
 /// </summary>
 [RequiredAcceptance]
 [TestCaseOrderer(ScenarioNameOrderer.TypeName, ScenarioNameOrderer.AssemblyName)]
+[Trait("Plan", "54")]
+[Trait("Wave", "1")]
 public class AcPay54LegalFrameworkTests
 {
     private const string Ac = "AC-PAY-54";
@@ -207,7 +209,7 @@ public class AcPay54LegalFrameworkTests
         s.Recorder.WriteAudit(new
         {
             scenario = s.Key,
-            explicitAuditQuery = true,
+            auditQuery = "explicit",
             source = "payroll_db.AuditLogs",
             entityIds,
             rows = rows.Split('\n', StringSplitOptions.RemoveEmptyEntries)
@@ -289,7 +291,7 @@ public class AcPay54LegalFrameworkTests
         s.Recorder.WriteBefore(new
         {
             scenario = "54a",
-            explicitDomainSnapshot = true,
+            domainSnapshot = "explicit",
             exceptions = new Dictionary<string, string> { [TaxException] = taxException, [Law50Exception] = law50Exception },
             versionsOfTheCode = existing,
             runsOf2031_01 = runsOfTheMonth,
@@ -445,7 +447,7 @@ public class AcPay54LegalFrameworkTests
         using var editor = await Api.OpenAsync(s.Recorder, Admin, "54b");
         const string code = Code + "B";
         var existing = await Count($"SELECT count(*) FROM \"PayrollConfigurations\" WHERE \"TenantId\"='{TenantA}' AND \"Code\"='{code}';");
-        s.Recorder.WriteBefore(new { scenario = "54b", explicitDomainSnapshot = true, versionsOfTheCode = existing });
+        s.Recorder.WriteBefore(new { scenario = "54b", domainSnapshot = "explicit", versionsOfTheCode = existing });
         AcceptanceGate.RequireData(s.Recorder, existing == 0,
             $"للجهة A نسخة سابقة بالرمز {code}: هذه الفئة تحتاج مكدساً جديداً", $"Agency A already holds a version of {code}: this class needs a fresh stack.");
 
@@ -534,7 +536,7 @@ public class AcPay54LegalFrameworkTests
             $"SELECT COALESCE(max(\"Id\"::text), '') FROM \"PayrollRuns\" WHERE \"TenantId\"='{TenantA}' AND \"PeriodStart\"='2031-01-01' AND \"RunType\"='Regular' AND \"PayrollConfigurationId\"='{(first.Length == 0 ? Guid.Empty.ToString() : first)}';");
         var januaryResult = january.Length == 0 ? "" : await RunResultAsync(january);
         var januaryPin = january.Length == 0 ? "" : await PinAsync(january);
-        s.Recorder.WriteBefore(new { scenario = "54c", explicitDomainSnapshot = true, firstVersion = first, firstState, january, januaryPin, januaryResult });
+        s.Recorder.WriteBefore(new { scenario = "54c", domainSnapshot = "explicit", firstVersion = first, firstState, january, januaryPin, januaryResult });
         AcceptanceGate.RequireData(s.Recorder, firstState.StartsWith("Published|true|", StringComparison.Ordinal) && january.Length > 0,
             "نسخة 54a ليست منشورة أو تشغيل 2031-01 غير موجود: شغّل 54a أولاً على مكدس جديد",
             "54a's version is not published or its run of 2031-01 is missing: 54c runs after 54a, on a fresh stack.");
@@ -672,7 +674,7 @@ public class AcPay54LegalFrameworkTests
         const string code = Code + "D";
         const string unknown = "EX-AC54-NOT-IN-CATALOG";
         var existing = await Count($"SELECT count(*) FROM \"PayrollConfigurations\" WHERE \"TenantId\"='{TenantA}' AND \"Code\"='{code}';");
-        s.Recorder.WriteBefore(new { scenario = "54d", explicitDomainSnapshot = true, versionsOfTheCode = existing });
+        s.Recorder.WriteBefore(new { scenario = "54d", domainSnapshot = "explicit", versionsOfTheCode = existing });
         AcceptanceGate.RequireData(s.Recorder, existing == 0,
             $"للجهة A نسخة سابقة بالرمز {code}: هذه الفئة تحتاج مكدساً جديداً", $"Agency A already holds a version of {code}: this class needs a fresh stack.");
 
@@ -733,7 +735,7 @@ public class AcPay54LegalFrameworkTests
         var postedRun = await Db($"SELECT COALESCE(max(\"Id\"::text), '') FROM \"PayrollRuns\" WHERE \"TenantId\"='{TenantA}' AND \"Status\"=2;");
         var runsOfJune = await Count(
             $"SELECT count(*) FROM \"PayrollRuns\" WHERE \"TenantId\"='{TenantA}' AND \"PeriodStart\" <= '2031-07-31' AND \"PeriodEnd\" >= '2031-06-01';");
-        s.Recorder.WriteBefore(new { scenario = "54e", explicitDomainSnapshot = true, employee, allowanceType = type, postedRun, runsOf2031_06_and_07 = runsOfJune });
+        s.Recorder.WriteBefore(new { scenario = "54e", domainSnapshot = "explicit", employee, allowanceType = type, postedRun, runsOf2031_06_and_07 = runsOfJune });
         AcceptanceGate.RequireData(s.Recorder, employee.Length > 0 && type.Length > 0 && postedRun.Length > 0,
             "لا موظف بملف أجر فعّال بلا مدخل يدوي، أو لا نوع بدل، أو لا تشغيل مرحّل للجهة A",
             "No agency-A employee with an active pay profile and no manual input, or no allowance type, or no posted run.");
@@ -862,7 +864,7 @@ public class AcPay54LegalFrameworkTests
             "SELECT md5(COALESCE(string_agg(\"Id\"::text || \"PublicationStatus\" || \"IsActive\"::text || COALESCE(\"EffectiveTo\"::text,''), ';' ORDER BY \"Id\"), '')) " +
             "FROM \"PayrollConfigurations\" WHERE \"Code\" <> '";
         var othersBefore = await Db(othersSql + code + $"' AND \"TenantId\"='{TenantA}';");
-        s.Recorder.WriteBefore(new { scenario = "54f", explicitDomainSnapshot = true, versionsOfTheCode = existing, latestPostedPeriodEnd = latestPosted, effectiveFrom = Day(from) });
+        s.Recorder.WriteBefore(new { scenario = "54f", domainSnapshot = "explicit", versionsOfTheCode = existing, latestPostedPeriodEnd = latestPosted, effectiveFrom = Day(from) });
         AcceptanceGate.RequireData(s.Recorder, existing == 0,
             $"للجهة A نسخة سابقة بالرمز {code}: هذه الفئة تحتاج مكدساً جديداً", $"Agency A already holds a version of {code}: this class needs a fresh stack.");
         AcceptanceGate.RequireData(s.Recorder, string.CompareOrdinal(latestPosted, Day(from)) >= 0,

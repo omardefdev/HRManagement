@@ -3,6 +3,7 @@ using HRManagement.ServiceDefaults;
 namespace HRManagement.AcceptanceTests;
 
 /// <summary>AC-18: stopped Auth.Directory consumer catches up after restart.</summary>
+[Trait("Plan", "05")]
 public class Ac18ConsumerCatchUpTests
 {
     [SkippableFact]

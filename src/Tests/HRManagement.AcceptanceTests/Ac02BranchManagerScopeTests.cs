@@ -1,62 +1,70 @@
-using System.Net.Http.Headers;
-using System.Text.Json;
-using HRManagement.E2E;
+using System.Net;
 using HRManagement.ServiceDefaults;
+using static HRManagement.AcceptanceTests.RecruitmentAcceptance;
 
 namespace HRManagement.AcceptanceTests;
 
-/// <summary>AC-02: Branch manager BR1 sees BR1 + department only.</summary>
+/// <summary>
+/// AC-02: the branch manager of BR1 sees BR1 and its department — in the lookup, the list, the details and the export — and not the
+/// sibling branch BR2 (PLAN-65: the export compared with hr_core_db's BR1 subtree; one refusal as PLAN-52 decided, 403).
+/// </summary>
+[RequiredAcceptance]
+[Trait("Plan", "65")]
+[Trait("Wave", "1")]
 public class Ac02BranchManagerScopeTests
 {
+    private const string Ac = "AC-02";
+
     [SkippableFact]
     public async Task Br1_manager_sees_branch1_employees_not_sibling_branch2()
     {
         AcceptanceEnv.RequireEnabled();
-        var persona = AcceptanceHarness.RequirePersona("br1-mgr");
-        var (_, correlationId) = await AcceptanceHarness.LoginAsync(persona);
-        var recorder = new EvidenceRecorder("AC-02", correlationId);
-        recorder.WriteMetadata("AC-02 branch manager org scope", persona.Id);
+        var s = await StartAsync(Ac, "02", "AC-02 branch manager scope: BR1 and its department in lookup, list, details and export; BR2 refused", "br1-mgr");
+        var br1Mgr = s["br1-mgr"];
+        var tenantA = AcceptanceSeedIds.AgencyAId;
+        s.Steps("""
+            Persona br1-mgr (agency A, scope BR1).
+            1. hr_core_db: the employees of BR1's subtree (the units whose materialized path starts with BR1's), as the scope resolver computes it.
+            2. The BR1 and BR1-department employees: lookup 200, details 200, the list searched by name shows them.
+            3. The employee export (Reports/ExportEmployeesCsv): its ids equal the BR1 subtree.
+            Negative (AC-V1-65b): the BR2 employee's details -> 403 (PLAN-52), and no row of his in the export.
+            """);
 
-        using var http = await AcceptanceHarness.CreateAuthorizedClientAsync(persona, correlationId);
-        var visibleIds = new HashSet<Guid>();
-        foreach (var employeeId in new[] { AcceptanceSeedIds.EmpBr1Id, AcceptanceSeedIds.EmpD1Id })
+        var subtree = await V1Evidence.SubtreeEmployeesAsync(tenantA, AcceptanceSeedIds.Br1OrgUnitId);
+        Assert.Contains(AcceptanceSeedIds.EmpBr1Id, subtree);
+        Assert.Contains(AcceptanceSeedIds.EmpD1Id, subtree);
+        Assert.DoesNotContain(AcceptanceSeedIds.EmpBr2Id, subtree);
+        s.Recorder.WriteBefore(new { source = "hr_core_db (Employees x OrgUnits.MaterializedPath)", br1Subtree = subtree.Count });
+
+        var answers = new Dictionary<string, int>();
+        foreach (var (name, id) in new[] { ("br1", AcceptanceSeedIds.EmpBr1Id), ("br1-department", AcceptanceSeedIds.EmpD1Id) })
         {
-            var response = await http.GetAsync($"api/hr-core/api/lookup/employees/{employeeId:D}");
-            var body = await response.Content.ReadAsStringAsync();
-            E2eHttp.EnsureNotServerError((int)response.StatusCode, $"lookup employee {employeeId:D}");
-            Assert.Equal(System.Net.HttpStatusCode.OK, response.StatusCode);
-            using var employee = JsonDocument.Parse(body);
-            visibleIds.Add(employee.RootElement.GetProperty("id").GetGuid());
-            recorder.CaptureHttp(
-                $"lookup-{employeeId:N}",
-                "GET",
-                $"/api/hr-core/api/lookup/employees/{employeeId:D}",
-                (int)response.StatusCode,
-                JsonSerializer.Deserialize<object>(body));
+            var (lookup, lookupBody) = await br1Mgr.GetWithStatusAsync($"lookup-{name}", $"api/hr-core/api/lookup/employees/{id:D}");
+            Assert.Equal(HttpStatusCode.OK, lookup);
+            Assert.Contains(id.ToString("D"), lookupBody, StringComparison.OrdinalIgnoreCase);
+            var (details, _) = await br1Mgr.GetWithStatusAsync($"details-{name}", $"ui/hr-core/Employees/Details/{id:D}");
+            Assert.Equal(HttpStatusCode.OK, details);
+            var list = await br1Mgr.GetAsync($"list-{name}", $"ui/hr-core/Employees?SearchTerm={Uri.EscapeDataString(await V1Evidence.EmployeeNameAsync(id))}");
+            Assert.True(V1Evidence.ListsEmployee(list, id), $"the list searched by the {name} employee's name does not show him");
+            answers[$"lookup-{name}"] = (int)lookup;
+            answers[$"details-{name}"] = (int)details;
         }
 
-        var siblingResponse = await http.GetAsync(
-            $"api/hr-core/api/lookup/employees/{AcceptanceSeedIds.EmpBr2Id:D}");
-        recorder.CaptureHttp(
-            "lookup-sibling",
-            "GET",
-            $"/api/hr-core/api/lookup/employees/{AcceptanceSeedIds.EmpBr2Id:D}",
-            (int)siblingResponse.StatusCode,
-            await siblingResponse.Content.ReadAsStringAsync());
-        Assert.True(siblingResponse.StatusCode is System.Net.HttpStatusCode.Forbidden or System.Net.HttpStatusCode.NotFound);
+        var (siblingDetails, siblingBody) = await br1Mgr.GetWithStatusAsync("details-br2", $"ui/hr-core/Employees/Details/{AcceptanceSeedIds.EmpBr2Id:D}");
+        answers["details-br2"] = (int)siblingDetails;
+        var (exportStatus, exported) = await V1Evidence.ExportEmployeesAsync(br1Mgr, "export");
+        Assert.Equal(HttpStatusCode.OK, exportStatus);
+        var missing = subtree.Except(exported).ToList();
+        var outside = exported.Except(subtree).ToList();
 
-        recorder.WriteAfter(new { returnedEmployeeIds = visibleIds, siblingStatus = siblingResponse.StatusCode });
-        recorder.WriteDbChecks(new
-        {
-            allowedOrgUnits = new[] { AcceptanceSeedIds.Br1OrgUnitId, AcceptanceSeedIds.Br1D1OrgUnitId },
-            expectedVisible = new[] { AcceptanceSeedIds.EmpBr1Id, AcceptanceSeedIds.EmpD1Id },
-            siblingHidden = AcceptanceSeedIds.EmpBr2Id
-        });
+        s.Recorder.WriteAfter(new { answers, exportStatus = (int)exportStatus, exportedRows = exported.Count, siblingInExport = exported.Contains(AcceptanceSeedIds.EmpBr2Id) });
+        s.Recorder.WriteDbChecks(new { br1Subtree = subtree.Count, exportedRows = exported.Count, missingFromExport = missing, outsideTheScopeInExport = outside });
 
-        Assert.Contains(AcceptanceSeedIds.EmpBr1Id, visibleIds);
-        Assert.Contains(AcceptanceSeedIds.EmpD1Id, visibleIds);
-        Assert.DoesNotContain(AcceptanceSeedIds.EmpBr2Id, visibleIds);
-
-        recorder.WriteResult("Pass");
+        Assert.Equal(HttpStatusCode.Forbidden, siblingDetails);
+        Assert.DoesNotContain(await V1Evidence.EmployeeNameAsync(AcceptanceSeedIds.EmpBr2Id), siblingBody, StringComparison.Ordinal);
+        Assert.Empty(missing);
+        Assert.Empty(outside);
+        Assert.DoesNotContain(AcceptanceSeedIds.EmpBr2Id, exported);
+        s.Recorder.WriteResult("Pass");
     }
 }

@@ -8,6 +8,8 @@ namespace HRManagement.AcceptanceTests;
 /// read from the server's .env into memory only; evidence goes under <c>artifacts/plan51/vps</c> and is never committed. The checks create
 /// nothing on the server: their POSTs are refused before any write (404 or 403), and onboarding is a dry run that the gateway refuses.
 /// </summary>
+[Trait("Plan", "51")]
+[Trait("Wave", "1")]
 public partial class AcOps36VpsBootTests
 {
     private static EvidenceRecorder StartIam51(string key, string scenario)

@@ -13,6 +13,8 @@ namespace HRManagement.AcceptanceTests;
 /// Nothing secret is read: the smoke and the sync script print client ids and statuses, never a value.
 /// </summary>
 [Collection(AcInt37Collection.Name)]
+[Trait("Plan", "37")]
+[Trait("Wave", "1")]
 public class AcInt37VpsServerTests
 {
     private static string? SshHost => Environment.GetEnvironmentVariable("VPS_SSH_HOST") is { Length: > 0 } h ? h : null;

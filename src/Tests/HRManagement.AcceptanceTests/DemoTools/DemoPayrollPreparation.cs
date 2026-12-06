@@ -29,6 +29,7 @@ namespace HRManagement.AcceptanceTests;
 /// the lowest id after X with exactly two absent days in M1) shows the absence deduction.
 /// </para>
 /// </summary>
+[Trait("Plan", "DEMO-PAY")]
 public class DemoPayrollPreparation(ITestOutputHelper output)
 {
     private const string Processor = "e2e-payroll-processor";

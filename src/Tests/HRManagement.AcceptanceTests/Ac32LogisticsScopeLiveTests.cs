@@ -5,6 +5,9 @@ using HRManagement.ServiceDefaults;
 namespace HRManagement.AcceptanceTests;
 
 /// <summary>AC-32: branch org-scope on logistics custody (live via gateway).</summary>
+[RequiredAcceptance]
+[Trait("Plan", "52")]
+[Trait("Wave", "1")]
 public class Ac32LogisticsScopeLiveTests
 {
     [SkippableFact]
@@ -45,12 +48,24 @@ public class Ac32LogisticsScopeLiveTests
             new { status = centralResp.StatusCode.ToString() });
         Assert.Equal(HttpStatusCode.OK, centralResp.StatusCode);
 
+        // PLAN-65: the custody the scope rule reads, from admin_db and hr_core_db (the holder and his unit), not the seed's constants.
+        var custody = await AcceptanceMessagingHelper.QueryAcceptancePostgresTextAsync("admin_db",
+            "SELECT COALESCE(string_agg(\"EmployeeId\"::text, ','), '') FROM \"AssetAssignments\" " +
+            $"WHERE \"AssetId\"='{AcceptanceSeedIds.AcceptanceAssetBr1Id:D}' AND \"ReturnedAt\" IS NULL;");
+        var holderUnit = custody.Length == 36
+            ? await AcceptanceMessagingHelper.QueryAcceptancePostgresTextAsync("hr_core_db",
+                $"SELECT COALESCE((SELECT \"PrimaryOrgUnitId\"::text FROM \"Employees\" WHERE \"Id\"='{custody}'), '');")
+            : "";
         recorder.WriteDbChecks(new
         {
-            assetId = AcceptanceSeedIds.AcceptanceAssetBr1Id,
-            holderEmployeeId = AcceptanceSeedIds.EmpBr1Id,
-            br2Denied = (int)deniedResp.StatusCode
+            source = "admin_db.AssetAssignments (open custody) and hr_core_db.Employees",
+            openCustodyHolders = custody,
+            holderUnit,
+            br2Denied = (int)deniedResp.StatusCode,
+            br1Allowed = (int)br1Resp.StatusCode,
+            centralAllowed = (int)centralResp.StatusCode
         });
+        Assert.Equal(AcceptanceSeedIds.EmpBr1Id.ToString("D"), custody);
         recorder.WriteResult("Pass");
     }
 }

@@ -11,6 +11,8 @@ namespace HRManagement.AcceptanceTests;
 /// (the dispatched run with ACCEPTANCE_SIMULATE_MISSING).
 /// </summary>
 [RequiredAcceptance]
+[Trait("Plan", "41")]
+[Trait("Wave", "1")]
 public class AcQa41AcceptanceBaselineTests
 {
     private const string Ac = "AC-QA-41";

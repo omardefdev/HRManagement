@@ -4,6 +4,8 @@ using HRManagement.E2E;
 namespace HRManagement.AcceptanceTests;
 
 /// <summary>AC-EST-24: establishment change workflow UI + work inbox.</summary>
+[RequiredAcceptance]
+[Trait("Plan", "24")]
 public class AcEst24EstablishmentWorkflowUiTests
 {
     [SkippableFact]
