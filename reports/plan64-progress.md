@@ -360,8 +360,13 @@ Main folder: `/home/omar/HRManagement` (the owner's Linux notebook). Branch `fea
   pictures, 5/5 PLAN-64), §18 timing (phases, builds, stacks, AC-SEP-64's runs and payroll months, deploy, Actions minutes:
   build 50, PR runs 295 + 104 cancelled, 719 two attempts) with `scripts/plan-timing.ps1 -From 25 -To 67`.
 - `.github/workflows/ci.yml`: `prodlike-settlement`'s limit 45 → 17 from its measured 11 min 13 s and 10 min 12 s on PR #67's runs
-  47578321423 and 47584575577 (QA-066's rule, about 1.5 times the longer): Qa066/CiSteps unit tests 138/138, `pay059-validate` PASS, actionlint 0. A change under `.github/` moves the acceptance code
+  47578321423 and 47584575577 (QA-066's rule, about 1.5 times the longer); then 25 (below): Qa066/CiSteps unit tests 138/138, `pay059-validate` PASS, actionlint 0. A change under `.github/` moves the acceptance code
   tree's hash, so the PR's run after this commit runs every stage again.
+- Commits `a27360fd` (the limit 17) and `230029d1` (the final report, the runbook's server table, this file); gitleaks, forbidden,
+  actionlint PASS; pushed 02:03:59Z. Run 47596273011 on `230029d1` (02:04Z → 03:15Z): **18/18 green**, MERGEABLE/CLEAN — but
+  `prodlike-settlement` took **16 min 6 s** (its stage step 13 min against 7 on the earlier runs: the runners' load), a minute under
+  its new limit. Not merged on that margin: the limit 17 → **25** (QA-066's rule on the longest of the three runs, 16 min 6 s), and
+  CI again.
 
 ## Next step
 

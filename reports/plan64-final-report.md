@@ -206,8 +206,9 @@ The PR run's artifact (folder `AC-SEP-64`) is the evidence of record (§14). Loc
 - **PR #67** (https://github.com/omardefdev/HRManagement/pull/67): run 47584575577 on `9038da4b` — attempt 1 (23:50Z → 01:04Z) every job
   green but `Acceptance stage (prodlike)`, one scenario of AC-SEP-61c whose own clean-up cancel left a Draft record (a path this plan does
   not touch; green locally); attempt 2 of the failed jobs (01:05Z → 01:47Z) green: **18/18 checks, mergeable, clean**. AC-SEP-64's job
-  `prodlike-settlement` 10 min 12 s (11 min 13 s on the first run, `47578321423`, on `0f59b5c6`: its limit 45 → 17 by QA-066's rule
-  in the last commit). Before it, the run on `936f12a8` failed `ScriptInvocationArchitectureTests` (the new server check's
+  `prodlike-settlement` 10 min 12 s (11 min 13 s on the first run, `47578321423`, on `0f59b5c6`; 16 min 6 s on run `47596273011`, on
+  `230029d1`, all 18 checks green, its stage step 13 min against 7: its limit 45 → 17 → 25 by QA-066's rule, about 1.5 times the
+  longest). Before it, the run on `936f12a8` failed `ScriptInvocationArchitectureTests` (the new server check's
   `pwsh -File` lacked `-ExecutionPolicy Bypass`; fixed in `9038da4b`). The evidence of record: that run's artifact, folder `AC-SEP-64`.
 
 ## 14. The server
@@ -286,7 +287,7 @@ The PR run's artifact (folder `AC-SEP-64`) is the evidence of record (§14). Loc
 - **Stacks**: prod-like 16 min 13 s (after a first `up` lost to RabbitMQ's health check under the start's load), 13 min 42 s, 15 min 33 s;
   lab 17 min 22 s; leastpriv 3 min 41 s (its job 10 min).
 - **AC-SEP-64**: run 1 4 min 13 s (7/9), run 2 3 min 32 s (9/9), run 3 3 min 17 s (9/9), run 4 1 min 38 s and run 5 1 min 30 s (a and d
-  without a month on an exhausted stack), run 6 3 min 44 s (9/9, fresh stack, review-fixed image); in CI 11 min 13 s and 10 min 12 s with its stack.
+  without a month on an exhausted stack), run 6 3 min 44 s (9/9, fresh stack, review-fixed image); in CI 11 min 13 s, 10 min 12 s and 16 min 6 s with its stack.
   **Payroll runs in it**: each full run posts one regular month M0 of agency A (2026-08, 09, 10 on the first stack; 2026-08 on the fresh
   one) with its pending batch, and calculates then cancels one current-month run (h); e pays one final-settlement batch.
 - **Other groups**: journey 22 s; main 21 min 19 s; isolated 18 min; AC-SEP-62 9 min 29 s; AC-SEP-63 6 min 15 s; s2s42 3 min 32 s;
