@@ -1,7 +1,31 @@
 @model Payroll.Domain.Entities.EndOfServiceSettlement
 @using Payroll.Domain.Enums
+@using Payroll.Domain.Entities
+@using HRManagement.ServiceDefaults
+@using Microsoft.AspNetCore.Authorization
+@using Payroll.Web.ViewModels
+@inject Microsoft.AspNetCore.Authorization.IAuthorizationService Authz
 @{
     ViewData["Title"] = "تفاصيل تسوية نهاية الخدمة";
+    var lines = ViewBag.Lines as List<EndOfServiceSettlementLine> ?? new List<EndOfServiceSettlementLine>();
+    var receivables = ViewBag.Receivables as List<EmployeeReceivable> ?? new List<EmployeeReceivable>();
+    var rule = ViewBag.Rule as EosRule;
+    var inputs = ViewBag.Inputs as Payroll.Domain.Services.EndOfService.EndOfServiceInputs;
+    var batch = ViewBag.Batch as PaymentBatch;
+    var stage = Model.Stage;
+    var canApprove = (await Authz.AuthorizeAsync(User, HrManagementPolicies.PayrollApprove)).Succeeded;
+    var canProcess = (await Authz.AuthorizeAsync(User, HrManagementPolicies.PayrollProcess)).Succeeded;
+    var canPost = (await Authz.AuthorizeAsync(User, HrManagementPolicies.PayrollPost)).Succeeded;
+    var open = !Model.IsLegacy && Model.Status != EosStatus.Cancelled;
+    var badge = Model.Status switch
+    {
+        EosStatus.Draft => "bg-warning",
+        EosStatus.Approved => "bg-success",
+        EosStatus.Paid => "bg-info",
+        EosStatus.OnHold => "bg-danger",
+        EosStatus.PaymentRequested => "bg-primary",
+        _ => "bg-secondary"
+    };
 }
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
@@ -9,31 +33,128 @@
         <a asp-action="Index" class="btn btn-secondary btn-sm">القائمة</a>
     </div>
     <div class="card-body">
-        @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
-        @if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
+        @if (TempData["Error"] != null) { <div class="alert alert-danger" data-testid="eos-error">@TempData["Error"]</div> }
+        @if (TempData["Success"] != null) { <div class="alert alert-success" data-testid="eos-success">@TempData["Success"]</div> }
+        @if (Model.IsLegacy)
+        {
+            <div class="alert alert-secondary" data-testid="eos-legacy">قديمة — تسوية سابقة لـ PLAN-64 بلا لقطة مدخلات: للقراءة فقط، لا تُعتمد ولا يُطلب صرفها ولا يُعاد حسابها.</div>
+        }
+        @if (Model.IsHeld)
+        {
+            <div class="alert alert-warning" data-testid="eos-hold">محجوزة: @Model.HoldReason — المرحلة المحجوزة: @Html.HrEnumDisplay(stage)</div>
+        }
+        @if (!string.IsNullOrEmpty(Model.PaymentReturnReason))
+        {
+            <div class="alert alert-info" data-testid="eos-returned">@Model.PaymentReturnReason</div>
+        }
 
         <table class="table table-bordered">
             <tr><th>الموظف</th><td>@await Html.PartialAsync("_EmployeeDisplayName", new EmployeeDisplayNameModel(Model.EmployeeId, ViewBag.EmployeeName as string))</td></tr>
             <tr><th>سجل الفصل</th><td>@if (Model.SeparationRecordId is Guid separationId) { <a href="/ui/hr-contracts/SeparationRecords/Details/@separationId">عرض سجل إنهاء الخدمة</a> } else { <span>—</span> }</td></tr>
-            <tr><th>سنوات الخدمة</th><td>@Model.ServiceYears</td></tr>
+            <tr><th>نوع الإنهاء / النفاذ</th><td>@EosSettlementDisplay.SeparationType(Model.SeparationType) / @Html.HrDate(Model.EffectiveDate)</td></tr>
+            <tr><th>نظام الخدمة / نظام الرواتب</th><td>@(Model.ServiceRegimeCode ?? "—") / @(Model.PayrollRegimeCode ?? "—")</td></tr>
+            <tr><th>سنوات الخدمة</th><td data-testid="eos-years">@Model.ServiceYears</td></tr>
             <tr><th>الراتب الأساسي</th><td>@Model.BaseSalary.ToString("N2")</td></tr>
-            <tr><th>مكافأة نهاية الخدمة</th><td>@Model.GratuityAmount.ToString("N2")</td></tr>
-            <tr><th>رصيد الإجازات المستحقة</th><td>@Model.LeaveBalancePayout.ToString("N2")</td></tr>
-            <tr><th>تعويضات أخرى</th><td>@Model.OtherCompensation.ToString("N2")</td></tr>
-            <tr><th>إجمالي الخصومات</th><td class="text-danger">@Model.TotalDeductions.ToString("N2")</td></tr>
-            <tr class="table-primary"><th>صافي التسوية</th><td><strong>@Model.NetSettlement.ToString("N2")</strong></td></tr>
-            <tr><th>الحالة</th><td><span class="badge @(Model.Status == EosStatus.Paid ? "bg-info" : Model.Status == EosStatus.Approved ? "bg-success" : "bg-warning")">@Html.HrEnumDisplay(Model.Status)</span></td></tr>
-            <tr><th>تاريخ الحساب</th><td>@Html.HrDateTime(Model.CalculatedAt)</td></tr>
+            <tr class="table-primary"><th>صافي التسوية</th><td><strong data-testid="eos-net">@Model.NetSettlement.ToString("N2")</strong></td></tr>
+            <tr><th>الصافي المستحق للصرف</th><td data-testid="eos-payable">@Model.NetPayable.ToString("N2")</td></tr>
+            @if (Model.ReceivableAmount > 0)
+            {
+                <tr class="table-danger"><th>ذمة على الموظف</th><td data-testid="eos-receivable">@Model.ReceivableAmount.ToString("N2")</td></tr>
+            }
+            <tr><th>الحالة</th><td><span class="badge @badge" data-testid="eos-status">@Html.HrEnumDisplay(Model.Status)</span></td></tr>
+            <tr><th>المستفيد</th><td data-testid="eos-payee">@Html.HrEnumDisplay(Model.PayeeKind)</td></tr>
+            <tr><th>براءة الذمة</th><td data-testid="eos-clearance">@EosSettlementDisplay.Clearance(Model.ClearanceStatus)</td></tr>
+            <tr><th>المراجعة</th><td data-testid="eos-revision">@Model.Revision</td></tr>
+            <tr><th>تاريخ الحساب</th><td>@Html.HrDateTime(Model.CalculatedAt)@(Model.CalculatedBy is null ? " — النظام (طرف الفصل)" : "")</td></tr>
+            @if (Model.RecalculatedAt is not null)
+            {
+                <tr><th>إعادة الحساب</th><td>@Html.HrDateTime(Model.RecalculatedAt) — @Model.RecalculationReason</td></tr>
+            }
+            @if (Model.ApprovedAt is not null)
+            {
+                <tr><th>الاعتماد</th><td>@Html.HrDateTime(Model.ApprovedAt)</td></tr>
+            }
+            @if (batch is not null)
+            {
+                <tr><th>دفعة الصرف</th><td><a asp-controller="PaymentBatches" asp-action="Details" asp-route-id="@batch.Id" data-testid="eos-batch">@batch.BankTransferReference</a> — @Html.HrEnumDisplay(batch.Status)</td></tr>
+            }
+            @if (Model.InputsHash is not null)
+            {
+                <tr><th>بصمة المدخلات</th><td><code data-testid="eos-hash">@Model.InputsHash</code></td></tr>
+            }
         </table>
 
-        <div class="d-flex gap-2">
-            @if (Model.Status == EosStatus.Draft)
+        @if (rule is not null)
+        {
+            <h5 class="mt-3">القاعدة</h5>
+            <p data-testid="eos-rule">
+                @rule.RegimeCode/@rule.SeparationTypeCode — @Html.HrEnumDisplay(rule.GratuityMode)، @Html.HrEnumDisplay(rule.TaxTreatment)، @Html.HrEnumDisplay(rule.PayeeKind)
+                — المرجع @EosSettlementDisplay.Citation(rule.LegalSourceId) — @rule.Article
+                @if (rule.LegalStatus == PayrollLegalValueStatus.Interim) { <span class="badge bg-warning text-dark" data-testid="eos-interim">مؤقتة — @EosSettlementDisplay.Citation(rule.InterimExceptionId)</span> }
+                @if (rule.LeavePayout && rule.LeavePayoutMaxDays is null) { <span class="badge bg-secondary" data-testid="eos-pending-ratification">سقف بدل الإجازات بانتظار التصديق</span> }
+            </p>
+        }
+
+        @if (inputs is not null)
+        {
+            <h5 class="mt-3">المدخلات</h5>
+            <ul data-testid="eos-inputs">
+                <li>بداية الخدمة المحتسبة @Html.HrDate(inputs.ServiceStartDate) — أيام الانقطاع @inputs.ServiceInterruptionDays @(inputs.ServiceRecordSummary is null ? "" : "— " + inputs.ServiceRecordSummary)</li>
+                <li>رصيد الإجازات @inputs.LeaveDaysBalance يوماً — @inputs.LeaveBalanceBasis</li>
+                <li>ملف الأجر: @inputs.PayProfileReason — الأساسي @inputs.BaseSalary.ToString("N2")، البدلات الثابتة @inputs.FixedAllowances.Sum(a => a.Amount).ToString("N2")</li>
+                <li>أول يوم غير مدفوع @Html.HrDate(inputs.UnpaidFrom) — آخر فترة مرحّلة دفعت له @Html.HrDate(inputs.LastPaidPeriodEnd)</li>
+                <li>نسخة الإطار @inputs.FrameworkCode v@(inputs.FrameworkVersionNumber) (بصمة v@(inputs.FrameworkHashSchemaVersion)) @(inputs.RegimeNote is null ? "" : "— " + inputs.RegimeNote)</li>
+            </ul>
+        }
+
+        <h5 class="mt-3">الأسطر</h5>
+        <table class="table table-sm table-striped" data-testid="eos-lines">
+            <thead><tr><th>المراجعة</th><th>المكوّن</th><th>الأساس</th><th>الكمية</th><th>المعدل</th><th>المبلغ</th><th>الشرح</th><th>المرجع</th></tr></thead>
+            <tbody>
+                @foreach (var line in lines)
+                {
+                    <tr class="@(line.Revision == Model.Revision ? "" : "text-muted")" data-kind="@line.Kind" data-revision="@line.Revision">
+                        <td>@line.Revision</td>
+                        <td>@Html.HrEnumDisplay(line.Kind)</td>
+                        <td>@line.Basis</td>
+                        <td>@line.Quantity.ToString("0.##")</td>
+                        <td>@line.Rate.ToString("N2")</td>
+                        <td>@line.Amount.ToString("N2")</td>
+                        <td>@line.ExplanationAr</td>
+                        <td>@EosSettlementDisplay.Citation(line.LegalSourceId)</td>
+                    </tr>
+                }
+                @if (!lines.Any()) { <tr><td colspan="8" class="text-center text-muted">لا توجد أسطر (تسوية قديمة)</td></tr> }
+            </tbody>
+        </table>
+
+        @if (receivables.Any())
+        {
+            <h5 class="mt-3">الذمم</h5>
+            <ul data-testid="eos-receivables">
+                @foreach (var r in receivables)
+                {
+                    <li>@r.Amount.ToString("N2") — @Html.HrEnumDisplay(r.Status) — @r.Reason @(r.CancellationReason is null ? "" : "— " + r.CancellationReason)</li>
+                }
+            </ul>
+        }
+
+        <div class="d-flex gap-2 flex-wrap mt-3">
+            @if (open && stage == EosStatus.Draft && canApprove)
             {
-                <form asp-action="Approve" asp-route-id="@Model.Id" method="post">@Html.AntiForgeryToken()<button type="submit" class="btn btn-success"><i class="fas fa-check"></i> اعتماد</button></form>
+                <form asp-action="Approve" asp-route-id="@Model.Id" method="post">@Html.AntiForgeryToken()<button type="submit" class="btn btn-success" data-testid="eos-approve"><i class="fas fa-check"></i> اعتماد</button></form>
             }
-            @if (Model.Status == EosStatus.Approved)
+            @if (open && stage == EosStatus.Draft && canProcess)
             {
-                <form asp-action="MarkPaid" asp-route-id="@Model.Id" method="post">@Html.AntiForgeryToken()<button type="submit" class="btn btn-info"><i class="fas fa-money-bill"></i> تسجيل الصرف</button></form>
+                <form asp-action="Recalculate" asp-route-id="@Model.Id" method="post" class="d-flex gap-2">
+                    @Html.AntiForgeryToken()
+                    <input type="text" name="reason" class="form-control" minlength="20" maxlength="500" required placeholder="سبب إعادة الحساب (20 حرفاً على الأقل)" />
+                    <button type="submit" class="btn btn-outline-primary" data-testid="eos-recalculate">إعادة الحساب</button>
+                </form>
+            }
+            @if (open && Model.Status == EosStatus.Approved && Model.PayeeKind == EosPayeeKind.Employee && canPost)
+            {
+                <form asp-action="RequestPayment" asp-route-id="@Model.Id" method="post">@Html.AntiForgeryToken()<button type="submit" class="btn btn-primary" data-testid="eos-request-payment"><i class="fas fa-money-bill"></i> طلب الصرف</button></form>
             }
         </div>
     </div>

@@ -876,6 +876,9 @@ namespace Payroll.Infrastructure.Migrations
                     b.Property<string>("Reason")
                         .HasColumnType("text");
 
+                    b.Property<Guid?>("SettledBySettlementId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("SourceReference")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
@@ -898,6 +901,10 @@ namespace Payroll.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("AppliedInRunId");
+
+                    b.HasIndex("SettledBySettlementId")
+                        .HasDatabaseName("IX_DeductionRecords_SettledBySettlementId")
+                        .HasFilter("\"SettledBySettlementId\" IS NOT NULL");
 
                     b.HasIndex("TenantId", "ApprovalStatus")
                         .HasDatabaseName("IX_DeductionRecords_Tenant_ApprovalStatus");
@@ -1230,13 +1237,77 @@ namespace Payroll.Infrastructure.Migrations
                     b.ToTable("EmployeePayProfileHistories");
                 });
 
+            modelBuilder.Entity("Payroll.Domain.Entities.EmployeeReceivable", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("CancellationReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("EndOfServiceSettlementId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmployeeId");
+
+                    b.HasIndex("EndOfServiceSettlementId");
+
+                    b.ToTable("EmployeeReceivables");
+                });
+
             modelBuilder.Entity("Payroll.Domain.Entities.EndOfServiceSettlement", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("ApprovedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<Guid?>("ApprovedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BankAccountId")
                         .HasColumnType("uuid");
 
                     b.Property<decimal>("BaseSalary")
@@ -1246,17 +1317,55 @@ namespace Payroll.Infrastructure.Migrations
                     b.Property<DateTime>("CalculatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("CalculatedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ClearanceStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly?>("EffectiveDate")
+                        .HasColumnType("date");
+
                     b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("EosRuleId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("FrameworkVersionId")
                         .HasColumnType("uuid");
 
                     b.Property<decimal>("GratuityAmount")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 
+                    b.Property<string>("HoldReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("InputsHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("InputsJson")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("IsLegacy")
+                        .HasColumnType("boolean");
+
                     b.Property<decimal>("LeaveBalancePayout")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("NetPayable")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 
@@ -1268,8 +1377,56 @@ namespace Payroll.Infrastructure.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 
+                    b.Property<DateTime?>("PaidAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("PayeeKind")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("PaymentBatchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("PaymentRequestedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("PaymentRequestedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("PaymentReturnReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("PayrollRegimeCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<DateTime?>("RecalculatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("RecalculatedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("RecalculationReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<decimal>("ReceivableAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("integer");
+
                     b.Property<Guid?>("SeparationRecordId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("SeparationType")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("ServiceRegimeCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
 
                     b.Property<decimal>("ServiceYears")
                         .HasPrecision(18, 2)
@@ -1277,6 +1434,10 @@ namespace Payroll.Infrastructure.Migrations
 
                     b.Property<string>("Status")
                         .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("StatusBeforeHold")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
 
@@ -1290,6 +1451,15 @@ namespace Payroll.Infrastructure.Migrations
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
                     b.HasKey("Id");
 
                     b.HasIndex("EmployeeId");
@@ -1299,6 +1469,157 @@ namespace Payroll.Infrastructure.Migrations
                         .HasFilter("\"SeparationRecordId\" IS NOT NULL");
 
                     b.ToTable("EndOfServiceSettlements");
+                });
+
+            modelBuilder.Entity("Payroll.Domain.Entities.EndOfServiceSettlementLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("Basis")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("EndOfServiceSettlementId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ExplanationAr")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("LegalSourceId")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("Rate")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("SourceReference")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EndOfServiceSettlementId", "Revision", "SortOrder")
+                        .HasDatabaseName("IX_EndOfServiceSettlementLines_Settlement_Revision");
+
+                    b.ToTable("EndOfServiceSettlementLines");
+                });
+
+            modelBuilder.Entity("Payroll.Domain.Entities.EosRule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Article")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("FinalPay")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("GratuityBase")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("GratuityMode")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("GratuityTiersJson")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("InterimExceptionId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("LeaveDailyDivisor")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("LeavePayout")
+                        .HasColumnType("boolean");
+
+                    b.Property<int?>("LeavePayoutMaxDays")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("LegalSourceId")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<string>("LegalStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int>("PayeeKind")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("PayrollConfigurationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("RegimeCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("SeparationTypeCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TaxTreatment")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PayrollConfigurationId", "RegimeCode", "SeparationTypeCode")
+                        .IsUnique()
+                        .HasDatabaseName("IX_EosRules_Version_Regime_Type");
+
+                    b.ToTable("EosRules");
                 });
 
             modelBuilder.Entity("Payroll.Domain.Entities.FraudAlert", b =>
@@ -1827,13 +2148,16 @@ namespace Payroll.Infrastructure.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 
+                    b.Property<Guid?>("EndOfServiceSettlementId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid?>("FundingDecisionId")
                         .HasColumnType("uuid");
 
                     b.Property<bool>("IsPartial")
                         .HasColumnType("boolean");
 
-                    b.Property<Guid>("PayrollRunId")
+                    b.Property<Guid?>("PayrollRunId")
                         .HasColumnType("uuid");
 
                     b.Property<DateTime?>("ProcessedAt")
@@ -1884,6 +2208,11 @@ namespace Payroll.Infrastructure.Migrations
 
                     b.HasIndex("FundingDecisionId")
                         .HasDatabaseName("IX_PaymentBatches_FundingDecisionId");
+
+                    b.HasIndex("EndOfServiceSettlementId", "BankTransferReference")
+                        .IsUnique()
+                        .HasDatabaseName("IX_PaymentBatches_Settlement_BankRef")
+                        .HasFilter("\"EndOfServiceSettlementId\" IS NOT NULL AND \"BankTransferReference\" IS NOT NULL");
 
                     b.HasIndex("PayrollRunId", "BankTransferReference")
                         .IsUnique()
@@ -2078,6 +2407,9 @@ namespace Payroll.Infrastructure.Migrations
                     b.Property<Guid>("EmployeeId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("EndOfServiceSettlementId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("ExternalReference")
                         .HasMaxLength(128)
                         .HasColumnType("character varying(128)");
@@ -2097,7 +2429,7 @@ namespace Payroll.Infrastructure.Migrations
                     b.Property<Guid>("PaymentBatchId")
                         .HasColumnType("uuid");
 
-                    b.Property<Guid>("PayrollRunId")
+                    b.Property<Guid?>("PayrollRunId")
                         .HasColumnType("uuid");
 
                     b.Property<DateTime?>("RejectedAt")
@@ -2107,7 +2439,7 @@ namespace Payroll.Infrastructure.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
-                    b.Property<Guid>("SalaryLineId")
+                    b.Property<Guid?>("SalaryLineId")
                         .HasColumnType("uuid");
 
                     b.Property<DateTime?>("SettledAt")
@@ -2138,6 +2470,8 @@ namespace Payroll.Infrastructure.Migrations
                         .HasColumnName("xmin");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("EndOfServiceSettlementId");
 
                     b.HasIndex("PaymentBatchFileId");
 
@@ -3452,6 +3786,53 @@ namespace Payroll.Infrastructure.Migrations
                     b.ToTable("SalaryScales");
                 });
 
+            modelBuilder.Entity("Payroll.Domain.Entities.SeparationClearanceState", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("ChangedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("OpenItems")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("SeparationRecordId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "SeparationRecordId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_SeparationClearanceStates_Tenant_Separation");
+
+                    b.ToTable("SeparationClearanceStates");
+                });
+
             modelBuilder.Entity("Payroll.Domain.Entities.StatutoryDeductionRule", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3641,6 +4022,28 @@ namespace Payroll.Infrastructure.Migrations
                     b.Navigation("SourceProfile");
                 });
 
+            modelBuilder.Entity("Payroll.Domain.Entities.EndOfServiceSettlementLine", b =>
+                {
+                    b.HasOne("Payroll.Domain.Entities.EndOfServiceSettlement", "Settlement")
+                        .WithMany("Lines")
+                        .HasForeignKey("EndOfServiceSettlementId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Settlement");
+                });
+
+            modelBuilder.Entity("Payroll.Domain.Entities.EosRule", b =>
+                {
+                    b.HasOne("Payroll.Domain.Entities.PayrollConfiguration", "PayrollConfiguration")
+                        .WithMany("EosRules")
+                        .HasForeignKey("PayrollConfigurationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("PayrollConfiguration");
+                });
+
             modelBuilder.Entity("Payroll.Domain.Entities.FundingDecision", b =>
                 {
                     b.HasOne("Payroll.Domain.Entities.PayrollRun", "PayrollRun")
@@ -3694,8 +4097,7 @@ namespace Payroll.Infrastructure.Migrations
                     b.HasOne("Payroll.Domain.Entities.PayrollRun", "PayrollRun")
                         .WithMany("PaymentBatches")
                         .HasForeignKey("PayrollRunId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("FundingDecision");
 
@@ -3925,9 +4327,16 @@ namespace Payroll.Infrastructure.Migrations
                     b.Navigation("PayrollConfiguration");
                 });
 
+            modelBuilder.Entity("Payroll.Domain.Entities.EndOfServiceSettlement", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
             modelBuilder.Entity("Payroll.Domain.Entities.PayrollConfiguration", b =>
                 {
                     b.Navigation("Editors");
+
+                    b.Navigation("EosRules");
 
                     b.Navigation("FieldSources");
 

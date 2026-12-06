@@ -36,6 +36,8 @@ public static class DependencyInjection
         }
 
         services.AddEmployeeLifecycleGate(configuration);
+        // PLAN-64 (§1): the service record the execution snapshots (fail-closed without a configuration).
+        services.AddHrCoreServiceRecordClient(configuration);
         return services;
     }
 

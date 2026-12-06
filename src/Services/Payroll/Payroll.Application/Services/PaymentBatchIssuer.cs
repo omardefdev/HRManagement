@@ -11,10 +11,11 @@ namespace Payroll.Application.Services;
 /// it in its own save: a <c>Pending</c> batch and one <c>Draft</c> order per line with a positive net, to the account the line pinned at
 /// its run's snapshot (PLAN-55, D-PAY-15). A line that pinned no account gets a <c>Held</c> order with the reason <c>NO-ACCOUNT</c>
 /// (PLAN-55's open question): verifying the employee's account lifts it, and <c>submit-held</c> sends it. Whatever its source, a batch
-/// leaves only through <c>process</c> and <c>submit-held</c>, with the fraud scan, the gate and the bank file. PLAN-64 adds its final
-/// settlement as a new <see cref="PaymentBatchSource"/> through <see cref="IssueAsync"/>.
+/// leaves only through <c>process</c> and <c>submit-held</c>, with the fraud scan, the gate and the bank file. PLAN-64 (§4, P-8) adds its
+/// final settlement through the second entry, <see cref="IssueAsync(EndOfServiceSettlement, EmployeeBankAccount, CancellationToken)"/>: a batch
+/// with no run (<see cref="PaymentBatchSource.FinalSettlement"/>) and one order for the settlement's net, to its verified account.
 /// <para><c>Pay058SinglePaymentPathArchitectureTests</c>: no <c>new PaymentBatch</c> outside this file (and the seed's named
-/// construction), and no call of <see cref="IssueAsync"/> but from <c>PostPayrollRunHandler</c>.</para>
+/// construction), and no call of <c>IssueAsync</c> but from <c>PostPayrollRunHandler</c> and <c>RequestEosPaymentHandler</c>.</para>
 /// </summary>
 public sealed class PaymentBatchIssuer(IPayrollRepository repository)
 {
@@ -57,6 +58,56 @@ public sealed class PaymentBatchIssuer(IPayrollRepository repository)
         return batch;
     }
 
+    public const string SettlementNotRequestable = "لا تُنشأ دفعة تسوية نهائية إلا لتسوية معتمدة بصافٍ مستحق وحساب متحقق.";
+
+    /// <summary>
+    /// PLAN-64 (§4, P-8): the second entry — a final settlement's batch, with no run, and its one order for the settlement's net payable to
+    /// the employee's verified account (pinned on the order and the settlement). Added to the caller's unit of work; the caller (the
+    /// payment request) saves it with the settlement's <c>PaymentRequested</c> in one save.
+    /// </summary>
+    public async Task<PaymentBatch> IssueAsync(
+        EndOfServiceSettlement settlement,
+        EmployeeBankAccount account,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(settlement);
+        ArgumentNullException.ThrowIfNull(account);
+        if (settlement.NetPayable <= 0 || account.Status != BankAccountStatus.Active || account.EmployeeId != settlement.EmployeeId)
+            throw new InvalidOperationException(SettlementNotRequestable);
+
+        var attempt = await repository.PaymentBatches.CountAsync(b => b.EndOfServiceSettlementId == settlement.Id, cancellationToken) + 1;
+        var batch = new PaymentBatch
+        {
+            TenantId = settlement.TenantId,
+            PayrollRunId = null,
+            EndOfServiceSettlementId = settlement.Id,
+            TotalAmount = settlement.NetPayable,
+            Status = PaymentBatchStatus.Pending,
+            BatchKind = PaymentBatchKind.Disbursement,
+            Source = PaymentBatchSource.FinalSettlement,
+            BankTransferReference = FormattableString.Invariant($"EOS-{settlement.Id:N}-{attempt}"),
+        };
+        await repository.AddAsync(batch, cancellationToken);
+
+        var order = new PaymentOrder
+        {
+            TenantId = settlement.TenantId,
+            IdempotencyKey = PaymentOrder.IdempotencyKeyForSettlement(settlement.Id, attempt),
+            PayrollRunId = null,
+            SalaryLineId = null,
+            EndOfServiceSettlementId = settlement.Id,
+            PaymentBatchId = batch.Id,
+            EmployeeId = settlement.EmployeeId,
+            Amount = settlement.NetPayable,
+            BeneficiaryIban = account.AccountNumber,
+            Status = PaymentOrderStatus.Draft,
+        };
+        if (PaymentBatchLedger.Check(batch, [order], settlement.NetPayable) is { } broken)
+            throw new InvalidOperationException(broken);
+        await repository.AddAsync(order, cancellationToken);
+        return batch;
+    }
+
     /// <summary>
     /// The orders of a batch by the issuer's rule: one per line with a positive net, to the pinned account; <c>NO-ACCOUNT</c> held when
     /// the line pinned none. A line whose net is zero or negative (a correction's recovery) pays nothing and has no order. Used by
@@ -68,6 +119,7 @@ public sealed class PaymentBatchIssuer(IPayrollRepository repository)
         IReadOnlyCollection<SalaryLine> lines,
         CancellationToken cancellationToken)
     {
+        var runId = batch.PayrollRunId ?? throw new InvalidOperationException("A run's orders are made for a run's batch only.");
         var pinned = await BankAccountPinning.PinnedAccountsAsync(accounts, lines, cancellationToken);
         var orders = new List<PaymentOrder>();
         foreach (var line in lines.Where(l => l.NetPay > 0).OrderBy(l => l.EmployeeId).ThenBy(l => l.Id))
@@ -76,8 +128,8 @@ public sealed class PaymentBatchIssuer(IPayrollRepository repository)
             orders.Add(new PaymentOrder
             {
                 TenantId = batch.TenantId,
-                IdempotencyKey = PaymentOrder.IdempotencyKeyFor(batch.PayrollRunId, line.Id),
-                PayrollRunId = batch.PayrollRunId,
+                IdempotencyKey = PaymentOrder.IdempotencyKeyFor(runId, line.Id),
+                PayrollRunId = runId,
                 PaymentBatchId = batch.Id,
                 SalaryLineId = line.Id,
                 EmployeeId = line.EmployeeId,
@@ -95,7 +147,8 @@ public sealed class PaymentBatchIssuer(IPayrollRepository repository)
 /// <summary>
 /// PLAN-58 (§1 rule 2): the sum rule of a batch. Its orders that are not cancelled (held or not) plus the arrears its funding decision
 /// left equal the run's payable net — the sum of the positive nets of its lines, which is the run's <c>TotalNetPay</c> whenever no line is
-/// negative (every regular run; a correction's recovery line pays nothing). Checked at every transition of the batch.
+/// negative (every regular run; a correction's recovery line pays nothing). Checked at every transition of the batch. PLAN-64 (P-8): a
+/// final settlement's batch — its orders not cancelled equal the settlement's net payable.
 /// </summary>
 public static class PaymentBatchLedger
 {
@@ -116,9 +169,14 @@ public static class PaymentBatchLedger
     {
         if (batch.BatchKind != PaymentBatchKind.Disbursement || batch.Source == PaymentBatchSource.Seeded)
             return null;
-        var payable = await repository.SalaryLines.AsNoTracking()
-            .Where(l => l.PayrollRunId == batch.PayrollRunId && l.NetPay > 0)
-            .SumAsync(l => l.NetPay, cancellationToken);
+        var payable = batch.IsFinalSettlement
+            ? await repository.EndOfServiceSettlements.AsNoTracking()
+                .Where(e => e.Id == batch.EndOfServiceSettlementId)
+                .Select(e => e.NetPayable)
+                .FirstOrDefaultAsync(cancellationToken)
+            : await repository.SalaryLines.AsNoTracking()
+                .Where(l => l.PayrollRunId == batch.PayrollRunId && l.NetPay > 0)
+                .SumAsync(l => l.NetPay, cancellationToken);
         var orders = await repository.PaymentOrders.AsNoTracking()
             .Where(o => o.PaymentBatchId == batch.Id && o.Status != PaymentOrderStatus.Cancelled)
             .SumAsync(o => o.Amount, cancellationToken);

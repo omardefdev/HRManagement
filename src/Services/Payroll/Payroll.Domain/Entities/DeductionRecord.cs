@@ -59,5 +59,13 @@ public class DeductionRecord : AuditableEntity, IManualPayInput
     [Display(Name = "ملاحظة القرار")]
     public string? DecisionNote { get; set; }
 
+    /// <summary>
+    /// PLAN-64 (§2, rule 4): the end-of-service settlement that took this free installment or correction recovery, marked in the
+    /// settlement's own transaction. A marked row is never loaded by a run (after a rehire too); a cancelled separation's compensation
+    /// clears the mark, and the row returns to the ledger as it was.
+    /// </summary>
+    [Display(Name = "سُوّي في تسوية")]
+    public Guid? SettledBySettlementId { get; set; }
+
     public PayrollRun? AppliedInRun { get; set; }
 }

@@ -317,11 +317,15 @@ if (Test-Path $article159Service) {
     }
 }
 
+# PLAN-64 (§2): the handler calculates through EndOfServiceSettlementBuilder, which resolves the version that governs the effective
+# date for the separations PayrollRegimeCode (GetGoverningConfigurationAsync) — not todays version of the regime.
 $separationHandler = Resolve-RepoPath "src/Services/Payroll/Payroll.Application/Features/InboundEvents/InboundEventHandlers.cs"
+$settlementBuilder = Resolve-RepoPath "src/Services/Payroll/Payroll.Application/Services/EndOfService/EndOfServiceSettlementBuilder.cs"
 if (Test-Path $separationHandler) {
     $handler = Get-Content -Raw -Path $separationHandler
-    if ($handler -notmatch "GetConfigurationByRegimeCodeAsync") {
-        $failures += "HandleSeparationCompletedHandler must resolve EOS config by PayrollRegimeCode"
+    $builder = if (Test-Path $settlementBuilder) { Get-Content -Raw -Path $settlementBuilder } else { "" }
+    if ($handler -notmatch "EndOfServiceSettlementBuilder" -or $builder -notmatch "GetGoverningConfigurationAsync\(" -or $builder -notmatch "PayrollRegimeCode") {
+        $failures += "HandleSeparationCompletedHandler must resolve EOS config by PayrollRegimeCode (the governing version of the effective date)"
     }
 }
 

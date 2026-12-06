@@ -49,7 +49,7 @@ public static class PayrollReversalMessages
     /// for a second correction, and the difference would be recovered twice.
     /// </summary>
     public const string RecoveryApplied =
-        "لا يُعكس تشغيل تصحيح استُرد فرقه السالب في تشغيل لاحق. صحّح الفرق بتسوية موجّهة جديدة إلى التشغيل المرجعي.";
+        "لا يُعكس تشغيل تصحيح استُرد فرقه السالب في تشغيل لاحق أو في تسوية نهاية خدمة. صحّح الفرق بتسوية موجّهة جديدة إلى التشغيل المرجعي.";
 
     /// <summary>
     /// D-PAY-16: the run's money has left for the bank (a batch was sent, acknowledged, settled or returned, or an order left). The

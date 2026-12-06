@@ -71,51 +71,65 @@ public class EndOfServiceController : Controller
         return View(items);
     }
 
+    /// <summary>
+    /// PLAN-64 (§3): the settlement — its lines with their explanations and references (every revision), the badges (interim, «بانتظار
+    /// التصديق»), the hold's reason, the inputs' summary, its receivable and its batch; the actions by its status and the user's role.
+    /// </summary>
     public async Task<IActionResult> Details(Guid id)
     {
-        var e = await _db.EndOfServiceSettlements.FindAsync(id);
+        var e = await _db.EndOfServiceSettlements.AsNoTracking().FirstOrDefaultAsync(s => s.Id == id);
         if (e is null) return NotFound();
         ViewBag.EmployeeName = await _employeeLookup.GetEmployeeDisplayNameAsync(
             e.EmployeeId, HttpContext.RequestAborted) ?? "غير متاح";
+        ViewBag.Lines = await _db.EndOfServiceSettlementLines.AsNoTracking()
+            .Where(l => l.EndOfServiceSettlementId == id)
+            .OrderByDescending(l => l.Revision).ThenBy(l => l.SortOrder)
+            .ToListAsync();
+        ViewBag.Receivables = await _db.EmployeeReceivables.AsNoTracking()
+            .Where(r => r.EndOfServiceSettlementId == id)
+            .OrderByDescending(r => r.Revision)
+            .ToListAsync();
+        ViewBag.Rule = e.EosRuleId is Guid ruleId
+            ? await _db.EosRules.AsNoTracking().FirstOrDefaultAsync(r => r.Id == ruleId)
+            : null;
+        ViewBag.Inputs = Payroll.Domain.Services.EndOfService.EndOfServiceInputs.FromJson(e.InputsJson);
+        ViewBag.Batch = e.PaymentBatchId is Guid batchId
+            ? await _db.PaymentBatches.AsNoTracking().FirstOrDefaultAsync(b => b.Id == batchId)
+            : null;
         return View(e);
     }
 
-    public IActionResult Create() => View(new EndOfServiceSettlement());
-
-    [HttpPost, ValidateAntiForgeryToken]
-    [Authorize(Policy = HrManagementPolicies.PayrollProcess)]
-    public async Task<IActionResult> Create(EndOfServiceSettlement model)
-    {
-        if (!ModelState.IsValid) return View(model);
-        model.Status = EosStatus.Draft;
-        model.CalculatedAt = DateTime.UtcNow;
-        _db.EndOfServiceSettlements.Add(model);
-        await _db.SaveChangesAsync();
-        TempData["Success"] = "تم إنشاء مسودة التسوية";
-        return RedirectToAction(nameof(Details), new { id = model.Id });
-    }
-
+    /// <summary>PLAN-64 (§3): the approval — never by whoever created, calculated or recalculated it; the approver is the signed-in user.</summary>
     [HttpPost, ValidateAntiForgeryToken]
     [Authorize(Policy = HrManagementPolicies.PayrollApprove)]
     public async Task<IActionResult> Approve(Guid id)
     {
-        var userId = RequireUserId();
-        var (success, error) = await _mediator.Send(new ApproveEosSettlementCommand(id, userId));
-        if (!success)
-        {
-            TempData["Error"] = error;
-            return RedirectToAction(nameof(Details), new { id });
-        }
-        TempData["Success"] = "تم اعتماد التسوية";
+        var (success, error) = await _mediator.Send(new ApproveEosSettlementCommand(id, RequireUserId()));
+        TempData[success ? "Success" : "Error"] = success ? "اعتُمدت التسوية" : error;
         return RedirectToAction(nameof(Details), new { id });
     }
 
+    /// <summary>PLAN-64 (§3, P-7): a recalculation of a draft with its reason (20 characters or more); the recalculator may not approve it.</summary>
+    [HttpPost, ValidateAntiForgeryToken]
+    [Authorize(Policy = HrManagementPolicies.PayrollProcess)]
+    public async Task<IActionResult> Recalculate(Guid id, string? reason)
+    {
+        var (success, error) = await _mediator.Send(new RecalculateEndOfServiceCommand(id, reason ?? "", RequireUserId()));
+        TempData[success ? "Success" : "Error"] = success ? "أعيد حساب التسوية بمراجعة جديدة" : error;
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    /// <summary>
+    /// PLAN-64 (§4, P-8): the payment request — an approved settlement, its clearance closed, the employee its payee, a verified account;
+    /// never by its approver. It makes the settlement's batch on the single payment path; «مدفوعة» comes only from that batch's confirmed
+    /// settlement.
+    /// </summary>
     [HttpPost, ValidateAntiForgeryToken]
     [Authorize(Policy = HrManagementPolicies.PayrollPost)]
-    public async Task<IActionResult> MarkPaid(Guid id)
+    public async Task<IActionResult> RequestPayment(Guid id)
     {
-        var (success, error) = await _mediator.Send(new MarkEosSettlementPaidCommand(id, RequireUserId()));
-        TempData[success ? "Success" : "Error"] = success ? "تم تسجيل الصرف" : error;
+        var (success, batchId, error) = await _mediator.Send(new RequestEosPaymentCommand(id, RequireUserId()));
+        TempData[success ? "Success" : "Error"] = success ? $"طُلب صرف التسوية: دفعة الصرف {batchId}" : error;
         return RedirectToAction(nameof(Details), new { id });
     }
 }

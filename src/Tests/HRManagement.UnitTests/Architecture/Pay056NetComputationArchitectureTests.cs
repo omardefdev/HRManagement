@@ -15,14 +15,10 @@ public sealed partial class Pay056NetComputationArchitectureTests
     public const string TheOneNet = "Services/Payroll/Payroll.Domain/Services/PayrollNet.cs";
 
     /// <summary>
-    /// Files that subtract a «total deductions» of something that is not a salary line, each with why. The end-of-service settlement
-    /// is a different figure of a different entity; its calculation is PLAN-64's (G-PAY-14).
+    /// Files that subtract a «total deductions» of something that is not a salary line, each with why. PLAN-64 removed the one entry (the
+    /// static end-of-service calculation): its calculator sums signed lines and subtracts no total, so the list is empty and only shrinks.
     /// </summary>
-    public static readonly IReadOnlyDictionary<string, string> NotALinesNet = new Dictionary<string, string>(StringComparer.Ordinal)
-    {
-        ["Services/Payroll/Payroll.Domain/Services/EndOfServiceCalculation.cs"] =
-            "NetSettlement of an end-of-service settlement: gratuity + leave payout + compensation − advances, not a salary line (PLAN-64)",
-    };
+    public static readonly IReadOnlyDictionary<string, string> NotALinesNet = new Dictionary<string, string>(StringComparer.Ordinal);
 
     /// <summary>The files that write a line's net, each with why. Every one takes it from <c>PayrollNet</c>.</summary>
     public static readonly IReadOnlyDictionary<string, string> NetWriters = new Dictionary<string, string>(StringComparer.Ordinal)

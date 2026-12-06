@@ -51,6 +51,27 @@ public class SeparationRecord : AuditableEntity
     [MaxLength(32)]
     public string? PayrollRegimeCode { get; set; }
 
+    /// <summary>
+    /// PLAN-64 (§1): the service snapshot the execution takes in its one save and the settlement counts from — the start of the counted
+    /// service (HR.Core's service record: the current episode's start, else the earlier of the hire date and the first employment record),
+    /// the interruption days, the leave balance prorated to the effective date with one previous year's remaining, and its basis. Null
+    /// on a record executed before this release. Never changed after the execution.
+    /// </summary>
+    public DateOnly? ServiceStartDate { get; set; }
+
+    public int? ServiceInterruptionDays { get; set; }
+
+    public decimal? LeaveDaysBalance { get; set; }
+
+    [MaxLength(MaxSnapshotTextLength)]
+    public string? LeaveBalanceBasis { get; set; }
+
+    /// <summary>PLAN-64 (§1): HR.Core's service record at the execution, in one line of Arabic.</summary>
+    [MaxLength(MaxSnapshotTextLength)]
+    public string? ServiceRecordSummary { get; set; }
+
+    public const int MaxSnapshotTextLength = 1000;
+
     /// <summary>FUN-002: soft-cancel — history retained (no hard delete). PLAN-60: true exactly when the status is Cancelled.</summary>
     public bool IsCancelled { get; internal set; }
 

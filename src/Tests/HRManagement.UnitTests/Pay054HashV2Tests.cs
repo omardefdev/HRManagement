@@ -166,7 +166,9 @@ public sealed class Pay054HashV2Tests
             nameof(PayrollConfiguration.ApprovedBy), nameof(PayrollConfiguration.ApprovedAt),
             nameof(PayrollConfiguration.PublishedBy), nameof(PayrollConfiguration.PublishedAt),
             nameof(PayrollConfiguration.SupersedesConfigurationId), nameof(PayrollConfiguration.HashSchemaVersion),
-            nameof(PayrollConfiguration.Editors));
+            nameof(PayrollConfiguration.Editors),
+            // PLAN-64: a version's end-of-service rules are content of fingerprint v3, never of v2 (a v2 version has none): see below.
+            nameof(PayrollConfiguration.EosRules));
         AssertCovered(typeof(TaxBracket), canonical, Bookkeeping(nameof(TaxBracket.PayrollConfigurationId), nameof(TaxBracket.PayrollConfiguration)));
         AssertCovered(typeof(StatutoryDeductionRule), canonical,
             Bookkeeping(nameof(StatutoryDeductionRule.PayrollConfigurationId), nameof(StatutoryDeductionRule.PayrollConfiguration)));
@@ -180,6 +182,19 @@ public sealed class Pay054HashV2Tests
             Bookkeeping(nameof(DisbursementPriorityRule.PayrollConfigurationId), nameof(DisbursementPriorityRule.PayrollConfiguration),
                 nameof(DisbursementPriorityRule.RuleSetId), nameof(DisbursementPriorityRule.IsActive), nameof(DisbursementPriorityRule.LegalSource)));
         // (That a rule's LegalSource moves the fingerprint is the «priority reference» row of ContentChanges.)
+
+        // PLAN-64: every value of an end-of-service rule is in fingerprint v3 (its tiers as "tiers", its legal source as the source's
+        // "legalReference"); its order is the key's, not its SortOrder.
+        var withRules = Pay054TestFrameworks.FullV2();
+        foreach (var rule in Payroll.Domain.Services.EndOfService.EosInterimRules.For(withRules.RegimeCode))
+            withRules.EosRules.Add(rule);
+        var v3 = PayrollConfigurationHashService.BuildV3Canonical(withRules);
+        Assert.StartsWith(PayrollConfigurationHashService.BuildV2Canonical(withRules), v3, StringComparison.Ordinal);
+        AssertCovered(typeof(EosRule), v3,
+            Bookkeeping(nameof(EosRule.PayrollConfigurationId), nameof(EosRule.PayrollConfiguration), nameof(EosRule.SortOrder),
+                nameof(EosRule.GratuityTiersJson), nameof(EosRule.LegalSourceId)));
+        Assert.Contains("\"tiers\":", v3, StringComparison.Ordinal);
+        Assert.Contains("\"legalReference\":\"LD-EOS-FORMULA\"", v3, StringComparison.Ordinal);
     }
 
     private static string[] Bookkeeping(params string[] more) =>
@@ -243,6 +258,8 @@ internal static class Pay054TestFrameworks
     public static PayrollConfiguration FullV2(string code = "LAW_50_2004_T54")
     {
         var config = PayrollRegimeSeed.CreateLaw50Configuration(isActive: false);
+        // PLAN-64: the seed's legacy version carries the interim end-of-service rules; a v2 version carries none (one that does is v3).
+        config.EosRules.Clear();
         config.Code = code;
         config.HashSchemaVersion = PayrollConfiguration.CurrentHashSchemaVersion;
         config.PublicationStatus = PayrollConfigPublicationStatus.Draft;

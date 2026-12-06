@@ -127,9 +127,45 @@ public static class PayrollConfigurationVersioning
         else
             CopyVersionTables(clone, source);
 
+        // PLAN-64 (§2): the source's end-of-service rules, value for value (a legacy source's interim rules too); a clone that carries
+        // rules is fingerprinted v3.
+        CopyEosRules(clone, source);
+        clone.HashSchemaVersion = clone.NonLegacySchemaFor();
+
         applyEdits?.Invoke(clone);
         return clone;
     }
+
+    /// <summary>PLAN-64 (§2): the source's end-of-service rules, each with its legal source and status.</summary>
+    private static void CopyEosRules(PayrollConfiguration clone, PayrollConfiguration source)
+    {
+        foreach (var r in source.EosRules.OrderBy(x => x.SortOrder).ThenBy(x => x.RegimeCode, StringComparer.Ordinal)
+                     .ThenBy(x => x.SeparationTypeCode, StringComparer.Ordinal))
+            clone.EosRules.Add(CopyEosRule(r, clone.Id, source.TenantId));
+    }
+
+    /// <summary>One rule, value for value, for another version.</summary>
+    public static EosRule CopyEosRule(EosRule r, Guid configurationId, Guid tenantId) => new()
+    {
+        PayrollConfigurationId = configurationId,
+        RegimeCode = r.RegimeCode,
+        SeparationTypeCode = r.SeparationTypeCode,
+        GratuityMode = r.GratuityMode,
+        GratuityTiersJson = r.GratuityTiersJson,
+        GratuityBase = r.GratuityBase,
+        LeavePayout = r.LeavePayout,
+        LeavePayoutMaxDays = r.LeavePayoutMaxDays,
+        LeaveDailyDivisor = r.LeaveDailyDivisor,
+        FinalPay = r.FinalPay,
+        TaxTreatment = r.TaxTreatment,
+        PayeeKind = r.PayeeKind,
+        LegalSourceId = r.LegalSourceId,
+        Article = r.Article,
+        LegalStatus = r.LegalStatus,
+        InterimExceptionId = r.InterimExceptionId,
+        SortOrder = r.SortOrder,
+        TenantId = tenantId
+    };
 
     /// <summary>A v2 source: its own tables and field sources, value for value.</summary>
     private static void CopyVersionTables(PayrollConfiguration clone, PayrollConfiguration source)

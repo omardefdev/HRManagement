@@ -62,8 +62,8 @@ $netRoots = @(
     "src/Shared/HRManagement.Integration.Abstractions/Payroll/",
     "src/Shared/HRManagement.Integration.FileAdapters/Payroll/"
 )
-# A "total deductions" that is not a salary line's: the end-of-service settlement (PLAN-64).
-$notALinesNet = @("src/Services/Payroll/Payroll.Domain/Services/EndOfServiceCalculation.cs")
+# A "total deductions" that is not a salary line's: none since PLAN-64 (its calculator sums signed lines; the list only shrinks).
+$notALinesNet = @()
 $netWriters = @(
     "src/Services/Payroll/Payroll.Domain/Services/Engine/Rules/PayrollRules.cs",
     "src/Services/Payroll/Payroll.Domain/Services/PayrollCalculation.cs",

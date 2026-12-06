@@ -112,7 +112,7 @@ outbox on every receive endpoint.
 | `IContractActivated` | `ActivateContractHandler` | SingleSave |
 | `ICommencementRecorded` | `CreateCommencementRecordHandler` | OutboxUnitOfWork |
 | `IStartHireSaga` | `PublishHireCaseHandler` | OutboxUnitOfWork |
-| `IStartSeparationSaga` | `ExecuteSeparationHandler` (PLAN-60: the execution alone, in the save that ends the contract and moves the record to `Executing`) | SingleSave |
+| `IStartSeparationSaga` | `ExecuteSeparationHandler` (PLAN-60: the execution alone, in the save that ends the contract and moves the record to `Executing`; PLAN-64, v4: with the service snapshot HR.Core's service record and the prorated leave balance give, saved on the record in the same save) | SingleSave |
 | `ICancelSeparationSaga` | `CancelSeparationHandler` → `MassTransitEventPublisher.CancelSeparationSagaAsync` (PLAN-63, D-SEP-6: the one cancel of an executing separation — from its page or its intervention — in the save that moves the record to `Compensating`) | SingleSave |
 | `IResumeSeparationSaga`, `IResumeHireSaga`, `ICancelHireSaga` | `ProcessInterventionsController` | SingleSave |
 | `IProcessInterventionRequested` | `HireCommencementWatcher` (hosted service) | SingleSave |
@@ -121,7 +121,7 @@ outbox on every receive endpoint.
 | `IExecuteHireParty`, `IHireCaseCompleted`, `IProcessInterventionRequested`, `HirePartyTimeoutMsg` | `HireCaseStateMachine` | ConsumerOutbox |
 | `IExecuteSeparationParty`, `ISeparationCompleted`, `ISeparationSagaFinalized`, `IProcessInterventionRequested`, `SeparationPartyTimeoutMsg` | `SeparationStateMachine` | ConsumerOutbox |
 | `ISeparationPartyCompleted`, `ISeparationPartyFaulted` | `ContractsSeparationPartyConsumer` (PLAN-63: HR.Contracts' party through `PartyAckFlow`, with the `Compensated` flag) | ConsumerOutbox |
-| `ISeparationClearanceStatusChanged` (PLAN-62: the clearance moved; PLAN-64 consumes it) | `SeparationClearanceConsumer` | ConsumerOutbox |
+| `ISeparationClearanceStatusChanged` (PLAN-62: the clearance moved; PLAN-64: consumed by Payroll's `SeparationClearanceStatusConsumer`, which publishes nothing) | `SeparationClearanceConsumer` | ConsumerOutbox |
 | `ISeparationClearanceStatusChanged` | `SeparationSagaFinalizedConsumer` (PLAN-63: a cancelled separation's open items withdrawn, its clearance recomputed) | ConsumerOutbox |
 
 ### Payroll

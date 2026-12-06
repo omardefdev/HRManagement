@@ -31,7 +31,9 @@ public static class PayrollConfigurationHashService
     public static string ComputeContentHash(PayrollConfiguration config)
     {
         ArgumentNullException.ThrowIfNull(config);
-        return config.IsLegacyFramework ? ComputeV1(config) : ComputeV2(config);
+        if (config.IsLegacyFramework)
+            return ComputeV1(config);
+        return config.HashSchemaVersion >= PayrollConfiguration.RulesHashSchemaVersion ? ComputeV3(config) : ComputeV2(config);
     }
 
     /// <summary>The v1 fingerprint, exactly as it was before PLAN-54. Do not change this method.</summary>
@@ -78,6 +80,48 @@ public static class PayrollConfigurationHashService
     }
 
     private static string ComputeV2(PayrollConfiguration config) => Sha256(BuildV2Canonical(config));
+
+    /// <summary>
+    /// PLAN-64 (§2): the v3 fingerprint — the v2 canonical text unchanged, then the version's end-of-service rules in a fixed order (by
+    /// regime, then type), each with every field and its legal source. A v2 version's text and fingerprint are never touched.
+    /// </summary>
+    private static string ComputeV3(PayrollConfiguration config) => Sha256(BuildV3Canonical(config));
+
+    /// <summary>The canonical text fingerprint v3 hashes: the v2 text, a newline, the rules (exposed for the tests).</summary>
+    public static string BuildV3Canonical(PayrollConfiguration config)
+    {
+        ArgumentNullException.ThrowIfNull(config);
+        var rules = new
+        {
+            Schema = PayrollConfiguration.RulesHashSchemaVersion,
+            EosRules = (config.EosRules ?? Array.Empty<EosRule>())
+                .OrderBy(r => r.RegimeCode, StringComparer.Ordinal)
+                .ThenBy(r => r.SeparationTypeCode, StringComparer.Ordinal)
+                .Select(r => new
+                {
+                    r.RegimeCode,
+                    r.SeparationTypeCode,
+                    GratuityMode = r.GratuityMode.ToString(),
+                    Tiers = r.Tiers.Select(t => new
+                    {
+                        UpToYears = t.UpToYears is decimal y ? Money(y) : null,
+                        Rate = Money(t.Rate)
+                    }).ToList(),
+                    GratuityBase = r.GratuityBase.ToString(),
+                    r.LeavePayout,
+                    r.LeavePayoutMaxDays,
+                    r.LeaveDailyDivisor,
+                    r.FinalPay,
+                    TaxTreatment = r.TaxTreatment.ToString(),
+                    PayeeKind = r.PayeeKind.ToString(),
+                    Article = string.IsNullOrWhiteSpace(r.Article) ? null : r.Article.Trim(),
+                    Source = Source(r)
+                })
+                .ToList()
+        };
+
+        return BuildV2Canonical(config) + "\n" + JsonSerializer.Serialize(rules, JsonOptions);
+    }
 
     /// <summary>The canonical text fingerprint v2 hashes (exposed for the tests that prove what it covers).</summary>
     public static string BuildV2Canonical(PayrollConfiguration config)

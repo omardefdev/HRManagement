@@ -57,7 +57,7 @@
         <table class="table table-striped mb-0">
             <thead><tr><th>تشغيل</th><th>المبلغ</th><th>الحالة</th><th>مرجع بنكي</th><th>معالجة</th><th></th></tr></thead>
             <tbody>
-            @foreach (var x in Model) { <tr><td><a asp-controller="PayrollRuns" asp-action="Details" asp-route-id="@x.PayrollRunId">عرض المسير</a></td><td>@x.TotalAmount</td><td>@Html.HrEnumDisplay(x.Status)</td><td>@(x.BankTransferReference ?? "—")</td><td>@Html.HrDate(x.ProcessedAt)</td><td><a asp-action="Details" asp-route-id="@x.Id">صفحة الدفعة</a></td></tr> }
+            @foreach (var x in Model) { <tr><td>@if (x.EndOfServiceSettlementId is Guid settlementId) { <a asp-controller="EndOfService" asp-action="Details" asp-route-id="@settlementId">تسوية نهائية</a> } else { <a asp-controller="PayrollRuns" asp-action="Details" asp-route-id="@x.PayrollRunId">عرض المسير</a> }</td><td>@x.TotalAmount</td><td>@Html.HrEnumDisplay(x.Status)</td><td>@(x.BankTransferReference ?? "—")</td><td>@Html.HrDate(x.ProcessedAt)</td><td><a asp-action="Details" asp-route-id="@x.Id">صفحة الدفعة</a></td></tr> }
             @if (!Model.Any()) { <tr><td colspan="6" class="text-center text-muted py-3">لا توجد دفعات</td></tr> }
             </tbody>
         </table>

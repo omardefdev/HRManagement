@@ -230,7 +230,7 @@ public sealed class Pay054V2RunPostgreSqlTests(PostgreSqlFixture fixture)
         Assert.Equal(exportBefore, Shares(await ExportInsuranceAsync(db, runAfter)));
         var stored = await db.PayrollConfigurations
             .Include(c => c.TaxBrackets).Include(c => c.StatutoryDeductions).Include(c => c.Holidays)
-            .Include(c => c.PriorityRules).Include(c => c.FieldSources)
+            .Include(c => c.PriorityRules).Include(c => c.FieldSources).Include(c => c.EosRules)
             .AsNoTracking().SingleAsync(c => c.Id == v2.Id);
         Assert.Equal(v2.ContentHash, stored.ContentHash);
         Assert.Equal(v2.ContentHash, PayrollConfigurationHashService.ComputeContentHash(stored));          // the same after a reload

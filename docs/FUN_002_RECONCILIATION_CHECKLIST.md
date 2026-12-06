@@ -8,7 +8,7 @@
 | 2 | SeparationChecklist: خطوات إلزامية + EvidenceRef + OwnerRole | HR.Contracts |
 | 3 | Employee status / LegalHold | HR.Core |
 | 4 | Contract terminated؟ | HR.Contracts |
-| 5 | EmployeePayProfile.IsActive=false؛ EOS Draft/Cancelled/Paid | Payroll |
+| 5 | EmployeePayProfile.IsActive=false؛ التسوية (PLAN-64) بحالتها `Draft`/`OnHold`/`Approved`/`PaymentRequested`/`Paid`/`Cancelled` ومرحلتها المحجوزة (`StatusBeforeHold`)، وأسطرها لمراجعتها الحالية (`EndOfServiceSettlementLines`)، وبصمة مدخلاتها؛ الأقساط التي أخذتها (`DeductionRecords.SettledBySettlementId`)؛ الذمة على الموظف (`EmployeeReceivables`) إن كان الصافي سالباً | Payroll، صفحة «تفاصيل التسوية» و`GET api/payroll/end-of-service/settlements/{id}` |
 | 6 | AuthUser.IsActive و`IdpDisabledAt` (القطع في Keycloak مؤكَّد)، `IdpDisabledBySeparationId` | Auth.Directory |
 | 7 | بطاقة ملغاة / طلب revoke | IDCard |
 | 8 | عهد الموظف معلَّمة (`AssetAssignment.PendingSeparationRecordId`) ومبلَّغة بنوداً في براءة الذمة — لا تُعاد آلياً | Admin.Logistics |
@@ -20,6 +20,8 @@
 | 14 | `InsuranceClosed`: بطاقة التأمين ملغاة بالعلامة `separation-saga:{id:N}` (HR.Health طرف إلزامي ثامن) | HR.Health |
 | 15 | `PendingRequestsClosed` (PLAN-63): طلبات الإجازة والسلف المعلقة، والإجازات المعتمدة التي تبدأ بعد تاريخ النفاذ، ملغاة بعلامة الفصل (`CancelledBySeparationId`) وسبب «إنهاء خدمة» (HR.Contracts طرف إلزامي، الأول) | HR.Contracts |
 | 16 | المنصب الممول (PLAN-63): `Vacant` بنسخة `Vacated` تحمل رقم القرار، و`SeparationEffects` للفصل | HR.Core |
+| 17 | الحجز (PLAN-64): «بانتظار براءة الذمة» ما دامت براءة الذمة غير `Closed` كما سمعها Payroll (`SeparationClearanceStates`)، و«بانتظار حصر الإرث» لتسوية تركة — لا يُطلب صرف محجوزة | Payroll |
+| 18 | الصرف (PLAN-64): لا مبلغ يُكتب باليد ولا «مدفوعة» يدوياً؛ طلب الصرف يصنع دفعة تسوية نهائية بأمر واحد إلى الحساب المتحقق (`PaymentBatches.EndOfServiceSettlementId`)، و«مدفوعة» من تسوية الدفعة بشخصين فقط؛ الرفض أو الإرجاع يعيدها «معتمدة» بالسبب | Payroll، صفحة دفعات الصرف |
 
 **براءة الذمة لا تؤخر اكتمال الفصل** (D-SEP-5): يكتمل السجل في تاريخه وبراءة الذمة مفتوحة، ويغلق كل بند مالكُه بدليل — إعادة العهدة
 (`Assets/ReturnAssignment` بدليل، أياً كان الأصل)، أو اعتماد فقدها/شطبها (`loss-report:{id}` مع القيمة)، أو استلام الجهاز

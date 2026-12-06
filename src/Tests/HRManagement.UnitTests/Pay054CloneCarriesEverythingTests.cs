@@ -158,7 +158,10 @@ public sealed class Pay054CloneCarriesEverythingTests
         var clone = PayrollConfigurationVersioning.CloneAsDraft(source, 7, new DateTime(2032, 3, 1, 15, 30, 0, DateTimeKind.Unspecified));
 
         Assert.Equal(PayrollConfigPublicationStatus.Draft, clone.PublicationStatus);
-        Assert.Equal(PayrollConfiguration.CurrentHashSchemaVersion, clone.HashSchemaVersion);
+        // PLAN-64: the full source carries end-of-service rules, so its clone is fingerprinted v3 (v2's content plus the rules); a source
+        // without rules still gives a v2 draft (A_clone_of_a_v2_version_has_the_fingerprint_of_its_source_once_it_takes_the_same_date).
+        Assert.Equal(PayrollConfiguration.RulesHashSchemaVersion, clone.HashSchemaVersion);
+        Assert.False(clone.IsLegacyFramework);
         Assert.Equal(7, clone.VersionNumber);
         Assert.Equal(NewDate, clone.EffectiveFrom);
         Assert.Equal(DateTimeKind.Utc, clone.EffectiveFrom.Kind);
@@ -217,7 +220,9 @@ public sealed class Pay054CloneCarriesEverythingTests
 
         var draft = PayrollConfigurationVersioning.CloneAsDraft(v1, 2, NewDate, legacy: legacy);
 
-        Assert.Equal(PayrollConfiguration.CurrentHashSchemaVersion, draft.HashSchemaVersion);
+        // PLAN-64: the seed's legacy version carries the interim end-of-service rules, and its clone carries them: v3.
+        Assert.Equal(PayrollConfiguration.RulesHashSchemaVersion, draft.HashSchemaVersion);
+        Assert.Equal(v1.EosRules.Count, draft.EosRules.Count);
         Assert.Equal(v1.TaxBrackets.Count, draft.TaxBrackets.Count);
 
         Assert.Equal(["DED-SOC", "DED-FIX"], draft.StatutoryDeductions.OrderBy(d => d.SortOrder).Select(d => d.Code));
@@ -241,11 +246,14 @@ public sealed class Pay054CloneCarriesEverythingTests
             PayrollConfigurationFieldSource.GovernedFields.OrderBy(f => f, StringComparer.Ordinal),
             draft.FieldSources.Select(f => f.FieldName).OrderBy(f => f, StringComparer.Ordinal));
 
-        Assert.All(draft.LegalValues(), value =>
+        // The rows taken from the general tables start unclassified. PLAN-64: the legacy version's own end-of-service rules are not
+        // general rows — they are carried as they are, each interim with its exception.
+        Assert.All(draft.LegalValues().Where(v => v is not EosRule), value =>
         {
             Assert.Equal(PayrollLegalValueStatus.Interim, value.LegalStatus);
             Assert.Null(value.InterimExceptionId);
         });
+        Assert.All(draft.EosRules, rule => Assert.False(string.IsNullOrWhiteSpace(rule.InterimExceptionId)));
         Assert.All(draft.StatutoryDeductions, d => Assert.Null(d.LegalReference));
         Assert.All(draft.FieldSources, f => Assert.Null(f.LegalReference));
     }

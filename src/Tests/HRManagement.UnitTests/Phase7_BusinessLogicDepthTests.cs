@@ -64,34 +64,28 @@ public class PayrollEngine_CalculateTaxTests
         Assert.Equal(0m, PayrollEngine.CalculateTax(10_000m, Array.Empty<PayrollEngine.TaxBracketEntry>()));
 }
 
-public class PayrollEngine_CalculateEndOfServiceRealTests
+/// <summary>PLAN-64 (§2): the engine's removed end-of-service method, its tests moved onto the one calculator and the law-53 rule.</summary>
+public class EndOfServiceCalculatorDepthTests
 {
-    [Fact]
-    public void LessThanFiveYears_HalfSalaryPerYear()
+    private static decimal Gratuity(DateOnly start, DateOnly effective)
     {
-        var hire = new DateTime(2020, 1, 1);
-        var sep = new DateTime(2023, 1, 1); // ~3 years
-        var result = PayrollEngine.CalculateEndOfServiceReal(hire, sep, 10_000m);
-        var years = EndOfServiceCalculation.CalculateServiceYears(hire, sep);
-        var expected = EndOfServiceCalculation.CalculateGratuity(10_000m, years);
-        Assert.Equal(expected, result);
+        var version = Sep064Fixtures.Law53();
+        var inputs = Sep064Fixtures.Inputs(version, "law53", "Resignation", start, effective, 10_000m, unpaidFrom: effective.AddDays(1), lastPaid: effective);
+        return Payroll.Domain.Services.EndOfService.EndOfServiceCalculator.Calculate(inputs, Sep064Fixtures.Rule(version, "law53", "Resignation"), version)
+            .Lines.Where(l => l.Kind == Payroll.Domain.Enums.EosLineKind.Gratuity).Sum(l => l.Amount);
     }
 
     [Fact]
-    public void MoreThanFiveYears_MixedRate()
-    {
-        var hire = new DateTime(2015, 1, 1);
-        var sep = new DateTime(2023, 1, 1); // ~8 years
-        var result = PayrollEngine.CalculateEndOfServiceReal(hire, sep, 10_000m);
-        Assert.True(result > 0);
-    }
+    public void LessThanFiveYears_HalfSalaryPerYear() =>
+        Assert.Equal(10_000m * 0.5m * 3m, Gratuity(new DateOnly(2020, 1, 1), new DateOnly(2022, 12, 31)));
 
     [Fact]
-    public void ZeroService_ReturnsZero()
-    {
-        var date = new DateTime(2023, 1, 1);
-        Assert.Equal(0m, PayrollEngine.CalculateEndOfServiceReal(date, date, 10_000m));
-    }
+    public void MoreThanFiveYears_MixedRate() =>
+        Assert.Equal(10_000m * 0.5m * 5m + 10_000m * 1.0m * 3m, Gratuity(new DateOnly(2015, 1, 1), new DateOnly(2022, 12, 31)));
+
+    [Fact]
+    public void ZeroService_ReturnsZero() =>
+        Assert.Equal(0m, Gratuity(new DateOnly(2023, 1, 1), new DateOnly(2022, 12, 31)));
 }
 
 public class PayrollEngine_BuildSalaryLinesTests

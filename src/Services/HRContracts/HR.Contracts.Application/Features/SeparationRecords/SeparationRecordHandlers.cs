@@ -5,9 +5,11 @@ using HR.Contracts.Domain.Enums;
 using HR.Contracts.Domain.Services;
 using HR.Contracts.Application.Services;
 using HRManagement.ServiceDefaults.CodeGeneration;
+using HRManagement.ServiceDefaults.Integration;
 using HRManagement.SharedKernel.Legal;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using HRManagement.SharedKernel.ViewModels;
 
 namespace HR.Contracts.Application.Features.SeparationRecords;
@@ -165,7 +167,9 @@ public class ExecuteSeparationHandler(
     IEventPublisher eventPublisher,
     IEmployeeLifecycleGate lifecycleGate,
     SeparationTypeCatalog catalog,
-    SeparationClock clock) : IRequestHandler<ExecuteSeparationCommand, (bool Success, string? Error)>
+    SeparationClock clock,
+    IHrCoreServiceRecordClient serviceRecords,
+    IOptions<SeparationSettlementOptions>? settlementOptions = null) : IRequestHandler<ExecuteSeparationCommand, (bool Success, string? Error)>
 {
     public const string NotApprovedMessage = "لا يُنفَّذ الفصل قبل اعتماده في محرك سير العمل.";
     public const string AlreadyExecutedMessage = "نُفِّذ هذا الفصل مسبقاً — بدأت رحلة الأطراف.";
@@ -218,6 +222,12 @@ public class ExecuteSeparationHandler(
         if (!holdOk)
             return (false, holdError);
 
+        // PLAN-64 (§1, D-S2S-4): HR.Core's service record as of the effective date, read before anything changes; no answer refuses the
+        // execution with its reason.
+        var service = await serviceRecords.GetAsync(entity.EmployeeId, entity.EffectiveDate, cancellationToken);
+        if (service.Record is not { } serviceRecord)
+            return (false, service.Error ?? HrCoreServiceRecordClient.UnavailableMessage);
+
         // PLAN-61 (§1): the type against the employee's regime again (it may have changed since the approval), fail-closed; the regime's
         // snapshot is kept on the record from its first execution.
         var legal = await catalog.ValidateAsync(
@@ -245,8 +255,16 @@ public class ExecuteSeparationHandler(
                 : $"contract:{contract.Id:D}:end:{entity.EffectiveDate:yyyy-MM-dd}";
         }
 
-        var remainingLeaveDays = await SeparationRecordSupport.ComputeAnnualLeaveRemainingAsync(
-            repository, entity.EmployeeId, entity.EffectiveDate, cancellationToken);
+        // PLAN-64 (§1, D-SEP-3): the service snapshot, frozen on the record in this one save and carried by the saga to its parties.
+        var leave = await SeparationLeaveBalanceCalculator.LoadAsync(
+            repository, entity.EmployeeId, entity.EffectiveDate,
+            settlementOptions?.Value.LeaveCarryOverYears ?? new SeparationSettlementOptions().LeaveCarryOverYears, cancellationToken);
+        entity.ServiceStartDate = serviceRecord.ServiceStart;
+        entity.ServiceInterruptionDays = serviceRecord.InterruptionDays;
+        entity.LeaveDaysBalance = leave.Days;
+        entity.LeaveBalanceBasis = Snapshot(leave.Basis);
+        entity.ServiceRecordSummary = Snapshot(serviceRecord.SummaryAr());
+        var remainingLeaveDays = (int)decimal.Floor(Math.Max(0m, leave.Days));
 
         await eventPublisher.StartSeparationSagaAsync(
             entity.Id,
@@ -258,7 +276,8 @@ public class ExecuteSeparationHandler(
             remainingLeaveDays: remainingLeaveDays,
             sourceLegalRegimeId: entity.SourceLegalRegimeId,
             payrollRegimeCode: entity.PayrollRegimeCode,
-            decisionNumber: decision.DecisionNumber);
+            decisionNumber: decision.DecisionNumber,
+            service: new SeparationServiceSnapshot(entity.ServiceStartDate, entity.ServiceInterruptionDays ?? 0, leave.Days, entity.LeaveBalanceBasis ?? leave.Basis));
 
         // The record's transition moves its own transaction, with the actor (P-4).
         await SeparationStatusSync.TransitionAsync(
@@ -267,6 +286,9 @@ public class ExecuteSeparationHandler(
         await repository.SaveChangesAsync(cancellationToken);
         return (true, null);
     }
+
+    private static string Snapshot(string value) =>
+        value.Length <= SeparationRecord.MaxSnapshotTextLength ? value : value[..SeparationRecord.MaxSnapshotTextLength];
 }
 
 public class CancelSeparationHandler(IContractsRepository repository, SeparationApprovalService approvals, IEventPublisher eventPublisher)

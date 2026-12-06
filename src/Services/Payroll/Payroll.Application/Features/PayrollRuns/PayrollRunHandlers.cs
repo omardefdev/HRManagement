@@ -21,6 +21,8 @@ public record CreatePayrollRunCommand(
 public class CreatePayrollRunHandler(IPayrollRepository repository)
     : IRequestHandler<CreatePayrollRunCommand, (bool Success, Guid? Id, string? Error)>
 {
+    public const string FinalSettlementRunRefused = "التسوية النهائية تُحسب في صفحة التسوية، لا في تشغيل";
+
     public async Task<(bool Success, Guid? Id, string? Error)> Handle(
         CreatePayrollRunCommand request,
         CancellationToken cancellationToken)
@@ -30,6 +32,10 @@ public class CreatePayrollRunHandler(IPayrollRepository repository)
         // of that.
         if (request.RunType == PayrollRunType.Correction)
             return (false, null, CorrectionRunMessages.CreatedFromItsSource);
+
+        // PLAN-64 (§2): the last days are a component of the end-of-service settlement, never a separate run; the existing ones stay.
+        if (request.RunType == PayrollRunType.FinalSettlement)
+            return (false, null, FinalSettlementRunRefused);
 
         var periodErr = PayrollCalculation.ValidatePayrollPeriod(request.PeriodStart, request.PeriodEnd);
         if (periodErr != null) return (false, null, periodErr);

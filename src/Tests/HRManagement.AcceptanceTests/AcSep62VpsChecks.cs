@@ -36,11 +36,15 @@ public partial class AcOps36VpsBootTests
 
     private static string Sep62Env(string name) => Environment.GetEnvironmentVariable($"SEP062_VPS_{name}") ?? "";
 
-    /// <summary>The last migration of a DbContext in the tree (the newest file name, Designer and snapshot excluded).</summary>
+    /// <summary>
+    /// The last migration of a DbContext in the tree (the newest file name, Designer and snapshot excluded). PLAN-64: a migration's id
+    /// starts with its timestamp; a helper beside the migrations (<c>Sep064SettlementGovernanceData.cs</c>) is no migration.
+    /// </summary>
     private static string Sep62LastMigration(params string[] folder) =>
         Directory.GetFiles(Path.Combine([AcceptanceHarness.RepoRoot, "src", "Services", .. folder, "Migrations"]), "*.cs")
             .Select(Path.GetFileNameWithoutExtension)
-            .Where(n => n is not null && !n.EndsWith(".Designer", StringComparison.Ordinal) && !n.EndsWith("ModelSnapshot", StringComparison.Ordinal))
+            .Where(n => n is not null && n.Length > 0 && char.IsAsciiDigit(n[0])
+                        && !n.EndsWith(".Designer", StringComparison.Ordinal) && !n.EndsWith("ModelSnapshot", StringComparison.Ordinal))
             .Order(StringComparer.Ordinal)
             .Last()!;
 
