@@ -65,6 +65,44 @@ internal static class CrossServiceJourney
         return request;
     }
 
+    /// <summary>How long the submission path may take to answer again once hr-core-web is ready: the breaker's 30 s, four times over.</summary>
+    public static readonly TimeSpan ApprovalPathWindow = TimeSpan.FromMinutes(2);
+
+    /// <summary>
+    /// Readiness of the path a submission takes (idcard-web's client of HR.Core's engine, then hr-core-web's workflow-instances API),
+    /// proved by submitting a probe request of its own: hr-core-web's /health/ready does not prove it. That client has a circuit breaker
+    /// (<see cref="HttpClientResilienceExtensions.AddHrOutboundResilience"/>: five failures in a row open it for 30 s), and idcard-web's
+    /// sweep asks the engine about every waiting card request each minute on the prod-like stack, so while a class stops or recreates
+    /// hr-core-web the sweep's failures can open it, and a person's submission then reads «تعذّر الوصول إلى محرك الاعتماد» after
+    /// hr-core-web is back. Only that answer is waited out, within <see cref="ApprovalPathWindow"/>; any other answer fails here.
+    /// A retry of the probe finds the same instance (the key is pinned per submission). The probe is never the scenario's own request.
+    /// </summary>
+    public static async Task<(Guid Request, Guid Instance, int Attempts, string FirstAnswer)> ApprovalPathReadyAsync(string persona = "a-idcard")
+    {
+        using var http = await AcS2s42TrustBoundaryTests.UiClientAsync(persona);
+        var probe = await CardDraftAsync(http);
+        var deadline = DateTime.UtcNow + ApprovalPathWindow;
+        var attempts = 0;
+        string? firstAnswer = null;
+        while (true)
+        {
+            attempts++;
+            var alerts = AcS2s42TrustBoundaryTests.Alerts(await CustodyJourney.PostFormAsync(http, CardPage(probe), "Submit"));
+            var instance = await CardInstanceAsync(probe);
+            if (instance != Guid.Empty)
+            {
+                Assert.Equal(CardPendingApproval, await CardStatusAsync(probe));
+                return (probe, instance, attempts, firstAnswer ?? "answered at once");
+            }
+
+            firstAnswer ??= alerts;
+            Assert.True(alerts.Contains(EngineUnavailable, StringComparison.Ordinal), $"The probe request {probe:D} was refused: {alerts}");
+            Assert.True(DateTime.UtcNow < deadline,
+                $"idcard-web did not reach the approval engine within {(int)ApprovalPathWindow.TotalSeconds} s ({attempts} submissions of {probe:D}): {alerts}");
+            await Task.Delay(TimeSpan.FromSeconds(5));
+        }
+    }
+
     /// <summary>A submitted card request: PendingApproval with its instance.</summary>
     public static async Task<(Guid Request, Guid Instance)> SubmittedCardAsync(string persona = "a-idcard")
     {
@@ -464,8 +502,10 @@ public class AcWf46PolicyOrphanTests
     {
         var r = AcWf46CrossServiceApprovalTests.Recorder("46j", "The definitions list; ProcessRequest under PolicyEngine:IDCard.Lifecycle=Enforce", "p-workflow-admin-2");
         AcceptanceGate.RequireEnabled(r);
-        // The overlay of this stage has just recreated hr-core-web and idcard-web.
+        // The overlay of this stage recreated hr-core-web and idcard-web, and the class before this one (AC-S2S-42) stops and recreates
+        // hr-core-web: wait for hr-core-web, then for the path a card submission takes through idcard-web (see ApprovalPathReadyAsync).
         await AcS2s42TrustBoundaryTests.StackReadyAsync();
+        var probe = await CrossServiceJourney.ApprovalPathReadyAsync();
 
         // The national definitions, read by a national reader: an agency user sees only its own tenant's, which would prove nothing.
         using var reader = await AcS2s42TrustBoundaryTests.UiClientAsync("p-workflow-admin-2");
@@ -489,8 +529,15 @@ public class AcWf46PolicyOrphanTests
 
         Assert.Equal(instancesBefore, await CustodyJourney.CountAsync("hr_core_db", "SELECT count(*) FROM \"WorkflowInstances\";"));
         var outcome = await CrossServiceJourney.CardStatusAsync(request);
-        r.WriteScenarioDbChecks(new { orphansPublished = 0, request, instancesBefore, instancesAfter = instancesBefore, requestStatusAfterProcess = outcome, alerts = AcS2s42TrustBoundaryTests.Alerts(page) });
+        r.WriteScenarioDbChecks(new
+        {
+            approvalPathProbe = new { probe.Request, probe.Instance, probe.Attempts, probe.FirstAnswer },
+            orphansPublished = 0, request, instancesBefore, instancesAfter = instancesBefore, requestStatusAfterProcess = outcome,
+            alerts = AcS2s42TrustBoundaryTests.Alerts(page)
+        });
         r.WriteScenarioSteps(
+            "0. Readiness: hr-core-web answers /health/ready, and a probe card request of its own, submitted through idcard-web, gets an " +
+            "instance (only «تعذّر الوصول إلى محرك الاعتماد» is waited out, for at most 2 minutes; any other answer fails).\n" +
             "1. GET api/workflow-definitions?publishedOnly=true lists none of HIRE-WIZARD, TRANSFER-APPROVAL, IT-TICKET, SEPARATION-WIZARD (and none is published in psql).\n" +
             "2. Negative: with PolicyEngine:IDCard.Lifecycle=Enforce on idcard-web and hr-core-web, a-idcard processes an approved request: no instance starts in HR.Core (psql). PLAN-49 retired R-ID-PROCESS, the rule that fired here.");
         r.WriteResult("Pass");
