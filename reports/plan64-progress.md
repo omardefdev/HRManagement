@@ -271,9 +271,100 @@ Main folder: `/home/omar/HRManagement` (the owner's Linux notebook). Branch `fea
 
 - The host's Release build `-warnaserror` and the full Testcontainers step are the CI steps' own `Build` and `Integration tests
   (Testcontainers)`, run in the fresh clone below (one pass, natively, CI's filter).
+- `release/plan-64` from `origin/main` `8e99e0c9` + the feature merged `--no-ff` (`8aa635f2`) + the PR's description (`0f59b5c6`).
+- CI steps in a fresh clone of `0f59b5c6` (`/home/omar/plan64-ci-clone`, `run-steps.sh --all --continue-on-error --skip "Verify Docker
+  builds"`, with `UseSharedCompilation=false UseRazorBuildServer=false MSBUILDDISABLENODEREUSE=1 DOTNET_CLI_USE_MSBUILD_SERVER=0`),
+  started 21:31:32Z, detached; summary under `artifacts/plan64/ci-local-run1`.
+- Early P8 look (read-only): the demo runs `61d2711d4d20` (16 containers, healthy; on `origin/main`), 49 GB free, the ED25519 key as pinned.
+  P0's prediction for the migrations' data: LAW_50_2004 v1 gains 6 rules, LAW_53_2021 v1 2, the others none; the 10 seeded settlements
+  become legacy; no AdvanceFinalRecovery exists. `artifacts/plan64/sep064-picture-v2.sh` takes the picture over each row as JSON minus the
+  columns the migrations add (so before/after compare like for like).
+- `AcSep64VpsChecks.cs` written (release, migrations' data, rules, pages and 404s, legacy report); and a trap fixed before P8: PLAN-62's
+  and PLAN-59's server checks took the last *file* of the Migrations folder as the newest migration, and `Sep064SettlementGovernanceData.cs`
+  sorts after the timestamps — both now read migration ids only. Committed in P8.
+- CI steps run 1 (clone of `0f59b5c6`) 21:31:32Z → 22:38:44Z (67 min): 90 passed, 1 failed, 1 not run — `Generate coverage report`
+  failed for the environment (the global ReportGenerator found only the system .NET 9: no `DOTNET_ROOT`); re-run alone in the clone with
+  `DOTNET_ROOT=$HOME/.dotnet` (single-step mode keeps the other results) → passed. Final: **91 passed, 1 not run** (`Verify Docker
+  builds`: the images were built here one at a time; CI builds them). Unit 7886, architecture 444, integration in-memory 718 (+4
+  skipped), **Testcontainers 369 (+1 skipped)**, Build (Release, `-warnaserror`) green.
+- `plan035-prepush.ps1 -AllowNotRun "Verify Docker builds" -Branch release/plan-64` on `0f59b5c6`: gitleaks, actionlint, cilocal,
+  forbidden, nonprod, signatures — PASS.
+- **One push** 22:41Z of `release/plan-64`; **PR #67** https://github.com/omardefdev/HRManagement/pull/67, bound in the app, Auto-fix on.
+- Finished (UTC): 2026-12-05T22:41Z (P7).
+
+## P8 — the demo server (started 2026-12-05T22:42Z)
+
+- Server changes (with their undo), as they are made:
+  1. 22:42:06Z backup `/opt/hrm/backups/pre-plan64-20261205T224206Z` (700, files 600): `pg_dumpall.sql` 112,453,672 bytes, 17
+     `CREATE DATABASE`, `env.backup`, `SHA256SUMS` verified. Undo: delete the folder when not needed.
+  2. `/tmp/sep064-picture-v2.sh` copied to the server (read-only script). Undo: `rm /tmp/sep064-picture-v2.sh`.
+- Picture before (22:42Z, `artifacts/plan64/p8-picture-before.txt`): the counts of P0 (profiles 425, deductions 500, runs 32, lines 5950,
+  batches 7, orders 425, accounts 465, versions 17, employees 500, separations 33 — Cancelled 7, Draft 10, Executing 16 — no saga,
+  settlements Approved 3 / Draft 3 / Paid 4, no AdvanceFinalRecovery).
+- GHCR build: `gh workflow run deploy.yml --ref release/plan-64 -f action=build` → run 47578441739 (head `0f59b5c63236`), queued 22:42:59Z.
+  It ran 22:42:59Z → 22:57:07Z (14 min 8 s): 16 build-and-push jobs green (with the migrator), rollback and deploy skipped.
+- Deploy `scripts/vps/deploy.ps1 -Tag 0f59b5c63236` started 22:58Z (`artifacts/plan64/p8-deploy1.log`). Its undo:
+  `scripts/vps/deploy.ps1 -Rollback` (back to `61d2711d4d20`; possible, not advised).
+- **Deploy** `0f59b5c63236` (previous `61d2711d4d20`), first attempt, 22:57:51Z → 23:08:11Z (10 min 20 s): images pulled, bootstrap 87 s
+  (the two SEP064 migrations by their migrator roles), Keycloak reconcile, healthy; smoke **50 pass, 0 fail, 1 warn** (the client-side
+  port check, as before).
+- **Picture after** (23:08Z, `artifacts/plan64/p8-picture-after.txt`) against before: every checksum (rows minus the SEP064 columns)
+  identical — nothing moved; `eos legacy=10 of 10`; rules: `LAW_50_2004` v1 6, `LAW_53_2021` v1 2, `CIVIL_SERVICE_2026` v1 and the 14
+  `LAW_50_2004_CHK54` v2 drafts 0 — exactly P0's prediction; both migrations the newest of their databases.
+- **AcSep64VpsChecks** (sep064.env, each alone, 23:09Z → 23:14:06Z): **5/5 first run** — the release; the migrations' data and FORCE on
+  the seven tables; the rule of each regime and type in the version governing today (interim, with its exception and reference; Death →
+  the estate); the legacy settlements' pages as e2e-payroll-processor («قديمة», no act offered), Create GET/POST and MarkPaid 404, the
+  settlements' checksum unchanged; the legacy report (API and script, the session's cookie by variable): **10 legacy settlements (Paid 4,
+  Draft 3, Approved 3), no AdvanceFinalRecovery, no open installment to review** — the owner's list
+  (`artifacts/plan64/vps/legacy-settlements-20261205T231358Z.csv`).
+- **The eight picture checks** (older.env + sep062.env with the tag moved, each alone): 5/8 at first — PAY-59's and SEP-60's stored
+  values were PLAN-63's (09:17Z); the demo gained two runs and their 425 lines before this plan's P0 (12:54Z: 32 runs, 5950 lines) and one
+  more linked separation (SEP-60 «linked» 3 → 4). This plan did not take those checks' values before its deploy; its own before/after
+  picture proves nothing moved across the deploy, so the values were refreshed from the checks' readings after it (runs `32|69c7…`,
+  lines `5950|a528…`, linked 4) → **8/8**.
+- Commit `936f12a8` (AcSep64VpsChecks; PLAN-62's and PLAN-59's newest-migration reading), gitleaks and forbidden PASS, pushed 23:26Z.
+- **The 100 older server checks** (PLAN-63's 95 + AC-SEP-63's five; older.env + sep062.env + sep063.env, each alone) started 23:25:23Z.
+- PR #67's first run (47578321423, on `0f59b5c6`; its prodlike-settlement job already green in 11 min 13 s) was cancelled by the push
+  of `936f12a8`. The run on `936f12a8` (47582441093) failed its unit step at
+  `ScriptInvocationArchitectureTests`: the new legacy-report server check called `pwsh -File` without `-ExecutionPolicy Bypass` (my local
+  CI steps ran on `0f59b5c6`, before that file). Fixed in `9038da4b` (the guard and the unit architecture namespace 393/393 locally),
+  gitleaks and forbidden PASS, pushed 23:50:41Z.
+- PR run 47584575577 on `9038da4b` (23:50Z → 01:04Z): 16 jobs green — CI (unit, architecture, integration, Testcontainers), CodeQL,
+  E2E, Gitleaks, every acceptance stage incl. **prodlike-settlement (AC-SEP-64)**, prodlike-cycle, identity, policy, leastpriv, lab-main,
+  lab-rest, meta, final — and `Acceptance stage (prodlike)` red on one scenario: AC-SEP-61c's clean-up «d360e499… is Draft after the
+  cancellation» (its own pre-execution cancel of a record; a path this plan does not touch; green on the local stack's main group). The
+  other 101 of main and every isolated/s2s42 class green. The failed jobs re-run (`gh run rerun --failed`) 01:05:26Z.
+- GitHub was unreachable from here for a moment (~00:00Z, `error connecting to api.github.com`); the next calls answered.
+- **The 100 older server checks** (each alone, 23:25:23Z → 01:34:04Z, 2 h 9 min): **95/100** at first. Rerun alone 01:35Z:
+  AC-IAM-53's screens tour (`net::ERR_NAME_NOT_RESOLVED` in Chromium: this machine's DNS flicker) and AC-OPS-39f (its browser tour after
+  recreating every service hung 20 min, the blame limit) — both **pass**; AC-WF-46's sweeps check reads a sweep cycle from idcard-web's
+  log, and idcard-web had just been recreated by AC-OPS-39f — rerun once a 10-minute cycle has passed. The two left, as in PLAN-61..63:
+  `AC_POL_47` the migration (`artifacts/plan47/vps/fingerprint-before.json` gone with the Windows machine) and `AC_POL_49` the migration
+  (`Core.Recruitment`, `IDCard.Lifecycle` drafts from PLAN-59's checks).
+- AC-WF-46 rerun at 01:46Z still read no cycle (8 s, the first cycle after the recreation not yet logged); rerun at 01:49:54Z
+  **passed** (15 s) → the older checks **98/100** (only `AC_POL_47` and `AC_POL_49`, the known environment items).
+- PR run 47584575577 attempt 2 (the failed jobs, 01:05Z → 01:47Z): `Acceptance stage (prodlike)` green → **18/18 checks green**,
+  MERGEABLE/CLEAN on `9038da4b`.
+- The server checks' rewrites of committed `acceptance-evidence/` (AC-INT-37, MSG-40, OPS-36/38/39) and of `testdata/*/out/` restored
+  with `git checkout`; their four stray `summary.md` files and `reports/msg040-replay-server-20261206T000422Z.json` moved to
+  `artifacts/plan64/vps/stray/` (not committed).
+- Server changes left by P8 and their undo: the backup folder `/opt/hrm/backups/pre-plan64-20261205T224206Z` (delete when no longer
+  needed); `/tmp/sep064-picture-v2.sh` (removed 2026-12-06T01:56:10Z, P9; disk 43 GB free); the deploy of `0f59b5c63236` (undo: `scripts/vps/deploy.ps1 -Rollback`, not
+  advised — the SEP064 migrations' data would stay). No separation executed, no settlement approved/recalculated/requested/paid, no
+  batch, no framework version imported/published, no rule changed, no realm user, no Keycloak write.
+- Finished (UTC): 2026-12-06T01:52Z (P8).
+
+## P9 — the final report, the merge (started 2026-12-06T01:53Z)
+
+- `reports/plan64-final-report.md` completed: §13 results (local CI, PR #67's runs), §14 the server (98/100 older checks, 8/8
+  pictures, 5/5 PLAN-64), §18 timing (phases, builds, stacks, AC-SEP-64's runs and payroll months, deploy, Actions minutes:
+  build 50, PR runs 295 + 104 cancelled, 719 two attempts) with `scripts/plan-timing.ps1 -From 25 -To 67`.
+- `.github/workflows/ci.yml`: `prodlike-settlement`'s limit 45 → 17 from its measured 11 min 13 s and 10 min 12 s on PR #67's runs
+  47578321423 and 47584575577 (QA-066's rule, about 1.5 times the longer): Qa066/CiSteps unit tests 138/138, `pay059-validate` PASS, actionlint 0. A change under `.github/` moves the acceptance code
+  tree's hash, so the PR's run after this commit runs every stage again.
 
 ## Next step
 
-P5: when `artifacts/plan64/p5-cycle2.log` shows `C2_EXIT`, read AC-PAY-59's and AC-IAM-53's results, reset the stack, write P5's end
-(Finished stamp). Then P7: the host Testcontainers step (CI's filter), the Release build, the CI steps in a fresh clone (env vars of the
-memory note), `plan035-prepush.ps1`, the release branch with `reports/plan64-pr.md`, push, PR.
+P9: commit the limit and the documents on `release/plan-64`, gitleaks + forbidden, push; when every check of PR #67 is green,
+`gh pr merge 67 --merge`; then `main` fast-forward, the merge note on the local branch `docs/plan-64-merge-note`, the server helper
+removed, keep-awake PID 2108500 stopped.
