@@ -12,7 +12,7 @@
 | SeparationDecision | DecisionIssued | آلي | — | نعم | hr-contracts | 24 | رقم القرار `DEC-SEP-YYYY-#####` | HR.Contracts |
 | EmployeeNotified | EmployeeNotified | يدوي | — | نعم* | hr-contracts | 48 | مرجع أو ملف | HR.Contracts |
 | ContractTerminated | ContractTerminated | آلي (عند التنفيذ) | — | نعم | hr-contracts | 48 | عقد منتهٍ بتاريخ النفاذ | HR.Contracts |
-| PayrollSettled | PayrollSettled | إقرار الطرف | Payroll | نعم | payroll | 72 | EOS Settlement Id | Payroll |
+| PayrollSettled | PayrollSettled | إقرار الطرف | Payroll | نعم | payroll | 72 | `eos:{settlementId}` دائماً (PLAN-64): تسوية محسوبة من لقطة الخدمة في التنفيذ وقاعدة النسخة الحاكمة لتاريخ النفاذ؛ بلا لقطة أو بلا قاعدة ← تعطّل الطرف (مداخلة)، لا دليل | Payroll |
 | CardRevoked | CardRevoked | إقرار الطرف | IDCard | نعم | idcard | 48 | party ACK | IDCard |
 | AccountDisabled | AccountDisabled | إقرار الطرف | Auth.Directory | نعم | auth-directory | 24 | AuthUser معطّل | Auth.Directory |
 | AssetsReturned | AssetsReturned | إقرار الطرف | Admin.Logistics | نعم | admin-logistics | 72 | party ACK | Admin.Logistics |

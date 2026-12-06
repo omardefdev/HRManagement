@@ -54,9 +54,10 @@ public static class BankAccountPinning
         var disbursed = await (from order in orders.AsNoTracking()
                                join batch in batches.AsNoTracking() on order.PaymentBatchId equals batch.Id into joined
                                from batch in joined.DefaultIfEmpty()
-                               where lineIds.Contains(order.SalaryLineId) && DisbursedOrderStatuses.Contains(order.Status)
+                               where order.SalaryLineId != null && lineIds.Contains(order.SalaryLineId.Value)
+                                     && DisbursedOrderStatuses.Contains(order.Status)
                                      && (batch == null || !UnpaidBatchStatuses.Contains(batch.Status))
-                               select order.SalaryLineId)
+                               select order.SalaryLineId!.Value)
             .ToListAsync(ct);
         return disbursed.ToHashSet();
     }

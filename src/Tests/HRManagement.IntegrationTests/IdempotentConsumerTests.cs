@@ -117,6 +117,7 @@ public class IdempotentConsumerTests
         var db = scope.GetDb<PayrollDbContext>();
         var empId = Guid.NewGuid();
         db.EmployeePayProfiles.Add(TestDataFactory.CreateActivePayProfile(empId, 9000m));
+        Sep064PayrollTestData.SeedGoverningVersions(db, TenantId);
         await db.SaveChangesAsync();
 
         var messageId = NewId.NextGuid();
@@ -132,7 +133,15 @@ public class IdempotentConsumerTests
             CorrelationId = (string?)null,
             TenantId = TenantId,
             Compensate = false,
-            RemainingLeaveDays = 0
+            RemainingLeaveDays = 0,
+            // PLAN-64 (§1): the execution's service snapshot (messages v4); the settlement is calculated by the governing version's rule.
+            SourceLegalRegimeId = "law50",
+            PayrollRegimeCode = "LAW_50_2004",
+            ServiceStartDate = (DateTime?)new DateTime(2015, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+            ServiceInterruptionDays = (int?)0,
+            LeaveDaysBalance = (decimal?)0m,
+            LeaveBalanceBasis = "اختبار",
+            SchemaVersion = 4
         };
 
         await PublishSeparationAsync(scope, payload, messageId);

@@ -49,6 +49,7 @@ governed policy domain registers it (`PolicyDomainCatalog`), and `Pol049PolicyDo
 | `hr-contracts-web` | `AddHrCoreLookupClient` | `POST /api/lookup/employees/by-ids` | hr-core-web | `HrManagementPolicies.HrCoreLookup` | `hr-core.lookup` |  |
 | `hr-contracts-web` | `AddHrCoreActiveRegimeClient` | `POST /api/internal/service-regime/active-regimes` | hr-core-web | `ServicePolicies.HrCoreInternalS2S` | `hr-core.lookup` |  |
 | `hr-contracts-web` | `AddEmployeeLifecycleGate` | `GET /api/internal/employees/{employeeId}/lifecycle-flags` | hr-core-web | `ServicePolicies.HrCoreLifecycleS2S` | `hr-core.lookup` |  |
+| `hr-contracts-web` | `AddHrCoreServiceRecordClient` | `GET /api/internal/employees/{employeeId}/service-record` | hr-core-web | `ServicePolicies.HrCoreServiceRecordS2S` | `hr-core.lookup` |  |
 | `hr-contracts-web` | `AddWorkflowApprovalClient` | `POST /api/workflow-instances` | hr-core-web | `HrManagementPolicies.WorkflowExternalStart` | `hr-core.workflow` |  |
 | `hr-contracts-web` | `AddWorkflowApprovalClient` | `POST /api/workflow-instances/{id}/cancel` | hr-core-web | `HrManagementPolicies.WorkflowExternalStart` | `hr-core.workflow` |  |
 | `hr-contracts-web` | `AddWorkflowApprovalClient` | `GET /api/workflow-instances/{id}/external-status` | hr-core-web | `HrManagementPolicies.WorkflowExternalStart` | `hr-core.workflow` |  |
@@ -57,6 +58,7 @@ governed policy domain registers it (`PolicyDomainCatalog`), and `Pol049PolicyDo
 | `hr-movements-web` | `AddHrCoreApprovalDelegationClient` | `GET /api/internal/approval-delegations/active` | hr-core-web | `ServicePolicies.ApprovalDelegationRead` | `hr-core.lookup` |  |
 | `payroll-web` | `AddHrCoreLookupClient` | `POST /api/lookup/employees/by-ids` | hr-core-web | `HrManagementPolicies.HrCoreLookup` | `hr-core.lookup` |  |
 | `payroll-web` | `AddHrCoreServiceRegimeClient` | `POST /api/internal/service-regime/payroll-blockers` | hr-core-web | `ServicePolicies.HrCoreInternalS2S` | `hr-core.lookup` |  |
+| `payroll-web` | `AddHrCoreServiceRecordClient` | `GET /api/internal/employees/{employeeId}/service-record` | hr-core-web | `ServicePolicies.HrCoreServiceRecordS2S` | `hr-core.lookup` |  |
 | `idcard-web` | `AddHrCodeGeneration` | `POST /api/internal/codes/generate` | hr-core-web | `ServicePolicies.CodeGenerate` | `hr-core.workflow` |  |
 | `idcard-web` | `AddHrPolicyEnforceClient` | `POST /api/internal/policies/enforce` | hr-core-web | `ServicePolicies.PolicyEnforceS2S` | `hr-core.workflow` |  |
 | `idcard-web` | `AddWorkflowApprovalClient` | `POST /api/workflow-instances` | hr-core-web | `HrManagementPolicies.WorkflowExternalStart` | `hr-core.workflow` |  |
@@ -105,6 +107,7 @@ governed policy domain registers it (`PolicyDomainCatalog`), and `Pol049PolicyDo
 | `AddWorkflowApprovalClient` | `src/Shared/HRManagement.ServiceDefaults/Workflow/CrossService/WorkflowApprovalClientExtensions.cs` | `Integration__HrCoreBaseUrl` | `hr-contracts-web`, `idcard-web`, `compliance-web` |
 | `AddDirectorySyncClient` | `src/Services/ITInfrastructure/IT.Infra.Infrastructure/Integration/HttpDirectoryEntrySyncClient.cs` | `Services__AuthDirectory__BaseUrl` | `it-infra-web` |
 | `AddEmployeeLifecycleGate` | `src/Services/HRContracts/HR.Contracts.Infrastructure/DependencyInjection.cs` | `Integration__HrCoreBaseUrl` | `hr-contracts-web` |
+| `AddHrCoreServiceRecordClient` | `src/Shared/HRManagement.ServiceDefaults/Integration/HrCoreServiceRecordClient.cs` | `Integration__HrCoreBaseUrl` | `hr-contracts-web`, `payroll-web` |
 
 ## Scopes
 

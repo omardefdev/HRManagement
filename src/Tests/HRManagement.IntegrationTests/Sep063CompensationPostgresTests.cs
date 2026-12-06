@@ -15,6 +15,7 @@ using Moq;
 using Payroll.Application.Features.InboundEvents;
 using Payroll.Domain.Entities;
 using Payroll.Domain.Enums;
+using Payroll.Domain.Services;
 using Payroll.Infrastructure.Data;
 using Payroll.Infrastructure.Repositories;
 
@@ -45,10 +46,19 @@ public sealed class Sep063CompensationPostgresTests(PostgreSqlFixture fixture)
             await db.Database.MigrateAsync();
             var profile = new EmployeePayProfile { TenantId = Tenant, EmployeeId = employee, BaseSalary = 900_000m, EffectiveFrom = new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc), IsActive = true };
             db.EmployeePayProfiles.Add(profile);
+            // PLAN-64: the settlement is calculated by the rule of the version that governs the effective date (the seed's law-50 version).
+            var law50 = PayrollRegimeSeed.CreateLaw50Configuration();
+            law50.TenantId = Tenant;
+            foreach (var row in law50.TaxBrackets) row.TenantId = Tenant;
+            foreach (var row in law50.EosRules) row.TenantId = Tenant;
+            db.PayrollConfigurations.Add(law50);
             await db.SaveChangesAsync();
             closedId = profile.Id;
-            await new HandleSeparationCompletedHandler(new PayrollRepository(db)).Handle(
-                new HandleSeparationCompletedCommand(employee, "Termination", DateTime.UtcNow.Date, separation, 0, null), CancellationToken.None);
+            await new HandleSeparationCompletedHandler(new PayrollRepository(db), legalGuard: new Pay054CatalogGuard()).Handle(
+                new HandleSeparationCompletedCommand(employee, "Termination", DateTime.UtcNow.Date, separation,
+                    SourceLegalRegimeId: "law50", PayrollRegimeCode: "LAW_50_2004", ServiceStartDate: new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+                    ServiceInterruptionDays: 0, LeaveDaysBalance: 0m, LeaveBalanceBasis: "اختبار"),
+                CancellationToken.None);
             // A newer profile became active after the separation closed the first one.
             db.EmployeePayProfiles.Add(new EmployeePayProfile { TenantId = Tenant, EmployeeId = employee, BaseSalary = 950_000m, EffectiveFrom = DateTime.UtcNow, IsActive = true });
             await db.SaveChangesAsync();
@@ -69,7 +79,9 @@ public sealed class Sep063CompensationPostgresTests(PostgreSqlFixture fixture)
             Assert.Equal((false, (Guid?)separation), (closed.IsActive, closed.DeactivatedBySeparationId));
             Assert.Equal(1, await db.EmployeePayProfiles.CountAsync(p => p.EmployeeId == employee && p.IsActive));
             // The settlement the handler added carries no tenant here (the service stamps it; this context does not): read past the filter.
-            Assert.Equal(EosStatus.Draft, (await db.EndOfServiceSettlements.IgnoreQueryFilters().AsNoTracking().SingleAsync(e => e.SeparationRecordId == separation)).Status);
+            // PLAN-64: held until the clearance closes (none heard), its stage the draft.
+            var settlement = await db.EndOfServiceSettlements.IgnoreQueryFilters().AsNoTracking().SingleAsync(e => e.SeparationRecordId == separation);
+            Assert.Equal((EosStatus.OnHold, (EosStatus?)EosStatus.Draft), (settlement.Status, settlement.StatusBeforeHold));
         }
     }
 

@@ -50,7 +50,8 @@ public interface IEventPublisher
         int remainingLeaveDays = 0,
         string? sourceLegalRegimeId = null,
         string? payrollRegimeCode = null,
-        string? decisionNumber = null);
+        string? decisionNumber = null,
+        SeparationServiceSnapshot? service = null);
 
     /// <summary>
     /// FUN-002 / PLAN-63 (P-6): the cancel of an executing separation — its parties compensated by marker, the record told the end. Its one
@@ -89,3 +90,5 @@ public interface IEventPublisher
 
 }
 
+/// <summary>PLAN-64 (§1): the service snapshot an execution carries to the saga and its parties (messages v4).</summary>
+public sealed record SeparationServiceSnapshot(DateOnly? ServiceStartDate, int ServiceInterruptionDays, decimal LeaveDaysBalance, string LeaveBalanceBasis);

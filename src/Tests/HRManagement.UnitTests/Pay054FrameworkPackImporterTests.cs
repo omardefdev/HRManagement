@@ -28,7 +28,8 @@ public sealed class Pay054FrameworkPackImporterTests
     {
         using var h = new H();
 
-        var result = await h.ImportAsync();
+        // PLAN-64: the pack without its end-of-service rules is the PLAN-54 pack, a v2 draft; with them it is v3 (Sep064EosRulePackTests).
+        var result = await h.ImportAsync(H.PackWith(pack => pack.Remove("eosRules")));
 
         Assert.True(result.Success, result.Error + " " + string.Join(" | ", result.Errors));
         Assert.Equal(PayrollConfigPublicationStatus.Draft, result.Status);
@@ -363,7 +364,9 @@ public sealed class Pay054FrameworkPackImporterTests
         Assert.True(result.Success, result.Error);
         var draft = await h.VersionAsync(result.FrameworkId!.Value);
         Assert.Equal(PayrollConfigPublicationStatus.Draft, draft.PublicationStatus);
-        Assert.Equal(PayrollConfiguration.CurrentHashSchemaVersion, draft.HashSchemaVersion);
+        // PLAN-64: the regime's template is the seed's legacy version with its interim end-of-service rules: the draft carries them (v3).
+        Assert.Equal(PayrollConfiguration.RulesHashSchemaVersion, draft.HashSchemaVersion);
+        Assert.Equal(6, draft.EosRules.Count);
         Assert.Equal("LAW_50_2004_NEW", draft.Code);
         Assert.Equal("LAW_50_2004", draft.RegimeCode);
         Assert.Equal(1, draft.VersionNumber);
@@ -374,7 +377,7 @@ public sealed class Pay054FrameworkPackImporterTests
         Assert.Empty(draft.StatutoryDeductions);
         Assert.Empty(draft.PriorityRules);
         Assert.Equal(PayrollConfigurationFieldSource.GovernedFields.Count, draft.FieldSources.Count);
-        Assert.All(draft.LegalValues(), v =>
+        Assert.All(draft.LegalValues().Where(v => v is not EosRule), v =>
         {
             Assert.Equal(PayrollLegalValueStatus.Interim, v.LegalStatus);
             Assert.Null(v.InterimExceptionId);
@@ -413,7 +416,8 @@ public sealed class Pay054FrameworkPackImporterTests
         Assert.Equal("DED-SOC", Assert.Single(draft.StatutoryDeductions).Code);
         Assert.Equal(5, draft.Holidays.Count);
         Assert.Equal("General", Assert.Single(draft.PriorityRules).Category);
-        Assert.All(draft.LegalValues(), v => Assert.Null(v.InterimExceptionId));
+        // PLAN-64: the legacy version's own end-of-service rules are carried classified; the rows from the general tables start unclassified.
+        Assert.All(draft.LegalValues().Where(v => v is not EosRule), v => Assert.Null(v.InterimExceptionId));
         // The general rows and the legacy version are as they were.
         await using (var db = h.Db())
         {
@@ -501,7 +505,9 @@ public sealed class Pay054FrameworkPackImporterTests
         Assert.Equal(PayrollFrameworkPack.SchemaId, properties.GetProperty("schema").GetProperty("const").GetString());
         Assert.False(root.GetProperty("additionalProperties").GetBoolean());
         Assert.Equal(PackContract.RequiredTopLevel, Strings(root.GetProperty("required")));
-        Assert.Equal(PackContract.RequiredTopLevel.OrderBy(x => x, StringComparer.Ordinal), properties.EnumerateObject().Select(p => p.Name).OrderBy(x => x, StringComparer.Ordinal));
+        // PLAN-64: the optional eosRules[] beside the required tables.
+        Assert.Equal(PackContract.RequiredTopLevel.Concat(PackContract.OptionalTopLevel).OrderBy(x => x, StringComparer.Ordinal),
+            properties.EnumerateObject().Select(p => p.Name).OrderBy(x => x, StringComparer.Ordinal));
         Assert.Equal(PackContract.RegimeCodes, Strings(properties.GetProperty("regimeCode").GetProperty("enum")));
 
         var fields = properties.GetProperty("fields");
@@ -514,7 +520,7 @@ public sealed class Pay054FrameworkPackImporterTests
 
         // Every sourced value: the three source fields, the reference and the status required, the status from the same list.
         var sourced = PackContract.FieldNames.Select(n => fields.GetProperty("properties").GetProperty(n))
-            .Concat(new[] { "taxBrackets", "statutoryDeductions", "holidays", "priorityRules" }.Select(t => properties.GetProperty(t).GetProperty("items")));
+            .Concat(new[] { "taxBrackets", "statutoryDeductions", "holidays", "priorityRules", "eosRules" }.Select(t => properties.GetProperty(t).GetProperty("items")));
         foreach (var value in sourced)
         {
             Assert.False(value.GetProperty("additionalProperties").GetBoolean());
@@ -545,6 +551,18 @@ public sealed class Pay054FrameworkPackImporterTests
         SameProperties("holidays", typeof(PackHoliday));
         SameProperties("priorityRules", typeof(PackPriorityRule));
         SameProperties("decisions", typeof(PackDecision));
+
+        // PLAN-64: the end-of-service rules' lists.
+        SameProperties("eosRules", typeof(PackEosRule));
+        var rule = properties.GetProperty("eosRules").GetProperty("items").GetProperty("properties");
+        Assert.Equal(PackContract.ServiceRegimeCodes, Strings(rule.GetProperty("regimeCode").GetProperty("enum")));
+        Assert.Equal(PackContract.SeparationTypes, Strings(rule.GetProperty("separationType").GetProperty("enum")));
+        Assert.Equal(PackContract.GratuityModes, Strings(rule.GetProperty("gratuityMode").GetProperty("enum")));
+        Assert.Equal(PackContract.GratuityBases, Strings(rule.GetProperty("gratuityBase").GetProperty("enum")));
+        Assert.Equal(PackContract.TaxTreatments, Strings(rule.GetProperty("taxTreatment").GetProperty("enum")));
+        Assert.Equal(PackContract.PayeeKinds, Strings(rule.GetProperty("payeeKind").GetProperty("enum")));
+        var tier = rule.GetProperty("tiers").GetProperty("items").GetProperty("properties").EnumerateObject().Select(p => p.Name).OrderBy(x => x, StringComparer.Ordinal);
+        Assert.Equal(typeof(PackEosTier).GetProperties().Select(p => PackContract.Camel(p.Name)).OrderBy(x => x, StringComparer.Ordinal), tier);
     }
 
     [Fact]

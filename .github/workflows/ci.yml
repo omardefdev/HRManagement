@@ -645,6 +645,13 @@ jobs:
           - name: prodlike-cycle
             stages: prodLike:cycle
             timeout: 27
+          # PLAN-64 (P-13, D5): AC-SEP-64a..i on a prod-like stack of their own: the class posts a full regular month of agency A and
+          # runs nine separations, so it stays out of prodlike (65) and prodlike-identity (40). The job, with its stack, took 11m13s,
+          # 10m12s and 16m6s on PR #67's three runs (the class 3m17s–3m44s locally, alone; the stage step 7–13 min on the runners);
+          # QA-066's rule (about 1.5 times the longest) gives 25.
+          - name: prodlike-settlement
+            stages: prodLike:settlement
+            timeout: 25
           - name: prodlike-final
             stages: prodLike:final
             timeout: 60

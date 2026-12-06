@@ -57,7 +57,7 @@
 | 16 | الاحتيال والحجز | 8 قواعد + شهادة حياة، حجز يمنع الدفعة | ✅ منذ PLAN-58: مدخلات حقيقية وأربع عيون بطلب وقرار من شخصين |
 | 17 | القسائم والخدمة الذاتية | PDF عربي، ESS للقسائم والمتأخرات | ⚠️ تعرض غير المعتمد، والـ PDF ممنوع على الموظف (G-PAY-17) |
 | 18 | الضريبة والتأمينات | `TaxRule` من الإطار، خصومات نظامية من `DeductionTypes` | ❌ قيم مؤقتة تخالف حزم SYR-005/006، لا سقف ولا حصة صاحب عمل (G-PAY-12) |
-| 19 | نهاية الخدمة | طرف saga الانفصال ← تسوية مسودة ← اعتماد ← «مدفوع» | ⚠️ سنوات خدمة خاطئة، شهر أخير غير مدفوع، صرف بلا أداة (G-PAY-14) |
+| 19 | نهاية الخدمة | طرف saga الانفصال ← تسوية محسوبة ← اعتماد ← أمر دفع ← «مدفوعة» من تسوية الدفعة (PLAN-64) | ✅ جزء نهاية الخدمة (G-PAY-14)؛ القيم الموقّعة ← PAY-G |
 | 20 | الأستاذ العام والخزينة والتقارير | `IPayrollProcessed` إلى Dev.Analytics فقط؛ ملفات CSV | ❌ (G-PAY-20) |
 
 ---
@@ -427,6 +427,7 @@
   - **سالب:** تسليم الحدثين مرتين لا يغيّر شيئاً. تعويض الـ saga يعيد الأساس.
 
 #### G-PAY-14 — نهاية الخدمة: سنوات خدمة خاطئة، وشهر أخير غير مدفوع، وصرف بلا أداة
+- **الحالة:** جزء نهاية الخدمة أُغلق — [PLAN-64](acceptance-plans/PLAN-64-sep-final-settlement.md). سنوات الخدمة بالتقويم من بداية الحلقة الحالية في سجل خدمة HR.Core (لا من تاريخ ملف الأجر)، والأيام الأخيرة غير المدفوعة تُحسب داخل التسوية سطراً لكل شهر (لا تشغيل `FinalSettlement` جديد: يُرفض إنشاؤه)، والسلفة تُسترد مرة واحدة، وما دُفع بعد النفاذ يُسترد، والمعادلة قاعدة في نسخة الإطار لكل نظام (D-PAY-7) بمرجعها واستثنائها، والصرف دفعة وأمر على المسار الواحد. الإثبات: `Sep064CalculatorGoldenTests`، `Sep064PaymentPathTests`، `Sep064SettlementPostgresTests`، AC-SEP-64a..i. الباقي (الموجة 2، PAY-G): القيم الموقّعة بدل المؤقتة، وورثة التركة وصرفهم، وضريبة نهاية الخدمة إن نصّ عليها النظام.
 - **الدليل:**
   - **سنوات الخدمة** تُحسب من `EffectiveFrom` للملف الفعّال ([InboundEventHandlers.cs:221-230](../src/Services/Payroll/Payroll.Application/Features/InboundEvents/InboundEventHandlers.cs) ← [EndOfServiceCalculation.cs:15-22](../src/Services/Payroll/Payroll.Domain/Services/EndOfServiceCalculation.cs)). وكل تفعيل عقد أو تحديث راتب يُنشئ ملفاً بتاريخ التغيير، فتبدأ السنوات من آخر تغيير.
   - **الشهر الأخير:** الانفصال يعطّل الملف ([InboundEventHandlers.cs:211-214](../src/Services/Payroll/Payroll.Application/Features/InboundEvents/InboundEventHandlers.cs)). والحساب يأخذ الملفات الفعّالة فقط ([PayrollRunJobHandlers.cs:90-95](../src/Services/Payroll/Payroll.Application/Features/PayrollRuns/PayrollRunJobHandlers.cs)). و`PayrollRunType.FinalSettlement` ([PayrollRunType.cs:12](../src/Services/Payroll/Payroll.Domain/Enums/PayrollRunType.cs)) لا يُنشئه أي مسار آلي. يمكن طلبه يدوياً في `POST api/payroll/runs` ([PayrollApiController.cs:403-408](../src/Services/Payroll/Payroll.Web/Controllers/PayrollApiController.cs))، لكنه يأخذ الملفات الفعّالة فقط مثل الاعتيادي، فلا يشمل المنفصل. فأيام شهر الانفصال لا تُدفع إذا وصل الحدث قبل الحساب.

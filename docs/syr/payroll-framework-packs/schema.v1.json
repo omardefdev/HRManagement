@@ -977,6 +977,147 @@
           }
         }
       }
+    },
+    "eosRules": {
+      "type": "array",
+      "maxItems": 500,
+      "description": "PLAN-64 (optional): the version's end-of-service rules, one per (service regime, separation type or *). A version that carries them is fingerprinted v3. The importer refuses a second rule for one key, tiers that do not ascend, tiers on a rule with no gratuity, and an interim rule without its STR-002 exception.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "regimeCode",
+          "separationType",
+          "gratuityMode",
+          "gratuityBase",
+          "leavePayout",
+          "leaveDailyDivisor",
+          "finalPay",
+          "taxTreatment",
+          "payeeKind",
+          "legalReference",
+          "legalStatus"
+        ],
+        "properties": {
+          "regimeCode": {
+            "enum": [
+              "law50",
+              "law53",
+              "special_banking",
+              "special_judiciary"
+            ],
+            "description": "The service regime (docs/syr/service-regimes.json)."
+          },
+          "separationType": {
+            "enum": [
+              "*",
+              "Resignation",
+              "Termination",
+              "EndOfContract",
+              "Retirement",
+              "Medical",
+              "Judicial",
+              "Disciplinary",
+              "Death"
+            ],
+            "description": "A separation type, or * for every type of the regime without its own rule."
+          },
+          "gratuityMode": {
+            "enum": [
+              "None",
+              "Tiered"
+            ]
+          },
+          "tiers": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "rate"
+              ],
+              "properties": {
+                "upToYears": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "multipleOf": 0.01,
+                  "description": "The years this tier ends at; absent or null on the last tier."
+                },
+                "rate": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 12,
+                  "multipleOf": 0.01,
+                  "description": "Months of the base per year of service."
+                }
+              }
+            }
+          },
+          "gratuityBase": {
+            "enum": [
+              "BaseSalary",
+              "BasePlusFixedAllowances"
+            ]
+          },
+          "leavePayout": {
+            "type": "boolean"
+          },
+          "leavePayoutMaxDays": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 3650,
+            "description": "The cap on paid leave days; null = no cap (shown pending ratification)."
+          },
+          "leaveDailyDivisor": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 31
+          },
+          "finalPay": {
+            "type": "boolean"
+          },
+          "taxTreatment": {
+            "enum": [
+              "Exempt",
+              "Taxable"
+            ]
+          },
+          "payeeKind": {
+            "enum": [
+              "Employee",
+              "Estate"
+            ]
+          },
+          "article": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "legalReference": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "description": "A decision id of the register (starts with LD-) or a free legal citation."
+          },
+          "legalStatus": {
+            "enum": [
+              "Signed",
+              "Interim"
+            ]
+          },
+          "interimExceptionId": {
+            "type": "string",
+            "pattern": "^[A-Z0-9][A-Z0-9-]{2,63}$",
+            "description": "Required when legalStatus is Interim: an exception id of the STR-002 control catalog. Absent when Signed."
+          }
+        }
+      }
     }
   }
 }

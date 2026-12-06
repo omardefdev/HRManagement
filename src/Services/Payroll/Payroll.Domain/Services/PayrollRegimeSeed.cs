@@ -1,6 +1,7 @@
 using Payroll.Domain.Constants;
 using Payroll.Domain.Entities;
 using Payroll.Domain.Enums;
+using Payroll.Domain.Services.EndOfService;
 
 namespace Payroll.Domain.Services;
 
@@ -119,6 +120,14 @@ public static class PayrollRegimeSeed
                 RatePercent = b.Rate * 100m,
                 SortOrder = i++
             });
+        }
+
+        // PLAN-64 (§2, P-5): the regime's interim end-of-service rules (the packs'); the v1 fingerprint hashes no rules, so it is unchanged.
+        foreach (var rule in EosInterimRules.For(regimeCode))
+        {
+            rule.PayrollConfigurationId = config.Id;
+            rule.TenantId = config.TenantId;
+            config.EosRules.Add(rule);
         }
 
         config.ContentHash = PayrollConfigurationHashService.ComputeContentHash(config);

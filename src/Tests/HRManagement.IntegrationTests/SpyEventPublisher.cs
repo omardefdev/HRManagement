@@ -136,14 +136,19 @@ public sealed class SpyEventPublisher : IEventPublisher
         int remainingLeaveDays = 0,
         string? sourceLegalRegimeId = null,
         string? payrollRegimeCode = null,
-        string? decisionNumber = null)
+        string? decisionNumber = null,
+        SeparationServiceSnapshot? service = null)
     {
         SeparationSagaStartedCount++;
         LastDecisionNumber = decisionNumber;
+        LastServiceSnapshot = service;
         SeparationCompletedCount++; // legacy assertion alias: orchestration started
         LastSeparationEmployeeId = employeeId;
         return Task.CompletedTask;
     }
+
+    /// <summary>PLAN-64 (§1): the service snapshot the last execution carried to the saga.</summary>
+    public SeparationServiceSnapshot? LastServiceSnapshot { get; private set; }
 
     public Task CancelSeparationSagaAsync(Guid separationRecordId, string reason, CancellationToken ct)
     {

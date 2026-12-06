@@ -25,23 +25,33 @@ public static class PaymentBatchFileBuilder
 
     public const string ControlTag = "CONTROL";
 
+    /// <summary>
+    /// The file of a run's sending, or (PLAN-64, P-8) of a final settlement's: then <paramref name="run"/> is null, the run column is empty
+    /// and the period is the settlement's effective date (<paramref name="settlementDate"/>); the columns and their order do not change.
+    /// </summary>
     public static BuiltPaymentBatchFile Build(
         PaymentBatch batch,
-        PayrollRun run,
+        PayrollRun? run,
         IReadOnlyList<PaymentBatchFileRow> rows,
         int sequence,
-        PaymentBatchFileKind kind)
+        PaymentBatchFileKind kind,
+        DateOnly? settlementDate = null)
     {
         ArgumentNullException.ThrowIfNull(batch);
-        ArgumentNullException.ThrowIfNull(run);
+        if (run is null && settlementDate is null)
+            throw new ArgumentNullException(nameof(run), "A run's file needs its run; a final settlement's file needs its effective date.");
+        var periodStart = run is null ? settlementDate!.Value : DateOnly.FromDateTime(run.PeriodStart);
+        var periodEnd = run is null ? settlementDate!.Value : DateOnly.FromDateTime(run.PeriodEnd);
         var sb = new StringBuilder();
         sb.Append(Header).Append('\n');
         foreach (var row in rows.OrderBy(r => r.Order.EmployeeId).ThenBy(r => r.Order.Id))
         {
             var order = row.Order;
-            sb.Append(run.Id).Append(',');
-            sb.Append(DateOnly.FromDateTime(run.PeriodStart).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).Append(',');
-            sb.Append(DateOnly.FromDateTime(run.PeriodEnd).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).Append(',');
+            if (run is not null)
+                sb.Append(run.Id);
+            sb.Append(',');
+            sb.Append(periodStart.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).Append(',');
+            sb.Append(periodEnd.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).Append(',');
             sb.Append(EscapeCsv(order.CurrencyCode)).Append(',');
             sb.Append(order.EmployeeId).Append(',');
             // The channel identifies the beneficiary by account; the file carries no national identifier (as the treasury file did not).

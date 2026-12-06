@@ -81,4 +81,15 @@ public sealed class PayrollInputTakenException : Microsoft.EntityFrameworkCore.D
         if (markedBy is Guid other && other != payrollRunId)
             throw new PayrollInputTakenException();
     }
+
+    /// <summary>
+    /// PLAN-64 (§2): a deduction is taken by another run, or by a final settlement (<c>SettledBySettlementId</c>) committed after the run
+    /// loaded it: the settlement recovered it once, and no run applies it again.
+    /// </summary>
+    public static void ThrowIfTaken(Payroll.Domain.Entities.DeductionRecord deduction, Guid payrollRunId)
+    {
+        ThrowIfTaken(deduction.AppliedInRunId, payrollRunId);
+        if (deduction.SettledBySettlementId is not null)
+            throw new PayrollInputTakenException();
+    }
 }

@@ -214,14 +214,19 @@ public class PayrollEnginePipelineTests
         Assert.True(withAbsence.GrossPay <= full.GrossPay);
     }
 
+    /// <summary>PLAN-64 (§2): the premise flipped — a debt beyond the entitlement is no longer cut to zero; it is a receivable.</summary>
     [Fact]
-    public void Termination_EOS_NeverNegative()
+    public void Termination_EOS_debt_beyond_the_entitlement_is_a_receivable()
     {
-        var settlement = EndOfServiceCalculation.CreateSettlement(
-            Guid.NewGuid(), Guid.NewGuid(),
-            new DateTime(2020, 1, 1), new DateTime(2025, 1, 1),
-            10000, 15, 999999);
-        Assert.Equal(0m, settlement.NetSettlement);
+        var version = Sep064Fixtures.Law50();
+        var rule = Sep064Fixtures.Rule(version, "law50", "Resignation");
+        var inputs = Sep064Fixtures.Inputs(version, "law50", "Resignation", new DateOnly(2020, 1, 1), new DateOnly(2024, 12, 31), 10_000m,
+            unpaidFrom: new DateOnly(2025, 1, 1), leaveDays: 15m,
+            installments: [Sep064Fixtures.Installment(1, 999_999m, "2025-01-05")], lastPaid: new DateOnly(2024, 12, 31));
+        var result = Payroll.Domain.Services.EndOfService.EndOfServiceCalculator.Calculate(inputs, rule, version);
+        Assert.True(result.Net < 0);
+        Assert.Equal(0m, result.NetPayable);
+        Assert.Equal(-result.Net, result.Receivable);
     }
 }
 

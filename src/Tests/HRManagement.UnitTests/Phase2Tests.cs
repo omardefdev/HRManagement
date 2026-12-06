@@ -216,76 +216,65 @@ public class PayrollCalculationExtendedTests
     }
 }
 
-public class EndOfServiceCalculationTests
+/// <summary>
+/// PLAN-64 (§2): the end-of-service tests of the removed static calculation, moved onto the one calculator — the values from the law-53
+/// interim rule (0.5 a year to five years, then 1.0) instead of fallbacks in code, the years by the calendar instead of 365.25.
+/// </summary>
+public class EndOfServiceCalculatorPhase2Tests
 {
-    [Fact]
-    public void CalculateServiceYears_FiveYears()
+    private static Payroll.Domain.Services.EndOfService.EndOfServiceCalculationResult Calc(DateOnly start, DateOnly effective, decimal leaveDays = 0m,
+        IReadOnlyList<Payroll.Domain.Services.EndOfService.EosDeductionInput>? installments = null)
     {
-        var start = new DateTime(2020, 1, 1);
-        var end = new DateTime(2025, 1, 1);
-        var years = EndOfServiceCalculation.CalculateServiceYears(start, end);
-        Assert.InRange(years, 4.9m, 5.1m);
+        var version = Sep064Fixtures.Law53();
+        var inputs = Sep064Fixtures.Inputs(version, "law53", "Resignation", start, effective, 10_000m,
+            unpaidFrom: effective.AddDays(1), leaveDays: leaveDays, installments: installments, lastPaid: effective);
+        return Payroll.Domain.Services.EndOfService.EndOfServiceCalculator.Calculate(inputs, Sep064Fixtures.Rule(version, "law53", "Resignation"), version);
+    }
+
+    private static decimal Gratuity(Payroll.Domain.Services.EndOfService.EndOfServiceCalculationResult r) =>
+        r.Lines.Where(l => l.Kind == EosLineKind.Gratuity).Sum(l => l.Amount);
+
+    [Fact]
+    public void ServiceYears_FiveYears_by_the_calendar() =>
+        Assert.Equal(5m, Calc(new DateOnly(2020, 1, 1), new DateOnly(2024, 12, 31)).ServiceYears);
+
+    [Fact]
+    public void Gratuity_LessThanFiveYears() =>
+        Assert.Equal(15_000m, Gratuity(Calc(new DateOnly(2021, 1, 1), new DateOnly(2023, 12, 31)))); // 10000 * 0.5 * 3
+
+    [Fact]
+    public void Gratuity_ExactlyFiveYears() =>
+        Assert.Equal(25_000m, Gratuity(Calc(new DateOnly(2019, 1, 1), new DateOnly(2023, 12, 31)))); // 10000 * 0.5 * 5
+
+    [Fact]
+    public void Gratuity_MoreThanFiveYears() =>
+        Assert.Equal(55_000m, Gratuity(Calc(new DateOnly(2016, 1, 1), new DateOnly(2023, 12, 31)))); // 10000 * 0.5 * 5 + 10000 * 3
+
+    [Fact]
+    public void Gratuity_ZeroYears_ReturnsZero() =>
+        Assert.Equal(0m, Gratuity(Calc(new DateOnly(2024, 1, 1), new DateOnly(2023, 12, 31))));
+
+    [Fact]
+    public void LeavePayout_CorrectAmount()
+    {
+        var r = Calc(new DateOnly(2020, 1, 1), new DateOnly(2024, 12, 31), leaveDays: 15m);
+        Assert.Equal(5_000m, r.Lines.Single(l => l.Kind == EosLineKind.LeavePayout).Amount); // (10000/30) * 15
     }
 
     [Fact]
-    public void CalculateGratuity_LessThanFiveYears()
-    {
-        var gratuity = EndOfServiceCalculation.CalculateGratuity(10000, 3);
-        Assert.Equal(15000, gratuity); // 10000 * 0.5 * 3
-    }
+    public void LeavePayout_NoLeave_ReturnsZero() =>
+        Assert.Equal(0m, Calc(new DateOnly(2020, 1, 1), new DateOnly(2024, 12, 31)).Lines.Single(l => l.Kind == EosLineKind.LeavePayout).Amount);
 
     [Fact]
-    public void CalculateGratuity_ExactlyFiveYears()
+    public void Settlement_lines_and_net()
     {
-        var gratuity = EndOfServiceCalculation.CalculateGratuity(10000, 5);
-        Assert.Equal(25000, gratuity); // 10000 * 0.5 * 5
-    }
-
-    [Fact]
-    public void CalculateGratuity_MoreThanFiveYears()
-    {
-        var gratuity = EndOfServiceCalculation.CalculateGratuity(10000, 8);
-        Assert.Equal(55000, gratuity); // (10000 * 0.5 * 5) + (10000 * 3)
-    }
-
-    [Fact]
-    public void CalculateGratuity_ZeroYears_ReturnsZero()
-    {
-        var gratuity = EndOfServiceCalculation.CalculateGratuity(10000, 0);
-        Assert.Equal(0, gratuity);
-    }
-
-    [Fact]
-    public void CalculateLeaveBalancePayout_CorrectAmount()
-    {
-        var payout = EndOfServiceCalculation.CalculateLeaveBalancePayout(9000, 15);
-        Assert.Equal(4500, payout); // (9000/30) * 15
-    }
-
-    [Fact]
-    public void CalculateLeaveBalancePayout_NoLeave_ReturnsZero()
-    {
-        var payout = EndOfServiceCalculation.CalculateLeaveBalancePayout(9000, 0);
-        Assert.Equal(0, payout);
-    }
-
-    [Fact]
-    public void CreateSettlement_CalculatesCorrectly()
-    {
-        var settlement = EndOfServiceCalculation.CreateSettlement(
-            Guid.NewGuid(), Guid.NewGuid(),
-            new DateTime(2020, 1, 1),
-            new DateTime(2025, 1, 1),
-            baseSalary: 10000,
-            remainingLeaveDays: 15,
-            outstandingAdvances: 5000);
-
-        Assert.True(settlement.ServiceYears > 0);
-        Assert.True(settlement.GratuityAmount > 0);
-        Assert.True(settlement.LeaveBalancePayout > 0);
-        Assert.Equal(5000, settlement.TotalDeductions);
-        Assert.True(settlement.NetSettlement >= 0);
-        Assert.Equal(EosStatus.Draft, settlement.Status);
+        var r = Calc(new DateOnly(2020, 1, 1), new DateOnly(2024, 12, 31), leaveDays: 15m,
+            installments: [Sep064Fixtures.Installment(1, 5_000m, "2025-01-05")]);
+        Assert.True(r.ServiceYears > 0);
+        Assert.True(Gratuity(r) > 0);
+        Assert.Equal(-5_000m, r.Lines.Single(l => l.Kind == EosLineKind.AdvanceRecovery).Amount);
+        Assert.Equal(r.Lines.Sum(l => l.Amount), r.Net);
+        Assert.True(r.Net >= 0);
     }
 }
 

@@ -151,6 +151,10 @@ public enum PaymentBatchSource
     /// <summary>A demo or acceptance seed's batch, made at construction by <c>PaymentBatch.Seeded</c>.</summary>
     [Display(Name = "بيانات أولية")]
     Seeded = 2,
+
+    /// <summary>PLAN-64 (§4): an end-of-service settlement's payment request — no run, one order for its net to the verified account.</summary>
+    [Display(Name = "تسوية نهائية")]
+    FinalSettlement = 3,
 }
 
 /// <summary>PLAN-58 (§2): which sending a bank file carries. Stored as an integer (a new table).</summary>

@@ -41,20 +41,4 @@ internal static class SeparationRecordSupport
         ContractWorkflowRules.Terminate(contract, record.EffectiveDate);
         return (contract, null);
     }
-
-    public static async Task<int> ComputeAnnualLeaveRemainingAsync(
-        IContractsRepository repository,
-        Guid employeeId,
-        DateOnly effectiveDate,
-        CancellationToken ct)
-    {
-        var year = effectiveDate.Year;
-        var balances = await repository.LeaveBalances
-            .AsNoTracking()
-            .Where(b => b.EmployeeId == employeeId
-                        && b.LeaveType == LeaveType.Annual
-                        && b.Year == year)
-            .ToListAsync(ct);
-        return balances.Sum(b => b.Remaining);
-    }
 }

@@ -11,10 +11,14 @@ public class PaymentOrder : BaseEntity
     [MaxLength(128)]
     public string IdempotencyKey { get; set; } = null!;
 
-    public Guid PayrollRunId { get; set; }
+    /// <summary>The run and the line an order pays. PLAN-64 (P-8): none on a final settlement's order (<see cref="EndOfServiceSettlementId"/>).</summary>
+    public Guid? PayrollRunId { get; set; }
     public Guid PaymentBatchId { get; set; }
-    public Guid SalaryLineId { get; set; }
+    public Guid? SalaryLineId { get; set; }
     public Guid EmployeeId { get; set; }
+
+    /// <summary>PLAN-64 (P-8): the end-of-service settlement a final settlement's order pays.</summary>
+    public Guid? EndOfServiceSettlementId { get; set; }
 
     public decimal Amount { get; set; }
 
@@ -56,6 +60,10 @@ public class PaymentOrder : BaseEntity
     /// <summary>The order's idempotency key: one order per run and line, whichever path asks (EXT-003 exactly-once).</summary>
     public static string IdempotencyKeyFor(Guid payrollRunId, Guid salaryLineId) =>
         $"payroll:{payrollRunId:N}:{salaryLineId:N}";
+
+    /// <summary>PLAN-64 (P-8): a final settlement's order — one per payment request of the settlement (a returned batch makes the next).</summary>
+    public static string IdempotencyKeyForSettlement(Guid settlementId, int attempt) =>
+        $"eos:{settlementId:N}:{attempt}";
 }
 
 /// <summary>PLAN-58 (G-PAY-15): the reasons an order is held out of a sending. Each holds that employee's order only.</summary>

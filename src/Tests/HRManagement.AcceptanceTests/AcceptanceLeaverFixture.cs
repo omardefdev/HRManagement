@@ -52,7 +52,7 @@ internal sealed record LeaverRequests(Guid PendingLeave, Guid ApprovedLeave, Gui
 /// It waits until HR.Contracts holds the copy's unit (the org scope of the separation pages reads it) and returns the ids. PLAN-61..64
 /// extend it (PLAN-64's settlement, with a paid profile, when a screen sets the salary), and never change the shared persona.
 /// </summary>
-internal static class AcceptanceLeaverFixture
+internal static partial class AcceptanceLeaverFixture
 {
     public const string TemplatePersona = "a-leaver";
 

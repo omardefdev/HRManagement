@@ -135,6 +135,7 @@ public class MassTransitConsumerTests
             IsActive = true,
             EffectiveFrom = DateTime.UtcNow.AddYears(-3)
         });
+        Sep064PayrollTestData.SeedGoverningVersions(db);
         await db.SaveChangesAsync();
 
         var sepId = Guid.NewGuid();
@@ -149,7 +150,15 @@ public class MassTransitConsumerTests
             CorrelationId = (string?)null,
             TenantId = (Guid?)null,
             Compensate = false,
-            RemainingLeaveDays = 0
+            RemainingLeaveDays = 0,
+            // PLAN-64 (§1): the execution's service snapshot (messages v4); the settlement is calculated by the governing version's rule.
+            SourceLegalRegimeId = "law50",
+            PayrollRegimeCode = "LAW_50_2004",
+            ServiceStartDate = (DateTime?)new DateTime(2015, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+            ServiceInterruptionDays = (int?)0,
+            LeaveDaysBalance = (decimal?)0m,
+            LeaveBalanceBasis = "اختبار",
+            SchemaVersion = 4
         });
 
         await IntegrationTestHelpers.AssertConsumedAsync<IExecuteSeparationParty>(scope.Harness);
@@ -161,6 +170,42 @@ public class MassTransitConsumerTests
 
         var settlements = await db.EndOfServiceSettlements.Where(e => e.EmployeeId == empId).ToListAsync();
         Assert.Single(settlements);
+    }
+
+    /// <summary>PLAN-64 (§1): a separation message without the execution's service snapshot (a saga started before this release) faults
+    /// Payroll's party — no settlement, the profile untouched, never «payroll:settled».</summary>
+    [Fact]
+    public async Task A_separation_without_the_service_snapshot_faults_and_changes_nothing()
+    {
+        await using var scope = await CreatePayrollScopeAsync();
+        var db = scope.GetDb<PayrollDbContext>();
+        var empId = Guid.NewGuid();
+        db.EmployeePayProfiles.Add(new EmployeePayProfile { EmployeeId = empId, BaseSalary = 50000m, IsActive = true, EffectiveFrom = DateTime.UtcNow.AddYears(-3) });
+        Sep064PayrollTestData.SeedGoverningVersions(db);
+        await db.SaveChangesAsync();
+
+        await scope.Harness.Bus.Publish<IExecuteSeparationParty>(new
+        {
+            SeparationRecordId = Guid.NewGuid(),
+            EmployeeId = empId,
+            Party = ProcessParties.Payroll,
+            SeparationType = "Resignation",
+            EffectiveDate = DateTime.UtcNow,
+            ContractId = (Guid?)null,
+            CorrelationId = (string?)null,
+            TenantId = (Guid?)null,
+            Compensate = false,
+            RemainingLeaveDays = 12,
+            SchemaVersion = 3
+        });
+
+        await IntegrationTestHelpers.AssertConsumedAsync<IExecuteSeparationParty>(scope.Harness);
+        Assert.True(await scope.Harness.Published.Any<ISeparationPartyFaulted>(x =>
+            x.Context.Message.Reason == Payroll.Application.Services.EndOfService.EndOfServiceSettlementBuilder.NoSnapshotMessage));
+        Assert.False(await scope.Harness.Published.Any<ISeparationPartyCompleted>());
+        db.ChangeTracker.Clear();
+        Assert.True((await db.EmployeePayProfiles.AsNoTracking().SingleAsync(p => p.EmployeeId == empId)).IsActive);
+        Assert.Empty(await db.EndOfServiceSettlements.Where(e => e.EmployeeId == empId).ToListAsync());
     }
 
     [Fact]

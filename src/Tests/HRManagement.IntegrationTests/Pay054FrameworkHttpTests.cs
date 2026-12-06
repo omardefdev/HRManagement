@@ -179,7 +179,7 @@ public sealed class Pay054FrameworkHttpTests(PostgreSqlFixture postgres)
         var id = FrameworkIdOf(imported);
         var version = await host.WithDbAsync(db => db.Set<PayrollConfiguration>().AsNoTracking().SingleAsync(c => c.Id == id));
         Assert.Equal(PayrollConfigPublicationStatus.Draft, version.PublicationStatus);
-        Assert.Equal(PayrollConfiguration.CurrentHashSchemaVersion, version.HashSchemaVersion);
+        Assert.Equal(PayrollConfiguration.RulesHashSchemaVersion, version.HashSchemaVersion); // PLAN-64: the pack carries its end-of-service rules (v3)
         Assert.Equal(new DateTime(2031, 1, 1, 0, 0, 0, DateTimeKind.Utc), version.EffectiveFrom);
 
         // The details page: the four tables, the field sources, each value with its reference, its status in Arabic and its exception.
@@ -299,7 +299,7 @@ public sealed class Pay054FrameworkHttpTests(PostgreSqlFixture postgres)
         using (var read = JsonDocument.Parse(await processor.GetStringAsync($"/api/payroll/frameworks/{id:D}")))
         {
             Assert.Equal("2031-02-01", read.RootElement.GetProperty("effectiveFrom").GetString());
-            Assert.Equal(2, read.RootElement.GetProperty("hashSchemaVersion").GetInt32());
+            Assert.Equal(PayrollConfiguration.RulesHashSchemaVersion, read.RootElement.GetProperty("hashSchemaVersion").GetInt32());
         }
 
         using (var export = await processor.GetAsync($"/api/payroll/frameworks/{id:D}/export"))
@@ -571,7 +571,7 @@ public sealed class Pay054FrameworkCycleHttpTests(PostgreSqlFixture postgres)
         using (var provenance = JsonDocument.Parse(await approver.GetStringAsync($"/api/payroll/runs/{interimRun:D}/provenance")))
         {
             Assert.Equal("إطار مؤقت — استثناء EX-STR2-LAW50-UNCERTIFIED، EX-STR2-TAX-INTERIM", provenance.RootElement.GetProperty("interimIndicator").GetString());
-            Assert.Equal(2, provenance.RootElement.GetProperty("frameworkHashSchemaVersion").GetInt32());
+            Assert.Equal(PayrollConfiguration.RulesHashSchemaVersion, provenance.RootElement.GetProperty("frameworkHashSchemaVersion").GetInt32());
             Assert.False(provenance.RootElement.GetProperty("frameworkPredatesLegalPacks").GetBoolean());
             Assert.Equal("LAW_50_2004_CYC", provenance.RootElement.GetProperty("frameworkCode").GetString());
             Assert.Equal(2, provenance.RootElement.GetProperty("interimExceptionIds").GetArrayLength());

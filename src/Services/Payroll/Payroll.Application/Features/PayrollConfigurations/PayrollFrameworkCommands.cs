@@ -277,12 +277,14 @@ public sealed class ImportPayrollFrameworkPackHandler(IPayrollRepository reposit
                 foreach (var row in draft.Holidays.ToList()) repository.Remove(row);
                 foreach (var row in draft.PriorityRules.ToList()) repository.Remove(row);
                 foreach (var row in draft.FieldSources.ToList()) repository.Remove(row);
+                foreach (var row in draft.EosRules.ToList()) repository.Remove(row);
                 await repository.SaveChangesAsync(cancellationToken);
                 draft.TaxBrackets.Clear();
                 draft.StatutoryDeductions.Clear();
                 draft.Holidays.Clear();
                 draft.PriorityRules.Clear();
                 draft.FieldSources.Clear();
+                draft.EosRules.Clear();
                 draft.HashSchemaVersion = PayrollConfiguration.CurrentHashSchemaVersion;
                 draft.UpdatedAt = now;
             }
@@ -302,6 +304,8 @@ public sealed class ImportPayrollFrameworkPackHandler(IPayrollRepository reposit
             draft.EffectiveTo = null;
             draft.ContentHash = null;
             PayrollFrameworkPackMapper.ApplyContent(pack, draft);
+            // PLAN-64 (§2): a pack with end-of-service rules makes a v3 version; without, v2 as before.
+            draft.HashSchemaVersion = draft.NonLegacySchemaFor();
             var editorsBefore = draft.Editors.Count;
             draft.RecordEditor(request.ActorId, PayrollFrameworkEditKind.Imported, now);
 
@@ -317,6 +321,7 @@ public sealed class ImportPayrollFrameworkPackHandler(IPayrollRepository reposit
                 foreach (var row in draft.Holidays) repository.MarkAsAdded(row);
                 foreach (var row in draft.PriorityRules) repository.MarkAsAdded(row);
                 foreach (var row in draft.FieldSources) repository.MarkAsAdded(row);
+                foreach (var row in draft.EosRules) repository.MarkAsAdded(row);
                 foreach (var row in draft.Editors.Skip(editorsBefore))
                     repository.MarkAsAdded(row);
             }

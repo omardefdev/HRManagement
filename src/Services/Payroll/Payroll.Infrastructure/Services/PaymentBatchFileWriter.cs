@@ -65,13 +65,25 @@ public sealed class PaymentBatchFileWriter(PayrollDbContext db, IEmployeeLookup?
     private async Task<PaymentBatchFile> BuildAsync(
         PaymentBatch batch, IReadOnlyList<PaymentOrder> orders, PaymentBatchFileKind kind, Guid generatedBy, CancellationToken cancellationToken)
     {
-        var run = await db.PayrollRuns.AsNoTracking().FirstAsync(r => r.Id == batch.PayrollRunId, cancellationToken);
-        var lineIds = orders.Select(o => o.SalaryLineId).ToList();
+        // PLAN-64 (P-8): a final settlement's batch has no run: its file's period is the settlement's effective date.
+        var run = batch.PayrollRunId is Guid runId
+            ? await db.PayrollRuns.AsNoTracking().FirstAsync(r => r.Id == runId, cancellationToken)
+            : null;
+        DateOnly? settlementDate = null;
+        if (run is null)
+        {
+            var settlement = await db.EndOfServiceSettlements.AsNoTracking()
+                .FirstAsync(e => e.Id == batch.EndOfServiceSettlementId, cancellationToken);
+            settlementDate = settlement.EffectiveDate ?? DateOnly.FromDateTime(settlement.CalculatedAt);
+        }
+
+        var lineIds = orders.Where(o => o.SalaryLineId != null).Select(o => o.SalaryLineId!.Value).ToList();
         var lines = await db.SalaryLines.AsNoTracking().Where(l => lineIds.Contains(l.Id)).ToDictionaryAsync(l => l.Id, cancellationToken);
         var names = employeeLookup is null || orders.Count == 0
             ? new Dictionary<Guid, string>()
             : await employeeLookup.GetEmployeeDisplayNamesAsync(orders.Select(o => o.EmployeeId).Distinct(), cancellationToken);
-        var rows = orders.Select(o => new PaymentBatchFileRow(o, lines.GetValueOrDefault(o.SalaryLineId), names.GetValueOrDefault(o.EmployeeId))).ToList();
+        var rows = orders.Select(o => new PaymentBatchFileRow(
+            o, o.SalaryLineId is Guid lineId ? lines.GetValueOrDefault(lineId) : null, names.GetValueOrDefault(o.EmployeeId))).ToList();
 
         // The next sequence: the stored ones and any added in this unit of work (a sending and its reissue never share one).
         var stored = await db.PaymentBatchFiles.Where(f => f.PaymentBatchId == batch.Id).MaxAsync(f => (int?)f.Sequence, cancellationToken) ?? 0;
@@ -80,7 +92,7 @@ public sealed class PaymentBatchFileWriter(PayrollDbContext db, IEmployeeLookup?
             .Select(e => e.Entity.Sequence).DefaultIfEmpty(0).Max();
         var sequence = Math.Max(stored, pending) + 1;
 
-        var built = PaymentBatchFileBuilder.Build(batch, run, rows, sequence, kind);
+        var built = PaymentBatchFileBuilder.Build(batch, run, rows, sequence, kind, settlementDate);
         var file = new PaymentBatchFile
         {
             TenantId = batch.TenantId,

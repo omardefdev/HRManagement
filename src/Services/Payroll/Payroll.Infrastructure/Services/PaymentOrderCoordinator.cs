@@ -23,7 +23,9 @@ public sealed class PaymentOrderCoordinator(PayrollDbContext db) : IPaymentOrder
         ArgumentNullException.ThrowIfNull(gate);
 
         var orders = await db.PaymentOrders.Where(o => o.PaymentBatchId == batch.Id).ToListAsync(cancellationToken);
-        if (orders.Count == 0 && batch.Source != PaymentBatchSource.PayrollRunPosted && sending == PaymentSending.Initial)
+        // Only a run's batch older than its issuer (Legacy, Seeded) lacks orders; a final settlement's batch is issued with its order.
+        if (orders.Count == 0 && batch.Source is (PaymentBatchSource.Legacy or PaymentBatchSource.Seeded) && batch.PayrollRunId is not null
+            && sending == PaymentSending.Initial)
         {
             // A batch posted before PLAN-58 has no orders: they are made now by the issuer's own rule (pinned account, NO-ACCOUNT held).
             var lines = await db.SalaryLines.AsNoTracking().Where(l => l.PayrollRunId == batch.PayrollRunId).ToListAsync(cancellationToken);

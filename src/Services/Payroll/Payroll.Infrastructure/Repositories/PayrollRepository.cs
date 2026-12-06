@@ -32,6 +32,9 @@ public class PayrollRepository(PayrollDbContext db, IPayrollCalendar? calendar =
     public IQueryable<SalaryLine> SalaryLines => db.SalaryLines;
     public IQueryable<SalaryLineComponent> SalaryLineComponents => db.SalaryLineComponents;
     public IQueryable<EndOfServiceSettlement> EndOfServiceSettlements => db.EndOfServiceSettlements;
+    public IQueryable<EndOfServiceSettlementLine> EndOfServiceSettlementLines => db.EndOfServiceSettlementLines;
+    public IQueryable<EmployeeReceivable> EmployeeReceivables => db.EmployeeReceivables;
+    public IQueryable<SeparationClearanceState> SeparationClearanceStates => db.SeparationClearanceStates;
     public IQueryable<PayslipDelivery> PayslipDeliveries => db.PayslipDeliveries;
     public IQueryable<PayGrade> PayGrades => db.PayGrades;
     public IQueryable<PayrollAuditRecord> PayrollAuditRecords => db.PayrollAuditRecords;
@@ -72,6 +75,7 @@ public class PayrollRepository(PayrollDbContext db, IPayrollCalendar? calendar =
             .Include(c => c.Holidays)
             .Include(c => c.PriorityRules)
             .Include(c => c.FieldSources)
+            .Include(c => c.EosRules)
             .AsSplitQuery();
 
     /// <summary>
@@ -97,6 +101,24 @@ public class PayrollRepository(PayrollDbContext db, IPayrollCalendar? calendar =
 
     public Task<PayrollConfiguration?> GetConfigurationByRegimeCodeAsync(string regimeCode, CancellationToken ct) =>
         GoverningAsync(Today(), regimeCode, ct);
+
+    public Task<PayrollConfiguration?> GetGoverningConfigurationAsync(DateTime day, string regimeCode, CancellationToken ct) =>
+        GoverningAsync(day, regimeCode, ct);
+
+    public async Task LockSeparationAsync(Guid separationRecordId, CancellationToken ct)
+    {
+        if (!db.Database.IsNpgsql() || db.Database.CurrentTransaction is null)
+            return;
+        var key = SeparationLockKey(separationRecordId);
+        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock({key})", ct);
+    }
+
+    /// <summary>The separation's advisory lock key: its id's two halves, mixed with this lock's own salt.</summary>
+    public static long SeparationLockKey(Guid separationRecordId)
+    {
+        var bytes = separationRecordId.ToByteArray();
+        return BitConverter.ToInt64(bytes, 0) ^ BitConverter.ToInt64(bytes, 8) ^ 0x5E064E05_5E064E05L;
+    }
 
     public Task<PayrollConfiguration?> GetPublishedConfigurationForPeriodAsync(
         DateTime periodStart,
@@ -203,7 +225,7 @@ public class PayrollRepository(PayrollDbContext db, IPayrollCalendar? calendar =
             {
                 var tracked = db.DeductionRecords.Local.FirstOrDefault(x => x.Id == d.Id)
                               ?? await db.DeductionRecords.FirstAsync(x => x.Id == d.Id, ct);
-                PayrollInputTakenException.ThrowIfTaken(tracked.AppliedInRunId, payrollRunId);
+                PayrollInputTakenException.ThrowIfTaken(tracked, payrollRunId);
                 tracked.AppliedInRunId = payrollRunId;
             }
             foreach (var a in package.AdjustmentsToApply)
@@ -311,7 +333,7 @@ public class PayrollRepository(PayrollDbContext db, IPayrollCalendar? calendar =
                 {
                     var tracked = db.DeductionRecords.Local.FirstOrDefault(x => x.Id == d.Id)
                                   ?? await db.DeductionRecords.FirstAsync(x => x.Id == d.Id, ct);
-                    PayrollInputTakenException.ThrowIfTaken(tracked.AppliedInRunId, payrollRunId);
+                    PayrollInputTakenException.ThrowIfTaken(tracked, payrollRunId);
                     tracked.AppliedInRunId = payrollRunId;
                 }
 
@@ -445,6 +467,8 @@ public class PayrollRepository(PayrollDbContext db, IPayrollCalendar? calendar =
             recoveriesDeleted += await db.DeductionRecords
                 .Where(d => d.DeductionType == CorrectionRecovery.DeductionType
                             && d.AppliedInRunId == null
+                            // PLAN-64 (P-6): never one a final settlement took (its line names it; the reversal refuses that run).
+                            && d.SettledBySettlementId == null
                             && d.SourceReference != null && chunk.Contains(d.SourceReference))
                 .ExecuteDeleteAsync(ct);
         }

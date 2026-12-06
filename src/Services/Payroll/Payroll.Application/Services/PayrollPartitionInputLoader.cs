@@ -130,6 +130,10 @@ public static class PayrollPartitionInputLoader
 
                             && (d.AppliedInRunId == null || d.AppliedInRunId == run.Id)
 
+                            // PLAN-64 (§2, rule 4): an installment or recovery a settlement took is never a run's, after a rehire too.
+
+                            && d.SettledBySettlementId == null
+
                             && d.ApprovalStatus == ManualInputApprovalStatus.Approved
 
                             && (d.DueDate == null || d.DueDate <= periodEnd)),
