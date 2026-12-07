@@ -1,0 +1,270 @@
+{
+  "shift": "2f18b215-3bdc-4eb5-a411-004513e181a0",
+  "rif": {
+    "Marker": "AC52-RIF-42b53362",
+    "Diwan": "99c03a71-5936-4c53-9dc0-b371abf80771",
+    "Statistic": "b9b3473b-f9ad-4d9f-8614-85b53a7b3954",
+    "Inspection": "518b8508-3bb9-412f-a1cd-96a6009aeea9",
+    "Attendance": "06c58d12-c31d-4655-b436-a333f8bf81fc",
+    "AttendanceDate": "2025-11-22",
+    "Roster": "aaa7045f-b56d-4de3-b28a-2ba8c2c2dba3",
+    "Assignment": "dced6604-d644-48bc-a68c-aa2c0678e3bd",
+    "KeyPosition": "5911e4d5-e4f0-4eb0-8dc2-38702df0a8ea",
+    "Plan": "b593c917-1e1b-4360-a621-ecbe7194787b",
+    "Candidate": "bc1d36e2-f5f4-4753-bfd9-c5f17658b608"
+  },
+  "alep": {
+    "Marker": "AC52-ALEP-42b53362",
+    "Diwan": "88e1d680-c5f0-4f76-97a6-612540eb9e4c",
+    "Statistic": "c5c30397-95fd-462d-9318-e28f15d9b7c7",
+    "Inspection": "765ec81c-ada2-4b59-a620-0f910c8048b8",
+    "Attendance": "69bedaa0-94a6-4afb-a5d7-a07d1a273fa2",
+    "AttendanceDate": "2025-05-09",
+    "Roster": "6b062c24-93cc-406a-9093-e0cd495cc3a3",
+    "Assignment": "e7989a4f-c801-4dfc-a1fe-87b2c9b312c0",
+    "KeyPosition": "649a321b-307b-41fb-b19b-0d05acd44c14",
+    "Plan": "83caffe1-45f2-48b5-b9f0-54415fd3e60c",
+    "Candidate": "55839e23-9ce5-4bb6-856e-77cf33f41c1e"
+  },
+  "lists": [
+    {
+      "name": "diwan",
+      "ownPath": "ui/hr-core/DiwanCorrespondences?q=42b53362",
+      "foreignPath": "ui/hr-core/DiwanCorrespondences?q=42b53362",
+      "ownShown": true,
+      "foreignShown": false,
+      "foreignShownCentrally": true
+    },
+    {
+      "name": "statistics",
+      "ownPath": "ui/hr-core/HrStatisticReports?q=42b53362",
+      "foreignPath": "ui/hr-core/HrStatisticReports?q=42b53362",
+      "ownShown": true,
+      "foreignShown": false,
+      "foreignShownCentrally": true
+    },
+    {
+      "name": "inspections",
+      "ownPath": "ui/hr-core/FieldInspectionVisits?q=42b53362",
+      "foreignPath": "ui/hr-core/FieldInspectionVisits?q=42b53362",
+      "ownShown": true,
+      "foreignShown": false,
+      "foreignShownCentrally": true
+    },
+    {
+      "name": "attendance",
+      "ownPath": "ui/hr-core/DailyAttendanceRecords?dateFrom=2025-11-22\u0026dateTo=2025-11-22",
+      "foreignPath": "ui/hr-core/DailyAttendanceRecords?dateFrom=2025-05-09\u0026dateTo=2025-05-09",
+      "ownShown": true,
+      "foreignShown": false,
+      "foreignShownCentrally": true
+    },
+    {
+      "name": "rosters",
+      "ownPath": "ui/hr-core/Rosters?q=42b53362",
+      "foreignPath": "ui/hr-core/Rosters?q=42b53362",
+      "ownShown": true,
+      "foreignShown": false,
+      "foreignShownCentrally": true
+    },
+    {
+      "name": "key-positions",
+      "ownPath": "ui/hr-core/KeyPositions?q=42b53362",
+      "foreignPath": "ui/hr-core/KeyPositions?q=42b53362",
+      "ownShown": true,
+      "foreignShown": false,
+      "foreignShownCentrally": true
+    },
+    {
+      "name": "succession",
+      "ownPath": "ui/hr-core/SuccessionPlans?year=2026",
+      "foreignPath": "ui/hr-core/SuccessionPlans?year=2026",
+      "ownShown": true,
+      "foreignShown": false,
+      "foreignShownCentrally": true
+    }
+  ],
+  "exportHasOwnEmployee": true,
+  "exportHasForeignEmployee": false,
+  "answers": [
+    {
+      "Step": "attendance-details",
+      "Expected": 404,
+      "Actual": 404
+    },
+    {
+      "Step": "attendance-edit-get",
+      "Expected": 404,
+      "Actual": 404
+    },
+    {
+      "Step": "attendance-edit",
+      "Expected": 404,
+      "Actual": 404
+    },
+    {
+      "Step": "attendance-delete",
+      "Expected": 404,
+      "Actual": 404
+    },
+    {
+      "Step": "attendance-create-foreign-employee",
+      "Expected": 404,
+      "Actual": 404
+    },
+    {
+      "Step": "attendance-edit-own-to-foreign-employee",
+      "Expected": 200,
+      "Actual": 200
+    },
+    {
+      "Step": "roster-details",
+      "Expected": 404,
+      "Actual": 404
+    },
+    {
+      "Step": "roster-add-assignment",
+      "Expected": 404,
+      "Actual": 404
+    },
+    {
+      "Step": "roster-remove-assignment",
+      "Expected": 404,
+      "Actual": 404
+    },
+    {
+      "Step": "roster-delete",
+      "Expected": 404,
+      "Actual": 404
+    },
+    {
+      "Step": "own-roster-foreign-employee",
+      "Expected": 404,
+      "Actual": 404
+    },
+    {
+      "Step": "roster-create-foreign-unit",
+      "Expected": 404,
+      "Actual": 404
+    },
+    {
+      "Step": "key-position-edit-get",
+      "Expected": 404,
+      "Actual": 404
+    },
+    {
+      "Step": "key-position-edit",
+      "Expected": 404,
+      "Actual": 404
+    },
+    {
+      "Step": "key-position-delete",
+      "Expected": 404,
+      "Actual": 404
+    },
+    {
+      "Step": "key-position-create-foreign-unit",
+      "Expected": 404,
+      "Actual": 404
+    },
+    {
+      "Step": "plan-details",
+      "Expected": 404,
+      "Actual": 404
+    },
+    {
+      "Step": "plan-add-candidate",
+      "Expected": 404,
+      "Actual": 404
+    },
+    {
+      "Step": "plan-remove-candidate",
+      "Expected": 404,
+      "Actual": 404
+    },
+    {
+      "Step": "plan-delete",
+      "Expected": 404,
+      "Actual": 404
+    },
+    {
+      "Step": "plan-create-on-foreign-key-position",
+      "Expected": 404,
+      "Actual": 404
+    },
+    {
+      "Step": "diwan-create-foreign-unit",
+      "Expected": 404,
+      "Actual": 404
+    },
+    {
+      "Step": "diwan-create-foreign-employee",
+      "Expected": 404,
+      "Actual": 404
+    },
+    {
+      "Step": "statistic-create-foreign-unit",
+      "Expected": 404,
+      "Actual": 404
+    },
+    {
+      "Step": "inspection-create-foreign-unit",
+      "Expected": 404,
+      "Actual": 404
+    },
+    {
+      "Step": "shift-create-central-only",
+      "Expected": 403,
+      "Actual": 403
+    },
+    {
+      "Step": "invalid-scope-attendance-details",
+      "Expected": 403,
+      "Actual": 403
+    },
+    {
+      "Step": "invalid-scope-rosters",
+      "Expected": 403,
+      "Actual": 403
+    }
+  ],
+  "before": {
+    "diwan": "1:63d92f8be12f9f1a93b93e3a58ff70ae",
+    "statistic": "1:88f4d0ee5ee2c0de59f8bf8b58b9dcac",
+    "inspection": "1:27bec0ee555c0f9d0eed41f92e1f29d8",
+    "attendance": "23:de728101c59290daa4c4eb94f2086068",
+    "ownAttendance": "a0000001-0000-4000-8000-000000000201|2025-11-22|0|AC52-RIF-42b53362",
+    "roster": "1:586c8dd5b0bf47a12500b2d0dc4e34d9",
+    "assignments": "2:74405a99603d968bdff428f4424361be",
+    "keyPosition": "1:b3387b522886ed5d54035036cc1fb63a",
+    "plans": "1:1b79aa689ec1f6e42aa94ba8b442eefb",
+    "candidates": "1:40184859bccb0b0e740cc5234e5b35d1",
+    "refusedDiwan": "0",
+    "refusedStatistic": "0",
+    "refusedInspection": "0",
+    "refusedRoster": "0",
+    "refusedKeyPosition": "0",
+    "refusedAttendance": "0",
+    "refusedShift": "0"
+  },
+  "after": {
+    "diwan": "1:63d92f8be12f9f1a93b93e3a58ff70ae",
+    "statistic": "1:88f4d0ee5ee2c0de59f8bf8b58b9dcac",
+    "inspection": "1:27bec0ee555c0f9d0eed41f92e1f29d8",
+    "attendance": "23:de728101c59290daa4c4eb94f2086068",
+    "ownAttendance": "a0000001-0000-4000-8000-000000000201|2025-11-22|0|AC52-RIF-42b53362",
+    "roster": "1:586c8dd5b0bf47a12500b2d0dc4e34d9",
+    "assignments": "2:74405a99603d968bdff428f4424361be",
+    "keyPosition": "1:b3387b522886ed5d54035036cc1fb63a",
+    "plans": "1:1b79aa689ec1f6e42aa94ba8b442eefb",
+    "candidates": "1:40184859bccb0b0e740cc5234e5b35d1",
+    "refusedDiwan": "0",
+    "refusedStatistic": "0",
+    "refusedInspection": "0",
+    "refusedRoster": "0",
+    "refusedKeyPosition": "0",
+    "refusedAttendance": "0",
+    "refusedShift": "0"
+  },
+  "refusedRows": []
+}

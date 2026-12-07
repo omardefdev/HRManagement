@@ -1,0 +1,12 @@
+{
+  "step": "52c-order-cancel-br1-mgr",
+  "method": "POST",
+  "url": "/ui/admin-logistics/SupplyOrders/Cancel/ebc43ad1-a075-4761-b74d-4e1602f8065a",
+  "statusCode": 404,
+  "capturedAtUtc": "2026-12-07T21:51:07.1304182Z",
+  "body": {
+    "fields": [],
+    "postStatus": 404,
+    "final": "/ui/admin-logistics/SupplyOrders/Cancel/ebc43ad1-a075-4761-b74d-4e1602f8065a"
+  }
+}

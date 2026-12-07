@@ -1,0 +1,39 @@
+{
+  "run": "14da8307-1de2-4c8c-9f22-765697900533",
+  "batch": "83ecf042-128f-4ae9-82cf-1edcdd22ff88",
+  "cycle": {
+    "approvals": {
+      "approvalsGiven": 2,
+      "approvalsRequired": 2,
+      "secondApprover": "a-payroll-approver-2"
+    },
+    "review": {
+      "review": {
+        "recordId": "d5034972-9a35-455c-ac39-0704674e4ec2",
+        "openedBy": "auditor",
+        "closedBy": "a-auditor-2",
+        "opened": 200,
+        "closed": 200
+      }
+    }
+  },
+  "first": "fd0188af-3777-4843-920c-2dbfdf9ff67a",
+  "second": "fcff5a37-f130-d745-93a8-dba17f84d6f2",
+  "third": "fce5c855-8f48-4948-84e4-47e8e0a08ee5",
+  "afterSending": [
+    "Held|PAYMENT-HOLD",
+    "Held|PAYMENT-HOLD",
+    "Submitted|"
+  ],
+  "fr04": "fcff5a37-f130-d745-93a8-dba17f84d6f2,fd0188af-3777-4843-920c-2dbfdf9ff67a",
+  "holds": 2,
+  "correction": "8f00c3ce-9ada-4466-a2ef-7ded5dbdd95c",
+  "correctionAlerts": "",
+  "adjustment": "32678e05-47bc-447d-8d85-9df10e502a61",
+  "adjustmentRun": "8f00c3ce-9ada-4466-a2ef-7ded5dbdd95c",
+  "afterRelease": [
+    "Submitted|",
+    "Submitted|"
+  ],
+  "leftovers": "2|1|0|0|0|0"
+}

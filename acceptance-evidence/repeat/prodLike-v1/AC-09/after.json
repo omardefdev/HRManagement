@@ -1,0 +1,21 @@
+{
+  "scenario": "09",
+  "checks": {
+    "requisition": "4c4e9de5-b6b4-49d1-971d-cae29a72f85f",
+    "status": "PendingApproval",
+    "workflowInstance": "015bbd73-7b92-4447-9d1c-24eaf2982ae2",
+    "workflow": "RECRUITMENT-REQUISITION-APPROVAL",
+    "ledger": [
+      {
+        "Domain": "Core.Recruitment",
+        "Action": "SubmitForApproval",
+        "Mode": "Shadow",
+        "Tenant": "a0000001-0000-4000-8000-000000000001",
+        "allowed": true,
+        "matched": [
+          "R-REQ-SUBMIT"
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "step": "58a-fund-60-payroll-approver",
+  "method": "POST",
+  "url": "/api/payroll/payment-batches/a7801dae-87e2-4960-b35a-4fb2242d0266/funding-decisions",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:49:14.9615638Z",
+  "body": {
+    "id": "f72fc5dc-10c1-4d0e-890e-d934419428aa"
+  }
+}

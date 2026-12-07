@@ -1,0 +1,32 @@
+{
+  "auditQuery": "explicit",
+  "source": "hr_core_db.AuditLogs",
+  "correlationId": "ab291fe6-3ada-4666-b91b-740a92497ca1",
+  "rows": [
+    "RecruitmentRequisition|Created|2026-12-07T21:50:37",
+    "RecruitmentRequisition|Updated|2026-12-07T21:50:37",
+    "RecruitmentRequisition|Updated|2026-12-07T21:50:38",
+    "RecruitmentRequisition|Updated|2026-12-07T21:50:38",
+    "RecruitmentRequisition|Updated|2026-12-07T21:50:38",
+    "RecruitmentApplication|Created|2026-12-07T21:50:38",
+    "RecruitmentApplication|Updated|2026-12-07T21:50:38",
+    "RecruitmentApplication|DeclareCoi|2026-12-07T21:50:39",
+    "RecruitmentApplication|Updated|2026-12-07T21:50:39",
+    "RecruitmentApplication|Updated|2026-12-07T21:50:39",
+    "RecruitmentApplication|Updated|2026-12-07T21:50:39",
+    "RecruitmentApplication|Updated|2026-12-07T21:50:39",
+    "RecruitmentApplication|Updated|2026-12-07T21:50:39",
+    "RecruitmentApplication|Updated|2026-12-07T21:50:39",
+    "RecruitmentApplication|Updated|2026-12-07T21:50:40",
+    "OfferLetter|Created|2026-12-07T21:50:40",
+    "RecruitmentApplication|Updated|2026-12-07T21:50:40",
+    "OfferLetter|Updated|2026-12-07T21:50:40",
+    "OfferLetter|Updated|2026-12-07T21:50:40",
+    "OfferLetter|AcceptOffer|2026-12-07T21:50:41",
+    "OfferLetter|Updated|2026-12-07T21:50:41",
+    "RecruitmentApplication|Updated|2026-12-07T21:50:41",
+    "RecruitmentApplication|Updated|2026-12-07T21:50:41",
+    "RecruitmentRequisition|Updated|2026-12-07T21:50:41",
+    "OfferLetter|Updated|2026-12-07T21:50:41"
+  ]
+}

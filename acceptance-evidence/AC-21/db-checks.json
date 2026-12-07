@@ -1,0 +1,14 @@
+{
+  "source": "API reads (GET api/payroll/runs/{id}, provenance)",
+  "month": "2024-01",
+  "runAId": "81b1280a-9e39-417e-b85e-594c4091fd3e",
+  "runBId": "872216c8-a195-44ac-bacd-7a8ca8e19167",
+  "signaturesMatch": true,
+  "configHashMatch": true,
+  "lineCountA": 1102,
+  "lineCountB": 1102,
+  "differenceCount": 0,
+  "cancelledThroughApi": 2,
+  "statusA": "Cancelled",
+  "statusB": "Cancelled"
+}

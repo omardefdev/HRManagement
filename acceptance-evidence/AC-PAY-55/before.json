@@ -1,0 +1,9 @@
+{
+  "scenario": "55e",
+  "domainSnapshot": "explicit",
+  "run": "41e4a4a3-545c-4a49-81a2-143662885bcd",
+  "lines": 1102,
+  "linesWithoutAccount": 1087,
+  "anEmployeeWithoutAccount": "011ef276-2c6f-e84b-b0da-7a325b6bb279",
+  "ownerAccounts": "3:1b4593ae-9c04-4de7-bccf-49c030b770ca,1:e6c08a8d-65de-435b-acbc-f0aa93da574c"
+}

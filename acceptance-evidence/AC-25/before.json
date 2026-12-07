@@ -1,0 +1,23 @@
+{
+  "runId": "80d2060b-0a71-47dc-ba72-4ad50dd7e508",
+  "batchId": "49509cca-188a-4f1a-b2f8-dbd663b72101",
+  "sharedAccountEmployees": [
+    "ff851bc8-a7db-ba43-9993-af1d5940754f",
+    "ff3f1a55-85c4-c04b-99ce-8c2c7652de40"
+  ],
+  "ownAccountEmployee": "ff29711f-342e-154e-b13b-236e11023029",
+  "approvals": {
+    "approvalsGiven": 2,
+    "approvalsRequired": 2,
+    "secondApprover": "a-payroll-approver-2"
+  },
+  "review": {
+    "review": {
+      "recordId": "6992c11c-7d2e-420f-889a-7d7df2f24c01",
+      "openedBy": "auditor",
+      "closedBy": "a-auditor-2",
+      "opened": 200,
+      "closed": 200
+    }
+  }
+}

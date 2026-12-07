@@ -1,0 +1,8 @@
+{
+  "step": "lookup-with-a-tenant-header-and-no-session",
+  "method": "GET",
+  "url": "/api/hr-core/api/lookup/employees/a0000001-0000-4000-8000-000000000201",
+  "statusCode": 404,
+  "capturedAtUtc": "2026-12-07T21:49:42.9620057Z",
+  "body": "{\u0022type\u0022:\u0022https://tools.ietf.org/html/rfc9110#section-15.5.5\u0022,\u0022title\u0022:\u0022Not Found\u0022,\u0022status\u0022:404,\u0022traceId\u0022:\u002200-eff41771ceec93fb6b51e5e8cef0466d-6e997bc1113a2a69-00\u0022}"
+}

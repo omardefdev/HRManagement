@@ -1,0 +1,7 @@
+{
+  "step": "51a-hr-core-shifts-create-ess",
+  "method": "POST",
+  "url": "/ui/hr-core/Shifts/Create/Ess",
+  "statusCode": 403,
+  "capturedAtUtc": "2026-12-07T21:51:14.3708575Z"
+}

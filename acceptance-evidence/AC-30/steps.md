@@ -1,7 +1,11 @@
-# AC-30 S2S file reference rejection (IAM-004)
+# AC-30 a file reference needs the reference scope: allowed with it, refused without it and nothing written (IAM-004)
 
 - Persona: `a-file-custodian`
-- Correlation ID: `28db7094-4e4c-46cc-a6ff-5a1d0b10400c`
-- HTTP observations: `0`
+- Correlation ID: `2c99aa6a-b6da-4b40-9bff-8a670fc1f86c`
+- HTTP observations: `3`
 
-The scenario was verified through assertions, scripts, or database checks recorded in the companion evidence files.
+## Observed requests
+
+- `POST /api/files` -> `201`
+- `POST /api/files/3d30601e-6df1-40ae-adbb-c9b9fc29fc79/references` -> `200`
+- `POST /api/files/3d30601e-6df1-40ae-adbb-c9b9fc29fc79/references` -> `401`

@@ -1,0 +1,7 @@
+{
+  "step": "consent-AC-SEP-61-hahlegce-token-a-clinician",
+  "method": "GET",
+  "url": "/ui/hr-health/MedicalRecords/Details/71578efb-9e2a-483d-8714-257a759920f5",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:55:04.8241391Z"
+}

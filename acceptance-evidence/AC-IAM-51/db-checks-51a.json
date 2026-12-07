@@ -1,0 +1,47 @@
+{
+  "pages": [
+    {
+      "persona": "a-ess-supervisory",
+      "path": "ui/ess/EssPortal",
+      "stylesheet": "/ui/hr-core/lib/fontawesome/css/all.min.css",
+      "status": 200
+    },
+    {
+      "persona": "a-ess-supervisory",
+      "path": "ui/hr-core/EssPortal",
+      "stylesheet": "/ui/hr-core/lib/fontawesome/css/all.min.css",
+      "status": 200
+    },
+    {
+      "persona": "a-ess-approver",
+      "path": "ui/ess/EssPortal",
+      "stylesheet": "/ui/hr-core/lib/fontawesome/css/all.min.css",
+      "status": 200
+    },
+    {
+      "persona": "a-ess-approver",
+      "path": "ui/hr-core/EssPortal",
+      "stylesheet": "/ui/hr-core/lib/fontawesome/css/all.min.css",
+      "status": 200
+    },
+    {
+      "persona": "employee-a",
+      "path": "ui/ess/EssPortal",
+      "stylesheet": "/ui/hr-core/lib/fontawesome/css/all.min.css",
+      "status": 200
+    },
+    {
+      "persona": "employee-a",
+      "path": "ui/hr-core/EssPortal",
+      "stylesheet": "/ui/hr-core/lib/fontawesome/css/all.min.css",
+      "status": 200
+    }
+  ],
+  "essShiftsCreate": 404,
+  "essAuditDecision": "Denied:EssNotExposed",
+  "hrCoreShiftsCreateEss": 403,
+  "essDelegationsCreate": 404,
+  "essCorrectionApprove": 404,
+  "correction": "6968026c-dad2-4fad-b3e4-9d163bed232a",
+  "statusAfterOwnPath": "1"
+}

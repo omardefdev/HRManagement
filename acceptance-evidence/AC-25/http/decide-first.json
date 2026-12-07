@@ -1,0 +1,10 @@
+{
+  "step": "decide-first",
+  "method": "POST",
+  "url": "/api/payroll/dual-control/6de21222-d949-4c40-83cf-82bc4dd1cf83/decide",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:50:26.8268502Z",
+  "body": {
+    "id": "6de21222-d949-4c40-83cf-82bc4dd1cf83"
+  }
+}

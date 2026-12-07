@@ -1,0 +1,7 @@
+{
+  "step": "63a-requisition-cancel-token-central-a",
+  "method": "GET",
+  "url": "/ui/hr-core/RecruitmentRequisitions/Details/8693a56c-de93-4b24-b5a1-c00ff5f583d4",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:50:00.0954709Z"
+}

@@ -1,0 +1,8 @@
+{
+  "step": "52d-52d-br1-list-br1-mgr",
+  "method": "GET",
+  "url": "/api/hr-core/api/workflow-instances",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:50:57.8505632Z",
+  "body": "[{\u0022definitionId\u0022:\u0022a1bce016-2fab-4bbe-aa12-16312c95bf6f\u0022,\u0022definitionVersion\u0022:2,\u0022entityType\u0022:\u0022AssetAssignment\u0022,\u0022entityId\u0022:\u0022ff762aca-3936-4fe2-a924-152f82b2cb95\u0022,\u0022currentStepLevel\u0022:1,\u0022status\u0022:1,\u0022stepHistoryJson\u0022:\u0022[]\u0022,\u0022contextJson\u0022:\u0022{\\\u0022assetId\\\u0022:\\\u0022bd400adf-bbad-4c44-b4ca-a3c353af3c0e\\\u0022,\\\u0022tagNumber\\\u0022:\\\u0022S2S42-bd400adfbbad4c44b4caa3c353af3c0e\\\u0022,\\\u0022isPrivileged\\\u0022:\\\u0022true\\\u0022,\\\u0022value\\\u0022:\\\u00221000\\\u0022,\\\u0022employeeId\\\u0022:\\\u0022a0000001-0000-4000-8000-000000000201\\\u0022}\u0022,\u0022initiatedBy\u0022:\u0022647a572a-5977-654a-9e7d-b7cc0fe3be5e\u0022,\u0022initiatedByName\u0022:\u0022acc-a-logistics-maker\u0022,\u0022startedAt\u0022:\u00222026-12-07T21:48:58.822614Z\u0022,\u0022completedAt\u0022:null,\u0022"
+}

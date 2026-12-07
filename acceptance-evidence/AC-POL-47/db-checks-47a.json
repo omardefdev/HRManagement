@@ -1,0 +1,10 @@
+{
+  "discardedSeededDraft": false,
+  "draftA": "effe0615-2030-497f-8ddf-4f008f0aff02",
+  "copiedRules": "ACC-R-PRIV-EVIDENCE:10:{\u0022all\u0022:[{\u0022field\u0022:\u0022isPrivileged\u0022,\u0022operator\u0022:\u0022Equals\u0022,\u0022value\u0022:\u0022true\u0022}]}:[{\u0022effect\u0022:\u0022RequireEvidence\u0022}]",
+  "approverAdds": 403,
+  "authorPublishes": 403,
+  "publication": "775c2919-e97a-1446-ab7e-eeea07401beb|3050520d-0648-324b-988f-875c4d6ccca9|Manual|policy-author|hr-management-approver",
+  "selfPublish": 403,
+  "selfBody": "{\u0022error\u0022:\u0022four-eyes: \u0644\u0627 \u064A\u0646\u0634\u0631 \u0623\u062D\u062F \u0645\u0633\u0648\u062F\u0629 \u062D\u0631\u0651\u0631\u0647\u0627\u0022}"
+}

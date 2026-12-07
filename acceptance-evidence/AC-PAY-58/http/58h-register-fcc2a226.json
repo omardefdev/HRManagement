@@ -1,0 +1,13 @@
+{
+  "step": "58h-register-fcc2a226",
+  "method": "POST",
+  "url": "/api/payroll/employees/fcc2a226-af53-e746-807f-f1e3e051ecd3/bank-accounts",
+  "statusCode": 201,
+  "capturedAtUtc": "2026-12-07T21:49:39.2209478Z",
+  "body": {
+    "accountId": "093e4d0f-f935-43d5-827e-a2b9d08f7b64",
+    "status": "PendingVerification",
+    "retiredAccountId": null,
+    "holdsPlaced": 0
+  }
+}

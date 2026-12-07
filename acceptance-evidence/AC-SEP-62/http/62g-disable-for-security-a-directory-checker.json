@@ -1,0 +1,14 @@
+{
+  "step": "62g-disable-for-security-a-directory-checker",
+  "method": "POST",
+  "url": "/ui/auth-directory/AuthUsers/Edit/793f8922-5da7-47eb-8c75-d54fddb1ee22",
+  "statusCode": 302,
+  "capturedAtUtc": "2026-12-07T21:41:14.6659318Z",
+  "body": {
+    "fields": [
+      "isActive=false"
+    ],
+    "location": "/ui/auth-directory/AuthUsers/Details/793f8922-5da7-47eb-8c75-d54fddb1ee22",
+    "alerts": "\u062A\u0645 \u062A\u062D\u062F\u064A\u062B \u0627\u0644\u0645\u0633\u062A\u062E\u062F\u0645"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "step": "58h-settle-a-payroll-poster",
+  "method": "POST",
+  "url": "/api/payroll/payment-batches/fed95f80-3205-41f6-af3a-80e7fe8a369e/settlement-requests",
+  "statusCode": 202,
+  "capturedAtUtc": "2026-12-07T21:49:41.9623188Z",
+  "body": {
+    "requestId": "2b387d55-3ef7-4873-880d-2ca8e38a79a8",
+    "status": "Pending"
+  }
+}

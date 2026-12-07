@@ -1,0 +1,89 @@
+{
+  "scenarios": {
+    "60g": {
+      "status": "Pass",
+      "reason": null,
+      "correlationId": "18a022e1-b9b2-4bd8-8af5-f65ce1c29f8b",
+      "recordedAtUtc": "2026-12-07T21:54:15.1181231Z",
+      "testClass": "AcSep60SeparationGovernanceTests",
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+    },
+    "60c": {
+      "status": "Pass",
+      "reason": null,
+      "correlationId": "afc67f88-d9be-4ee9-9f25-626f26e3755e",
+      "recordedAtUtc": "2026-12-07T21:54:18.0528366Z",
+      "testClass": "AcSep60SeparationGovernanceTests",
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+    },
+    "60a": {
+      "status": "Pass",
+      "reason": null,
+      "correlationId": "1e1026d1-8efe-4004-93a1-18cca5590ecc",
+      "recordedAtUtc": "2026-12-07T21:54:21.3280418Z",
+      "testClass": "AcSep60SeparationGovernanceTests",
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+    },
+    "60f": {
+      "status": "Pass",
+      "reason": null,
+      "correlationId": "43924fe2-cdbe-4199-98ae-d3d3d3ade23c",
+      "recordedAtUtc": "2026-12-07T21:54:28.2598783Z",
+      "testClass": "AcSep60SeparationGovernanceTests",
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+    },
+    "60h": {
+      "status": "Pass",
+      "reason": null,
+      "correlationId": "072532ea-3719-4f15-b698-5edcb78039c3",
+      "recordedAtUtc": "2026-12-07T21:54:31.6712657Z",
+      "testClass": "AcSep60SeparationGovernanceTests",
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+    },
+    "60d": {
+      "status": "Pass",
+      "reason": null,
+      "correlationId": "1ca32976-85ad-462d-89e7-f56659c126c5",
+      "recordedAtUtc": "2026-12-07T21:54:35.1192772Z",
+      "testClass": "AcSep60SeparationGovernanceTests",
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+    },
+    "60e": {
+      "status": "Pass",
+      "reason": null,
+      "correlationId": "513154bd-4993-4399-bfcf-4532171cd98e",
+      "recordedAtUtc": "2026-12-07T21:54:38.4551089Z",
+      "testClass": "AcSep60SeparationGovernanceTests",
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+    },
+    "60b": {
+      "status": "Pass",
+      "reason": null,
+      "correlationId": "33433325-3795-474e-ac5c-45f8c9065258",
+      "recordedAtUtc": "2026-12-07T21:54:45.6562483Z",
+      "testClass": "AcSep60SeparationGovernanceTests",
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+    },
+    "60i": {
+      "status": "Pass",
+      "reason": null,
+      "correlationId": "bf82c284-85a5-4b7f-9a1d-6e341c38aa82",
+      "recordedAtUtc": "2026-12-07T22:08:48.8689798Z",
+      "testClass": "AcSep60OutcomeSweepTests",
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+    }
+  },
+  "status": "Pass",
+  "reason": null,
+  "correlationId": "bf82c284-85a5-4b7f-9a1d-6e341c38aa82",
+  "recordedAtUtc": "2026-12-07T22:08:48.8689798Z"
+}

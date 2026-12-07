@@ -1,0 +1,4 @@
+1. central-a discards the seeded v3 draft (one draft per template), creates a draft: its rules are v2's; adds ACC-P47-CAT (category Equals 'أصول ثابتة' -> RequireEvidence).
+2. Negatives: a-management-approver adds a rule -> 403 (not an author); central-a publishes -> 403 (not an approver).
+3. a-management-approver publishes: 200; POST api/policies/evaluate returns the new version and matches ACC-P47-CAT; the publication records maker central-a, checker a-management-approver, Manual, policy-author/hr-management-approver (the checker's real role).
+4. Negative: a draft whose CreatedBy is the approver, published by the approver with forceSameActorForLab=true in the body -> 403 and it stays a draft (then discarded).

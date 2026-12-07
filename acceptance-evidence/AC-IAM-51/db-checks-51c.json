@@ -1,0 +1,15 @@
+{
+  "aCorrelation": "3754856809a04480a53aac754113f9f9",
+  "bCorrelation": "cab67edf467d434091be82c781629d5c",
+  "auditPage": 200,
+  "bSeesB": 1,
+  "bSeesA": 0,
+  "platformA": 1,
+  "platformB": 1,
+  "refused": {
+    "employee-a Home/Audit": "302 http://localhost:6200/Account/AccessDenied?ReturnUrl=%2FHome%2FAudit",
+    "employee-a ops/audit-search": "302 http://localhost:6200/Account/AccessDenied?ReturnUrl=%2Fops%2Faudit-search",
+    "central-a Home/Audit": "302 http://localhost:6200/Account/AccessDenied?ReturnUrl=%2FHome%2FAudit",
+    "central-a ops/audit-search": "302 http://localhost:6200/Account/AccessDenied?ReturnUrl=%2Fops%2Faudit-search"
+  }
+}

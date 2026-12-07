@@ -1,0 +1,7 @@
+{
+  "step": "edit-pending-negative",
+  "method": "POST",
+  "url": "/ui/compliance/DisciplinaryActions/Edit/16afa46d-9a0e-4fff-a888-c9773cf4f9b6",
+  "statusCode": 302,
+  "capturedAtUtc": "2026-12-07T22:00:47.3053639Z"
+}

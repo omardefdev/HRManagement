@@ -1,0 +1,12 @@
+{
+  "step": "58g-correction-scan-payroll-processor",
+  "method": "POST",
+  "url": "/api/payroll/runs/8f00c3ce-9ada-4466-a2ef-7ded5dbdd95c/fraud-scan",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:49:37.3312251Z",
+  "body": {
+    "alertsCreated": 0,
+    "holdsCreated": 0,
+    "holdIds": []
+  }
+}

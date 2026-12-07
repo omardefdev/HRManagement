@@ -1,0 +1,3 @@
+1. a-idcard submits a card request and a-idcard-2 approves it from the inbox (PLAN-46): Approved, one HR.Core instance.
+2. a-idcard processes the approved request: one ledger row for it, Mode Shadow, CallerClientId svc-idcard, the agency's tenant, an allow; its facts hash is the hash of {purpose, action} as the builder sends them.
+3. Negative: the row carries no TriggerWorkflow; the request still has exactly its one approval instance and the total of instances did not move (psql); the effective IDCard.Lifecycle version holds no R-ID-PROCESS and no rule that triggers a workflow.

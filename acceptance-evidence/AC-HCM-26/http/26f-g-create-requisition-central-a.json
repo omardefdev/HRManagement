@@ -3,7 +3,7 @@
   "method": "POST",
   "url": "/ui/hr-core/RecruitmentRequisitions/Create",
   "statusCode": 200,
-  "capturedAtUtc": "2026-11-06T20:51:47.8122902Z",
+  "capturedAtUtc": "2026-12-07T21:43:01.6524810Z",
   "body": {
     "fields": [
       "ScopeOrgUnitId=a0000001-0000-4000-8000-000000000102",
@@ -15,11 +15,11 @@
       "PublishingChannel=PublicOnly"
     ],
     "postStatus": 302,
-    "redirect": "/ui/hr-core/RecruitmentRequisitions/Details/1e9fb065-a368-4499-939f-59c4a19682ea",
+    "redirect": "/ui/hr-core/RecruitmentRequisitions/Details/884604c3-1fed-40fc-9f99-65fd20612ec5",
     "setCookies": [
       ".AspNetCore.Mvc.CookieTempDataProvider"
     ],
-    "final": "/ui/hr-core/RecruitmentRequisitions/Details/1e9fb065-a368-4499-939f-59c4a19682ea",
+    "final": "/ui/hr-core/RecruitmentRequisitions/Details/884604c3-1fed-40fc-9f99-65fd20612ec5",
     "alerts": [
       "\u003Ci class=\u0022fas fa-check-circle\u0022\u003E"
     ]

@@ -1,4 +1,33 @@
 {
-  "explicitDatabaseQuery": false,
-  "note": "No separate database query was required or captured for this scenario."
+  "source": "API reads (GET api/payroll/runs/{id}, freeze-status) and the answers above",
+  "month": "2026-08",
+  "runId": "bb401b2a-5d7e-4f46-b71f-266c6f88a9d2",
+  "resultsFrozen": true,
+  "creatorApprove": 403,
+  "multiroleApprove": {
+    "status": 403,
+    "error": "\u0631\u064F\u0641\u0636 \u0627\u0644\u0641\u0639\u0644: \u0631\u0645\u0632 \u062F\u062E\u0648\u0644\u0643 \u064A\u062D\u0645\u0644 \u062F\u0648\u0631\u064A\u0646 \u0645\u062A\u0639\u0627\u0631\u0636\u064A\u0646 (payroll-approver \u0648payroll-poster) \u2014 \u0644\u0627 \u064A\u062C\u0648\u0632 \u0627\u0644\u062C\u0645\u0639 \u0628\u064A\u0646 \u0627\u0639\u062A\u0645\u0627\u062F \u0627\u0644\u062A\u0634\u063A\u064A\u0644 \u0648\u062A\u0631\u062D\u064A\u0644\u0647. \u0644\u0627 \u064A\u064F\u0646\u0641\u064E\u0651\u0630 \u0641\u0639\u0644 \u0645\u0627\u0644\u064A \u062D\u062A\u0649 \u064A\u064F\u0635\u062D\u064E\u0651\u062D \u0625\u0633\u0646\u0627\u062F \u0623\u062F\u0648\u0627\u0631\u0643 (\u0641\u0635\u0644 \u0627\u0644\u0645\u0647\u0627\u0645)."
+  },
+  "approvals": {
+    "approvalsGiven": 2,
+    "approvalsRequired": 2,
+    "secondApprover": "a-payroll-approver-2"
+  },
+  "approverPost": 403,
+  "postBeforeReview": {
+    "status": 400,
+    "error": "\u064A\u062C\u0628 \u0623\u0646 \u064A\u0641\u062A\u062D \u0645\u062F\u0642\u0642 \u0633\u062C\u0644 \u0645\u0631\u0627\u062C\u0639\u0629 \u0644\u0644\u062A\u0634\u063A\u064A\u0644 \u0648\u064A\u063A\u0644\u0642\u0647 \u0645\u062F\u0642\u0642 \u0622\u062E\u0631 \u0642\u0628\u0644 \u0627\u0644\u062A\u0631\u062D\u064A\u0644."
+  },
+  "review": {
+    "review": {
+      "recordId": "8c987df4-c4de-4066-b53d-ce6fc80bf931",
+      "openedBy": "auditor",
+      "closedBy": "a-auditor-2",
+      "opened": 200,
+      "closed": 200
+    }
+  },
+  "posted": 200,
+  "status": "Posted",
+  "paymentBatchId": "a01d394f-205d-4a21-82c7-49a49fc3f5d0"
 }

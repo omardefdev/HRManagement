@@ -1,0 +1,61 @@
+{
+  "step": "64i-64i-settlement-payroll-approver",
+  "method": "GET",
+  "url": "/api/payroll/end-of-service/settlements/93764de6-304e-4e47-9bea-06cffe591977",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:51:00.8041159Z",
+  "body": {
+    "id": "93764de6-304e-4e47-9bea-06cffe591977",
+    "employeeId": "b9611ddb-e0ec-4b62-adc4-3e1aa23f4265",
+    "separationRecordId": "16b5c4b0-6822-4c95-8b71-be548a65384e",
+    "separationType": "Death",
+    "effectiveDate": "2026-12-08",
+    "status": "OnHold",
+    "stage": "Draft",
+    "holdReason": "\u0628\u0627\u0646\u062A\u0638\u0627\u0631 \u062D\u0635\u0631 \u0627\u0644\u0625\u0631\u062B",
+    "payee": "Estate",
+    "clearanceStatus": "Closed",
+    "revision": 1,
+    "serviceYears": 0.19,
+    "netSettlement": 0.00,
+    "netPayable": 0.00,
+    "receivableAmount": 0.00,
+    "inputsHash": "ce8f0560994838bdc499d281ed6fbd1f8044d2956cdb0d9078b0ac85ec33ef2b",
+    "isLegacy": false,
+    "paymentBatchId": null,
+    "paidAt": null,
+    "lines": [
+      {
+        "kind": "FinalPay",
+        "basis": "2026-12-08..2026-12-08 (\u0623\u064A\u0627\u0645 \u0627\u0644\u0639\u0645\u0644)",
+        "quantity": 1.00,
+        "rate": 0.00,
+        "amount": 0.00,
+        "explanationAr": "\u0631\u0627\u062A\u0628 \u0627\u0644\u0623\u064A\u0627\u0645 \u0627\u0644\u0623\u062E\u064A\u0631\u0629: (0.00 \u0623\u0633\u0627\u0633\u064A \u002B 0.00 \u0628\u062F\u0644\u0627\u062A \u062B\u0627\u0628\u062A\u0629) \u00D7 1 \u00F7 23 (\u0623\u064A\u0627\u0645 \u0627\u0644\u0639\u0645\u0644) \u0644\u0634\u0647\u0631 2026-12",
+        "legalSourceId": "LD-EOS-FORMULA",
+        "sourceReference": null
+      },
+      {
+        "kind": "LeavePayout",
+        "basis": "\u0631\u0635\u064A\u062F \u0627\u0644\u0625\u062C\u0627\u0632\u0627\u062A 0 \u064A\u0648\u0645\u0627\u064B (\u0628\u0644\u0627 \u0633\u0642\u0641 \u2014 \u0628\u0627\u0646\u062A\u0638\u0627\u0631 \u0627\u0644\u062A\u0635\u062F\u064A\u0642)",
+        "quantity": 0.00,
+        "rate": 0.00,
+        "amount": 0.00,
+        "explanationAr": "\u0628\u062F\u0644 \u0627\u0644\u0625\u062C\u0627\u0632\u0627\u062A: 0 \u064A\u0648\u0645\u0627\u064B \u00D7 \u0627\u0644\u0631\u0627\u062A\u0628 \u0627\u0644\u0623\u0633\u0627\u0633\u064A 0.00 \u00F7 30. \u0623\u0633\u0627\u0633 \u0627\u0644\u0631\u0635\u064A\u062F: \u0631\u0635\u064A\u062F 2026: 0 \u00D7 342 \u00F7 365 \u2212 0 \u0645\u0633\u062A\u062E\u062F\u0645 = 0\u061B \u0644\u0627 \u0631\u0635\u064A\u062F \u0645\u0631\u062D\u0651\u0644 (\u062D\u062A\u0649 1 \u0633\u0646\u0629 \u0633\u0627\u0628\u0642\u0629)\u061B \u0627\u0644\u0645\u062C\u0645\u0648\u0639 0 \u064A\u0648\u0645\u0627\u064B \u062D\u062A\u0649 2026-12-08",
+        "legalSourceId": "LD-EOS-FORMULA",
+        "sourceReference": null
+      },
+      {
+        "kind": "Gratuity",
+        "basis": "0.19 \u0633\u0646\u0629 \u062E\u062F\u0645\u0629",
+        "quantity": 0.19,
+        "rate": 0.00,
+        "amount": 0.00,
+        "explanationAr": "\u0644\u0627 \u0645\u0643\u0627\u0641\u0623\u0629 \u0646\u0647\u0627\u064A\u0629 \u062E\u062F\u0645\u0629 \u0644\u0646\u0638\u0627\u0645 law50 \u0628\u0642\u0627\u0639\u062F\u062A\u0647: D-SEP-2 (2026-10-31): \u0646\u0638\u0627\u0645 \u064A\u0633\u062A\u062D\u0642 \u0645\u0639\u0627\u0634\u0627\u064B \u2014 \u0628\u0644\u0627 \u0645\u0643\u0627\u0641\u0623\u0629\u061B \u0631\u0627\u062A\u0628 \u0627\u0644\u0623\u064A\u0627\u0645 \u0627\u0644\u0623\u062E\u064A\u0631\u0629 \u0648\u0628\u062F\u0644 \u0627\u0644\u0625\u062C\u0627\u0632\u0627\u062A \u2014 \u062A\u064F\u0635\u0631\u0641 \u0644\u0644\u062A\u0631\u0643\u0629 \u0628\u0639\u062F \u062D\u0635\u0631 \u0627\u0644\u0625\u0631\u062B",
+        "legalSourceId": "LD-EOS-FORMULA",
+        "sourceReference": null
+      }
+    ],
+    "receivables": []
+  }
+}

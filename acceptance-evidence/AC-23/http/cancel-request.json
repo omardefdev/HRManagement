@@ -1,0 +1,12 @@
+{
+  "step": "cancel-request",
+  "method": "POST",
+  "url": "/api/payroll/pay-profile-changes/1390c315-e221-4430-8e41-3b07ff1e4f91/cancel",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:51:56.0716955Z",
+  "body": {
+    "requestId": "1390c315-e221-4430-8e41-3b07ff1e4f91",
+    "state": "Cancelled",
+    "warning": null
+  }
+}

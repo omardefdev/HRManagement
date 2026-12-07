@@ -1,0 +1,8 @@
+{
+  "step": "56f-56f-correction-post-a-payroll-poster",
+  "method": "POST",
+  "url": "/api/payroll/runs/a67bdb41-1a68-4890-9f34-bba5005ba3ac/post",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:51:50.1497283Z",
+  "body": ""
+}

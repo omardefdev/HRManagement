@@ -1,0 +1,4 @@
+1. Inside the test, before the restarts: the fingerprint (SHA-256 of each published version's RuleKey, WhenJson, ThenJson, Priority).
+2. docker restart hr-core-web twice, each to /health/ready: every published version keeps its hash; no version is added.
+3. R-REC-HIRE is not in the effective Core.Recruitment version (a fresh stack never had it: the old version that kept it is proved by Hcm025RecruitmentHireRetiredTests).
+4. Negatives: AddRule to the published v2 through the API -> 409; psql UPDATE "PolicyRules" SET "WhenJson"='{}' on a published rule -> the trigger's error, and the fingerprint is unchanged.

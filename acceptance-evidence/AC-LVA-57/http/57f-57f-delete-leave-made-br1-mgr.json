@@ -1,0 +1,13 @@
+{
+  "step": "57f-57f-delete-leave-made-br1-mgr",
+  "method": "POST",
+  "url": "/ui/hr-core/DailyAttendanceRecords/Delete/9d911ebe-c919-4a28-8261-36f3ac9b449d",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:50:37.6096850Z",
+  "body": {
+    "fields": [],
+    "postStatus": 302,
+    "redirect": "/ui/hr-core/DailyAttendanceRecords/Details/9d911ebe-c919-4a28-8261-36f3ac9b449d",
+    "final": "/ui/hr-core/DailyAttendanceRecords/Details/9d911ebe-c919-4a28-8261-36f3ac9b449d"
+  }
+}

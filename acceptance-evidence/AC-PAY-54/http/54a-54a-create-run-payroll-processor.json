@@ -1,0 +1,10 @@
+{
+  "step": "54a-54a-create-run-payroll-processor",
+  "method": "POST",
+  "url": "/api/payroll/runs",
+  "statusCode": 201,
+  "capturedAtUtc": "2026-12-07T21:56:06.1183595Z",
+  "body": {
+    "id": "ffef9219-e3da-4628-9404-6f6c6e1e8037"
+  }
+}

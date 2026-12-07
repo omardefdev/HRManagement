@@ -1,0 +1,35 @@
+{
+  "scenario": "AC-PAY-58h: a-payroll-poster records the channel\u0027s ack, then asks for the settlement with the statement\u0027s reference; payroll-approver approves \u2192 the batch and its orders Settled. Negative: the requester approving his own request \u2192 400; a settled amount that does not match the orders \u2192 400 and the batch as it was.",
+  "personaId": "payroll-processor\u002Bpayroll-approver",
+  "correlationId": "da2335ac-556f-4a06-93e6-0c3965df19dd",
+  "capturedAtUtc": "2026-12-07T21:49:37.9087084Z",
+  "environment": {
+    "gateway": "http://localhost:6200",
+    "keycloak": "http://localhost:6388",
+    "runAcceptance": true
+  },
+  "gitSha": "7a43823cddcd5652e676d7884a21652008607a61",
+  "profile": "prodlike",
+  "sourceSha": "7a43823cddcd5652e676d7884a21652008607a61",
+  "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2",
+  "imageRevisions": {
+    "admin-logistics-web": "7a43823cddcd5652e676d7884a21652008607a61",
+    "auth-directory-web": "7a43823cddcd5652e676d7884a21652008607a61",
+    "compliance-web": "7a43823cddcd5652e676d7884a21652008607a61",
+    "dev-analytics-web": "7a43823cddcd5652e676d7884a21652008607a61",
+    "file-storage-web": "7a43823cddcd5652e676d7884a21652008607a61",
+    "hr-contracts-web": "7a43823cddcd5652e676d7884a21652008607a61",
+    "hr-core-web": "7a43823cddcd5652e676d7884a21652008607a61",
+    "hr-gateway": "7a43823cddcd5652e676d7884a21652008607a61",
+    "hr-health-web": "7a43823cddcd5652e676d7884a21652008607a61",
+    "hr-movements-web": "7a43823cddcd5652e676d7884a21652008607a61",
+    "hr-training-web": "7a43823cddcd5652e676d7884a21652008607a61",
+    "idcard-web": "7a43823cddcd5652e676d7884a21652008607a61",
+    "it-infra-web": "7a43823cddcd5652e676d7884a21652008607a61",
+    "payroll-web": "7a43823cddcd5652e676d7884a21652008607a61",
+    "records-archive-web": "7a43823cddcd5652e676d7884a21652008607a61"
+  },
+  "source": "ci",
+  "ciRunId": "47919454105",
+  "ciEvent": "pull_request"
+}

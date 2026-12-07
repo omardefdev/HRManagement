@@ -1,0 +1,19 @@
+{
+  "month": "2026-08",
+  "runId": "9570a101-70d6-4663-9e8d-35c48f25b9ca",
+  "candidatesRefused": [
+    "2025-12: live regular run",
+    "2026-01: live regular run",
+    "2026-02: live regular run",
+    "2026-03: live regular run",
+    "2026-04: live regular run",
+    "2026-05: live regular run",
+    "2026-06: live regular run",
+    "2026-07: live regular run"
+  ],
+  "employeesInScope": 1102,
+  "y": "00473c33-2438-d141-b2ab-3e6caf82b84a",
+  "x": "00676e84-b1e0-494d-b994-41fe015cb04c",
+  "zCandidates": 40,
+  "cycleFrom": "(default: 12 months before today)"
+}

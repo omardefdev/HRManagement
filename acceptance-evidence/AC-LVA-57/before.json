@@ -1,0 +1,7 @@
+{
+  "scenario": "57g",
+  "domainSnapshot": "explicit",
+  "start": "(ba5ef6e4-817d-4a3b-be7a-c338ebd54b8b, 1, 22, 20, 2, 0)",
+  "dayBefore": "4fe96282-8f81-4ef2-9a50-67cec0129260|1|0|a0000001-0000-4000-8000-000000000201|2025-01-07",
+  "rowsBefore": "1:2:false:free"
+}

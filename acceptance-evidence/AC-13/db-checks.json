@@ -1,11 +1,118 @@
 {
   "requested": 120,
-  "uniqueCodes": 120,
-  "sampleCodes": [
-    "AH-2026-000120",
-    "AH-2026-000117",
-    "AH-2026-000110",
-    "AH-2026-000101",
-    "AH-2026-000116"
+  "issuancesFound": 120,
+  "distinctPerTenant": 120,
+  "prefixless": 0,
+  "counters": [
+    {
+      "tenant": "AGENCY-A",
+      "kind": "AssetTag",
+      "before": 0,
+      "after": 20,
+      "issued": 20,
+      "first": 1,
+      "last": 20
+    },
+    {
+      "tenant": "AGENCY-A",
+      "kind": "ServiceTransaction",
+      "scope": "A13X",
+      "before": 0,
+      "after": 10,
+      "issued": 10,
+      "first": 1,
+      "last": 10
+    },
+    {
+      "tenant": "AGENCY-A",
+      "kind": "ServiceTransaction",
+      "scope": "A13Y",
+      "before": 0,
+      "after": 10,
+      "issued": 10,
+      "first": 1,
+      "last": 10
+    },
+    {
+      "tenant": "AGENCY-A",
+      "kind": "ArchiveReference",
+      "scope": "A13P",
+      "before": 0,
+      "after": 10,
+      "issued": 10,
+      "first": 1,
+      "last": 10
+    },
+    {
+      "tenant": "AGENCY-A",
+      "kind": "ArchiveReference",
+      "scope": "A13Q",
+      "before": 0,
+      "after": 10,
+      "issued": 10,
+      "first": 1,
+      "last": 10
+    },
+    {
+      "tenant": "AGENCY-B",
+      "kind": "AssetTag",
+      "before": 0,
+      "after": 20,
+      "issued": 20,
+      "first": 1,
+      "last": 20
+    },
+    {
+      "tenant": "AGENCY-B",
+      "kind": "ServiceTransaction",
+      "scope": "A13X",
+      "before": 0,
+      "after": 10,
+      "issued": 10,
+      "first": 1,
+      "last": 10
+    },
+    {
+      "tenant": "AGENCY-B",
+      "kind": "ServiceTransaction",
+      "scope": "A13Y",
+      "before": 0,
+      "after": 10,
+      "issued": 10,
+      "first": 1,
+      "last": 10
+    },
+    {
+      "tenant": "AGENCY-B",
+      "kind": "ArchiveReference",
+      "scope": "A13P",
+      "before": 0,
+      "after": 10,
+      "issued": 10,
+      "first": 1,
+      "last": 10
+    },
+    {
+      "tenant": "AGENCY-B",
+      "kind": "ArchiveReference",
+      "scope": "A13Q",
+      "before": 0,
+      "after": 10,
+      "issued": 10,
+      "first": 1,
+      "last": 10
+    }
+  ],
+  "sample": [
+    "AH-2026-000020",
+    "SRV-A13X-2026-00001",
+    "SRV-A13Y-2026-00010",
+    "ARC-A13P-2026-00010",
+    "ARC-A13Q-2026-00007",
+    "AH-2026-000006",
+    "SRV-A13X-2026-00007",
+    "SRV-A13Y-2026-00009",
+    "ARC-A13P-2026-00007",
+    "ARC-A13Q-2026-00008"
   ]
 }

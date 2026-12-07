@@ -1,0 +1,7 @@
+{
+  "step": "51f-central-apply-file",
+  "method": "POST",
+  "url": "/api/hr-core/api/onboarding/agencies/apply-file",
+  "statusCode": 404,
+  "capturedAtUtc": "2026-12-07T21:51:10.3130616Z"
+}

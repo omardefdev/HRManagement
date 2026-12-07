@@ -1,0 +1,15 @@
+{
+  "step": "62d-hire-62d-hire-publish-central-a",
+  "method": "POST",
+  "url": "/ui/hr-core/RecruitmentRequisitions/Publish/0ea1a07b-a723-481c-b430-605e03eb257a",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:39:14.0855385Z",
+  "body": {
+    "fields": [
+      "applicationClosingDate=2026-12-17"
+    ],
+    "postStatus": 302,
+    "redirect": "/ui/hr-core/RecruitmentRequisitions/Details/0ea1a07b-a723-481c-b430-605e03eb257a",
+    "final": "/ui/hr-core/RecruitmentRequisitions/Details/0ea1a07b-a723-481c-b430-605e03eb257a"
+  }
+}

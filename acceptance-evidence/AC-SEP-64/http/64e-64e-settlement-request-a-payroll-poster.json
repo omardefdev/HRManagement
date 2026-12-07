@@ -1,0 +1,11 @@
+{
+  "step": "64e-64e-settlement-request-a-payroll-poster",
+  "method": "POST",
+  "url": "/api/payroll/payment-batches/01ac4b49-9d8a-455b-ab01-d7b081ffac83/settlement-requests",
+  "statusCode": 202,
+  "capturedAtUtc": "2026-12-07T21:49:47.6027460Z",
+  "body": {
+    "requestId": "badab8d9-bac3-4e09-9f98-d7c369d593b4",
+    "status": "Pending"
+  }
+}

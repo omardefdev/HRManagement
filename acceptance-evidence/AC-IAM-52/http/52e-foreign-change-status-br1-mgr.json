@@ -1,0 +1,16 @@
+{
+  "step": "52e-foreign-change-status-br1-mgr",
+  "method": "POST",
+  "url": "/ui/hr-core/TalentMarketplace/ChangeApplicationStatus",
+  "statusCode": 404,
+  "capturedAtUtc": "2026-12-07T21:50:59.1057792Z",
+  "body": {
+    "fields": [
+      "id=557fd85a-3173-4343-b6ce-aa96f528bcc3",
+      "vacancyId=2636811d-d7b8-4431-92cf-c739e482e720",
+      "status=UnderReview"
+    ],
+    "postStatus": 404,
+    "final": "/ui/hr-core/TalentMarketplace/ChangeApplicationStatus"
+  }
+}

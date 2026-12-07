@@ -1,0 +1,7 @@
+{
+  "step": "62g-disable-for-security-token-a-directory-checker",
+  "method": "GET",
+  "url": "/ui/auth-directory/AuthUsers/Edit/793f8922-5da7-47eb-8c75-d54fddb1ee22",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:41:14.5790062Z"
+}

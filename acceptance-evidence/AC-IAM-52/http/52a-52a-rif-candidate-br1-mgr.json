@@ -1,0 +1,19 @@
+{
+  "step": "52a-52a-rif-candidate-br1-mgr",
+  "method": "POST",
+  "url": "/ui/hr-core/SuccessionPlans/AddCandidate",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:51:02.5400477Z",
+  "body": {
+    "fields": [
+      "successionPlanId=b593c917-1e1b-4360-a621-ecbe7194787b",
+      "employeeId=a0000001-0000-4000-8000-000000000201",
+      "latestEvaluationScore=80",
+      "yearsInService=5",
+      "meetsQualification=true"
+    ],
+    "postStatus": 302,
+    "redirect": "/ui/hr-core/SuccessionPlans/Details/b593c917-1e1b-4360-a621-ecbe7194787b",
+    "final": "/ui/hr-core/SuccessionPlans/Details/b593c917-1e1b-4360-a621-ecbe7194787b"
+  }
+}

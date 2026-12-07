@@ -1,0 +1,23 @@
+{
+  "month": "2025-01",
+  "tree": 245,
+  "working": 22,
+  "withoutSummary": "0",
+  "employee": "(ba5ef6e4-817d-4a3b-be7a-c338ebd54b8b, 1, 22, 20, 2, 0)",
+  "subUnit": "(5a42fb88-b3a0-4c24-974d-8c756b0405d8, 1, 22, 22, 0, 0)",
+  "leaver": "(7b983ca1-fc4d-4326-8d8e-aeb245cb611b, 1, 11, 11, 0, 0)",
+  "leaverWorking": 11,
+  "summaries": "245",
+  "receipts": "245",
+  "receipt": "1|2|2",
+  "rows": "1:2:false:free",
+  "subUnitRows": "",
+  "edited": 200,
+  "created": 200,
+  "before": "20a49e70-ecdd-48d6-bdb2-51918cf55dd3|0|1|a0000001-0000-4000-8000-000000000201|2025-01-08",
+  "after": "20a49e70-ecdd-48d6-bdb2-51918cf55dd3|0|1|a0000001-0000-4000-8000-000000000201|2025-01-08",
+  "fridayRecord": "",
+  "foreign": 403,
+  "summariesBeforeForeign": "245",
+  "summariesAfterForeign": "245"
+}

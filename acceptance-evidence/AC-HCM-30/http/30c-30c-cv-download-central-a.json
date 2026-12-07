@@ -1,9 +1,9 @@
 {
   "step": "30c-30c-cv-download-central-a",
   "method": "GET",
-  "url": "/ui/hr-core/RecruitmentApplications/CandidateDocument/c340232f-8033-4b3c-a96c-8f1d7bc15a74",
+  "url": "/ui/hr-core/RecruitmentApplications/CandidateDocument/3c0cea6c-8265-4a8e-8319-29b7097e7495",
   "statusCode": 200,
-  "capturedAtUtc": "2026-11-06T21:23:50.6975391Z",
+  "capturedAtUtc": "2026-12-07T21:51:17.7716514Z",
   "body": {
     "contentType": "application/pdf",
     "length": 45,

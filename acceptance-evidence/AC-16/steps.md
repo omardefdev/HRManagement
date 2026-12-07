@@ -1,7 +1,7 @@
-# AC-16 duplicate message idempotency
+# AC-16 one MessageId delivered twice: one inbox receipt, one Auth.Directory user
 
 - Persona: `central-a`
-- Correlation ID: `74e72c70-2be2-4776-95a5-2d42f2b8e0e8`
+- Correlation ID: `8e84d187-6ff5-4a11-8b21-ced6bc84795d`
 - HTTP observations: `0`
 
 The scenario was verified through assertions, scripts, or database checks recorded in the companion evidence files.

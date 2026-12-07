@@ -3,7 +3,7 @@
   "method": "GET",
   "url": "/api/hr-core/api/lookup/reference-data?kind=JobClassification\u0026q=JC-HR\u0026page=1\u0026pageSize=20",
   "statusCode": 200,
-  "capturedAtUtc": "2026-11-06T21:27:50.9779117Z",
+  "capturedAtUtc": "2026-12-07T21:50:30.3154641Z",
   "body": {
     "items": [
       {

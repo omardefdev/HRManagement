@@ -1,0 +1,7 @@
+{
+  "step": "inbox-central-a",
+  "method": "GET",
+  "url": "/ui/hr-core/WorkInbox",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:47:24.6244172Z"
+}

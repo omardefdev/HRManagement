@@ -1,0 +1,15 @@
+{
+  "step": "57a-57a-close-foreign-br2-mgr",
+  "method": "POST",
+  "url": "/ui/hr-core/AttendancePeriods/Close",
+  "statusCode": 403,
+  "capturedAtUtc": "2026-12-07T21:49:59.0851973Z",
+  "body": {
+    "fields": [
+      "month=2025-01",
+      "orgUnitId=a0000001-0000-4000-8000-000000000102"
+    ],
+    "postStatus": 403,
+    "final": "/ui/hr-core/AttendancePeriods/Close"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "source": "admin_db.AssetAssignments (open custody) and hr_core_db.Employees",
+  "openCustodyHolders": "a0000001-0000-4000-8000-000000000201",
+  "holderUnit": "4898ee06-0382-324f-90b0-ad19c81d69ca",
+  "br2Denied": 403,
+  "br1Allowed": 200,
+  "centralAllowed": 200
+}

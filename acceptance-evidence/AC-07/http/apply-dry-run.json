@@ -1,0 +1,23 @@
+{
+  "step": "apply-dry-run",
+  "method": "POST",
+  "url": "/api/hr-core/api/onboarding/agencies/apply?dryRun=true",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:50:21.2041896Z",
+  "body": {
+    "dryRun": true,
+    "alreadyApplied": false,
+    "tenantId": null,
+    "agencyId": "agency-ac07-dbbbca",
+    "packId": "onb-ac07-dbbbca-v1",
+    "steps": [
+      "EnsureNationalMandatory",
+      "CreateTenant",
+      "ApplyOrgStructure",
+      "ApplyReferenceSubset",
+      "ApplyPolicyPack:policy-acceptance-placeholder",
+      "RecordSeedPackApplication"
+    ],
+    "warnings": []
+  }
+}

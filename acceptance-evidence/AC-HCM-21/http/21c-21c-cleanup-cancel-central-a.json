@@ -1,9 +1,9 @@
 {
   "step": "21c-21c-cleanup-cancel-central-a",
   "method": "POST",
-  "url": "/ui/hr-core/RecruitmentRequisitions/Cancel/6946cb39-cebe-4924-bc1e-b508919505fb",
+  "url": "/ui/hr-core/RecruitmentRequisitions/Cancel/4acf4108-0377-4b05-bd0e-6063a4115d78",
   "statusCode": 200,
-  "capturedAtUtc": "2026-11-06T21:32:53.4133547Z",
+  "capturedAtUtc": "2026-12-07T21:44:52.2250813Z",
   "body": {
     "fields": [
       "reason=\u062A\u0646\u0638\u064A\u0641 \u0628\u0639\u062F \u0633\u064A\u0646\u0627\u0631\u064A\u0648 \u0642\u0628\u0648\u0644 PLAN-33"

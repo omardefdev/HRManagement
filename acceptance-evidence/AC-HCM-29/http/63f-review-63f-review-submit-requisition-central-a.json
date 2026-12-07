@@ -1,0 +1,13 @@
+{
+  "step": "63f-review-63f-review-submit-requisition-central-a",
+  "method": "POST",
+  "url": "/ui/hr-core/RecruitmentRequisitions/Submit/cfa618de-2072-41c7-a50a-3b062fa36e1c",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:48:03.7167481Z",
+  "body": {
+    "fields": [],
+    "postStatus": 302,
+    "redirect": "/ui/hr-core/RecruitmentRequisitions/Details/cfa618de-2072-41c7-a50a-3b062fa36e1c",
+    "final": "/ui/hr-core/RecruitmentRequisitions/Details/cfa618de-2072-41c7-a50a-3b062fa36e1c"
+  }
+}

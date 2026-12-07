@@ -1,6 +1,4 @@
 {
-  "stage": "before",
-  "explicitDomainSnapshot": false,
-  "correlationId": "8772bc26-0bd3-42fb-b5c5-2cdfca4751cb",
-  "note": "No explicit pre-action domain snapshot was captured; see HTTP and DB evidence."
+  "source": "hr_core_db (Employees x OrgUnits.MaterializedPath)",
+  "br1Subtree": 271
 }

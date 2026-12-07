@@ -1,0 +1,30 @@
+{
+  "executed": {
+    "copy": "AC-SEP-60-cgcjkpbf",
+    "record": "7f8c93c2-9599-4122-b54d-bed9329f8b2b",
+    "decision": "DEC-SEP-2026-00003",
+    "decisionIssuedItem": "completed by the service",
+    "employeeNotified": "true|false|||AC-SEP-60-NOTICE-AC-SEP-60-cgcjkpbf",
+    "statusAtOnce": "Executing",
+    "contract": "Terminated|2026-12-08",
+    "sagas": 1,
+    "sagaEnd": {
+      "recordStatus": "Completed",
+      "sagaState": "Completed",
+      "pendingParties": "",
+      "completedParties": "HR.Contracts,Payroll,HR.Core,IDCard,Admin.Logistics,IT.Infra,Auth.Directory,Records.Archive,HR.Health",
+      "lastFaultParty": ""
+    }
+  },
+  "negatives": {
+    "copy": "AC-SEP-60-alhnnadl",
+    "record": "a51512b7-920b-4921-b5bc-c631df58e95b",
+    "executeRenderedBeforeTheDecision": "rendered",
+    "beforeTheDecision": "\u0644\u0627 \u064A\u064F\u0646\u0641\u064E\u0651\u0630 \u0627\u0644\u0641\u0635\u0644 \u062F\u0648\u0646 \u0642\u0631\u0627\u0631 \u0625\u062F\u0627\u0631\u064A \u0645\u0631\u0642\u0651\u0645: \u0623\u0635\u062F\u0631 \u0627\u0644\u0642\u0631\u0627\u0631 \u0623\u0648\u0644\u0627\u064B. | \u0644\u0627 \u064A\u064F\u0646\u0641\u064E\u0651\u0630 \u0627\u0644\u0641\u0635\u0644 \u062F\u0648\u0646 \u0642\u0631\u0627\u0631 \u0625\u062F\u0627\u0631\u064A \u0645\u0631\u0642\u0651\u0645: \u0623\u0635\u062F\u0631 \u0627\u0644\u0642\u0631\u0627\u0631 \u0623\u0648\u0644\u0627\u064B.",
+    "decision": "DEC-SEP-2026-00004",
+    "beforeTheDate": "\u062A\u0627\u0631\u064A\u062E \u0627\u0644\u0646\u0641\u0627\u0630 (2026-12-09) \u0644\u0645 \u064A\u062D\u0646 \u0628\u0639\u062F \u0628\u062A\u0648\u0642\u064A\u062A \u062F\u0645\u0634\u0642 (\u0627\u0644\u064A\u0648\u0645 2026-12-08) \u2014 \u0644\u0627 \u064A\u064F\u0646\u0641\u064E\u0651\u0630 \u0627\u0644\u0641\u0635\u0644 \u0642\u0628\u0644\u0647. | \u062A\u0627\u0631\u064A\u062E \u0627\u0644\u0646\u0641\u0627\u0630 (2026-12-09) \u0644\u0645 \u064A\u062D\u0646 \u0628\u0639\u062F \u0628\u062A\u0648\u0642\u064A\u062A \u062F\u0645\u0634\u0642 (\u0627\u0644\u064A\u0648\u0645 2026-12-08) \u2014 \u0644\u0627 \u064A\u064F\u0646\u0641\u064E\u0651\u0630 \u0627\u0644\u0641\u0635\u0644 \u0642\u0628\u0644\u0647.",
+    "status": "Approved",
+    "contract": "Pending",
+    "sagas": 0
+  }
+}

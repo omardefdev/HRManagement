@@ -1,0 +1,15 @@
+{
+  "step": "64h-64h-submit-offer-central-a",
+  "method": "POST",
+  "url": "/ui/hr-core/OfferLetters/SubmitOffer",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:50:33.9648285Z",
+  "body": {
+    "fields": [
+      "id=b6cda7bf-33aa-498e-9e86-fc9e4ed5f473"
+    ],
+    "postStatus": 302,
+    "redirect": "/ui/hr-core/OfferLetters/Details/b6cda7bf-33aa-498e-9e86-fc9e4ed5f473",
+    "final": "/ui/hr-core/OfferLetters/Details/b6cda7bf-33aa-498e-9e86-fc9e4ed5f473"
+  }
+}

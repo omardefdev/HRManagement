@@ -1,0 +1,8 @@
+{
+  "step": "http-in-progress",
+  "method": "POST",
+  "url": "/api/compliance/api/dsar/0d30b63c-996f-427a-b15d-8b351e9de1c2/status",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:50:32.5100083Z",
+  "body": "{\u0022id\u0022:\u00220d30b63c-996f-427a-b15d-8b351e9de1c2\u0022,\u0022tenantId\u0022:\u0022a0000001-0000-4000-8000-000000000001\u0022,\u0022requestType\u0022:0,\u0022status\u0022:1,\u0022subjectEmployeeId\u0022:\u0022a0000001-0000-4000-8000-000000000201\u0022,\u0022subjectCitizenApplicationId\u0022:null,\u0022subjectNationalIdHash\u0022:null,\u0022requestedAt\u0022:\u00222026-12-07T21:50:32.495035Z\u0022,\u0022completedAt\u0022:null,\u0022notes\u0022:\u0022AC-27 acceptance\u0022,\u0022discoveryPackageJson\u0022:null,\u0022packageContentHash\u0022:null}"
+}

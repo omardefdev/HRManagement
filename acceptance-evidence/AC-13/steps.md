@@ -1,7 +1,7 @@
-# AC-13 parallel code generation
+# AC-13 parallel code generation: 120 at once, two tenants, three kinds, five scopes per tenant
 
-- Persona: `central-a`
-- Correlation ID: `1613b311-943c-4e31-b993-663472db592f`
+- Persona: `svc-admin-logistics, svc-hr-contracts, svc-records-archive`
+- Correlation ID: `d9a9f253-f667-4637-aaf6-10fd87ee1a44`
 - HTTP observations: `1`
 
 ## Observed requests

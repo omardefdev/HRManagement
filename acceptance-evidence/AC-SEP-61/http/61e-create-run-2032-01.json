@@ -1,0 +1,10 @@
+{
+  "step": "61e-create-run-2032-01",
+  "method": "POST",
+  "url": "/api/payroll/runs",
+  "statusCode": 201,
+  "capturedAtUtc": "2026-12-07T21:54:53.1567030Z",
+  "body": {
+    "id": "537519f6-db83-4882-bf89-b74fe0480ddc"
+  }
+}

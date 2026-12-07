@@ -1,0 +1,28 @@
+{
+  "step": "59-5-provenance-payroll-processor",
+  "method": "GET",
+  "url": "/api/payroll/runs/9570a101-70d6-4663-9e8d-35c48f25b9ca/provenance",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:43:01.0084196Z",
+  "body": {
+    "payrollRunId": "9570a101-70d6-4663-9e8d-35c48f25b9ca",
+    "periodStart": "2026-08-01T00:00:00Z",
+    "periodEnd": "2026-08-31T00:00:00Z",
+    "configContentHash": "9d0288237dcc9dceee8d735b9dccd560c4e787d4ce0b99a6646c6d1ad0f8de45",
+    "payrollConfigurationId": "eceb0812-838f-a749-8a7f-21584af9da7b",
+    "configEffectiveFrom": "2000-01-01T00:00:00Z",
+    "jobId": "5178bc15-17a3-40ea-aafa-3d59b1a7236a",
+    "snapshotEmployeeCount": 1102,
+    "partitionCount": 6,
+    "lastCheckpointAt": "2026-12-07T21:43:00.542569Z",
+    "aggregateInputFingerprint": "2431D5CE20092B00B189A31783DE33E024134B3FBF897F6E52A101C0F30F7F48",
+    "determinismPolicy": "PAY-002 pinned config \u002B PAY-003 frozen snapshot",
+    "frameworkCode": "LAW_50_2004",
+    "frameworkVersionNumber": 1,
+    "frameworkHashSchemaVersion": 1,
+    "frameworkPredatesLegalPacks": true,
+    "interimIndicator": null,
+    "interimExceptionIds": [],
+    "jobLog": "\u0645\u0633\u0627\u0631 \u0642\u062F\u064A\u0645: \u0646\u0633\u062E\u0629 \u0627\u0644\u0625\u0637\u0627\u0631 \u0627\u0644\u0645\u062B\u0628\u062A\u0629 \u0623\u0642\u062F\u0645 \u0645\u0646 \u062D\u0632\u0645 \u0627\u0644\u0625\u0637\u0627\u0631 \u0627\u0644\u0642\u0627\u0646\u0648\u0646\u064A (\u0628\u0635\u0645\u0629 v1)\u061B \u0627\u0644\u062E\u0635\u0648\u0645\u0627\u062A \u0627\u0644\u0646\u0638\u0627\u0645\u064A\u0629 \u0648\u0627\u0644\u0639\u0637\u0644 \u0627\u0644\u0639\u0627\u0645\u0629 \u062A\u064F\u0642\u0631\u0623 \u0645\u0646 \u0627\u0644\u062C\u062F\u0627\u0648\u0644 \u0627\u0644\u0639\u0627\u0645\u0629 \u0643\u0645\u0627 \u0643\u0627\u0646\u062A."
+  }
+}

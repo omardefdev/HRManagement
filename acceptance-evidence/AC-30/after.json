@@ -1,4 +1,16 @@
 {
-  "fileId": "c85a241b-1764-45d1-8f87-421a003ddd9d",
-  "scriptExitCode": 0
+  "stage": "after",
+  "domainSnapshot": "none",
+  "outcome": "Pass",
+  "correlationId": "2c99aa6a-b6da-4b40-9bff-8a670fc1f86c",
+  "httpObservationCount": 3,
+  "lastHttpObservation": {
+    "step": "reference-without-the-scope",
+    "method": "POST",
+    "url": "/api/files/3d30601e-6df1-40ae-adbb-c9b9fc29fc79/references",
+    "statusCode": 401,
+    "capturedAtUtc": "2026-12-07T21:47:09.2949690Z",
+    "body": ""
+  },
+  "note": "Outcome is derived from the executed assertions and captured observations."
 }

@@ -1,0 +1,7 @@
+{
+  "step": "inbox-a-logistics-checker",
+  "method": "GET",
+  "url": "/ui/hr-core/WorkInbox",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T22:00:25.1654620Z"
+}

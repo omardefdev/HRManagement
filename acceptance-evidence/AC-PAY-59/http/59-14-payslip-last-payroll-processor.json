@@ -1,0 +1,73 @@
+{
+  "step": "59-14-payslip-last-payroll-processor",
+  "method": "GET",
+  "url": "/api/payroll/payslips/64858446-60d0-4caf-97ec-2b1375192856",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:45:09.8885434Z",
+  "body": {
+    "line": {
+      "id": "64858446-60d0-4caf-97ec-2b1375192856",
+      "payrollRunId": "9570a101-70d6-4663-9e8d-35c48f25b9ca",
+      "employeeId": "ff851bc8-a7db-ba43-9993-af1d5940754f",
+      "grossPay": 635000.00,
+      "totalDeductions": 243950.00,
+      "totalAdjustments": 0.00,
+      "netPay": 391050.00,
+      "periodStart": "2026-08-01T00:00:00Z",
+      "periodEnd": "2026-08-31T00:00:00Z",
+      "runType": 0,
+      "runStatus": 2
+    },
+    "components": [
+      {
+        "id": "bd44b09f-0c48-47a6-8b88-3164918c7cec",
+        "componentType": 0,
+        "componentName": "\u0627\u0644\u0631\u0627\u062A\u0628 \u0627\u0644\u0623\u0633\u0627\u0633\u064A",
+        "amount": 635000.00,
+        "referenceId": null
+      },
+      {
+        "id": "6e4d4c80-f00a-4764-953c-66b2b8ab64f8",
+        "componentType": 2,
+        "componentName": "AGENCY-A-DED-LOAN",
+        "amount": -14000.00,
+        "referenceId": "b14abdb1-d334-1544-9079-ee4f47670973"
+      },
+      {
+        "id": "a771720f-7bd1-4b42-a934-da4480cefa2c",
+        "componentType": 2,
+        "componentName": "\u0627\u0634\u062A\u0631\u0627\u0643 \u062A\u0642\u0627\u0639\u062F",
+        "amount": -19050.00,
+        "referenceId": "bed43752-7564-7849-bf45-b890130f0d8a"
+      },
+      {
+        "id": "8a8eb672-df50-430f-8f69-af11039a6f78",
+        "componentType": 2,
+        "componentName": "\u062A\u0623\u0645\u064A\u0646 \u0635\u062D\u064A",
+        "amount": -12700.00,
+        "referenceId": "60646dc6-80a1-8e40-acb1-334828a84cdd"
+      },
+      {
+        "id": "e5ce2f45-76f6-424f-ac3a-d0c109c65a84",
+        "componentType": 2,
+        "componentName": "\u062A\u0623\u0645\u064A\u0646\u0627\u062A \u0627\u062C\u062A\u0645\u0627\u0639\u064A\u0629",
+        "amount": -44450.00,
+        "referenceId": "6720757d-d3ea-c342-9ef8-eba257759e86"
+      },
+      {
+        "id": "9c416946-7f5c-4ad9-a11a-53d5f5773a4f",
+        "componentType": 2,
+        "componentName": "\u0636\u0631\u064A\u0628\u0629 \u0627\u0644\u062F\u062E\u0644",
+        "amount": -31750.00,
+        "referenceId": "9e095523-1e7f-9044-8245-ee5fd3bd5210"
+      },
+      {
+        "id": "8a61bda1-7b2a-4fbd-94ed-329b2bcefd7e",
+        "componentType": 4,
+        "componentName": "\u0636\u0631\u064A\u0628\u0629 \u0627\u0644\u062F\u062E\u0644",
+        "amount": -122000.00,
+        "referenceId": null
+      }
+    ]
+  }
+}

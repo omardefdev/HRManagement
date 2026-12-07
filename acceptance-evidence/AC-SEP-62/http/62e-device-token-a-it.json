@@ -1,0 +1,7 @@
+{
+  "step": "62e-device-token-a-it",
+  "method": "GET",
+  "url": "/ui/it-infra/UserDevices/Details/f6cf3761-c26e-48b6-9fd4-3e7ee0114213",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:42:52.9945506Z"
+}

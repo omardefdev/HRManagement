@@ -1,0 +1,459 @@
+{
+  "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2",
+  "evidenceDir": "/home/runner/work/HRManagement/HRManagement/artifacts/acceptance/stages/prodlike-final/acceptance-evidence",
+  "capabilities": [
+    {
+      "capability": "CAP-TEN-01",
+      "ready": true,
+      "acs": [
+        {
+          "ac": "AC-01",
+          "status": "Pass",
+          "freshness": "fresh",
+          "provesClaim": true
+        },
+        {
+          "ac": "AC-02",
+          "status": "Pass",
+          "freshness": "fresh",
+          "provesClaim": true
+        },
+        {
+          "ac": "AC-03",
+          "status": "Pass",
+          "freshness": "fresh",
+          "provesClaim": true
+        },
+        {
+          "ac": "AC-04",
+          "status": "Pass",
+          "freshness": "fresh",
+          "provesClaim": true
+        },
+        {
+          "ac": "AC-06",
+          "status": "Pass",
+          "freshness": "fresh",
+          "provesClaim": true
+        },
+        {
+          "ac": "AC-31",
+          "status": "Pass",
+          "freshness": "fresh",
+          "provesClaim": true
+        }
+      ],
+      "blockedBy": []
+    },
+    {
+      "capability": "CAP-TEN-05",
+      "ready": false,
+      "acs": [
+        {
+          "ac": "AC-04",
+          "status": "Pass",
+          "freshness": "fresh",
+          "provesClaim": true
+        },
+        {
+          "ac": "AC-20",
+          "status": "Pass",
+          "freshness": "fresh",
+          "provesClaim": false
+        }
+      ],
+      "blockedBy": [
+        "AC-20 Pass (does not prove its claim)"
+      ]
+    },
+    {
+      "capability": "CAP-TEN-04",
+      "ready": true,
+      "acs": [
+        {
+          "ac": "AC-05",
+          "status": "Pass",
+          "freshness": "fresh",
+          "provesClaim": true
+        }
+      ],
+      "blockedBy": []
+    },
+    {
+      "capability": "CAP-ONB-01",
+      "ready": true,
+      "acs": [
+        {
+          "ac": "AC-07",
+          "status": "Pass",
+          "freshness": "fresh",
+          "provesClaim": true
+        }
+      ],
+      "blockedBy": []
+    },
+    {
+      "capability": "CAP-TEN-03",
+      "ready": true,
+      "acs": [
+        {
+          "ac": "AC-08",
+          "status": "Pass",
+          "freshness": "fresh",
+          "provesClaim": true
+        }
+      ],
+      "blockedBy": []
+    },
+    {
+      "capability": "CAP-POL-02",
+      "ready": true,
+      "acs": [
+        {
+          "ac": "AC-09",
+          "status": "Pass",
+          "freshness": "fresh",
+          "provesClaim": true
+        },
+        {
+          "ac": "AC-10",
+          "status": "NotRun",
+          "freshness": "-",
+          "provesClaim": true
+        }
+      ],
+      "blockedBy": []
+    },
+    {
+      "capability": "CAP-POL-01",
+      "ready": false,
+      "acs": [
+        {
+          "ac": "AC-10",
+          "status": "NotRun",
+          "freshness": "-",
+          "provesClaim": true
+        }
+      ],
+      "blockedBy": []
+    },
+    {
+      "capability": "CAP-WF-01",
+      "ready": true,
+      "acs": [
+        {
+          "ac": "AC-11",
+          "status": "Pass",
+          "freshness": "fresh",
+          "provesClaim": true
+        },
+        {
+          "ac": "AC-12",
+          "status": "Pass",
+          "freshness": "fresh",
+          "provesClaim": true
+        }
+      ],
+      "blockedBy": []
+    },
+    {
+      "capability": "CAP-WF-02",
+      "ready": true,
+      "acs": [
+        {
+          "ac": "AC-11",
+          "status": "Pass",
+          "freshness": "fresh",
+          "provesClaim": true
+        }
+      ],
+      "blockedBy": []
+    },
+    {
+      "capability": "CAP-COD-01",
+      "ready": true,
+      "acs": [
+        {
+          "ac": "AC-13",
+          "status": "Pass",
+          "freshness": "fresh",
+          "provesClaim": true
+        }
+      ],
+      "blockedBy": []
+    },
+    {
+      "capability": "CAP-ORG-02",
+      "ready": false,
+      "acs": [
+        {
+          "ac": "AC-14",
+          "status": "NotRun",
+          "freshness": "-",
+          "provesClaim": false
+        }
+      ],
+      "blockedBy": []
+    },
+    {
+      "capability": "CAP-INT-01",
+      "ready": true,
+      "acs": [
+        {
+          "ac": "AC-15",
+          "status": "Pass",
+          "freshness": "fresh",
+          "provesClaim": true
+        },
+        {
+          "ac": "AC-16",
+          "status": "Pass",
+          "freshness": "fresh",
+          "provesClaim": true
+        },
+        {
+          "ac": "AC-17",
+          "status": "NotRun",
+          "freshness": "-",
+          "provesClaim": false
+        },
+        {
+          "ac": "AC-18",
+          "status": "NotRun",
+          "freshness": "-",
+          "provesClaim": false
+        },
+        {
+          "ac": "AC-30",
+          "status": "Pass",
+          "freshness": "fresh",
+          "provesClaim": true
+        },
+        {
+          "ac": "AC-37",
+          "status": "Pass",
+          "freshness": "fresh",
+          "provesClaim": true
+        }
+      ],
+      "blockedBy": []
+    },
+    {
+      "capability": "CAP-TEN-02",
+      "ready": true,
+      "acs": [
+        {
+          "ac": "AC-19",
+          "status": "Pass",
+          "freshness": "fresh",
+          "provesClaim": true
+        }
+      ],
+      "blockedBy": []
+    },
+    {
+      "capability": "CAP-DB-01",
+      "ready": false,
+      "acs": [
+        {
+          "ac": "AC-20",
+          "status": "Pass",
+          "freshness": "fresh",
+          "provesClaim": false
+        }
+      ],
+      "blockedBy": [
+        "AC-20 Pass (does not prove its claim)"
+      ]
+    },
+    {
+      "capability": "CAP-PAY-01",
+      "ready": true,
+      "acs": [
+        {
+          "ac": "AC-21",
+          "status": "Pass",
+          "freshness": "fresh",
+          "provesClaim": true
+        },
+        {
+          "ac": "AC-23",
+          "status": "Pass",
+          "freshness": "fresh",
+          "provesClaim": true
+        }
+      ],
+      "blockedBy": []
+    },
+    {
+      "capability": "CAP-PAY-02",
+      "ready": false,
+      "acs": [
+        {
+          "ac": "AC-22",
+          "status": "NotRun",
+          "freshness": "-",
+          "provesClaim": false
+        }
+      ],
+      "blockedBy": []
+    },
+    {
+      "capability": "CAP-PAY-04",
+      "ready": false,
+      "acs": [
+        {
+          "ac": "AC-24",
+          "status": "Pass",
+          "freshness": "fresh",
+          "provesClaim": false
+        }
+      ],
+      "blockedBy": [
+        "AC-24 Pass (does not prove its claim)"
+      ]
+    },
+    {
+      "capability": "CAP-PAY-05",
+      "ready": false,
+      "acs": [
+        {
+          "ac": "AC-24",
+          "status": "Pass",
+          "freshness": "fresh",
+          "provesClaim": false
+        }
+      ],
+      "blockedBy": [
+        "AC-24 Pass (does not prove its claim)"
+      ]
+    },
+    {
+      "capability": "CAP-PAY-06",
+      "ready": false,
+      "acs": [
+        {
+          "ac": "AC-25",
+          "status": "Pass",
+          "freshness": "fresh",
+          "provesClaim": false
+        }
+      ],
+      "blockedBy": [
+        "AC-25 Pass (does not prove its claim)"
+      ]
+    },
+    {
+      "capability": "CAP-PRV-01",
+      "ready": true,
+      "acs": [
+        {
+          "ac": "AC-26",
+          "status": "Pass",
+          "freshness": "fresh",
+          "provesClaim": true
+        },
+        {
+          "ac": "AC-27",
+          "status": "Pass",
+          "freshness": "fresh",
+          "provesClaim": true
+        }
+      ],
+      "blockedBy": []
+    },
+    {
+      "capability": "CAP-FILE-01",
+      "ready": true,
+      "acs": [
+        {
+          "ac": "AC-28",
+          "status": "Pass",
+          "freshness": "fresh",
+          "provesClaim": true
+        }
+      ],
+      "blockedBy": []
+    },
+    {
+      "capability": "CAP-FILE-02",
+      "ready": true,
+      "acs": [
+        {
+          "ac": "AC-29",
+          "status": "Pass",
+          "freshness": "fresh",
+          "provesClaim": true
+        }
+      ],
+      "blockedBy": []
+    },
+    {
+      "capability": "CAP-LOG-02",
+      "ready": true,
+      "acs": [
+        {
+          "ac": "AC-32",
+          "status": "Pass",
+          "freshness": "fresh",
+          "provesClaim": true
+        },
+        {
+          "ac": "AC-33",
+          "status": "Pass",
+          "freshness": "fresh",
+          "provesClaim": true
+        }
+      ],
+      "blockedBy": []
+    },
+    {
+      "capability": "CAP-OPS-01",
+      "ready": false,
+      "acs": [
+        {
+          "ac": "AC-34",
+          "status": "NotRun",
+          "freshness": "-",
+          "provesClaim": false
+        },
+        {
+          "ac": "AC-35",
+          "status": "NotRun",
+          "freshness": "-",
+          "provesClaim": false
+        }
+      ],
+      "blockedBy": []
+    },
+    {
+      "capability": "CAP-PDF-01",
+      "ready": false,
+      "acs": [
+        {
+          "ac": "AC-36",
+          "status": "NotRun",
+          "freshness": "-",
+          "provesClaim": false
+        }
+      ],
+      "blockedBy": []
+    }
+  ],
+  "wouldWrite": [
+    "CAP-TEN-01",
+    "CAP-ONB-01",
+    "CAP-TEN-03",
+    "CAP-POL-02",
+    "CAP-WF-01",
+    "CAP-WF-02",
+    "CAP-COD-01",
+    "CAP-INT-01",
+    "CAP-TEN-02",
+    "CAP-PAY-01",
+    "CAP-PRV-01",
+    "CAP-FILE-01",
+    "CAP-FILE-02",
+    "CAP-LOG-02"
+  ]
+}

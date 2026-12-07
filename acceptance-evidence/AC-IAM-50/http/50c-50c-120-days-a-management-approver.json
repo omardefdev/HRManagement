@@ -1,0 +1,19 @@
+{
+  "step": "50c-50c-120-days-a-management-approver",
+  "method": "POST",
+  "url": "/ui/hr-core/Delegations/Create",
+  "statusCode": 400,
+  "capturedAtUtc": "2026-12-07T21:51:59.1081294Z",
+  "body": {
+    "fields": [
+      "DelegateEmployeeId=3886768d-17d8-d749-9c6b-26b28c3354dd",
+      "RoleScope=hr-management-approver",
+      "EntityTypeScope=",
+      "ActiveFrom=2026-12-08T00:49",
+      "ActiveUntil=2027-04-07T00:49",
+      "Reason=AC-IAM-50 33220a0a50"
+    ],
+    "postStatus": 400,
+    "final": "/ui/hr-core/Delegations/Create"
+  }
+}

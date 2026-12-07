@@ -1,0 +1,16 @@
+{
+  "step": "53b-53b-poster-deduction-a-payroll-poster",
+  "method": "POST",
+  "url": "/ui/payroll/DeductionTypes/Edit/2c80a6b3-b7b0-7741-a7d0-34a922d296af",
+  "statusCode": 403,
+  "capturedAtUtc": "2026-12-07T21:46:25.3666915Z",
+  "body": {
+    "fields": [
+      "Id=2c80a6b3-b7b0-7741-a7d0-34a922d296af",
+      "Code=AC53",
+      "NameAr=AC-IAM-53b"
+    ],
+    "postStatus": 403,
+    "final": "/ui/payroll/DeductionTypes/Edit/2c80a6b3-b7b0-7741-a7d0-34a922d296af"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "step": "52c-52c-rif-fulfil-br1-mgr",
+  "method": "POST",
+  "url": "/ui/admin-logistics/SupplyOrders/Fulfill/ac09fb5c-293d-4248-9048-d92c46833820",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:51:06.5197483Z",
+  "body": {
+    "fields": [],
+    "postStatus": 302,
+    "redirect": "/ui/admin-logistics/ReceiptRecords/CreateFromOrder?supplyOrderId=ac09fb5c-293d-4248-9048-d92c46833820",
+    "final": "/ui/admin-logistics/ReceiptRecords/CreateFromOrder"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "step": "leave-pending-AC-SEP-63-63b-hire-token-a-contracts-maker",
+  "method": "GET",
+  "url": "/ui/hr-contracts/LeaveRequests/Create",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:50:13.4566353Z"
+}

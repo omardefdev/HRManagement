@@ -1,0 +1,15 @@
+{
+  "step": "63b-hire-63b-hire-activate-a-contracts-checker",
+  "method": "POST",
+  "url": "/ui/hr-contracts/Contracts/Activate/75c0128e-2a48-4c57-b5be-360cfcdaf0c4",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:50:04.8323495Z",
+  "body": {
+    "fields": [
+      "id=75c0128e-2a48-4c57-b5be-360cfcdaf0c4"
+    ],
+    "postStatus": 302,
+    "redirect": "/ui/hr-contracts/Contracts/Details/75c0128e-2a48-4c57-b5be-360cfcdaf0c4",
+    "final": "/ui/hr-contracts/Contracts/Details/75c0128e-2a48-4c57-b5be-360cfcdaf0c4"
+  }
+}

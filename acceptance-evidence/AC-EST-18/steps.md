@@ -1,12 +1,12 @@
 # AC-EST-18d deactivate impact
 
 - Persona: `central-a`
-- Correlation ID: `c04f7610-8a82-43c9-b72c-5afdb01d8518`
+- Correlation ID: `32bd6aa0-5bd6-4bbb-90e6-71d9e79ffce7`
 - HTTP observations: `4`
 
 ## Observed requests
 
 - `GET /api/hr-core/api/reference-data/by-code?kind=Grade&code=G5` -> `200`
-- `GET /api/hr-core/api/reference-data/adebb39b-0e64-4026-9f78-8dd0bc928b7b/impact` -> `200`
-- `GET /ui/hr-core/ReferenceCatalog/Details/adebb39b-0e64-4026-9f78-8dd0bc928b7b` -> `200`
-- `POST /ui/hr-core/ReferenceCatalog/Deactivate/adebb39b-0e64-4026-9f78-8dd0bc928b7b` -> `302`
+- `GET /api/hr-core/api/reference-data/c272db95-a5eb-4930-a20a-b4ca0feff8e9/impact` -> `200`
+- `GET /ui/hr-core/ReferenceCatalog/Details/c272db95-a5eb-4930-a20a-b4ca0feff8e9` -> `200`
+- `POST /ui/hr-core/ReferenceCatalog/Deactivate/c272db95-a5eb-4930-a20a-b4ca0feff8e9` -> `302`

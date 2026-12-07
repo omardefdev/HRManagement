@@ -1,0 +1,41 @@
+{
+  "copies": {
+    "a": "AC-SEP-60-kfegbjcd",
+    "b": "AC-SEP-60-npmfcbcb",
+    "c": "AC-SEP-60-fcojhidn"
+  },
+  "records": {
+    "a": "5d403f49-21d7-4042-a46a-470532ab9149",
+    "b": "e96b3ffa-7087-4195-93ea-51901d10769d",
+    "c": "42b99b18-9209-418e-80ad-289ec019aebf"
+  },
+  "instances": {
+    "a": "163502e5-d8e6-4d19-9a8e-0400ee8acfcc",
+    "b": "5a5def44-5eb5-40f4-a841-e660ea63e65e",
+    "c": "3571cc29-5b09-4c29-b9eb-e785178283bb"
+  },
+  "queue": "hr-contracts-web-separation-approval-outcome",
+  "queuedWhileDown": 2,
+  "afterThePurge": 0,
+  "startUpMs": 4258,
+  "b": {
+    "statusBeforeTheWithdrawal": "PendingApproval",
+    "ageAtTheWithdrawalSeconds": 15,
+    "answer": "\u0627\u0646\u062A\u0647\u0649 \u0645\u0633\u0627\u0631 \u0627\u0644\u0627\u0639\u062A\u0645\u0627\u062F \u0642\u0628\u0644 \u0627\u0644\u0633\u062D\u0628: \u0637\u064F\u0628\u0651\u0642\u062A \u0646\u062A\u064A\u062C\u062A\u0647 \u00AB\u0645\u0639\u062A\u0645\u062F\u00BB. | \u0627\u0646\u062A\u0647\u0649 \u0645\u0633\u0627\u0631 \u0627\u0644\u0627\u0639\u062A\u0645\u0627\u062F \u0642\u0628\u0644 \u0627\u0644\u0633\u062D\u0628: \u0637\u064F\u0628\u0651\u0642\u062A \u0646\u062A\u064A\u062C\u062A\u0647 \u00AB\u0645\u0639\u062A\u0645\u062F\u00BB.",
+    "status": "Approved"
+  },
+  "c": {
+    "forgedInstance": "e4f664ec-1f76-4dfe-9518-f5daefe23856",
+    "statusAfterTheForgedOutcome": "PendingApproval",
+    "logged": true,
+    "withdrawn": "Draft",
+    "instance": "Cancelled"
+  },
+  "a": {
+    "status": "Approved",
+    "sweptAfterTheSubmissionSeconds": 314,
+    "allowedSeconds": 394,
+    "staleAfterMinutes": 5,
+    "intervalMinutes": 1
+  }
+}

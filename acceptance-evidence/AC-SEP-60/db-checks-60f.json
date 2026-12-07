@@ -1,0 +1,18 @@
+{
+  "copy": "AC-SEP-60-bhcnbpld",
+  "record": "d1acf702-b9a8-4783-88e1-f1c1f29269d9",
+  "decision": "DEC-SEP-2026-00001",
+  "requested": "false|false|eec3ae84-a4f0-7247-85b5-8240c55dc027||",
+  "makersOwnApproval": "\u064A\u0639\u062A\u0645\u062F \u0627\u0644\u0627\u0633\u062A\u062B\u0646\u0627\u0621\u064E \u0634\u062E\u0635\u064C \u062B\u0627\u0646\u064D: \u0644\u0627 \u0627\u0644\u0637\u0627\u0644\u0628 \u0648\u0644\u0627 \u0645\u0646\u0634\u0626 \u0633\u062C\u0644 \u0627\u0644\u0641\u0635\u0644 \u0648\u0644\u0627 \u0645\u0642\u062F\u0651\u0645\u0647 \u0644\u0644\u0627\u0639\u062A\u0645\u0627\u062F. | \u064A\u0639\u062A\u0645\u062F \u0627\u0644\u0627\u0633\u062A\u062B\u0646\u0627\u0621\u064E \u0634\u062E\u0635\u064C \u062B\u0627\u0646\u064D: \u0644\u0627 \u0627\u0644\u0637\u0627\u0644\u0628 \u0648\u0644\u0627 \u0645\u0646\u0634\u0626 \u0633\u062C\u0644 \u0627\u0644\u0641\u0635\u0644 \u0648\u0644\u0627 \u0645\u0642\u062F\u0651\u0645\u0647 \u0644\u0644\u0627\u0639\u062A\u0645\u0627\u062F.",
+  "excepted": "false|true|eec3ae84-a4f0-7247-85b5-8240c55dc027|23852e58-388e-8943-9502-df1769a9562b|",
+  "statusAtOnce": "Executing",
+  "contract": "Terminated|2026-12-08",
+  "sagas": 1,
+  "sagaEnd": {
+    "recordStatus": "Completed",
+    "sagaState": "Completed",
+    "pendingParties": "",
+    "completedParties": "HR.Contracts,HR.Core,Records.Archive,Payroll,IDCard,HR.Health,Admin.Logistics,IT.Infra,Auth.Directory",
+    "lastFaultParty": ""
+  }
+}

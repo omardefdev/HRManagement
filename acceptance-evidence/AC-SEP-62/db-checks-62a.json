@@ -1,0 +1,43 @@
+{
+  "copy": "AC-SEP-62-hmkogopd",
+  "record": "ef756f59-458e-4d04-b415-9b490437af8c",
+  "executedAt": "2026-12-07T21:43:16.2991915Z",
+  "cutOffSecondsAfterTheExecution": 0.6686989,
+  "keycloak": {
+    "enabled": false,
+    "rolesBefore": [
+      "default-roles-hrmanagement",
+      "hr-employee"
+    ],
+    "rolesAfter": [
+      "default-roles-hrmanagement"
+    ],
+    "sessionsBefore": 2,
+    "sessionsAfter": 0,
+    "offlineAfter": 0
+  },
+  "login": {
+    "isActive": "false",
+    "idpDisabledAt": "true",
+    "idpDisabledBySeparation": "ef756f59-458e-4d04-b415-9b490437af8c",
+    "snapshot": "[\u0022hr-employee\u0022]"
+  },
+  "accountDisabled": "true|auth:idp-disabled:1|",
+  "refusals": {
+    "passwordGrant": {
+      "status": 400,
+      "Error": "invalid_grant"
+    },
+    "refreshToken": {
+      "status": 400,
+      "Error": "invalid_grant"
+    },
+    "cookieSession": {
+      "refused": true,
+      "secondsAfterTheCutOff": 242.7350306,
+      "polledFor": 240.3829233
+    }
+  },
+  "recordStatus": "Completed",
+  "clearance": "Closed"
+}

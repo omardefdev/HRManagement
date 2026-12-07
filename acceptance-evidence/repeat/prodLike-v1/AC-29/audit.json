@@ -1,0 +1,5 @@
+{
+  "source": "file_storage_db.FileAccessAuditLogs",
+  "fileId": "cfbb7459-fbcc-440a-863d-de536e8423a0",
+  "log": "upload:true,metadata:true,metadata:true,metadata:true,metadata:true,metadata:true,metadata:true,metadata:true,metadata:true,metadata:true,metadata:true,metadata:true,metadata:true,metadata:true,metadata:true,presigned-url:true,access-denied:false,presigned-link:true,presigned-link-expired:false"
+}

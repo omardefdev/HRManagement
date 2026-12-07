@@ -1,0 +1,24 @@
+{
+  "scenario": "50d",
+  "auditQuery": "explicit",
+  "source": "hr_core_db.AuditLogs",
+  "entityIds": [
+    "479af09a-81a5-42a1-9322-f80a5c03fa8f",
+    "3dfb0858-f43d-4b5e-913b-a0e9b7c0956b",
+    "62514a61-8811-4fb8-a4ae-91db87a74589",
+    "b5c47098-1432-4263-94ef-ed080e9c02d4"
+  ],
+  "rows": [
+    "ApprovalDelegation|b5c47098-1432-4263-94ef-ed080e9c02d4|ApprovalDelegationCreated|3050520d-0648-324b-988f-875c4d6ccca9|2026-12-07T21:52:01",
+    "ApprovalDelegation|b5c47098-1432-4263-94ef-ed080e9c02d4|Created|3050520d-0648-324b-988f-875c4d6ccca9|2026-12-07T21:52:01",
+    "RecruitmentRequisition|479af09a-81a5-42a1-9322-f80a5c03fa8f|Created|775c2919-e97a-1446-ab7e-eeea07401beb|2026-12-07T21:52:01",
+    "RecruitmentRequisition|479af09a-81a5-42a1-9322-f80a5c03fa8f|Updated|775c2919-e97a-1446-ab7e-eeea07401beb|2026-12-07T21:52:01",
+    "RecruitmentRequisition|479af09a-81a5-42a1-9322-f80a5c03fa8f|Updated|5c3c252b-0c24-e743-b620-40969c82d426|2026-12-07T21:52:01",
+    "RecruitmentRequisition|3dfb0858-f43d-4b5e-913b-a0e9b7c0956b|Created|5c3c252b-0c24-e743-b620-40969c82d426|2026-12-07T21:52:01",
+    "RecruitmentRequisition|3dfb0858-f43d-4b5e-913b-a0e9b7c0956b|Updated|5c3c252b-0c24-e743-b620-40969c82d426|2026-12-07T21:52:01",
+    "ApprovalDelegation|b5c47098-1432-4263-94ef-ed080e9c02d4|ApprovalDelegationRevoked|3050520d-0648-324b-988f-875c4d6ccca9|2026-12-07T21:52:02",
+    "ApprovalDelegation|b5c47098-1432-4263-94ef-ed080e9c02d4|Updated|3050520d-0648-324b-988f-875c4d6ccca9|2026-12-07T21:52:02",
+    "RecruitmentRequisition|62514a61-8811-4fb8-a4ae-91db87a74589|Created|775c2919-e97a-1446-ab7e-eeea07401beb|2026-12-07T21:52:02",
+    "RecruitmentRequisition|62514a61-8811-4fb8-a4ae-91db87a74589|Updated|775c2919-e97a-1446-ab7e-eeea07401beb|2026-12-07T21:52:02"
+  ]
+}

@@ -1,9 +1,13 @@
 {
-  "expectedTenant": "a0000001-0000-4000-8000-000000000001",
   "rejectedTenant": "aaaaaaaa-aaaa-4000-8000-000000000099",
-  "forgedId": "9584aa3e-b4d4-4e8a-89d2-9fc839a79263",
-  "persistedId": "cf66aef4-5f78-4b1d-8efe-c5360eb0350b",
+  "forgedId": "aa7dc493-165c-4672-b33f-9de956fa69db",
+  "persistedId": "f46a1ca8-c9ea-4d38-a841-3a258d20ff4f",
   "persistedTenant": "a0000001-0000-4000-8000-000000000001",
+  "persistedCreatedAt": "2026-12-07T21:49:58Z",
+  "forgedCreatedAt": "2021-12-07T21:49:58.8064542Z",
+  "persistedCreatedBy": "647a572a-5977-654a-9e7d-b7cc0fe3be5e",
+  "makerId": "647a572a-5977-654a-9e7d-b7cc0fe3be5e",
+  "approvedByColumns": 0,
   "agencyAVisible": true,
   "agencyBVisible": false
 }

@@ -1,10 +1,11 @@
-# HCM-006 candidate DSAR export
+# HCM-006 candidate DSAR: fulfilled, masked, hashed, stored
 
 - Persona: `a-compliance`
-- Correlation ID: `01a77d0c-af4c-4588-a32b-cd3917de12e8`
-- HTTP observations: `2`
+- Correlation ID: `e94e1507-4a3b-49f0-a4a5-b043bc9dcedc`
+- HTTP observations: `3`
 
 ## Observed requests
 
 - `POST /api/compliance/api/dsar` -> `201`
-- `POST /api/compliance/api/dsar/6d6311d4-70ba-495f-b922-c45146f805b1/fulfill` -> `200`
+- `POST /api/compliance/api/dsar/ff8a646e-463d-41fe-a7f5-91f0c7e5cb30/status` -> `200`
+- `POST /api/compliance/api/dsar/ff8a646e-463d-41fe-a7f5-91f0c7e5cb30/fulfill` -> `200`

@@ -1,0 +1,14 @@
+{
+  "step": "52e-foreign-promote-br1-mgr",
+  "method": "POST",
+  "url": "/ui/hr-core/RecruitmentApplications/PromoteFromInternal",
+  "statusCode": 404,
+  "capturedAtUtc": "2026-12-07T21:50:59.0923515Z",
+  "body": {
+    "fields": [
+      "internalApplicationId=557fd85a-3173-4343-b6ce-aa96f528bcc3"
+    ],
+    "postStatus": 404,
+    "final": "/ui/hr-core/RecruitmentApplications/PromoteFromInternal"
+  }
+}

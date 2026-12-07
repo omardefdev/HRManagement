@@ -1,0 +1,17 @@
+{
+  "step": "44e-44e-post-approve-central-a",
+  "method": "POST",
+  "url": "/ui/hr-core/RecruitmentRequisitions/ApproveWorkflow/14f2ba56-28df-49fa-9897-e44b1b17af2c",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:59:46.0833147Z",
+  "body": {
+    "fields": [
+      "RequisitionId=14f2ba56-28df-49fa-9897-e44b1b17af2c",
+      "Comments=AC-WF-44e",
+      "TargetStepLevel=1"
+    ],
+    "postStatus": 302,
+    "redirect": "/ui/hr-core/RecruitmentRequisitions/Details/14f2ba56-28df-49fa-9897-e44b1b17af2c",
+    "final": "/ui/hr-core/RecruitmentRequisitions/Details/14f2ba56-28df-49fa-9897-e44b1b17af2c"
+  }
+}

@@ -1,4 +1,6 @@
 {
-  "publishedVersion": "a0000001-0000-4000-8000-000000000303",
-  "draftVersion": "a0000001-0000-4000-8000-000000000304"
+  "stage": "before",
+  "domainSnapshot": "none",
+  "correlationId": "7f77c26d-6790-499d-b7e3-43d8d5561a8e",
+  "note": "No explicit pre-action domain snapshot was captured; see HTTP and DB evidence."
 }

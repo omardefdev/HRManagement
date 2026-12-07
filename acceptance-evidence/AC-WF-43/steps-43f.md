@@ -1,1 +1,1 @@
-1. a-logistics-maker hands over a privileged asset; central-a approves step 1: 200, and the instance moves to step 2 (psql).
+1. a-logistics-maker hands over a privileged asset; a-logistics-checker approves step 1 on the generic page, and the instance moves to step 2 (psql).

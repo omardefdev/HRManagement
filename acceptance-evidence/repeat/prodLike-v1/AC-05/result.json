@@ -1,0 +1,26 @@
+{
+  "scenarios": {
+    "05b": {
+      "status": "Pass",
+      "reason": null,
+      "correlationId": "3c74fcb2-6979-450f-b609-1460cb1c7c88",
+      "recordedAtUtc": "2026-12-07T21:53:58.4003452Z",
+      "testClass": "Ac05PlatformEnterTenantTests",
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+    },
+    "05a": {
+      "status": "Pass",
+      "reason": null,
+      "correlationId": "6520b694-766b-4a49-8c77-cfafdbaeb1a6",
+      "recordedAtUtc": "2026-12-07T21:53:58.8495625Z",
+      "testClass": "Ac05PlatformEnterTenantTests",
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+    }
+  },
+  "status": "Pass",
+  "reason": null,
+  "correlationId": "6520b694-766b-4a49-8c77-cfafdbaeb1a6",
+  "recordedAtUtc": "2026-12-07T21:53:58.8495625Z"
+}

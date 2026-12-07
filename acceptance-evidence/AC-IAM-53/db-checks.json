@@ -1,0 +1,28 @@
+{
+  "lastScenario": "53e",
+  "checks": {
+    "grade": "ea033a83-1002-884a-b078-da9a4547244e",
+    "code": "G10",
+    "request": "07ed6414-ef4b-407b-9eeb-0e9737d7a789",
+    "submitted": 200,
+    "stateAfterRequest": 0,
+    "gradeUnchangedBeforeApproval": true,
+    "ownApprove": 403,
+    "stateAfterOwn": 0,
+    "gradeUnchangedAfterOwn": true,
+    "approved": 200,
+    "stateAfterApproval": 1,
+    "maximumIsTheNewOne": true,
+    "gradePageShowsTheNewMaximum": true,
+    "requesterAndApproverDiffer": "true",
+    "requestPageShowsTheReference": true,
+    "rowHoldsBothNames": true,
+    "requestPageNamesTheRequester": true,
+    "requestPageNamesTheApprover": true,
+    "deleteInUse": 409,
+    "deleteSaysWhy": true,
+    "requestsBeforeDelete": 1,
+    "requestsAfterDelete": 1,
+    "gradeRemains": 1
+  }
+}

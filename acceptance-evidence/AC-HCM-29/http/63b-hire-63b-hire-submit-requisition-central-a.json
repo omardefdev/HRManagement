@@ -1,0 +1,13 @@
+{
+  "step": "63b-hire-63b-hire-submit-requisition-central-a",
+  "method": "POST",
+  "url": "/ui/hr-core/RecruitmentRequisitions/Submit/4481515d-0a88-4028-8680-0d01debbdaf5",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:50:03.2999553Z",
+  "body": {
+    "fields": [],
+    "postStatus": 302,
+    "redirect": "/ui/hr-core/RecruitmentRequisitions/Details/4481515d-0a88-4028-8680-0d01debbdaf5",
+    "final": "/ui/hr-core/RecruitmentRequisitions/Details/4481515d-0a88-4028-8680-0d01debbdaf5"
+  }
+}

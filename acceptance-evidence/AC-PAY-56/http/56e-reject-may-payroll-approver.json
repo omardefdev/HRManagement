@@ -1,0 +1,10 @@
+{
+  "step": "56e-reject-may-payroll-approver",
+  "method": "POST",
+  "url": "/api/payroll/reversal-requests/b066cb2d-8dd7-4a57-a105-44dc5f17281f/decide",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:51:47.1473872Z",
+  "body": {
+    "id": "b066cb2d-8dd7-4a57-a105-44dc5f17281f"
+  }
+}

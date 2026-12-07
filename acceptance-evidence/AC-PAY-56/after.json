@@ -1,0 +1,48 @@
+{
+  "scenario": "56f",
+  "checks": {
+    "january": "586b823c-898d-4602-8734-bd7b1c1def77",
+    "employee": "064e44c6-690e-264f-a713-b4af00f18714",
+    "targeted": "385bab13-228b-4c4b-ac31-fc643a30ad90",
+    "untargeted": "723e1066-a53c-40d1-b766-a6a87d3273f7",
+    "theFormOffersThePostedRun": true,
+    "correction": "a67bdb41-1a68-4890-9f34-bba5005ba3ac",
+    "correctionRow": "Correction|1|true|true|0.00|586b823c-898d-4602-8734-bd7b1c1def77",
+    "correctionFormat": "type|status|frozen|validated|total|source",
+    "correctionLines": 1,
+    "correctionLine": "0.00|0.00|-30000.00|0.00",
+    "lineFormat": "gross|deductions|adjustments|net",
+    "components": "Adjustment:-30000.00:385bab13-228b-4c4b-ac31-fc643a30ad90",
+    "targetedAfter": "a67bdb41-1a68-4890-9f34-bba5005ba3ac",
+    "untargetedAfter": "free",
+    "recovery": "5d6ab432-8bc9-4323-ade1-005ca30352c0|30000.00|2028-02-01|Approved|System|free|CorrectionRecovery:207f0f644e6e4ed6940982e06430db75",
+    "recoveryFormat": "id|amount|due|approval|origin|applied in|source reference",
+    "secondCorrection": 409,
+    "secondCorrectionError": "\u0644\u0647\u0630\u0627 \u0627\u0644\u062A\u0634\u063A\u064A\u0644 \u062A\u0635\u062D\u064A\u062D \u0644\u0645 \u064A\u064F\u0631\u062D\u064E\u0651\u0644 \u0628\u0639\u062F. \u0631\u062D\u0650\u0651\u0644\u0647 \u0623\u0648 \u0623\u0644\u063A\u0650\u0647 \u0642\u0628\u0644 \u0625\u0646\u0634\u0627\u0621 \u062A\u0635\u062D\u064A\u062D \u0622\u062E\u0631 \u0644\u0644\u062A\u0634\u063A\u064A\u0644 \u0646\u0641\u0633\u0647.",
+    "correctionByTheGeneralCreation": 400,
+    "correctionByTheGeneralCreationError": "\u062A\u0634\u063A\u064A\u0644 \u0627\u0644\u062A\u0635\u062D\u064A\u062D \u064A\u064F\u0646\u0634\u0623 \u0645\u0646 \u062A\u0634\u063A\u064A\u0644\u0647 \u0627\u0644\u0645\u0631\u062C\u0639\u064A \u0627\u0644\u0645\u0631\u062D\u0651\u0644 (\u0632\u0631 \u00AB\u062A\u0635\u062D\u064A\u062D \u0631\u062C\u0639\u064A\u00BB \u0641\u064A \u0635\u0641\u062D\u0629 \u0627\u0644\u062A\u0634\u063A\u064A\u0644\u060C \u0623\u0648 POST api/payroll/runs/{id}/corrections)\u060C \u0644\u0627 \u0645\u0646 \u0625\u0646\u0634\u0627\u0621 \u062A\u0634\u063A\u064A\u0644 \u0639\u0627\u0645.",
+    "correctionsOfJanuary": 1,
+    "audit": {
+      "review": {
+        "recordId": "3129e40a-4f99-4e6a-921d-1d15d8b4a017",
+        "openedBy": "auditor",
+        "closedBy": "a-auditor-2",
+        "opened": 200,
+        "closed": 200
+      }
+    },
+    "correctionPosted": "2|1|true|true|0.00|Pending:Disbursement",
+    "runFormat": "status|revision|frozen|validated|total|batches",
+    "recoveryBeforeJune": "free",
+    "june": "a007b738-3703-485e-9cc3-86caea5c63f1",
+    "juneLine": "406000.00|175220.00|4321.00|235101.00",
+    "recoveryComponent": "Deduction:-30000.00",
+    "recoveryAppliedIn": "a007b738-3703-485e-9cc3-86caea5c63f1",
+    "untargetedInJune": "a007b738-3703-485e-9cc3-86caea5c63f1",
+    "januaryBefore": "2|1|true|true|286297295.00",
+    "januaryAfter": "2|1|true|true|286297295.00",
+    "januaryLineBefore": "406000.00|145220.00|50000.00|310780.00",
+    "januaryLineAfter": "406000.00|145220.00|50000.00|310780.00",
+    "freeAdjustmentsWithAnAmountLeft": 0
+  }
+}

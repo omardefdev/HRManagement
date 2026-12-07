@@ -29,7 +29,7 @@
     "Passed": 1,
     "Failed": 0
   },
-  "Int003ProcessSagaTests.DOM001_Publish_DoesNotAutoComplete_ContractTerminated": {
+  "Int003ProcessSagaTests.DOM001_Execute_EndsTheContract_AtTheEffectiveDate_AndCompletesItsItem": {
     "Total": 1,
     "Passed": 1,
     "Failed": 0

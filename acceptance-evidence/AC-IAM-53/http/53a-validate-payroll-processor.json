@@ -1,0 +1,8 @@
+{
+  "step": "53a-validate-payroll-processor",
+  "method": "POST",
+  "url": "/api/payroll/runs/3a223055-621c-4a24-ab78-b9fef4ffd58d/validate",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:46:22.9558802Z",
+  "body": ""
+}

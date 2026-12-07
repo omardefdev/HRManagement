@@ -1,0 +1,219 @@
+{
+  "source": "API reads only (no SQL): each check names the read that answers it",
+  "checks": {
+    "month": {
+      "month": "2026-08",
+      "runId": "9570a101-70d6-4663-9e8d-35c48f25b9ca",
+      "refused": [
+        "2025-12: live regular run",
+        "2026-01: live regular run",
+        "2026-02: live regular run",
+        "2026-03: live regular run",
+        "2026-04: live regular run",
+        "2026-05: live regular run",
+        "2026-06: live regular run",
+        "2026-07: live regular run"
+      ],
+      "employeesInScope": 1102,
+      "missingBeforeTheClose": 1102,
+      "gateMode": "Warn",
+      "y": "00473c33-2438-d141-b2ab-3e6caf82b84a",
+      "x": "00676e84-b1e0-494d-b994-41fe015cb04c",
+      "zCandidates": 40
+    },
+    "1-framework": {
+      "read": "GET api/payroll/frameworks?code=LAW_50_2004",
+      "frameworkId": "eceb0812-838f-a749-8a7f-21584af9da7b",
+      "how": "in force: LAW_50_2004 v1 from 2000-01-01"
+    },
+    "2-x-account": {
+      "employee": "00676e84-b1e0-494d-b994-41fe015cb04c",
+      "accountId": "716e406e-672d-4e9f-87df-0676d7198fe9",
+      "state": "PendingVerification"
+    },
+    "2-accounts": {
+      "verifiedNow": 1101,
+      "alreadyActive": 0,
+      "employeesInScope": 1102,
+      "x": "00676e84-b1e0-494d-b994-41fe015cb04c",
+      "xAccountStates": "PendingVerification only"
+    },
+    "3-salary-change": {
+      "read": "GET api/payroll/pay-profile-changes/d12d9c81-1d19-43ae-a1ac-8c7cef623117",
+      "z": "00d41fe8-6419-cc4e-b100-d3a7d2556d97",
+      "candidatesAtTheirMaximum": [
+        "0086c9f5-0aa8-6d41-9e2d-0e73632ab8c4"
+      ],
+      "state": "Scheduled",
+      "effectiveFrom": "2027-01-01",
+      "currentBaseSalary": 439000.00,
+      "proposedBaseSalary": 500000.00,
+      "isARaise": true,
+      "requesterIsNotDecider": true,
+      "requesterApproval": 403,
+      "why": "D-53-1: a change is dated from the current month on; M has ended (P-4)"
+    },
+    "4-attendance": {
+      "reads": [
+        "GET api/hr-core/api/attendance/periods/2026-08",
+        "GET api/payroll/attendance/receipts?periodStart=2026-08-01"
+      ],
+      "yAbsentDays": [
+        "2026-08-02",
+        "2026-08-03"
+      ],
+      "closedEmployees": 1138,
+      "periodStatus": "Closed",
+      "yAbsentDaysInTheSummary": 2,
+      "receipts": 1138,
+      "receiptsWaitedSeconds": 6
+    },
+    "5-calculated": {
+      "reads": [
+        "attendance-status",
+        "GET api/payroll/runs/{id}",
+        "payslips/{line}",
+        "provenance",
+        "bank-readiness"
+      ],
+      "missingAttendance": [],
+      "lines": 1102,
+      "yAbsenceDeduction": -40272.73,
+      "yBaseSalary": 443000.00,
+      "yAbsenceIsTwoDays": true,
+      "zBaseSalary": 439000.00,
+      "zSalaryInForceInM": 439000.00,
+      "zChangeFromNextMonth": 500000.00,
+      "provenanceFramework": "eceb0812-838f-a749-8a7f-21584af9da7b",
+      "provenanceCode": "LAW_50_2004",
+      "bankReadinessWithoutAccount": [
+        "00676e84-b1e0-494d-b994-41fe015cb04c"
+      ]
+    },
+    "6-rejected": {
+      "read": "GET api/payroll/runs/{id}",
+      "status": "Draft",
+      "revision": 2
+    },
+    "7-adjusted": {
+      "read": "GET api/payroll/runs/{id}",
+      "adjustmentId": "6451b8c2-3239-4663-ab11-c4ff050372df",
+      "enteredBy": "payroll-processor",
+      "approvedBy": "payroll-approver",
+      "y": {
+        "gross": 443000.00,
+        "deductions": 233182.73,
+        "adjustmentsBefore": 0.00,
+        "adjustments": 25000.00,
+        "net": 234817.27
+      },
+      "validatedWithANonZeroAdjustment": true
+    },
+    "8-approved": {
+      "read": "GET api/payroll/runs/{id}",
+      "approvalsRequired": 2,
+      "approvalsGiven": 2,
+      "totalNetPay": 276109392.27
+    },
+    "9-review": {
+      "review": {
+        "recordId": "adef8e29-0781-4fb6-b32a-a02ce4c98538",
+        "openedBy": "auditor",
+        "closedBy": "a-auditor-2",
+        "opened": 200,
+        "closed": 200
+      }
+    },
+    "10-posted": {
+      "reads": [
+        "GET api/payroll/runs/{id}",
+        "GET payment-batches/{id}",
+        "GET payment-batches/{id}/orders",
+        "GET payment-batches/{id}/held"
+      ],
+      "status": "Posted",
+      "totalNetPay": 276109392.27,
+      "totalAsApproved": true,
+      "batchId": "45a2cb9a-bb92-4add-b902-c1f23bb952ca",
+      "batchStatus": "Pending",
+      "orders": 1102,
+      "draft": 1101,
+      "held": [
+        {
+          "Employee": "00676e84-b1e0-494d-b994-41fe015cb04c",
+          "Reason": "NO-ACCOUNT"
+        }
+      ]
+    },
+    "11-processed": {
+      "reads": [
+        "GET payment-batches/{id}/orders",
+        "GET payment-batches/{id}/files",
+        "GET payment-batches/{id}/files/{fileId} (order ids only)"
+      ],
+      "submitted": 1101,
+      "initialFile": {
+        "Sequence": 1,
+        "Kind": "Initial",
+        "ControlCount": 1101,
+        "ControlTotal": 276019842.27,
+        "ordersInTheFile": 1101,
+        "heldOrderInTheFile": false
+      },
+      "acPay59b": {
+        "secondProcess": 409,
+        "error": "\u0623\u064F\u0631\u0633\u0644\u062A \u0647\u0630\u0647 \u0627\u0644\u062F\u0641\u0639\u0629 \u0645\u0646 \u0642\u0628\u0644\u061B \u0644\u0645 \u064A\u064F\u0646\u0634\u0623 \u0625\u0631\u0633\u0627\u0644 \u0648\u0644\u0627 \u0645\u0644\u0641 \u062B\u0627\u0646\u064D. \u0627\u0644\u0623\u0648\u0627\u0645\u0631 \u0627\u0644\u0645\u064F\u0641\u0631\u064E\u062C \u0639\u0646\u0647\u0627 \u0628\u0639\u062F \u0627\u0644\u0625\u0631\u0633\u0627\u0644 \u062A\u064F\u0631\u0633\u0644 \u0645\u0646 \u00AB\u0625\u0631\u0633\u0627\u0644 \u0627\u0644\u0645\u064F\u0641\u0631\u064E\u062C \u0639\u0646\u0647\u0645\u00BB.",
+        "files": 1,
+        "xStill": "Held"
+      }
+    },
+    "12-x-verified": {
+      "reads": [
+        "orders",
+        "bank-readiness"
+      ],
+      "xOrder": {
+        "Status": "Held",
+        "DestinationPinned": true
+      },
+      "bankReadinessWithoutAccount": []
+    },
+    "13-held-release": {
+      "file": {
+        "Sequence": 2,
+        "Kind": "HeldRelease",
+        "ControlCount": 1,
+        "ControlTotal": 89550.00
+      },
+      "ordersInTheFile": [
+        "b77362a8-fbd5-4db5-9a16-61d5e665cf23"
+      ]
+    },
+    "14-payslips": {
+      "zPostedBaseSalary": 439000.00,
+      "zSalaryInForceInM": 439000.00,
+      "payslipsRead": 1102,
+      "orders": 1102,
+      "sumOfOrders": 276109392.27,
+      "totalNetPay": 276109392.27,
+      "mismatches": 0
+    },
+    "15-settled": {
+      "reads": [
+        "GET dual-control/{id}",
+        "GET payment-batches/{id}",
+        "GET payment-batches/{id}/orders"
+      ],
+      "channelReference": "AC59-ACK-2026-08",
+      "statementReference": "AC59-STMT-2026-08",
+      "settledAmount": 276109392.27,
+      "requestStatus": "Approved",
+      "requesterIsNotDecider": true,
+      "requesterDecision": 403,
+      "batchStatus": "Settled",
+      "ordersSettled": 1102
+    },
+    "finally-change": "Cancelled",
+    "finally-run": "posted (kept)"
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "ok": true,
+  "scannedAtUtc": "2026-12-07T21:52:16.1308533Z",
+  "checks": [
+    {
+      "name": "employees-national-id-no-digit-plaintext",
+      "passed": true,
+      "detail": {
+        "plaintextDigitRows": 0
+      }
+    },
+    {
+      "name": "employees-national-id-hash-present",
+      "passed": true,
+      "detail": {
+        "missingHashRows": 0
+      }
+    },
+    {
+      "name": "acceptance-hash-99100000327",
+      "passed": true,
+      "detail": {
+        "matches": 1,
+        "hash": "09d5f8dfcdd717fa31b6978173f59c7630a7946c7ba4582edd552730a38456c1"
+      }
+    },
+    {
+      "name": "acceptance-hash-99100000328",
+      "passed": true,
+      "detail": {
+        "matches": 1,
+        "hash": "7b9a38e276de982c2d4caa01cc78827f652bdb98b5d341f242b215de211919e0"
+      }
+    },
+    {
+      "name": "acceptance-hash-99100000598",
+      "passed": true,
+      "detail": {
+        "matches": 1,
+        "hash": "68ba35657ff85f1f31e454799a979b2e42b4ad8318477294bb10b0b1c0622936"
+      }
+    },
+    {
+      "name": "acceptance-hash-99200000001",
+      "passed": true,
+      "detail": {
+        "matches": 1,
+        "hash": "694b5619b6dafce269d1cb1f072deaa860a4670411390387aed5c05843b46c0a"
+      }
+    },
+    {
+      "name": "hr-core-logs-no-known-national-ids",
+      "passed": true,
+      "detail": {
+        "matches": []
+      }
+    }
+  ],
+  "warnings": [
+    "RecruitmentApplications contains 131 digit-only NationalId rows outside the Employee AC-26 scope."
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "step": "49f-49f-exception-publish-central-a",
+  "method": "POST",
+  "url": "/ui/hr-core/RecruitmentRequisitions/Publish/e57fa077-5c64-46f5-b00a-d905e46cdbc2",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:39:38.1638666Z",
+  "body": {
+    "fields": [
+      "applicationClosingDate=2027-01-06"
+    ],
+    "postStatus": 302,
+    "redirect": "/ui/hr-core/RecruitmentRequisitions/Details/e57fa077-5c64-46f5-b00a-d905e46cdbc2",
+    "final": "/ui/hr-core/RecruitmentRequisitions/Details/e57fa077-5c64-46f5-b00a-d905e46cdbc2"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "step": "58g-own-account-register-fcff5a37",
+  "method": "POST",
+  "url": "/api/payroll/employees/fcff5a37-f130-d745-93a8-dba17f84d6f2/bank-accounts",
+  "statusCode": 201,
+  "capturedAtUtc": "2026-12-07T21:49:37.5889184Z",
+  "body": {
+    "accountId": "58e2aec2-38f9-47d5-9451-72e8d8f9569f",
+    "status": "PendingVerification",
+    "retiredAccountId": null,
+    "holdsPlaced": 0
+  }
+}

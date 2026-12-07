@@ -1,0 +1,9 @@
+{
+  "source": "file_storage_db.FileReferences",
+  "fileId": "ee245c4c-10b3-4b39-8375-c87ea8eaf8a2",
+  "before": 0,
+  "afterTheAllowedCall": 1,
+  "afterTheRefusedCall": 1,
+  "allowed": 200,
+  "refused": 401
+}

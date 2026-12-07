@@ -1,0 +1,10 @@
+{
+  "step": "57h-receipts-payroll-processor",
+  "method": "GET",
+  "url": "/api/payroll/attendance/receipts?periodStart=2025-07-01",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:50:56.1635200Z",
+  "body": {
+    "bytes": 16427
+  }
+}

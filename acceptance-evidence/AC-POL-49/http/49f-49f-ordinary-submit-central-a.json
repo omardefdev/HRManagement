@@ -1,0 +1,15 @@
+{
+  "step": "49f-49f-ordinary-submit-central-a",
+  "method": "POST",
+  "url": "/ui/hr-core/OfferLetters/SubmitOffer",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:39:40.5033841Z",
+  "body": {
+    "fields": [
+      "id=c47d5a5e-f182-468f-bc18-f38872c42deb"
+    ],
+    "postStatus": 302,
+    "redirect": "/ui/hr-core/OfferLetters/Details/c47d5a5e-f182-468f-bc18-f38872c42deb",
+    "final": "/ui/hr-core/OfferLetters/Details/c47d5a5e-f182-468f-bc18-f38872c42deb"
+  }
+}

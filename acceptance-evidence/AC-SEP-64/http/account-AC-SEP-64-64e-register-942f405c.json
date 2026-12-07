@@ -1,0 +1,13 @@
+{
+  "step": "account-AC-SEP-64-64e-register-942f405c",
+  "method": "POST",
+  "url": "/api/payroll/employees/942f405c-b33a-4d9a-b5e3-984da29e84f3/bank-accounts",
+  "statusCode": 201,
+  "capturedAtUtc": "2026-12-07T21:49:35.3874219Z",
+  "body": {
+    "accountId": "55998aef-2d9f-447c-8729-eb672277ab2b",
+    "status": "PendingVerification",
+    "retiredAccountId": null,
+    "holdsPlaced": 0
+  }
+}

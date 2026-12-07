@@ -1,0 +1,14 @@
+{
+  "copy": "AC-SEP-62-iojdigoa",
+  "record": "228aafb5-fbd7-49e5-a156-96c3ec8c6290",
+  "recordStatus": "Completed",
+  "card": "true|4|separation-saga:228aafb5fbd749e5a15696c3ec8c6290",
+  "insuranceClosed": "true|health:insurance-cancelled:1|",
+  "saga": [
+    "Completed",
+    "",
+    "HR.Contracts,HR.Health,IDCard,HR.Core,IT.Infra,Admin.Logistics,Auth.Directory,Payroll,Records.Archive",
+    "",
+    ""
+  ]
+}

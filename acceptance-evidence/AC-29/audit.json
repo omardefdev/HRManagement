@@ -1,4 +1,5 @@
 {
-  "fileId": "83868c3a-a42a-41e1-9ce6-131bf7dd4115",
-  "deniedReason": "access-denied/wrong-grantee"
+  "source": "file_storage_db.FileAccessAuditLogs",
+  "fileId": "889adcbc-afa6-4aef-9481-5713ccfac5ae",
+  "log": "upload:true,metadata:true,metadata:true,metadata:true,metadata:true,metadata:true,metadata:true,metadata:true,metadata:true,metadata:true,metadata:true,metadata:true,metadata:true,presigned-url:true,access-denied:false,presigned-link:true,presigned-link-expired:false"
 }

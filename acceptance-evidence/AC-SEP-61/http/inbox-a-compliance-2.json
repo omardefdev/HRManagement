@@ -1,0 +1,7 @@
+{
+  "step": "inbox-a-compliance-2",
+  "method": "GET",
+  "url": "/ui/hr-core/WorkInbox",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:54:51.2757688Z"
+}

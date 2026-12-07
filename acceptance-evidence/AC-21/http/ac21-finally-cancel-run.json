@@ -1,0 +1,10 @@
+{
+  "step": "ac21-finally-cancel-run",
+  "method": "POST",
+  "url": "/api/payroll/runs/81b1280a-9e39-417e-b85e-594c4091fd3e/cancel",
+  "statusCode": 400,
+  "capturedAtUtc": "2026-12-07T21:54:49.7669492Z",
+  "body": {
+    "error": "\u0644\u0627 \u064A\u0645\u0643\u0646 \u0625\u0644\u063A\u0627\u0621 \u062A\u0634\u063A\u064A\u0644 \u0645\u0631\u062D\u0651\u0644 \u0623\u0648 \u0645\u0639\u0643\u0648\u0633 \u0623\u0648 \u0645\u0644\u063A\u0649."
+  }
+}

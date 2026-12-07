@@ -1,9 +1,9 @@
-# AC-05 tenant user denied enter-tenant
+# AC-05b a user of an agency cannot enter one
 
 - Persona: `br1-mgr`
-- Correlation ID: `ea7d20b2-2390-4516-af06-8e17b0337f8c-negative`
+- Correlation ID: `36b6ba85-3a40-4105-a268-94a90700f0c4`
 - HTTP observations: `1`
 
 ## Observed requests
 
-- `POST /api/platform/enter-tenant` -> `405`
+- `POST /api/platform/enter-tenant` -> `403`

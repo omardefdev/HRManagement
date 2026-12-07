@@ -3,10 +3,10 @@
   "method": "POST",
   "url": "/ui/hr-contracts/AdvanceRequests/Create",
   "statusCode": 200,
-  "capturedAtUtc": "2026-11-06T20:53:15.0991343Z",
+  "capturedAtUtc": "2026-12-07T21:56:29.2884873Z",
   "body": {
     "fields": [
-      "EmployeeId=62319f30-371a-744f-ae91-a1415059a302",
+      "EmployeeId=3c050a9a-2464-c54f-8081-6844ba06df37",
       "Amount=1000",
       "Reason=AC-INT-37a"
     ],

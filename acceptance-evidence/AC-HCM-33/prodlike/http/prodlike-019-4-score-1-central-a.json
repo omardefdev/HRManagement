@@ -3,10 +3,10 @@
   "method": "POST",
   "url": "/ui/hr-core/RecruitmentApplications/SubmitScores",
   "statusCode": 200,
-  "capturedAtUtc": "2026-11-06T20:52:39.3709506Z",
+  "capturedAtUtc": "2026-12-07T21:46:08.6083272Z",
   "body": {
     "fields": [
-      "ApplicationId=54e8ae9a-1dbc-4602-b0df-38951986c3b4",
+      "ApplicationId=01aeb570-6580-4b42-a304-d1447dee6b3c",
       "Scores[interview]=80",
       "Scores[exam]=70",
       "Scores[experience]=90",
@@ -15,6 +15,6 @@
     ],
     "files": null,
     "postStatus": 302,
-    "final": "/ui/hr-core/RecruitmentApplications/Details/54e8ae9a-1dbc-4602-b0df-38951986c3b4"
+    "final": "/ui/hr-core/RecruitmentApplications/Details/01aeb570-6580-4b42-a304-d1447dee6b3c"
   }
 }

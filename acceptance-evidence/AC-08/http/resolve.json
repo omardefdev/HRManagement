@@ -1,0 +1,8 @@
+{
+  "step": "resolve",
+  "method": "POST",
+  "url": "/api/hr-core/api/tenant-quarantine/d8ec3e7e-a856-4201-96f4-cd95f7823678/resolve",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:54:28.7103757Z",
+  "body": "{\u0022id\u0022:\u0022d8ec3e7e-a856-4201-96f4-cd95f7823678\u0022,\u0022serviceName\u0022:\u0022HRCore\u0022,\u0022tableName\u0022:\u0022Employees\u0022,\u0022recordId\u0022:\u002210bbdc15-899f-4691-b411-f6a26ab98405\u0022,\u0022reason\u0022:\u0022Unresolvable after OrgUnit/Explicit assignment; remains on PLATFORM default tenant\u0022,\u0022resolution\u0022:\u0022AssignTenant: AC-08 acceptance reconciliation\u0022,\u0022assignedTenantId\u0022:\u0022a0000001-0000-4000-8000-000000000001\u0022,\u0022createdAt\u0022:\u00222026-12-07T21:54:11.008533Z\u0022,\u0022resolvedAt\u0022:\u00222026-12-07T21:54:28.7057619Z\u0022}"
+}

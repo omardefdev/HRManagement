@@ -1,0 +1,7 @@
+{
+  "step": "committee-retirement-token-a-health",
+  "method": "GET",
+  "url": "/ui/hr-health/MedicalCommitteeReports/Create",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:55:05.4699045Z"
+}

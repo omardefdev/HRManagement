@@ -1,0 +1,19 @@
+{
+  "action": "051da546-f214-4016-82ba-9d7ed4a65eb0",
+  "instance": "0d1ed990-8164-49a6-9c53-d76d7ac9f1f4",
+  "record": "c99368f3-2890-4461-a391-0d7d9650a1cd",
+  "sourceKind": "Compliance",
+  "sourceReference": "DisciplinaryAction:051da546-f214-4016-82ba-9d7ed4a65eb0",
+  "draftWithinMs": 48,
+  "profileUnchanged": true,
+  "month": "2032-01",
+  "refusedMonths": [],
+  "run": "537519f6-db83-4882-bf89-b74fe0480ddc",
+  "linesOfTheEmployee": 1,
+  "redelivered": {
+    "sameAction": "051da546-f214-4016-82ba-9d7ed4a65eb0",
+    "messageId": "63276c1c-2a58-4a3a-8682-444000e7cd5e",
+    "consumedByContractsAndPayroll": true,
+    "records": 1
+  }
+}

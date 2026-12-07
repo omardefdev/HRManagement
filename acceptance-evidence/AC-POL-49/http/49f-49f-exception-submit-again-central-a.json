@@ -1,0 +1,15 @@
+{
+  "step": "49f-49f-exception-submit-again-central-a",
+  "method": "POST",
+  "url": "/ui/hr-core/OfferLetters/SubmitOffer",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:39:42.1378540Z",
+  "body": {
+    "fields": [
+      "id=8f5894a8-6419-4f71-8ca0-002a0303e4c1"
+    ],
+    "postStatus": 302,
+    "redirect": "/ui/hr-core/OfferLetters/Details/8f5894a8-6419-4f71-8ca0-002a0303e4c1",
+    "final": "/ui/hr-core/OfferLetters/Details/8f5894a8-6419-4f71-8ca0-002a0303e4c1"
+  }
+}

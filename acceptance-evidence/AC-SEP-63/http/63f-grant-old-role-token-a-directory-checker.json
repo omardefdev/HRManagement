@@ -1,0 +1,7 @@
+{
+  "step": "63f-grant-old-role-token-a-directory-checker",
+  "method": "GET",
+  "url": "/ui/auth-directory/AuthUsers/Edit/0b50c8f8-33eb-4b2e-8b19-ea228fa46c85",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:47:44.3959670Z"
+}

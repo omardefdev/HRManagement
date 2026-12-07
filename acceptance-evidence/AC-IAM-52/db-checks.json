@@ -1,0 +1,57 @@
+{
+  "lastScenario": "52b",
+  "checks": {
+    "rifEmployee": "ff851bc8-a7db-ba43-9993-af1d5940754f",
+    "alepEmployee": "ff3f1a55-85c4-c04b-99ce-8c2c7652de40",
+    "rifTxn": "af3dfaca-d6a7-415e-b85f-02bc16e8ee1d",
+    "alepTxn": "8e10a18f-3941-4d7a-b69b-e2b400358fb9",
+    "ownState": "PendingApproval",
+    "approveStatus": 403,
+    "ownStateAfterApprove": "PendingApproval",
+    "answers": [
+      {
+        "Step": "foreign-step2",
+        "Expected": 404,
+        "Actual": 404
+      },
+      {
+        "Step": "foreign-step3",
+        "Expected": 404,
+        "Actual": 404
+      },
+      {
+        "Step": "foreign-step4",
+        "Expected": 404,
+        "Actual": 404
+      },
+      {
+        "Step": "foreign-IssueAppointmentDecision",
+        "Expected": 404,
+        "Actual": 404
+      },
+      {
+        "Step": "foreign-Step3SubmitForApproval",
+        "Expected": 404,
+        "Actual": 404
+      },
+      {
+        "Step": "foreign-Step3Execute",
+        "Expected": 404,
+        "Actual": 404
+      },
+      {
+        "Step": "foreign-CompleteMedicalStep",
+        "Expected": 404,
+        "Actual": 404
+      },
+      {
+        "Step": "foreign-employee-list",
+        "Expected": 403,
+        "Actual": 403
+      }
+    ],
+    "foreignListed": false,
+    "before": "1:06f433ce8e772727b24d013242da8089 / 0:d41d8cd98f00b204e9800998ecf8427e / 0:d41d8cd98f00b204e9800998ecf8427e / 150",
+    "after": "1:06f433ce8e772727b24d013242da8089 / 0:d41d8cd98f00b204e9800998ecf8427e / 0:d41d8cd98f00b204e9800998ecf8427e / 150"
+  }
+}

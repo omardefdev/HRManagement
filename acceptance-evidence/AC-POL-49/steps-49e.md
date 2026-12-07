@@ -1,0 +1,5 @@
+Adapted from the plan (PLAN-49 decision 7): both establishment controllers refuse a branch-scoped actor with 403 before the service, and that guard stays. So the recorded submission is the central actor's, and the deny rule is shown on the engine itself.
+1. central-a imports the sample job catalog and submits the change: PendingApproval with an ESTABLISHMENT-CHANGE-APPROVAL instance (the submission goes on by its workflow).
+2. psql (hr_core_db): one ledger row for the change, Mode Shadow, no caller client (the domain runs inside HR.Core), the agency's tenant, the actor central-a; R-EST-SUBMIT matched and R-EST-DENY-BRANCH did not; the facts hash is the hash of the builder's facts with hasOrgScope=false (and not with true).
+3. Negative: br1-mgr submits a second, draft change -> 403; it stays a draft with no instance, and no ledger row is written for it.
+4. POST api/policies/evaluate on the same facts with hasOrgScope=true: denied by R-EST-DENY-BRANCH with its reason; with false: allowed, the deny rule not matched.

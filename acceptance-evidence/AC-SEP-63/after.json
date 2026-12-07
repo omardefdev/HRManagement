@@ -1,0 +1,51 @@
+{
+  "scenario": "63c",
+  "checks": {
+    "copy": "AC-SEP-63-aohpcpfk",
+    "record": "04b91f1f-1d5c-4d6b-afd3-9f3a3f901f3d",
+    "card": "799ed9fb-3400-4352-9f78-345fccd4e763",
+    "cancel": "\u0623\u064F\u0644\u063A\u064A \u0633\u062C\u0644 \u0627\u0644\u0641\u0635\u0644. | \u0623\u064F\u0644\u063A\u064A \u0633\u062C\u0644 \u0627\u0644\u0641\u0635\u0644. | \u0642\u064A\u062F \u0627\u0644\u062A\u0639\u0648\u064A\u0636: \u064A\u0639\u064A\u062F \u0643\u0644 \u0637\u0631\u0641 \u0645\u0627 \u063A\u064A\u0651\u0631\u0647 \u0647\u0630\u0627 \u0627\u0644\u0641\u0635\u0644 \u0648\u062D\u062F\u0647\u060C \u062B\u0645 \u064A\u064F\u0644\u063A\u0649 \u0627\u0644\u0633\u062C\u0644 \u0648\u0645\u0639\u0627\u0645\u0644\u062A\u0647.\n                 \u0633\u0628\u0628 \u0627\u0644\u0625\u0644\u063A\u0627\u0621: AC-SEP-63: \u0625\u0644\u063A\u0627\u0621 \u0627\u0644\u0641\u0635\u0644 \u0628\u0639\u062F \u0627\u0644\u062A\u0646\u0641\u064A\u0630 \u0644\u0627\u062E\u062A\u0628\u0627\u0631 \u0627\u0644\u062A\u0639\u0648\u064A\u0636 \u0627\u0644\u062D\u0642\u064A\u0642\u064A",
+    "timedOut": [
+      "AwaitingIntervention",
+      "true",
+      "IDCard",
+      "IT.Infra,Records.Archive,Admin.Logistics,Auth.Directory,Payroll,HR.Core,HR.Contracts",
+      "IDCard",
+      "\u0627\u0646\u062A\u0647\u062A \u0645\u0647\u0644\u0629 \u0627\u0646\u062A\u0638\u0627\u0631 \u0625\u0642\u0631\u0627\u0631 \u0627\u0644\u062A\u0639\u0648\u064A\u0636"
+    ],
+    "intervention": "f0ba87b6-94f5-4738-ad11-ad15ca13d78c",
+    "resumed": [
+      "Compensating",
+      "true",
+      "IDCard",
+      "IT.Infra,Records.Archive,Admin.Logistics,Auth.Directory,Payroll,HR.Core,HR.Contracts",
+      "IDCard",
+      ""
+    ],
+    "observed": {
+      "recordStatuses": [
+        "Compensating",
+        "AwaitingIntervention",
+        "Compensating",
+        "Cancelled"
+      ],
+      "sagaStates": [
+        "Compensating",
+        "AwaitingIntervention",
+        "Compensating",
+        "Cancelled"
+      ]
+    },
+    "cardAfter": "0",
+    "transaction": "Cancelled",
+    "healthHeldCommand": {
+      "receiptsBefore": 201,
+      "receiptsAfter": 220,
+      "cardBefore": "1|false|",
+      "cardAfter": "1|false|",
+      "changedBefore": "2026-12-07T21:50:50.283184",
+      "changedAfter": "2026-12-07T21:52:09.107988",
+      "insuranceClosed": "false||"
+    }
+  }
+}

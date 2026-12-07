@@ -1,0 +1,22 @@
+{
+  "scenario": "55e",
+  "api": {
+    "lines": 1102,
+    "linesWithoutAccount": 1087,
+    "listsTheEmployeeById": true
+  },
+  "page": {
+    "cardFound": true,
+    "linesWithAccount": "15",
+    "linesWithoutAccount": "1087",
+    "listsTheEmployee": true,
+    "nameWrittenByTheServer": true,
+    "nameFilledByTheBrowserHook": false,
+    "itemShowsNoId": true
+  },
+  "anotherAgency": {
+    "list": 404,
+    "register": 404,
+    "ownerAccountsUnchanged": true
+  }
+}

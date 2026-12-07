@@ -3,13 +3,13 @@
   "validatorExit": 0,
   "source": "ci",
   "totals": {
-    "total": 74,
-    "proven": 30,
-    "passedNotProving": 25,
+    "total": 98,
+    "proven": 80,
+    "passedNotProving": 4,
     "stale": 0,
-    "incomplete": 4,
-    "notRun": 12,
+    "incomplete": 0,
+    "notRun": 13,
     "fail": 1,
-    "blocked": 2
+    "blocked": 0
   }
 }

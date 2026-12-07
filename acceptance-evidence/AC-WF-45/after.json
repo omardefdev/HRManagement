@@ -1,0 +1,8 @@
+{
+  "stage": "after",
+  "domainSnapshot": "none",
+  "outcome": "Pass",
+  "correlationId": "50c11258-a5ab-4907-94a9-b5ad2ad5975c",
+  "httpObservationCount": 0,
+  "note": "Outcome is derived from the executed assertions and captured observations."
+}

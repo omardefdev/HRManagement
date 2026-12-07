@@ -1,0 +1,15 @@
+{
+  "step": "57c-57c-approve-own-central-a",
+  "method": "POST",
+  "url": "/ui/hr-core/AttendanceCorrections/Approve/69ac9a9f-2118-4c6a-8c1b-1542941e5272",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:50:06.0588463Z",
+  "body": {
+    "fields": [
+      "note=\u0623\u0639\u062A\u0645\u062F \u0637\u0644\u0628\u064A"
+    ],
+    "postStatus": 302,
+    "redirect": "/ui/hr-core/AttendanceCorrections/Details/69ac9a9f-2118-4c6a-8c1b-1542941e5272",
+    "final": "/ui/hr-core/AttendanceCorrections/Details/69ac9a9f-2118-4c6a-8c1b-1542941e5272"
+  }
+}

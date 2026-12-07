@@ -1,0 +1,50 @@
+{
+  "copy": "AC-SEP-63-bgffacda",
+  "other": "AC-SEP-63-kgbdofia",
+  "record": "e54d9b56-26fd-47ea-b301-4bfec7421d56",
+  "position": "a0000001-0000-4000-8000-000000000944",
+  "givenToSomeoneElse": [
+    "Occupied",
+    "f48971b1-32fd-4be3-8ce6-421d7c06b585",
+    "Occupied",
+    ""
+  ],
+  "cancel": "\u0623\u064F\u0644\u063A\u064A \u0633\u062C\u0644 \u0627\u0644\u0641\u0635\u0644. | \u0623\u064F\u0644\u063A\u064A \u0633\u062C\u0644 \u0627\u0644\u0641\u0635\u0644. | \u0642\u064A\u062F \u0627\u0644\u062A\u0639\u0648\u064A\u0636: \u064A\u0639\u064A\u062F \u0643\u0644 \u0637\u0631\u0641 \u0645\u0627 \u063A\u064A\u0651\u0631\u0647 \u0647\u0630\u0627 \u0627\u0644\u0641\u0635\u0644 \u0648\u062D\u062F\u0647\u060C \u062B\u0645 \u064A\u064F\u0644\u063A\u0649 \u0627\u0644\u0633\u062C\u0644 \u0648\u0645\u0639\u0627\u0645\u0644\u062A\u0647.\n                 \u0633\u0628\u0628 \u0627\u0644\u0625\u0644\u063A\u0627\u0621: AC-SEP-63: \u0625\u0644\u063A\u0627\u0621 \u0627\u0644\u0641\u0635\u0644 \u0628\u0639\u062F \u0627\u0644\u062A\u0646\u0641\u064A\u0630 \u0644\u0627\u062E\u062A\u0628\u0627\u0631 \u0627\u0644\u062A\u0639\u0648\u064A\u0636 \u0627\u0644\u062D\u0642\u064A\u0642\u064A",
+  "intervention": {
+    "id": "fba38319-b376-492f-b00b-dba71e070ad1",
+    "status": "Open",
+    "failedParty": "HR.Core",
+    "reason": "\u0627\u0644\u0645\u0646\u0635\u0628 \u0623\u064F\u0633\u0646\u062F \u0644\u063A\u064A\u0631\u0647 \u0623\u0648 \u0644\u0647 \u0637\u0644\u0628 \u0634\u0627\u063A\u0631 \u0645\u0641\u062A\u0648\u062D \u2014 \u064A\u0644\u0632\u0645 \u062A\u062F\u062E\u0644"
+  },
+  "saga": [
+    "AwaitingIntervention",
+    "true",
+    "HR.Core",
+    "Records.Archive,IT.Infra,Admin.Logistics,Auth.Directory,IDCard,Payroll,HR.Contracts",
+    "HR.Core",
+    "\u0627\u0644\u0645\u0646\u0635\u0628 \u0623\u064F\u0633\u0646\u062F \u0644\u063A\u064A\u0631\u0647 \u0623\u0648 \u0644\u0647 \u0637\u0644\u0628 \u0634\u0627\u063A\u0631 \u0645\u0641\u062A\u0648\u062D \u2014 \u064A\u0644\u0632\u0645 \u062A\u062F\u062E\u0644"
+  ],
+  "intact": [
+    "Occupied",
+    "f48971b1-32fd-4be3-8ce6-421d7c06b585",
+    "Occupied",
+    ""
+  ],
+  "undone": "1|1|1",
+  "back": [
+    "Occupied",
+    "727af887-3499-4c27-bff2-e935237abbb0",
+    "Occupied",
+    "\u062A\u0639\u0648\u064A\u0636 \u0641\u0635\u0644 \u0645\u0644\u063A\u0649: DEC-SEP-2026-00013"
+  ],
+  "transaction": "Cancelled",
+  "healthHeldCommand": {
+    "receiptsBefore": 136,
+    "receiptsAfter": 155,
+    "cardBefore": "1|false|",
+    "cardAfter": "1|false|",
+    "changedBefore": "2026-12-07T21:48:13.747249",
+    "changedAfter": "2026-12-07T21:48:20.184123",
+    "insuranceClosed": "false||"
+  }
+}

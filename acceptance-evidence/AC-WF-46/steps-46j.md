@@ -1,0 +1,2 @@
+1. GET api/workflow-definitions?publishedOnly=true lists none of HIRE-WIZARD, TRANSFER-APPROVAL, IT-TICKET, SEPARATION-WIZARD (and none is published in psql).
+2. Negative: with PolicyEngine:IDCard.Lifecycle=Enforce on idcard-web and hr-core-web, a-idcard processes an approved request: no instance starts in HR.Core (psql). PLAN-49 retired R-ID-PROCESS, the rule that fired here.

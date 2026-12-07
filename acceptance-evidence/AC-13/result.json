@@ -1,17 +1,17 @@
 {
   "scenarios": {
-    "Parallel_generate_produces_unique_asset_tags": {
+    "Parallel_generation_in_two_tenants_and_three_kinds_is_unique_prefixed_and_counted": {
       "status": "Pass",
       "reason": null,
-      "correlationId": "1613b311-943c-4e31-b993-663472db592f",
-      "recordedAtUtc": "2026-11-06T21:32:59.5428684Z",
+      "correlationId": "d9a9f253-f667-4637-aaf6-10fd87ee1a44",
+      "recordedAtUtc": "2026-12-07T21:50:29.5004768Z",
       "testClass": "Ac13ParallelCodeGenerationTests",
-      "profile": "lab",
-      "codeTree": "54932f664e5e2577bf307dba74965c19c5fd352701e90f23488a7878077c369e"
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
     }
   },
   "status": "Pass",
   "reason": null,
-  "correlationId": "1613b311-943c-4e31-b993-663472db592f",
-  "recordedAtUtc": "2026-11-06T21:32:59.5428684Z"
+  "correlationId": "d9a9f253-f667-4637-aaf6-10fd87ee1a44",
+  "recordedAtUtc": "2026-12-07T21:50:29.5004768Z"
 }

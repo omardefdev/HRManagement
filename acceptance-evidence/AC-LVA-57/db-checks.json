@@ -1,0 +1,23 @@
+{
+  "lastScenario": "57h",
+  "checks": {
+    "month": "2025-07",
+    "people": 45,
+    "foreign": 404,
+    "afterForeign": "0|0",
+    "closed": 200,
+    "closedEmployees": 45,
+    "status": "PartiallyClosed",
+    "again": 200,
+    "againClosed": 0,
+    "outside": 200,
+    "outsideRecord": "c816cbd2-2a88-4dba-8947-d7fcd850407b|0|0|a0000001-0000-4000-8000-000000000201|2025-07-08",
+    "inside": 200,
+    "insideRecord": "e5819de7-2fe0-44f8-afc6-3aeffe885241|0|1|051ff795-19e8-8c4b-823f-d1a137b7173a|2025-07-08",
+    "againSkipped": 45,
+    "read": 200,
+    "summaries": 45,
+    "stored": "45",
+    "receipts": 45
+  }
+}

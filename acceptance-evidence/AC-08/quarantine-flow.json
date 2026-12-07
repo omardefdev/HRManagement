@@ -1,7 +1,7 @@
 {
-  "GeneratedAt": "2026-11-06T21:23:14.3252425Z",
-  "EmployeeId": "a0000001-0000-4000-8000-000000000901",
-  "QuarantineEntryId": "77f63f3b-f8ed-4f09-91eb-21ef84303361",
-  "OpenQuarantineCount": 43,
-  "ReconcileBefore": "/home/runner/work/HRManagement/HRManagement/artifacts/acceptance/stages/lab-main/acceptance-evidence/AC-08/reconcile-before.json"
+  "GeneratedAt": "2026-12-07T21:54:28.1672147Z",
+  "EmployeeId": "10bbdc15-899f-4691-b411-f6a26ab98405",
+  "QuarantineEntryId": "d8ec3e7e-a856-4201-96f4-cd95f7823678",
+  "OpenQuarantineCount": 44,
+  "ReconcileBefore": "/home/runner/work/HRManagement/HRManagement/artifacts/acceptance/stages/prodlike-v1/acceptance-evidence/AC-08/reconcile-before.json"
 }

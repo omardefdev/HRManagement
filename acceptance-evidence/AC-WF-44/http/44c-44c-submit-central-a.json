@@ -1,0 +1,13 @@
+{
+  "step": "44c-44c-submit-central-a",
+  "method": "POST",
+  "url": "/ui/hr-core/RecruitmentRequisitions/Submit/78648cff-1037-4719-9ef3-ecb495df7ead",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:59:50.2749181Z",
+  "body": {
+    "fields": [],
+    "postStatus": 302,
+    "redirect": "/ui/hr-core/RecruitmentRequisitions/Details/78648cff-1037-4719-9ef3-ecb495df7ead",
+    "final": "/ui/hr-core/RecruitmentRequisitions/Details/78648cff-1037-4719-9ef3-ecb495df7ead"
+  }
+}

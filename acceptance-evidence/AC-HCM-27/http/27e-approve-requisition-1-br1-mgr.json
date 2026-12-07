@@ -1,17 +1,17 @@
 {
   "step": "27e-approve-requisition-1-br1-mgr",
   "method": "POST",
-  "url": "/ui/hr-core/RecruitmentRequisitions/ApproveWorkflow/4c38c089-0ed0-4f12-bdba-fa2d44e967fa",
+  "url": "/ui/hr-core/RecruitmentRequisitions/ApproveWorkflow/011a68fe-45d5-4b59-b64e-d30fd5c4eaec",
   "statusCode": 200,
-  "capturedAtUtc": "2026-11-06T20:55:42.9057828Z",
+  "capturedAtUtc": "2026-12-07T21:46:57.0050411Z",
   "body": {
     "fields": [
-      "RequisitionId=4c38c089-0ed0-4f12-bdba-fa2d44e967fa",
+      "RequisitionId=011a68fe-45d5-4b59-b64e-d30fd5c4eaec",
       "Comments=AC-HCM-27 step 1"
     ],
     "postStatus": 302,
-    "redirect": "/ui/hr-core/RecruitmentRequisitions/Details/4c38c089-0ed0-4f12-bdba-fa2d44e967fa",
-    "final": "/ui/hr-core/RecruitmentRequisitions/Details/4c38c089-0ed0-4f12-bdba-fa2d44e967fa",
+    "redirect": "/ui/hr-core/RecruitmentRequisitions/Details/011a68fe-45d5-4b59-b64e-d30fd5c4eaec",
+    "final": "/ui/hr-core/RecruitmentRequisitions/Details/011a68fe-45d5-4b59-b64e-d30fd5c4eaec",
     "alerts": [
       "\u003Ci class=\u0022fas fa-check-circle\u0022\u003E",
       "\u0647\u0630\u0647 \u0627\u0644\u062E\u0637\u0648\u0629 \u062A\u062A\u0637\u0644\u0628 \u062F\u0648\u0631 \u00ABhr-management-approver\u00BB."

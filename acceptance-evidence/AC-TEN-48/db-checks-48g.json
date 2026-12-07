@@ -1,0 +1,13 @@
+{
+  "matched": [
+    "ACC-R-PRIV-EVIDENCE",
+    "R-PRIV-CODE"
+  ],
+  "policyKey": "ASSET-PRIVILEGED",
+  "ordinary": "AH-2026-000002",
+  "privileged": "VIP-2026-000001",
+  "scopes": [
+    "a0000001000040008000000000000001|AssetTag|2026",
+    "a0000001000040008000000000000001|AssetTag|ASSET-PRIVILEGED|2026"
+  ]
+}

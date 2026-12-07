@@ -1,0 +1,19 @@
+{
+  "step": "52a-52a-rif-statistic-br1-mgr",
+  "method": "POST",
+  "url": "/ui/hr-core/HrStatisticReports/Create",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:51:01.9285014Z",
+  "body": {
+    "fields": [
+      "Title=AC52-RIF-42b53362",
+      "PeriodStart=2026-11-07",
+      "PeriodEnd=2026-12-07",
+      "OrgUnitId=a0000001-0000-4000-8000-000000000102",
+      "MetricsSummary=AC-IAM-52"
+    ],
+    "postStatus": 302,
+    "redirect": "/ui/hr-core/HrStatisticReports",
+    "final": "/ui/hr-core/HrStatisticReports"
+  }
+}

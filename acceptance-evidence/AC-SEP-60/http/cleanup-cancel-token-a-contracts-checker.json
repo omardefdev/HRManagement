@@ -1,0 +1,7 @@
+{
+  "step": "cleanup-cancel-token-a-contracts-checker",
+  "method": "GET",
+  "url": "/ui/hr-contracts/SeparationRecords/Details/e96b3ffa-7087-4195-93ea-51901d10769d",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T22:08:48.5145893Z"
+}

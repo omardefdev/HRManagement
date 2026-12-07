@@ -1,0 +1,5 @@
+1. central-a opens ui/hr-core/PolicyTemplates: the catalog table lists all 20 domains once; the five governed ones (Assets.Custody, Contracts.Leave, Core.Establishment, Core.Recruitment, IDCard.Lifecycle) say «محكوم» with the mode Shadow and offer a draft; the fifteen others say «خارج النطاق» with the mode Off, the catalog's reason, and no draft link.
+2. Negative: the draft form of IT.Tickets redirects to the page with «المجال خارج نطاق المحرك»; the form of a governed domain posted for IT.Tickets is refused the same way; POST api/policies/drafts for IT.Tickets -> 400 DOMAIN_OUT_OF_SCOPE with the same message.
+3. By psql: no template and no version of IT.Tickets was written.
+4. hr-core-web's start-up log: the validator inventory lists 0 rules of effective national versions; the agency override inventory (each tenant read in its own session) lists only the pre-ceiling layer this stack seeds in agencies B and C on purpose (AC-TEN-48e), and nothing in agency A.
+The start-up refusal of a mode for a domain out of scope is AC-POL-49a-boot (AcPol49EnforceOverlayTests).

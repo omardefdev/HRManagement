@@ -1,0 +1,27 @@
+{
+  "step": "post-terminated-central-a",
+  "method": "POST",
+  "url": "/ui/hr-core/Employees/Edit/343be7f3-b802-41fd-87dd-2edcbe698df3",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:55:57.1139077Z",
+  "body": {
+    "fields": [
+      "Id=343be7f3-b802-41fd-87dd-2edcbe698df3",
+      "NationalId=97021527807",
+      "FirstName=\u0645\u063A\u0627\u062F\u0631",
+      "MiddleName=\u0646\u0633\u062E\u0629",
+      "LastName=AC-SEP-61-gaeemenj",
+      "BirthDate=1990-03-15",
+      "__Invariant=HireDate",
+      "HireDate=2026-10-01",
+      "PhotoFileId=",
+      "Gender=Male",
+      "MaritalStatus=Single",
+      "CurrentStatus=Terminated",
+      "PrimaryOrgUnitId=daa47952-5d7b-ee49-8dfb-fb891683ceab",
+      "Cadre=1",
+      "CorrectionReason=\n"
+    ],
+    "alerts": ""
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "step": "58h-review-open-auditor",
+  "method": "POST",
+  "url": "/api/payroll/runs/812800cb-f180-41db-9552-50c2f9d895db/audit-records",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:49:41.0260703Z",
+  "body": {
+    "recordId": "146fb317-e97e-491b-979c-34590d4c0cde"
+  }
+}

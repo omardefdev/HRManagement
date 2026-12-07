@@ -1,0 +1,15 @@
+{
+  "step": "63f-review-63f-review-submit-offer-central-a",
+  "method": "POST",
+  "url": "/ui/hr-core/OfferLetters/SubmitOffer",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:48:04.3100700Z",
+  "body": {
+    "fields": [
+      "id=dbbcf041-d14b-49c8-9866-b885ec355807"
+    ],
+    "postStatus": 302,
+    "redirect": "/ui/hr-core/OfferLetters/Details/dbbcf041-d14b-49c8-9866-b885ec355807",
+    "final": "/ui/hr-core/OfferLetters/Details/dbbcf041-d14b-49c8-9866-b885ec355807"
+  }
+}

@@ -1,15 +1,15 @@
 {
   "stage": "after",
-  "explicitDomainSnapshot": false,
+  "domainSnapshot": "none",
   "outcome": "Pass",
-  "correlationId": "1a8f902c-440a-446b-ba90-9cd56f966708",
+  "correlationId": "7584cf85-fb15-447a-8a86-6a80e3f020a2",
   "httpObservationCount": 1,
   "lastHttpObservation": {
     "step": "pending-approvals",
     "method": "GET",
     "url": "/ui/hr-core/api/stats/pending-approvals",
     "statusCode": 200,
-    "capturedAtUtc": "2026-11-06T21:31:59.8663913Z",
+    "capturedAtUtc": "2026-12-07T21:51:03.2550519Z",
     "body": "{\u0022count\u0022:9,\u0022legacyCount\u0022:1,\u0022workflowCount\u0022:8}"
   },
   "note": "Outcome is derived from the executed assertions and captured observations."

@@ -1,0 +1,759 @@
+[
+  {
+    "Name": "careers-index",
+    "Requested": "/careers",
+    "FinalUrl": "http://localhost:6200/careers",
+    "Status": 200,
+    "CspHeaders": 1,
+    "CspPolicies": 1,
+    "ReportOnlyPolicies": 0,
+    "Violations": [],
+    "Screenshots": [
+      "/home/runner/work/HRManagement/HRManagement/artifacts/acceptance/stages/prodlike/acceptance-evidence/AC-UX-67/csp-pages/careers-index-1366x768.png"
+    ],
+    "Note": null,
+    "Resolved": true,
+    "Optional": false,
+    "Passes": true
+  },
+  {
+    "Name": "careers-posting",
+    "Requested": "http://localhost:6200/careers/a0000001-0000-4000-8000-000000000908",
+    "FinalUrl": "http://localhost:6200/careers/a0000001-0000-4000-8000-000000000908",
+    "Status": 200,
+    "CspHeaders": 1,
+    "CspPolicies": 1,
+    "ReportOnlyPolicies": 0,
+    "Violations": [],
+    "Screenshots": [
+      "/home/runner/work/HRManagement/HRManagement/artifacts/acceptance/stages/prodlike/acceptance-evidence/AC-UX-67/csp-pages/careers-posting-1366x768.png"
+    ],
+    "Note": null,
+    "Resolved": true,
+    "Optional": false,
+    "Passes": true
+  },
+  {
+    "Name": "careers-track",
+    "Requested": "/careers/track",
+    "FinalUrl": "http://localhost:6200/careers/track",
+    "Status": 200,
+    "CspHeaders": 1,
+    "CspPolicies": 1,
+    "ReportOnlyPolicies": 0,
+    "Violations": [],
+    "Screenshots": [
+      "/home/runner/work/HRManagement/HRManagement/artifacts/acceptance/stages/prodlike/acceptance-evidence/AC-UX-67/csp-pages/careers-track-1366x768.png"
+    ],
+    "Note": null,
+    "Resolved": true,
+    "Optional": false,
+    "Passes": true
+  },
+  {
+    "Name": "gateway-home",
+    "Requested": "/",
+    "FinalUrl": "http://localhost:6200/",
+    "Status": 200,
+    "CspHeaders": 1,
+    "CspPolicies": 1,
+    "ReportOnlyPolicies": 0,
+    "Violations": [],
+    "Screenshots": [
+      "/home/runner/work/HRManagement/HRManagement/artifacts/acceptance/stages/prodlike/acceptance-evidence/AC-UX-67/csp-pages/gateway-home-1366x768.png"
+    ],
+    "Note": null,
+    "Resolved": true,
+    "Optional": false,
+    "Passes": true
+  },
+  {
+    "Name": "hr-core-root",
+    "Requested": "/ui/hr-core/",
+    "FinalUrl": "http://localhost:6200/ui/hr-core/",
+    "Status": 200,
+    "CspHeaders": 1,
+    "CspPolicies": 1,
+    "ReportOnlyPolicies": 0,
+    "Violations": [],
+    "Screenshots": [
+      "/home/runner/work/HRManagement/HRManagement/artifacts/acceptance/stages/prodlike/acceptance-evidence/AC-UX-67/csp-pages/hr-core-root-1366x768.png"
+    ],
+    "Note": null,
+    "Resolved": true,
+    "Optional": false,
+    "Passes": true
+  },
+  {
+    "Name": "hr-core-dashboard",
+    "Requested": "/ui/hr-core/Dashboard",
+    "FinalUrl": "http://localhost:6200/ui/hr-core/Dashboard",
+    "Status": 200,
+    "CspHeaders": 1,
+    "CspPolicies": 1,
+    "ReportOnlyPolicies": 0,
+    "Violations": [],
+    "Screenshots": [
+      "/home/runner/work/HRManagement/HRManagement/artifacts/acceptance/stages/prodlike/acceptance-evidence/AC-UX-67/csp-pages/hr-core-dashboard-1366x768.png"
+    ],
+    "Note": null,
+    "Resolved": true,
+    "Optional": false,
+    "Passes": true
+  },
+  {
+    "Name": "employees",
+    "Requested": "/ui/hr-core/Employees",
+    "FinalUrl": "http://localhost:6200/ui/hr-core/Employees",
+    "Status": 200,
+    "CspHeaders": 1,
+    "CspPolicies": 1,
+    "ReportOnlyPolicies": 0,
+    "Violations": [],
+    "Screenshots": [
+      "/home/runner/work/HRManagement/HRManagement/artifacts/acceptance/stages/prodlike/acceptance-evidence/AC-UX-67/csp-pages/employees-1366x768.png"
+    ],
+    "Note": null,
+    "Resolved": true,
+    "Optional": false,
+    "Passes": true
+  },
+  {
+    "Name": "employee-details",
+    "Requested": "http://localhost:6200/ui/hr-core/Employees/Details/ccb5c60c-43a6-445f-b639-113ed0a1becc",
+    "FinalUrl": "http://localhost:6200/ui/hr-core/Employees/Details/ccb5c60c-43a6-445f-b639-113ed0a1becc",
+    "Status": 200,
+    "CspHeaders": 1,
+    "CspPolicies": 1,
+    "ReportOnlyPolicies": 0,
+    "Violations": [],
+    "Screenshots": [
+      "/home/runner/work/HRManagement/HRManagement/artifacts/acceptance/stages/prodlike/acceptance-evidence/AC-UX-67/csp-pages/employee-details-1366x768.png"
+    ],
+    "Note": null,
+    "Resolved": true,
+    "Optional": false,
+    "Passes": true
+  },
+  {
+    "Name": "work-inbox",
+    "Requested": "/ui/hr-core/WorkInbox",
+    "FinalUrl": "http://localhost:6200/ui/hr-core/WorkInbox",
+    "Status": 200,
+    "CspHeaders": 1,
+    "CspPolicies": 1,
+    "ReportOnlyPolicies": 0,
+    "Violations": [],
+    "Screenshots": [
+      "/home/runner/work/HRManagement/HRManagement/artifacts/acceptance/stages/prodlike/acceptance-evidence/AC-UX-67/csp-pages/work-inbox-1366x768.png"
+    ],
+    "Note": null,
+    "Resolved": true,
+    "Optional": false,
+    "Passes": true
+  },
+  {
+    "Name": "approval-review",
+    "Requested": "http://localhost:6200/ui/hr-core/Approvals/Review/a0000001-0000-4000-8000-000000000926",
+    "FinalUrl": "http://localhost:6200/ui/hr-core/Approvals/Review/a0000001-0000-4000-8000-000000000926",
+    "Status": 200,
+    "CspHeaders": 1,
+    "CspPolicies": 1,
+    "ReportOnlyPolicies": 0,
+    "Violations": [],
+    "Screenshots": [
+      "/home/runner/work/HRManagement/HRManagement/artifacts/acceptance/stages/prodlike/acceptance-evidence/AC-UX-67/csp-pages/approval-review-1366x768.png"
+    ],
+    "Note": null,
+    "Resolved": true,
+    "Optional": false,
+    "Passes": true
+  },
+  {
+    "Name": "requisition-details",
+    "Requested": "http://localhost:6200/ui/hr-core/RecruitmentRequisitions/Details/3b71caa4-067d-41b0-b982-9bbfcb161c48",
+    "FinalUrl": "http://localhost:6200/ui/hr-core/RecruitmentRequisitions/Details/3b71caa4-067d-41b0-b982-9bbfcb161c48",
+    "Status": 200,
+    "CspHeaders": 1,
+    "CspPolicies": 1,
+    "ReportOnlyPolicies": 0,
+    "Violations": [],
+    "Screenshots": [
+      "/home/runner/work/HRManagement/HRManagement/artifacts/acceptance/stages/prodlike/acceptance-evidence/AC-UX-67/csp-pages/requisition-details-1366x768.png"
+    ],
+    "Note": null,
+    "Resolved": true,
+    "Optional": false,
+    "Passes": true
+  },
+  {
+    "Name": "hire",
+    "Requested": "/ui/hr-core/RecruitmentApplications/Hire/f21fc396-89d3-e84a-94e1-bbef48f5f8e4",
+    "FinalUrl": "http://localhost:6200/ui/hr-core/RecruitmentApplications/Hire/f21fc396-89d3-e84a-94e1-bbef48f5f8e4",
+    "Status": 200,
+    "CspHeaders": 1,
+    "CspPolicies": 1,
+    "ReportOnlyPolicies": 0,
+    "Violations": [],
+    "Screenshots": [
+      "/home/runner/work/HRManagement/HRManagement/artifacts/acceptance/stages/prodlike/acceptance-evidence/AC-UX-67/csp-pages/hire-1366x768.png"
+    ],
+    "Note": null,
+    "Resolved": true,
+    "Optional": false,
+    "Passes": true
+  },
+  {
+    "Name": "policy-index",
+    "Requested": "/ui/hr-core/PolicyTemplates",
+    "FinalUrl": "http://localhost:6200/ui/hr-core/PolicyTemplates",
+    "Status": 200,
+    "CspHeaders": 1,
+    "CspPolicies": 1,
+    "ReportOnlyPolicies": 0,
+    "Violations": [],
+    "Screenshots": [
+      "/home/runner/work/HRManagement/HRManagement/artifacts/acceptance/stages/prodlike/acceptance-evidence/AC-UX-67/csp-pages/policy-index-1366x768.png"
+    ],
+    "Note": null,
+    "Resolved": true,
+    "Optional": false,
+    "Passes": true
+  },
+  {
+    "Name": "policy-details",
+    "Requested": "http://localhost:6200/ui/hr-core/PolicyTemplates/Details/1078c875-d2da-4009-989b-84a655e1fea5",
+    "FinalUrl": "http://localhost:6200/ui/hr-core/PolicyTemplates/Details/1078c875-d2da-4009-989b-84a655e1fea5",
+    "Status": 200,
+    "CspHeaders": 1,
+    "CspPolicies": 1,
+    "ReportOnlyPolicies": 0,
+    "Violations": [],
+    "Screenshots": [
+      "/home/runner/work/HRManagement/HRManagement/artifacts/acceptance/stages/prodlike/acceptance-evidence/AC-UX-67/csp-pages/policy-details-1366x768.png"
+    ],
+    "Note": null,
+    "Resolved": true,
+    "Optional": false,
+    "Passes": true
+  },
+  {
+    "Name": "policy-rules",
+    "Requested": "/ui/hr-core/PolicyTemplates/EditRules?versionId=a0000001-0000-4000-8000-000000000304",
+    "FinalUrl": "http://localhost:6200/ui/hr-core/PolicyTemplates/EditRules?versionId=a0000001-0000-4000-8000-000000000304",
+    "Status": 200,
+    "CspHeaders": 1,
+    "CspPolicies": 1,
+    "ReportOnlyPolicies": 0,
+    "Violations": [],
+    "Screenshots": [
+      "/home/runner/work/HRManagement/HRManagement/artifacts/acceptance/stages/prodlike/acceptance-evidence/AC-UX-67/csp-pages/policy-rules-1366x768.png"
+    ],
+    "Note": null,
+    "Resolved": true,
+    "Optional": false,
+    "Passes": true
+  },
+  {
+    "Name": "policy-simulate",
+    "Requested": "http://localhost:6200/ui/hr-core/PolicyTemplates/Simulate?versionId=c7a2df2c-a9f6-42ac-8964-82ee30fcf906",
+    "FinalUrl": "http://localhost:6200/ui/hr-core/PolicyTemplates/Simulate?versionId=c7a2df2c-a9f6-42ac-8964-82ee30fcf906",
+    "Status": 200,
+    "CspHeaders": 1,
+    "CspPolicies": 1,
+    "ReportOnlyPolicies": 0,
+    "Violations": [],
+    "Screenshots": [
+      "/home/runner/work/HRManagement/HRManagement/artifacts/acceptance/stages/prodlike/acceptance-evidence/AC-UX-67/csp-pages/policy-simulate-1366x768.png"
+    ],
+    "Note": null,
+    "Resolved": true,
+    "Optional": false,
+    "Passes": true
+  },
+  {
+    "Name": "establishment-change",
+    "Requested": "http://localhost:6200/ui/hr-core/EstablishmentChanges/Details/eb9b04ee-2fda-42a2-ad9b-ab2fe4977794",
+    "FinalUrl": "http://localhost:6200/ui/hr-core/EstablishmentChanges/Details/eb9b04ee-2fda-42a2-ad9b-ab2fe4977794",
+    "Status": 200,
+    "CspHeaders": 1,
+    "CspPolicies": 1,
+    "ReportOnlyPolicies": 0,
+    "Violations": [],
+    "Screenshots": [
+      "/home/runner/work/HRManagement/HRManagement/artifacts/acceptance/stages/prodlike/acceptance-evidence/AC-UX-67/csp-pages/establishment-change-1366x768.png"
+    ],
+    "Note": null,
+    "Resolved": true,
+    "Optional": false,
+    "Passes": true
+  },
+  {
+    "Name": "funded-position",
+    "Requested": "http://localhost:6200/ui/hr-core/FundedPositions/Details/7785d4dd-5b76-5645-bfb4-aee54442ed8d",
+    "FinalUrl": "http://localhost:6200/ui/hr-core/FundedPositions/Details/7785d4dd-5b76-5645-bfb4-aee54442ed8d",
+    "Status": 200,
+    "CspHeaders": 1,
+    "CspPolicies": 1,
+    "ReportOnlyPolicies": 0,
+    "Violations": [],
+    "Screenshots": [
+      "/home/runner/work/HRManagement/HRManagement/artifacts/acceptance/stages/prodlike/acceptance-evidence/AC-UX-67/csp-pages/funded-position-1366x768.png"
+    ],
+    "Note": null,
+    "Resolved": true,
+    "Optional": false,
+    "Passes": true
+  },
+  {
+    "Name": "contracts-hire-wizard",
+    "Requested": "/ui/hr-contracts/HireWizard",
+    "FinalUrl": "http://localhost:6200/ui/hr-contracts/HireWizard",
+    "Status": 200,
+    "CspHeaders": 1,
+    "CspPolicies": 1,
+    "ReportOnlyPolicies": 0,
+    "Violations": [],
+    "Screenshots": [
+      "/home/runner/work/HRManagement/HRManagement/artifacts/acceptance/stages/prodlike/acceptance-evidence/AC-UX-67/csp-pages/contracts-hire-wizard-1366x768.png"
+    ],
+    "Note": null,
+    "Resolved": true,
+    "Optional": false,
+    "Passes": true
+  },
+  {
+    "Name": "payroll-dashboard",
+    "Requested": "/ui/payroll/Dashboard",
+    "FinalUrl": "http://localhost:6200/ui/payroll/Dashboard",
+    "Status": 200,
+    "CspHeaders": 1,
+    "CspPolicies": 1,
+    "ReportOnlyPolicies": 0,
+    "Violations": [],
+    "Screenshots": [
+      "/home/runner/work/HRManagement/HRManagement/artifacts/acceptance/stages/prodlike/acceptance-evidence/AC-UX-67/csp-pages/payroll-dashboard-1366x768.png"
+    ],
+    "Note": null,
+    "Resolved": true,
+    "Optional": false,
+    "Passes": true
+  },
+  {
+    "Name": "payroll-salary-changes",
+    "Requested": "/ui/payroll/PayProfileChanges",
+    "FinalUrl": "http://localhost:6200/ui/payroll/PayProfileChanges",
+    "Status": 200,
+    "CspHeaders": 1,
+    "CspPolicies": 1,
+    "ReportOnlyPolicies": 0,
+    "Violations": [],
+    "Screenshots": [
+      "/home/runner/work/HRManagement/HRManagement/artifacts/acceptance/stages/prodlike/acceptance-evidence/AC-UX-67/csp-pages/payroll-salary-changes-1366x768.png"
+    ],
+    "Note": null,
+    "Resolved": true,
+    "Optional": false,
+    "Passes": true
+  },
+  {
+    "Name": "payroll-reference-changes",
+    "Requested": "/ui/payroll/PayrollReferenceChanges",
+    "FinalUrl": "http://localhost:6200/ui/payroll/PayrollReferenceChanges",
+    "Status": 200,
+    "CspHeaders": 1,
+    "CspPolicies": 1,
+    "ReportOnlyPolicies": 0,
+    "Violations": [],
+    "Screenshots": [
+      "/home/runner/work/HRManagement/HRManagement/artifacts/acceptance/stages/prodlike/acceptance-evidence/AC-UX-67/csp-pages/payroll-reference-changes-1366x768.png"
+    ],
+    "Note": null,
+    "Resolved": true,
+    "Optional": false,
+    "Passes": true
+  },
+  {
+    "Name": "payroll-grade-details",
+    "Requested": "http://localhost:6200/ui/payroll/PayGrades/Details/f2dc5a1c-8f5b-a54e-ba55-1bb5b49104e5",
+    "FinalUrl": "http://localhost:6200/ui/payroll/PayGrades/Details/f2dc5a1c-8f5b-a54e-ba55-1bb5b49104e5",
+    "Status": 200,
+    "CspHeaders": 1,
+    "CspPolicies": 1,
+    "ReportOnlyPolicies": 0,
+    "Violations": [],
+    "Screenshots": [
+      "/home/runner/work/HRManagement/HRManagement/artifacts/acceptance/stages/prodlike/acceptance-evidence/AC-UX-67/csp-pages/payroll-grade-details-1366x768.png"
+    ],
+    "Note": null,
+    "Resolved": true,
+    "Optional": false,
+    "Passes": true
+  },
+  {
+    "Name": "payroll-grade-edit",
+    "Requested": "http://localhost:6200/ui/payroll/PayGrades/Edit/f2dc5a1c-8f5b-a54e-ba55-1bb5b49104e5",
+    "FinalUrl": "http://localhost:6200/ui/payroll/PayGrades/Edit/f2dc5a1c-8f5b-a54e-ba55-1bb5b49104e5",
+    "Status": 200,
+    "CspHeaders": 1,
+    "CspPolicies": 1,
+    "ReportOnlyPolicies": 0,
+    "Violations": [],
+    "Screenshots": [
+      "/home/runner/work/HRManagement/HRManagement/artifacts/acceptance/stages/prodlike/acceptance-evidence/AC-UX-67/csp-pages/payroll-grade-edit-1366x768.png"
+    ],
+    "Note": null,
+    "Resolved": true,
+    "Optional": false,
+    "Passes": true
+  },
+  {
+    "Name": "payroll-framework-details",
+    "Requested": "http://localhost:6200/ui/payroll/PayrollConfigurations/Details/eceb0812-838f-a749-8a7f-21584af9da7b",
+    "FinalUrl": "http://localhost:6200/ui/payroll/PayrollConfigurations/Details/eceb0812-838f-a749-8a7f-21584af9da7b",
+    "Status": 200,
+    "CspHeaders": 1,
+    "CspPolicies": 1,
+    "ReportOnlyPolicies": 0,
+    "Violations": [],
+    "Screenshots": [
+      "/home/runner/work/HRManagement/HRManagement/artifacts/acceptance/stages/prodlike/acceptance-evidence/AC-UX-67/csp-pages/payroll-framework-details-1366x768.png"
+    ],
+    "Note": null,
+    "Resolved": true,
+    "Optional": false,
+    "Passes": true
+  },
+  {
+    "Name": "payroll-framework-import",
+    "Requested": "/ui/payroll/PayrollConfigurations/Import",
+    "FinalUrl": "http://localhost:6200/ui/payroll/PayrollConfigurations/Import",
+    "Status": 200,
+    "CspHeaders": 1,
+    "CspPolicies": 1,
+    "ReportOnlyPolicies": 0,
+    "Violations": [],
+    "Screenshots": [
+      "/home/runner/work/HRManagement/HRManagement/artifacts/acceptance/stages/prodlike/acceptance-evidence/AC-UX-67/csp-pages/payroll-framework-import-1366x768.png"
+    ],
+    "Note": null,
+    "Resolved": true,
+    "Optional": false,
+    "Passes": true
+  },
+  {
+    "Name": "payroll-manual-allowances",
+    "Requested": "/ui/payroll/AllowanceRecords",
+    "FinalUrl": "http://localhost:6200/ui/payroll/AllowanceRecords",
+    "Status": 200,
+    "CspHeaders": 1,
+    "CspPolicies": 1,
+    "ReportOnlyPolicies": 0,
+    "Violations": [],
+    "Screenshots": [
+      "/home/runner/work/HRManagement/HRManagement/artifacts/acceptance/stages/prodlike/acceptance-evidence/AC-UX-67/csp-pages/payroll-manual-allowances-1366x768.png"
+    ],
+    "Note": null,
+    "Resolved": true,
+    "Optional": false,
+    "Passes": true
+  },
+  {
+    "Name": "payroll-bank-accounts-pending",
+    "Requested": "/ui/payroll/EmployeeBankAccounts/Pending",
+    "FinalUrl": "http://localhost:6200/ui/payroll/EmployeeBankAccounts/Pending",
+    "Status": 200,
+    "CspHeaders": 1,
+    "CspPolicies": 1,
+    "ReportOnlyPolicies": 0,
+    "Violations": [],
+    "Screenshots": [
+      "/home/runner/work/HRManagement/HRManagement/artifacts/acceptance/stages/prodlike/acceptance-evidence/AC-UX-67/csp-pages/payroll-bank-accounts-pending-1366x768.png"
+    ],
+    "Note": null,
+    "Resolved": true,
+    "Optional": false,
+    "Passes": true
+  },
+  {
+    "Name": "payroll-bank-accounts",
+    "Requested": "http://localhost:6200/ui/payroll/EmployeeBankAccounts?employeeId=ccb5c60c-43a6-445f-b639-113ed0a1becc",
+    "FinalUrl": "http://localhost:6200/ui/payroll/EmployeeBankAccounts?employeeId=ccb5c60c-43a6-445f-b639-113ed0a1becc",
+    "Status": 200,
+    "CspHeaders": 1,
+    "CspPolicies": 1,
+    "ReportOnlyPolicies": 0,
+    "Violations": [],
+    "Screenshots": [
+      "/home/runner/work/HRManagement/HRManagement/artifacts/acceptance/stages/prodlike/acceptance-evidence/AC-UX-67/csp-pages/payroll-bank-accounts-1366x768.png"
+    ],
+    "Note": null,
+    "Resolved": true,
+    "Optional": false,
+    "Passes": true
+  },
+  {
+    "Name": "payroll-run-details",
+    "Requested": "http://localhost:6200/ui/payroll/PayrollRuns/Details/ed597957-e506-b346-98cd-8e32753383a0",
+    "FinalUrl": "http://localhost:6200/ui/payroll/PayrollRuns/Details/ed597957-e506-b346-98cd-8e32753383a0",
+    "Status": 200,
+    "CspHeaders": 1,
+    "CspPolicies": 1,
+    "ReportOnlyPolicies": 0,
+    "Violations": [],
+    "Screenshots": [
+      "/home/runner/work/HRManagement/HRManagement/artifacts/acceptance/stages/prodlike/acceptance-evidence/AC-UX-67/csp-pages/payroll-run-details-1366x768.png"
+    ],
+    "Note": null,
+    "Resolved": true,
+    "Optional": false,
+    "Passes": true
+  },
+  {
+    "Name": "payroll-reversal-requests",
+    "Requested": "/ui/payroll/PayrollReversalRequests",
+    "FinalUrl": "http://localhost:6200/ui/payroll/PayrollReversalRequests",
+    "Status": 200,
+    "CspHeaders": 1,
+    "CspPolicies": 1,
+    "ReportOnlyPolicies": 0,
+    "Violations": [],
+    "Screenshots": [
+      "/home/runner/work/HRManagement/HRManagement/artifacts/acceptance/stages/prodlike/acceptance-evidence/AC-UX-67/csp-pages/payroll-reversal-requests-1366x768.png"
+    ],
+    "Note": null,
+    "Resolved": true,
+    "Optional": false,
+    "Passes": true
+  },
+  {
+    "Name": "payroll-dual-control-inbox",
+    "Requested": "/ui/payroll/DualControl/Inbox",
+    "FinalUrl": "http://localhost:6200/ui/payroll/DualControl/Inbox",
+    "Status": 200,
+    "CspHeaders": 1,
+    "CspPolicies": 1,
+    "ReportOnlyPolicies": 0,
+    "Violations": [],
+    "Screenshots": [
+      "/home/runner/work/HRManagement/HRManagement/artifacts/acceptance/stages/prodlike/acceptance-evidence/AC-UX-67/csp-pages/payroll-dual-control-inbox-1366x768.png"
+    ],
+    "Note": null,
+    "Resolved": true,
+    "Optional": false,
+    "Passes": true
+  },
+  {
+    "Name": "payroll-batch-details",
+    "Requested": "http://localhost:6200/ui/payroll/PaymentBatches/Details/d7c168d5-c068-b941-b2fe-9f3e62c83c2c",
+    "FinalUrl": "http://localhost:6200/ui/payroll/PaymentBatches/Details/d7c168d5-c068-b941-b2fe-9f3e62c83c2c",
+    "Status": 200,
+    "CspHeaders": 1,
+    "CspPolicies": 1,
+    "ReportOnlyPolicies": 0,
+    "Violations": [],
+    "Screenshots": [
+      "/home/runner/work/HRManagement/HRManagement/artifacts/acceptance/stages/prodlike/acceptance-evidence/AC-UX-67/csp-pages/payroll-batch-details-1366x768.png"
+    ],
+    "Note": null,
+    "Resolved": true,
+    "Optional": true,
+    "Passes": true
+  },
+  {
+    "Name": "attendance-periods",
+    "Requested": "/ui/hr-core/AttendancePeriods",
+    "FinalUrl": "http://localhost:6200/ui/hr-core/AttendancePeriods",
+    "Status": 200,
+    "CspHeaders": 1,
+    "CspPolicies": 1,
+    "ReportOnlyPolicies": 0,
+    "Violations": [],
+    "Screenshots": [
+      "/home/runner/work/HRManagement/HRManagement/artifacts/acceptance/stages/prodlike/acceptance-evidence/AC-UX-67/csp-pages/attendance-periods-1366x768.png"
+    ],
+    "Note": null,
+    "Resolved": true,
+    "Optional": false,
+    "Passes": true
+  },
+  {
+    "Name": "attendance-period-close",
+    "Requested": "/ui/hr-core/AttendancePeriods/Close",
+    "FinalUrl": "http://localhost:6200/ui/hr-core/AttendancePeriods/Close",
+    "Status": 200,
+    "CspHeaders": 1,
+    "CspPolicies": 1,
+    "ReportOnlyPolicies": 0,
+    "Violations": [],
+    "Screenshots": [
+      "/home/runner/work/HRManagement/HRManagement/artifacts/acceptance/stages/prodlike/acceptance-evidence/AC-UX-67/csp-pages/attendance-period-close-1366x768.png"
+    ],
+    "Note": null,
+    "Resolved": true,
+    "Optional": false,
+    "Passes": true
+  },
+  {
+    "Name": "attendance-corrections",
+    "Requested": "/ui/hr-core/AttendanceCorrections",
+    "FinalUrl": "http://localhost:6200/ui/hr-core/AttendanceCorrections",
+    "Status": 200,
+    "CspHeaders": 1,
+    "CspPolicies": 1,
+    "ReportOnlyPolicies": 0,
+    "Violations": [],
+    "Screenshots": [
+      "/home/runner/work/HRManagement/HRManagement/artifacts/acceptance/stages/prodlike/acceptance-evidence/AC-UX-67/csp-pages/attendance-corrections-1366x768.png"
+    ],
+    "Note": null,
+    "Resolved": true,
+    "Optional": false,
+    "Passes": true
+  },
+  {
+    "Name": "attendance-correction-form",
+    "Requested": "/ui/hr-core/DailyAttendanceRecords",
+    "FinalUrl": "",
+    "Status": 0,
+    "CspHeaders": 0,
+    "CspPolicies": 0,
+    "ReportOnlyPolicies": 0,
+    "Violations": [],
+    "Screenshots": [],
+    "Note": "no link matching /AttendanceCorrections/Create\\?employeeId=[0-9a-fA-F-]{36} on /ui/hr-core/DailyAttendanceRecords",
+    "Resolved": false,
+    "Optional": true,
+    "Passes": true
+  },
+  {
+    "Name": "attendance-correction-details",
+    "Requested": "/ui/hr-core/AttendanceCorrections",
+    "FinalUrl": "",
+    "Status": 0,
+    "CspHeaders": 0,
+    "CspPolicies": 0,
+    "ReportOnlyPolicies": 0,
+    "Violations": [],
+    "Screenshots": [],
+    "Note": "no link matching /AttendanceCorrections/Details/[0-9a-fA-F-]{36} on /ui/hr-core/AttendanceCorrections",
+    "Resolved": false,
+    "Optional": true,
+    "Passes": true
+  },
+  {
+    "Name": "attendance-record-details",
+    "Requested": "/ui/hr-core/DailyAttendanceRecords",
+    "FinalUrl": "",
+    "Status": 0,
+    "CspHeaders": 0,
+    "CspPolicies": 0,
+    "ReportOnlyPolicies": 0,
+    "Violations": [],
+    "Screenshots": [],
+    "Note": "no link matching /DailyAttendanceRecords/Details/[0-9a-fA-F-]{36} on /ui/hr-core/DailyAttendanceRecords",
+    "Resolved": false,
+    "Optional": true,
+    "Passes": true
+  },
+  {
+    "Name": "attendance-record-edit",
+    "Requested": "/ui/hr-core/DailyAttendanceRecords",
+    "FinalUrl": "",
+    "Status": 0,
+    "CspHeaders": 0,
+    "CspPolicies": 0,
+    "ReportOnlyPolicies": 0,
+    "Violations": [],
+    "Screenshots": [],
+    "Note": "no link matching /DailyAttendanceRecords/Edit/[0-9a-fA-F-]{36} on /ui/hr-core/DailyAttendanceRecords",
+    "Resolved": false,
+    "Optional": true,
+    "Passes": true
+  },
+  {
+    "Name": "asset-details",
+    "Requested": "http://localhost:6200/ui/admin-logistics/Assets/Details/a0000001-0000-4000-8000-000000000601",
+    "FinalUrl": "http://localhost:6200/ui/admin-logistics/Assets/Details/a0000001-0000-4000-8000-000000000601",
+    "Status": 200,
+    "CspHeaders": 1,
+    "CspPolicies": 1,
+    "ReportOnlyPolicies": 0,
+    "Violations": [],
+    "Screenshots": [
+      "/home/runner/work/HRManagement/HRManagement/artifacts/acceptance/stages/prodlike/acceptance-evidence/AC-UX-67/csp-pages/asset-details-1366x768.png"
+    ],
+    "Note": null,
+    "Resolved": true,
+    "Optional": false,
+    "Passes": true
+  },
+  {
+    "Name": "transfers",
+    "Requested": "/ui/hr-movements/TransferRequests",
+    "FinalUrl": "http://localhost:6200/ui/hr-movements/TransferRequests",
+    "Status": 200,
+    "CspHeaders": 1,
+    "CspPolicies": 1,
+    "ReportOnlyPolicies": 0,
+    "Violations": [],
+    "Screenshots": [
+      "/home/runner/work/HRManagement/HRManagement/artifacts/acceptance/stages/prodlike/acceptance-evidence/AC-UX-67/csp-pages/transfers-1366x768.png"
+    ],
+    "Note": null,
+    "Resolved": true,
+    "Optional": false,
+    "Passes": true
+  },
+  {
+    "Name": "payroll-audit-records",
+    "Requested": "/ui/payroll/PayrollAuditRecords",
+    "FinalUrl": "http://localhost:6200/ui/payroll/PayrollAuditRecords",
+    "Status": 200,
+    "CspHeaders": 1,
+    "CspPolicies": 1,
+    "ReportOnlyPolicies": 0,
+    "Violations": [],
+    "Screenshots": [
+      "/home/runner/work/HRManagement/HRManagement/artifacts/acceptance/stages/prodlike/acceptance-evidence/AC-UX-67/csp-pages-auditor/payroll-audit-records-1366x768.png"
+    ],
+    "Note": null,
+    "Resolved": true,
+    "Optional": false,
+    "Passes": true
+  },
+  {
+    "Name": "payroll-audit-record-form",
+    "Requested": "/ui/payroll/PayrollAuditRecords/Create",
+    "FinalUrl": "http://localhost:6200/ui/payroll/PayrollAuditRecords/Create",
+    "Status": 200,
+    "CspHeaders": 1,
+    "CspPolicies": 1,
+    "ReportOnlyPolicies": 0,
+    "Violations": [],
+    "Screenshots": [
+      "/home/runner/work/HRManagement/HRManagement/artifacts/acceptance/stages/prodlike/acceptance-evidence/AC-UX-67/csp-pages-auditor/payroll-audit-record-form-1366x768.png"
+    ],
+    "Note": null,
+    "Resolved": true,
+    "Optional": false,
+    "Passes": true
+  },
+  {
+    "Name": "payroll-audit-run-summary",
+    "Requested": "http://localhost:6200/ui/payroll/PayrollAuditRecords/RunSummary/3a223055-621c-4a24-ab78-b9fef4ffd58d",
+    "FinalUrl": "http://localhost:6200/ui/payroll/PayrollAuditRecords/RunSummary/3a223055-621c-4a24-ab78-b9fef4ffd58d",
+    "Status": 200,
+    "CspHeaders": 1,
+    "CspPolicies": 1,
+    "ReportOnlyPolicies": 0,
+    "Violations": [],
+    "Screenshots": [
+      "/home/runner/work/HRManagement/HRManagement/artifacts/acceptance/stages/prodlike/acceptance-evidence/AC-UX-67/csp-pages-auditor/payroll-audit-run-summary-1366x768.png"
+    ],
+    "Note": null,
+    "Resolved": true,
+    "Optional": true,
+    "Passes": true
+  }
+]

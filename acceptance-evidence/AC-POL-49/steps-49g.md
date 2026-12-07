@@ -1,0 +1,4 @@
+1. central-a opens a draft of agency A's override in Assets.Custody, Contracts.Leave and IDCard.Lifecycle (POST api/policies/drafts).
+2. Positive: a custody rule «action Equals Assign and category Equals AC-POL-49g -> RequireEvidence» is accepted (one more rule in the draft).
+3. Negatives, each 400 with an Arabic message that names the domain, and no new row (psql): RequireDualApproval in Contracts.Leave (THEN_EFFECT_NOT_ALLOWED: nobody consumes it); TriggerWorkflow ID-CARD-ISSUANCE in IDCard.Lifecycle (THEN_EFFECT_NOT_ALLOWED: the card's approval starts through the owner's contract, never from a rule); SetField value in Assets.Custody (THEN_SETFIELD_NOT_ALLOWED: only isPrivileged may be set).
+4. The three drafts are discarded: nothing of this scenario is published.

@@ -1,0 +1,31 @@
+{
+  "step": "59-2-accounts-last-payroll-processor",
+  "method": "GET",
+  "url": "/api/payroll/employees/ff851bc8-a7db-ba43-9993-af1d5940754f/bank-accounts",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:42:47.1113699Z",
+  "body": [
+    {
+      "id": "de8ac617-8dac-4ad1-a38d-93189cfcabad",
+      "employeeId": "ff851bc8-a7db-ba43-9993-af1d5940754f",
+      "accountKind": "Iban",
+      "maskedNumber": "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022FCF0",
+      "bankCode": null,
+      "bankNameAr": "\u0627\u0644\u0645\u0635\u0631\u0641 \u0627\u0644\u062A\u062C\u0627\u0631\u064A \u0627\u0644\u0633\u0648\u0631\u064A",
+      "holderNameAr": "\u0645\u0648\u0638\u0641 \u0627\u062E\u062A\u0628\u0627\u0631 \u0627\u0644\u0642\u0628\u0648\u0644",
+      "status": "Active",
+      "registeredBy": "c5155b69-314b-2f4a-9da5-0228d2c92b00",
+      "registeredAt": "2026-12-07T21:42:47.099046Z",
+      "verifiedBy": "40d8e0fc-efc7-2442-8297-032165d95565",
+      "verifiedAt": "2026-12-07T21:42:47.102931Z",
+      "verificationReference": "AC-PAY-59-2026-08",
+      "rejectedBy": null,
+      "rejectedAt": null,
+      "rejectionReason": null,
+      "retiredBy": null,
+      "retiredAt": null,
+      "retirementReason": null,
+      "supersedesAccountId": null
+    }
+  ]
+}

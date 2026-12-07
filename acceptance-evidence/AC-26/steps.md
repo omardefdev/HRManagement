@@ -1,11 +1,7 @@
-# AC-26 national ID privacy (PRV-001)
+## 26
 
-- Persona: `central-a`
-- Correlation ID: `ea6baa07-c2f2-474d-b56a-8888f3677cc0`
-- HTTP observations: `3`
-
-## Observed requests
-
-- `GET /api/hr-core/api/employees/by-national-id-hash?hash=09d5f8dfcdd717fa31b6978173f59c7630a7946c7ba4582edd552730a38456c1` -> `200`
-- `GET /api/hr-core/api/employees/by-national-id-hash` -> `200`
-- `GET /api/hr-core/api/employees/by-national-id-hash` -> `200`
+The BR1 employee of the seed.
+1. hr_core_db: his stored number is protected (CfDJ8... at rest) and his NationalIdHash equals the hash of his number.
+2. central-a: the search by hash and the details page show the number in full.
+3. br1-mgr (his branch): the search by hash and the details page show the masked number, never the full one.
+4. scripts/ac026-scan-pii.ps1: every check of its report passes.

@@ -1,4 +1,5 @@
 {
-  "correlationId": "58818d5c-cf30-446e-b56d-e39a51e95497",
-  "traceFound": 5
+  "source": "gateway_audit_db.gateway_audit_entries",
+  "correlationId": "e648f56b-0da8-47dd-afbe-b9719376b282",
+  "rows": 72
 }

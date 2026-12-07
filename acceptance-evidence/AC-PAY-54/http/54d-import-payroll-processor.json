@@ -1,0 +1,14 @@
+{
+  "step": "54d-import-payroll-processor",
+  "method": "POST",
+  "url": "/api/payroll/frameworks/import",
+  "statusCode": 201,
+  "capturedAtUtc": "2026-12-07T21:56:17.3576843Z",
+  "body": {
+    "frameworkId": "bbaef738-a691-414b-a2ff-6390ec68043b",
+    "code": "LAW_50_2004_AC54D",
+    "versionNumber": 1,
+    "status": "Draft",
+    "contentHash": null
+  }
+}

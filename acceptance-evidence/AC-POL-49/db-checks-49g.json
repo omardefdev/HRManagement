@@ -1,0 +1,37 @@
+{
+  "drafts": {
+    "custody": "ae201341-e00e-4f32-80a4-18170a4eb9fe",
+    "leave": "8e88c650-d6ca-45a6-a40d-89476563a233",
+    "card": "42209d38-5d7f-4db5-9764-7c0f5b1751dd"
+  },
+  "accepted": {
+    "key": "ACC-P49-EVIDENCE",
+    "status": 200
+  },
+  "refusals": [
+    {
+      "domain": "Contracts.Leave",
+      "key": "ACC-P49-DUAL",
+      "status": 400,
+      "code": "THEN_EFFECT_NOT_ALLOWED",
+      "path": "$.then[0].effect",
+      "message": "\u0627\u0644\u0623\u062B\u0631 RequireDualApproval \u063A\u064A\u0631 \u0645\u0633\u0645\u0648\u062D \u0641\u064A \u0627\u0644\u0645\u062C\u0627\u0644 Contracts.Leave"
+    },
+    {
+      "domain": "IDCard.Lifecycle",
+      "key": "ACC-P49-ORPHAN",
+      "status": 400,
+      "code": "THEN_EFFECT_NOT_ALLOWED",
+      "path": "$.then[0].effect",
+      "message": "\u0627\u0644\u0623\u062B\u0631 TriggerWorkflow \u063A\u064A\u0631 \u0645\u0633\u0645\u0648\u062D \u0641\u064A \u0627\u0644\u0645\u062C\u0627\u0644 IDCard.Lifecycle"
+    },
+    {
+      "domain": "Assets.Custody",
+      "key": "ACC-P49-VALUE",
+      "status": 400,
+      "code": "THEN_SETFIELD_NOT_ALLOWED",
+      "path": "$.then[0].params.field",
+      "message": "\u0644\u0627 \u064A\u062C\u0648\u0632 \u0644\u0644\u0623\u062B\u0631 SetField \u0623\u0646 \u064A\u0643\u062A\u0628 \u0627\u0644\u062D\u0642\u0644 \u0022value\u0022 \u0641\u064A \u0627\u0644\u0645\u062C\u0627\u0644 Assets.Custody"
+    }
+  ]
+}

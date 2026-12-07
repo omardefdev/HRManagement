@@ -1,0 +1,21 @@
+{
+  "step": "44e-44e-create-central-a",
+  "method": "POST",
+  "url": "/ui/hr-core/RecruitmentRequisitions/Create",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:59:44.6971869Z",
+  "body": {
+    "fields": [
+      "ScopeOrgUnitId=a0000001-0000-4000-8000-000000000102",
+      "FundedPositionId=a0000001-0000-4000-8000-000000000947",
+      "JobTitle=\u0648\u0638\u064A\u0641\u0629 PLAN-33 44e",
+      "JustificationNotes=PLAN-33 acceptance 44e",
+      "LegalSourceId=SYR-LAW-50-2004",
+      "BudgetYear=2026",
+      "PublishingChannel=PublicOnly"
+    ],
+    "postStatus": 302,
+    "redirect": "/ui/hr-core/RecruitmentRequisitions/Details/14f2ba56-28df-49fa-9897-e44b1b17af2c",
+    "final": "/ui/hr-core/RecruitmentRequisitions/Details/14f2ba56-28df-49fa-9897-e44b1b17af2c"
+  }
+}

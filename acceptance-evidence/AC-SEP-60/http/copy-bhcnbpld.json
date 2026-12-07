@@ -1,0 +1,18 @@
+{
+  "step": "copy-bhcnbpld",
+  "method": "FIXTURE",
+  "url": "/fixture/leaver-copy",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:54:22.5564399Z",
+  "body": {
+    "template": "a-leaver",
+    "employee": "284811b5-6e76-41a7-9e06-03ca3703d8bd",
+    "contract": "04ec06e5-b0f6-41d2-8886-c975c7db4351",
+    "unit": "daa47952-5d7b-ee49-8dfb-fb891683ceab",
+    "hireDate": "2026-10-01",
+    "regimeClassified": {
+      "records": 1,
+      "exceptions": 0
+    }
+  }
+}

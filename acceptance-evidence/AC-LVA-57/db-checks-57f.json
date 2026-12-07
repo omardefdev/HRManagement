@@ -1,0 +1,23 @@
+{
+  "month": "2025-07",
+  "ownerId": "1b29222c-9a83-a14e-973b-da9f8fe47e93",
+  "rankByName": 52,
+  "record": "de43b94d-0221-4b08-9bf9-0e7cdf7d0a05",
+  "created": 200,
+  "afterEdit": "de43b94d-0221-4b08-9bf9-0e7cdf7d0a05|3|0|1b29222c-9a83-a14e-973b-da9f8fe47e93|2025-07-07",
+  "audit": "2",
+  "forged": 200,
+  "afterForged": "de43b94d-0221-4b08-9bf9-0e7cdf7d0a05|1|0|1b29222c-9a83-a14e-973b-da9f8fe47e93|2025-07-07",
+  "moved": "",
+  "onLeaveCreate": 200,
+  "onLeaveCreated": "",
+  "onLeaveEdit": 200,
+  "afterOnLeave": "de43b94d-0221-4b08-9bf9-0e7cdf7d0a05|1|0|1b29222c-9a83-a14e-973b-da9f8fe47e93|2025-07-07",
+  "leave": "a5aa103a-4c7f-437f-9ebb-acb01ec19b1f",
+  "leaveRecord": "9d911ebe-c919-4a28-8261-36f3ac9b449d|2|2|a0000001-0000-4000-8000-000000000201|2025-07-08",
+  "editLeave": 200,
+  "deleteLeave": 200,
+  "leaveAfter": "9d911ebe-c919-4a28-8261-36f3ac9b449d|2|2|a0000001-0000-4000-8000-000000000201|2025-07-08",
+  "givenBack": true,
+  "ownerAtTheEnd": "de43b94d-0221-4b08-9bf9-0e7cdf7d0a05|1|0|1b29222c-9a83-a14e-973b-da9f8fe47e93|2025-07-07"
+}

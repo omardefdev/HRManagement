@@ -1,0 +1,7 @@
+{
+  "step": "64i-approve-token-payroll-approver",
+  "method": "GET",
+  "url": "/ui/payroll/EndOfService/Details/93764de6-304e-4e47-9bea-06cffe591977",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:51:01.0328913Z"
+}

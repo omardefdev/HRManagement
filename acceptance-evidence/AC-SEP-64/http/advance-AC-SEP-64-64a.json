@@ -1,0 +1,13 @@
+{
+  "step": "advance-AC-SEP-64-64a",
+  "method": "FIXTURE",
+  "url": "/fixture/leaver-advance",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:50:11.3788906Z",
+  "body": {
+    "copy": "AC-SEP-64-64a",
+    "advance": "0bf70a18-e41d-41eb-b1e1-63613dc9218a",
+    "amount": 30000,
+    "installments": 6
+  }
+}

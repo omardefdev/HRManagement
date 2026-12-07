@@ -1,0 +1,10 @@
+{
+  "step": "56e-request-without-a-reason-a-payroll-reverser",
+  "method": "POST",
+  "url": "/api/payroll/runs/104f2074-8e9a-427d-8bbd-0b4d1bafadeb/reversal-requests",
+  "statusCode": 400,
+  "capturedAtUtc": "2026-12-07T21:51:42.1765925Z",
+  "body": {
+    "error": "\u0633\u0628\u0628 \u0627\u0644\u0639\u0643\u0633 \u0645\u0637\u0644\u0648\u0628."
+  }
+}

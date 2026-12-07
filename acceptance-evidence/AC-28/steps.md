@@ -1,7 +1,12 @@
-# AC-28 file scan E2E (FILE-002)
+# AC-28 file scan: clean downloads, EICAR is Infected and refused (FILE-002)
 
 - Persona: `a-file-custodian`
-- Correlation ID: `1da41e98-5d5f-4c2f-80fe-db30cf4fda8d`
-- HTTP observations: `0`
+- Correlation ID: `3cd854e2-e1ec-44ab-a410-90a45cf25e24`
+- HTTP observations: `4`
 
-The scenario was verified through assertions, scripts, or database checks recorded in the companion evidence files.
+## Observed requests
+
+- `POST /api/files` -> `201`
+- `GET /api/files/c9ad4a0d-c160-4d45-b79a-e276ae0bd80e/download` -> `200`
+- `POST /api/files` -> `201`
+- `GET /api/files/10c4886b-c962-4584-98e7-276ebdf6196c/download` -> `409`

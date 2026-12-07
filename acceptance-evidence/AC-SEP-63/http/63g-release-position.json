@@ -1,0 +1,13 @@
+{
+  "step": "63g-release-position",
+  "method": "FIXTURE",
+  "url": "/fixture/release-position-allowance",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:48:21.9045666Z",
+  "body": {
+    "position": "a0000001-0000-4000-8000-000000000944",
+    "copy": "727af887-3499-4c27-bff2-e935237abbb0",
+    "allowance": "ReleasePositionAllowanceAsync",
+    "written": "1|1|1"
+  }
+}

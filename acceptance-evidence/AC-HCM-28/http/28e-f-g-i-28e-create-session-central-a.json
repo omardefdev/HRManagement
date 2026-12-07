@@ -3,15 +3,15 @@
   "method": "POST",
   "url": "/ui/hr-core/SelectionCommittees/CreateSession",
   "statusCode": 200,
-  "capturedAtUtc": "2026-11-06T21:20:58.3565519Z",
+  "capturedAtUtc": "2026-12-07T21:49:41.7739383Z",
   "body": {
     "fields": [
-      "requisitionId=a688a65c-a260-4513-a94f-91e4cc0cb1e7",
-      "committeeDate=2026-11-06T21:20",
+      "requisitionId=4a359185-408d-439b-ad15-66d9d47fc885",
+      "committeeDate=2026-12-08T00:49",
       "purpose=Ranking"
     ],
     "postStatus": 302,
-    "redirect": "/ui/hr-core/SelectionCommittees/Details/22c910f2-78a2-44ef-aba2-40de06a49abe",
-    "final": "/ui/hr-core/SelectionCommittees/Details/22c910f2-78a2-44ef-aba2-40de06a49abe"
+    "redirect": "/ui/hr-core/SelectionCommittees/Details/8516d637-de09-4802-ad85-d86b3c1f568c",
+    "final": "/ui/hr-core/SelectionCommittees/Details/8516d637-de09-4802-ad85-d86b3c1f568c"
   }
 }

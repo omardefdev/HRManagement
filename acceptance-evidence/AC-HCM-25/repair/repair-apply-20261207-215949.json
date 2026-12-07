@@ -1,0 +1,21 @@
+{
+  "dryRun": false,
+  "ranAt": "2026-12-07T21:59:49.8811311Z",
+  "items": [
+    {
+      "entityType": "RecruitmentRequisition",
+      "entityId": "f6dfc729-dca1-46ac-a76b-363640336d67",
+      "reference": "REQ-2026-00012",
+      "action": "ApplyFinishedOutcome",
+      "result": "Repaired",
+      "error": null,
+      "workflowInstanceId": "a2e7591e-9f55-4b83-a454-c08dc44c87ad"
+    }
+  ],
+  "found": 1,
+  "repaired": 1,
+  "failed": 0,
+  "byEntityType": {
+    "RecruitmentRequisition": 1
+  }
+}

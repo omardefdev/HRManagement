@@ -1,0 +1,14 @@
+{
+  "step": "allowance-rule-key",
+  "method": "SQL",
+  "url": "/allowance/rule-key",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:50:41.0578933Z",
+  "body": {
+    "version": "eceb0812-838f-a749-8a7f-21584af9da7b",
+    "type": "Termination",
+    "rules": [
+      "173241d7-4d94-5f43-9667-0ca2a31057c3"
+    ]
+  }
+}

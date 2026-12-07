@@ -1,0 +1,67 @@
+{
+  "rifOrder": "ac09fb5c-293d-4248-9048-d92c46833820",
+  "rifReceipt": "793ab5a7-cbb2-4608-9cc5-624c156d8627",
+  "rifMaintenance": "a5333b00-8238-422a-a343-4f0ec4297777",
+  "alepOrder": "ebc43ad1-a075-4761-b74d-4e1602f8065a",
+  "lists": {
+    "ordersOwn": true,
+    "ordersForeign": false,
+    "receiptsOwn": true,
+    "maintenanceOwn": true,
+    "ordersForeignShownToBr2": true
+  },
+  "answers": [
+    {
+      "Step": "order-details",
+      "Expected": 404,
+      "Actual": 404
+    },
+    {
+      "Step": "order-edit-get",
+      "Expected": 404,
+      "Actual": 404
+    },
+    {
+      "Step": "order-edit",
+      "Expected": 404,
+      "Actual": 404
+    },
+    {
+      "Step": "order-add-line",
+      "Expected": 404,
+      "Actual": 404
+    },
+    {
+      "Step": "order-cancel",
+      "Expected": 404,
+      "Actual": 404
+    },
+    {
+      "Step": "order-fulfil",
+      "Expected": 404,
+      "Actual": 404
+    },
+    {
+      "Step": "receipt-form",
+      "Expected": 404,
+      "Actual": 404
+    },
+    {
+      "Step": "order-create-foreign-unit",
+      "Expected": 404,
+      "Actual": 404
+    },
+    {
+      "Step": "inventory-create",
+      "Expected": 403,
+      "Actual": 403
+    },
+    {
+      "Step": "vendor-create",
+      "Expected": 403,
+      "Actual": 403
+    }
+  ],
+  "before": "1:18222c67dd74ce28770e993b4dda4e7b / 0:d41d8cd98f00b204e9800998ecf8427e / 0:d41d8cd98f00b204e9800998ecf8427e / 0 / 0 / 0",
+  "after": "1:18222c67dd74ce28770e993b4dda4e7b / 0:d41d8cd98f00b204e9800998ecf8427e / 0:d41d8cd98f00b204e9800998ecf8427e / 0 / 0 / 0"
+}

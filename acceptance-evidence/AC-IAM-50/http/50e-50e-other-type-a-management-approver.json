@@ -1,0 +1,20 @@
+{
+  "step": "50e-50e-other-type-a-management-approver",
+  "method": "POST",
+  "url": "/ui/hr-core/Delegations/Create",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:52:04.2445073Z",
+  "body": {
+    "fields": [
+      "DelegateEmployeeId=3886768d-17d8-d749-9c6b-26b28c3354dd",
+      "RoleScope=hr-management-approver",
+      "EntityTypeScope=RecruitmentRequisition",
+      "ActiveFrom=2026-12-08T00:50",
+      "ActiveUntil=2026-12-15T00:50",
+      "Reason=AC-IAM-50 be071668ad"
+    ],
+    "postStatus": 302,
+    "redirect": "/ui/hr-core/Delegations",
+    "final": "/ui/hr-core/Delegations"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "step": "process-pending-negative",
+  "method": "POST",
+  "url": "/ui/idcard/CardRequests/ProcessRequest/bc067e1f-92ec-41e7-9d03-28818a3ee7dd",
+  "statusCode": 302,
+  "capturedAtUtc": "2026-12-07T22:00:39.6934319Z"
+}

@@ -1,0 +1,12 @@
+{
+  "step": "01-export-central-a",
+  "method": "POST",
+  "url": "/ui/hr-core/Reports/ExportEmployeesCsv",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:48:59.4368952Z",
+  "body": {
+    "fields": [],
+    "postStatus": 200,
+    "final": "/ui/hr-core/Reports/ExportEmployeesCsv"
+  }
+}

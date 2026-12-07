@@ -1,0 +1,13 @@
+{
+  "step": "06-approve-a-management-approver",
+  "method": "POST",
+  "url": "/ui/hr-movements/TransferRequests/Approve/8659d240-8bf1-4db1-b124-d6aa1eac8e05",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:50:24.3347361Z",
+  "body": {
+    "fields": [],
+    "postStatus": 302,
+    "redirect": "/ui/hr-movements/TransferRequests/Details/8659d240-8bf1-4db1-b124-d6aa1eac8e05",
+    "final": "/ui/hr-movements/TransferRequests/Details/8659d240-8bf1-4db1-b124-d6aa1eac8e05"
+  }
+}

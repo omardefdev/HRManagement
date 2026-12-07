@@ -1,0 +1,10 @@
+{
+  "step": "56f-correction-review-close-a-auditor-2",
+  "method": "POST",
+  "url": "/api/payroll/audit-records/3129e40a-4f99-4e6a-921d-1d15d8b4a017/close",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:51:50.1308108Z",
+  "body": {
+    "id": "3129e40a-4f99-4e6a-921d-1d15d8b4a017"
+  }
+}

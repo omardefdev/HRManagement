@@ -1,0 +1,15 @@
+{
+  "step": "64e-64e-publish-central-a",
+  "method": "POST",
+  "url": "/ui/hr-core/RecruitmentRequisitions/Publish/1cabdb29-4856-4af9-935a-7bf1a02b22cd",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:49:25.2610644Z",
+  "body": {
+    "fields": [
+      "applicationClosingDate=2026-12-17"
+    ],
+    "postStatus": 302,
+    "redirect": "/ui/hr-core/RecruitmentRequisitions/Details/1cabdb29-4856-4af9-935a-7bf1a02b22cd",
+    "final": "/ui/hr-core/RecruitmentRequisitions/Details/1cabdb29-4856-4af9-935a-7bf1a02b22cd"
+  }
+}

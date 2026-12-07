@@ -1,0 +1,31 @@
+{
+  "step": "59-6-run-payroll-processor",
+  "method": "GET",
+  "url": "/api/payroll/runs/9570a101-70d6-4663-9e8d-35c48f25b9ca",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:43:01.2368942Z",
+  "body": {
+    "id": "9570a101-70d6-4663-9e8d-35c48f25b9ca",
+    "tenantId": "a0000001-0000-4000-8000-000000000001",
+    "createdAt": "2026-12-07T21:39:30.523933Z",
+    "updatedAt": "2026-12-07T21:43:01.15349Z",
+    "createdBy": "c5155b69-314b-2f4a-9da5-0228d2c92b00",
+    "updatedBy": "40d8e0fc-efc7-2442-8297-032165d95565",
+    "periodStart": "2026-08-01T00:00:00Z",
+    "periodEnd": "2026-08-31T00:00:00Z",
+    "runDate": "2026-08-31T00:00:00Z",
+    "status": 0,
+    "runType": 0,
+    "sourceRunId": null,
+    "payrollConfigurationId": "eceb0812-838f-a749-8a7f-21584af9da7b",
+    "configContentHash": "9d0288237dcc9dceee8d735b9dccd560c4e787d4ce0b99a6646c6d1ad0f8de45",
+    "totalNetPay": 0.00,
+    "resultsFrozen": false,
+    "validatedAtCalculate": false,
+    "salaryLines": [],
+    "revision": 2,
+    "approvalsGiven": 0,
+    "approvalsRequired": 1,
+    "paymentBatchId": null
+  }
+}

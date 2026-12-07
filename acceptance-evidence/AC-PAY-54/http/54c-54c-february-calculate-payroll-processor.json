@@ -1,0 +1,10 @@
+{
+  "step": "54c-54c-february-calculate-payroll-processor",
+  "method": "POST",
+  "url": "/api/payroll/runs/f2455824-1765-481d-8214-447af71e64f0/calculate",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:56:14.3232639Z",
+  "body": {
+    "linesGenerated": 1102
+  }
+}

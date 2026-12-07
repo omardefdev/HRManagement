@@ -1,0 +1,13 @@
+{
+  "answers": {
+    "lookup-br1": 200,
+    "details-br1": 200,
+    "lookup-br2": 200,
+    "details-br2": 200,
+    "lookup-agency-b": 404,
+    "details-agency-b": 404
+  },
+  "exportStatus": 200,
+  "exportedRows": 1212,
+  "foreignInExport": false
+}

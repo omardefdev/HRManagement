@@ -1,0 +1,15 @@
+{
+  "step": "63f-eligible-63f-eligible-publish-central-a",
+  "method": "POST",
+  "url": "/ui/hr-core/RecruitmentRequisitions/Publish/56c1e8c3-f791-4330-bdcb-5701c257777a",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:47:56.3521480Z",
+  "body": {
+    "fields": [
+      "applicationClosingDate=2026-12-17"
+    ],
+    "postStatus": 302,
+    "redirect": "/ui/hr-core/RecruitmentRequisitions/Details/56c1e8c3-f791-4330-bdcb-5701c257777a",
+    "final": "/ui/hr-core/RecruitmentRequisitions/Details/56c1e8c3-f791-4330-bdcb-5701c257777a"
+  }
+}

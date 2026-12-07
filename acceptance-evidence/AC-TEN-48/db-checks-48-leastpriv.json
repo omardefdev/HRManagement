@@ -1,0 +1,20 @@
+{
+  "hrCoreApp": "false|false",
+  "hrCoreAppSessions": 2,
+  "nationalSharedReadPolicies": 10,
+  "policyTemplatesForced": "t",
+  "rules": [
+    "R-REC-ORG",
+    "R-REQ-PUBLISH-DENY",
+    "R-REC-HIRE-OFFER",
+    "R-OFF-EXCEPTION",
+    "R-OFF-OVERRIDE",
+    "R-APPEAL-FILE",
+    "R-COMMITTEE-SUBMIT",
+    "R-OFF-ISSUE",
+    "R-REQ-PUBLISH",
+    "R-REQ-SUBMIT"
+  ],
+  "denied": true,
+  "preview": "REQ-2027-00001"
+}

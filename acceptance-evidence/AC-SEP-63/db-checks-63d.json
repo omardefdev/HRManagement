@@ -1,0 +1,32 @@
+{
+  "copy": "AC-SEP-63-mlbkpgnb",
+  "record": "2b6f772e-603a-4772-a6c1-56265dd7758e",
+  "intervention": {
+    "id": "939dbbd6-0e94-4547-83dc-7f405c749d5a",
+    "status": "Open",
+    "failedParty": "HR.Core",
+    "reason": "\u0644\u0627 \u064A\u0645\u0643\u0646 \u062A\u0637\u0628\u064A\u0642 \u0625\u0646\u0647\u0627\u0621 \u0627\u0644\u062E\u062F\u0645\u0629 \u0641\u064A HR.Core: \u062D\u0627\u0644\u0629 \u0627\u0644\u0645\u0648\u0638\u0641 \u00ABRetired\u00BB \u0644\u0627 \u062A\u0646\u062A\u0642\u0644 \u0625\u0644\u0649 \u00ABTerminated\u00BB."
+  },
+  "saga": [
+    "AwaitingIntervention",
+    "false",
+    "HR.Core",
+    "IDCard,HR.Contracts,Records.Archive,HR.Health,Admin.Logistics,Auth.Directory,IT.Infra,Payroll",
+    "HR.Core",
+    "\u0644\u0627 \u064A\u0645\u0643\u0646 \u062A\u0637\u0628\u064A\u0642 \u0625\u0646\u0647\u0627\u0621 \u0627\u0644\u062E\u062F\u0645\u0629 \u0641\u064A HR.Core: \u062D\u0627\u0644\u0629 \u0627\u0644\u0645\u0648\u0638\u0641 \u00ABRetired\u00BB \u0644\u0627 \u062A\u0646\u062A\u0642\u0644 \u0625\u0644\u0649 \u00ABTerminated\u00BB."
+  ],
+  "hrCoreUpdated": "false||",
+  "employeeStatus": "Retired",
+  "afterTheCancel": {
+    "record": "Cancelled",
+    "transaction": "Cancelled",
+    "saga": [
+      "Cancelled",
+      "true",
+      "",
+      "IT.Infra,Payroll,Admin.Logistics,HR.Health,Auth.Directory,Records.Archive,IDCard,HR.Contracts",
+      "HR.Core",
+      "\u0644\u0627 \u064A\u0645\u0643\u0646 \u062A\u0637\u0628\u064A\u0642 \u0625\u0646\u0647\u0627\u0621 \u0627\u0644\u062E\u062F\u0645\u0629 \u0641\u064A HR.Core: \u062D\u0627\u0644\u0629 \u0627\u0644\u0645\u0648\u0638\u0641 \u00ABRetired\u00BB \u0644\u0627 \u062A\u0646\u062A\u0642\u0644 \u0625\u0644\u0649 \u00ABTerminated\u00BB."
+    ]
+  }
+}

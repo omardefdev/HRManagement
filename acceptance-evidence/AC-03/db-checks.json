@@ -1,4 +1,6 @@
 {
-  "explicitDatabaseQuery": false,
-  "note": "No separate database query was required or captured for this scenario."
+  "br2Employees": 213,
+  "listedBr2": 0,
+  "exportedBr2": 0,
+  "auditRow": true
 }

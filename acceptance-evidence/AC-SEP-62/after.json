@@ -1,0 +1,23 @@
+{
+  "scenario": "62h",
+  "checks": {
+    "copy": "AC-SEP-62-ipbiacap",
+    "record": "70006e41-fd88-4470-a16c-59f2fd53a1bc",
+    "counter": {
+      "before": 0,
+      "after": 1
+    },
+    "summary": {
+      "syncEnabled": true,
+      "examined": 7,
+      "drift": 1,
+      "disabled": 1,
+      "withoutKeycloakUser": 0,
+      "failed": 0,
+      "needsAttention": []
+    },
+    "keycloakEnabledAfter": false,
+    "negative": 403,
+    "identityDrift": 200
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "vacancy": "2636811d-d7b8-4431-92cf-c739e482e720",
+  "ownVacancy": "8a1a2805-22f0-4847-89f5-fe6da7dd78f4",
+  "application": "557fd85a-3173-4343-b6ce-aa96f528bcc3",
+  "title": "AC52-ALEP-d8c14a2e",
+  "ownListed": true,
+  "listedCentrally": true,
+  "listedToBr1": false,
+  "answers": [
+    {
+      "Step": "foreign-vacancy-details",
+      "Expected": 404,
+      "Actual": 404
+    },
+    {
+      "Step": "foreign-promote",
+      "Expected": 404,
+      "Actual": 404
+    },
+    {
+      "Step": "foreign-change-status",
+      "Expected": 404,
+      "Actual": 404
+    }
+  ],
+  "centralPromote": 200,
+  "before": "1:fc31d418655a508cbaeb67eea0fb6a08 / 1:a6440ab81b9253d560dd117be93c9c01 / 173",
+  "after": "1:fc31d418655a508cbaeb67eea0fb6a08 / 1:a6440ab81b9253d560dd117be93c9c01 / 173"
+}

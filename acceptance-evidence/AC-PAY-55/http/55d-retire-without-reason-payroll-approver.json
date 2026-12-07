@@ -1,0 +1,12 @@
+{
+  "step": "55d-retire-without-reason-payroll-approver",
+  "method": "POST",
+  "url": "/api/payroll/employees/00d41fe8-6419-cc4e-b100-d3a7d2556d97/bank-accounts/96b5852c-2874-4ed6-b46b-f49c7f8a6a06/retire",
+  "statusCode": 400,
+  "capturedAtUtc": "2026-12-07T21:49:51.9943782Z",
+  "body": {
+    "error": "\u0633\u0628\u0628 \u0627\u0644\u0625\u062D\u0627\u0644\u0629 \u0625\u0644\u0632\u0627\u0645\u064A",
+    "accountId": "96b5852c-2874-4ed6-b46b-f49c7f8a6a06",
+    "status": "Active"
+  }
+}

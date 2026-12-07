@@ -3,14 +3,14 @@
   "method": "POST",
   "url": "/ui/hr-movements/TransferRequests/Create",
   "statusCode": 200,
-  "capturedAtUtc": "2026-11-06T20:53:17.9179268Z",
+  "capturedAtUtc": "2026-12-07T21:56:32.5256449Z",
   "body": {
     "fields": [
-      "EmployeeId=adcc3872-bf89-48dc-b99f-8b489f14f0b0",
+      "EmployeeId=a0000001-0000-4000-8000-000000000201",
       "FromOrgUnitId=0732e07f-0d5f-7742-8b64-ea7e38521e17",
       "ToOrgUnitId=459da137-60bd-1e44-a3f8-2f1908481ad1",
-      "RequestDate=2026-11-06",
-      "EffectiveDate=2027-01-05",
+      "RequestDate=2026-12-07",
+      "EffectiveDate=2027-02-05",
       "Reason=AC-INT-37e"
     ],
     "postStatus": 302,

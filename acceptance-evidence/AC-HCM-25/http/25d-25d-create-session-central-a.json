@@ -3,16 +3,16 @@
   "method": "POST",
   "url": "/ui/hr-core/SelectionCommittees/CreateSession",
   "statusCode": 200,
-  "capturedAtUtc": "2026-11-06T20:53:03.8712702Z",
+  "capturedAtUtc": "2026-12-07T21:48:53.1426934Z",
   "body": {
     "fields": [
-      "requisitionId=a5e73999-dfe4-4958-b3e9-d25745c7f200",
-      "committeeDate=2026-11-06",
+      "requisitionId=379ecb0d-01f2-4de3-a588-1ba32352fc04",
+      "committeeDate=2026-12-07",
       "findings=\u062C\u0644\u0633\u0629 \u062A\u0631\u062A\u064A\u0628 PLAN-25 25d",
       "purpose=Ranking"
     ],
     "postStatus": 302,
-    "redirect": "/ui/hr-core/SelectionCommittees/Details/479d0d24-4da8-4042-bcae-abddf9693445",
-    "final": "/ui/hr-core/SelectionCommittees/Details/479d0d24-4da8-4042-bcae-abddf9693445"
+    "redirect": "/ui/hr-core/SelectionCommittees/Details/59684703-b215-444d-b1a7-34389966455d",
+    "final": "/ui/hr-core/SelectionCommittees/Details/59684703-b215-444d-b1a7-34389966455d"
   }
 }

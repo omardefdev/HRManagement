@@ -3,14 +3,14 @@
   "method": "POST",
   "url": "/ui/hr-core/RecruitmentAppeals/AssignReviewer",
   "statusCode": 200,
-  "capturedAtUtc": "2026-11-06T21:21:18.4587533Z",
+  "capturedAtUtc": "2026-12-07T21:50:00.2763096Z",
   "body": {
     "fields": [
-      "id=5ab63396-0dc7-4cb6-888e-e1a16ad12016",
+      "id=563214eb-5a19-40d5-b50f-048a968eb3c0",
       "reviewerEmployeeId=8857ddf4-5e2b-1146-bc58-2dad66596a71"
     ],
     "postStatus": 302,
-    "redirect": "/ui/hr-core/RecruitmentAppeals/Details/5ab63396-0dc7-4cb6-888e-e1a16ad12016",
-    "final": "/ui/hr-core/RecruitmentAppeals/Details/5ab63396-0dc7-4cb6-888e-e1a16ad12016"
+    "redirect": "/ui/hr-core/RecruitmentAppeals/Details/563214eb-5a19-40d5-b50f-048a968eb3c0",
+    "final": "/ui/hr-core/RecruitmentAppeals/Details/563214eb-5a19-40d5-b50f-048a968eb3c0"
   }
 }

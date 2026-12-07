@@ -3,15 +3,15 @@
   "method": "POST",
   "url": "/ui/hr-core/RecruitmentApplications/SetStatus",
   "statusCode": 200,
-  "capturedAtUtc": "2026-11-06T21:21:04.1641574Z",
+  "capturedAtUtc": "2026-12-07T21:49:46.1165020Z",
   "body": {
     "fields": [
-      "id=bbe81765-4e51-4f10-ad8e-0c8f48f808cf",
+      "id=5717d316-1bd2-4bdb-9085-b92ae469f90e",
       "status=Rejected",
       "rejectionNote=AC-HCM-28g"
     ],
     "postStatus": 302,
-    "redirect": "/ui/hr-core/RecruitmentApplications/Details/bbe81765-4e51-4f10-ad8e-0c8f48f808cf",
-    "final": "/ui/hr-core/RecruitmentApplications/Details/bbe81765-4e51-4f10-ad8e-0c8f48f808cf"
+    "redirect": "/ui/hr-core/RecruitmentApplications/Details/5717d316-1bd2-4bdb-9085-b92ae469f90e",
+    "final": "/ui/hr-core/RecruitmentApplications/Details/5717d316-1bd2-4bdb-9085-b92ae469f90e"
   }
 }

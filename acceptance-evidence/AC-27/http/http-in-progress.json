@@ -1,21 +1,8 @@
 {
   "step": "http-in-progress",
   "method": "POST",
-  "url": "/api/compliance/api/dsar/75976ce2-3d56-4385-af64-8d7c3d3f750d/status",
+  "url": "/api/compliance/api/dsar/6ddbc88f-2ef4-458f-b2c3-f62ffcd2056b/status",
   "statusCode": 200,
-  "capturedAtUtc": "2026-11-06T21:32:06.1448139Z",
-  "body": {
-    "id": "75976ce2-3d56-4385-af64-8d7c3d3f750d",
-    "tenantId": "a0000001-0000-4000-8000-000000000001",
-    "requestType": 0,
-    "status": 1,
-    "subjectEmployeeId": "a0000001-0000-4000-8000-000000000201",
-    "subjectCitizenApplicationId": null,
-    "subjectNationalIdHash": null,
-    "requestedAt": "2026-11-06T21:32:06.124276Z",
-    "completedAt": null,
-    "notes": "AC-27 acceptance",
-    "discoveryPackageJson": null,
-    "packageContentHash": null
-  }
+  "capturedAtUtc": "2026-12-07T21:50:22.3805848Z",
+  "body": "{\u0022id\u0022:\u00226ddbc88f-2ef4-458f-b2c3-f62ffcd2056b\u0022,\u0022tenantId\u0022:\u0022a0000001-0000-4000-8000-000000000001\u0022,\u0022requestType\u0022:0,\u0022status\u0022:1,\u0022subjectEmployeeId\u0022:\u0022a0000001-0000-4000-8000-000000000201\u0022,\u0022subjectCitizenApplicationId\u0022:null,\u0022subjectNationalIdHash\u0022:null,\u0022requestedAt\u0022:\u00222026-12-07T21:50:22.369836Z\u0022,\u0022completedAt\u0022:null,\u0022notes\u0022:\u0022AC-27 acceptance\u0022,\u0022discoveryPackageJson\u0022:null,\u0022packageContentHash\u0022:null}"
 }

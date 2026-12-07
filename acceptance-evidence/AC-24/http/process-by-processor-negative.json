@@ -1,0 +1,7 @@
+{
+  "step": "process-by-processor-negative",
+  "method": "POST",
+  "url": "/api/payroll/payment-batches/2ce4bd91-6762-4532-9f76-c113c0725c00/process",
+  "statusCode": 403,
+  "capturedAtUtc": "2026-12-07T21:45:07.2060544Z"
+}

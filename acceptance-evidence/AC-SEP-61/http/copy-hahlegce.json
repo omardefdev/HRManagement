@@ -1,0 +1,18 @@
+{
+  "step": "copy-hahlegce",
+  "method": "FIXTURE",
+  "url": "/fixture/leaver-copy",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:55:03.2246896Z",
+  "body": {
+    "template": "a-leaver",
+    "employee": "3ae5a966-7297-4f80-a0f3-abc56c85fe47",
+    "contract": "e536c761-4439-43fb-8dec-df9b6de316ae",
+    "unit": "daa47952-5d7b-ee49-8dfb-fb891683ceab",
+    "hireDate": "2026-10-01",
+    "regimeClassified": {
+      "records": 1,
+      "exceptions": 0
+    }
+  }
+}

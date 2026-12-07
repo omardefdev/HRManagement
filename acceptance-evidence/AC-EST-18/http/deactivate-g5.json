@@ -1,10 +1,10 @@
 {
   "step": "deactivate-g5",
   "method": "POST",
-  "url": "/ui/hr-core/ReferenceCatalog/Deactivate/adebb39b-0e64-4026-9f78-8dd0bc928b7b",
+  "url": "/ui/hr-core/ReferenceCatalog/Deactivate/c272db95-a5eb-4930-a20a-b4ca0feff8e9",
   "statusCode": 302,
-  "capturedAtUtc": "2026-11-06T21:27:49.1390156Z",
+  "capturedAtUtc": "2026-12-07T21:50:28.3745183Z",
   "body": {
-    "location": "/ui/hr-core/ReferenceCatalog/Details/adebb39b-0e64-4026-9f78-8dd0bc928b7b"
+    "location": "/ui/hr-core/ReferenceCatalog/Details/c272db95-a5eb-4930-a20a-b4ca0feff8e9"
   }
 }

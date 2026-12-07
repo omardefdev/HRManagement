@@ -1,0 +1,114 @@
+{
+  "lastScenario": "64b",
+  "checks": {
+    "record": "c68a4d97-9720-40ec-95c1-9093ffbaad48",
+    "settlement": "75315b63-7a94-4070-b057-1d7e23e7d9e9",
+    "table": {
+      "version": {
+        "Code": "LAW_53_2021",
+        "Regime": "LAW_53_2021",
+        "versionId": "2043d44d-08dc-654c-bed6-1d97183c2b65",
+        "NonWorkingDays": "Friday,Saturday",
+        "Basis": "WorkingDays",
+        "DecimalPlaces": 2,
+        "RoundingMode": "AwayFromZero"
+      },
+      "rule": {
+        "Regime": "law53",
+        "Type": "*",
+        "GratuityMode": 1,
+        "tiers": "[{\u0022upToYears\u0022:5,\u0022rate\u0022:0.5},{\u0022upToYears\u0022:null,\u0022rate\u0022:1}]",
+        "LeavePayout": true,
+        "LeaveDivisor": 30,
+        "FinalPay": true,
+        "LegalSource": "LD-EOS-FORMULA"
+      },
+      "inputs": {
+        "employeeId": "ea2b525e-a16c-4003-905f-826ec2d8a351",
+        "separationRecordId": "c68a4d97-9720-40ec-95c1-9093ffbaad48",
+        "separationType": "EndOfContract",
+        "effectiveDate": "2026-12-08",
+        "serviceRegimeCode": "law53",
+        "payrollRegimeCode": "LAW_53_2021",
+        "regimeNote": null,
+        "serviceStartDate": "2019-01-01",
+        "serviceInterruptionDays": 0,
+        "serviceRecordSummary": null,
+        "leaveDaysBalance": 0,
+        "leaveBalanceBasis": "\u0631\u0635\u064A\u062F 2026: 0 \u00D7 342 \u00F7 365 \u2212 0 \u0645\u0633\u062A\u062E\u062F\u0645 = 0\u061B \u0644\u0627 \u0631\u0635\u064A\u062F \u0645\u0631\u062D\u0651\u0644 (\u062D\u062A\u0649 1 \u0633\u0646\u0629 \u0633\u0627\u0628\u0642\u0629)\u061B \u0627\u0644\u0645\u062C\u0645\u0648\u0639 0 \u064A\u0648\u0645\u0627\u064B \u062D\u062A\u0649 2026-12-08",
+        "payProfileId": "e0a29ade-9754-4b5b-a41b-caee74eea35d",
+        "payProfileReason": "\u0644\u0627 \u0645\u0644\u0641 \u0623\u062C\u0631 \u0646\u0634\u0637 \u2014 \u0623\u062D\u062F\u062B \u0645\u0644\u0641 \u0644\u0644\u0645\u0648\u0638\u0641",
+        "baseSalary": 0.00,
+        "fixedAllowances": [],
+        "unpaidFrom": "2026-12-08",
+        "lastPaidPeriodEnd": null,
+        "postedLinesPastEffective": [],
+        "correctionRecoveries": [],
+        "advanceInstallments": [],
+        "clearanceStatus": "NotStarted",
+        "clearanceOpenItems": 0,
+        "holidays": [],
+        "frameworkVersionId": "2043d44d-08dc-654c-bed6-1d97183c2b65",
+        "frameworkCode": "LAW_53_2021",
+        "frameworkVersionNumber": 1,
+        "frameworkHashSchemaVersion": 1,
+        "frameworkContentHash": "6a3fa3da3f9cf2ffcd042d99d4a61c37987006180c4a2f8849f8a9e259fd80ea"
+      },
+      "expected": [
+        {
+          "Kind": "FinalPay",
+          "Quantity": 1,
+          "Amount": 0.00,
+          "Basis": "2026-12-08..2026-12-08"
+        },
+        {
+          "Kind": "LeavePayout",
+          "Quantity": 0,
+          "Amount": 0.00,
+          "Basis": "balance 0"
+        },
+        {
+          "Kind": "Gratuity",
+          "Quantity": 5,
+          "Amount": 0.00,
+          "Basis": "tier 5 x 0\u066B5"
+        },
+        {
+          "Kind": "Gratuity",
+          "Quantity": 2.94,
+          "Amount": 0.00,
+          "Basis": "tier rest x 1"
+        }
+      ],
+      "actual": [
+        {
+          "Kind": "FinalPay",
+          "Quantity": 1.00,
+          "Amount": 0.00,
+          "Basis": "2026-12-08..2026-12-08 (\u0623\u064A\u0627\u0645 \u0627\u0644\u0639\u0645\u0644)"
+        },
+        {
+          "Kind": "LeavePayout",
+          "Quantity": 0.00,
+          "Amount": 0.00,
+          "Basis": "\u0631\u0635\u064A\u062F \u0627\u0644\u0625\u062C\u0627\u0632\u0627\u062A 0 \u064A\u0648\u0645\u0627\u064B (\u0628\u0644\u0627 \u0633\u0642\u0641 \u2014 \u0628\u0627\u0646\u062A\u0638\u0627\u0631 \u0627\u0644\u062A\u0635\u062F\u064A\u0642)"
+        },
+        {
+          "Kind": "Gratuity",
+          "Quantity": 5.00,
+          "Amount": 0.00,
+          "Basis": "\u0634\u0631\u064A\u062D\u0629 \u062D\u062A\u0649 5 \u0633\u0646\u0629"
+        },
+        {
+          "Kind": "Gratuity",
+          "Quantity": 2.94,
+          "Amount": 0.00,
+          "Basis": "\u0634\u0631\u064A\u062D\u0629 \u0628\u0639\u062F 5 \u0633\u0646\u0629"
+        }
+      ],
+      "net": 0.00,
+      "netPayable": 0.00,
+      "receivable": 0.00
+    }
+  }
+}

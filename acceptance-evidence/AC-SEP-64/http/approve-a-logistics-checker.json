@@ -1,0 +1,7 @@
+{
+  "step": "approve-a-logistics-checker",
+  "method": "POST",
+  "url": "/ui/hr-core/WorkflowApprovals/ApproveWorkflow/e429d143-3942-4a2e-a915-5b0be070ab8d",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:49:37.1712061Z"
+}

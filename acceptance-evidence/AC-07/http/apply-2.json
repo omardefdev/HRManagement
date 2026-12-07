@@ -1,0 +1,20 @@
+{
+  "step": "apply-2",
+  "method": "POST",
+  "url": "/api/hr-core/api/onboarding/agencies/apply",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:50:21.8762542Z",
+  "body": {
+    "dryRun": false,
+    "alreadyApplied": true,
+    "tenantId": "0ce3f131-9f34-480f-aedf-ac6f2a2f714e",
+    "agencyId": "agency-ac07-dbbbca",
+    "packId": "onb-ac07-dbbbca-v1",
+    "steps": [
+      "AlreadyApplied"
+    ],
+    "warnings": [
+      "AlreadyApplied"
+    ]
+  }
+}

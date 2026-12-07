@@ -1,0 +1,28 @@
+{
+  "lastScenario": "journey",
+  "checks": {
+    "requisitionId": "9cff3e5b-7e96-430c-aacf-1b4600461060",
+    "postingId": "d73d3cf0-63cc-40e3-b3fc-3e59ca11a1db",
+    "applicationId": "6c1ebf4d-504d-4fa4-9f66-c08240a4a7c6",
+    "citizenApplicationId": "47889c76-6464-451a-8734-bfdf8d09daa3",
+    "offerId": "f1149a18-923e-4ff5-beb3-f8628ff63d6c",
+    "salary": 400000,
+    "grade": "G5",
+    "employeeId": "1b30601e-36d5-4cc1-b452-882c34461da8",
+    "appointmentTransactionId": "e9ee111a-f4bf-4f6c-9db1-325e83c24489",
+    "contract": {
+      "grade": "G5",
+      "salary": "400000.00",
+      "sourceOffer": "f1149a18-923e-4ff5-beb3-f8628ff63d6c"
+    },
+    "correlation": {
+      "id": "e648f56b-0da8-47dd-afbe-b9719376b282",
+      "gatewayEcho": "e648f56b-0da8-47dd-afbe-b9719376b282",
+      "gatewayAuditRows": "72",
+      "hireRows": "2",
+      "hrContractsRows": "2",
+      "consumerSideEffect": "Appointment transaction \u002B contract linked by RecruitmentApplicationId/OfferLetterId",
+      "gap": "HR.Contracts does not persist or log the message correlation id on the success path (follow-up)"
+    }
+  }
+}

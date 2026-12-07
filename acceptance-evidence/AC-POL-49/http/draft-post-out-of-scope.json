@@ -1,0 +1,7 @@
+{
+  "step": "draft-post-out-of-scope",
+  "method": "POST",
+  "url": "/ui/hr-core/PolicyTemplates/CreateDraft",
+  "statusCode": 302,
+  "capturedAtUtc": "2026-12-07T21:49:05.9063118Z"
+}

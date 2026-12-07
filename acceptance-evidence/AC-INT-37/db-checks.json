@@ -1,8 +1,8 @@
 {
   "lastScenario": "37b",
   "checks": {
-    "appointment": "266701c0-f8bb-4058-873f-b88864a20d57",
-    "reference": "-2026-00001",
-    "decisionNumber": "-2026-00001"
+    "appointment": "01ed240b-455a-4e47-9c51-cbcbcd940fec",
+    "reference": "SRV-APPT-2026-00001",
+    "decisionNumber": "DEC-APPT-2026-00001"
   }
 }

@@ -1,0 +1,7 @@
+{
+  "step": "copy-contract-ofkjegbi-token-a-contracts-maker",
+  "method": "GET",
+  "url": "/ui/hr-contracts/Contracts/Create",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:47:42.3725371Z"
+}

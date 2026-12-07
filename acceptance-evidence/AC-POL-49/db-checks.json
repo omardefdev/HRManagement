@@ -1,0 +1,34 @@
+{
+  "lastScenario": "49f",
+  "checks": {
+    "mode": "Enforce",
+    "weakRule": "1|[{\u0022effect\u0022:\u0022TriggerWorkflow\u0022,\u0022params\u0022:{\u0022workflowCode\u0022:\u0022RECRUITMENT-OFFER-APPROVAL\u0022}}]",
+    "ordinary": {
+      "offer": "c47d5a5e-f182-468f-bc18-f38872c42deb",
+      "status": "PendingApproval",
+      "instance": "b6e28679-2fe7-490b-a6d3-52a0133b102d",
+      "ledger": {
+        "Mode": "Enforce",
+        "Instance": "b6e28679-2fe7-490b-a6d3-52a0133b102d",
+        "matched": [
+          "ACC-POL49-WEAK-OFFER",
+          "R-OFF-ISSUE"
+        ]
+      }
+    },
+    "exception": {
+      "offer": "8f5894a8-6419-4f71-8ca0-002a0303e4c1",
+      "status": "Draft",
+      "linkedInstance": "",
+      "instances": "Cancelled:RECRUITMENT-OFFER-APPROVAL,Cancelled:RECRUITMENT-OFFER-APPROVAL",
+      "firstCancelled": "0f821c2b-fefd-4acb-9bad-5c0fbb5502d8",
+      "ledger": {
+        "Mode": "Enforce",
+        "Instance": "0f821c2b-fefd-4acb-9bad-5c0fbb5502d8",
+        "workflow": "RECRUITMENT-OFFER-APPROVAL"
+      },
+      "audit": "PolicyWorkflowCodeRefused|OfferLetter|a0000001-0000-4000-8000-000000000001|775c2919-e97a-1446-ab7e-eeea07401beb",
+      "refusalShownOnThePage": true
+    }
+  }
+}

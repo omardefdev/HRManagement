@@ -1,0 +1,18 @@
+{
+  "step": "copy-kokeifbk",
+  "method": "FIXTURE",
+  "url": "/fixture/leaver-copy",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:50:26.8901618Z",
+  "body": {
+    "template": "a-leaver",
+    "employee": "73194541-2246-4607-a7a4-eb9d3b44cd53",
+    "contract": "df8eaad7-24dc-4eb6-9e73-e38786346dc2",
+    "unit": "daa47952-5d7b-ee49-8dfb-fb891683ceab",
+    "hireDate": "2026-10-01",
+    "regimeClassified": {
+      "records": 3,
+      "exceptions": 0
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "step": "59-11-file-initial-a-payroll-poster",
+  "method": "GET",
+  "url": "/api/payroll/payment-batches/45a2cb9a-bb92-4add-b902-c1f23bb952ca/files/04c38c04-ac93-4582-849a-ce2b72df670b",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:43:05.7885604Z",
+  "body": {
+    "bytes": 250901,
+    "orderRows": 1101,
+    "content": "not kept"
+  }
+}

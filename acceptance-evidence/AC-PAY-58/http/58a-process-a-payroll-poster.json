@@ -1,0 +1,11 @@
+{
+  "step": "58a-process-a-payroll-poster",
+  "method": "POST",
+  "url": "/api/payroll/payment-batches/a7801dae-87e2-4960-b35a-4fb2242d0266/process",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:49:15.2507148Z",
+  "body": {
+    "batchId": "a7801dae-87e2-4960-b35a-4fb2242d0266",
+    "fileId": "adf75b28-eb14-4e2d-8d93-1870d9389e17"
+  }
+}

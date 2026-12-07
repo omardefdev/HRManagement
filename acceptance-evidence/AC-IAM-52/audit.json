@@ -1,0 +1,25 @@
+{
+  "scenario": "52a",
+  "auditQuery": "explicit",
+  "source": "hr_core_db.AuditLogs",
+  "entityIds": [
+    "88e1d680-c5f0-4f76-97a6-612540eb9e4c",
+    "c5c30397-95fd-462d-9318-e28f15d9b7c7",
+    "765ec81c-ada2-4b59-a620-0f910c8048b8",
+    "69bedaa0-94a6-4afb-a5d7-a07d1a273fa2",
+    "6b062c24-93cc-406a-9093-e0cd495cc3a3",
+    "649a321b-307b-41fb-b19b-0d05acd44c14",
+    "83caffe1-45f2-48b5-b9f0-54415fd3e60c",
+    "06c58d12-c31d-4655-b436-a333f8bf81fc"
+  ],
+  "rows": [
+    "DiwanCorrespondence|88e1d680-c5f0-4f76-97a6-612540eb9e4c|Created|35177406-9268-d341-b381-4115a1083a83|2026-12-07T21:51:00",
+    "HrStatisticReport|c5c30397-95fd-462d-9318-e28f15d9b7c7|Created|35177406-9268-d341-b381-4115a1083a83|2026-12-07T21:51:00",
+    "FieldInspectionVisit|765ec81c-ada2-4b59-a620-0f910c8048b8|Created|35177406-9268-d341-b381-4115a1083a83|2026-12-07T21:51:00",
+    "DailyAttendanceRecord|69bedaa0-94a6-4afb-a5d7-a07d1a273fa2|Created|35177406-9268-d341-b381-4115a1083a83|2026-12-07T21:51:00",
+    "ShiftRoster|6b062c24-93cc-406a-9093-e0cd495cc3a3|Created|35177406-9268-d341-b381-4115a1083a83|2026-12-07T21:51:01",
+    "KeyPosition|649a321b-307b-41fb-b19b-0d05acd44c14|Created|35177406-9268-d341-b381-4115a1083a83|2026-12-07T21:51:01",
+    "SuccessionPlan|83caffe1-45f2-48b5-b9f0-54415fd3e60c|Created|35177406-9268-d341-b381-4115a1083a83|2026-12-07T21:51:01",
+    "DailyAttendanceRecord|06c58d12-c31d-4655-b436-a333f8bf81fc|Created|f8074858-ca9a-f843-b006-2609de1492ec|2026-12-07T21:51:02"
+  ]
+}

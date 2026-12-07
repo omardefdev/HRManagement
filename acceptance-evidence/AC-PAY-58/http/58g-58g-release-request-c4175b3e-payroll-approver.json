@@ -1,0 +1,11 @@
+{
+  "step": "58g-58g-release-request-c4175b3e-payroll-approver",
+  "method": "POST",
+  "url": "/api/payroll/payment-holds/c4175b3e-1145-43e5-a0d2-203eb04ac1eb/release",
+  "statusCode": 202,
+  "capturedAtUtc": "2026-12-07T21:49:37.4399903Z",
+  "body": {
+    "requestId": "63a387f6-b553-4fe7-8771-181a4cb09d82",
+    "status": "Pending"
+  }
+}

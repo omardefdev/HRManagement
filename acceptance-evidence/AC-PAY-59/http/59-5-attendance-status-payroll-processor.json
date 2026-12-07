@@ -1,0 +1,16 @@
+{
+  "step": "59-5-attendance-status-payroll-processor",
+  "method": "GET",
+  "url": "/api/payroll/runs/9570a101-70d6-4663-9e8d-35c48f25b9ca/attendance-status",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:43:00.7709986Z",
+  "body": {
+    "runId": "9570a101-70d6-4663-9e8d-35c48f25b9ca",
+    "gateMode": "Warn",
+    "applies": true,
+    "employeesInScope": 1102,
+    "missingAttendance": [],
+    "carryForwardApplied": 0,
+    "carryForwardPending": 0
+  }
+}
