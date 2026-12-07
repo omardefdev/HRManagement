@@ -8,6 +8,8 @@ namespace HRManagement.AcceptanceTests;
 /// is read from the server's .env into memory only. Evidence goes under <c>artifacts/plan43/vps</c>: it is never committed. The
 /// recruitment check leaves one approved requisition («محاسب أول», marked «PLAN-43 server check» in its justification) on the demo server.
 /// </summary>
+[Trait("Plan", "43")]
+[Trait("Wave", "1")]
 public partial class AcOps36VpsBootTests
 {
     private const string Wf43Marker = "PLAN-43 server check";

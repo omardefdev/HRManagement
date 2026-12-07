@@ -11,6 +11,6 @@
 | Full legal_regime model | No | **SYR-003** |
 | Position catalog | No | **MDM-001** |
 | MIG-003 ETL | No | Downstream |
-| UAT ReadyForSign-off | Yes | |
+| UAT pack signed | No — Template until the product owner signs it (D-V1-2, PLAN-65) | |
 
 **Pack closure:** Yes — canonical/code-map gate pack.

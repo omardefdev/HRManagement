@@ -102,7 +102,7 @@
 
 - كل إجراء POST/PUT/PATCH/DELETE في كل خدمة يسمّي سياسته على الإجراء أو المتحكم، ومنها متحكمات التوظيف كلها (قاعدة PLAN-25: لا متحكم
   توظيف في أي قائمة). الاختبار `WriteActionsHaveExplicitPolicyTests` في مشروع `HRManagement.ArchitectureTests` يمسح التجميعات الخمس عشرة،
-  وقوائم السقف `tests/architecture/write-policy-allowlist/*.txt` لا تكبر: لم يبقَ فيها إلا Payroll (يفرّغها PLAN-53).
+  وسقف كل خدمة صفر منذ PLAN-53 (`WriteActionsHaveExplicitPolicyTests.Ceilings`)، فلا قائمة سقف باقية: ملفات `tests/architecture/write-policy-allowlist/*.txt` لم تعد موجودة، وأي إجراء كتابة بلا سياسة يُسقط الاختبار.
 - فلتر الوحدة بلا قائمة أسماء: المتحكم الذي لا يمر بسياسة الوحدة يحمل `[ModulePolicyOverride]` بسياسته، وكل كتابة بلا سياسة تمر بسياسة
   الكتابة للوحدة (`{Module}.Write`) كحماية دنيا.
 - قرارات HR.Core الحساسة غير الاعتمادية (نشر الطلب ونشره الداخلي، نشر نتائج المسابقة، سحب العرض، اعتماد خطة القوى العاملة) ← `HrCore.Decision`

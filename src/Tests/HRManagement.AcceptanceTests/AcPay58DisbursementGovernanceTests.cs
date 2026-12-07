@@ -30,6 +30,8 @@ namespace HRManagement.AcceptanceTests;
 /// </summary>
 [RequiredAcceptance]
 [TestCaseOrderer(ScenarioNameOrderer.TypeName, ScenarioNameOrderer.AssemblyName)]
+[Trait("Plan", "58")]
+[Trait("Wave", "1")]
 public class AcPay58DisbursementGovernanceTests
 {
     private const string Ac = "AC-PAY-58";
@@ -221,7 +223,7 @@ public class AcPay58DisbursementGovernanceTests
             $"للجهة A تشغيل رواتب في 2030 ({covering}): الصنف يحتاج مكدساً جديداً",
             $"Agency A already has a payroll run in 2030 ({covering}): this class needs a fresh stack.");
         var leftBefore = await LeftoversAsync();
-        s.Recorder.WriteBefore(new { scenario = "58a", explicitDomainSnapshot = true, runsOf2030 = covering, leftovers = leftBefore });
+        s.Recorder.WriteBefore(new { scenario = "58a", domainSnapshot = "explicit", runsOf2030 = covering, leftovers = leftBefore });
 
         var (processor, approver, approver2, poster) = await PeopleAsync(s.Recorder, "58a");
         using var _p = processor; using var _a = approver; using var _a2 = approver2; using var _po = poster;
@@ -315,7 +317,7 @@ public class AcPay58DisbursementGovernanceTests
             6. The first employee gets a new verified account (nothing is left unverified or shared).
             """);
         var leftBefore = await LeftoversAsync();
-        s.Recorder.WriteBefore(new { scenario = "58b", explicitDomainSnapshot = true, leftovers = leftBefore });
+        s.Recorder.WriteBefore(new { scenario = "58b", domainSnapshot = "explicit", leftovers = leftBefore });
         var (processor, approver, approver2, poster) = await PeopleAsync(s.Recorder, "58b");
         using var _p = processor; using var _a = approver; using var _a2 = approver2; using var _po = poster;
         var paid = await GiveAccountsAsync(processor, approver, "58b", 3, "58B1");
@@ -399,7 +401,7 @@ public class AcPay58DisbursementGovernanceTests
             5. The run is not posted (no batch): payroll-approver cancels it where the state machine allows it.
             """);
         var leftBefore = await LeftoversAsync();
-        s.Recorder.WriteBefore(new { scenario = "58c", explicitDomainSnapshot = true, leftovers = leftBefore });
+        s.Recorder.WriteBefore(new { scenario = "58c", domainSnapshot = "explicit", leftovers = leftBefore });
         var (processor, approver, approver2, poster) = await PeopleAsync(s.Recorder, "58c");
         using var _p = processor; using var _a = approver; using var _a2 = approver2; using var _po = poster;
         var run = await CreateAndCalculateAsync(processor, "58c", March);
@@ -466,7 +468,7 @@ public class AcPay58DisbursementGovernanceTests
             5. acc-a-auditor-2 closes it; a-payroll-poster posts the run. Its batch stays Pending: nothing of it is sent.
             """);
         var leftBefore = await LeftoversAsync();
-        s.Recorder.WriteBefore(new { scenario = "58d", explicitDomainSnapshot = true, leftovers = leftBefore });
+        s.Recorder.WriteBefore(new { scenario = "58d", domainSnapshot = "explicit", leftovers = leftBefore });
         var (processor, approver, approver2, poster) = await PeopleAsync(s.Recorder, "58d");
         using var _p = processor; using var _a = approver; using var _a2 = approver2; using var _po = poster;
         using var auditor = await Api.AuditorAsync(s.Recorder, Auditor, "58d");
@@ -616,7 +618,7 @@ public class AcPay58DisbursementGovernanceTests
             5. a-payroll-poster sends the held orders: a HeldRelease file with the third alone.
             """);
         var leftBefore = await LeftoversAsync();
-        s.Recorder.WriteBefore(new { scenario = "58f", explicitDomainSnapshot = true, leftovers = leftBefore });
+        s.Recorder.WriteBefore(new { scenario = "58f", domainSnapshot = "explicit", leftovers = leftBefore });
         var (processor, approver, approver2, poster) = await PeopleAsync(s.Recorder, "58f");
         using var _p = processor; using var _a = approver; using var _a2 = approver2; using var _po = poster;
         var paid = await GiveAccountsAsync(processor, approver, "58f", 2, "58F1");
@@ -679,7 +681,7 @@ public class AcPay58DisbursementGovernanceTests
                account (no shared account is left).
             """);
         var leftBefore = await LeftoversAsync();
-        s.Recorder.WriteBefore(new { scenario = "58g", explicitDomainSnapshot = true, leftovers = leftBefore });
+        s.Recorder.WriteBefore(new { scenario = "58g", domainSnapshot = "explicit", leftovers = leftBefore });
         var (processor, approver, approver2, poster) = await PeopleAsync(s.Recorder, "58g");
         using var _p = processor; using var _a = approver; using var _a2 = approver2; using var _po = poster;
         var picked = await AcceptancePayrollAccounts.PickWithoutAccountAsync(s.Recorder, "58g", 3);
@@ -766,7 +768,7 @@ public class AcPay58DisbursementGovernanceTests
             5. payroll-approver approves it: the batch is Settled, and its sent orders.
             """);
         var leftBefore = await LeftoversAsync();
-        s.Recorder.WriteBefore(new { scenario = "58h", explicitDomainSnapshot = true, leftovers = leftBefore });
+        s.Recorder.WriteBefore(new { scenario = "58h", domainSnapshot = "explicit", leftovers = leftBefore });
         var (processor, approver, approver2, poster) = await PeopleAsync(s.Recorder, "58h");
         using var _p = processor; using var _a = approver; using var _a2 = approver2; using var _po = poster;
         var paid = await GiveAccountsAsync(processor, approver, "58h", 2, "58H1");

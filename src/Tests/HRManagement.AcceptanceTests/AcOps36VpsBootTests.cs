@@ -27,6 +27,8 @@ namespace HRManagement.AcceptanceTests;
 /// container (<c>docker compose run</c>) next to the live service, which keeps its configuration; the test then proves
 /// the live service is still healthy.
 /// </summary>
+[Trait("Plan", "36")]
+[Trait("Wave", "1")]
 [RequiredAcceptance]
 public partial class AcOps36VpsBootTests
 {

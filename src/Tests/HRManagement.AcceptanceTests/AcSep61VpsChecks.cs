@@ -19,6 +19,8 @@ namespace HRManagement.AcceptanceTests;
 /// (the deployed tag), <c>SEP061_VPS_EMPTY</c> (the records with an empty employee not cancelled before the deploy: what the cleanup
 /// cancels) and <c>SEP061_VPS_DEACTIVATIONS</c> (the profiles the report should list).
 /// </summary>
+[Trait("Plan", "61")]
+[Trait("Wave", "1")]
 public partial class AcOps36VpsBootTests
 {
     private const string Sep61Maker = "e2e-maker-contracts";

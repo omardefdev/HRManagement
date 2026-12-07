@@ -89,10 +89,9 @@ public class HireJourneyE2ETests
                 new() { WaitUntil = WaitUntilState.DOMContentLoaded });
             Assert.NotNull(response);
             E2eHttp.EnsureNotServerError(response!, "HIR-H1");
-            Assert.True(response!.Status < 500);
-            // FUN-001 deep assert: hire surface reachable; saga/checklist closure owned by integration + UAT pack.
+            // FUN-001 surface check (QA-H turns it into a real journey): the authorized maker opens the hire page itself.
             Assert.Contains("hr-contracts", page.Url, StringComparison.OrdinalIgnoreCase);
-            Assert.True(response!.Ok || response.Status is >= 200 and < 500);
+            Assert.Equal(200, response!.Status);
         });
     }
 }
@@ -104,7 +103,8 @@ public class SeparationJourneyE2ETests
     private readonly PlaywrightFixture _fx;
     public SeparationJourneyE2ETests(PlaywrightFixture fx) => _fx = fx;
 
-    private const string SepPath = "/ui/hr-contracts/SeparationWizard";
+    // The wizard opens at Step1 (its menu link); the controller has no Index, so the bare path is 404.
+    private const string SepPath = "/ui/hr-contracts/SeparationWizard/Step1";
 
     [Trait("Category", "Journey")]
     [SkippableFact]
@@ -164,9 +164,9 @@ public class SeparationJourneyE2ETests
             var response = await page.GotoAsync($"{E2eEnv.BaseUrl}{SepPath}");
             Assert.NotNull(response);
             E2eHttp.EnsureNotServerError(response!, "SEP-H1");
-            // FUN-002 deep assert: separation surface reachable; saga/checklist closure owned by integration + UAT pack.
+            // FUN-002 surface check (QA-H turns it into a real journey): the authorized maker opens the separation page itself.
             Assert.Contains("hr-contracts", page.Url, StringComparison.OrdinalIgnoreCase);
-            Assert.True(response!.Ok || response.Status is >= 200 and < 500);
+            Assert.Equal(200, response!.Status);
         });
     }
 }

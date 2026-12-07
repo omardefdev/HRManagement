@@ -363,6 +363,12 @@
       "run": "GOV003_DQ_FIXTURE=testdata/gov003/dq-fixture-clean.json python3 scripts/gov003-data-quality-report.py"
     },
     {
+      "name": "Doc truth (V1)",
+      "kind": "guard",
+      "run": "git fetch --no-tags --quiet --depth=200 origin main:refs/remotes/origin/main 2>/dev/null || true\npwsh -NoProfile -File scripts/v1-doc-truth-validate.ps1",
+      "comment": "PLAN-65 (P-7, D-V1-1, D-V1-5): every card and document of docs/qa/v1-card-scope.json tells the truth - a card Done carries its live evidence (a Pass folder from main's history), its CI run and the owner's signature, else Blocked with a reason; a UAT pack is Template or signed. main's recent history is fetched so a Done card's evidence commit can be checked."
+    },
+    {
       "name": "Restore (locked mode)",
       "kind": "build",
       "run": "dotnet restore HRManagement.slnx --locked-mode"

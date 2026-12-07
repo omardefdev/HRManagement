@@ -1,4 +1,4 @@
-# MIG-006 — حزمة UAT (ReadyForSign-off)
+# MIG-006 — حزمة UAT (Template)
 
 توقيعات: Cutover Command + Internal Audit.
 
@@ -15,4 +15,4 @@
 | U9 | mig006-cutover-validate | PASS | |
 | U10 | Mig006* unit | نجاح | |
 
-**الحالة:** ReadyForSign-off — cutover/rehearsal gate pack.
+**الحالة:** Template — قالب لم يوقَّع بعد (D-V1-2، PLAN-65): يوقّعه مالك المنتج بملء عمود التوقيع (الاسم والدور والتاريخ) وربط كل سطر بمجلد دليل حي من `acceptance-evidence/` من تشغيل `main`. cutover/rehearsal gate pack.

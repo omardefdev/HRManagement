@@ -16,6 +16,8 @@ public static class FileStorageServiceCollectionExtensions
         var provider = configuration.GetSection(FileStorageOptions.SectionName).GetValue<string>("Provider") ?? "Minio";
         if (string.Equals(provider, "Local", StringComparison.OrdinalIgnoreCase))
         {
+            // PLAN-65 (AC-29): the Local provider's download links are signed and served by File.Storage until they expire.
+            services.AddSingleton<LocalFileLinkSigner>();
             services.AddSingleton<IFileStorageService, LocalFileStorageService>();
         }
         else

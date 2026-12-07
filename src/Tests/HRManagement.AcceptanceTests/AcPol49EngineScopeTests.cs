@@ -222,6 +222,8 @@ internal static class PolicyScopeJourney
 /// starts a workflow. It stops and recreates no container. AC-POL-49f and the start-up refusal of 49a need another configuration:
 /// <see cref="AcPol49EnforceOverlayTests"/>.
 /// </summary>
+[Trait("Plan", "49")]
+[Trait("Wave", "1")]
 [RequiredAcceptance]
 public class AcPol49EngineScopeTests
 {
@@ -826,8 +828,10 @@ public class AcPol49EngineScopeTests
         using var refused = await branch.PostAsJsonAsync(submitUrl, new { legalSourceId = Syr001LegislationIds.Law50_2004, decisionReference = "AC-POL-49e-branch" });
         r.CaptureHttp("submit-as-branch-manager", "POST", "/" + submitUrl, (int)refused.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
-        Assert.Equal("Draft|", await Scalar("hr_core_db", $"""SELECT "Status" || '|' || COALESCE("WorkflowInstanceId"::text, '') FROM "EstablishmentChangeRequests" WHERE "Id" = '{draft:D}';"""));
-        Assert.Empty(await PolicyScopeJourney.LedgerAsync($"""l."EntityId" = '{draft:D}'"""));
+        var draftState = await Scalar("hr_core_db", $"""SELECT "Status" || '|' || COALESCE("WorkflowInstanceId"::text, '') FROM "EstablishmentChangeRequests" WHERE "Id" = '{draft:D}';""");
+        Assert.Equal("Draft|", draftState);
+        var draftLedger = await PolicyScopeJourney.LedgerAsync($"""l."EntityId" = '{draft:D}'""");
+        Assert.Empty(draftLedger);
 
         // ---- The deny rule matches a branch-scoped actor: asked of the engine directly, on the facts the service would send.
         using var policy = await PolicyClientAsync("central-a");
@@ -855,8 +859,12 @@ public class AcPol49EngineScopeTests
         r.WriteScenarioDbChecks(new
         {
             submitted = new { change, status = state[0], changeType = state[1], workflow = state[2], ledger = new { row.Mode, row.Caller, row.Tenant, row.Actor, row.FactsHash, matched = row.Decision.MatchedRuleIds, allowed = row.Decision.Allowed } },
-            branchManager = new { change = draft, status = (int)refused.StatusCode, stillDraft = true, ledgerRows = 0 },
-            simulation = new { branchScoped = new { allowed = false, matched = Strings(asBranch, "matchedRuleIds") }, central = new { allowed = true, matched = Strings(asCentral, "matchedRuleIds") } }
+            branchManager = new { change = draft, status = (int)refused.StatusCode, state = draftState, ledgerRows = draftLedger.Count },
+            simulation = new
+            {
+                branchScoped = new { allowed = asBranch.GetProperty("allowed").GetBoolean(), matched = Strings(asBranch, "matchedRuleIds") },
+                central = new { allowed = asCentral.GetProperty("allowed").GetBoolean(), matched = Strings(asCentral, "matchedRuleIds") }
+            }
         });
         r.WriteScenarioSteps(
             "Adapted from the plan (PLAN-49 decision 7): both establishment controllers refuse a branch-scoped actor with 403 before the service, and that guard stays. So the recorded submission is the central actor's, and the deny rule is shown on the engine itself.\n" +

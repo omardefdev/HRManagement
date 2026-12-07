@@ -24,7 +24,7 @@
 | Keycloak | `realm-rel001-staging.json` + أدوار QA-004/services |
 | Flags | `Gateway:EnabledModules` موثّق في `REL_001_FEATURE_FLAGS.md` |
 | Ownership | RACI في `REL_001_ENV_OWNERSHIP.md` |
-| UAT | ReadyForSign-off (`REL_001_UAT_PACK.md`) |
+| UAT | `REL_001_UAT_PACK.md` Template (لم توقَّع بعد؛ D-V1-2) |
 | خارج النطاق | REL-002 Go/No-Go؛ parallel payroll؛ national seed؛ Aspire |
 
 ## العواقب

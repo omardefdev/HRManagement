@@ -24,6 +24,8 @@ namespace HRManagement.AcceptanceTests;
 /// </summary>
 [RequiredAcceptance]
 [Collection(AcInt37Collection.Name)]
+[Trait("Plan", "37")]
+[Trait("Wave", "1")]
 public class AcInt37ProductionWiringTests
 {
     private const string Ac = "AC-INT-37";
@@ -517,7 +519,7 @@ public class AcInt37ProductionWiringTests
         s.Steps("1. hr-core-web, hr-contracts-web and hr-movements-web log 'LegalPack loaded ... sha256=' with the repository file's SHA-256.\n" +
                 "2. A Resignation for a law50 employee, a transfer and a promotion are created (the rules are not empty).\n" +
                 "3. A one-off hr-movements-web with LegalPacks__ServiceRegimesPath=/nonexistent.json exits with a message naming the key and the pack.");
-        s.Checks(new { sha256 = sha, lines, employee, negative = new { exit, named = true } });
+        s.Checks(new { sha256 = sha, lines, employee, negative = new { exit, named = output.Contains("LegalPacks:ServiceRegimesPath", StringComparison.Ordinal) && output.Contains("syr003-service-regimes-v1", StringComparison.Ordinal) } });
         s.Recorder.WriteResult("Pass");
     }
 

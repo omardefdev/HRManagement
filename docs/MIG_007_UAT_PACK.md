@@ -1,4 +1,4 @@
-# MIG-007 — حزمة UAT (ReadyForSign-off)
+# MIG-007 — حزمة UAT (Template)
 
 توقيعات: Agency Onboarding Office + Internal Audit.
 
@@ -14,4 +14,4 @@
 | U8 | mig007-onboarding-validate | PASS | |
 | U9 | Mig007* unit | نجاح | |
 
-**الحالة:** ReadyForSign-off — agency onboarding gate pack.
+**الحالة:** Template — قالب لم يوقَّع بعد (D-V1-2، PLAN-65): يوقّعه مالك المنتج بملء عمود التوقيع (الاسم والدور والتاريخ) وربط كل سطر بمجلد دليل حي من `acceptance-evidence/` من تشغيل `main`. agency onboarding gate pack.

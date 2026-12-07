@@ -11,7 +11,7 @@
 | Named human signatories | No | **SYD-017 Blocked** |
 | Program schedule / critical path | No | **PGM-001 NotStarted** |
 | Live approval workflow tool | No | Out of scope |
-| UAT ReadyForSign-off | Yes | STR_005_UAT_PACK |
+| UAT pack signed | No — Template until the product owner signs it (D-V1-2, PLAN-65) | STR_005_UAT_PACK |
 
 **Readiness for pack closure:** Yes — governance gate pack.  
 **Readiness for production Go-Live declaration:** No — requires SYD-017 names + operational boards.

@@ -10,10 +10,18 @@ public sealed class LocalFileStorageService : IFileStorageService
     private readonly FileStorageOptions _options;
     private readonly ILogger<LocalFileStorageService> _logger;
 
+    private readonly LocalFileLinkSigner _links;
+
     public LocalFileStorageService(IOptions<FileStorageOptions> options, ILogger<LocalFileStorageService> logger)
+        : this(options, logger, new LocalFileLinkSigner())
+    {
+    }
+
+    public LocalFileStorageService(IOptions<FileStorageOptions> options, ILogger<LocalFileStorageService> logger, LocalFileLinkSigner links)
     {
         _options = options.Value;
         _logger = logger;
+        _links = links;
     }
 
     private string RootPath =>
@@ -93,7 +101,8 @@ public sealed class LocalFileStorageService : IFileStorageService
         FileReference reference,
         TimeSpan? expiry = null,
         CancellationToken cancellationToken = default) =>
-        Task.FromResult($"/local-files/{reference.StorageKey}");
+        // PLAN-65 (AC-29): a signed link File.Storage serves until it expires (LocalFileLinkSigner).
+        Task.FromResult(_links.Create(reference.FileId, DateTimeOffset.UtcNow.Add(expiry ?? TimeSpan.FromMinutes(_options.PresignedUrlExpiryMinutes))));
 
     public Task<string> GetPresignedUploadUrlAsync(
         string bucket,

@@ -233,6 +233,43 @@ public sealed class FilesApiController(
         }
     }
 
+    /// <summary>
+    /// PLAN-65 (AC-29): a Local provider download link (<see cref="LocalFileLinkSigner"/>): the file it names, through the verified
+    /// download path, until the link's moment; 403 after it; 404 for an altered or foreign link, or with an object store (its links
+    /// are the store's own).
+    /// </summary>
+    [HttpGet("links/{token}")]
+    public async Task<IActionResult> Link(string token, CancellationToken cancellationToken)
+    {
+        var signer = HttpContext.RequestServices.GetService(typeof(LocalFileLinkSigner)) as LocalFileLinkSigner;
+        if (signer is null)
+            return NotFound();
+        var (outcome, fileId) = signer.Check(token, DateTimeOffset.UtcNow);
+        if (outcome == LocalFileLinkOutcome.Invalid)
+            return NotFound();
+        if (outcome == LocalFileLinkOutcome.Expired)
+        {
+            await LogAccessAsync(fileId, "presigned-link-expired", false, "the link has expired", cancellationToken);
+            return StatusCode(StatusCodes.Status403Forbidden);
+        }
+
+        try
+        {
+            var (stream, contentType, fileName) = await filePlatform.OpenDownloadVerifiedAsync(fileId, cancellationToken);
+            await LogAccessAsync(fileId, "presigned-link", true, "a signed link within its lifetime", cancellationToken);
+            return File(stream, contentType, fileName, enableRangeProcessing: true);
+        }
+        catch (KeyNotFoundException)
+        {
+            return NotFound();
+        }
+        catch (InvalidOperationException ex)
+        {
+            await LogAccessAsync(fileId, "download-checksum-fail", false, ex.Message, cancellationToken);
+            return StatusCode(StatusCodes.Status409Conflict, SafeClientError.ForUser(ex));
+        }
+    }
+
     [HttpPost("{fileId:guid}/references")]
     [Authorize(Policy = ServicePolicies.FileStorageReferences)]
     [Idempotent]

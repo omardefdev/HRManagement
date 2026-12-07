@@ -9,6 +9,9 @@ namespace HRManagement.AcceptanceTests;
 /// PLAN-41 AC-QA-41b/41d/41e/41g: the states of <c>scripts/acceptance-evidence-summarize.ps1</c> (the only generator) and the
 /// failures of <c>scripts/acceptance-baseline-validate.ps1</c>, on fixture folders. Runs without the acceptance stack.
 /// </summary>
+[Trait("Plan", "41")]
+[Trait("Wave", "1")]
+[RequiredAcceptance]
 public class AcceptanceEvidenceSummaryTests : IClassFixture<EvidenceFixture>
 {
     private readonly EvidenceFixture _fixture;

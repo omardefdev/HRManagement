@@ -25,6 +25,8 @@ namespace HRManagement.AcceptanceTests;
 /// </summary>
 [RequiredAcceptance]
 [Collection(AcOps38Collection.Name)]
+[Trait("Plan", "38")]
+[Trait("Wave", "1")]
 public class AcOps38FirstBootTests
 {
     private const string Ac = "AC-OPS-38";
@@ -528,6 +530,7 @@ public class AcOps38FirstBootTests
         Assert.True(usersBefore.Count >= 10, $"only {usersBefore.Count} consuming mq_* users before the recreate");
 
         Assert.Equal(0, (await ComposeAsync("stop", "dev-analytics-web")).ExitCode);
+        var survivedRecreate = false;
         try
         {
             await PublishPayrollProcessedAsync(Guid.NewGuid());
@@ -537,22 +540,22 @@ public class AcOps38FirstBootTests
             Assert.True(recreate == 0, recreateOut);
             var (_, rabbitAfter) = await RunAsync("docker", null, "inspect", "-f", "{{.Id}}", await ContainerAsync("rabbitmq"));
             Assert.NotEqual(rabbitBefore.Trim(), rabbitAfter.Trim());
-            Assert.True(await WaitUntilAsync(TimeSpan.FromSeconds(60), async () => (await QueueAsync(queue)).Ready >= 1),
-                "the durable message was lost with the broker container");
+            survivedRecreate = await WaitUntilAsync(TimeSpan.FromSeconds(60), async () => (await QueueAsync(queue)).Ready >= 1);
+            Assert.True(survivedRecreate, "the durable message was lost with the broker container");
         }
         finally
         {
             Assert.Equal(0, (await ComposeAsync("start", "dev-analytics-web")).ExitCode);
         }
 
-        Assert.True(await WaitUntilAsync(TimeSpan.FromMinutes(3), async () => (await QueueAsync(queue)).Ready == 0),
-            "the message was not consumed after the consumer came back");
+        var consumedAfterwards = await WaitUntilAsync(TimeSpan.FromMinutes(3), async () => (await QueueAsync(queue)).Ready == 0);
+        Assert.True(consumedAfterwards, "the message was not consumed after the consumer came back");
         // Every user that held consumers reconnects to the recreated broker with its mq_* user (publish-only buses
         // reconnect on their next publish).
         var usersAfter = new SortedSet<string>(StringComparer.Ordinal);
         Assert.True(await WaitUntilAsync(TimeSpan.FromMinutes(2), async () => (usersAfter = await BrokerUsersAsync()).IsSupersetOf(usersBefore)),
             $"not reconnected: {string.Join(',', usersBefore.Except(usersAfter))}");
-        r.WriteScenarioDbChecks(new { queue, survivedRecreate = true, consumedAfterwards = true, reconnectedUsers = usersAfter });
+        r.WriteScenarioDbChecks(new { queue, survivedRecreate, consumedAfterwards, reconnectedUsers = usersAfter });
         r.WriteResult("Pass");
     }
 
@@ -614,8 +617,8 @@ public class AcOps38FirstBootTests
         await RequireStackAsync(r);
         Assert.True(await WaitUntilAsync(TimeSpan.FromMinutes(2), () => HealthyAsync("6210")), "HR.Core is not ready");
         // PLAN-48: the mandatory seed also records the code policy upgrade (on a new database it records itself only).
-        Assert.Equal("NATIONAL-MANDATORY-v1,ten048-code-policy-upgrade-v1",
-            await AdminSqlAsync("hr_core_db", "SELECT string_agg(\"PackId\", ',' ORDER BY \"PackId\") FROM \"SeedPackApplications\""));
+        var seedPacks = await AdminSqlAsync("hr_core_db", "SELECT string_agg(\"PackId\", ',' ORDER BY \"PackId\") FROM \"SeedPackApplications\"");
+        Assert.Equal("NATIONAL-MANDATORY-v1,ten048-code-policy-upgrade-v1", seedPacks);
         const string code = "RECRUITMENT-RESULTS-APPROVAL";
         Assert.Equal("1", await AdminSqlAsync("hr_core_db", $"SELECT count(*) FROM \"WorkflowDefinitions\" WHERE \"Code\"='{code}'"));
         var contractType = await AdminSqlAsync("hr_contracts_db", "SELECT count(*) FROM \"ContractTypes\" WHERE \"Code\"='DEFAULT'");
@@ -652,7 +655,7 @@ public class AcOps38FirstBootTests
         Assert.Equal("1", await AdminSqlAsync("hr_core_db", $"SELECT count(*) FROM \"WorkflowDefinitions\" WHERE \"Code\"='{code}'"));
         r.WriteScenarioDbChecks(new
         {
-            seedPackApplied = true,
+            seedPacksApplied = seedPacks,
             defaultContractType = contractType,
             negative = "INSERT on WorkflowDefinitions revoked: HR.Core stopped with national-mandatory / SQLSTATE 42501",
             restored = "grant restored, definition re-seeded, HR.Core ready",

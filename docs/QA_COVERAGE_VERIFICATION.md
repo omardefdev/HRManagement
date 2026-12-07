@@ -18,7 +18,7 @@ dotnet test src/Tests/HRManagement.UnitTests/HRManagement.UnitTests.csproj -c Re
 bash scripts/check-coverage.sh
 ```
 
-عيّنة ناجحة (وحدة فقط، 2026-07-28): **Gate ~81%** (≥ 60%)؛ floors لـ`Payroll.Domain` / `HR.Core.*` / Gateway / ServiceDefaults / Contracts / Compliance ضمن الحدود في [`coverage-floors.json`](../coverage-floors.json).
+آخر تشغيل CI على `main` شغّل بوابة التغطية: [التشغيل 47636563212](https://github.com/omardefdev/HRManagement/actions/runs/47636563212) (2026-12-06، وظيفة CI ناجحة): **Gate 93.9%** (15649/16658 سطراً، الحد 60%) على سبع تجميعات، وHRManagement.Gateway 69.8% (الحد الأدنى 25%). وهذا قياس تغطية أسطر، لا دليل سلوك (`docs/qa/behavior-coverage-by-gate-assembly.json`). عيّنة 2026-07-28 القديمة (وحدة فقط، ~81%) لم تعد المرجع؛ floors لـ`Payroll.Domain` / `HR.Core.*` / Gateway / ServiceDefaults / Contracts / Compliance ضمن الحدود في [`coverage-floors.json`](../coverage-floors.json).
 
 ## Mutation
 
@@ -49,4 +49,4 @@ dotnet tool run dotnet-stryker -f tests/stryker-payroll.json
 | floors assemblies | ✓ |
 | Stryker config + workflow ≥ 60% break | ✓ |
 | flaky + exclusions + CODEOWNERS | ✓ |
-| QA-002 Done في backlog | ✓ |
+| QA-002 في backlog | Blocked (PLAN-65، D-V1-1): لا AC حي يقيس استراتيجية التغطية؛ بوابة التغطية قياس لا قبول |

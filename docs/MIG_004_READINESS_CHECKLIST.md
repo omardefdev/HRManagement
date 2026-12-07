@@ -13,6 +13,6 @@
 | Arabic name normalization | No | **L10N-002** |
 | Live agency P/R proof | No | **live-labelled-metrics** |
 | Production matcher / MDM-002 | No | Out of scope |
-| UAT ReadyForSign-off | Yes | |
+| UAT pack signed | No — Template until the product owner signs it (D-V1-2, PLAN-65) | |
 
 **Pack closure:** Yes — identity match/merge gate pack.

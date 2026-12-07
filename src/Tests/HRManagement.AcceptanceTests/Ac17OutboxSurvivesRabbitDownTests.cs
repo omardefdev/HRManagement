@@ -3,6 +3,7 @@ using HRManagement.ServiceDefaults;
 namespace HRManagement.AcceptanceTests;
 
 /// <summary>AC-17: Rabbit down leaves outbox rows; restart drains without loss.</summary>
+[Trait("Plan", "05")]
 public class Ac17OutboxSurvivesRabbitDownTests
 {
     [SkippableFact]
@@ -32,6 +33,7 @@ public class Ac17OutboxSurvivesRabbitDownTests
         var employeeId = Guid.Empty;
         var rabbitStopped = false;
         long outboxDuring;
+        int? rabbitStartExit = null;
         try
         {
             var (stopExit, stopOutput) = await AcceptanceMessagingHelper.RunProcessAsync(
@@ -59,6 +61,7 @@ public class Ac17OutboxSurvivesRabbitDownTests
             {
                 var (startExit, startOutput) = await AcceptanceMessagingHelper.RunProcessAsync(
                     "docker", "start", rabbit);
+                rabbitStartExit = startExit;
                 Assert.True(startExit == 0, startOutput);
             }
         }
@@ -88,7 +91,7 @@ public class Ac17OutboxSurvivesRabbitDownTests
             outboxAfter,
             authDirectoryRows = directoryRows
         });
-        recorder.WriteAfter(new { rabbitRestarted = true, outboxDrained = true, messageDelivered = true });
+        recorder.WriteAfter(new { rabbitStartExit, outboxBefore, outboxAfter, directoryRows });
         recorder.WriteResult("Pass");
     }
 

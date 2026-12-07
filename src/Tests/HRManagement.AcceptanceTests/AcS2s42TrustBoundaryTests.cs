@@ -20,6 +20,8 @@ namespace HRManagement.AcceptanceTests;
 /// </summary>
 [RequiredAcceptance]
 [Collection(AcS2s42Collection.Name)]
+[Trait("Plan", "42")]
+[Trait("Wave", "1")]
 public class AcS2s42TrustBoundaryTests
 {
     private const string Ac = "AC-S2S-42";
@@ -374,9 +376,10 @@ public class AcS2s42TrustBoundaryTests
             Assert.Equal(1, assignmentsDuringOutage);
             var container = await AcceptanceMessagingHelper.ResolveAcceptanceContainerAsync("admin-logistics-web");
             var (_, logs) = await AcceptanceMessagingHelper.RunProcessAsync("docker", "logs", "--since", "10m", container);
-            Assert.Contains("policy_client_failure", logs, StringComparison.Ordinal);
+            var warningInLog = logs.Contains("policy_client_failure", StringComparison.Ordinal);
+            Assert.True(warningInLog, "admin-logistics-web logged no policy_client_failure while HR.Core was down");
 
-            r.WriteScenarioDbChecks(new { privileged, status, assignment, plain, assignmentsDuringOutage, warningInLog = true });
+            r.WriteScenarioDbChecks(new { privileged, status, assignment, plain, assignmentsDuringOutage, warningInLog });
             r.WriteScenarioSteps(
                 "1. Shadow on both sides. A privileged asset in the denied category: the handover asks for evidence and goes to PendingApproval as in Off, though the server would deny; a Shadow ledger row exists.\n" +
                 "2. Negative: hr-core-web stopped: a normal handover goes on, and admin-logistics-web logs policy_client_failure.");
@@ -586,7 +589,8 @@ public class AcS2s42TrustBoundaryTests
         var refused = await read.PostAsync($"api/internal/dsar-subjects/candidates/{application}/anonymize", null);
         r.CaptureHttp("anonymize-read-scope", "POST", "/api/internal/dsar-subjects/candidates/{id}/anonymize", (int)refused.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
-        Assert.Equal(before, await Sql("hr_core_db", $"SELECT md5(row_to_json(a)::text) FROM \"CitizenApplications\" a WHERE \"Id\"='{application}';"));
+        var afterRefusal = await Sql("hr_core_db", $"SELECT md5(row_to_json(a)::text) FROM \"CitizenApplications\" a WHERE \"Id\"='{application}';");
+        Assert.Equal(before, afterRefusal);
 
         using var erase = await AcceptanceHarness.CreateServiceClientAsync(
             "svc-compliance", $"{ServiceScopes.DsarSubjectRead} {ServiceScopes.DsarSubjectErase}", r, TenantA);
@@ -595,7 +599,7 @@ public class AcS2s42TrustBoundaryTests
         Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
         Assert.NotEqual(before, await Sql("hr_core_db", $"SELECT md5(row_to_json(a)::text) FROM \"CitizenApplications\" a WHERE \"Id\"='{application}';"));
 
-        r.WriteScenarioDbChecks(new { application, refused = (int)refused.StatusCode, allowed = (int)allowed.StatusCode, unchangedAfterRefusal = true });
+        r.WriteScenarioDbChecks(new { application, refused = (int)refused.StatusCode, allowed = (int)allowed.StatusCode, unchangedAfterRefusal = before == afterRefusal });
         r.WriteScenarioSteps(
             "1. A copy of a seeded application with a random id (setup by psql). Negative: svc-compliance with dsar.subject.read alone: 403, and the row is unchanged (psql).\n" +
             "2. With dsar.subject.erase: 200, and the row changed.");
@@ -769,8 +773,9 @@ public class AcS2s42TrustBoundaryTests
         // The record that was never executed is cancelled with a reason (PLAN-60's cancellation by status).
         var leftovers = await SeparationJourney.CancelLeftoversAsync(r, outageRecord);
         Assert.Empty(leftovers);
+        var outageRecordAfter = await SeparationJourney.StatusAsync(outageRecord);
 
-        r.WriteScenarioDbChecks(new { free, record, executedStatus, held, outageRecord, underHold, statusDuringOutage, cancelled = true });
+        r.WriteScenarioDbChecks(new { free, record, executedStatus, held, outageRecord, underHold, statusDuringOutage, outageRecordAfter, leftovers });
         r.WriteScenarioSteps(
             "1. An employee with no hold: creation passes; the record is submitted by the maker, approved from HR.Core's inbox (central-a, " +
             "a-management-approver), its decision issued and its notification completed by the checker, and the execution passes once the " +

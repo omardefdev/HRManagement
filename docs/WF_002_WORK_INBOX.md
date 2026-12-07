@@ -9,8 +9,8 @@ Provide a single, aggregated work inbox where every user sees their pending task
 - Personal and team inbox views
 - Tasks, approvals, reviews, and acknowledgements from all sources
 - Filters by priority, aging, SLA, and source system
-- Delegation and reassignment with audit trail
-- Escalation based on aging or SLA breach
+- Delegation of a role for a period, with audit trail (PLAN-50, `ApprovalDelegation`); reassigning one item is **not supported** (`DelegateItemAsync` throws `NotSupportedException`)
+- Escalation based on aging or SLA breach — **not implemented** (`EscalateItemAsync` throws `NotSupportedException`; every item's priority is `Normal` with no due date; wave 2, WF-I)
 - Source status reconciliation (service outage does not hide tasks)
 - Bulk approval controls (governed or prohibited per policy)
 - Mobile-friendly access
@@ -72,7 +72,7 @@ interface IWorkInboxService
   and the detail panels say it. The delegate must hold an HR.Core read role to open the inbox and the details (D-50-3).
   `DelegateItemAsync` stays unsupported: reassigning one item is not a delegation; a role is delegated for a period on
   `/ui/hr-core/Delegations`
-- Escalation triggers notification to manager
+- Escalation triggers notification to manager — **not implemented** (no escalation; wave 2, WF-I)
 - An item waits for a decision only when the entity links that instance (`entity.WorkflowInstanceId == instance.Id`), for all five types (PLAN-44): an approval of any other instance would be lost, because the handler ignores it
 - The inbox bars the makers the gates bar, through the same `WorkflowMakerRules.Makers` (PLAN-44)
 - External types (`ExternalApprovalTypes`: `AssetAssignment`, `AssetLossReport`) join the inbox (PLAN-45). Their entity lives in the owning service, so the instance is the item: the unit, the requester and the excluded users come from it, and an item waits while the instance is `InProgress`
@@ -82,11 +82,11 @@ interface IWorkInboxService
 
 ## Acceptance Criteria Mapping
 
-- [x] User sees only own tasks — `AssigneeId` + `TenantId` filtering
-- [x] Count reconciles with sources — `SourceSystem` + `SourceReferenceId` linkage
-- [x] Service outage tolerance — items stored independently from source
-- [x] Bulk approval governed — policy-layer control (not in base entity)
-- [x] Every reassignment audited — `DelegatedFromId` + audit trail
+- [x] User sees only own tasks — `AssigneeId` + `TenantId` filtering (live evidence awaited: `AC-WF-23` in `main`'s run)
+- [ ] Count reconciles with sources — the items carry `SourceSystem` + `SourceReferenceId`, but nothing reconciles the counts (PLAN-65: not proven)
+- [ ] Service outage tolerance — the inbox is built from HR.Core's entities and instances when it is read; no store of its own (PLAN-65: not proven)
+- [x] Bulk approval governed — the bulk check applies the evaluator's rules per item, as the delegate and as the principal (PLAN-50)
+- [ ] Every reassignment audited — there is no reassignment of an item; an item reached through a delegation carries `DelegatedFromId` and «بالنيابة عن» (PLAN-50)
 
 ## Artifacts
 
@@ -98,9 +98,9 @@ interface IWorkInboxService
 | `HR.Core.Web/Controllers/WorkflowApprovalsController.cs` | The generic approval page (PLAN-45) |
 | `HR.Core.Web/Services/WorkInboxAudience.cs` | Roles from outside HR.Core, and who reads an approval (PLAN-45) |
 | `scripts/wf002-validate.ps1` | Validates WF-002 artifacts |
-| `Wf002WorkInboxTests.cs` | Unit tests |
+| `Wf002WorkInboxTests.cs` | Unit tests that read the types by reflection and the files' existence: not behavioural evidence (PLAN-65) |
 
 ## Validation
 
-- `scripts/wf002-validate.ps1`
-- `Wf002WorkInboxTests`
+- `scripts/wf002-validate.ps1` and `Wf002WorkInboxTests`: artifact checks (files, types by reflection), not behavioural evidence.
+- The live evidence of the inbox: `AC-WF-23` (its actions on seeded items) on the acceptance stack, from `main`'s run (PLAN-65).

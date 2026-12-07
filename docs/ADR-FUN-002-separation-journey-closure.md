@@ -21,7 +21,7 @@
 | Compensate | `SeparationPartyAckConsumerBase.CompensateAsync`؛ حدود خفيفة (مسودة EOS فقط — ليس PAY-003 Reverse كامل) |
 | تاريخ مستقبلي | إنشاء مسموح؛ Publish مرفوض حتى `EffectiveDate <= اليوم` |
 | Legal hold | رفض Publish إن الموظف تحت LegalHold |
-| UAT | ReadyForSign-off (`FUN_002_UAT_PACK.md`) |
+| UAT | `FUN_002_UAT_PACK.md` Template (لم توقَّع بعد؛ D-V1-2) |
 | خارج النطاق | FUN-003، FUN-005 عمق أصول/بطاقة، FUN-006، بناء wizard من الصفر |
 
 ## العواقب

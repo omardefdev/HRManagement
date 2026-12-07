@@ -15,30 +15,30 @@
 | `SharedKernel/Entities/BaseEntity.cs` | TenantId إلزامي مع EF filters + RLS (TEN-002) | TEN-001, TEN-002, TEN-003 |
 | `HrOrgScopeVisibility.cs:18` | نطاق مفقود قد يفشل إلى وصول مفتوح | IAM-002 |
 | `TransferRequestsController` AND scope + Cancel | IDOR مصدر/هدف مغلق (FUN-003 Done) | IAM-002 ✓, IAM-003 ✓, FUN-003 ✓ |
-| `SeparationRecordHandlers` + process sagas | DOM-001 Done؛ INT-003 process managers | DOM-001 ✓, INT-003 ✓ |
+| `SeparationRecordHandlers` + process sagas | DOM-001 وINT-003: Blocked حتى `AC-SEP-60`/`AC-SEP-63` في تشغيل `main` والتوقيع (PLAN-65) | DOM-001 Blocked (PLAN-65), INT-003 Blocked (PLAN-65) |
 | `PayrollExtendedControllers.cs:118` | إنشاء دفعة خارج مسار الاعتماد | PAY-001, IAM-003 |
 | `PayrollRunsController.cs:89` | تعديل سطور تشغيل راتب خارج state machine | PAY-001, DATA-001 |
-| `PayrollRunHandlers` / Job handlers + `PayrollRunParallelCalculator` | bulk/parallel batch (PERF-001 Done)؛ أساس PAY-003 ✓ | PAY-003 ✓, PERF-001 ✓ |
+| `PayrollRunHandlers` / Job handlers + `PayrollRunParallelCalculator` | bulk/parallel batch (PERF-001 Done)؛ PAY-003 Blocked: الاستئناف تمرين AC-22 من الموجة 2 (PLAN-65) | PAY-003 Blocked (PLAN-65), PERF-001 ✓ |
 | `SearchFilterBase` + `ExportQueryLimits` + Gateway audit cursor | pagination/export caps (PERF-002 Done)؛ jobs الثقيلة = PERF-004 | PERF-002 ✓, PERF-004 |
 | `OrgUnit.MaterializedPath` + `OrgScopeService` / `OrgUnitPathService` | subtree path + cycle/move + tenant cache (PERF-003 Done) | PERF-003 ✓, TEN-003 |
 | `ExportJob` + `IExportJobRequested` + artifact store | background exports (PERF-004 Done)؛ sync caps = PERF-002 | PERF-004 ✓, PERF-002 ✓, FILE-001 |
 | `deploy/k8s/` Kustomize + ADR/OPS_HA_* | HA multi-AZ apps (OPS-001 Done)؛ data HA = OPS-002 | OPS-001 ✓, OPS-002, DEP-001 ✓ |
-| `deploy/k8s/data/` CNPG+Rabbit+KC+MinIO + MassTransit quorum | data-plane HA (OPS-002 Done)؛ PITR = OPS-003 | OPS-002 ✓, OPS-003 |
-| `backup-postgres.sh` + CNPG ScheduledBackup + catalog/restore drills | backup/PITR (OPS-003 Done)؛ DR site = OPS-004 | OPS-003 ✓, OPS-004 |
+| `deploy/k8s/data/` CNPG+Rabbit+KC+MinIO + MassTransit quorum | data-plane HA: OPS-002 Blocked بلا تمرين حي (الموجة 2، PLAN-65)؛ PITR = OPS-003 | OPS-002 Blocked (PLAN-65), OPS-003 Blocked (PLAN-65) |
+| `backup-postgres.sh` + CNPG ScheduledBackup + catalog/restore drills | backup/PITR: OPS-003 Blocked، اختبار الاستعادة تمرين الموجة 2 (AC-35، PLAN-65)؛ DR site = OPS-004 | OPS-003 Blocked (PLAN-65), OPS-004 Blocked (PLAN-65) |
 | `OPS_DR_*` + `dr-secondary` overlays + `dr-*-drill.sh` | site DR warm standby (OPS-004 Done)؛ IaC site = OPS-005 ✓ | OPS-004 ✓, OPS-005 ✓ |
 | `terraform/` + ExternalSecrets + `policy/iac` + `iac-*.sh` | IaC platform (OPS-005 Done)؛ REL-001 يستهلك staging ✓ | OPS-005 ✓, REL-001 ✓ |
 | `PayrollRun` + `PayrollConfiguration` version/hash pin | نسخة قانونية immutable مربوطة بالتشغيل (PAY-002 Done) | PAY-002 ✓, GOV-002 ✓ |
 | `LegalDecisionRecord` + `LegalAttestation` + golden pack | سجل قرارات قانونية + تصديق قبل Publish (GOV-002 Done) | GOV-002 ✓ |
-| `MassTransitExtensions` + `InboxConsumeFilter` + Outbox | Inbox/Outbox ذريان (INT-001/002 Done) | INT-001 ✓, INT-002 ✓ |
+| `MassTransitExtensions` + `InboxConsumeFilter` + Outbox | Inbox/Outbox ذريان؛ INT-001 Blocked حتى `AC-MSG-40`/`AC-16` في تشغيل `main` والتوقيع (PLAN-65)؛ INT-002 خارج نطاق PLAN-65 | INT-001 Blocked (PLAN-65), INT-002 ✓ |
 | `EmployeesController.Delete` | hard delete مرفوض (DATA-002 Done) — استخدم فصل/تصحيح/anonymize | DATA-002 ✓, GOV-001 ✓ |
 | `PiiMask` + `DsarRequest`/`api/dsar` + retention dry-run + non-prod gate | تصنيف/خصوصية/احتفاظ/DSAR (GOV-001 Done) | GOV-001 ✓ |
 | `GatewayAuditQueue` + hash chain + overflow/DLQ | متانة تدقيق + سلامة سلسلة (AUD-001/OBS-003 Done) | AUD-001 ✓, OBS-003 ✓ |
 | `.github/workflows/deploy.yml` + `docker-compose.images.yml` + DEP gate | immutable SHA deploy + rollback (DEP-001 Done)؛ rehearsal = REL-001 ✓ | DEP-001 ✓, REL-001 ✓ |
-| `scripts/backup-postgres.sh` + catalog/PITR/restore drills | نسخ كامل + PITR (OPS-003 Done)؛ DR = OPS-004 | OPS-003 ✓, OPS-004 ✓ |
+| `scripts/backup-postgres.sh` + catalog/PITR/restore drills | نسخ كامل + PITR: OPS-003 وOPS-004 Blocked بلا تمرين حي (الموجة 2، PLAN-65) | OPS-003 Blocked (PLAN-65), OPS-004 Blocked (PLAN-65) |
 | `scripts/check-coverage.py` + `coverage-floors.json` | بوابة تغطية مخاطر: 60% على gateAssemblies + floors + ratchet (QA-001/002 Done) | QA-001 ✓, QA-002 ✓ |
 | `TestFixtures.cs` + `Qa003*RealInfra*` + `ci.yml` Testcontainers | تكامل حقيقي PG/Rabbit/Keycloak/MinIO إلزامي (QA-003 Done) | QA-003 ✓ |
-| `HRManagement.E2E` journeys + `e2e-journeys.yml` + `testdata/e2e` | رحلات أعمال/صلاحيات + nightly/pre-release (QA-004 Done)؛ smoke بوسم `e2e` | QA-004 ✓ |
-| `GatewayE2ETests.cs` | smoke بوابة؛ Skip عند إطفاء العلم (لا Pass صامت) | QA-001 ✓, QA-004 ✓ |
+| `HRManagement.E2E` journeys + `e2e-journeys.yml` + `testdata/e2e` | 47 حالة: رحلة حقيقية واحدة (التوظيف) و46 فحص سطح؛ QA-004 Blocked حتى `AC-15`/`AC-SEP-60` في تشغيل `main` والتوقيع (PLAN-65) | QA-004 Blocked (PLAN-65) |
+| `GatewayE2ETests.cs` | smoke بوابة؛ Skip عند إطفاء العلم (لا Pass صامت) | QA-001 ✓, QA-004 Blocked (PLAN-65) |
 | `Directory.Packages.props` + `packages.lock.json` + `dotnet tool restore` | CPM/locks/dotnet-ef مثبت (DB-001 Done)؛ مرآة سيادية تبقى SAN-001 | DB-001 ✓, SAN-001 |
 | `deploy.yml` SBOM+Cosign+Trivy + `supply-chain-exceptions.json` + Dependabot | أمن توريد/SBOM/توقيع (SUP-001 Done)؛ مرآة سيادية = SAN-001؛ admission = BLD-001 | SUP-001 ✓, SAN-001, BLD-001 |
 | `entity-pickers.js` + `UseHrSecurityHeaders` + `wwwroot/lib` + a11y chrome | XSS/CSP (UX-001 ✓)؛ WCAG/جداول/axe (UX-002 ✓) | UX-001 ✓, UX-002 ✓ |
@@ -79,10 +79,10 @@
 | تعدد الجهات والفروع | TEN-001..003, IAM-002 | cross-tenant negative suite + RLS proof |
 | خصوصية البيانات | SEC-002 ✓, GOV-001 ✓, OBS-003 | Lookup محمي؛ DPIA/retention/DSAR = GOV-001 ✓ |
 | الملفات والمرفقات | SEC-003, FILE-001..002 | BOLA + malware + lifecycle tests |
-| قواعد الخدمة | DOM-001, DATA-002, FUN-001 ✓, FUN-002 ✓ ..003 | signed UAT packs (ReadyForSign-off) + state-machine tests |
+| قواعد الخدمة | DOM-001, DATA-002, FUN-001 ✓, FUN-002 ✓ ..003 | UAT packs (Template (لم توقَّع بعد؛ D-V1-2)) + state-machine tests |
 | الرواتب | PAY-001..003, PERF-001, GOV-002 ✓ | golden cases + replay + parallel run |
 | الرسائل والاتساق | INT-001..003 | failure/duplicate (INT) + reorder projection (NFR-002 `Nfr002OutOfOrderTests`) + chaos harness |
-| قواعد البيانات | DATA-001, DB-001, OPS-002..003 | constraints + migration + restore evidence؛ OPS-002 HA + OPS-003 backup/PITR Done |
+| قواعد البيانات | DATA-001, DB-001, OPS-002..003 | constraints + migration؛ OPS-002 وOPS-003 Blocked بلا تمرين استعادة حي (الموجة 2، PLAN-65) |
 | الأداء والحجم | PERF-001..004, NFR-001 | NFR-001 Done: نموذج+k6+seed+خطة 24م+bottlenecks؛ national full envelope → CAP-001؛ PERF-002 inventory+caps Done |
 | الاعتمادية والكوارث | OPS-001..005, NFR-002 | OPS-001..005 Done؛ NFR-002 chaos/Toxiproxy/game-days Done؛ failover/DR ضمن RTO/RPO |
 | التدقيق والمراقبة | AUD-001, OBS-001..003 | OBS-001 telemetry Done؛ OBS-002 SLO/alerts Done؛ OBS-003 SIEM/hash/WORM Done؛ AUD-001 Done |

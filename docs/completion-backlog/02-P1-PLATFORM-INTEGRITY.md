@@ -51,11 +51,11 @@
 - **معايير القبول:** قواعد الفصل تطبق في الخادم على كل قناة؛ كل approval يحمل actor موثوقاً وقراراً وتعليلاً؛ تعارض الأدوار يرفض؛ تقارير SoD دورية.
 - **التحقق:** policy tests لكل workflow، ومحاولات self-approve/forged approver.
 - **الاعتماديات:** IAM-002, TEN-001.
-- **الحالة:** Done (إغلاق متقاطع مع QA-004)
+- **الحالة:** Blocked — لا دليل حي بعد (PLAN-65، D-V1-1): الدليل المنتظر `AC-WF-43`، `AC-WF-44`، `AC-WF-45` و`AC-WF-46` من تشغيل Acceptance على `main`، ثم توقيع مالك المنتج (D-V1-3). الحالة السابقة: Done (إغلاق متقاطع مع QA-004)
 - **أدلة الإغلاق:**
   - [SOD_MATRIX.md](../SOD_MATRIX.md)؛ [TENANT_THREAT_MODEL.md](../TENANT_THREAT_MODEL.md) (§إغلاق IAM-003)
   - `SeparationOfDutiesTests` / `SoDPolicyIntegrationTests` / `SoDForgedApproverTests`
-  - رحلات SoD negatives في QA-004 (`PayrollJourneyE2ETests` / Leave / Transfer)
+  - الدليل الحي المنتظر (PLAN-65): `AC-WF-43`..`AC-WF-46` (PLAN-43..46: حوكمة التعريف، وسلامة النسخة وقاعدة المنشئ، وحلقة العهدة والفقد، والبطاقة والإجراء التأديبي عبر محرك HR.Core)، موجبة وسالبة على الملف الشبيه بالإنتاج. (`PayrollJourneyE2ETests` لا وجود له، فلا يُذكر دليلاً؛ وفحوص E2E للإجازة والنقل فحوص سطح.)
 
 ## IAM-004 — هوية خدمة إلى خدمة وأقل صلاحية
 
@@ -64,7 +64,7 @@
 - **معايير القبول:** لا shared superuser؛ خدمة غير مخولة لا تستدعي API أو queue أو table أو bucket آخر؛ تدوير اعتماد خدمة لا يوقف غيرها؛ inventory للثقة.
 - **التحقق:** service-to-service negative matrix، compromise simulation، ومراجعة grants.
 - **الاعتماديات:** IAM-001, SEC-001.
-- **الحالة:** Done (قصص A–F)
+- **الحالة:** Blocked — لا دليل حي بعد (PLAN-65، D-V1-1): الدليل المنتظر `AC-S2S-42` و`AC-30` من تشغيل Acceptance على `main`، ثم توقيع مالك المنتج (D-V1-3). الحالة السابقة: Done (قصص A–F)
 - **أدلة الإغلاق:**
   - `docs/SERVICE_TRUST_INVENTORY.md`, `docs/SERVICE_SECRET_ROTATION.md`, `docker/keycloak/realm-hr-services.json`
   - `ServiceTokenProvider` / `ServiceAuthHandler` + سياسات `Service.*`
@@ -72,6 +72,7 @@
   - `docker/init-service-roles.sh`, `deploy/bootstrap/bootstrap.sh` (PLAN-38; replaced `scripts/init-rabbitmq-service-users.sh`), `scripts/init-minio-filestorage-user.sh`
   - إزالة MinIO root من `x-app-messaging-env`؛ مفاتيح File.Storage فقط على `file-storage-web`
   - `ServiceToServiceNegativeMatrixTests` + `scripts/verify-postgres-service-roles.sh`
+  - الدليل الحي المنتظر (PLAN-65): `AC-S2S-42` (حدود الثقة بين الخدمات، PLAN-42) و`AC-30` (svc-hr-core بنطاق المراجع يضيف مرجعاً على File.Storage مباشرة؛ وsvc-payroll بلا نطاق File.Storage لا يحصل على رمز تقبله فيُرفض 401 ولا يُكتب شيء). وقائمة الثقة اليوم في `service-wiring.json` (PLAN-37)، لا في جدول `SERVICE_TRUST_INVENTORY.md`.
 
 ## DATA-001 — التزامن والقيود الفريدة وسلامة التحديث
 
@@ -128,7 +129,7 @@
 - **معايير القبول:** قتل العامل في أي مرحلة ثم استئنافه لا يكرر أو يفقد راتباً؛ التشغيل الجزئي لا يصبح Posted؛ totals تطابق ledger؛ لا تعدّل inputs أثناء snapshot دون كشف version conflict.
 - **التحقق:** kill/restart suite، مليون سجل اصطناعي لاحقاً في NFR-001، double-start، وreconciliation مستقل.
 - **الاعتماديات:** PAY-002, INT-002.
-- **الحالة:** Done (قصص A–D)
+- **الحالة:** Blocked — لا دليل حي (PLAN-65، D-V1-1): الاستئناف بعد إيقاف Payroll تمرين من الموجة 2 (AC-22، ops-drill) خارج مهمة Acceptance. الحالة السابقة: Done (قصص A–D)
 - **استثناء اعتمادية:** INT-002 مكتملة (inbox موحّد)؛ idempotency المحلي للرواتب يبقى دفاعاً إضافياً مكمّلاً (`IX_SalaryLines_Run_Employee`، قفل job نشط، `IdempotencyRecords` على API).
 - **أدلة الإغلاق:**
   - `PayrollRunJob` / `PayrollRunPartition` / `PayrollRunInputSnapshot` + migration `PAY003_ResumablePayrollJobs`
@@ -158,7 +159,7 @@
 - **معايير القبول:** كل خطوة وحالتها وسبب تعثرها مرئي؛ timeout لا يتحول لنجاح؛ compensation معرّفة؛ تكرار الحدث آمن؛ يمكن الاستئناف من نقطة الفشل دون تدخل DB يدوي.
 - **التحقق:** happy/unhappy-path E2E، تعطيل كل dependency على حدة، وإعادة رسائل بترتيب مختلف.
 - **الاعتماديات:** INT-002, DOM-001.
-- **الحالة:** Done (قصص A–E)
+- **الحالة:** Blocked — لا دليل حي بعد (PLAN-65، D-V1-1): الدليل المنتظر `AC-06` و`AC-SEP-63` من تشغيل Acceptance على `main`، ثم توقيع مالك المنتج (D-V1-3). الحالة السابقة: Done (قصص A–E)
 - **أدلة الإغلاق:**
   - `SeparationStateMachine` / `HireCaseStateMachine` / `TransferStateMachine` / `SecondmentStateMachine`
   - أوامر/إقرارات `IExecute*Party` / `I*PartyCompleted`؛ `ProcessInterventions` + API

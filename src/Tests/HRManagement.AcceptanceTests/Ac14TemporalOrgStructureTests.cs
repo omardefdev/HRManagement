@@ -6,6 +6,7 @@ using HRManagement.ServiceDefaults;
 namespace HRManagement.AcceptanceTests;
 
 /// <summary>AC-14: as-of org structure preserves historical head/name after rename.</summary>
+[Trait("Plan", "04")]
 public class Ac14TemporalOrgStructureTests
 {
     [SkippableFact]
@@ -73,7 +74,7 @@ public class Ac14TemporalOrgStructureTests
 
         recorder.WriteBefore(JsonSerializer.Deserialize<object>(asOfBeforeBody)!);
         recorder.WriteAfter(new { asOfT1AfterChange = JsonSerializer.Deserialize<object>(asOfAfterChangeT1Body), asOfT2 = JsonSerializer.Deserialize<object>(asOfT2Body) });
-        recorder.WriteDbChecks(new { unitId, t1Preserved = true, t2Renamed = true });
+        recorder.WriteDbChecks(new { unitId, t1Preserved = beforeName == afterT1Name, t2Renamed = t2Name != beforeName, t2Name });
         recorder.WriteResult("Pass");
     }
 

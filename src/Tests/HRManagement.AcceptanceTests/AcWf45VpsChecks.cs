@@ -8,6 +8,8 @@ namespace HRManagement.AcceptanceTests;
 /// from the server's .env into memory only. Evidence goes under <c>artifacts/plan45/vps</c>: it is never committed. The checks leave assets
 /// named «حاسوب محمول» and marked «PLAN-45 server check» in their legacy-entry reason on the demo server: one held, one lost, one free.
 /// </summary>
+[Trait("Plan", "45")]
+[Trait("Wave", "1")]
 public partial class AcOps36VpsBootTests
 {
     private const string Wf45Marker = "PLAN-45 server check";

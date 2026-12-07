@@ -7,10 +7,10 @@
 | single open holder + lost | AssetAssignmentRules, filtered unique index, MarkLost |
 | provision fail/retry + device detach | ProvisioningStatus, RetryProvision, SeparationCompletedConsumer |
 | Tests | `Fun005*` |
-| UAT | `FUN_005_UAT_PACK.md` ReadyForSign-off |
-| Backlog | FUN-005 Done في `04-P3` |
+| UAT | `FUN_005_UAT_PACK.md` Template (لم توقَّع بعد؛ D-V1-2) |
+| Backlog | FUN-005 Blocked في `04-P3` (PLAN-65) |
 
-**الحالة:** Done.
+**الحالة:** Blocked — لا دليل حي (PLAN-65، D-V1-1): `AC-WF-45` و`AC-33` (العهدة والفقد) و`AC-SEP-62` (قطع الوصول) تثبت أجزاء؛ دورة الهوية وتقنية المعلومات كاملة بلا AC حي، وحزمة UAT قالب لم يوقَّع. كانت: Done.
 
 ## Auth.Directory Retry (ضيق)
 

@@ -11,7 +11,7 @@
 - منفّذ (AC-23): `PayrollRun.ResultsFrozen` + `ValidateCanModifyLines` في [PayrollRun.cs](../../src/Services/Payroll/Payroll.Domain/Entities/PayrollRun.cs)؛ التصحيح يرث تثبيت القاعدة.
 - منفّذ (AC-24): [PartialDisbursementService.cs](../../src/Services/Payroll/Payroll.Application/Services/PartialDisbursementService.cs) بمتباينة (مصروف+متأخر=استحقاق)؛ `FundingDecision`/`DisbursementPriorityRule`/`ArrearsLedgerEntry`؛ منسّق الأوامر `PaymentOrderCoordinator`. اختبارات `Pay004ArrearsTests`.
 - منفّذ (AC-25): [FraudAnomalyEngine.cs](../../src/Services/Payroll/Payroll.Application/) ⇒ `FraudAlert`+`PaymentHold`؛ بوابة [PaymentDisbursementGate.cs](../../src/Services/Payroll/Payroll.Application/); فك بأربع عيون [PaymentHoldService.cs](../../src/Services/Payroll/Payroll.Application/Services/PaymentHoldService.cs). اختبارات `Frd001FraudEngineTests`.
-- فجوة: AC-23 يحتاج سيناريو عابر للخدمات حياً (تعديل موظف بعد التجميد)؛ AC-24 `PartialDisbursementService` لا يُنشئ `PaymentOrder` (مسار منفصل) — يلزم رحلة واحدة؛ AC-25 لا مسار HTTP كامل، والبوابة تحجز الدفعة كاملة (تأكيد مطابقته لصياغة "منع الدفع").
+- فجوة: AC-23 يحتاج سيناريو عابر للخدمات حياً (تعديل موظف بعد التجميد)؛ AC-24 `PartialDisbursementService` لا يُنشئ `PaymentOrder` (مسار منفصل) [تحديث PLAN-65: لم يعد صحيحاً بعد PLAN-58 — الصرف الجزئي قرار تمويل على الدفعة المرحّلة، والممول يُرسَل أوامرَ دفع في ملف البنك الواحد والباقي متأخرات (`AC-PAY-58`)، وأعيدت كتابة AC-24 على هذا المسار] — يلزم رحلة واحدة؛ AC-25 لا مسار HTTP كامل، والبوابة تحجز الدفعة كاملة (تأكيد مطابقته لصياغة "منع الدفع").
 
 ## تغييرات التنفيذ (مهام)
 

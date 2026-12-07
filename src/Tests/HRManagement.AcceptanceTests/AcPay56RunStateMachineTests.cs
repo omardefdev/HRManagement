@@ -35,6 +35,8 @@ namespace HRManagement.AcceptanceTests;
 /// </summary>
 [RequiredAcceptance]
 [TestCaseOrderer(ScenarioNameOrderer.TypeName, ScenarioNameOrderer.AssemblyName)]
+[Trait("Plan", "56")]
+[Trait("Wave", "1")]
 public class AcPay56RunStateMachineTests
 {
     private const string Ac = "AC-PAY-56";
@@ -202,7 +204,7 @@ public class AcPay56RunStateMachineTests
         s.Recorder.WriteAudit(new
         {
             scenario = s.Key,
-            explicitAuditQuery = true,
+            auditQuery = "explicit",
             source = "payroll_db.AuditLogs",
             entityIds,
             rows = rows.Split('\n', StringSplitOptions.RemoveEmptyEntries)
@@ -329,7 +331,7 @@ public class AcPay56RunStateMachineTests
         s.Recorder.WriteBefore(new
         {
             scenario = "56a",
-            explicitDomainSnapshot = true,
+            domainSnapshot = "explicit",
             runsTouchingJanuaryToJune2028 = covering,
             raised,
             lowered,
@@ -461,7 +463,7 @@ public class AcPay56RunStateMachineTests
         var employee = await EmployeeOfAdjustmentAsync(RaiseReason);
         AcceptanceGate.RequireData(s.Recorder, Guid.TryParse(employee, out _),
             "56b: لا توجد تسوية 56a: يُشغَّل الصنف كاملاً بترتيبه", "56b: 56a's adjustment is not there: the class runs whole, in the order of its scenarios.");
-        s.Recorder.WriteBefore(new { scenario = "56b", explicitDomainSnapshot = true, runsOfFebruary2028 = existing, employee });
+        s.Recorder.WriteBefore(new { scenario = "56b", domainSnapshot = "explicit", runsOfFebruary2028 = existing, employee });
 
         using var processor = await Api.OpenAsync(s.Recorder, Processor, "56b");
         using var approver = await Api.OpenAsync(s.Recorder, Approver, "56b");
@@ -602,7 +604,7 @@ public class AcPay56RunStateMachineTests
         s.Recorder.WriteBefore(new
         {
             scenario = "56c",
-            explicitDomainSnapshot = true,
+            domainSnapshot = "explicit",
             runsOfMarch2028 = existing,
             january,
             february,
@@ -727,7 +729,7 @@ public class AcPay56RunStateMachineTests
             "56d: February's approved run (56b) is not there: the class runs whole, in the order of its scenarios.");
         var before = await RunRowAsync(run);
         var linesBefore = await Count($"SELECT count(*) FROM \"SalaryLines\" WHERE \"PayrollRunId\"='{run}';");
-        s.Recorder.WriteBefore(new { scenario = "56d", explicitDomainSnapshot = true, run, before, runFormat = "status|revision|frozen|validated|total", lines = linesBefore });
+        s.Recorder.WriteBefore(new { scenario = "56d", domainSnapshot = "explicit", run, before, runFormat = "status|revision|frozen|validated|total", lines = linesBefore });
 
         using var processor = await Api.OpenAsync(s.Recorder, Processor, "56d");
         var (validated, validatedBody, _) = await processor.PostAsync("validate-approved", $"api/payroll/runs/{run}/validate");
@@ -779,7 +781,7 @@ public class AcPay56RunStateMachineTests
         AcceptanceGate.RequireData(s.Recorder, existing.Length == 0,
             "للجهة A تشغيل رواتب في نيسان أو أيار 2028: الصنف يحتاج مكدساً جديداً", $"Agency A already has a payroll run of April or May 2028 ({existing}): start a fresh stack.");
         var employee = (await PickEmployeesAsync(s.Recorder, "56e", 1, skip: 36))[0];
-        s.Recorder.WriteBefore(new { scenario = "56e", explicitDomainSnapshot = true, runsOfAprilOrMay2028 = existing, employee });
+        s.Recorder.WriteBefore(new { scenario = "56e", domainSnapshot = "explicit", runsOfAprilOrMay2028 = existing, employee });
 
         using var processor = await Api.OpenAsync(s.Recorder, Processor, "56e");
         using var approver = await Api.OpenAsync(s.Recorder, Approver, "56e");
@@ -981,7 +983,7 @@ public class AcPay56RunStateMachineTests
         s.Recorder.WriteBefore(new
         {
             scenario = "56f",
-            explicitDomainSnapshot = true,
+            domainSnapshot = "explicit",
             january,
             januaryBefore,
             employee,

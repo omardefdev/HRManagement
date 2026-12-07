@@ -26,6 +26,8 @@ namespace HRManagement.AcceptanceTests;
 /// </summary>
 [RequiredAcceptance]
 [TestCaseOrderer(ScenarioNameOrderer.TypeName, ScenarioNameOrderer.AssemblyName)]
+[Trait("Plan", "55")]
+[Trait("Wave", "1")]
 public class AcPay55BankAccountTests
 {
     private const string Ac = "AC-PAY-55";
@@ -215,7 +217,7 @@ public class AcPay55BankAccountTests
         s.Recorder.WriteAudit(new
         {
             scenario = s.Key,
-            explicitAuditQuery = true,
+            auditQuery = "explicit",
             source = "payroll_db.AuditLogs",
             entityIds,
             rows = rows.Split('\n', StringSplitOptions.RemoveEmptyEntries)
@@ -279,7 +281,7 @@ public class AcPay55BankAccountTests
         s.Recorder.WriteBefore(new
         {
             scenario = "55a",
-            explicitDomainSnapshot = true,
+            domainSnapshot = "explicit",
             employees = picked,
             accounts = new[] { await AccountsOfAsync(first), await AccountsOfAsync(second) }
         });
@@ -428,7 +430,7 @@ public class AcPay55BankAccountTests
         s.Recorder.WriteBefore(new
         {
             scenario = "55b",
-            explicitDomainSnapshot = true,
+            domainSnapshot = "explicit",
             agency = "AGENCY-B",
             month = Day(month),
             regularRunsOfTheMonth = regular,
@@ -529,7 +531,7 @@ public class AcPay55BankAccountTests
         s.Recorder.WriteBefore(new
         {
             scenario = "55c",
-            explicitDomainSnapshot = true,
+            domainSnapshot = "explicit",
             runsCoveringMayOrJune2029 = covering,
             pendingAdjustmentsWithAnAmount = pendingAmounts,
             employee,
@@ -657,7 +659,7 @@ public class AcPay55BankAccountTests
         s.Recorder.WriteBefore(new
         {
             scenario = "55d",
-            explicitDomainSnapshot = true,
+            domainSnapshot = "explicit",
             employee,
             run = may,
             account,
@@ -746,7 +748,7 @@ public class AcPay55BankAccountTests
             "55e: كل سطور تشغيل أيار تحمل حساباً", "55e: every line of May's run carries an account.");
         var owner = await EmployeeVerifiedUnderAsync(s.Recorder, "55e", FirstReference);
         var ownerAccountsBefore = await AccountsOfAsync(owner);
-        s.Recorder.WriteBefore(new { scenario = "55e", explicitDomainSnapshot = true, run = may, lines, linesWithoutAccount = without, anEmployeeWithoutAccount = someone, ownerAccounts = ownerAccountsBefore });
+        s.Recorder.WriteBefore(new { scenario = "55e", domainSnapshot = "explicit", run = may, lines, linesWithoutAccount = without, anEmployeeWithoutAccount = someone, ownerAccounts = ownerAccountsBefore });
 
         using var processor = await Api.OpenAsync(s.Recorder, Processor, "55e");
         using var foreign = await Api.OpenAsync(s.Recorder, ForeignProcessor, "55e");

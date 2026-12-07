@@ -13,6 +13,8 @@ namespace HRManagement.AcceptanceTests;
 /// A run not posted is cancelled in <c>finally</c> (PLAN-56), so its month stays free. The handlers' own rules, which no persona reaches
 /// since PLAN-58, are <c>Pay059PayrollSodHandlerTests</c>'.
 /// </summary>
+[Trait("Plan", "59")]
+[Trait("Wave", "1")]
 [RequiredAcceptance]
 public class Ac12PayrollSodTests
 {
@@ -61,7 +63,8 @@ public class Ac12PayrollSodTests
             var (validated, validatedBody, _) = await processor.PostAsync("validate", $"api/payroll/runs/{runId}/validate");
             Assert.True(validated == HttpStatusCode.OK, $"validate: {(int)validated} {PayrollApi.Error(validatedBody)}");
             var freeze = await processor.ReadAsync("freeze-status", $"api/payroll/runs/{runId}/freeze-status");
-            Assert.True(freeze.GetProperty("resultsFrozen").GetBoolean());
+            var resultsFrozen = freeze.GetProperty("resultsFrozen").GetBoolean();
+            Assert.True(resultsFrozen);
 
             // 2. The creator cannot approve: the policy answers before any handler (no approval role).
             var (selfApprove, _, _) = await processor.PostAsync("approve-creator-negative", $"api/payroll/runs/{runId}/approve");
@@ -109,7 +112,7 @@ public class Ac12PayrollSodTests
                 source = "API reads (GET api/payroll/runs/{id}, freeze-status) and the answers above",
                 month = AcceptancePayrollMonths.Ym(month),
                 runId,
-                resultsFrozen = true,
+                resultsFrozen,
                 creatorApprove = (int)selfApprove,
                 multiroleApprove = new { status = (int)conflict, error = conflictError },
                 approvals,
@@ -120,8 +123,8 @@ public class Ac12PayrollSodTests
                 status = AcceptancePayrollMonths.RunStatus(after),
                 paymentBatchId = after.GetProperty("paymentBatchId").GetString(),
             });
-            recorder.WriteAfter(new { runId, status = AcceptancePayrollMonths.RunStatus(after), sodEnforced = true });
-            recorder.WriteAudit(new { scenario = "AC-12", explicitAuditQuery = false, source = "the API answers above", review, approvals });
+            recorder.WriteAfter(new { runId, status = AcceptancePayrollMonths.RunStatus(after), creatorApprove = (int)selfApprove, approverPost = (int)approverPost });
+            recorder.WriteAudit(new { scenario = "AC-12", auditQuery = "none", source = "the API answers above", review, approvals });
             recorder.FlushTiming();
             recorder.WriteResult("Pass");
         }

@@ -13,6 +13,7 @@ namespace HRManagement.AcceptanceTests;
 /// where a scenario needs a Ranked or Assessed candidate it sets that precondition by test-only SQL (as AC-HCM-27/28 do);
 /// the full real path runs in the requisition-to-hire E2E journey (AC-HCM-33c).
 /// </summary>
+[Trait("Plan", "22")]
 [RequiredAcceptance]
 public class AcHcm22RecruitmentWorkflowsUiTests
 {
@@ -168,10 +169,11 @@ public class AcHcm22RecruitmentWorkflowsUiTests
         await ApproveCommitteeAsync(s["br1-mgr"], "22c-step-1", session);
         await ApproveCommitteeAsync(s["br1-mgr"], "22c-step-2", session);
         await ApproveCommitteeAsync(s["a-management-approver"], "22c-step-3", session);
-        Assert.Equal("true", await Sql($"SELECT (\"ApprovedAt\" IS NOT NULL)::text FROM \"SelectionCommitteeSessions\" WHERE \"Id\"='{session}';"));
+        var approved = await Sql($"SELECT (\"ApprovedAt\" IS NOT NULL)::text FROM \"SelectionCommitteeSessions\" WHERE \"Id\"='{session}';");
+        Assert.Equal("true", approved);
 
         await s.AuditAsync(shortSession, reqId, session, appId);
-        s.Checks(new { shortSession, requisitionId = reqId, session, applicationId = appId, submitted, approved = true });
+        s.Checks(new { shortSession, requisitionId = reqId, session, applicationId = appId, submitted, approved });
         s.Recorder.WriteResult("Pass");
     }
 
@@ -217,15 +219,16 @@ public class AcHcm22RecruitmentWorkflowsUiTests
         await AssignAsync(s["central-a"], "22d-2-assign-compliance-2", appeal2, compliance2);
         await s["a-compliance-2"].PostAsync("22d-non-assigned-decides", "ui/hr-core/RecruitmentAppeals/Decide", AppealDetails(appeal2),
             [new("id", seededAppeal), new("outcome", "Upheld"), new("rationale", Rationale)]);
-        Assert.Equal($"{AppealPending}|", await Sql(
-            $"SELECT \"Status\"::text || '|' || COALESCE(\"Outcome\",'') FROM \"RecruitmentAppeals\" WHERE \"Id\"='{seededAppeal}';"));
+        var seededState = await Sql(
+            $"SELECT \"Status\"::text || '|' || COALESCE(\"Outcome\",'') FROM \"RecruitmentAppeals\" WHERE \"Id\"='{seededAppeal}';");
+        Assert.Equal($"{AppealPending}|", seededState);
         await DecideAsync(s["a-compliance-2"], "22d-2-decide-dismissed", appeal2, "Dismissed");
         Assert.Equal($"{AppealDecided}|Dismissed|{AppRejected}", await Sql(
             "SELECT a.\"Status\"::text || '|' || a.\"Outcome\" || '|' || p.\"Status\"::text FROM \"RecruitmentAppeals\" a " +
             $"JOIN \"RecruitmentApplications\" p ON p.\"Id\"=a.\"RecruitmentApplicationId\" WHERE a.\"Id\"='{appeal2}';"));
 
         await s.AuditAsync(appeal1, appeal2, seededAppeal, app1, app2);
-        s.Checks(new { appeal1, appeal2, seededAppeal, seededStillPending = true, expectedRefusal = "غير مصرح: يجب أن تكون المراجع المستقل المعيّن." });
+        s.Checks(new { appeal1, appeal2, seededAppeal, seededState, expectedRefusal = "غير مصرح: يجب أن تكون المراجع المستقل المعيّن." });
         s.Recorder.WriteResult("Pass");
     }
 

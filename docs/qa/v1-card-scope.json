@@ -1,0 +1,565 @@
+{
+  "card": "PLAN-65",
+  "description": "PLAN-65 (section 4, D-V1-5): the cards and documents scripts/v1-doc-truth-validate.ps1 enforces: the cards and documents of the plan's section 4 table and its related cards (the six areas of wave 1 and QA) and every UAT pack. A Done card carries its live evidence, its CI run and its signature, or is Blocked with a reason; a UAT pack is Template until signed. The list only grows (V1DocTruthValidatorTests holds its first content); the rest of docs/ is reported (-ReportOnly -All). Each card's acs are the wave-1 AC folders whose Pass in main's run is its live evidence (P-8; empty when none exists, with what is missing).",
+  "cards": [
+    {
+      "id": "QA-002",
+      "file": "docs/completion-backlog/04-P3-QUALITY-GOVERNANCE-FUNCTIONS.md",
+      "acs": [],
+      "missing": "لا AC يقيس استراتيجية التغطية المبنية على المخاطر؛ بوابة التغطية (Coverage gate) قياس في CI لا اختبار قبول"
+    },
+    {
+      "id": "QA-003",
+      "file": "docs/completion-backlog/04-P3-QUALITY-GOVERNANCE-FUNCTIONS.md",
+      "acs": [
+        "AC-INT-37",
+        "AC-MSG-40"
+      ]
+    },
+    {
+      "id": "QA-004",
+      "file": "docs/completion-backlog/04-P3-QUALITY-GOVERNANCE-FUNCTIONS.md",
+      "acs": [
+        "AC-15",
+        "AC-SEP-60"
+      ]
+    },
+    {
+      "id": "FUN-001",
+      "file": "docs/completion-backlog/04-P3-QUALITY-GOVERNANCE-FUNCTIONS.md",
+      "acs": [
+        "AC-15"
+      ]
+    },
+    {
+      "id": "FUN-002",
+      "file": "docs/completion-backlog/04-P3-QUALITY-GOVERNANCE-FUNCTIONS.md",
+      "acs": [
+        "AC-SEP-60",
+        "AC-SEP-61",
+        "AC-SEP-62",
+        "AC-SEP-63",
+        "AC-SEP-64"
+      ]
+    },
+    {
+      "id": "FUN-003",
+      "file": "docs/completion-backlog/04-P3-QUALITY-GOVERNANCE-FUNCTIONS.md",
+      "acs": [],
+      "missing": "AC-06 وAC-IAM-50 يثبتان النقل وحده؛ الانتداب والإعارة والترفيع بلا AC حي"
+    },
+    {
+      "id": "FUN-004",
+      "file": "docs/completion-backlog/04-P3-QUALITY-GOVERNANCE-FUNCTIONS.md",
+      "acs": [],
+      "missing": "لا AC حي للصحة والتدريب والالتزام"
+    },
+    {
+      "id": "FUN-005",
+      "file": "docs/completion-backlog/04-P3-QUALITY-GOVERNANCE-FUNCTIONS.md",
+      "acs": [],
+      "missing": "AC-WF-45 وAC-33 (العهدة والفقد) وAC-SEP-62 (قطع الوصول) تثبت أجزاء؛ دورة الهوية وتقنية المعلومات كاملة بلا AC حي"
+    },
+    {
+      "id": "FUN-006",
+      "file": "docs/completion-backlog/04-P3-QUALITY-GOVERNANCE-FUNCTIONS.md",
+      "acs": [],
+      "missing": "لا AC حي للأرشيف والتحليلات والتقارير (AC-13 يثبت الترقيم وحده)"
+    },
+    {
+      "id": "WF-001",
+      "file": "docs/completion-backlog/09-NATIONAL-FUNCTIONAL-CAPABILITIES.md",
+      "acs": [
+        "AC-WF-43",
+        "AC-WF-44"
+      ]
+    },
+    {
+      "id": "WF-002",
+      "file": "docs/completion-backlog/09-NATIONAL-FUNCTIONAL-CAPABILITIES.md",
+      "acs": [
+        "AC-WF-23"
+      ]
+    },
+    {
+      "id": "IAM-001",
+      "file": "docs/completion-backlog/01-P0-RELEASE-BLOCKERS.md",
+      "acs": [
+        "AC-OPS-39"
+      ]
+    },
+    {
+      "id": "IAM-002",
+      "file": "docs/completion-backlog/01-P0-RELEASE-BLOCKERS.md",
+      "acs": [
+        "AC-01",
+        "AC-02",
+        "AC-03",
+        "AC-04",
+        "AC-05",
+        "AC-06"
+      ]
+    },
+    {
+      "id": "IAM-003",
+      "file": "docs/completion-backlog/02-P1-PLATFORM-INTEGRITY.md",
+      "acs": [
+        "AC-WF-43",
+        "AC-WF-44",
+        "AC-WF-45",
+        "AC-WF-46"
+      ]
+    },
+    {
+      "id": "IAM-004",
+      "file": "docs/completion-backlog/02-P1-PLATFORM-INTEGRITY.md",
+      "acs": [
+        "AC-S2S-42",
+        "AC-30"
+      ]
+    },
+    {
+      "id": "PROD-001",
+      "file": "docs/completion-backlog/07-NATIONAL-PRODUCT-MIGRATION-INTEGRATION.md",
+      "acs": [
+        "AC-POL-47",
+        "AC-POL-49",
+        "AC-10"
+      ]
+    },
+    {
+      "id": "PAY-001",
+      "file": "docs/completion-backlog/01-P0-RELEASE-BLOCKERS.md",
+      "acs": [
+        "AC-PAY-56",
+        "AC-PAY-58",
+        "AC-PAY-59"
+      ]
+    },
+    {
+      "id": "PAY-003",
+      "file": "docs/completion-backlog/02-P1-PLATFORM-INTEGRITY.md",
+      "acs": [],
+      "missing": "الاستئناف بعد إيقاف Payroll تمرين من الموجة 2 (AC-22، ops-drill) خارج مهمة Acceptance"
+    },
+    {
+      "id": "PAY-004",
+      "file": "docs/completion-backlog/15-SUPPLEMENTAL-GAP-CARDS.md",
+      "acs": [],
+      "missing": "AC-24 على مختبر lab ولا يثبت الادعاء (provesClaim=false)؛ تسوية المتأخرات ودفعها = الموجة 2 (PAY-I)"
+    },
+    {
+      "id": "FRD-001",
+      "file": "docs/completion-backlog/15-SUPPLEMENTAL-GAP-CARDS.md",
+      "acs": [],
+      "missing": "AC-25 على مختبر lab ولا يثبت الادعاء (provesClaim=false)"
+    },
+    {
+      "id": "SYR-005",
+      "file": "docs/completion-backlog/13-SYRIA-PRODUCTION-CARDS.md",
+      "acs": [
+        "AC-PAY-54"
+      ]
+    },
+    {
+      "id": "SYR-006",
+      "file": "docs/completion-backlog/13-SYRIA-PRODUCTION-CARDS.md",
+      "acs": [],
+      "missing": "لا AC حي للتأمينات الاجتماعية والمعاشات"
+    },
+    {
+      "id": "DOM-001",
+      "file": "docs/completion-backlog/01-P0-RELEASE-BLOCKERS.md",
+      "acs": [
+        "AC-SEP-60",
+        "AC-SEP-63"
+      ]
+    },
+    {
+      "id": "INT-001",
+      "file": "docs/completion-backlog/01-P0-RELEASE-BLOCKERS.md",
+      "acs": [
+        "AC-MSG-40",
+        "AC-16"
+      ]
+    },
+    {
+      "id": "INT-003",
+      "file": "docs/completion-backlog/02-P1-PLATFORM-INTEGRITY.md",
+      "acs": [
+        "AC-06",
+        "AC-SEP-63"
+      ]
+    },
+    {
+      "id": "DEP-001",
+      "file": "docs/completion-backlog/01-P0-RELEASE-BLOCKERS.md",
+      "acs": [],
+      "missing": "النشر من الصورة المبنية يُثبت بفحوص الخادم (AC-OPS-36، عبر SSH) لا في تشغيل Acceptance على main"
+    },
+    {
+      "id": "SEC-001",
+      "file": "docs/completion-backlog/01-P0-RELEASE-BLOCKERS.md",
+      "acs": [],
+      "missing": "لا AC حي؛ Sec001PortScanTests تعابير على نص YAML لا فحص منافذ"
+    },
+    {
+      "id": "SEC-004",
+      "file": "docs/completion-backlog/01-P0-RELEASE-BLOCKERS.md",
+      "acs": [],
+      "missing": "لا AC حي لتدوير الأسرار وتأمين MinIO"
+    },
+    {
+      "id": "OPS-001",
+      "file": "docs/completion-backlog/03-P2-SCALE-AND-RELIABILITY.md",
+      "acs": [],
+      "missing": "تمارين التوافر = الموجة 2 (AC-34/35/36 لا تثبت الادعاء)"
+    },
+    {
+      "id": "OPS-002",
+      "file": "docs/completion-backlog/03-P2-SCALE-AND-RELIABILITY.md",
+      "acs": [],
+      "missing": "تمارين التوافر = الموجة 2 (AC-34/35/36 لا تثبت الادعاء)"
+    },
+    {
+      "id": "OPS-003",
+      "file": "docs/completion-backlog/03-P2-SCALE-AND-RELIABILITY.md",
+      "acs": [],
+      "missing": "اختبار الاستعادة تمرين من الموجة 2 (AC-35 لا يثبت الادعاء)"
+    },
+    {
+      "id": "OPS-004",
+      "file": "docs/completion-backlog/03-P2-SCALE-AND-RELIABILITY.md",
+      "acs": [],
+      "missing": "تمارين DR وRTO/RPO = الموجة 2 (AC-34/36 نص عقد لا تمرين)"
+    },
+    {
+      "id": "OPS-005",
+      "file": "docs/completion-backlog/03-P2-SCALE-AND-RELIABILITY.md",
+      "acs": [],
+      "missing": "لا AC حي لـ IaC وإدارة الإعداد"
+    },
+    {
+      "id": "OBS-001",
+      "file": "docs/completion-backlog/03-P2-SCALE-AND-RELIABILITY.md",
+      "acs": [],
+      "missing": "لا AC حي للقياس عن بعد"
+    },
+    {
+      "id": "OBS-002",
+      "file": "docs/completion-backlog/03-P2-SCALE-AND-RELIABILITY.md",
+      "acs": [],
+      "missing": "لا AC حي لـ SLI/SLO والتنبيهات"
+    },
+    {
+      "id": "NFR-001",
+      "file": "docs/completion-backlog/03-P2-SCALE-AND-RELIABILITY.md",
+      "acs": [],
+      "missing": "لا AC حي للحمل والإجهاد (الموجة 2)"
+    },
+    {
+      "id": "NFR-002",
+      "file": "docs/completion-backlog/03-P2-SCALE-AND-RELIABILITY.md",
+      "acs": [],
+      "missing": "لا AC حي للفشل والفوضى (الموجة 2)"
+    }
+  ],
+  "documents": [
+    {
+      "path": "docs/FUN_001_VERIFICATION.md",
+      "kind": "verification"
+    },
+    {
+      "path": "docs/FUN_002_VERIFICATION.md",
+      "kind": "verification"
+    },
+    {
+      "path": "docs/FUN_003_VERIFICATION.md",
+      "kind": "verification"
+    },
+    {
+      "path": "docs/FUN_004_VERIFICATION.md",
+      "kind": "verification"
+    },
+    {
+      "path": "docs/FUN_005_VERIFICATION.md",
+      "kind": "verification"
+    },
+    {
+      "path": "docs/FUN_006_VERIFICATION.md",
+      "kind": "verification"
+    },
+    {
+      "path": "docs/QA_COVERAGE_VERIFICATION.md",
+      "kind": "verification"
+    },
+    {
+      "path": "docs/QA_E2E_VERIFICATION.md",
+      "kind": "verification"
+    },
+    {
+      "path": "docs/completion-backlog/05-TRACEABILITY.md",
+      "kind": "document"
+    },
+    {
+      "path": "docs/WF_002_WORK_INBOX.md",
+      "kind": "document"
+    },
+    {
+      "path": "docs/PROD_001_VERIFICATION.md",
+      "kind": "verification"
+    },
+    {
+      "path": "docs/PROD_001_ROLLBACK.md",
+      "kind": "document"
+    },
+    {
+      "path": "docs/PROD_001_FOUR_EYES_PUBLISH.md",
+      "kind": "document"
+    },
+    {
+      "path": "docs/FUN_005_JOURNEY_MATRIX.md",
+      "kind": "document"
+    },
+    {
+      "path": "docs/POLICY_DOMAIN_REGISTRY.md",
+      "kind": "document"
+    },
+    {
+      "path": "docs/POLICY_ENGINE_UAT.md",
+      "kind": "document"
+    },
+    {
+      "path": "docs/THESIS_GRADUATION_CURRENT.md",
+      "kind": "document"
+    },
+    {
+      "path": "docs/SERVICE_TRUST_INVENTORY.md",
+      "kind": "document"
+    },
+    {
+      "path": "docs/HIRE_RBAC_MATRIX.md",
+      "kind": "document"
+    },
+    {
+      "path": "docs/PAY_001_APPROVAL_BYPASS.md",
+      "kind": "document"
+    },
+    {
+      "path": "docs/PAYROLL_RUN_RESUME.md",
+      "kind": "document"
+    },
+    {
+      "path": "docs/PAY_004_ARREARS.md",
+      "kind": "document"
+    },
+    {
+      "path": "docs/FRD_001_FRAUD.md",
+      "kind": "document"
+    },
+    {
+      "path": "docs/acceptance-plans/PLAN-10-payroll-money.md",
+      "kind": "document"
+    },
+    {
+      "path": "docs/FUN_002_JOURNEY_MATRIX.md",
+      "kind": "document"
+    },
+    {
+      "path": "docs/RELEASE_READINESS_STAGING.md",
+      "kind": "document"
+    },
+    {
+      "path": "docs/NETWORK_MATRIX.md",
+      "kind": "document"
+    },
+    {
+      "path": "docs/THESIS_CAPABILITY_TRUTH_REGISTER_CURRENT.md",
+      "kind": "document"
+    },
+    {
+      "path": "docs/ARC_001_UAT_PACK.md",
+      "kind": "uat-pack"
+    },
+    {
+      "path": "docs/ARC_002_UAT_PACK.md",
+      "kind": "uat-pack"
+    },
+    {
+      "path": "docs/EXT_001_UAT_PACK.md",
+      "kind": "uat-pack"
+    },
+    {
+      "path": "docs/EXT_002_UAT_PACK.md",
+      "kind": "uat-pack"
+    },
+    {
+      "path": "docs/EXT_003_UAT_PACK.md",
+      "kind": "uat-pack"
+    },
+    {
+      "path": "docs/EXT_004_UAT_PACK.md",
+      "kind": "uat-pack"
+    },
+    {
+      "path": "docs/EXT_005_UAT_PACK.md",
+      "kind": "uat-pack"
+    },
+    {
+      "path": "docs/EXT_006_UAT_PACK.md",
+      "kind": "uat-pack"
+    },
+    {
+      "path": "docs/EXT_007_UAT_PACK.md",
+      "kind": "uat-pack"
+    },
+    {
+      "path": "docs/FUN_001_UAT_PACK.md",
+      "kind": "uat-pack"
+    },
+    {
+      "path": "docs/FUN_002_UAT_PACK.md",
+      "kind": "uat-pack"
+    },
+    {
+      "path": "docs/FUN_003_UAT_PACK.md",
+      "kind": "uat-pack"
+    },
+    {
+      "path": "docs/FUN_004_UAT_PACK.md",
+      "kind": "uat-pack"
+    },
+    {
+      "path": "docs/FUN_005_UAT_PACK.md",
+      "kind": "uat-pack"
+    },
+    {
+      "path": "docs/FUN_006_UAT_PACK.md",
+      "kind": "uat-pack"
+    },
+    {
+      "path": "docs/MIG_001_UAT_PACK.md",
+      "kind": "uat-pack"
+    },
+    {
+      "path": "docs/MIG_002_UAT_PACK.md",
+      "kind": "uat-pack"
+    },
+    {
+      "path": "docs/MIG_003_UAT_PACK.md",
+      "kind": "uat-pack"
+    },
+    {
+      "path": "docs/MIG_004_UAT_PACK.md",
+      "kind": "uat-pack"
+    },
+    {
+      "path": "docs/MIG_005_UAT_PACK.md",
+      "kind": "uat-pack"
+    },
+    {
+      "path": "docs/MIG_006_UAT_PACK.md",
+      "kind": "uat-pack"
+    },
+    {
+      "path": "docs/MIG_007_UAT_PACK.md",
+      "kind": "uat-pack"
+    },
+    {
+      "path": "docs/PROD_001_UAT_PACK.md",
+      "kind": "uat-pack"
+    },
+    {
+      "path": "docs/PROD_002_UAT_PACK.md",
+      "kind": "uat-pack"
+    },
+    {
+      "path": "docs/PROD_003_UAT_PACK.md",
+      "kind": "uat-pack"
+    },
+    {
+      "path": "docs/PROD_004_UAT_PACK.md",
+      "kind": "uat-pack"
+    },
+    {
+      "path": "docs/PROD_005_UAT_PACK.md",
+      "kind": "uat-pack"
+    },
+    {
+      "path": "docs/PROD_006_UAT_PACK.md",
+      "kind": "uat-pack"
+    },
+    {
+      "path": "docs/PROD_007_UAT_PACK.md",
+      "kind": "uat-pack"
+    },
+    {
+      "path": "docs/REL_001_UAT_PACK.md",
+      "kind": "uat-pack"
+    },
+    {
+      "path": "docs/REL_002_UAT_PACK.md",
+      "kind": "uat-pack"
+    },
+    {
+      "path": "docs/REL_003_UAT_PACK.md",
+      "kind": "uat-pack"
+    },
+    {
+      "path": "docs/SOV_001_UAT_PACK.md",
+      "kind": "uat-pack"
+    },
+    {
+      "path": "docs/SOV_002_UAT_PACK.md",
+      "kind": "uat-pack"
+    },
+    {
+      "path": "docs/SOV_003_UAT_PACK.md",
+      "kind": "uat-pack"
+    },
+    {
+      "path": "docs/SOV_004_UAT_PACK.md",
+      "kind": "uat-pack"
+    },
+    {
+      "path": "docs/SOV_005_UAT_PACK.md",
+      "kind": "uat-pack"
+    },
+    {
+      "path": "docs/SOV_006_UAT_PACK.md",
+      "kind": "uat-pack"
+    },
+    {
+      "path": "docs/SOV_007_UAT_PACK.md",
+      "kind": "uat-pack"
+    },
+    {
+      "path": "docs/STR_001_UAT_PACK.md",
+      "kind": "uat-pack"
+    },
+    {
+      "path": "docs/STR_002_UAT_PACK.md",
+      "kind": "uat-pack"
+    },
+    {
+      "path": "docs/STR_003_UAT_PACK.md",
+      "kind": "uat-pack"
+    },
+    {
+      "path": "docs/STR_004_UAT_PACK.md",
+      "kind": "uat-pack"
+    },
+    {
+      "path": "docs/STR_005_UAT_PACK.md",
+      "kind": "uat-pack"
+    },
+    {
+      "path": "docs/STR_006_UAT_PACK.md",
+      "kind": "uat-pack"
+    },
+    {
+      "path": "docs/STR_007_UAT_PACK.md",
+      "kind": "uat-pack"
+    }
+  ]
+}

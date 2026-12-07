@@ -193,7 +193,7 @@ internal sealed class Sep60Scenario
         Recorder.WriteAudit(new
         {
             scenario = Key,
-            explicitAuditQuery = true,
+            auditQuery = "explicit",
             source = "hr_contracts_db.AuditLogs",
             entityIds = entityIds.OfType<Guid>(),
             rows = rows.Split('\n', StringSplitOptions.RemoveEmptyEntries)

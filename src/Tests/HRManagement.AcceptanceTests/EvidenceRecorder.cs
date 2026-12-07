@@ -40,6 +40,9 @@ public sealed class EvidenceRecorder
 
     public string Folder => _acFolder;
 
+    /// <summary>The correlation id the scenario's requests carry (PLAN-65: its gateway audit rows are read by it).</summary>
+    public string CorrelationId => _correlationId;
+
     public void WriteMetadata(string scenario, string personaId)
     {
         _scenario = scenario;
@@ -129,7 +132,7 @@ public sealed class EvidenceRecorder
             WriteBefore(new
             {
                 stage = "before",
-                explicitDomainSnapshot = false,
+                domainSnapshot = "none",
                 correlationId = _correlationId,
                 note = "No explicit pre-action domain snapshot was captured; see HTTP and DB evidence."
             });
@@ -141,7 +144,7 @@ public sealed class EvidenceRecorder
             WriteAfter(new
             {
                 stage = "after",
-                explicitDomainSnapshot = false,
+                domainSnapshot = "none",
                 outcome = status,
                 reason,
                 correlationId = _correlationId,
@@ -157,7 +160,7 @@ public sealed class EvidenceRecorder
             WriteAudit(new
             {
                 correlationId = _correlationId,
-                explicitAuditQuery = false,
+                auditQuery = "none",
                 httpObservationCount = _httpCaptures.Count,
                 note = "No separate audit-store query was required or captured for this scenario."
             });
@@ -168,7 +171,7 @@ public sealed class EvidenceRecorder
         {
             WriteJson("db-checks.json", new
             {
-                explicitDatabaseQuery = false,
+                databaseQuery = "none",
                 note = "No separate database query was required or captured for this scenario."
             });
         }

@@ -8,6 +8,7 @@ namespace HRManagement.AcceptanceTests;
 /// <see cref="RecruitmentStates"/>; scenarios that change state create their own requisition on an AC33-POOL position.
 /// Flash messages are not observable through the gateway, so refusals are asserted on database state.
 /// </summary>
+[Trait("Plan", "21")]
 [RequiredAcceptance]
 public class AcHcm21RequisitionApprovalUiTests
 {

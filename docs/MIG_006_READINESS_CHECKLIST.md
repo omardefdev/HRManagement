@@ -12,6 +12,6 @@
 | Live agency-scale rehearsal | No | **live-rehearsal-at-scale** |
 | Live T+ recon | No | **live-agency-recon** |
 | MIG-007 / DEC-001 | No | Downstream |
-| UAT ReadyForSign-off | Yes | |
+| UAT pack signed | No — Template until the product owner signs it (D-V1-2, PLAN-65) | |
 
 **Pack closure:** Yes — cutover/rehearsal gate pack.

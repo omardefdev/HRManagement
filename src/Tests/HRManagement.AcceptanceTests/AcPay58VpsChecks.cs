@@ -18,6 +18,8 @@ namespace HRManagement.AcceptanceTests;
 /// checksums (<c>PAY058_VPS_RUNS</c>, <c>_LINES</c>, <c>_BATCHES</c>, <c>_ORDERS</c>, <c>_ARREARS</c>: «count|md5»), never an amount.
 /// </para>
 /// </summary>
+[Trait("Plan", "58")]
+[Trait("Wave", "1")]
 public partial class AcOps36VpsBootTests
 {
     private const string Pay58Processor = "e2e-payroll-processor";

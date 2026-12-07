@@ -26,6 +26,8 @@ Snapshot → Calculate → Validate → (Approve يدوي) → Post → Pay
 
 ## Pause / Resume / Cancel
 
+> **الدليل الحي (PLAN-65):** الإلغاء وتحرير المدخلات وإعادة البدء: `AC-PAY-56` على الملف الشبيه بالإنتاج. أما الاستئناف بعد إيقاف Payroll أثناء الحساب فتمرين `AC-22` (ops-drill، الموجة 2) خارج مهمة Acceptance، فلا دليل حي له في تشغيل `main`.
+
 - Pause: يضع الـjob في `Paused` بجملة شرطية واحدة (فقط وهو `Running`)؛ الحلقة تخرج عند الفحص التالي، وما في يد العامل من
   حزم لا يُكتب (حفظ العامل يتحقق داخل معاملته أن المهمة ما زالت `Running`).
 - Resume: يأخذ المهمة بجملة شرطية واحدة داخل معاملة الحفظ (`ClaimJobForCalculationAsync`: فقط إن كانت `Paused` أو `Failed`

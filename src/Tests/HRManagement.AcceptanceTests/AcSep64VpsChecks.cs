@@ -18,6 +18,8 @@ namespace HRManagement.AcceptanceTests;
 /// version, P0: <c>LAW_50_2004:6,LAW_53_2021:2</c>), <c>SEP064_VPS_LEGACY</c> (the settlements made legacy, P0: 10) and
 /// <c>SEP064_VPS_AFR</c> (the AdvanceFinalRecovery deductions, P0: 0).
 /// </summary>
+[Trait("Plan", "64")]
+[Trait("Wave", "1")]
 public partial class AcOps36VpsBootTests
 {
     private const string Sep64Processor = "e2e-payroll-processor";
@@ -100,7 +102,13 @@ public partial class AcOps36VpsBootTests
         foreach (var row in rules)
         {
             var p = row.Split(':');
-            var expected = p[2] == "1" && predictedRules.TryGetValue(p[0], out var n) ? n : "0";
+            // The migrations' data step: the legacy (schema 1) versions of the two laws hold their pack's interim rules, every other
+            // version that existed then (schema 2) none. PLAN-65: a version imported after PLAN-64 (schema 3, fingerprint v3, e.g. the
+            // CHK54 import an older server check makes on each run) carries its pack's rules by the import itself: exactly those of
+            // the law its code starts with.
+            var expected = p[2] == "1" && predictedRules.TryGetValue(p[0], out var n) ? n
+                : p[2] == "3" ? predictedRules.Where(kv => p[0].StartsWith(kv.Key, StringComparison.Ordinal)).Select(kv => kv.Value).FirstOrDefault() ?? "0"
+                : "0";
             Assert.True(p[3] == expected, $"{p[0]} v{p[1]} (schema {p[2]}) holds {p[3]} rules, not {expected}.");
         }
 

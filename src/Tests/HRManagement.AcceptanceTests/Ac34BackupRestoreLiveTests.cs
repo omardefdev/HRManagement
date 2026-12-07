@@ -3,6 +3,7 @@ using System.Text.Json;
 namespace HRManagement.AcceptanceTests;
 
 /// <summary>AC-34: all acceptance databases are backed up and critical databases restore cleanly.</summary>
+[Trait("Plan", "13")]
 public class Ac34BackupRestoreLiveTests
 {
     [SkippableFact]

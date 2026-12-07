@@ -16,6 +16,8 @@ namespace HRManagement.AcceptanceTests;
 /// by creating the run), and it leaves nothing: after its assertions both runs are cancelled through PLAN-56's API and its request by
 /// its requester, in <c>finally</c>.
 /// </summary>
+[Trait("Plan", "59")]
+[Trait("Wave", "1")]
 [RequiredAcceptance]
 public class Ac23PayrollFreezeTests
 {

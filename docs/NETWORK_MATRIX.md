@@ -152,7 +152,7 @@ ALLOW tcp/${KEYCLOAK_HTTP_PORT} from trusted edge / load balancer
 ## التحقق
 
 1. `powershell -File scripts/sec001-port-scan.ps1` — تحقق ثابت + `docker compose config`.
-2. `dotnet test --filter Sec001PortScanTests` — اختبارات CI.
+2. `dotnet test --filter Sec001PortScanTests` — اختبارات CI تقرأ نص ملفات compose بتعابير نمطية (لا تفحص منافذ مضيف حي؛ فليست دليلاً حياً، PLAN-65).
 3. Port scan من خارج المضيف: لا يظهر إلا Gateway (وKeycloak إن نُشر).
 4. محاولة `curl http://host:5010/health` تفشل (connection refused).
 5. `curl http://gateway/health/upstreams/hr-core` بدون جلسة → 401/302/403.

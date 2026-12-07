@@ -334,6 +334,9 @@ jobs:
       - name: Master data DQ report offline (GOV-003-D)
         run: bash scripts/ci/run-steps.sh --step "Master data DQ report offline (GOV-003-D)"
 
+      - name: Doc truth (V1)
+        run: bash scripts/ci/run-steps.sh --step "Doc truth (V1)"
+
       - name: Restore (locked mode)
         run: bash scripts/ci/run-steps.sh --step "Restore (locked mode)"
 
@@ -411,6 +414,7 @@ jobs:
             vuln-report.txt
             artifacts/ci-local/summary.json
             artifacts/ci-local/logs/
+            docs/qa/test-count-registry.json
 
   e2e:
     name: E2E
@@ -652,6 +656,13 @@ jobs:
           - name: prodlike-settlement
             stages: prodLike:settlement
             timeout: 25
+          # PLAN-65 (P-6): the required AC-01..37 that PLAN-65 hardened, on a prod-like stack of their own, each stage run twice on it
+          # (stageJobs[].repeat: AC-V1-65c), AC-08's quarantine last (it quarantines the platform tenant's rows). QA-066's rule: about
+          # 1.5 times the measured duration (the stack and both passes): 19m56s on PR #69's first run (locally 11m28s for both passes
+          # on a running stack, plus ~16 min for the stack), so 30.
+          - name: prodlike-v1
+            stages: prodLike:v1,prodLike:v1-quarantine
+            timeout: 30
           - name: prodlike-final
             stages: prodLike:final
             timeout: 60

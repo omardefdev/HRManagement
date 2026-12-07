@@ -22,7 +22,7 @@ Records.Archive وDev.Analytics موجودان كـ scaffold مع احتفاظ �
 | تحليلات | `OrgUnitId` صريح على `AnalyticsEvent` + rebuild حتمي + freshness |
 | تقارير | Branch RLS عبر `HrOrgScopeVisibility`؛ لا إجمالي وطني لدور فرع |
 | تصدير | توصيل PERF-004 ExportJob لـAnalytics (+ شهادة إتلاف أرشيف) |
-| UAT | ReadyForSign-off (`FUN_006_UAT_PACK.md`) |
+| UAT | `FUN_006_UAT_PACK.md` Template (لم توقَّع بعد؛ D-V1-2) |
 | خارج النطاق | ANA-001/REP-001؛ DW خارجي؛ خدمة Reporting منفصلة؛ OCR |
 
 ## العواقب

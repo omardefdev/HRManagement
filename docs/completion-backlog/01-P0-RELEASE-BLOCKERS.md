@@ -14,13 +14,13 @@
   - [x] توجد مصفوفة source/destination/port وبنية قابلة لإعادة الإنشاء.
 - **التحقق:** `docker compose config`، port scan من خارج وداخل الشبكات، اختبارات bypass للـGateway، ومراجعة firewall.
 - **الاعتماديات:** لا يوجد.
-- **الحالة:** Done
+- **الحالة:** Blocked — لا دليل حي (PLAN-65، D-V1-1): لا AC حي؛ Sec001PortScanTests تعابير على نص YAML لا فحص منافذ. الحالة السابقة: Done
 - **أدلة الإغلاق:**
   - [docs/NETWORK_MATRIX.md](../NETWORK_MATRIX.md)
   - [docker-compose.production.yml](../../docker-compose.production.yml) — `ports: !override []` + شبكات internal
   - [deploy/k8s/base/network-policies/](../../deploy/k8s/base/network-policies/) — deny-all + allowlists
   - [scripts/sec001-port-scan.ps1](../../scripts/sec001-port-scan.ps1)
-  - [Sec001PortScanTests.cs](../../src/Tests/HRManagement.UnitTests/Sec001PortScanTests.cs)
+  - [Sec001PortScanTests.cs](../../src/Tests/HRManagement.UnitTests/Sec001PortScanTests.cs) — تعابير نمطية على نص ملفات compose، لا فحص منافذ على مضيف؛ لا تُذكر دليلاً (PLAN-65).
   - `AuditSecurityController` — إزالة `AllowAnonymous` من `/api/platform/audit/security-events`
 
 ## SEC-002 — حماية Lookup والبيانات الشخصية
@@ -74,7 +74,7 @@
   - [x] secret scan على المستودع والصور ناجح، وكل قيمة مشتبه بها دُوّرت.
 - **التحقق:** Trivy/Gitleaks أو ما يعادلهما، تفتيش image history، واختبار تدوير دون توقف غير مخطط.
 - **الاعتماديات:** SEC-001.
-- **الحالة:** Done
+- **الحالة:** Blocked — لا دليل حي (PLAN-65، D-V1-1): لا AC حي لتدوير الأسرار وتأمين MinIO. الحالة السابقة: Done
 - **أدلة الإغلاق:**
   - [docs/SEC_004_SECRET_ROTATION.md](../SEC_004_SECRET_ROTATION.md) — rotation runbook (DB/RabbitMQ/Keycloak/MinIO/client secrets, zero-downtime, leak response)
   - [docker-compose.production.yml](../../docker-compose.production.yml) — `:?required` fail-closed for MinIO root/app, Grafana admin, RabbitMQ, Keycloak client secrets, all `SVC_*_CLIENT_SECRET`; dev MinIO defaults cleared for hr-core-web
@@ -86,7 +86,7 @@
 
 ## IAM-001 — تصحيح JWT وKeycloak وTLS في الإنتاج
 
-- **الحالة:** Done (JWT validation hardened, realm rebuild checklist, production config template, fail-closed guards documented and tested)
+- **الحالة:** Blocked — لا دليل حي بعد (PLAN-65، D-V1-1): الدليل المنتظر `AC-OPS-39` من تشغيل Acceptance على `main`، ثم توقيع مالك المنتج (D-V1-3). الحالة السابقة: Done (JWT validation hardened, realm rebuild checklist, production config template, fail-closed guards documented and tested)
 - **الأولوية/الحجم/المسؤول:** P0 / L / Identity + Platform
 - **السبب:** audience غير متحقق منه، وإعدادات authority/HTTPS الداخلية والعامة متناقضة.
 - **النطاق:** audience وissuer وazp validation؛ Authority داخلي وPublicAuthority صحيحان؛ TLS end-to-end أو شبكة موثوقة موثقة مع re-encryption؛ منع start-dev؛ ضبط clock skew؛ إدارة signing keys وتدويرها؛ realm export/IaC؛ cookies `Secure/HttpOnly/SameSite`.
@@ -114,14 +114,15 @@
   - [x] الاختبارات السلبية أكثر من أو تساوي الحالات الإيجابية لكل مورد حساس.
 - **التحقق:** authorization integration suite عبر HRCore/Movements/Contracts/Payroll/Files.
 - **الاعتماديات:** IAM-001.
-- **الحالة:** Done
+- **الحالة:** Blocked — لا دليل حي بعد (PLAN-65، D-V1-1): الدليل المنتظر `AC-01`، `AC-02`، `AC-03`، `AC-04`، `AC-05` و`AC-06` من تشغيل Acceptance على `main`، ثم توقيع مالك المنتج (D-V1-3). الحالة السابقة: Done
 - **أدلة الإغلاق:**
   - [docs/IAM_002_ORG_SCOPE.md](../IAM_002_ORG_SCOPE.md)
-  - `src/Shared/HRManagement.ServiceDefaults/OrgScopeAuthorizationHandler.cs` (`OrgScopeRequirement`, `OrgScopeAuthorizationHandler`)
+  - `[OrgScoped(...)]` على الإجراءات (60 استعمالاً في الخدمات) و`src/Shared/HRManagement.ServiceDefaults/OrgScope/OrgScopeActionFilter.cs` و`OrgScopeResolver.cs` (PLAN-52). (`OrgScopeAuthorizationHandler`/`OrgScopeRequirement` حُذفا في PLAN-52 فلا يُذكران دليلاً.)
   - `src/Shared/HRManagement.ServiceDefaults/HrOrgScopeVisibility.cs` (`OrgAccessScope` — fail-closed: null ≠ all)
   - `src/Shared/HRManagement.ServiceDefaults/OrgScopeControllerExtensions.cs` (`ForbidIfOrgScopeDenied`, `WhereInOrgScope`)
   - [scripts/iam002-validate.ps1](../../scripts/iam002-validate.ps1)
-  - [Iam002OrgScopeTests.cs](../../src/Tests/HRManagement.UnitTests/Iam002OrgScopeTests.cs) — missing claim=deny, invalid claim=deny, admin=pass, unauthenticated=no-succeed
+  - [Iam002OrgScopeTests.cs](../../src/Tests/HRManagement.UnitTests/Iam002OrgScopeTests.cs) — وحدة في الذاكرة ووجود وثيقة، لا دليل قبول.
+  - الدليل الحي المنتظر (PLAN-65): `AC-01`..`AC-06` على الملف الشبيه بالإنتاج — جدار المستأجر، ونطاق مدير الفرع في البحث والتفاصيل والتصدير، والرفض المقرر للفرع الشقيق مع سطر تدقيق البوابة، والتخمين عبر المستأجرين مع RLS بدور الخدمة، ودخول المنصة وخروجها، والنقل الحقيقي الذي ينقل الرؤية.
 
 ## DOM-001 — منع تجاوز قائمة إنهاء الخدمة
 
@@ -135,7 +136,7 @@
   - [x] لا يمكن تعديل سجل الإخلاء بعد الفصل إلا بإجراء تصحيحي مؤرخ.
 - **التحقق:** domain state-transition tests، integration flow مع الأصول والحساب والبطاقة والرواتب، واختبار انقطاع وإعادة.
 - **الاعتماديات:** QA-001.
-- **الحالة:** Done
+- **الحالة:** Blocked — لا دليل حي بعد (PLAN-65، D-V1-1): الدليل المنتظر `AC-SEP-60` و`AC-SEP-63` من تشغيل Acceptance على `main`، ثم توقيع مالك المنتج (D-V1-3). الحالة السابقة: Done
 - **أدلة الإغلاق:** إزالة auto-complete لـ`ContractTerminated`؛ الإكمال عبر `CompleteSeparationChecklistStep` مع Evidence/CompletedBy؛ `DOM001_Publish_DoesNotAutoComplete_ContractTerminated`؛ INT-003 saga تنسّق الأطراف بعد القائمة.
 
 ## PAY-001 — إغلاق مسارات تجاوز اعتماد الرواتب
@@ -144,20 +145,21 @@
 - **السبب:** Controllers مباشرة تسمح بإضافة سطر أو دفعة خارج مسار المراجعة والترحيل.
 - **النطاق:** منع mutation المباشر لـDbContext؛ Commands/Handlers موحدة؛ state machine للـrun/batch/line؛ server-side DTO allowlists؛ ربط الدفعة بتشغيل مرحّل ومبلغ محسوب؛ منع تعديل posted/reversed؛ إلغاء `approverId` القادم من العميل واستخدام الهوية الموثقة.
 - **معايير القبول:**
-  - [x] لا endpoint يستطيع إنشاء PaymentBatch قبل مراجعة وترحيل صحيحين.
-  - [x] لا تعدل SalaryLine بعد قفل التشغيل؛ التصحيح عبر reversal/adjustment فقط.
-  - [x] المبلغ والفاعل والحالة مشتقة من الخادم ولا تقبل overposting.
-  - [x] نفس المستخدم لا يستطيع إنشاء واعتماد وترحيل التشغيل وفق السياسة المؤقتة حتى IAM-003.
+  - [x] لا endpoint يستطيع إنشاء PaymentBatch قبل مراجعة وترحيل صحيحين. (`AC-PAY-58`: الترحيل قبل المراجعة 400، والملف بعد الترحيل؛ `AC-PAY-59`)
+  - [x] لا تعدل SalaryLine بعد قفل التشغيل؛ التصحيح عبر reversal/adjustment فقط. (`AC-PAY-56`: لا حساب ولا تحقق على تشغيل معتمد، والعكس والتصحيح بتعديل موجَّه)
+  - [x] المبلغ والفاعل والحالة مشتقة من الخادم ولا تقبل overposting. (`AC-PAY-56`: المجموع = صافي الأسطر؛ `AC-PAY-58`: معتمد في جسم الطلب يُهمل)
+  - [x] نفس المستخدم لا يستطيع إنشاء واعتماد وترحيل التشغيل وفق السياسة المؤقتة حتى IAM-003. (`AC-PAY-59`: شخص لكل دور؛ `AC-PAY-58`: صاحب الأدوار المتعددة يُرفض كل فعل مالي)
 - **التحقق:** API tampering tests، state transition tests، واختبارات maker/checker سلبية.
 - **الاعتماديات:** IAM-002.
-- **الحالة:** Done
+- **الحالة:** Blocked — لا دليل حي بعد (PLAN-65، D-V1-1): الدليل المنتظر `AC-PAY-56`، `AC-PAY-58` و`AC-PAY-59` من تشغيل Acceptance على `main`، ثم توقيع مالك المنتج (D-V1-3). الحالة السابقة: Done
 - **أدلة الإغلاق:**
   - [docs/PAY_001_APPROVAL_BYPASS.md](../PAY_001_APPROVAL_BYPASS.md) — state machine documentation, bypass prevention controls
   - PaymentBatch created only in `PostPayrollRunHandler` after approval + audit gate
   - `RequireUserId()` from JWT claims; `ApprovePayrollRunHandler` checks creator ≠ approver; `PostPayrollRunHandler` checks approver ≠ poster
   - `ValidateCanModifyLines()` + `ResultsFrozen` prevent post-lock edits
   - [scripts/pay001-validate.ps1](../../scripts/pay001-validate.ps1)
-  - [Pay001ApprovalBypassTests.cs](../../src/Tests/HRManagement.UnitTests/Pay001ApprovalBypassTests.cs)
+  - [Pay001ApprovalBypassTests.cs](../../src/Tests/HRManagement.UnitTests/Pay001ApprovalBypassTests.cs) — مسح لنص المصدر، لا دليل سلوك.
+  - الدليل الحي المنتظر (PLAN-65): `AC-PAY-56` و`AC-PAY-58` و`AC-PAY-59` (PLAN-56/58/59) على الملف الشبيه بالإنتاج عبر البوابة.
 
 ## INT-001 — تصحيح Outbox للعمليات الحرجة
 
@@ -171,7 +173,7 @@
   - [x] لا يعتمد الاختبار على Spy publisher فقط (`OutboxAtomicityIntegrationTests` + inventory).
 - **التحقق:** PostgreSQL + RabbitMQ integration tests مع kill/restart ونشر متكرر.
 - **الاعتماديات:** QA-001.
-- **الحالة:** Done
+- **الحالة:** Blocked — لا دليل حي بعد (PLAN-65، D-V1-1): الدليل المنتظر `AC-MSG-40` و`AC-16` من تشغيل Acceptance على `main`، ثم توقيع مالك المنتج (D-V1-3). الحالة السابقة: Done
 - **أدلة الإغلاق:**
   - `AddPostgresOutbox` على الخدمات الحرجة؛ [EVENT_PUBLISHER_INVENTORY.md](../EVENT_PUBLISHER_INVENTORY.md)
   - `OutboxAtomicityIntegrationTests` + `INT001_Outbox_KillRestart_NoLoss`
@@ -207,7 +209,7 @@
   - [x] لا يحتاج الخادم source tree أو build tools لنشر release.
 - **التحقق:** deployment rehearsal على staging، حقن فشل في كل خطوة، ومقارنة digests.
 - **الاعتماديات:** SEC-004.
-- **الحالة:** Done (بوابة OPS-001-A)
+- **الحالة:** Blocked — لا دليل حي (PLAN-65، D-V1-1): النشر من الصورة المبنية يُثبت بفحوص الخادم (AC-OPS-36، عبر SSH) لا في تشغيل Acceptance على main. الحالة السابقة: Done (بوابة OPS-001-A)
 - **أدلة الإغلاق:**
   - `.github/workflows/deploy.yml`: وسم SHA فقط (لا `:latest`)، `Record digest` artifact، migrate قبل النشر، لا إخفاء فشل SSH، health gate + auto-rollback، `action=rollback`
   - `docker-compose.images.yml` + `scripts/record-deployment.sh` + `scripts/verify-staging-stack.ps1`

@@ -1,4 +1,4 @@
-# FUN-006 — حزمة UAT (ReadyForSign-off)
+# FUN-006 — حزمة UAT (Template)
 
 | # | سيناريو | نتيجة متوقعة | توقيع |
 |---|---|---|---|
@@ -15,4 +15,4 @@
 | U11 | Export workforce CSV | 202 + تحميل | |
 | U12 | Export archive inventory | CSV جرد | |
 
-**الحالة:** ReadyForSign-off — التوقيع الخارجي ضمن UAT-001.
+**الحالة:** Template — قالب لم يوقَّع بعد (D-V1-2، PLAN-65): يوقّعه مالك المنتج بملء عمود التوقيع (الاسم والدور والتاريخ) وربط كل سطر بمجلد دليل حي من `acceptance-evidence/` من تشغيل `main`. التوقيع الخارجي ضمن UAT-001.

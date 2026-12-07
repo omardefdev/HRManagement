@@ -1,4 +1,4 @@
-# STR-004 — حزمة UAT (ReadyForSign-off)
+# STR-004 — حزمة UAT (Template)
 
 توقيعات: Product Architecture + Program.
 
@@ -15,4 +15,4 @@
 | U9 | لا ادعاء محرك PROD-001 | EXCEPTION | |
 | U10 | Str004* unit | نجاح | |
 
-**الحالة:** ReadyForSign-off — سياسة لا-fork؛ محرك السياسات = PROD-001 لاحقاً.
+**الحالة:** Template — قالب لم يوقَّع بعد (D-V1-2، PLAN-65): يوقّعه مالك المنتج بملء عمود التوقيع (الاسم والدور والتاريخ) وربط كل سطر بمجلد دليل حي من `acceptance-evidence/` من تشغيل `main`. سياسة لا-fork؛ محرك السياسات = PROD-001 لاحقاً.

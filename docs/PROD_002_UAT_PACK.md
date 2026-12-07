@@ -6,4 +6,4 @@
 | U2 | National mutate / cross-tenant / same-role | FAIL |
 | U3 | Daily change / four-eyes / rollback | PASS |
 
-**Status:** ReadyForSign-off
+**Status:** Template — not signed yet (D-V1-2, PLAN-65): the product owner signs it by filling the signature column (name, role, date) and linking each row to a live evidence folder under `acceptance-evidence/` from `main`'s run.

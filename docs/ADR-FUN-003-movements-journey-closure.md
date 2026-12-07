@@ -22,7 +22,7 @@
 | Cancel | soft-cancel؛ `ICancelTransferSaga` / `ICancelSecondmentSaga` → Compensate |
 | Loan | event-hardened (لا Automatonymous جديد)؛ checklist + SoD + `ILoanAssignmentEnded` عند Close |
 | تاريخ نفاذ | Transfer.EffectiveDate؛ لا saga قبل التاريخ ≤ اليوم |
-| UAT | ReadyForSign-off (`FUN_003_UAT_PACK.md`) |
+| UAT | `FUN_003_UAT_PACK.md` Template (لم توقَّع بعد؛ D-V1-2) |
 | خارج النطاق | FUN-004/005/006؛ wizards من الصفر؛ Loan saga كامل |
 
 ## العواقب

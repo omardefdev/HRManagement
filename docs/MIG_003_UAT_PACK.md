@@ -1,4 +1,4 @@
-# MIG-003 — حزمة UAT (ReadyForSign-off)
+# MIG-003 — حزمة UAT (Template)
 
 توقيعات: Migration Engineering + Security + QA.
 
@@ -15,4 +15,4 @@
 | U9 | mig003-factory-validate | PASS | |
 | U10 | Mig003* unit | نجاح | |
 
-**الحالة:** ReadyForSign-off — hybrid factory gate pack.
+**الحالة:** Template — قالب لم يوقَّع بعد (D-V1-2، PLAN-65): يوقّعه مالك المنتج بملء عمود التوقيع (الاسم والدور والتاريخ) وربط كل سطر بمجلد دليل حي من `acceptance-evidence/` من تشغيل `main`. hybrid factory gate pack.

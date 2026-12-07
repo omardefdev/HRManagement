@@ -367,9 +367,36 @@ Main folder: `/home/omar/HRManagement` (the owner's Linux notebook). Branch `fea
   `prodlike-settlement` took **16 min 6 s** (its stage step 13 min against 7 on the earlier runs: the runners' load), a minute under
   its new limit. Not merged on that margin: the limit 17 → **25** (QA-066's rule on the longest of the three runs, 16 min 6 s), and
   CI again.
+- Commits `7c782858` (the limit 25) and `7289eba0` (the report and this file), gitleaks, forbidden, actionlint PASS, pushed 03:22:05Z. Run
+  47602890227 on `7289eba0`: every job green but `Acceptance stage (prodlike)`: AC-WF-46j «تعذّر الوصول إلى محرك الاعتماد» right after
+  the s2s42 overlay recreated the services (the known s2s42 flake of PLAN-56, PLAN-62, PLAN-63 and FIX-CAREERS-REF; green on this PR's
+  two earlier runs; a path this plan does not touch). The session was idle until 19:32Z; the images artifact still valid (to
+  2026-12-07T03:40Z): the failed jobs re-run 19:33:43Z.
+- Run 47602890227 attempt 2 (the failed jobs, 19:33Z → 20:14:53Z): `Acceptance stage (prodlike)` green → **18/18 green** on
+  `7289eba0`, MERGEABLE/CLEAN. `prodlike-settlement` 14 min 10 s on this run (limit 25).
 
-## Next step
+### The merge
 
-P9: commit the limit and the documents on `release/plan-64`, gitleaks + forbidden, push; when every check of PR #67 is green,
-`gh pr merge 67 --merge`; then `main` fast-forward, the merge note on the local branch `docs/plan-64-merge-note`, the server helper
-removed, keep-awake PID 2108500 stopped.
+- PR #67 https://github.com/omardefdev/HRManagement/pull/67 merged with `gh pr merge 67 --merge` at 2026-12-06T20:15:46Z, every check
+  green on its head `7289eba0` (MERGEABLE, CLEAN, 18/18): Acceptance pass (35s); Acceptance images pass (17m53s); Acceptance stage
+  (lab-main) pass (23m33s); Acceptance stage (lab-rest) pass (16m49s); Acceptance stage (leastpriv) pass (7m28s); Acceptance stage
+  (meta) pass (40m57s); Acceptance stage (prodlike) pass (37m4s); Acceptance stage (prodlike-cycle) pass (17m52s); Acceptance stage
+  (prodlike-final) pass (47m23s); Acceptance stage (prodlike-identity) pass (22m36s); Acceptance stage (prodlike-policy) pass (13m35s);
+  Acceptance stage (prodlike-settlement) pass (14m10s); CI pass (41m26s); CodeQL pass (16m59s); Dedupe post-merge run pass (7s); E2E
+  pass (16m33s); Gitleaks pass (50s); Reuse check pass (29s).
+- Its runs: 47578321423 (`0f59b5c6`, cancelled by the next push; prodlike-settlement already green), 47582441093 (`936f12a8`, unit
+  `ScriptInvocationArchitectureTests`, cancelled by the fix), 47584575577 (`9038da4b`: AC-SEP-61c's clean-up flake, then 18/18 on the
+  re-run), 47596273011 (`230029d1`, 18/18 but prodlike-settlement 16 min 6 s of its limit 17), 47602890227 (`7289eba0`: AC-WF-46j's
+  s2s42 flake, then 18/18 on the re-run). The GHCR build 47578441739 (`0f59b5c63236`, deployed on the demo; the commits after it touch
+  tests, CI limits and documents only).
+- Actions minutes (job time): the build 50; the PR runs 295, 104, 719, 359, 681 — 2,208 in all.
+- **Merge commit** `87c19e26fa74` on main; `main` = `origin/main` = `87c19e26fa74` after `git pull --ff-only`.
+- **Post-merge run** 47696528720 on main: success, 20:15:49Z → 20:16:56Z (the green run reused).
+- main's scheduled run 47636563212 (10:05Z, on `8e99e0c9`, before this merge) failed on the same AC-WF-46j flake: a follow-up for its
+  readiness wait after the s2s42 overlay (not this plan's path).
+- Merged by agent on owner instruction (UTC): 2026-12-06T20:15:46Z
+
+## Next step (exact)
+
+PLAN-64 is merged. Nothing left but stopping the keep-awake (PID 2108500) — done at the end of this turn. The backup folder
+`/opt/hrm/backups/pre-plan64-20261205T224206Z` stays on the demo until the owner deletes it.

@@ -1,4 +1,4 @@
-# FUN-003 — حزمة UAT (ReadyForSign-off)
+# FUN-003 — حزمة UAT (Template)
 
 | # | سيناريو | نتيجة متوقعة | توقيع |
 |---|---|---|---|
@@ -13,4 +13,4 @@
 | U9 | إنهاء انتداب | Close يستعيد عبر cancel/compensate | |
 | U10 | Intervention Cancel | ICancel*Saga | |
 
-**الحالة:** ReadyForSign-off — التوقيع الخارجي الرسمي ضمن UAT-001.
+**الحالة:** Template — قالب لم يوقَّع بعد (D-V1-2، PLAN-65): يوقّعه مالك المنتج بملء عمود التوقيع (الاسم والدور والتاريخ) وربط كل سطر بمجلد دليل حي من `acceptance-evidence/` من تشغيل `main`. التوقيع الخارجي الرسمي ضمن UAT-001.

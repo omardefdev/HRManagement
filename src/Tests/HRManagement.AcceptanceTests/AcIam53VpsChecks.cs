@@ -14,6 +14,8 @@ namespace HRManagement.AcceptanceTests;
 /// closed requests (one cancelled, one rejected) with their audit rows; the active pay profiles are compared before and after by their
 /// count and the checksum P0 recorded (employee and salary of every active profile).
 /// </summary>
+[Trait("Plan", "53")]
+[Trait("Wave", "1")]
 public partial class AcOps36VpsBootTests
 {
     private const string Iam53Processor = "e2e-payroll-processor";

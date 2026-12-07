@@ -386,10 +386,10 @@ public sealed class JourneyEvidence
         Write("timing.json", _timing);
         foreach (var (name, placeholder) in new (string, object)[]
                  {
-                     ("before.json", new { explicitDomainSnapshot = false, note = "No pre-action snapshot captured." }),
-                     ("after.json", new { explicitDomainSnapshot = false, outcome = status, stageReached = Stage }),
-                     ("audit.json", new { explicitAuditQuery = false, note = "No audit query captured." }),
-                     ("db-checks.json", new { explicitDatabaseQuery = false })
+                     ("before.json", new { domainSnapshot = "none", note = "No pre-action snapshot captured." }),
+                     ("after.json", new { domainSnapshot = "none", outcome = status, stageReached = Stage }),
+                     ("audit.json", new { auditQuery = "none", note = "No audit query captured." }),
+                     ("db-checks.json", new { databaseQuery = "none" })
                  })
         {
             if (!File.Exists(Path.Combine(Folder, name))) Write(name, placeholder);

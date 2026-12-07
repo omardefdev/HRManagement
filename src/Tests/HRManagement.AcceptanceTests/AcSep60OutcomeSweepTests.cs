@@ -11,6 +11,8 @@ namespace HRManagement.AcceptanceTests;
 /// (<c>AlreadyTerminal</c>), and the sweep applies the other's after <c>StaleAfterMinutes</c>. A forged outcome naming an unlinked
 /// instance is ignored and logged.
 /// </summary>
+[Trait("Plan", "60")]
+[Trait("Wave", "1")]
 [RequiredAcceptance]
 public class AcSep60OutcomeSweepTests
 {
