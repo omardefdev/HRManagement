@@ -113,6 +113,9 @@ public class AcV1Wave1ClosureTests
                 .Select(e => (e.GetProperty("class").GetString()!, $"{part}:{e.GetProperty("group").GetString()}")))
             .ToList();
 
+    /// <summary>The ACs of the final group itself, written in the same run as this test.</summary>
+    private static readonly HashSet<string> FinalGroupAcs = new(StringComparer.Ordinal) { "AC-V1-65", "AC-QA-41" };
+
     private static JsonDocument Summarize()
     {
         var run = AcceptanceRunContext.Current;
@@ -147,7 +150,10 @@ public class AcV1Wave1ClosureTests
 
         using var summary = Summarize();
         var rows = summary.RootElement.GetProperty("rows").EnumerateArray().ToList();
-        var bad = rows.Where(row => row.GetProperty("status").GetString() is "Stale" or "Incomplete" or "Fail" or "Blocked")
+        // The final group's own folders (this class's and AC-QA-41's) are being written while this test reads the run: the guard
+        // judges them after the run, as every other folder.
+        var bad = rows.Where(row => !FinalGroupAcs.Contains(row.GetProperty("ac").GetString() ?? ""))
+            .Where(row => row.GetProperty("status").GetString() is "Stale" or "Incomplete" or "Fail" or "Blocked")
             .Select(row => $"{row.GetProperty("ac").GetString()}: {row.GetProperty("status").GetString()}").ToList();
         var shortSha = run.SourceSha is { Length: >= 12 } sha ? sha[..12] : run.SourceSha ?? "";
         var images = rows.Where(row => row.GetProperty("status").GetString() == "Pass")
@@ -209,17 +215,24 @@ public class AcV1Wave1ClosureTests
             .ToList();
         var missingClasses = classes.Where(c => !first.Any(o => o.Class == c) || !second.Any(o => o.Class == c)).ToList();
 
-        // The evidence of the second pass, under repeat/<part>-<group>/, against the first pass's folder of the same AC.
-        var root = AcceptanceHarness.EvidenceRoot;
-        var repeatRoot = Path.Combine(root, "repeat");
+        // The evidence of the second pass, under repeat/<part>-<group>/ of the folder of the stage that repeated (this run's own
+        // evidence in one run; a downloaded stage's acceptance-evidence/ in a stage job), against that folder's first pass of the AC.
         var compared = new List<string>();
         var evidenceDifferences = new List<string>();
-        if (Directory.Exists(repeatRoot))
+        foreach (var folder in RunFolders())
         {
+            var root = folder == RunFolders()[0] ? AcceptanceHarness.EvidenceRoot : Path.Combine(folder, "acceptance-evidence");
+            var repeatRoot = Path.Combine(root, "repeat");
+            if (!Directory.Exists(repeatRoot))
+                continue;
             foreach (var resultFile in Directory.EnumerateFiles(repeatRoot, "result.json", SearchOption.AllDirectories))
             {
-                var relative = Path.GetRelativePath(repeatRoot, Path.GetDirectoryName(resultFile)!);
-                var acFolder = string.Join('/', relative.Replace('\\', '/').Split('/').Skip(1));
+                var relative = Path.GetRelativePath(repeatRoot, Path.GetDirectoryName(resultFile)!).Replace('\\', '/').Split('/');
+                // repeat/<part>-<group>/: only the stages marked repeat (prodLike-v1 for prodLike:v1), as for the test results.
+                var dash = relative[0].IndexOf('-', StringComparison.Ordinal);
+                if (dash < 0 || !repeated.Contains(relative[0][..dash] + ":" + relative[0][(dash + 1)..]))
+                    continue;
+                var acFolder = string.Join('/', relative.Skip(1));
                 var firstFile = Path.Combine(root, acFolder, "result.json");
                 compared.Add(acFolder);
                 var secondStatuses = Statuses(resultFile);
