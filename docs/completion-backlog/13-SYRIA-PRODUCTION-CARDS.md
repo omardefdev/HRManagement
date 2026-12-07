@@ -61,7 +61,9 @@
 
 ## SYR-005 — حزم الأجر والتعويض والضريبة المؤرخة
 
-- **الحالة:** Blocked — لا دليل حي بعد (PLAN-65، D-V1-1): الدليل المنتظر `AC-PAY-54` من تشغيل Acceptance على `main`، ثم توقيع مالك المنتج (D-V1-3). الحالة السابقة: Done (Decree 67/68 wage/compensation/tax rule pack structure; base/compensation/taxable/insurable separation; governance; docs, tests)
+- **الحالة:** Blocked — بانتظار توقيع مالك المنتج (D-V1-3): دليلها الحي `AC-PAY-54` Pass يثبت ادعاءه في تشغيل CI 47919454105 (PLAN-65: التشغيل الأخضر الكامل لـ PR #70، على شجرة `main` `add3eba1` مع إدخالات gitleaks الثلاثة للدليل؛ وتشغيل `main` 47877645784 بالنتيجة نفسها)؛ لا تصير Done إلا بسطر توقيعه. الحالة السابقة: Done (Decree 67/68 wage/compensation/tax rule pack structure; base/compensation/taxable/insurable separation; governance; docs, tests)
+- **الدليل الحي:** acceptance-evidence/AC-PAY-54
+- **تشغيل CI:** 47919454105
 - **الأولوية/الحجم/المسؤول:** P0-National / XL / Ministry of Finance + Payroll Product Owner
 - **النطاق:** جداول 67/2026 و68/2026 وملحقاتها؛ الزيادات النوعية؛ التعويضات الملغاة/المستمرة؛ البعيد وشبه البعيد؛ الحد الأدنى؛ علاوة الترفيع؛ شرائح ضريبة الدخل النافذة فقط؛ الحسميات؛ التمويل؛ قواعد التقريب؛ جهة/مسمى/نظام الاستحقاق.
 - **معايير القبول:** rule pack موقع من المالية؛ فصل base wage عن compensation وtaxable/insurable bases؛ لا تطبيق للإصلاح الضريبي المقترح قبل نفاذه؛ منع ازدواج 67/68 والفئات المستثناة؛ simulation وdiff قبل التفعيل؛ four-eyes؛ rollback يوقف الدفع ولا يمحو نتائج سابقة.

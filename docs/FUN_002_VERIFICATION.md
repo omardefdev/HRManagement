@@ -14,4 +14,4 @@ FUN-003، FUN-005 عمق أصول/بطاقة، FUN-006، PAY-003 Reverse داخ�
 
 ## إغلاق
 
-**الحالة:** Blocked — لا دليل حي بعد (PLAN-65، D-V1-1): الدليل المنتظر `AC-SEP-60`..`AC-SEP-64` (PLAN-60..64) من تشغيل Acceptance على `main`، ثم توقيع مالك المنتج (D-V1-3). كانت: «FUN-002 = Done» مع تحديث TRACEABILITY / PROCESS_SAGAS.
+**الحالة:** Blocked — بانتظار توقيع مالك المنتج (D-V1-3): دليلها الحي `AC-SEP-60`..`AC-SEP-64` (PLAN-60..64) Pass في التشغيل 47919454105 (PLAN-65؛ وتشغيل `main` 47877645784 بالنتيجة نفسها). كانت: «FUN-002 = Done» مع تحديث TRACEABILITY / PROCESS_SAGAS.

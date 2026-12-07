@@ -394,7 +394,9 @@
 
 ## PROD-001 — منصة سياسات وسير عمل ونماذج مؤرخة
 
-- **الحالة:** Blocked — لا دليل حي بعد (PLAN-65، D-V1-1): الدليل المنتظر `AC-POL-47`، `AC-POL-49` و`AC-10` من تشغيل Acceptance على `main`، ثم توقيع مالك المنتج (D-V1-3). الحالة السابقة: Done (production policy-platform binding)
+- **الحالة:** Blocked — بانتظار توقيع مالك المنتج (D-V1-3): دليلها الحي `AC-POL-47`، `AC-POL-49` و`AC-10` Pass يثبت ادعاءه في تشغيل CI 47919454105 (PLAN-65: التشغيل الأخضر الكامل لـ PR #70، على شجرة `main` `add3eba1` مع إدخالات gitleaks الثلاثة للدليل؛ وتشغيل `main` 47877645784 بالنتيجة نفسها)؛ لا تصير Done إلا بسطر توقيعه. الحالة السابقة: Done (production policy-platform binding)
+- **الدليل الحي:** acceptance-evidence/AC-POL-47، acceptance-evidence/AC-POL-49، acceptance-evidence/AC-10
+- **تشغيل CI:** 47919454105
 - **الأولوية/الحجم/المسؤول:** P1-National / XL / Product Platform + Legal
 - **النطاق:** policy/rule/workflow/form templates كبيانات versioned؛ effective dates؛ four-eyes publication؛ simulation؛ rollback؛ tenant inheritance/override؛ no arbitrary code؛ audit/diff؛ ربط تشغيلي عند الإقلاع/CI.
 - **معايير القبول:** تغيير قانون/مسار معتمد دون deploy أو fork؛ الماضي يستخدم نسخته؛ simulation على بيانات اصطناعية؛ invalid policy لا تنشر؛ override لا يتجاوز national mandatory controls.
@@ -406,7 +408,7 @@
   - `ProdPolicy/` في ServiceDefaults + `AddProdPolicy` على Gateway/Payroll/HR.Core
   - `prod001-policy-platform-runtime-validate.ps1` (تشغيل/CI)
   - [ADR-PROD-001-production-policy-platform-binding.md](../ADR-PROD-001-production-policy-platform-binding.md)؛ [PROD_001_ADOPTION_MINUTES.md](../PROD_001_ADOPTION_MINUTES.md)؛ [PROD_001_INDEPENDENT_REVIEW_WAIVER.md](../PROD_001_INDEPENDENT_REVIEW_WAIVER.md)
-  - [PROD_001_UAT_PACK.md](../PROD_001_UAT_PACK.md) Template (لم توقَّع بعد؛ D-V1-2)؛ [PROD_001_VERIFICATION.md](../PROD_001_VERIFICATION.md)؛ `Prod001PolicyPlatformPackTests` + `Prod001ProductionBindingTests` (اختبارات تقرأ JSON ونصاً، وتستدعي حراس `IPolicyPlatformClaimGuard` مباشرة: خمسة منها بلا مستدعٍ في الإنتاج؛ فلا تُذكر دليلاً. الدليل الحي المنتظر: `AC-POL-47` و`AC-POL-49` و`AC-10`)
+  - [PROD_001_UAT_PACK.md](../PROD_001_UAT_PACK.md) Template (لم توقَّع بعد؛ D-V1-2)؛ [PROD_001_VERIFICATION.md](../PROD_001_VERIFICATION.md)؛ `Prod001PolicyPlatformPackTests` + `Prod001ProductionBindingTests` (اختبارات تقرأ JSON ونصاً، وتستدعي حراس `IPolicyPlatformClaimGuard` مباشرة: خمسة منها بلا مستدعٍ في الإنتاج؛ فلا تُذكر دليلاً. الدليل الحي (Pass في التشغيل 47919454105، PLAN-65): `AC-POL-47` و`AC-POL-49` و`AC-10`)
   - مزامنة blocker PROD-001 في مصفوفة STR-004 → Satisfied؛ SoftBlockedIds = ONB-001 فقط
 - **Blockers المتبقية (كما في `policy-platform-matrix.json`، الذي يقرؤه `ProdPolicyEvaluator` عند الإقلاع؛ PLAN-65 وحّد الوثائق عليه):** PAY-002/GOV-002/STR-002 = Satisfied؛ live-policy-engine وlive-workflow-runtime = Satisfied (المحرك موصول: `PolicyOrchestrator` والدفتر وربط سير العمل؛ في الإنتاج خمسة مجالات محكومة بوضع Shadow، D-POL-13، وEnforce على مكدس اختبار PLAN-49 وحده)؛ live-form-designer = Blocked (قوالب نماذج مختبرية فقط)؛ PROD-002 وONB-001 = Satisfied في المصفوفة
 - **لاحقاً (خارج هذا الربط):** PROD-001a–e محرك حي / workflow / forms / override / WF-001
