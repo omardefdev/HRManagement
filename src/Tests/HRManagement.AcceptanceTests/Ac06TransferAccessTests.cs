@@ -19,6 +19,8 @@ public class Ac06TransferAccessTests
 {
     private const string Ac = "AC-06";
     private const string MovementsDb = "hr_movements_db";
+    // The saga's end on the request: ApprovalStatus.Executed, written by the movements consumer (SagaSupportConsumers).
+    private static readonly string Executed = ((int)HRManagement.SharedKernel.Enums.ApprovalStatus.Executed).ToString(System.Globalization.CultureInfo.InvariantCulture);
     private static readonly TimeSpan SagaWindow = TimeSpan.FromMinutes(3);
 
     [SkippableFact]
@@ -73,7 +75,7 @@ public class Ac06TransferAccessTests
             state => state.Split('|')[0] is "Completed" or "AwaitingIntervention" or "Cancelled", SagaWindow);
         var unitAfter = await UntilAsync("his unit in HR.Core", () => UnitAsync(employee), unit => unit == toUnit.ToString("D"), TimeSpan.FromMinutes(1));
         var request = await V1Evidence.TextAsync(MovementsDb,
-            $"SELECT \"Status\"::text || '|' || COALESCE(\"ExecutedAt\"::text,'') || '|' || COALESCE(\"ApprovedBy\"::text,'') || '|' || COALESCE(\"RequestedBy\"::text,'') FROM \"TransferRequests\" WHERE \"Id\"='{transfer}';");
+            $"SELECT \"Status\"::text || '|' || COALESCE(\"UpdatedAt\"::text,'') || '|' || COALESCE(\"ApprovedBy\"::text,'') || '|' || COALESCE(\"RequestedBy\"::text,'') FROM \"TransferRequests\" WHERE \"Id\"='{transfer}';");
         var recordsAfter = await V1Evidence.TextAsync(V1Evidence.CoreDb,
             $"SELECT count(*)::text || '|' || count(*) FILTER (WHERE \"EndDate\" IS NULL)::text || '|' || COALESCE(max(\"OrgUnitId\"::text) FILTER (WHERE \"EndDate\" IS NULL), '') FROM \"EmploymentRecords\" WHERE \"EmployeeId\"='{employee:D}';");
 
@@ -85,7 +87,7 @@ public class Ac06TransferAccessTests
         {
             employee,
             transfer,
-            request = new { status = parts[0], executedAt = parts[1], approvedBy = parts[2], requestedBy = parts[3] },
+            request = new { status = parts[0], executed = parts[0] == Executed, updatedAt = parts[1], approvedBy = parts[2], requestedBy = parts[3] },
             saga,
             unitBefore = fromUnit,
             unitAfter,
@@ -97,7 +99,7 @@ public class Ac06TransferAccessTests
 
         Assert.Equal("Completed", saga.Split('|')[0]);
         Assert.Equal(toUnit.ToString("D"), unitAfter);
-        Assert.False(string.IsNullOrEmpty(parts[1]), "the transfer has no execution time");
+        Assert.Equal(Executed, parts[0]);
         Assert.NotEqual(parts[2], parts[3]);
         var after = recordsAfter.Split('|');
         Assert.Equal(int.Parse(recordsBefore.Split('|')[0], System.Globalization.CultureInfo.InvariantCulture) + 1, int.Parse(after[0], System.Globalization.CultureInfo.InvariantCulture));

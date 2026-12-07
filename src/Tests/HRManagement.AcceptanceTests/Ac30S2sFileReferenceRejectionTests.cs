@@ -7,7 +7,8 @@ namespace HRManagement.AcceptanceTests;
 
 /// <summary>
 /// AC-30 (IAM-004): a service may add a reference to a file only with the reference scope. svc-hr-core with the scope adds one;
-/// svc-payroll without it is refused (403) and adds nothing. PLAN-65: the calls made here to File.Storage directly (as a service calls
+/// svc-payroll, which holds no File.Storage scope, cannot obtain a token File.Storage accepts (the audience api-file-storage comes
+/// with that scope only), so its call is refused as unauthenticated (401) and adds nothing. PLAN-65: the calls made here to File.Storage directly (as a service calls
 /// it, not through the gateway), "no side effect" proved in C# by the file's references counted in file_storage_db before, after the
 /// allowed call and after the refused one; a new file for each run.
 /// </summary>
@@ -31,7 +32,7 @@ public class Ac30S2sFileReferenceRejectionTests
             1. a-file-custodian uploads a PDF (new for this run) through the gateway.
             2. file_storage_db.FileReferences of the file: counted before.
             3. svc-hr-core with scope file-storage.references POSTs /api/files/{id}/references to File.Storage -> 200; one more reference.
-            4. svc-payroll without that scope POSTs the same -> 403; the count is unchanged.
+            4. svc-payroll (no File.Storage scope, so no api-file-storage audience) POSTs the same -> 401; the count is unchanged.
             """);
 
         using var http = await AcceptanceHarness.CreateAuthorizedClientAsync(custodian, correlationId);
@@ -73,7 +74,7 @@ public class Ac30S2sFileReferenceRejectionTests
 
         Assert.Equal(HttpStatusCode.OK, valid.StatusCode);
         Assert.Equal(before + 1, afterValid);
-        Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, refused.StatusCode);
         Assert.Equal(afterValid, afterRefused);
         recorder.WriteResult("Pass");
     }

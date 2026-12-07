@@ -42,7 +42,8 @@ public class Ac10EnforcePolicyTests
             3. a-management-approver (another person) publishes it -> 200; hr_core_db: the version Published, its EffectiveFrom set.
             4. central-a creates a requisition on that position and submits it: refused, the requisition stays a Draft with no workflow
                instance; the ledger row: Core.Recruitment, SubmitForApproval, Enforce, not allowed, the AC-10 rule matched.
-            5. Restore: central-a's draft without the AC-10 rules, published by a-management-approver; hr_core_db: the AC-10 version's
+            5. Restore: central-a's draft without the AC-10 rules (the explicit withdraw-all draft when the override held nothing else),
+               published by a-management-approver; hr_core_db: the AC-10 version's
                EffectiveTo is set by that publication. The requisition is cancelled.
             """);
 
@@ -146,15 +147,36 @@ public class Ac10EnforcePolicyTests
             return new Restored(null, "", await Sql($"SELECT COALESCE(\"EffectiveTo\"::text,'') FROM \"PolicyTemplateVersions\" WHERE \"Id\"='{ac10Version:D}';"));
         }
 
+        // The override's other rules: on a fresh stack agency A's Core.Recruitment override exists only for AC-10, so removing its
+        // rules would leave an empty version, which publish refuses (PolicyPublishService). The product's way back is then the
+        // explicit withdraw-all draft (PLAN-47, CreatePolicyDraftRequest.WithdrawAllRules).
+        var others = await Sql($"""
+            SELECT count(*) FROM "PolicyRules" r JOIN "PolicyTemplateVersions" v ON v."Id" = r."PolicyTemplateVersionId"
+            WHERE v."PolicyTemplateId" = '{template:D}' AND v."Status" = 'Published' AND v."EffectiveTo" IS NULL AND r."RuleKey" NOT LIKE '{key}%';
+            """);
         await DiscardOpenDraftAsync(author);
-        var successor = await DraftAsync(author);
-        var rules = (await Sql($"SELECT string_agg(\"Id\"::text, ',') FROM \"PolicyRules\" WHERE \"PolicyTemplateVersionId\"='{successor:D}' AND \"RuleKey\" LIKE '{key}%';"))
-            .Split(',', StringSplitOptions.RemoveEmptyEntries);
-        foreach (var rule in rules)
+        Guid successor;
+        if (others == "0")
         {
-            var (removed, body) = await SendAsync(author, HttpMethod.Delete, $"api/hr-core/api/policies/versions/{successor:D}/rules/{rule}");
+            var (created, createdBody) = await SendAsync(author, HttpMethod.Post, $"api/hr-core/api/policies/templates/{template:D}/drafts",
+                new { withdrawAllRules = true, reason = "AC-10 restore: the override held only the AC-10 rules" });
             if (!quiet)
-                Assert.True(removed == HttpStatusCode.OK, $"remove {rule} -> {(int)removed} {Error(body)}");
+                Assert.True(created == HttpStatusCode.OK, $"withdraw-all draft -> {(int)created} {Error(createdBody)}");
+            if (created != HttpStatusCode.OK)
+                return new Restored(null, "", await Sql($"SELECT COALESCE(\"EffectiveTo\"::text,'') FROM \"PolicyTemplateVersions\" WHERE \"Id\"='{ac10Version:D}';"));
+            successor = createdBody.GetProperty("id").GetGuid();
+        }
+        else
+        {
+            successor = await DraftAsync(author);
+            var rules = (await Sql($"SELECT string_agg(\"Id\"::text, ',') FROM \"PolicyRules\" WHERE \"PolicyTemplateVersionId\"='{successor:D}' AND \"RuleKey\" LIKE '{key}%';"))
+                .Split(',', StringSplitOptions.RemoveEmptyEntries);
+            foreach (var rule in rules)
+            {
+                var (removed, body) = await SendAsync(author, HttpMethod.Delete, $"api/hr-core/api/policies/versions/{successor:D}/rules/{rule}");
+                if (!quiet)
+                    Assert.True(removed == HttpStatusCode.OK, $"remove {rule} -> {(int)removed} {Error(body)}");
+            }
         }
         var (published, publishedBody) = await SendAsync(approver, HttpMethod.Post, $"api/hr-core/api/policies/templates/{successor:D}/publish", new { evidenceRef = "AC-10 restore" });
         if (!quiet)

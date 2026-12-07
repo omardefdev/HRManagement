@@ -58,7 +58,7 @@ public class Ac08QuarantineReconciliationTests
         recorder.CaptureHttp("patch-quarantined", "PATCH", $"/api/hr-core/api/employees/{employee:D}", (int)blocked.StatusCode, blockedBody);
 
         var resolve = await adminHttp.PostAsJsonAsync($"api/hr-core/api/tenant-quarantine/{entry:D}/resolve",
-            new { resolution = "AssignTenant", assignedTenantId = AcceptanceSeedIds.AgencyAId, reason = "AC-08 acceptance reconciliation" });
+            new { resolution = "AssignTenant", assignedTenantId = AcceptanceSeedIds.AgencyAId, reason = Reason });
         recorder.CaptureHttp("resolve", "POST", $"/api/hr-core/api/tenant-quarantine/{entry:D}/resolve", (int)resolve.StatusCode, await resolve.Content.ReadAsStringAsync());
 
         var after = await StateAsync(employee, entry);
@@ -74,11 +74,14 @@ public class Ac08QuarantineReconciliationTests
         Assert.Equal(HttpStatusCode.Conflict, blocked.StatusCode);
         Assert.Contains(QuarantinedRecordException.ErrorCode, blockedBody, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(HttpStatusCode.OK, resolve.StatusCode);
-        Assert.Equal($"{AcceptanceSeedIds.AgencyAId:D}|resolved|AssignTenant|{AcceptanceSeedIds.AgencyAId:D}", after);
+        // The entry keeps the decision and its reason (TenantQuarantineController: "AssignTenant: <reason>").
+        Assert.Equal($"{AcceptanceSeedIds.AgencyAId:D}|resolved|AssignTenant: {Reason}|{AcceptanceSeedIds.AgencyAId:D}", after);
         Assert.False(listedAfter, "the quarantine API still lists the resolved entry");
         Assert.Equal(HttpStatusCode.OK, allowed.StatusCode);
         recorder.WriteResult("Pass");
     }
+
+    private const string Reason = "AC-08 acceptance reconciliation";
 
     /// <summary>The employee's tenant and his entry's state: "tenant|open|" or "tenant|resolved|resolution|assigned tenant".</summary>
     private static Task<string> StateAsync(Guid employee, Guid entry) =>
