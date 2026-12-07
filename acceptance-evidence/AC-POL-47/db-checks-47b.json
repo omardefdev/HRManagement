@@ -1,0 +1,36 @@
+{
+  "draftB": "899fa5d5-f52d-46cb-bb8e-59a15a5475f9",
+  "rulesBefore": 3,
+  "refusals": [
+    {
+      "key": "ACC-P47-B1",
+      "status": 400,
+      "path": "$.when.when",
+      "error": "$.when.when: \u062E\u0627\u0635\u064A\u0629 \u063A\u064A\u0631 \u0645\u0639\u0631\u0648\u0641\u0629 \u0022when\u0022: \u0627\u0644\u0645\u0633\u0645\u0648\u062D all \u0623\u0648 any \u0623\u0648 not \u0623\u0648 \u0648\u0631\u0642\u0629 field/operator/value"
+    },
+    {
+      "key": "ACC-P47-B2",
+      "status": 400,
+      "path": "$.when.all[0].operator",
+      "error": "$.when.all[0].operator: \u0639\u0627\u0645\u0644 \u063A\u064A\u0631 \u0645\u0639\u0631\u0648\u0641 \u0022LessThanOrEqualz\u0022: \u0627\u0644\u0645\u0633\u0645\u0648\u062D Equals\u060C NotEquals\u060C GreaterThan\u060C LessThan\u060C GreaterThanOrEqual\u060C LessThanOrEqual\u060C Contains\u060C In"
+    },
+    {
+      "key": "ACC-P47-B3",
+      "status": 400,
+      "path": "$.when.all[0].field",
+      "error": "$.when.all[0].field: \u0627\u0644\u062D\u0642\u0644 \u0022employeeName\u0022 \u0644\u064A\u0633 \u0641\u064A \u0645\u062E\u0637\u0637 \u062D\u0642\u0627\u0626\u0642 \u0627\u0644\u0645\u062C\u0627\u0644 Assets.Custody"
+    },
+    {
+      "key": "ACC-P47-B4",
+      "status": 400,
+      "path": "$.then[0].params.workflowCode",
+      "error": "$.then[0].params.workflowCode: \u0644\u0627 \u062A\u0639\u0631\u064A\u0641 \u0645\u0633\u0627\u0631 \u0645\u0646\u0634\u0648\u0631\u0627\u064B \u0628\u0627\u0644\u0631\u0645\u0632 NOPE | $.then[0].effect: \u0644\u0627 \u062A\u0637\u0644\u0642 \u0627\u0644\u062C\u0647\u0629 \u0645\u0633\u0627\u0631\u0627\u064B \u0641\u064A \u0645\u062C\u0627\u0644 \u0644\u0644\u0633\u064A\u0627\u0633\u0629 \u0627\u0644\u0648\u0637\u0646\u064A\u0629 \u0641\u064A\u0647 \u0645\u0633\u0627\u0631 (D-POL-4)"
+    },
+    {
+      "key": "ACC-P47-B5",
+      "status": 400,
+      "path": "$.then",
+      "error": "$.then: \u0627\u0644\u0623\u062B\u0631 (Then) \u0645\u0635\u0641\u0648\u0641\u0629 \u0641\u0627\u0631\u063A\u0629: \u0627\u0644\u0642\u0627\u0639\u062F\u0629 \u0628\u0644\u0627 \u0623\u062B\u0631 \u0644\u0627 \u062A\u064F\u0642\u0628\u0644"
+    }
+  ]
+}

@@ -1,16 +1,16 @@
 {
   "step": "25d-25d-step-3-a-management-approver",
   "method": "POST",
-  "url": "/ui/hr-core/SelectionCommittees/ApproveWorkflow/479d0d24-4da8-4042-bcae-abddf9693445",
+  "url": "/ui/hr-core/SelectionCommittees/ApproveWorkflow/59684703-b215-444d-b1a7-34389966455d",
   "statusCode": 200,
-  "capturedAtUtc": "2026-11-06T20:53:05.4313229Z",
+  "capturedAtUtc": "2026-12-07T21:48:54.4170805Z",
   "body": {
     "fields": [
-      "SessionId=479d0d24-4da8-4042-bcae-abddf9693445",
+      "SessionId=59684703-b215-444d-b1a7-34389966455d",
       "Comments=PLAN-25 25d-step-3"
     ],
     "postStatus": 302,
-    "redirect": "/ui/hr-core/SelectionCommittees/Details/479d0d24-4da8-4042-bcae-abddf9693445",
-    "final": "/ui/hr-core/SelectionCommittees/Details/479d0d24-4da8-4042-bcae-abddf9693445"
+    "redirect": "/ui/hr-core/SelectionCommittees/Details/59684703-b215-444d-b1a7-34389966455d",
+    "final": "/ui/hr-core/SelectionCommittees/Details/59684703-b215-444d-b1a7-34389966455d"
   }
 }

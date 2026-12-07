@@ -1,0 +1,14 @@
+{
+  "step": "54a-import-payroll-processor",
+  "method": "POST",
+  "url": "/api/payroll/frameworks/import",
+  "statusCode": 201,
+  "capturedAtUtc": "2026-12-07T21:56:05.5654235Z",
+  "body": {
+    "frameworkId": "c43f47c4-7a15-45dc-b314-82fa020a08b4",
+    "code": "LAW_50_2004_AC54",
+    "versionNumber": 1,
+    "status": "Draft",
+    "contentHash": null
+  }
+}

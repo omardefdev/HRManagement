@@ -1,0 +1,7 @@
+{
+  "step": "process",
+  "method": "POST",
+  "url": "/ui/idcard/CardRequests/ProcessRequest/567f6b13-db18-477d-b7d4-b6e2c02d1884",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:49:02.8684818Z"
+}

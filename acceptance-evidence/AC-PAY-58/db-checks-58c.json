@@ -1,0 +1,26 @@
+{
+  "run": "3fd1bec2-b114-4369-bb5a-be23c4022afa",
+  "total": "286267295.00",
+  "firstAnswer": {
+    "id": "3fd1bec2-b114-4369-bb5a-be23c4022afa",
+    "status": "UnderReview",
+    "approvalsGiven": 1,
+    "approvalsRequired": 2,
+    "progress": "\u0627\u0639\u062A\u0645\u0627\u062F 1 \u0645\u0646 2"
+  },
+  "afterFirst": 3,
+  "approveAgain": 400,
+  "approveAgainError": "\u0633\u0628\u0642 \u0623\u0646 \u0627\u0639\u062A\u0645\u062F\u062A\u064E \u0647\u0630\u0627 \u0627\u0644\u062A\u0634\u063A\u064A\u0644: \u0627\u0644\u0627\u0639\u062A\u0645\u0627\u062F \u0627\u0644\u062A\u0627\u0644\u064A \u0644\u0645\u0639\u062A\u0645\u062F \u0622\u062E\u0631.",
+  "afterAgain": 3,
+  "secondAnswer": {
+    "id": "3fd1bec2-b114-4369-bb5a-be23c4022afa",
+    "status": "Approved",
+    "approvalsGiven": 2,
+    "approvalsRequired": 2,
+    "progress": "\u0627\u0639\u062A\u0645\u0627\u062F 2 \u0645\u0646 2"
+  },
+  "afterSecond": 4,
+  "approvals": "2|2",
+  "cancelled": 200,
+  "leftovers": "2|1|0|0|0|0"
+}

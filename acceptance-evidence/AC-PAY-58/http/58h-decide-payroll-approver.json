@@ -1,0 +1,10 @@
+{
+  "step": "58h-decide-payroll-approver",
+  "method": "POST",
+  "url": "/api/payroll/dual-control/2b387d55-3ef7-4873-880d-2ca8e38a79a8/decide",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:49:41.9974286Z",
+  "body": {
+    "id": "2b387d55-3ef7-4873-880d-2ca8e38a79a8"
+  }
+}

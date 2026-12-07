@@ -1,0 +1,5 @@
+{
+  "navbar": "linear-gradient(135deg, rgb(107, 31, 42) 0%, rgb(74, 21, 32) 100%)",
+  "card": "rgb(255, 255, 255)",
+  "button": "linear-gradient(135deg, rgb(107, 31, 42) 0%, rgb(138, 43, 56) 100%)"
+}

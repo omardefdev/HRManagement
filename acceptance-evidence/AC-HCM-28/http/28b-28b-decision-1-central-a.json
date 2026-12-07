@@ -3,17 +3,17 @@
   "method": "POST",
   "url": "/ui/hr-core/SelectionCommittees/UpsertDecision",
   "statusCode": 200,
-  "capturedAtUtc": "2026-11-06T21:21:13.5068666Z",
+  "capturedAtUtc": "2026-12-07T21:49:55.1401717Z",
   "body": {
     "fields": [
-      "sessionId=a8ef91a6-20b1-4ab4-936e-cce876759db0",
+      "sessionId=8c5cc7ff-43f4-436c-942b-0cacd162e403",
       "applicationId=59f7f5cb-f384-8c4c-a8aa-8137f8e324c3",
       "recommendation=Recommend",
       "proposedRank=1",
       "rationale=AC-HCM-28b"
     ],
     "postStatus": 302,
-    "redirect": "/ui/hr-core/SelectionCommittees/Details/a8ef91a6-20b1-4ab4-936e-cce876759db0#decisions",
-    "final": "/ui/hr-core/SelectionCommittees/Details/a8ef91a6-20b1-4ab4-936e-cce876759db0"
+    "redirect": "/ui/hr-core/SelectionCommittees/Details/8c5cc7ff-43f4-436c-942b-0cacd162e403#decisions",
+    "final": "/ui/hr-core/SelectionCommittees/Details/8c5cc7ff-43f4-436c-942b-0cacd162e403"
   }
 }

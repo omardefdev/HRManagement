@@ -1,7 +1,13 @@
 {
-  "correlationId": "ec3828b6-7926-42b0-b94d-84f65931b223",
-  "user": "acc-platform-admin",
-  "tenantId": "a0000001-0000-4000-8000-000000000001",
-  "reason": "AC-05 acceptance audit review",
-  "eventType": "PlatformEnterTenant"
+  "source": "gateway_audit_db.security_audit_events",
+  "enter": {
+    "actor": "306d67b9-aae1-5b4e-b782-87c01ebeef3b",
+    "tenantId": "a0000001-0000-4000-8000-000000000001",
+    "detail": "{\u0022reason\u0022:\u0022AC-05 audit review-aceefd\u0022}"
+  },
+  "exit": {
+    "actor": "306d67b9-aae1-5b4e-b782-87c01ebeef3b",
+    "tenantId": "a0000001-0000-4000-8000-000000000001",
+    "detail": ""
+  }
 }

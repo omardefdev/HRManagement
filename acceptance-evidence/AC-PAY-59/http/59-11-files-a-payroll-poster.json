@@ -1,0 +1,22 @@
+{
+  "step": "59-11-files-a-payroll-poster",
+  "method": "GET",
+  "url": "/api/payroll/payment-batches/45a2cb9a-bb92-4add-b902-c1f23bb952ca/files",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:43:05.7451903Z",
+  "body": [
+    {
+      "id": "04c38c04-ac93-4582-849a-ce2b72df670b",
+      "sequence": 1,
+      "kind": "Initial",
+      "controlCount": 1101,
+      "controlTotal": 276019842.27,
+      "sha256": "36fe159dd03bce9094f912a713b872630a211daa8def21f9a39bb54ebb40aec7",
+      "generatedBy": "c2398f04-40a1-8648-9d6c-e3604739150f",
+      "generatedAt": "2026-12-07T21:43:05.443136Z",
+      "supersededById": null,
+      "reissueReason": null,
+      "reissueApprovedBy": null
+    }
+  ]
+}

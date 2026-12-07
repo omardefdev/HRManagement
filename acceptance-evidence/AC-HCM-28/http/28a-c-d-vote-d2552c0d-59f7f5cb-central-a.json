@@ -3,7 +3,7 @@
   "method": "POST",
   "url": "/ui/hr-core/SelectionCommittees/RecordVote",
   "statusCode": 200,
-  "capturedAtUtc": "2026-11-06T21:21:07.2539678Z",
+  "capturedAtUtc": "2026-12-07T21:49:49.1912341Z",
   "body": {
     "fields": [
       "sessionId=a0000001-0000-4000-8000-000000000511",

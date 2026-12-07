@@ -1,0 +1,13 @@
+{
+  "step": "advance-AC-SEP-64-dhpenkih",
+  "method": "FIXTURE",
+  "url": "/fixture/leaver-advance",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:49:10.4927210Z",
+  "body": {
+    "copy": "AC-SEP-64-dhpenkih",
+    "advance": "a50abbf3-29b0-4269-9b33-7d7073cb443e",
+    "amount": 100000,
+    "installments": 12
+  }
+}

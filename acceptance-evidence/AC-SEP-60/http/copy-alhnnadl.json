@@ -1,0 +1,18 @@
+{
+  "step": "copy-alhnnadl",
+  "method": "FIXTURE",
+  "url": "/fixture/leaver-copy",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:54:40.5706952Z",
+  "body": {
+    "template": "a-leaver",
+    "employee": "b2333609-1c2e-4a48-a785-88483f11a1b1",
+    "contract": "36333b03-d025-4258-ada6-53938e6558b8",
+    "unit": "daa47952-5d7b-ee49-8dfb-fb891683ceab",
+    "hireDate": "2026-10-01",
+    "regimeClassified": {
+      "records": 1,
+      "exceptions": 0
+    }
+  }
+}

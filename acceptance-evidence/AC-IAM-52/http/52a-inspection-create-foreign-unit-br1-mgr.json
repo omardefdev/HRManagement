@@ -1,0 +1,16 @@
+{
+  "step": "52a-inspection-create-foreign-unit-br1-mgr",
+  "method": "POST",
+  "url": "/ui/hr-core/FieldInspectionVisits/Create",
+  "statusCode": 404,
+  "capturedAtUtc": "2026-12-07T21:51:04.5509270Z",
+  "body": {
+    "fields": [
+      "Title=AC52-X-42b53362",
+      "VisitDate=2026-12-07",
+      "OrgUnitId=a0000001-0000-4000-8000-000000000104"
+    ],
+    "postStatus": 404,
+    "final": "/ui/hr-core/FieldInspectionVisits/Create"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "EmployeeId": "dfe44251-6760-4ab9-89f7-8678aea6a08a",
+  "CorrelationId": "ab291fe6-3ada-4666-b91b-740a92497ca1",
+  "hops": {
+    "gateway-audit": true,
+    "gateway-log": true,
+    "hr-core-log": true,
+    "hr-contracts-log": true,
+    "payroll-log": true,
+    "auth-directory-consumer-log": true,
+    "auth-directory-side-effect": true
+  },
+  "foundCount": 7,
+  "asked": 7,
+  "authUsersOfTheHire": 1,
+  "gatewayAuditRows": 72,
+  "scriptExit": 0
+}

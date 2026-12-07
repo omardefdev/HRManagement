@@ -1,0 +1,1 @@
+Negative: an approved event, v2, naming an instance the assignment is not linked to: the assignment stays pending and the service logs a warning with that id.

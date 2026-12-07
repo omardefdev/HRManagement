@@ -1,15 +1,7 @@
 {
-  "stage": "after",
-  "explicitDomainSnapshot": false,
-  "outcome": "Pass",
-  "correlationId": "2e0cd1b2-971f-4a2a-90bc-cdb6413af6e6",
-  "httpObservationCount": 5,
-  "lastHttpObservation": {
-    "step": "http-after-resolve",
-    "method": "PATCH",
-    "url": "/api/employees/a0000001-0000-4000-8000-000000000901",
-    "statusCode": 200,
-    "capturedAtUtc": "2026-11-06T21:23:15.1686814Z"
-  },
-  "note": "Outcome is derived from the executed assertions and captured observations."
+  "state": "a0000001-0000-4000-8000-000000000001|resolved|AssignTenant: AC-08 acceptance reconciliation|a0000001-0000-4000-8000-000000000001",
+  "listedAfter": false,
+  "blocked": 409,
+  "resolve": 200,
+  "allowed": 200
 }

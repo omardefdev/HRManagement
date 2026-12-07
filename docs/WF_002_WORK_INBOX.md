@@ -82,7 +82,7 @@ interface IWorkInboxService
 
 ## Acceptance Criteria Mapping
 
-- [x] User sees only own tasks — `AssigneeId` + `TenantId` filtering (live evidence awaited: `AC-WF-23` in `main`'s run)
+- [x] User sees only own tasks — `AssigneeId` + `TenantId` filtering (live: `AC-WF-23` Pass in run 47919454105, PLAN-65)
 - [ ] Count reconciles with sources — the items carry `SourceSystem` + `SourceReferenceId`, but nothing reconciles the counts (PLAN-65: not proven)
 - [ ] Service outage tolerance — the inbox is built from HR.Core's entities and instances when it is read; no store of its own (PLAN-65: not proven)
 - [x] Bulk approval governed — the bulk check applies the evaluator's rules per item, as the delegate and as the principal (PLAN-50)

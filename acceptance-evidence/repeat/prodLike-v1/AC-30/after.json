@@ -1,0 +1,16 @@
+{
+  "stage": "after",
+  "domainSnapshot": "none",
+  "outcome": "Pass",
+  "correlationId": "d13805c7-3f4c-408d-85ac-1a5f31d1ef1d",
+  "httpObservationCount": 3,
+  "lastHttpObservation": {
+    "step": "reference-without-the-scope",
+    "method": "POST",
+    "url": "/api/files/ee245c4c-10b3-4b39-8375-c87ea8eaf8a2/references",
+    "statusCode": 401,
+    "capturedAtUtc": "2026-12-07T21:52:12.7534783Z",
+    "body": ""
+  },
+  "note": "Outcome is derived from the executed assertions and captured observations."
+}

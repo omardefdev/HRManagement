@@ -1,0 +1,15 @@
+{
+  "step": "50e-50e-revoke-other-a-management-approver",
+  "method": "POST",
+  "url": "/ui/hr-core/Delegations/Revoke/8648430d-68b0-49c7-a690-61c763f706bf",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:54:05.6805010Z",
+  "body": {
+    "fields": [
+      "reason=AC-IAM-50 revoke"
+    ],
+    "postStatus": 302,
+    "redirect": "/ui/hr-core/Delegations",
+    "final": "/ui/hr-core/Delegations"
+  }
+}

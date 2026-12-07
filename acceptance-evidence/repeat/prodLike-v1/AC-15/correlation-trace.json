@@ -1,0 +1,40 @@
+{
+  "correlationId": "ab291fe6-3ada-4666-b91b-740a92497ca1",
+  "employeeId": "dfe44251-6760-4ab9-89f7-8678aea6a08a",
+  "messageId": "",
+  "sinceMinutes": 20,
+  "foundCount": 7,
+  "required": 7,
+  "ok": true,
+  "hops": [
+    {
+      "name": "gateway-audit",
+      "found": true
+    },
+    {
+      "name": "gateway-log",
+      "found": true
+    },
+    {
+      "name": "hr-core-log",
+      "found": true
+    },
+    {
+      "name": "hr-contracts-log",
+      "found": true
+    },
+    {
+      "name": "payroll-log",
+      "found": true
+    },
+    {
+      "name": "auth-directory-consumer-log",
+      "found": true
+    },
+    {
+      "name": "auth-directory-side-effect",
+      "found": true
+    }
+  ],
+  "capturedAtUtc": "2026-12-07T21:50:46.6295055Z"
+}

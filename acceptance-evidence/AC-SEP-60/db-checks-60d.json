@@ -1,0 +1,10 @@
+{
+  "copy": "AC-SEP-60-kkcflhfn",
+  "record": "4c7fd528-d681-457e-98e5-ab6a44777a4e",
+  "step3Execute": 403,
+  "execute": 403,
+  "status": "Approved",
+  "contract": "Pending",
+  "sagas": 0,
+  "withoutTheGateway": "Sep060ServicePolicyHttpTests (Testcontainers)"
+}

@@ -1,0 +1,13 @@
+{
+  "step": "55d-retire-payroll-approver",
+  "method": "POST",
+  "url": "/api/payroll/employees/00d41fe8-6419-cc4e-b100-d3a7d2556d97/bank-accounts/96b5852c-2874-4ed6-b46b-f49c7f8a6a06/retire",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:49:52.1251156Z",
+  "body": {
+    "accountId": "96b5852c-2874-4ed6-b46b-f49c7f8a6a06",
+    "status": "Retired",
+    "retiredAccountId": null,
+    "holdsPlaced": 9
+  }
+}

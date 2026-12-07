@@ -1,0 +1,15 @@
+{
+  "step": "64e-64e-issue-decision-a-contracts-maker",
+  "method": "POST",
+  "url": "/ui/hr-contracts/HireWizard/IssueAppointmentDecision",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:49:30.5262952Z",
+  "body": {
+    "fields": [
+      "transactionId=b64c4536-d234-4556-82e2-5c200513548a"
+    ],
+    "postStatus": 302,
+    "redirect": "/ui/hr-contracts/HireWizard/Step2?transactionId=b64c4536-d234-4556-82e2-5c200513548a",
+    "final": "/ui/hr-contracts/HireWizard/Step2"
+  }
+}

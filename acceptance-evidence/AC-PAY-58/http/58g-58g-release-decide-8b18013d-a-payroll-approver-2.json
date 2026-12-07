@@ -1,0 +1,10 @@
+{
+  "step": "58g-58g-release-decide-8b18013d-a-payroll-approver-2",
+  "method": "POST",
+  "url": "/api/payroll/dual-control/2715e18a-3b7e-47f9-a6ad-de5447f520f8/decide",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:49:37.4357425Z",
+  "body": {
+    "id": "2715e18a-3b7e-47f9-a6ad-de5447f520f8"
+  }
+}

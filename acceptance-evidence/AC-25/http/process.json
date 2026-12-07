@@ -1,0 +1,11 @@
+{
+  "step": "process",
+  "method": "POST",
+  "url": "/api/payroll/payment-batches/49509cca-188a-4f1a-b2f8-dbd663b72101/process",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:50:26.3469726Z",
+  "body": {
+    "batchId": "49509cca-188a-4f1a-b2f8-dbd663b72101",
+    "fileId": "04f9fa76-a38a-4dcf-ac97-542c9d6726fb"
+  }
+}

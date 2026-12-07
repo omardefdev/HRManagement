@@ -1,0 +1,3 @@
+1. a-compliance creates a warning on the Create page: saved as a draft and submitted: PendingApproval with an instance, and no payroll record (psql).
+2. a-compliance-2 approves step 1 from the inbox; still no payroll record.
+3. a-management-approver approves step 2 from the inbox: the action is Approved within 30 s, and Payroll's DisciplinaryActionTakenConsumer writes its record within 60 s (psql).

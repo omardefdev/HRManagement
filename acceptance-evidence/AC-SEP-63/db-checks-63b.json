@@ -1,0 +1,89 @@
+{
+  "copy": "AC-SEP-63-63b-hire",
+  "record": "5bca10bd-83b2-47e2-8806-eb0387659e9a",
+  "executedAt": "2026-12-07T21:50:17.5569502Z",
+  "position": "a0000001-0000-4000-8000-000000000944",
+  "history": {
+    "LostCard": "cba085c4-47e8-4f66-a1dd-a6dbc9f36fa1",
+    "ActiveCard": "197ffd7d-9773-4059-ace6-481bf58edc5c",
+    "CustodyAsset": "f9bf311f-397c-4521-9b8a-b960988fe3e5",
+    "ReturnedAssignment": "71b5c0b7-5400-4d05-92e2-4c6036e5f72c",
+    "RevokedPermission": "b292bb18-1b20-4771-b7f4-5e9e26a2f92f"
+  },
+  "requests": {
+    "PendingLeave": "4ab73102-dff6-4ac1-9d1d-0a033ed641c3",
+    "ApprovedLeave": "025bbfa8-bdf4-4449-b1c6-bfa8333e47df",
+    "PendingAdvance": "2c340595-858d-4f4c-acfa-069f74f8e063",
+    "ApprovedYear": 2026,
+    "ApprovedDays": 2
+  },
+  "before": {
+    "profiles": "1|400000.00",
+    "contract": "Active|",
+    "position": "Occupied|21f35587-36be-462b-9f6d-3f16ba8a708b",
+    "lostCard": "1",
+    "activeCard": "0",
+    "custody": "2",
+    "permission": "true|",
+    "pendingLeave": "Pending||",
+    "approvedLeave": "Approved||",
+    "advance": "Pending||",
+    "employee": "0|||",
+    "login": "true|false||",
+    "insurance": "1|false|"
+  },
+  "during": {
+    "profiles": "0|",
+    "contract": "Terminated|2026-12-08",
+    "position": "Vacant|",
+    "lostCard": "3",
+    "activeCard": "3",
+    "custody": "2",
+    "permission": "true|",
+    "pendingLeave": "Cancelled|5bca10bd-83b2-47e2-8806-eb0387659e9a|\u0625\u0646\u0647\u0627\u0621 \u062E\u062F\u0645\u0629",
+    "approvedLeave": "Cancelled|5bca10bd-83b2-47e2-8806-eb0387659e9a|\u0625\u0646\u0647\u0627\u0621 \u062E\u062F\u0645\u0629",
+    "advance": "Cancelled|5bca10bd-83b2-47e2-8806-eb0387659e9a|\u0625\u0646\u0647\u0627\u0621 \u062E\u062F\u0645\u0629",
+    "employee": "0|||",
+    "login": "false|true|5bca10bd-83b2-47e2-8806-eb0387659e9a|[\u0022hr-employee\u0022]",
+    "insurance": "1|false|"
+  },
+  "cancel": {
+    "firstStatusAfterThePost": "Cancelled",
+    "alerts": "\u0623\u064F\u0644\u063A\u064A \u0633\u062C\u0644 \u0627\u0644\u0641\u0635\u0644. | \u0623\u064F\u0644\u063A\u064A \u0633\u062C\u0644 \u0627\u0644\u0641\u0635\u0644. | \u0642\u064A\u062F \u0627\u0644\u062A\u0639\u0648\u064A\u0636: \u064A\u0639\u064A\u062F \u0643\u0644 \u0637\u0631\u0641 \u0645\u0627 \u063A\u064A\u0651\u0631\u0647 \u0647\u0630\u0627 \u0627\u0644\u0641\u0635\u0644 \u0648\u062D\u062F\u0647\u060C \u062B\u0645 \u064A\u064F\u0644\u063A\u0649 \u0627\u0644\u0633\u062C\u0644 \u0648\u0645\u0639\u0627\u0645\u0644\u062A\u0647.\n                 \u0633\u0628\u0628 \u0627\u0644\u0625\u0644\u063A\u0627\u0621: AC-SEP-63: \u0625\u0644\u063A\u0627\u0621 \u0627\u0644\u0641\u0635\u0644 \u0628\u0639\u062F \u0627\u0644\u062A\u0646\u0641\u064A\u0630 \u0644\u0627\u062E\u062A\u0628\u0627\u0631 \u0627\u0644\u062A\u0639\u0648\u064A\u0636 \u0627\u0644\u062D\u0642\u064A\u0642\u064A",
+    "recordCancel": "true|AC-SEP-63: \u0625\u0644\u063A\u0627\u0621 \u0627\u0644\u0641\u0635\u0644 \u0628\u0639\u062F \u0627\u0644\u062A\u0646\u0641\u064A\u0630 \u0644\u0627\u062E\u062A\u0628\u0627\u0631 \u0627\u0644\u062A\u0639\u0648\u064A\u0636 \u0627\u0644\u062D\u0642\u064A\u0642\u064A"
+  },
+  "after": {
+    "profiles": "1|400000.00",
+    "contract": "Active|",
+    "position": "Occupied|21f35587-36be-462b-9f6d-3f16ba8a708b",
+    "lostCard": "1",
+    "activeCard": "0",
+    "custody": "2",
+    "permission": "true|",
+    "pendingLeave": "Pending||",
+    "approvedLeave": "Cancelled|5bca10bd-83b2-47e2-8806-eb0387659e9a|\u0625\u0646\u0647\u0627\u0621 \u062E\u062F\u0645\u0629",
+    "advance": "Pending||",
+    "employee": "0|||",
+    "login": "true|false||",
+    "insurance": "1|false|"
+  },
+  "reEntryListed": 1,
+  "transaction": "Cancelled",
+  "saga": [
+    "Cancelled",
+    "true",
+    "",
+    "Admin.Logistics,Records.Archive,IT.Infra,Auth.Directory,Payroll,IDCard,HR.Core,HR.Contracts",
+    "",
+    ""
+  ],
+  "healthHeldCommand": {
+    "receiptsBefore": 183,
+    "receiptsAfter": 201,
+    "cardBefore": "1|false|",
+    "cardAfter": "1|false|",
+    "changedBefore": "2026-12-07T21:50:14.894454",
+    "changedAfter": "2026-12-07T21:50:45.659190",
+    "insuranceClosed": "false||"
+  }
+}

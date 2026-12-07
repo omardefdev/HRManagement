@@ -1,0 +1,11 @@
+{
+  "step": "62e-guessed-close-a-contracts-checker",
+  "method": "POST",
+  "url": "/ui/hr-contracts/SeparationRecords/CloseClearanceItem/dba0d881-c007-4179-b300-dc8dad3c5942",
+  "statusCode": 404,
+  "capturedAtUtc": "2026-12-07T21:42:51.9970643Z",
+  "body": {
+    "fields": [],
+    "alerts": ""
+  }
+}

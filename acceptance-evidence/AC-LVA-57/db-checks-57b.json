@@ -1,0 +1,24 @@
+{
+  "month": "2025-02",
+  "people": 43,
+  "working": 18,
+  "empty": 409,
+  "summariesAfterRefusal": "0",
+  "periodsAfterRefusal": "0",
+  "onRestDays": "0",
+  "perEmployee": "18",
+  "gap": "2025-02-05",
+  "incomplete": 409,
+  "listed": [
+    "051ff795-19e8-8c4b-823f-d1a137b7173a:1"
+  ],
+  "summariesAfterGap": "0",
+  "receiptsAfterGap": "0",
+  "recreated": 200,
+  "closed": 200,
+  "summary": "(9a8648bd-3a60-4843-9b01-51d7f739d74a, 1, 18, 0, 18, 0)",
+  "currentMonth": "2026-12",
+  "recordsBefore": "0",
+  "future": "0",
+  "written": "258"
+}

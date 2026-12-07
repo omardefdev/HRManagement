@@ -1,0 +1,8 @@
+{
+  "step": "upload-clean",
+  "method": "POST",
+  "url": "/api/files",
+  "statusCode": 201,
+  "capturedAtUtc": "2026-12-07T21:48:59.8536042Z",
+  "body": "{\u0022fileId\u0022:\u0022c9ad4a0d-c160-4d45-b79a-e276ae0bd80e\u0022,\u0022originalName\u0022:\u0022clean.pdf\u0022,\u0022size\u0022:45,\u0022mimeType\u0022:\u0022application/pdf\u0022}"
+}

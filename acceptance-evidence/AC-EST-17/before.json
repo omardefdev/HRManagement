@@ -1,6 +1,6 @@
 {
   "stage": "before",
-  "explicitDomainSnapshot": false,
-  "correlationId": "4317ec26-492c-4d16-8f98-1f2595c5c132",
+  "domainSnapshot": "none",
+  "correlationId": "62106c56-ec05-4c16-acd7-a722f1e8a8c3",
   "note": "No explicit pre-action domain snapshot was captured; see HTTP and DB evidence."
 }

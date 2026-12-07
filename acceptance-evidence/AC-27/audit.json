@@ -1,5 +1,7 @@
 {
-  "dsarId": "75976ce2-3d56-4385-af64-8d7c3d3f750d",
-  "exporterPersona": "a-compliance",
-  "packageContentHash": "e8ca4d7523d05691807a520f0e1dc35f64f276121d0ffe8276a1d7d32a98cbe0"
+  "source": "compliance_db.DsarRequests",
+  "DsarId": "6ddbc88f-2ef4-458f-b2c3-f62ffcd2056b",
+  "exporter": "a-compliance",
+  "PackageHash": "b12c0e69af4198241d750665bb4a1e3b7d6e4513740167dd5cc1226c531de62d",
+  "stored": "Fulfilled|true|true|false"
 }

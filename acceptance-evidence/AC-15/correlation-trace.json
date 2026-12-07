@@ -1,1 +1,40 @@
-{"correlationId":"58818d5c-cf30-446e-b56d-e39a51e95497","employeeId":"6cea0177-4aae-4f33-926c-2ac219b59392","messageId":"3b53f5ae-d1c9-4dfe-8741-a0b02ef8bb41","sinceMinutes":5,"foundCount":5,"requiredMin":5,"ok":true,"hops":[{"name":"gateway-audit","found":true},{"name":"gateway-log","found":true},{"name":"hr-core-log","found":false},{"name":"hr-contracts-log","found":false},{"name":"auth-directory-consumer-log","found":true},{"name":"auth-directory-side-effect","found":true},{"name":"auth-directory-inbox-receipt","found":true}],"capturedAtUtc":"2026-11-06T21:21:30.4161174Z"}
+{
+  "correlationId": "e648f56b-0da8-47dd-afbe-b9719376b282",
+  "employeeId": "1b30601e-36d5-4cc1-b452-882c34461da8",
+  "messageId": "",
+  "sinceMinutes": 20,
+  "foundCount": 7,
+  "required": 7,
+  "ok": true,
+  "hops": [
+    {
+      "name": "gateway-audit",
+      "found": true
+    },
+    {
+      "name": "gateway-log",
+      "found": true
+    },
+    {
+      "name": "hr-core-log",
+      "found": true
+    },
+    {
+      "name": "hr-contracts-log",
+      "found": true
+    },
+    {
+      "name": "payroll-log",
+      "found": true
+    },
+    {
+      "name": "auth-directory-consumer-log",
+      "found": true
+    },
+    {
+      "name": "auth-directory-side-effect",
+      "found": true
+    }
+  ],
+  "capturedAtUtc": "2026-12-07T21:47:30.2916339Z"
+}

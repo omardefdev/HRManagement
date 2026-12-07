@@ -1,0 +1,12 @@
+{
+  "step": "50b-50b-reader-correction-a-supervisory-reader",
+  "method": "POST",
+  "url": "/ui/hr-core/EmployeeCorrections/Approve/0da8025f-a85a-44c4-9880-5a4398d2da43",
+  "statusCode": 403,
+  "capturedAtUtc": "2026-12-07T21:51:57.4976155Z",
+  "body": {
+    "fields": [],
+    "postStatus": 403,
+    "final": "/ui/hr-core/EmployeeCorrections/Approve/0da8025f-a85a-44c4-9880-5a4398d2da43"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "step": "ac25-verify-ff851bc8",
+  "method": "POST",
+  "url": "/api/payroll/employees/ff851bc8-a7db-ba43-9993-af1d5940754f/bank-accounts/7360268a-bf1c-47dc-ba59-1f90e3cc0d68/verify",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:50:21.0856823Z",
+  "body": {
+    "accountId": "7360268a-bf1c-47dc-ba59-1f90e3cc0d68",
+    "status": "Active",
+    "retiredAccountId": null,
+    "holdsPlaced": 0
+  }
+}

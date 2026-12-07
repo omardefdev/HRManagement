@@ -1,0 +1,14 @@
+{
+  "step": "63g-someone-else",
+  "method": "FIXTURE",
+  "url": "/fixture/someone-else-allowance",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:48:16.2498201Z",
+  "body": {
+    "position": "a0000001-0000-4000-8000-000000000944",
+    "someoneElse": "f48971b1-32fd-4be3-8ce6-421d7c06b585",
+    "allowance": "SomeoneElseAllowanceAsync",
+    "versionsClosed": "1",
+    "version": "16888b4e-dae8-4bc1-8b3a-edc33b6940df"
+  }
+}

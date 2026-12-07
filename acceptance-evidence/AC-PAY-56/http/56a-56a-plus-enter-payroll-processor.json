@@ -1,0 +1,17 @@
+{
+  "step": "56a-56a-plus-enter-payroll-processor",
+  "method": "POST",
+  "url": "/ui/payroll/PayrollAdjustments/Create",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:51:22.9088601Z",
+  "body": {
+    "fields": [
+      "EmployeeId=064e44c6-690e-264f-a713-b4af00f18714",
+      "Amount=50000.00",
+      "AdjustmentReason=\u0641\u0631\u0642 \u0646\u0642\u0644 \u0639\u0646 \u0643\u0627\u0646\u0648\u0646 \u0627\u0644\u062B\u0627\u0646\u064A \u2014 AC-PAY-56a"
+    ],
+    "postStatus": 302,
+    "redirect": "/ui/payroll/PayrollAdjustments",
+    "final": "/ui/payroll/PayrollAdjustments"
+  }
+}

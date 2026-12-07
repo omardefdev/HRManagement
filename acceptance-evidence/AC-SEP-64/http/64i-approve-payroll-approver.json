@@ -1,0 +1,12 @@
+{
+  "step": "64i-approve-payroll-approver",
+  "method": "POST",
+  "url": "/ui/payroll/EndOfService/Approve/93764de6-304e-4e47-9bea-06cffe591977",
+  "statusCode": 302,
+  "capturedAtUtc": "2026-12-07T21:51:01.0477846Z",
+  "body": {
+    "fields": [],
+    "location": "/ui/payroll/EndOfService/Details/93764de6-304e-4e47-9bea-06cffe591977",
+    "alerts": "\u0627\u0639\u062A\u064F\u0645\u062F\u062A \u0627\u0644\u062A\u0633\u0648\u064A\u0629 | \u0627\u0639\u062A\u064F\u0645\u062F\u062A \u0627\u0644\u062A\u0633\u0648\u064A\u0629 | \u0645\u062D\u062C\u0648\u0632\u0629: \u0628\u0627\u0646\u062A\u0638\u0627\u0631 \u062D\u0635\u0631 \u0627\u0644\u0625\u0631\u062B \u2014 \u0627\u0644\u0645\u0631\u062D\u0644\u0629 \u0627\u0644\u0645\u062D\u062C\u0648\u0632\u0629: \u0645\u0639\u062A\u0645\u062F"
+  }
+}

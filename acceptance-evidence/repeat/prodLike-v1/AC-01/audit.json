@@ -1,0 +1,14 @@
+{
+  "source": "gateway_audit_db.gateway_audit_entries",
+  "foreignLookup": {
+    "status": "404",
+    "decision": "client_error",
+    "tenantId": "a0000001-0000-4000-8000-000000000001",
+    "scopeOrgUnitId": "",
+    "reason": "",
+    "resourceType": "",
+    "resourceId": "",
+    "user": "acc-central-a",
+    "path": "/api/hr-core/api/lookup/employees/a0000002-0000-4000-8000-000000000201"
+  }
+}

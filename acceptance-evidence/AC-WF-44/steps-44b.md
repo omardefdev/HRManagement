@@ -1,0 +1,2 @@
+1. central-a submits a change. central-a2 sends two approvals of step 1 at once, each naming the step its page showed.
+2. Expected: one 200 and one 409 with the Arabic conflict message; one history entry and one signature.

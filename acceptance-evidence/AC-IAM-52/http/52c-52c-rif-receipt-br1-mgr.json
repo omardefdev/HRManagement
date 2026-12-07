@@ -1,0 +1,16 @@
+{
+  "step": "52c-52c-rif-receipt-br1-mgr",
+  "method": "POST",
+  "url": "/ui/admin-logistics/ReceiptRecords/CreateFromOrder",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:51:06.6086652Z",
+  "body": {
+    "fields": [
+      "SupplyOrderId=ac09fb5c-293d-4248-9048-d92c46833820",
+      "ReceivedAt=2026-12-07T21:51"
+    ],
+    "postStatus": 302,
+    "redirect": "/ui/admin-logistics/ReceiptRecords/Details/793ab5a7-cbb2-4608-9cc5-624c156d8627",
+    "final": "/ui/admin-logistics/ReceiptRecords/Details/793ab5a7-cbb2-4608-9cc5-624c156d8627"
+  }
+}

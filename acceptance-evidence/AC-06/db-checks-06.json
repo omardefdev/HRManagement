@@ -1,0 +1,24 @@
+{
+  "employee": "ed5084a2-dee8-ce47-807d-a070061d82f8",
+  "transfer": "8659d240-8bf1-4db1-b124-d6aa1eac8e05",
+  "request": {
+    "status": "4",
+    "executed": true,
+    "updatedAt": "2026-12-07 21:50:24.39749\u002B00",
+    "approvedBy": "3050520d-0648-324b-988f-875c4d6ccca9",
+    "requestedBy": "7b4faf1a-ab82-ad4e-a442-7764ecccbb37"
+  },
+  "saga": "Completed|Payroll,Admin.Logistics,HR.Core,Auth.Directory|",
+  "unitBefore": "ac215466-e8c3-1c4c-a027-b86c550a5cf4",
+  "unitAfter": "a0000001-0000-4000-8000-000000000104",
+  "employmentRecordsBefore": "1|1",
+  "employmentRecordsAfter": "2|1|a0000001-0000-4000-8000-000000000104",
+  "br1Manager": {
+    "before": 200,
+    "after": 403
+  },
+  "br2Manager": {
+    "before": 403,
+    "after": 200
+  }
+}

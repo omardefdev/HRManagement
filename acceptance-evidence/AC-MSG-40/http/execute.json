@@ -1,10 +1,10 @@
 {
   "step": "execute",
   "method": "POST",
-  "url": "/ui/hr-movements/PromotionRequests/Execute/04b6f0c3-7582-4425-8221-04265d7a605f",
+  "url": "/ui/hr-movements/PromotionRequests/Execute/74e79237-16e9-4c02-990e-c55f508c010b",
   "statusCode": 302,
-  "capturedAtUtc": "2026-11-06T20:55:39.7752729Z",
+  "capturedAtUtc": "2026-12-07T21:58:51.4377833Z",
   "body": {
-    "location": "/ui/hr-movements/PromotionRequests/Details/04b6f0c3-7582-4425-8221-04265d7a605f"
+    "location": "/ui/hr-movements/PromotionRequests/Details/74e79237-16e9-4c02-990e-c55f508c010b"
   }
 }

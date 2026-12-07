@@ -1,0 +1,15 @@
+{
+  "step": "52d-52d-cleanup-cancel-central-a",
+  "method": "POST",
+  "url": "/ui/hr-core/RecruitmentRequisitions/Cancel/c4d0f684-a941-4f3f-b201-dd200b82c0cf",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:50:58.0199964Z",
+  "body": {
+    "fields": [
+      "reason=AC-IAM-52 52d clean-up"
+    ],
+    "postStatus": 302,
+    "redirect": "/ui/hr-core/RecruitmentRequisitions",
+    "final": "/ui/hr-core/RecruitmentRequisitions"
+  }
+}

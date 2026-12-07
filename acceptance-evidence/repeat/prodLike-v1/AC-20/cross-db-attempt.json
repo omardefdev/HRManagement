@@ -1,0 +1,7 @@
+{
+  "attempted": "hr_core_app -> payroll_db",
+  "expected": "connection denied",
+  "actualExitCode": 2,
+  "output": "psql: error: connection to server at \"127.0.0.1\", port 5432 failed: FATAL:  permission denied for database \"payroll_db\"\nDETAIL:  User does not have CONNECT privilege.",
+  "capturedAtUtc": "2026-12-07T21:52:29.0946894Z"
+}

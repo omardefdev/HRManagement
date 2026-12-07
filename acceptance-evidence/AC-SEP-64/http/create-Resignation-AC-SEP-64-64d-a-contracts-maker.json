@@ -1,0 +1,20 @@
+{
+  "step": "create-Resignation-AC-SEP-64-64d-a-contracts-maker",
+  "method": "POST",
+  "url": "/ui/hr-contracts/SeparationRecords/Create",
+  "statusCode": 302,
+  "capturedAtUtc": "2026-12-07T21:50:21.4862184Z",
+  "body": {
+    "fields": [
+      "EmployeeId=da031bf2-af18-48f2-a9e0-a19d6b9a7c7a",
+      "ContractId=132aff9c-4b5a-4553-bdd0-3ad6a4e6cf56",
+      "SeparationType=Resignation",
+      "EffectiveDate=2026-08-20",
+      "Reason=AC-SEP-64 AC-SEP-64-64d",
+      "EvidenceReference=\u0643\u062A\u0627\u0628 \u0627\u0644\u0627\u0633\u062A\u0642\u0627\u0644\u0629 \u0627\u0644\u0645\u0633\u062C\u0644 \u0641\u064A \u0627\u0644\u062F\u064A\u0648\u0627\u0646",
+      "NoticeExceptionReason=AC-SEP-64: \u0627\u0633\u062A\u062B\u0646\u0627\u0621 \u0645\u0647\u0644\u0629 \u0627\u0644\u0625\u0634\u0639\u0627\u0631 \u2014 \u062A\u0633\u0648\u064A\u0629 \u0646\u0647\u0627\u0626\u064A\u0629 \u0644\u0627\u062E\u062A\u0628\u0627\u0631 \u0627\u0644\u0642\u0628\u0648\u0644"
+    ],
+    "location": "/ui/hr-contracts/SeparationRecords",
+    "alerts": "\u062A\u0645 \u062A\u0633\u062C\u064A\u0644 \u0633\u062C\u0644 \u0627\u0644\u0641\u0635\u0644"
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "scenarios": {
+    "51f": {
+      "status": "Pass",
+      "reason": null,
+      "correlationId": "71a0d909-478b-4c6c-a9d7-a0c7f5c13118",
+      "recordedAtUtc": "2026-12-07T21:51:10.3150973Z",
+      "testClass": "AcIam51ExplicitPolicyTests",
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+    },
+    "51d": {
+      "status": "Pass",
+      "reason": null,
+      "correlationId": "24dab1f2-b86f-4b0f-9082-04304160261e",
+      "recordedAtUtc": "2026-12-07T21:51:11.7104996Z",
+      "testClass": "AcIam51ExplicitPolicyTests",
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+    },
+    "51a": {
+      "status": "Pass",
+      "reason": null,
+      "correlationId": "b96e7378-e8b9-4eb0-9661-a937205bbd1b",
+      "recordedAtUtc": "2026-12-07T21:51:15.3563327Z",
+      "testClass": "AcIam51ExplicitPolicyTests",
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+    },
+    "51b": {
+      "status": "Pass",
+      "reason": null,
+      "correlationId": "5ed26c24-e663-4df1-b2da-abf3e46c485d",
+      "recordedAtUtc": "2026-12-07T21:51:17.2326126Z",
+      "testClass": "AcIam51ExplicitPolicyTests",
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+    },
+    "51c": {
+      "status": "Pass",
+      "reason": null,
+      "correlationId": "39bd7222-6e78-4d2c-b5db-d19499d34846",
+      "recordedAtUtc": "2026-12-07T21:51:20.5282251Z",
+      "testClass": "AcIam51ExplicitPolicyTests",
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+    },
+    "51e": {
+      "status": "Pass",
+      "reason": null,
+      "correlationId": "dcbbbe3b-90b3-4807-a990-37d849aab28a",
+      "recordedAtUtc": "2026-12-07T21:51:21.3835212Z",
+      "testClass": "AcIam51ExplicitPolicyTests",
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+    }
+  },
+  "status": "Pass",
+  "reason": null,
+  "correlationId": "dcbbbe3b-90b3-4807-a990-37d849aab28a",
+  "recordedAtUtc": "2026-12-07T21:51:21.3835212Z"
+}

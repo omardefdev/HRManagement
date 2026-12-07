@@ -1,0 +1,16 @@
+{
+  "step": "44d-44d-approve-2-no-role-central-a2",
+  "method": "POST",
+  "url": "/ui/hr-core/Approvals/Approve",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:59:54.0040420Z",
+  "body": {
+    "fields": [
+      "id=f15234ef-e373-473d-865c-95b5b57556f4",
+      "reviewComments=AC-WF-44d"
+    ],
+    "postStatus": 302,
+    "redirect": "/ui/hr-core/Approvals",
+    "final": "/ui/hr-core/Approvals"
+  }
+}

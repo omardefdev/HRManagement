@@ -1,0 +1,14 @@
+{
+  "step": "54f-legal-attest-a-payroll-approver-2",
+  "method": "POST",
+  "url": "/api/payroll/frameworks/63f96361-7c3c-45f8-8528-85b675dcbb6e/legal-attest",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:56:23.8791876Z",
+  "body": {
+    "frameworkId": "63f96361-7c3c-45f8-8528-85b675dcbb6e",
+    "code": "LAW_50_2004_AC54F",
+    "versionNumber": 1,
+    "status": "Approved",
+    "contentHash": "55c05fddb682c00f84b4c8006cc8a0bb56ab957ed809486cfeaae7249e3d4537"
+  }
+}

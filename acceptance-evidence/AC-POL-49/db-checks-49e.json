@@ -1,0 +1,39 @@
+{
+  "submitted": {
+    "change": "1fd1c763-89ac-4e25-8030-bd5f66f64a1e",
+    "status": "PendingApproval",
+    "changeType": "BulkCreateJobCatalog",
+    "workflow": "ESTABLISHMENT-CHANGE-APPROVAL",
+    "ledger": {
+      "Mode": "Shadow",
+      "Tenant": "a0000001-0000-4000-8000-000000000001",
+      "Actor": "775c2919-e97a-1446-ab7e-eeea07401beb",
+      "FactsHash": "6D6ACE7D5E7E1925",
+      "matched": [
+        "R-EST-SUBMIT"
+      ],
+      "allowed": true
+    }
+  },
+  "branchManager": {
+    "change": "5744249e-2c6e-445c-8e84-e6db9fbf6cfb",
+    "status": 403,
+    "state": "Draft|",
+    "ledgerRows": 0
+  },
+  "simulation": {
+    "branchScoped": {
+      "allowed": false,
+      "matched": [
+        "R-EST-DENY-BRANCH",
+        "R-EST-SUBMIT"
+      ]
+    },
+    "central": {
+      "allowed": true,
+      "matched": [
+        "R-EST-SUBMIT"
+      ]
+    }
+  }
+}

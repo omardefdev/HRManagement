@@ -1,0 +1,16 @@
+{
+  "step": "copy-hired-64d",
+  "method": "FIXTURE",
+  "url": "/fixture/leaver-hired",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:50:09.5047894Z",
+  "body": {
+    "tag": "64d",
+    "employee": "da031bf2-af18-48f2-a9e0-a19d6b9a7c7a",
+    "contract": "132aff9c-4b5a-4553-bdd0-3ad6a4e6cf56",
+    "unit": "a0000001-0000-4000-8000-000000000102",
+    "transaction": "7f0d4428-b798-4407-990f-d7ce6a01bc23",
+    "start": "2026-08-01",
+    "profileFrom": "2026-08-01"
+  }
+}

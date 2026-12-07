@@ -1,6 +1,9 @@
 {
-  "messageId": "4a59acef-4603-47c7-a92f-6076e17af157",
-  "employeeId": "2cfa7be7-646b-4a17-9cac-b5179d44be2e",
+  "messageId": "c2690cf2-2c05-4230-bc7a-c80954acecd3",
+  "employeeId": "eda1f7bd-8152-44d4-b52f-4441c801de4a",
   "tenantId": "a0000001-0000-4000-8000-000000000001",
-  "receipts": 0
+  "counts": {
+    "receipts": 0,
+    "users": 0
+  }
 }

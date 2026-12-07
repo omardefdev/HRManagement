@@ -1,6 +1,4 @@
 {
-  "messageId": "4a59acef-4603-47c7-a92f-6076e17af157",
-  "employeeId": "2cfa7be7-646b-4a17-9cac-b5179d44be2e",
-  "expectedReceipts": 1,
-  "expectedAuthUsers": 1
+  "databaseQuery": "none",
+  "note": "No separate database query was required or captured for this scenario."
 }

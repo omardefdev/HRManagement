@@ -1,0 +1,35 @@
+{
+  "scenario": "AC-SEP-60i: hr-contracts-web stopped, two outcomes lost (the queue purged); the withdrawal of B applies its outcome, the sweep applies A\u0027s; a forged outcome for C is ignored",
+  "personaId": "a-contracts-maker\u002Bcentral-a\u002Ba-management-approver\u002Ba-contracts-checker",
+  "correlationId": "bf82c284-85a5-4b7f-9a1d-6e341c38aa82",
+  "capturedAtUtc": "2026-12-07T22:03:25.2872448Z",
+  "environment": {
+    "gateway": "http://localhost:6200",
+    "keycloak": "http://localhost:6388",
+    "runAcceptance": true
+  },
+  "gitSha": "7a43823cddcd5652e676d7884a21652008607a61",
+  "profile": "prodlike",
+  "sourceSha": "7a43823cddcd5652e676d7884a21652008607a61",
+  "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2",
+  "imageRevisions": {
+    "admin-logistics-web": "7a43823cddcd5652e676d7884a21652008607a61",
+    "auth-directory-web": "7a43823cddcd5652e676d7884a21652008607a61",
+    "compliance-web": "7a43823cddcd5652e676d7884a21652008607a61",
+    "dev-analytics-web": "7a43823cddcd5652e676d7884a21652008607a61",
+    "file-storage-web": "7a43823cddcd5652e676d7884a21652008607a61",
+    "hr-contracts-web": "7a43823cddcd5652e676d7884a21652008607a61",
+    "hr-core-web": "7a43823cddcd5652e676d7884a21652008607a61",
+    "hr-gateway": "7a43823cddcd5652e676d7884a21652008607a61",
+    "hr-health-web": "7a43823cddcd5652e676d7884a21652008607a61",
+    "hr-movements-web": "7a43823cddcd5652e676d7884a21652008607a61",
+    "hr-training-web": "7a43823cddcd5652e676d7884a21652008607a61",
+    "idcard-web": "7a43823cddcd5652e676d7884a21652008607a61",
+    "it-infra-web": "7a43823cddcd5652e676d7884a21652008607a61",
+    "payroll-web": "7a43823cddcd5652e676d7884a21652008607a61",
+    "records-archive-web": "7a43823cddcd5652e676d7884a21652008607a61"
+  },
+  "source": "ci",
+  "ciRunId": "47919454105",
+  "ciEvent": "pull_request"
+}

@@ -1,4 +1,4 @@
 {
-  "scriptExitCode": 0,
-  "scriptOutput": "PASS AC-28 file scan\n"
+  "databaseQuery": "none",
+  "note": "No separate database query was required or captured for this scenario."
 }

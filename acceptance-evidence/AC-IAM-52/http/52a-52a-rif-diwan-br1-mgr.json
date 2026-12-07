@@ -1,0 +1,19 @@
+{
+  "step": "52a-52a-rif-diwan-br1-mgr",
+  "method": "POST",
+  "url": "/ui/hr-core/DiwanCorrespondences/Create",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:51:01.8688368Z",
+  "body": {
+    "fields": [
+      "ReferenceNumber=AC52-RIF-42b53362",
+      "Subject=\u0645\u0643\u0627\u062A\u0628\u0629 AC52-RIF-42b53362",
+      "Direction=Inbound",
+      "ExternalParty=AC-IAM-52",
+      "OrgUnitId=a0000001-0000-4000-8000-000000000102"
+    ],
+    "postStatus": 302,
+    "redirect": "/ui/hr-core/DiwanCorrespondences",
+    "final": "/ui/hr-core/DiwanCorrespondences"
+  }
+}

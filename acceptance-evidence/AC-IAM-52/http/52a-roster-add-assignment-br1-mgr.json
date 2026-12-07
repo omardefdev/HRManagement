@@ -1,0 +1,18 @@
+{
+  "step": "52a-roster-add-assignment-br1-mgr",
+  "method": "POST",
+  "url": "/ui/hr-core/Rosters/AddAssignment",
+  "statusCode": 404,
+  "capturedAtUtc": "2026-12-07T21:51:04.3705868Z",
+  "body": {
+    "fields": [
+      "rosterId=6b062c24-93cc-406a-9093-e0cd495cc3a3",
+      "shiftId=2f18b215-3bdc-4eb5-a411-004513e181a0",
+      "employeeId=a0000001-0000-4000-8000-000000000201",
+      "workDate=2026-12-09",
+      "overtimeHours=0"
+    ],
+    "postStatus": 404,
+    "final": "/ui/hr-core/Rosters/AddAssignment"
+  }
+}

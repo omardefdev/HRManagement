@@ -1,0 +1,136 @@
+{
+  "record": "447daf3f-c145-4209-a581-2d376d4462d6",
+  "settlement": "cded1807-1fb8-40b0-b22c-9952e27682d2",
+  "table": {
+    "version": {
+      "Code": "LAW_50_2004",
+      "Regime": "LAW_50_2004",
+      "versionId": "eceb0812-838f-a749-8a7f-21584af9da7b",
+      "NonWorkingDays": "Friday,Saturday",
+      "Basis": "WorkingDays",
+      "DecimalPlaces": 2,
+      "RoundingMode": "AwayFromZero"
+    },
+    "rule": {
+      "Regime": "law50",
+      "Type": "*",
+      "GratuityMode": 0,
+      "tiers": "[]",
+      "LeavePayout": true,
+      "LeaveDivisor": 30,
+      "FinalPay": true,
+      "LegalSource": "LD-EOS-FORMULA"
+    },
+    "inputs": {
+      "employeeId": "864651b4-6912-4c50-9414-59ed5ca5e3c2",
+      "separationRecordId": "447daf3f-c145-4209-a581-2d376d4462d6",
+      "separationType": "Resignation",
+      "effectiveDate": "2026-09-15",
+      "serviceRegimeCode": "law50",
+      "payrollRegimeCode": "LAW_50_2004",
+      "regimeNote": null,
+      "serviceStartDate": "2006-03-01",
+      "serviceInterruptionDays": 0,
+      "serviceRecordSummary": null,
+      "leaveDaysBalance": 51.21,
+      "leaveBalanceBasis": "\u0631\u0635\u064A\u062F 2026: 30 \u00D7 258 \u00F7 365 \u2212 0 \u0645\u0633\u062A\u062E\u062F\u0645 = 21.21\u061B \u0627\u0644\u0645\u062A\u0628\u0642\u064A \u0645\u0646 2025: 30\u061B \u0627\u0644\u0645\u062C\u0645\u0648\u0639 51.21 \u064A\u0648\u0645\u0627\u064B \u062D\u062A\u0649 2026-09-15",
+      "payProfileId": "be1ef9ec-c58e-4db9-9079-be8c1b3c9f64",
+      "payProfileReason": "\u0645\u0644\u0641 \u0627\u0644\u0623\u062C\u0631 \u0627\u0644\u0646\u0634\u0637 \u0639\u0646\u062F \u0627\u0644\u062A\u0646\u0641\u064A\u0630",
+      "baseSalary": 400000.00,
+      "fixedAllowances": [],
+      "unpaidFrom": "2026-09-01",
+      "lastPaidPeriodEnd": "2026-08-31",
+      "postedLinesPastEffective": [],
+      "correctionRecoveries": [],
+      "advanceInstallments": [
+        {
+          "id": "3c255159-9c0a-4f95-badd-d0593539bfd3",
+          "amount": 5000.00,
+          "installmentNumber": 4,
+          "dueDate": "2027-03-07",
+          "reference": "AdvanceRequestId=0bf70a18-e41d-41eb-b1e1-63613dc9218a"
+        },
+        {
+          "id": "71a03b94-b482-4955-9b8e-08f9b7a1fb92",
+          "amount": 5000.00,
+          "installmentNumber": 5,
+          "dueDate": "2027-04-07",
+          "reference": "AdvanceRequestId=0bf70a18-e41d-41eb-b1e1-63613dc9218a"
+        },
+        {
+          "id": "5e8e4437-88f1-4e3c-be1a-15aefeb1d538",
+          "amount": 5000.00,
+          "installmentNumber": 6,
+          "dueDate": "2027-05-07",
+          "reference": "AdvanceRequestId=0bf70a18-e41d-41eb-b1e1-63613dc9218a"
+        }
+      ],
+      "clearanceStatus": "NotStarted",
+      "clearanceOpenItems": 0,
+      "holidays": [],
+      "frameworkVersionId": "eceb0812-838f-a749-8a7f-21584af9da7b",
+      "frameworkCode": "LAW_50_2004",
+      "frameworkVersionNumber": 1,
+      "frameworkHashSchemaVersion": 1,
+      "frameworkContentHash": "9d0288237dcc9dceee8d735b9dccd560c4e787d4ce0b99a6646c6d1ad0f8de45"
+    },
+    "expected": [
+      {
+        "Kind": "FinalPay",
+        "Quantity": 11,
+        "Amount": 200000.00,
+        "Basis": "2026-09-01..2026-09-15"
+      },
+      {
+        "Kind": "LeavePayout",
+        "Quantity": 51.21,
+        "Amount": 682800.00,
+        "Basis": "balance 51\u066B21"
+      },
+      {
+        "Kind": "Gratuity",
+        "Quantity": 20.55,
+        "Amount": 0,
+        "Basis": "no gratuity"
+      },
+      {
+        "Kind": "AdvanceRecovery",
+        "Quantity": 3,
+        "Amount": -15000.00,
+        "Basis": "3 installments"
+      }
+    ],
+    "actual": [
+      {
+        "Kind": "FinalPay",
+        "Quantity": 11.00,
+        "Amount": 200000.00,
+        "Basis": "2026-09-01..2026-09-15 (\u0623\u064A\u0627\u0645 \u0627\u0644\u0639\u0645\u0644)"
+      },
+      {
+        "Kind": "LeavePayout",
+        "Quantity": 51.21,
+        "Amount": 682800.00,
+        "Basis": "\u0631\u0635\u064A\u062F \u0627\u0644\u0625\u062C\u0627\u0632\u0627\u062A 51.21 \u064A\u0648\u0645\u0627\u064B (\u0628\u0644\u0627 \u0633\u0642\u0641 \u2014 \u0628\u0627\u0646\u062A\u0638\u0627\u0631 \u0627\u0644\u062A\u0635\u062F\u064A\u0642)"
+      },
+      {
+        "Kind": "Gratuity",
+        "Quantity": 20.55,
+        "Amount": 0.00,
+        "Basis": "20.55 \u0633\u0646\u0629 \u062E\u062F\u0645\u0629"
+      },
+      {
+        "Kind": "AdvanceRecovery",
+        "Quantity": 3.00,
+        "Amount": -15000.00,
+        "Basis": "3 \u0642\u0633\u0637 \u0633\u0644\u0641\u0629 \u063A\u064A\u0631 \u0645\u0637\u0628\u0642"
+      }
+    ],
+    "net": 867800.00,
+    "netPayable": 867800.00,
+    "receivable": 0.00
+  },
+  "installments": "1:5077d5e3-efe8-4256-a1be-c4b0ecbbb9bc:-,2:5077d5e3-efe8-4256-a1be-c4b0ecbbb9bc:-,3:5077d5e3-efe8-4256-a1be-c4b0ecbbb9bc:-,4:-:cded1807-1fb8-40b0-b22c-9952e27682d2,5:-:cded1807-1fb8-40b0-b22c-9952e27682d2,6:-:cded1807-1fb8-40b0-b22c-9952e27682d2",
+  "profileFrom": "2026-08-01",
+  "evidence": "true|eos:cded1807-1fb8-40b0-b22c-9952e27682d2|"
+}

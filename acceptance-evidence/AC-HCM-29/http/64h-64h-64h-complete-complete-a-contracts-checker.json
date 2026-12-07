@@ -1,0 +1,15 @@
+{
+  "step": "64h-64h-64h-complete-complete-a-contracts-checker",
+  "method": "POST",
+  "url": "/ui/hr-contracts/HireWizard/Step4Complete",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:50:36.2350163Z",
+  "body": {
+    "fields": [
+      "transactionId=14dc0ec4-f81c-49ea-9426-ba65fe18e5aa"
+    ],
+    "postStatus": 302,
+    "redirect": "/ui/hr-contracts/HireWizard",
+    "final": "/ui/hr-contracts/HireWizard"
+  }
+}

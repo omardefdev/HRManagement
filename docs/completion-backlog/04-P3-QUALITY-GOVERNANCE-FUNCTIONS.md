@@ -24,7 +24,9 @@
 - **معايير القبول:** لا SQLite/InMemory كدليل وحيد لمسار إنتاجي؛ failure modes الأساسية مغطاة؛ tests تعمل من clone نظيف؛ artifacts وتشخيص الفشل محفوظان بأمان.
 - **التحقق:** إطفاء كل dependency، duplicate messages، migration upgrade، token matrix.
 - **الاعتماديات:** DB-001, INT-002.
-- **الحالة:** Blocked — لا دليل حي بعد (PLAN-65، D-V1-1): الدليل المنتظر `AC-INT-37` و`AC-MSG-40` من تشغيل Acceptance على `main`، ثم توقيع مالك المنتج (D-V1-3). الحالة السابقة: Done
+- **الحالة:** Blocked — بانتظار توقيع مالك المنتج (D-V1-3): دليلها الحي `AC-INT-37` و`AC-MSG-40` Pass يثبت ادعاءه في تشغيل CI 47919454105 (PLAN-65: التشغيل الأخضر الكامل لـ PR #70، على شجرة `main` `add3eba1` مع إدخالات gitleaks الثلاثة للدليل؛ وتشغيل `main` 47877645784 بالنتيجة نفسها)؛ لا تصير Done إلا بسطر توقيعه. الحالة السابقة: Done
+- **الدليل الحي:** acceptance-evidence/AC-INT-37، acceptance-evidence/AC-MSG-40
+- **تشغيل CI:** 47919454105
 - **أدلة الإغلاق:**
   - [ADR-QA-003-real-infra-tests.md](../ADR-QA-003-real-infra-tests.md) + [QA_REAL_INFRA_TOPOLOGY.md](../QA_REAL_INFRA_TOPOLOGY.md)
   - Fixtures: `TestFixtures.cs` (PG/Rabbit/Keycloak/MinIO)
@@ -39,7 +41,9 @@
 - **معايير القبول:** كل رحلة حرجة لها happy path وثلاثة failure/authorization paths على الأقل؛ 503 ليس نجاحاً؛ اختبارات على image release نفسها؛ نتائج مستقرة وقابلة للإعادة.
 - **التحقق:** nightly + pre-release suite ونتائج UAT مربوطة.
 - **الاعتماديات:** IAM-003, INT-003.
-- **الحالة:** Blocked — لا دليل حي بعد (PLAN-65، D-V1-1): الدليل المنتظر `AC-15` و`AC-SEP-60` من تشغيل Acceptance على `main`، ثم توقيع مالك المنتج (D-V1-3). الحالة السابقة: Done
+- **الحالة:** Blocked — بانتظار توقيع مالك المنتج (D-V1-3): دليلها الحي `AC-15` و`AC-SEP-60` Pass يثبت ادعاءه في تشغيل CI 47919454105 (PLAN-65: التشغيل الأخضر الكامل لـ PR #70، على شجرة `main` `add3eba1` مع إدخالات gitleaks الثلاثة للدليل؛ وتشغيل `main` 47877645784 بالنتيجة نفسها)؛ لا تصير Done إلا بسطر توقيعه. الحالة السابقة: Done
+- **الدليل الحي:** acceptance-evidence/AC-15، acceptance-evidence/AC-SEP-60
+- **تشغيل CI:** 47919454105
 - **أدلة الإغلاق:**
   - [ADR-QA-004-e2e-journeys.md](../ADR-QA-004-e2e-journeys.md) + [QA_E2E_JOURNEY_MATRIX.md](../QA_E2E_JOURNEY_MATRIX.md)
   - Harness: `E2eHarness.cs` / `PlaywrightFixture.cs`؛ seed `testdata/e2e/` + `realm-qa004-e2e.json`
@@ -149,7 +153,9 @@
 - **معايير القبول:** لا تعلن مكتملة قبل الخطوات الإلزامية؛ كل خطوة لها مالك وSLA ودليل؛ فشل خدمة يظهر ويستأنف؛ duplicate event لا ينشئ موارد مكررة؛ UAT موقع.
 - **التحقق:** QA-004 journey، outage لكل خدمة، وreconciliation checklist.
 - **الاعتماديات:** INT-003, QA-004.
-- **الحالة:** Blocked — لا دليل حي بعد (PLAN-65، D-V1-1): الدليل المنتظر `AC-15` من تشغيل Acceptance على `main`، ثم توقيع مالك المنتج (D-V1-3). الحالة السابقة: Done
+- **الحالة:** Blocked — بانتظار توقيع مالك المنتج (D-V1-3): دليلها الحي `AC-15` Pass يثبت ادعاءه في تشغيل CI 47919454105 (PLAN-65: التشغيل الأخضر الكامل لـ PR #70، على شجرة `main` `add3eba1` مع إدخالات gitleaks الثلاثة للدليل؛ وتشغيل `main` 47877645784 بالنتيجة نفسها)؛ لا تصير Done إلا بسطر توقيعه. الحالة السابقة: Done
+- **الدليل الحي:** acceptance-evidence/AC-15
+- **تشغيل CI:** 47919454105
 - **أدلة الإغلاق:**
   - [ADR-FUN-001-hire-journey-closure.md](../ADR-FUN-001-hire-journey-closure.md) + [FUN_001_JOURNEY_MATRIX.md](../FUN_001_JOURNEY_MATRIX.md)
   - HireChecklist: OwnerRole/SlaHours/EvidenceRef/CompletedBy؛ Auth.Directory إلزامي في Hire saga
@@ -164,7 +170,9 @@
 - **معايير القبول:** لا access أو أصل أو راتب دوري يبقى بلا قرار استثناء؛ final settlement قابلة للتفسير؛ الإلغاء قبل النفاذ يعكس الخطوات؛ التاريخ لا يحذف؛ UAT موقع.
 - **التحقق:** happy/future/cancel/failure/rehire scenarios، وأثر عبر كل خدمة.
 - **الاعتماديات:** INT-003, PAY-003.
-- **الحالة:** Blocked — لا دليل حي بعد (PLAN-65، D-V1-1): الدليل المنتظر `AC-SEP-60`، `AC-SEP-61`، `AC-SEP-62`، `AC-SEP-63` و`AC-SEP-64` من تشغيل Acceptance على `main`، ثم توقيع مالك المنتج (D-V1-3). الحالة السابقة: Done
+- **الحالة:** Blocked — بانتظار توقيع مالك المنتج (D-V1-3): دليلها الحي `AC-SEP-60`، `AC-SEP-61`، `AC-SEP-62`، `AC-SEP-63` و`AC-SEP-64` Pass يثبت ادعاءه في تشغيل CI 47919454105 (PLAN-65: التشغيل الأخضر الكامل لـ PR #70، على شجرة `main` `add3eba1` مع إدخالات gitleaks الثلاثة للدليل؛ وتشغيل `main` 47877645784 بالنتيجة نفسها)؛ لا تصير Done إلا بسطر توقيعه. الحالة السابقة: Done
+- **الدليل الحي:** acceptance-evidence/AC-SEP-60، acceptance-evidence/AC-SEP-61، acceptance-evidence/AC-SEP-62، acceptance-evidence/AC-SEP-63، acceptance-evidence/AC-SEP-64
+- **تشغيل CI:** 47919454105
 - **أدلة الإغلاق:**
   - [ADR-FUN-002-separation-journey-closure.md](../ADR-FUN-002-separation-journey-closure.md) + [FUN_002_JOURNEY_MATRIX.md](../FUN_002_JOURNEY_MATRIX.md)
   - SeparationChecklist: OwnerRole/SlaHours؛ soft-cancel (`IsCancelled`)؛ Auth compensate + EOS draft void

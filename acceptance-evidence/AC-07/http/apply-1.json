@@ -1,0 +1,25 @@
+{
+  "step": "apply-1",
+  "method": "POST",
+  "url": "/api/hr-core/api/onboarding/agencies/apply",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:50:21.5524791Z",
+  "body": {
+    "dryRun": false,
+    "alreadyApplied": false,
+    "tenantId": "0ce3f131-9f34-480f-aedf-ac6f2a2f714e",
+    "agencyId": "agency-ac07-dbbbca",
+    "packId": "onb-ac07-dbbbca-v1",
+    "steps": [
+      "EnsureNationalMandatory",
+      "CreateTenant",
+      "ApplyOrgStructure",
+      "ApplyReferenceSubset",
+      "ApplyPolicyPack:policy-acceptance-placeholder",
+      "RecordSeedPackApplication"
+    ],
+    "warnings": [
+      "Policy overlay policy-acceptance-placeholder: policy-acceptance-placeholder: no pack file"
+    ]
+  }
+}

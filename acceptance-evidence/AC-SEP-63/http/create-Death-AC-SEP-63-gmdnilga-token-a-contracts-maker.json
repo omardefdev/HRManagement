@@ -1,0 +1,7 @@
+{
+  "step": "create-Death-AC-SEP-63-gmdnilga-token-a-contracts-maker",
+  "method": "GET",
+  "url": "/ui/hr-contracts/SeparationRecords/Create",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:47:51.2880909Z"
+}

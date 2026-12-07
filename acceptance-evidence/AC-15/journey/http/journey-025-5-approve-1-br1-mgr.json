@@ -1,0 +1,16 @@
+{
+  "step": "5-approve-1-br1-mgr",
+  "method": "POST",
+  "url": "/ui/hr-core/OfferLetters/ApproveWorkflow/f1149a18-923e-4ff5-beb3-f8628ff63d6c",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:47:21.1582779Z",
+  "body": {
+    "fields": [
+      "OfferId=f1149a18-923e-4ff5-beb3-f8628ff63d6c",
+      "Comments=E2E step 1"
+    ],
+    "files": null,
+    "postStatus": 302,
+    "final": "/ui/hr-core/OfferLetters/Details/f1149a18-923e-4ff5-beb3-f8628ff63d6c"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "fileId": "889adcbc-afa6-4aef-9481-5713ccfac5ae",
+  "lifetimeSeconds": 60,
+  "owner": 200,
+  "outsider": 404,
+  "linkWithinItsLifetime": {
+    "status": 200,
+    "sameBytes": true
+  },
+  "linkAfterItsExpiry": 403,
+  "accessLog": "upload:true,metadata:true,metadata:true,metadata:true,metadata:true,metadata:true,metadata:true,metadata:true,metadata:true,metadata:true,metadata:true,metadata:true,metadata:true,presigned-url:true,access-denied:false,presigned-link:true,presigned-link-expired:false"
+}

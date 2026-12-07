@@ -1,0 +1,7 @@
+{
+  "step": "approve-a-idcard-2",
+  "method": "POST",
+  "url": "/ui/hr-core/WorkflowApprovals/ApproveWorkflow/b3a241dc-aaee-47f7-9b16-889da9e25957",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:50:49.4221588Z"
+}

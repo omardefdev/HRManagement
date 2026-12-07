@@ -1,0 +1,7 @@
+{
+  "step": "approve-central-a",
+  "method": "POST",
+  "url": "/ui/hr-core/WorkflowApprovals/ApproveWorkflow/5a5def44-5eb5-40f4-a841-e660ea63e65e",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T22:03:35.9945141Z"
+}

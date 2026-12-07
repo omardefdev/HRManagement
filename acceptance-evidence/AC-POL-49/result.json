@@ -1,0 +1,80 @@
+{
+  "scenarios": {
+    "49d": {
+      "status": "Pass",
+      "reason": null,
+      "correlationId": "4b4cd922-6a29-4c06-a786-6bb4bbd4301e",
+      "recordedAtUtc": "2026-12-07T21:48:59.6969529Z",
+      "testClass": "AcPol49EngineScopeTests",
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+    },
+    "49g": {
+      "status": "Pass",
+      "reason": null,
+      "correlationId": "f172dac8-d867-4c64-b2b3-bbb6739fa0e0",
+      "recordedAtUtc": "2026-12-07T21:49:01.0085408Z",
+      "testClass": "AcPol49EngineScopeTests",
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+    },
+    "49c": {
+      "status": "Pass",
+      "reason": null,
+      "correlationId": "36c8d858-088c-4282-b6a9-f04a3093f65b",
+      "recordedAtUtc": "2026-12-07T21:49:03.6059475Z",
+      "testClass": "AcPol49EngineScopeTests",
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+    },
+    "49e": {
+      "status": "Pass",
+      "reason": null,
+      "correlationId": "d7e317e1-c104-4518-832a-2d3cc85e62f2",
+      "recordedAtUtc": "2026-12-07T21:49:04.9613821Z",
+      "testClass": "AcPol49EngineScopeTests",
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+    },
+    "49a": {
+      "status": "Pass",
+      "reason": null,
+      "correlationId": "ec4cde3e-994a-4812-8bc3-bb58fd217702",
+      "recordedAtUtc": "2026-12-07T21:49:06.4295229Z",
+      "testClass": "AcPol49EngineScopeTests",
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+    },
+    "49b": {
+      "status": "Pass",
+      "reason": null,
+      "correlationId": "7677e2ad-f4ca-49a9-8d7a-e29b41664875",
+      "recordedAtUtc": "2026-12-07T21:49:10.3127709Z",
+      "testClass": "AcPol49EngineScopeTests",
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+    },
+    "49a-boot": {
+      "status": "Pass",
+      "reason": null,
+      "correlationId": "82163be0-245a-4f52-96ac-6fd875fa1270",
+      "recordedAtUtc": "2026-12-07T21:39:32.8016932Z",
+      "testClass": "AcPol49EnforceOverlayTests",
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+    },
+    "49f": {
+      "status": "Pass",
+      "reason": null,
+      "correlationId": "df74fbc8-5367-49de-b35d-b91bb9906611",
+      "recordedAtUtc": "2026-12-07T21:39:42.4863665Z",
+      "testClass": "AcPol49EnforceOverlayTests",
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+    }
+  },
+  "status": "Pass",
+  "reason": null,
+  "correlationId": "df74fbc8-5367-49de-b35d-b91bb9906611",
+  "recordedAtUtc": "2026-12-07T21:39:42.4863665Z"
+}

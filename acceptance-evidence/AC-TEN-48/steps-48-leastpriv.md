@@ -1,0 +1,3 @@
+1. By psql: hr_core_app is neither superuser nor BYPASSRLS, HR.Core holds sessions as hr_core_app, national_shared_read (FOR SELECT) is on the ten tables, PolicyTemplates is FORCE ROW LEVEL SECURITY.
+2. b-approver (agency B) reads GET api/policies/snapshots/Core.Recruitment: the national rules; outsider-b (agency B) evaluates a publish of an unapproved requisition: denied by the national R-REQ-PUBLISH-DENY.
+3. outsider-b (agency B) previews a requisition number for the next budget year: REQ-<year>-##### from the national code policy.

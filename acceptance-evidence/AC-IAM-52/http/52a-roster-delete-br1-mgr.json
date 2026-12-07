@@ -1,0 +1,12 @@
+{
+  "step": "52a-roster-delete-br1-mgr",
+  "method": "POST",
+  "url": "/ui/hr-core/Rosters/Delete/6b062c24-93cc-406a-9093-e0cd495cc3a3",
+  "statusCode": 404,
+  "capturedAtUtc": "2026-12-07T21:51:04.3973129Z",
+  "body": {
+    "fields": [],
+    "postStatus": 404,
+    "final": "/ui/hr-core/Rosters/Delete/6b062c24-93cc-406a-9093-e0cd495cc3a3"
+  }
+}

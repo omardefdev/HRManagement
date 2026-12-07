@@ -1,0 +1,13 @@
+{
+  "step": "53a-freeze-status-payroll-processor",
+  "method": "GET",
+  "url": "/api/payroll/runs/3a223055-621c-4a24-ab78-b9fef4ffd58d/freeze-status",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:46:22.9736556Z",
+  "body": {
+    "payrollRunId": "3a223055-621c-4a24-ab78-b9fef4ffd58d",
+    "resultsFrozen": true,
+    "validatedAtCalculate": true,
+    "configContentHash": "9d0288237dcc9dceee8d735b9dccd560c4e787d4ce0b99a6646c6d1ad0f8de45"
+  }
+}

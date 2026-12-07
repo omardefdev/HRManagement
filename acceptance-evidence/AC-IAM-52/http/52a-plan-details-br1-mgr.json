@@ -1,0 +1,8 @@
+{
+  "step": "52a-plan-details-br1-mgr",
+  "method": "GET",
+  "url": "/ui/hr-core/SuccessionPlans/Details/83caffe1-45f2-48b5-b9f0-54415fd3e60c",
+  "statusCode": 404,
+  "capturedAtUtc": "2026-12-07T21:51:04.4485998Z",
+  "body": ""
+}

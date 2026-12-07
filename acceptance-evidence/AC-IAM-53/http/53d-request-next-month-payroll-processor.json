@@ -1,0 +1,12 @@
+{
+  "step": "53d-request-next-month-payroll-processor",
+  "method": "POST",
+  "url": "/api/payroll/pay-profile-changes",
+  "statusCode": 201,
+  "capturedAtUtc": "2026-12-07T21:46:28.4775596Z",
+  "body": {
+    "requestId": "dbd02560-71c7-4e82-b5fe-e6aff45cb81d",
+    "state": "PendingApproval",
+    "warning": null
+  }
+}

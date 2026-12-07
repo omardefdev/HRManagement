@@ -1,0 +1,55 @@
+{
+  "step": "batch-after-sending",
+  "method": "GET",
+  "url": "/api/payroll/payment-batches/2ce4bd91-6762-4532-9f76-c113c0725c00",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:45:07.7419168Z",
+  "body": {
+    "id": "2ce4bd91-6762-4532-9f76-c113c0725c00",
+    "payrollRunId": "789f0090-434b-46bf-9bc2-bfe6259398be",
+    "endOfServiceSettlementId": null,
+    "status": "Submitted",
+    "source": "PayrollRunPosted",
+    "totalAmount": 276124665.00,
+    "arrearsAmount": 110449866.00,
+    "disbursedAmount": 165674799.00,
+    "isPartial": true,
+    "fundingDecisionId": "8b8fc988-c180-4fb5-923d-727d93f44a36",
+    "submittedAt": "2026-12-07T21:45:07.495625Z",
+    "ackedAt": null,
+    "settledAt": null,
+    "settlementReference": null,
+    "orders": [
+      {
+        "status": "Cancelled",
+        "count": 445,
+        "amount": 0.00
+      },
+      {
+        "status": "Held",
+        "count": 655,
+        "amount": 165335159.00
+      },
+      {
+        "status": "Submitted",
+        "count": 2,
+        "amount": 339640.00
+      }
+    ],
+    "files": [
+      {
+        "id": "a313b9e9-556d-4f8c-9bcd-9063ac953b99",
+        "sequence": 1,
+        "kind": "Initial",
+        "controlCount": 2,
+        "controlTotal": 339640.00,
+        "sha256": "43ae1018e5094c5081a9cd9aa4bcbee20bbc5f2a367b11c011dc40f25ce53793",
+        "generatedBy": "c2398f04-40a1-8648-9d6c-e3604739150f",
+        "generatedAt": "2026-12-07T21:45:07.636914Z",
+        "supersededById": null,
+        "reissueReason": null,
+        "reissueApprovedBy": null
+      }
+    ]
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "step": "57d-57d-end-cancel-2025-05-payroll-processor",
+  "method": "POST",
+  "url": "/api/payroll/runs/da536149-528f-4f2d-8723-d9441680ea03/cancel",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:50:20.9109777Z",
+  "body": {
+    "id": "da536149-528f-4f2d-8723-d9441680ea03"
+  }
+}

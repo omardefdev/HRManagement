@@ -1,0 +1,2 @@
+1. a-idcard renews an active card: no new card; a Replacement draft for the same employee points at the card, which stays Active (psql).
+2. Negative: IssuedCards/Create with no approved request is refused with «الإصدار يتطلب طلباً معتمداً», and no card is issued, so no ICardIssued (psql).

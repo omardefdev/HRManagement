@@ -1,6 +1,6 @@
 {
-  "session": "479d0d24-4da8-4042-bcae-abddf9693445",
-  "refusedWithTwoActive": true,
-  "approvedWithFourActive": true,
+  "session": "59684703-b215-444d-b1a7-34389966455d",
+  "stepWithoutQuorum": 2,
+  "stepWithQuorum": 3,
   "expectedRefusal": "\u0627\u0644\u0646\u0635\u0627\u0628 \u063A\u064A\u0631 \u0645\u0643\u062A\u0645\u0644"
 }

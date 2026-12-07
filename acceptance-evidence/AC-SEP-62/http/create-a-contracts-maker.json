@@ -1,0 +1,18 @@
+{
+  "step": "create-a-contracts-maker",
+  "method": "POST",
+  "url": "/ui/hr-contracts/SeparationRecords/Create",
+  "statusCode": 302,
+  "capturedAtUtc": "2026-12-07T21:47:24.1331395Z",
+  "body": {
+    "fields": [
+      "EmployeeId=61374414-7ca1-4cbd-90e1-e4843e1165e0",
+      "ContractId=122e25fa-650d-454d-b53e-736589c00151",
+      "SeparationType=Termination",
+      "EffectiveDate=2026-12-08",
+      "Reason=AC-SEP-60 AC-SEP-62-ipbiacap"
+    ],
+    "location": "/ui/hr-contracts/SeparationRecords",
+    "alerts": "\u062A\u0645 \u062A\u0633\u062C\u064A\u0644 \u0633\u062C\u0644 \u0627\u0644\u0641\u0635\u0644"
+  }
+}

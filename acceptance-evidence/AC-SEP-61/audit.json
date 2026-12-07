@@ -1,0 +1,12 @@
+{
+  "scenario": "61b",
+  "auditQuery": "explicit",
+  "source": "hr_contracts_db.AuditLogs",
+  "entityIds": [
+    "f61e400c-6a3b-4497-bf2e-7e1332a4cac7"
+  ],
+  "rows": [
+    "SeparationRecord|f61e400c-6a3b-4497-bf2e-7e1332a4cac7|Created|eec3ae84-a4f0-7247-85b5-8240c55dc027|2026-12-07T21:56:02",
+    "SeparationRecord|f61e400c-6a3b-4497-bf2e-7e1332a4cac7|Updated|23852e58-388e-8943-9502-df1769a9562b|2026-12-07T21:56:03"
+  ]
+}

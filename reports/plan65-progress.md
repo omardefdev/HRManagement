@@ -243,9 +243,138 @@ Finished (UTC): 2026-12-06T23:12:03Z (inventories and baseline: 22:40Z → 2026-
 - Review fixes committed `9e3953d3` (format verified; the validator PASS on the scope). P7: the fresh-clone CI run on the final commit
   (`artifacts/plan65/ci-clone.log`, summary `artifacts/plan65/ci-local/`), then the prepush, the release branch and the PR.
 
+## Phase stamps (added 2026-12-07T13:50Z; the phases above were logged as they ran)
+
+- P1 Finished (UTC): 2026-12-06T23:57:45Z — `25567394`.
+- P3 Finished (UTC): 2026-12-07T00:01:19Z — `8c79477b`.
+- P4 Finished (UTC): 2026-12-07T00:45:24Z — `3650a4d8` (the review's document corrections: `9e3953d3`, 13:40:42Z).
+- P2 Finished (UTC): 2026-12-07T01:49:18Z — `3117bf57`, `b35c747a`, `6d5f9d52`; v1 twice green on one stack.
+- P5 Finished (UTC): 2026-12-07T13:40:42Z — `2950ad9b`, `dd93d4e1`, `9e3953d3`; every local stack run, the review and its fixes.
+- Stop: 2026-12-07T06:21:49Z → 11:52Z, the machine shut down (5 h 31 min).
+
+## P6 — `main`
+
+Finished (UTC): 2026-12-07T14:45Z — `origin/main` still `87c19e26` (PR #68 open, not merged): nothing to merge.
+
+## P7 — local gates, the release branch, the first PR
+
+Finished (UTC): 2026-12-07T14:46:43Z
+- The fresh-clone CI run on `0563e494` (13:44Z → 14:43:50Z, 59 min; `artifacts/plan65/ci-local/`): 91 passed, `Generate coverage
+  report` failed for the environment (the global ReportGenerator found only the system .NET 9) and was re-run alone in the clone with
+  `DOTNET_ROOT=$HOME/.dotnet` (single-step mode keeps the other results) → passed; final **92 passed, 1 not run** (`Verify Docker
+  builds`: the images were built here one at a time; CI builds them). Unit 7917, architecture 444, integration in-memory 718 (+4
+  skipped), **Testcontainers 369 (+1 skipped)**, the Release build `-warnaserror` and «Doc truth (V1)» green.
+- Two text edits made after that run (AC-06's ownership reason; the phase stamps of this file) were held out of the release
+  (`artifacts/plan65/report/held-for-evidence-pr.patch`) and go with the evidence PR, so the pushed tree is the tested one.
+- `release/plan-65` from `origin/main`, `git merge --no-ff` of the feature branch → `59015cd0` (its tree = `0563e494`'s, `git diff`
+  empty). `plan035-prepush.ps1 -Head 0563e494 -AllowNotRun "Verify Docker builds" -Branch release/plan-65`: gitleaks (743 commits; the
+  13 of the range), actionlint, cilocal, forbidden, nonprod, signatures — PASS.
+- **One push** 14:46Z; **PR #69** https://github.com/omardefdev/HRManagement/pull/69, bound in the app, Auto-fix on.
+
+## P8 — the demo server (started 2026-12-07T14:47Z)
+
+- SSH fine (one session per step); the running tag `0f59b5c63236` is on `origin/main`; 43 GB free.
+- 14:47:13Z backup `/opt/hrm/backups/pre-plan65-20261207T144713Z` (700, files 600): `pg_dumpall.sql` 118,645,417 bytes,
+  17 `CREATE DATABASE`, `env.backup`, `SHA256SUMS` verified. Undo: delete the folder when no longer needed.
+- Picture before (14:47Z, `artifacts/plan65/vps/p8-picture-before.txt`): identical to P0's (Payroll's checksums and every count) but
+  the disk line (+1 GB, the backup).
+- GHCR build: `gh workflow run deploy.yml --ref release/plan-65 -f action=build` → run 47846211351 (head `59015cd07ac0`), queued
+  14:48:04Z.
+
+- GHCR build 47846211351: 14:48:04Z → 15:02:47Z (14 min 43 s), 17 build-and-push jobs green (with the migrator), rollback and deploy
+  skipped. Images tagged `59015cd07ac0`.
+- **Deploy** `scripts/vps/deploy.ps1 -Tag 59015cd07ac0` (previous `0f59b5c63236`), 15:04:17Z → 15:14:42Z (10 min 25 s): up 237 s,
+  bootstrap 103 s, Keycloak reconcile 45 s (0 changes), healthy 7 s after; smoke **50 pass, 0 fail, 1 warn** (the client-side port
+  check, as before). Undo: `scripts/vps/deploy.ps1 -Rollback` (back to `0f59b5c63236`; harmless: no schema, no message change).
+- **Picture after** (15:4xZ, `artifacts/plan65/vps/p8-picture-after.txt`): every checksum and count as before; only the running tag
+  (`59015cd07ac0`) and the disk (+5 GB, the new images; 37 GB free).
+- **PR #69's first run** 47845946819 (on `59015cd0`, 14:46Z → 15:51Z): CI (unit, architecture, integration, Testcontainers), CodeQL,
+  Gitleaks and **every acceptance stage green** — prodlike (45 min 38 s), prodlike-v1 (**19 min 56 s**, both passes), prodlike-final
+  (the closure test), identity, cycle, settlement, policy, lab-main, lab-rest, leastpriv, meta; **E2E red** on SEP-H1: 404 where it now
+  asserts 200 — P1 removed its «below 500» tautology, which had hidden that the test opened `SeparationWizard` (no Index action)
+  instead of `SeparationWizard/Step1` (the product's menu link). Fixed in `a169a8b3`; `prodlike-v1`'s limit from that run (QA-066: 1.5
+  × 19m56s) = 30 in `a4901572`; pushed 15:56:50Z.
+- **PLAN-64's five server checks** (15:49–15:55Z): 4/5; AC-SEP-64's migration-data check found `LAW_50_2004_CHK54` v15 (schema 3,
+  6 rules) — imported on 2026-12-06 00:38Z by an older server check that imports a CHK54 version on each run (v12–v14 before it),
+  after PLAN-64's own checks had passed; since PLAN-64 an import carries its pack's rules. The check now holds the migration's data
+  step to the versions that existed then and an imported (schema 3) version to its pack's rules exactly; rerun alone: **Pass** (101 s)
+  → **5/5**. Committed `b4d189f6`, gitleaks and forbidden PASS, pushed 16:03:04Z (the PR's checks restart).
+- The 100 older server checks started 16:03:08Z (`artifacts/plan65/vps/older-chain.log`).
+
+- PR #69's second run 47861569936 (on `b4d189f6`, 16:03Z → 17:20Z): **19/19 checks green** (E2E green with SEP-H1's path), MERGEABLE/CLEAN.
+
+Merged by agent on owner instruction (UTC): 2026-12-07T17:20:26Z — PR #69 (`gh pr merge 69 --merge`), merge commit `add3eba1`.
+
+## P9 — the merges, `main`'s run, the evidence PR
+
+- `main` = `origin/main` = `add3eba1`. The push run 47877545420 dedupes (the PR tested the same tree); `main`'s full run dispatched by
+  hand: **47877645784** (`gh workflow run ci.yml --ref main`, 17:20:58Z).
+- AC-06's ownership reason (still «an employee made for the run») is left for the next plan: `tests/` is in the evidence's code tree,
+  so the evidence PR may not change it (`artifacts/plan65/report/ac06-reason-for-next-plan.patch`).
+
+- **`main`'s run 47877645784** (workflow_dispatch on `add3eba1`): attempt 1 — every job green but `prodlike-settlement`, cancelled at
+  its 25-minute limit after a 15 min 44 s image download (GitHub transfers slow that evening), so `prodlike-final` lacked its results
+  and the merge job failed; the failed jobs rerun at once (18:31Z) → **attempt 2: completed success** (18:54Z). Its evidence: 103 rows,
+  84 proven, 5 passed not proving, 6 stale (server-check folders CI does not run), 8 not run (wave-2 ACs, HCM-01), no Fail, no Blocked;
+  AC-V1-65 Pass, fresh; images «15 × add3eba18a94». Finding for QA (CI): `prodlike-settlement`'s 25-minute limit leaves no room for a
+  slow image download.
+- **BLOCKED (owner's decision): which run's evidence to commit.** PLAN-41's `acceptance-baseline-validate.ps1 -Committed` (and CI's
+  «Committed acceptance evidence» step) refuses a `workflow_dispatch` run: «the evidence of record comes from a pull request or a push»
+  (its P-3). The push run on `main` (47877545420) deduplicated against the PR's run and left no artifact; changing the validator in the
+  evidence PR would change the code tree and make any evidence stale. PR #69's last green run **47861569936** (pull_request, code tree
+  `38270ffa` = `main`'s; identical totals) passes the validator (checked in the worktree `/home/omar/plan65-evidence-wt`, branch
+  `release/plan-65-evidence`, evidence staged, nothing committed) — the way PLAN-66 committed PR #39's run — but departs from P-9's
+  «main's run», and its folders name GitHub's test-merge commit `eb112b6c`, which is not in `main`'s history (a card signed Done later
+  would fail the doc-truth history check). Committing it was refused by this session's permission check; the owner decides.
+- Server checks (older 100) still running: 90 done at 19:5xZ, 7 failed so far (realm kcadm, AC-IAM-53 screens tour timeout, AC-OPS-38
+  leave balance used up on the demo, AC-POL-47 and AC-POL-49 known environment items, AC-UX-67 tour timeout, …) — reruns alone pending.
+  Their rewrites of committed `acceptance-evidence/*/vps` and stray files are to be restored/moved, never committed.
+
+- **The owner chose PR #69's run** (2026-12-07, after the BLOCKED above). In the worktree `/home/omar/plan65-evidence-wt` on
+  `release/plan-65-evidence`: `2a70860c` the evidence of run 47861569936 (screenshots left out; `acceptance-baseline-validate.ps1
+  -Committed` PASS); `d31c8ad2` the 16 cards' evidence and run lines (no signature), the verification documents and the eight «الحالة»
+  lines with the run («عولجت»), the thesis register's sync (15 capabilities); `v1-doc-truth-validate.ps1` PASS.
+- **Server checks, final:** PLAN-64's five 5/5; the 100 older 16:03 → 20:08Z, failures rerun alone 20:22 → 20:49Z → **99/105** in all.
+  Not passing: the realm check (`kcadm` inside the demo's Keycloak container, 1 GiB limit: no output twice; its reconcile half passes;
+  not run a third time — it can restart Keycloak), AC-IAM-53's screens and AC-UX-67's key pages (browser tours: this machine's network
+  — a Chrome error page at sign-in, a 20-minute hang), AC-OPS-38's leave check (no 2027 balance left on the demo), AC-POL-47 and
+  AC-POL-49 (known since PLAN-61). The checks' rewrites of committed `acceptance-evidence/*/vps` and `testdata/*/out` restored; their
+  stray `summary.md` files and `reports/msg040-replay-server-*.json` moved to `artifacts/plan65/vps/stray/`.
+- **Picture at the end (20:5xZ):** the older checks themselves wrote on the demo (2 runs and their 425 lines, 3 adjustments, 4 test
+  bank accounts, 1 imported framework version, 1 dual-control request, 4 policy versions, 2 transfers, 2 separations cancelled, leave
+  balances, 15 ledger rows); no batch, order, pay profile, settlement or deduction changed — no money moved. The release moved nothing
+  (before/after the deploy identical). Recorded for OPS/QA.
+- `docs/qa/test-count-registry.json` from `main`'s run's test results (generated by CI on `add3eba1`, run 47877645784).
+
+- **BLOCKED (2026-12-07 ~20:5xZ; 2026-12-08 in Damascus): Gitleaks on the evidence branch.** The pre-push gitleaks over `release/plan-65-evidence` (run from the
+  main checkout with `-Head`, since inside a worktree it scans no commit) finds 17 `generic-api-key` hits, all in commit `2a70860c`
+  (the evidence of run 47861569936), in 14 raw files of four ACs that never had committed evidence (`main`'s last is QA-066's run):
+  AC-IAM-52 (`KeyPosition`, `KeyPositionId=` — succession key-position GUIDs; 5), AC-SEP-62 (7) and AC-SEP-63 (3) (`keycloakUserId`
+  GUIDs in the copy-account records), AC-TEN-48 (`key` / `leaveKey` — the lab leave-type codes `ACC-T48-…`; 2). None is a secret.
+  CI's Gitleaks job reads the whole history, so the PR would be red. Every way through is the owner's: a `.gitleaks.toml` entry is an
+  allowlist row beyond P-4's (never-list), and the file is in the acceptance code tree, so it would also need a new full run whose
+  artifact becomes the evidence; leaving the 14 files out (the committed validator passes without them) or masking their values
+  commits evidence that is not the run's artifact. Nothing pushed; the branch is local (3 commits).
+
+- **The owner chose «Allowlist + new run»** (2026-12-07 ~21:0xZ; the entries' descriptions carry the owner's local date, 2026-12-08). Pushed 21:08Z, [PR #70](https://github.com/omardefdev/HRManagement/pull/70), run 47919454105 (pull_request). Three `.gitleaks.toml` entries, path AND line, one shape per AC
+  (AC-IAM-52 `KeyPosition`/`KeyPositionId=` GUIDs; AC-SEP-62/63 `keycloakUserId` GUIDs; AC-TEN-48 `key`/`leaveKey` `ACC-T48-…`).
+  Checked with the pinned gitleaks over both runs' evidence in a scratch repository: 17 hits each with the old config, none with
+  the new. The unpushed branch rebuilt on `origin/main` `add3eba1` (old commits kept on local `backup-plan65-evidence-v1`):
+  `6644419d` the entries, `fa224c3c` the test-count registry of `main`'s run (the only other non-prose input, so the evidence
+  commits that follow can reuse this PR's full run). That run is the evidence of record (a `pull_request` run, same code tree).
+
+- **PR #70's run 47919454105** (pull_request on `fa224c3c`, 21:08 → 22:12Z, 64 min, 356 job-minutes): 19/19 checks green, every
+  stage run in full (new code tree `56083b67`). Its `acceptance-evidence` (21.7 MB) downloaded on the second try (the helper's
+  first version hung 30 min in `gh api -i`, which follows the redirect; stopped by PID; it now asks curl for the signed URL).
+  Summary: 103 rows, 84 proven, 5 passed not proving, 6 stale, 8 not run, no Fail or Blocked — every AC equal to PR #69's run.
+- On the branch: `e59c2efa` the evidence (4574 files, no image, no log; `acceptance-baseline-validate.ps1 -Committed` PASS);
+  `ff722803` `d31c8ad2` cherry-picked and retargeted to run 47919454105 / PR #70 (77 citations; the thesis sync finds no further
+  row); `v1-doc-truth-validate.ps1` PASS; the final report updated (the owner's two choices, the new run, the timing).
+- Finished (UTC): 2026-12-07T22:48:09Z — the evidence PR's content; push, reuse run, merge next.
+
 ## Next step (exact)
 
-P7: when `artifacts/plan65/ci-clone.log` shows END, read `artifacts/plan65/ci-local/summary.json` (every step passed but the named
-skip), copy it to `artifacts/ci-local/summary.json`, run `scripts/plan035-prepush.ps1 -AllowNotRun "Verify Docker builds"` (and any
-step not run, by name); then `git switch -c release/plan-65 origin/main`, `git merge --no-ff feature/plan-65-wave1-verification-docs`,
-push, `gh pr create` with `reports/plan65-pr.md`; then P8 beside the checks.
+Pre-push (forbidden, nonprod, gitleaks with `-Head release/plan-65-evidence`) → push → PR #70's run (should reuse 47919454105)
+green → `gh pr merge 70 --merge` → `git switch main; git pull --ff-only`, both validators on `main` → the merge note on local
+branch `docs/plan-65-merge-note` (this file, stamped «Merged by agent on owner instruction (UTC)») → stop keep-awake (PID 37978),
+remove the worktree, delete local `backup-plan65-p1`, `backup-plan65-evidence-v1` → the Arabic summary.

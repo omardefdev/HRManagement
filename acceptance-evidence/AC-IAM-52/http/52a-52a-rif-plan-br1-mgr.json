@@ -1,0 +1,17 @@
+{
+  "step": "52a-52a-rif-plan-br1-mgr",
+  "method": "POST",
+  "url": "/ui/hr-core/SuccessionPlans/Create",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:51:02.4701967Z",
+  "body": {
+    "fields": [
+      "KeyPositionId=5911e4d5-e4f0-4eb0-8dc2-38702df0a8ea",
+      "Year=2026",
+      "Notes=AC52-RIF-42b53362"
+    ],
+    "postStatus": 302,
+    "redirect": "/ui/hr-core/SuccessionPlans/Details/b593c917-1e1b-4360-a621-ecbe7194787b",
+    "final": "/ui/hr-core/SuccessionPlans/Details/b593c917-1e1b-4360-a621-ecbe7194787b"
+  }
+}

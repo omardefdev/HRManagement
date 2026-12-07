@@ -3,13 +3,13 @@
   "method": "POST",
   "url": "/ui/hr-core/OfferLetters/SubmitOffer",
   "statusCode": 200,
-  "capturedAtUtc": "2026-11-06T21:27:16.0988044Z",
+  "capturedAtUtc": "2026-12-07T21:55:58.3306448Z",
   "body": {
     "fields": [
-      "id=1957a6e9-e0f6-47f4-9daa-762bd294fbc9"
+      "id=e2ee30e3-07d2-488c-841f-ddcd2d21bce7"
     ],
     "postStatus": 302,
-    "redirect": "/ui/hr-core/OfferLetters/Details/1957a6e9-e0f6-47f4-9daa-762bd294fbc9",
-    "final": "/ui/hr-core/OfferLetters/Details/1957a6e9-e0f6-47f4-9daa-762bd294fbc9"
+    "redirect": "/ui/hr-core/OfferLetters/Details/e2ee30e3-07d2-488c-841f-ddcd2d21bce7",
+    "final": "/ui/hr-core/OfferLetters/Details/e2ee30e3-07d2-488c-841f-ddcd2d21bce7"
   }
 }

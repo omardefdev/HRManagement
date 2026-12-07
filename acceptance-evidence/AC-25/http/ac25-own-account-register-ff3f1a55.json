@@ -1,0 +1,13 @@
+{
+  "step": "ac25-own-account-register-ff3f1a55",
+  "method": "POST",
+  "url": "/api/payroll/employees/ff3f1a55-85c4-c04b-99ce-8c2c7652de40/bank-accounts",
+  "statusCode": 201,
+  "capturedAtUtc": "2026-12-07T21:50:27.4377364Z",
+  "body": {
+    "accountId": "c8aa7397-a756-424f-9e87-3000cd70919f",
+    "status": "PendingVerification",
+    "retiredAccountId": null,
+    "holdsPlaced": 0
+  }
+}

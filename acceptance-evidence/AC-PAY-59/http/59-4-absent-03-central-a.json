@@ -1,0 +1,18 @@
+{
+  "step": "59-4-absent-03-central-a",
+  "method": "POST",
+  "url": "/ui/hr-core/DailyAttendanceRecords/Create",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:42:47.6712335Z",
+  "body": {
+    "fields": [
+      "EmployeeId=00473c33-2438-d141-b2ab-3e6caf82b84a",
+      "AttendanceDate=2026-08-03",
+      "Status=Absent",
+      "Notes=AC-PAY-59 2026-08: \u063A\u064A\u0627\u0628"
+    ],
+    "postStatus": 302,
+    "redirect": "/ui/hr-core/DailyAttendanceRecords",
+    "final": "/ui/hr-core/DailyAttendanceRecords"
+  }
+}

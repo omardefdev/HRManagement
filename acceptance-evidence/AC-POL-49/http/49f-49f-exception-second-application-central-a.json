@@ -1,0 +1,17 @@
+{
+  "step": "49f-49f-exception-second-application-central-a",
+  "method": "POST",
+  "url": "/ui/hr-core/RecruitmentApplications/Create",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:39:38.4965454Z",
+  "body": {
+    "fields": [
+      "ApplicantFullName=AC33 49f 059b5292979043f",
+      "RequisitionId=e57fa077-5c64-46f5-b00a-d905e46cdbc2",
+      "Notes=PLAN-33"
+    ],
+    "postStatus": 302,
+    "redirect": "/ui/hr-core/RecruitmentApplications",
+    "final": "/ui/hr-core/RecruitmentApplications"
+  }
+}

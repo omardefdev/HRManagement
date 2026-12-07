@@ -1,6 +1,6 @@
 {
-  "offerId": "8c015f32-6062-4ab7-a1d3-22b7e1e4cdbe",
-  "workflowInstanceId": "07f7d1b3-7773-4bec-9313-e015a9aa2ca0",
-  "issued": true,
+  "offerId": "f6f59117-c55c-4239-aee8-8af0b5256af1",
+  "workflowInstanceId": "48a6def9-367b-4c8f-a9b5-be8027666b98",
+  "issuedState": "2",
   "profile": "prod-like (IsLabScale=false, Core.Recruitment=Shadow)"
 }

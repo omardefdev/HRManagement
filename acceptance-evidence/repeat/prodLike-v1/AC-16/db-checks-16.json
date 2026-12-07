@@ -1,0 +1,16 @@
+{
+  "source": "auth_directory_db (IntegrationMessageReceipts, AuthUsers)",
+  "before": {
+    "receipts": 0,
+    "users": 0
+  },
+  "afterTwoDeliveries": {
+    "receipts": 1,
+    "users": 1,
+    "seconds": 2
+  },
+  "fifteenSecondsLater": {
+    "receipts": 1,
+    "users": 1
+  }
+}

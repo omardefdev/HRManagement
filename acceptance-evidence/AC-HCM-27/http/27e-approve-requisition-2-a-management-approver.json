@@ -1,17 +1,17 @@
 {
   "step": "27e-approve-requisition-2-a-management-approver",
   "method": "POST",
-  "url": "/ui/hr-core/RecruitmentRequisitions/ApproveWorkflow/4c38c089-0ed0-4f12-bdba-fa2d44e967fa",
+  "url": "/ui/hr-core/RecruitmentRequisitions/ApproveWorkflow/011a68fe-45d5-4b59-b64e-d30fd5c4eaec",
   "statusCode": 200,
-  "capturedAtUtc": "2026-11-06T20:55:42.9442476Z",
+  "capturedAtUtc": "2026-12-07T21:46:57.0407565Z",
   "body": {
     "fields": [
-      "RequisitionId=4c38c089-0ed0-4f12-bdba-fa2d44e967fa",
+      "RequisitionId=011a68fe-45d5-4b59-b64e-d30fd5c4eaec",
       "Comments=AC-HCM-27 step 2"
     ],
     "postStatus": 302,
-    "redirect": "/ui/hr-core/RecruitmentRequisitions/Details/4c38c089-0ed0-4f12-bdba-fa2d44e967fa",
-    "final": "/ui/hr-core/RecruitmentRequisitions/Details/4c38c089-0ed0-4f12-bdba-fa2d44e967fa",
+    "redirect": "/ui/hr-core/RecruitmentRequisitions/Details/011a68fe-45d5-4b59-b64e-d30fd5c4eaec",
+    "final": "/ui/hr-core/RecruitmentRequisitions/Details/011a68fe-45d5-4b59-b64e-d30fd5c4eaec",
     "alerts": [
       "\u003Ci class=\u0022fas fa-check-circle\u0022\u003E",
       "\u003Ci class=\u0022fas fa-exclamation-triangle ms-1\u0022\u003E",

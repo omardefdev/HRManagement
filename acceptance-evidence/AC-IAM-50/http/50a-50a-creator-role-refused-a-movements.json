@@ -1,0 +1,12 @@
+{
+  "step": "50a-50a-creator-role-refused-a-movements",
+  "method": "POST",
+  "url": "/ui/hr-movements/TransferRequests/Approve/36718bef-73d4-4fb2-9f26-bb50e66d0d45",
+  "statusCode": 403,
+  "capturedAtUtc": "2026-12-07T21:54:07.7779157Z",
+  "body": {
+    "fields": [],
+    "postStatus": 403,
+    "final": "/ui/hr-movements/TransferRequests/Approve/36718bef-73d4-4fb2-9f26-bb50e66d0d45"
+  }
+}

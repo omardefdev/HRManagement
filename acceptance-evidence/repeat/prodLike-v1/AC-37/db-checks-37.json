@@ -1,0 +1,11 @@
+{
+  "auditId": "463",
+  "journeyEvents": 1,
+  "matched": {
+    "id": "463",
+    "path": "/api/hr-core/api/lookup/employees",
+    "status": 200
+  },
+  "tenant": "a0000001-0000-4000-8000-000000000001",
+  "scope": "a0000001-0000-4000-8000-000000000102"
+}

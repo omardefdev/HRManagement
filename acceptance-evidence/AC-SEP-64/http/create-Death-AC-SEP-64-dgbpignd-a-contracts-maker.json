@@ -1,0 +1,20 @@
+{
+  "step": "create-Death-AC-SEP-64-dgbpignd-a-contracts-maker",
+  "method": "POST",
+  "url": "/ui/hr-contracts/SeparationRecords/Create",
+  "statusCode": 302,
+  "capturedAtUtc": "2026-12-07T21:50:57.4481434Z",
+  "body": {
+    "fields": [
+      "EmployeeId=b9611ddb-e0ec-4b62-adc4-3e1aa23f4265",
+      "ContractId=681b6047-0208-457c-823d-346a4a3ee527",
+      "SeparationType=Death",
+      "EffectiveDate=2026-12-08",
+      "Reason=AC-SEP-64 AC-SEP-64-dgbpignd",
+      "EvidenceReference=\u0634\u0647\u0627\u062F\u0629 \u0648\u0641\u0627\u0629 \u0631\u0642\u0645 AC-SEP-64-dgbpignd",
+      "EvidenceDate=2026-12-08"
+    ],
+    "location": "/ui/hr-contracts/SeparationRecords",
+    "alerts": "\u062A\u0645 \u062A\u0633\u062C\u064A\u0644 \u0633\u062C\u0644 \u0627\u0644\u0641\u0635\u0644"
+  }
+}

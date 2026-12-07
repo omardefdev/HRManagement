@@ -1,0 +1,24 @@
+{
+  "step": "64a-64a-hire-central-a",
+  "method": "POST",
+  "url": "/ui/hr-core/RecruitmentApplications/Hire",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:50:01.1355573Z",
+  "body": {
+    "fields": [
+      "ApplicationId=b04e2375-e092-433e-badc-604dbd45f42e",
+      "Mode=CreateNew",
+      "NationalId=***",
+      "FirstName=\u0645\u0631\u0634\u062D",
+      "LastName=\u0627\u0644\u062E\u0637\u062929",
+      "BirthDate=1997-12-07",
+      "Gender=Female",
+      "PrimaryOrgUnitId=a0000001-0000-4000-8000-000000000102",
+      "ExpectedStartDate=2026-08-01",
+      "EmploymentCategory=Permanent"
+    ],
+    "postStatus": 302,
+    "redirect": "http://localhost:6200/ui/hr-contracts/HireWizard/Continue?employeeId=864651b4-6912-4c50-9414-59ed5ca5e3c2",
+    "final": "/ui/hr-contracts/HireWizard"
+  }
+}

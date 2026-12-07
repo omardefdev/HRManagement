@@ -1,0 +1,15 @@
+{
+  "scenario": "53e",
+  "auditQuery": "explicit",
+  "source": "payroll_db.AuditLogs",
+  "entityIds": [
+    "07ed6414-ef4b-407b-9eeb-0e9737d7a789",
+    "ea033a83-1002-884a-b078-da9a4547244e"
+  ],
+  "rows": [
+    "PayGrade|ea033a83-1002-884a-b078-da9a4547244e|Created||2026-12-07T21:41:09",
+    "PayrollReferenceChangeRequest|07ed6414-ef4b-407b-9eeb-0e9737d7a789|Created|c5155b69-314b-2f4a-9da5-0228d2c92b00|2026-12-07T21:46:30",
+    "PayrollReferenceChangeRequest|07ed6414-ef4b-407b-9eeb-0e9737d7a789|Updated|40d8e0fc-efc7-2442-8297-032165d95565|2026-12-07T21:46:30",
+    "PayGrade|ea033a83-1002-884a-b078-da9a4547244e|Updated|40d8e0fc-efc7-2442-8297-032165d95565|2026-12-07T21:46:30"
+  ]
+}

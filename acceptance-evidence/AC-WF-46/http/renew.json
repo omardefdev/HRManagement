@@ -1,0 +1,7 @@
+{
+  "step": "renew",
+  "method": "POST",
+  "url": "/ui/idcard/IssuedCards/Renew/69dea352-7a43-8e41-ba9c-1e45a830c9e3",
+  "statusCode": 302,
+  "capturedAtUtc": "2026-12-07T22:00:46.3335438Z"
+}

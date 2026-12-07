@@ -1,0 +1,46 @@
+{
+  "storedPrefix": "CfDJ8",
+  "storedHashMatches": true,
+  "central": {
+    "search": 200,
+    "searchShowsFull": true,
+    "detailsShowFull": true
+  },
+  "branchManager": {
+    "search": 200,
+    "searchShowsMasked": true,
+    "detailsShowMasked": true,
+    "fullAnywhere": false
+  },
+  "scan": [
+    {
+      "name": "employees-national-id-no-digit-plaintext",
+      "passed": true
+    },
+    {
+      "name": "employees-national-id-hash-present",
+      "passed": true
+    },
+    {
+      "name": "acceptance-hash-99100000327",
+      "passed": true
+    },
+    {
+      "name": "acceptance-hash-99100000328",
+      "passed": true
+    },
+    {
+      "name": "acceptance-hash-99100000598",
+      "passed": true
+    },
+    {
+      "name": "acceptance-hash-99200000001",
+      "passed": true
+    },
+    {
+      "name": "hr-core-logs-no-known-national-ids",
+      "passed": true
+    }
+  ],
+  "scanExit": 0
+}

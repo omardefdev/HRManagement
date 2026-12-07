@@ -1,0 +1,64 @@
+{
+  "handover": {
+    "asset": "bd400adf-bbad-4c44-b4ca-a3c353af3c0e",
+    "assignment": "ff762aca-3936-4fe2-a924-152f82b2cb95",
+    "instance": "08e24711-d5ac-44c3-90c7-0722ede6aabd",
+    "status": "PendingApproval",
+    "ledger": {
+      "Mode": "Shadow",
+      "Caller": "svc-admin-logistics",
+      "Tenant": "a0000001-0000-4000-8000-000000000001",
+      "effects": [
+        "Allow",
+        "RequireEvidence",
+        "TriggerWorkflow"
+      ],
+      "workflow": "ASSET-ASSIGN-APPROVAL",
+      "matched": [
+        "R-PRIV-EVIDENCE",
+        "ACC-R-PRIV-EVIDENCE",
+        "R-PRIV-WF"
+      ]
+    }
+  },
+  "creation": {
+    "asset": "aaacddc8-55b9-4ccd-9185-ada036b6d75e|true|6000",
+    "classify": {
+      "Mode": "Shadow",
+      "Caller": "svc-admin-logistics",
+      "isPrivileged": "true",
+      "matched": [
+        "R-CLASSIFY-CAPITAL"
+      ]
+    },
+    "create": {
+      "Mode": "Shadow",
+      "Caller": "svc-admin-logistics",
+      "effects": [
+        "Allow",
+        "RequireEvidence",
+        "SelectCodePolicy"
+      ],
+      "matched": [
+        "ACC-R-PRIV-EVIDENCE",
+        "R-PRIV-CODE"
+      ]
+    },
+    "nationalTriggerRules": [
+      "R-HIGH-APPROVAL {\u0022all\u0022:[{\u0022field\u0022:\u0022value\u0022,\u0022operator\u0022:\u0022GreaterThan\u0022,\u0022value\u0022:\u002210000\u0022},{\u0022field\u0022:\u0022action\u0022,\u0022operator\u0022:\u0022Equals\u0022,\u0022value\u0022:\u0022Assign\u0022}]}",
+      "R-PRIV-WF {\u0022all\u0022:[{\u0022field\u0022:\u0022isPrivileged\u0022,\u0022operator\u0022:\u0022Equals\u0022,\u0022value\u0022:\u0022true\u0022},{\u0022field\u0022:\u0022action\u0022,\u0022operator\u0022:\u0022Equals\u0022,\u0022value\u0022:\u0022Assign\u0022}]}"
+    ]
+  },
+  "shadowCallMilliseconds": {
+    "calls": 4,
+    "minMs": 4,
+    "maxMs": 7,
+    "averageMs": 5.2,
+    "all": [
+      5,
+      5,
+      7,
+      4
+    ]
+  }
+}

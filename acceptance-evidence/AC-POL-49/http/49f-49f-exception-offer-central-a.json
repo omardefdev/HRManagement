@@ -1,0 +1,21 @@
+{
+  "step": "49f-49f-exception-offer-central-a",
+  "method": "POST",
+  "url": "/ui/hr-core/RecruitmentApplications/CreateOffer",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:39:40.8004851Z",
+  "body": {
+    "fields": [
+      "ApplicationId=5d885d2c-ad5e-41a4-af98-d62a98270880",
+      "OfferedSalary=400000",
+      "GradeCode=G5",
+      "ProposedStartDate=2027-01-06",
+      "ValidityDays=14",
+      "IsMeritOverride=true",
+      "MeritOverrideReason=\u0627\u0644\u0645\u0631\u0634\u062D \u0627\u0644\u0623\u0648\u0644 \u0637\u0644\u0628 \u062A\u0623\u062C\u064A\u0644 \u0627\u0644\u0645\u0628\u0627\u0634\u0631\u0629 \u0633\u062A\u0629 \u0623\u0634\u0647\u0631 \u0648\u0623\u0648\u0635\u062A \u0627\u0644\u0644\u062C\u0646\u0629 \u0628\u0627\u0644\u0645\u0631\u0634\u062D \u0627\u0644\u062A\u0627\u0644\u064A \u0641\u064A \u0627\u0644\u062A\u0631\u062A\u064A\u0628"
+    ],
+    "postStatus": 302,
+    "redirect": "/ui/hr-core/OfferLetters/Details/8f5894a8-6419-4f71-8ca0-002a0303e4c1",
+    "final": "/ui/hr-core/OfferLetters/Details/8f5894a8-6419-4f71-8ca0-002a0303e4c1"
+  }
+}

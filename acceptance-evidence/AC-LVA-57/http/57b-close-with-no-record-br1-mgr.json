@@ -1,0 +1,185 @@
+{
+  "step": "57b-close-with-no-record-br1-mgr",
+  "method": "POST",
+  "url": "/api/hr-core/api/attendance/periods/2025-02/close",
+  "statusCode": 409,
+  "capturedAtUtc": "2026-12-07T21:50:00.1869684Z",
+  "body": {
+    "error": "\u0644\u0627 \u064A\u0645\u0643\u0646 \u0625\u063A\u0644\u0627\u0642 \u0627\u0644\u0641\u062A\u0631\u0629: 43 \u0645\u0648\u0638\u0641 \u0644\u0647 \u0623\u064A\u0627\u0645 \u0639\u0645\u0644 \u0628\u0644\u0627 \u0633\u062C\u0644 \u062D\u0636\u0648\u0631. \u0623\u0643\u0645\u0644 \u0627\u0644\u0633\u062C\u0644\u0627\u062A (\u0627\u0644\u0625\u062F\u062E\u0627\u0644 \u0627\u0644\u062C\u0645\u0627\u0639\u064A \u064A\u0645\u0644\u0623 \u0623\u064A\u0627\u0645 \u0627\u0644\u0639\u0645\u0644) \u062B\u0645 \u0623\u0639\u062F \u0627\u0644\u0625\u063A\u0644\u0627\u0642.",
+    "incomplete": [
+      {
+        "employeeId": "051ff795-19e8-8c4b-823f-d1a137b7173a",
+        "unrecordedWorkingDays": 18
+      },
+      {
+        "employeeId": "05539ff6-3e2e-4045-bc4f-0d2b29257bd3",
+        "unrecordedWorkingDays": 18
+      },
+      {
+        "employeeId": "0a8cf81c-96e7-c743-b1d7-cdeddcd17cff",
+        "unrecordedWorkingDays": 18
+      },
+      {
+        "employeeId": "0c65d22c-e98c-d94f-8fdf-ebbb9b35ad5d",
+        "unrecordedWorkingDays": 18
+      },
+      {
+        "employeeId": "0e6b8209-c123-f843-9576-76bd974993a5",
+        "unrecordedWorkingDays": 18
+      },
+      {
+        "employeeId": "15183301-6249-2a48-8c2c-ff472133c860",
+        "unrecordedWorkingDays": 18
+      },
+      {
+        "employeeId": "1c3478de-2800-624d-b50f-e9edfdd0a308",
+        "unrecordedWorkingDays": 18
+      },
+      {
+        "employeeId": "251bbeb0-c325-2b4f-85d3-9e12b3f2b8ab",
+        "unrecordedWorkingDays": 18
+      },
+      {
+        "employeeId": "2860421d-95b3-0c42-9fcc-3a13a8514a87",
+        "unrecordedWorkingDays": 18
+      },
+      {
+        "employeeId": "29a8b59a-fa73-d446-9e22-71d25758e1aa",
+        "unrecordedWorkingDays": 18
+      },
+      {
+        "employeeId": "2c0d74e1-7d56-1344-a13a-caceee480cf4",
+        "unrecordedWorkingDays": 18
+      },
+      {
+        "employeeId": "38cdc588-691b-4443-ba35-eeba5b5a0bfb",
+        "unrecordedWorkingDays": 18
+      },
+      {
+        "employeeId": "3a98b994-51ff-5644-91c8-633d5f1751a2",
+        "unrecordedWorkingDays": 18
+      },
+      {
+        "employeeId": "3eb50a95-6b3f-1f49-9dee-847c09d937aa",
+        "unrecordedWorkingDays": 18
+      },
+      {
+        "employeeId": "446c1204-3c55-6c46-b5e5-b4c92af89509",
+        "unrecordedWorkingDays": 18
+      },
+      {
+        "employeeId": "4ef14852-447a-2e44-936a-a4dedc6d2fdd",
+        "unrecordedWorkingDays": 18
+      },
+      {
+        "employeeId": "527e1521-72b8-1c44-acdd-361142ae8bc6",
+        "unrecordedWorkingDays": 18
+      },
+      {
+        "employeeId": "6492c6b8-112c-1946-9f85-a89460f7ce81",
+        "unrecordedWorkingDays": 18
+      },
+      {
+        "employeeId": "6b7f6483-61d8-3141-aaf9-086d61778596",
+        "unrecordedWorkingDays": 18
+      },
+      {
+        "employeeId": "6d9bd334-845a-5040-a123-2317443e49ba",
+        "unrecordedWorkingDays": 18
+      },
+      {
+        "employeeId": "72a2bcbe-26b0-6849-bbda-e94608ae74f3",
+        "unrecordedWorkingDays": 18
+      },
+      {
+        "employeeId": "7ad2cf4a-9fb6-1041-9975-6c1f9a9585d2",
+        "unrecordedWorkingDays": 18
+      },
+      {
+        "employeeId": "8547a19b-6867-e54c-bd8c-07936ad0e780",
+        "unrecordedWorkingDays": 18
+      },
+      {
+        "employeeId": "89d13805-2104-714e-84d9-22bf53fe81de",
+        "unrecordedWorkingDays": 18
+      },
+      {
+        "employeeId": "96e0c786-406a-b648-8dc7-029a179b0e1e",
+        "unrecordedWorkingDays": 18
+      },
+      {
+        "employeeId": "9895e34f-4877-e347-bfc2-4907df8e6118",
+        "unrecordedWorkingDays": 18
+      },
+      {
+        "employeeId": "aa104a8d-bf1b-ab4d-9b63-19be7a8564d7",
+        "unrecordedWorkingDays": 18
+      },
+      {
+        "employeeId": "b2d9fddf-e35b-8f44-8d0c-a5e5bae91233",
+        "unrecordedWorkingDays": 18
+      },
+      {
+        "employeeId": "b69edf8e-ff17-0347-b18f-678f0bc43a80",
+        "unrecordedWorkingDays": 18
+      },
+      {
+        "employeeId": "bc78c35d-7f34-ee4f-9a89-8baf7c4f262c",
+        "unrecordedWorkingDays": 18
+      },
+      {
+        "employeeId": "c3841bde-2a2e-e04e-8b48-4ea40d23393b",
+        "unrecordedWorkingDays": 18
+      },
+      {
+        "employeeId": "cc13e039-d0c4-3342-a88e-603a5c51c760",
+        "unrecordedWorkingDays": 18
+      },
+      {
+        "employeeId": "cecb8b76-ce49-734d-8044-2237b3cab64b",
+        "unrecordedWorkingDays": 18
+      },
+      {
+        "employeeId": "d210d70b-1efd-bb4c-9fa3-5a6612766bfb",
+        "unrecordedWorkingDays": 18
+      },
+      {
+        "employeeId": "e0b1d7a0-7750-204c-ab68-d2259cabbd5e",
+        "unrecordedWorkingDays": 18
+      },
+      {
+        "employeeId": "eaee7593-5a27-0e45-9cca-bdc58bb932ba",
+        "unrecordedWorkingDays": 18
+      },
+      {
+        "employeeId": "eb515633-f0fe-3e41-ac8f-6bd7f0dd245c",
+        "unrecordedWorkingDays": 18
+      },
+      {
+        "employeeId": "ecc95c4e-65ba-5a41-abaf-0cf976d22352",
+        "unrecordedWorkingDays": 18
+      },
+      {
+        "employeeId": "f3f7cbdc-8328-4a42-848e-908d62312ca3",
+        "unrecordedWorkingDays": 18
+      },
+      {
+        "employeeId": "f570d482-f44d-6247-8d39-e5bfbed01c9f",
+        "unrecordedWorkingDays": 18
+      },
+      {
+        "employeeId": "f8ba51e4-b429-9040-ba85-4a24e6a37c3b",
+        "unrecordedWorkingDays": 18
+      },
+      {
+        "employeeId": "fc76484f-38c7-4942-97ac-a80f137b4705",
+        "unrecordedWorkingDays": 18
+      },
+      {
+        "employeeId": "ff851bc8-a7db-ba43-9993-af1d5940754f",
+        "unrecordedWorkingDays": 18
+      }
+    ],
+    "total": 43
+  }
+}

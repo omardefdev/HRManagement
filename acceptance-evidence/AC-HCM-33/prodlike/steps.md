@@ -6,7 +6,8 @@ Personas: central-a (HR, creator), br1-mgr (step 1, hr-core, RIF), a-management-
    of the approval is refused by the server (G-04, PLAN-25) — the instance stays at step 1.
 2. br1-mgr step 1 → a-management-approver step 2 → Approved → publish with a closing date 10 days ahead.
 3. Refusal: with the closing date moved to yesterday (test-only SQL, restored) the citizen's application is refused.
-   Citizen applies on /careers with profile, consent and a PDF CV (File.Storage + ClamAV) → CitizenApplication + RecruitmentApplication.
+   Citizen applies on /careers with profile, consent and a PDF CV (File.Storage + ClamAV) → CitizenApplication + RecruitmentApplication;
+   the confirmation page shows the reference number, read from the page and only checked against the database (FIX-CAREERS-REF).
 4. central-a: screen → COI → shortlist → interview (scheduled ahead, moved into the past by test-only SQL as in AC-HCM-26) →
    attended → scores by central-a and br1-mgr → Assessed → rank 1 → Ranked (no committee: RequiresCommitteeApproval=false).
    Refusal: an offer for the not-yet-ranked application is refused.
@@ -20,14 +21,14 @@ Personas: central-a (HR, creator), br1-mgr (step 1, hr-core, RIF), a-management-
 
 ## Executed
 
-- 20:52:33 1 requisition
-  - after submit: PendingApproval|a797b2fa-e709-4c5f-aac4-d220b4220a9f
-- 20:52:35 2 approval and publication
-- 20:52:35 3 public application
-- 20:52:37 4 selection
+- 21:46:03 1 requisition
+  - after submit: PendingApproval|f158967e-96d3-4cda-8f94-72ebc25212b0
+- 21:46:04 2 approval and publication
+- 21:46:05 3 public application
+- 21:46:06 4 selection
   - test-only SQL: interview slot moved one hour into the past (as AC-HCM-26)
-- 20:52:40 5 offer
-- 20:52:41 6 candidate acceptance
-- 20:52:42 7 hire
-- 20:52:44 8 contracts and correlation
-- 20:52:45 done
+- 21:46:09 5 offer
+- 21:46:11 6 candidate acceptance
+- 21:46:11 7 hire
+- 21:46:13 8 contracts and correlation
+- 21:46:14 done

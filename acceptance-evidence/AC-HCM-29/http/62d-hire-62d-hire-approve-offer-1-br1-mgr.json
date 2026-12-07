@@ -1,0 +1,16 @@
+{
+  "step": "62d-hire-62d-hire-approve-offer-1-br1-mgr",
+  "method": "POST",
+  "url": "/ui/hr-core/OfferLetters/ApproveWorkflow/5f2aecdd-8951-44be-8851-fe0f3416ae49",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:39:16.0446997Z",
+  "body": {
+    "fields": [
+      "OfferId=5f2aecdd-8951-44be-8851-fe0f3416ae49",
+      "Comments=AC-HCM-29 step 1"
+    ],
+    "postStatus": 302,
+    "redirect": "/ui/hr-core/OfferLetters/Details/5f2aecdd-8951-44be-8851-fe0f3416ae49",
+    "final": "/ui/hr-core/OfferLetters/Details/5f2aecdd-8951-44be-8851-fe0f3416ae49"
+  }
+}

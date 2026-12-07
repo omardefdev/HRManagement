@@ -1,0 +1,20 @@
+{
+  "wouldWrite": [
+    "CAP-TEN-01",
+    "CAP-ONB-01",
+    "CAP-TEN-03",
+    "CAP-POL-02",
+    "CAP-WF-01",
+    "CAP-WF-02",
+    "CAP-COD-01",
+    "CAP-INT-01",
+    "CAP-TEN-02",
+    "CAP-PAY-01",
+    "CAP-PRV-01",
+    "CAP-FILE-01",
+    "CAP-FILE-02",
+    "CAP-LOG-02"
+  ],
+  "unsupported": [],
+  "report": "thesis-sync.json"
+}

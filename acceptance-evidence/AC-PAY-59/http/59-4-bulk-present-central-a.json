@@ -1,0 +1,17 @@
+{
+  "step": "59-4-bulk-present-central-a",
+  "method": "POST",
+  "url": "/ui/hr-core/DailyAttendanceRecords/BulkEntry",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:42:51.1857349Z",
+  "body": {
+    "fields": [
+      "orgUnitId=a0000001-0000-4000-8000-000000000101",
+      "month=2026-08",
+      "defaultStatus=Present"
+    ],
+    "postStatus": 302,
+    "redirect": "/ui/hr-core/DailyAttendanceRecords",
+    "final": "/ui/hr-core/DailyAttendanceRecords"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "step": "import-second-change",
+  "method": "POST",
+  "url": "/api/hr-core/api/establishment/job-catalog/import?mode=Standard",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:49:04.3839886Z"
+}

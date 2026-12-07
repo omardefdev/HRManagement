@@ -1,0 +1,10 @@
+{
+  "step": "ac25-review-open-auditor",
+  "method": "POST",
+  "url": "/api/payroll/runs/80d2060b-0a71-47dc-ba72-4ad50dd7e508/audit-records",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:50:25.0830850Z",
+  "body": {
+    "recordId": "6992c11c-7d2e-420f-889a-7d7df2f24c01"
+  }
+}

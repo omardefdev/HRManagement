@@ -1,0 +1,10 @@
+{
+  "step": "ac12-review-close-a-auditor-2",
+  "method": "POST",
+  "url": "/api/payroll/audit-records/8c987df4-c4de-4066-b53d-ce6fc80bf931/close",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:48:36.4105511Z",
+  "body": {
+    "id": "8c987df4-c4de-4066-b53d-ce6fc80bf931"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "scenarios": {
+    "journey": {
+      "status": "Pass",
+      "reason": null,
+      "stageReached": "done",
+      "correlationId": "ab291fe6-3ada-4666-b91b-740a92497ca1",
+      "recordedAtUtc": "2026-12-07T21:50:42.0996400Z",
+      "testClass": "RecruitmentToHireJourneyE2ETests",
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+    }
+  },
+  "status": "Pass",
+  "reason": null,
+  "correlationId": "ab291fe6-3ada-4666-b91b-740a92497ca1",
+  "recordedAtUtc": "2026-12-07T21:50:42.0997796Z"
+}

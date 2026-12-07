@@ -1,0 +1,15 @@
+{
+  "step": "cleanup",
+  "method": "SUMMARY",
+  "url": "/cleanup",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T22:08:48.6818393Z",
+  "body": {
+    "cancelled": [
+      "5d403f49-21d7-4042-a46a-470532ab9149",
+      "42b99b18-9209-418e-80ad-289ec019aebf",
+      "e96b3ffa-7087-4195-93ea-51901d10769d"
+    ],
+    "problems": []
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "step": "copy-card-AC-SEP-63-63b-hire-197ffd7d",
+  "method": "FIXTURE",
+  "url": "/fixture/leaver-card",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:50:10.8387234Z",
+  "body": {
+    "copy": "AC-SEP-63-63b-hire",
+    "request": "e6a75414-addf-4076-95f0-7ebf487d8a44",
+    "instance": "1fe8649b-4d5b-4b1a-9af3-eefc404fd6de",
+    "card": "197ffd7d-9773-4059-ace6-481bf58edc5c"
+  }
+}

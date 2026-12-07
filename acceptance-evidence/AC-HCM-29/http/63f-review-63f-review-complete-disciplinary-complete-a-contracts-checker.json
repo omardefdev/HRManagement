@@ -1,0 +1,15 @@
+{
+  "step": "63f-review-63f-review-complete-disciplinary-complete-a-contracts-checker",
+  "method": "POST",
+  "url": "/ui/hr-contracts/HireWizard/Step4Complete",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:48:08.7078888Z",
+  "body": {
+    "fields": [
+      "transactionId=aa2890d7-6fcd-462c-ad8b-a4caa2f6d743"
+    ],
+    "postStatus": 302,
+    "redirect": "/ui/hr-contracts/HireWizard",
+    "final": "/ui/hr-contracts/HireWizard"
+  }
+}

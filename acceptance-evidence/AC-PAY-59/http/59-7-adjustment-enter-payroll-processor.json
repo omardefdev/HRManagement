@@ -1,0 +1,17 @@
+{
+  "step": "59-7-adjustment-enter-payroll-processor",
+  "method": "POST",
+  "url": "/ui/payroll/PayrollAdjustments/Create",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:43:01.5799455Z",
+  "body": {
+    "fields": [
+      "EmployeeId=00473c33-2438-d141-b2ab-3e6caf82b84a",
+      "Amount=25000.00",
+      "AdjustmentReason=AC-PAY-59 2026-08: \u062A\u0633\u0648\u064A\u0629 \u064A\u062F\u0648\u064A\u0629 \u0644\u0644\u0645\u0648\u0638\u0641"
+    ],
+    "postStatus": 302,
+    "redirect": "/ui/payroll/PayrollAdjustments",
+    "final": "/ui/payroll/PayrollAdjustments"
+  }
+}

@@ -1,0 +1,71 @@
+{
+  "scenarios": {
+    "47a": {
+      "status": "Pass",
+      "reason": null,
+      "correlationId": "a1e74998-4f61-4d21-8769-4bf734df22c1",
+      "recordedAtUtc": "2026-12-07T22:01:01.9978704Z",
+      "testClass": "AcPol47RuleLifecycleTests",
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+    },
+    "47g": {
+      "status": "Pass",
+      "reason": null,
+      "correlationId": "71ae0510-ab6a-44a5-801a-c69def3272a3",
+      "recordedAtUtc": "2026-12-07T22:01:02.0486022Z",
+      "testClass": "AcPol47RuleLifecycleTests",
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+    },
+    "47b": {
+      "status": "Pass",
+      "reason": null,
+      "correlationId": "6f139ee4-a307-42a3-a310-97b2b46e5538",
+      "recordedAtUtc": "2026-12-07T22:01:02.3429672Z",
+      "testClass": "AcPol47RuleLifecycleTests",
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+    },
+    "47c": {
+      "status": "Pass",
+      "reason": null,
+      "correlationId": "2efa3d0f-73d4-4b0c-bdbf-c160235809e4",
+      "recordedAtUtc": "2026-12-07T22:01:02.4941680Z",
+      "testClass": "AcPol47RuleLifecycleTests",
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+    },
+    "47d": {
+      "status": "Pass",
+      "reason": null,
+      "correlationId": "2254780f-6434-4cee-afc4-55c7c2e0943e",
+      "recordedAtUtc": "2026-12-07T22:01:02.6921233Z",
+      "testClass": "AcPol47RuleLifecycleTests",
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+    },
+    "47e": {
+      "status": "Pass",
+      "reason": null,
+      "correlationId": "1411caeb-6f11-435c-a60d-09698ff58809",
+      "recordedAtUtc": "2026-12-07T22:01:22.1538865Z",
+      "testClass": "AcPol47RuleLifecycleTests",
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+    },
+    "47f": {
+      "status": "Pass",
+      "reason": null,
+      "correlationId": "04c38a00-5199-4cd2-8e10-8004542545d2",
+      "recordedAtUtc": "2026-12-07T22:01:22.1560883Z",
+      "testClass": "AcPol47RuleLifecycleTests",
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+    }
+  },
+  "status": "Pass",
+  "reason": null,
+  "correlationId": "04c38a00-5199-4cd2-8e10-8004542545d2",
+  "recordedAtUtc": "2026-12-07T22:01:22.1560883Z"
+}

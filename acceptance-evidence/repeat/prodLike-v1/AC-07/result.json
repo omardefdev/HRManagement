@@ -1,0 +1,17 @@
+{
+  "scenarios": {
+    "07": {
+      "status": "Pass",
+      "reason": null,
+      "correlationId": "607579e7-8711-45b6-b425-95ccf78bf465",
+      "recordedAtUtc": "2026-12-07T21:50:53.3676702Z",
+      "testClass": "Ac07AgencyOnboardingTests",
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+    }
+  },
+  "status": "Pass",
+  "reason": null,
+  "correlationId": "607579e7-8711-45b6-b425-95ccf78bf465",
+  "recordedAtUtc": "2026-12-07T21:50:53.3676702Z"
+}

@@ -1,0 +1,11 @@
+{
+  "step": "58b-submit-held-a-payroll-poster",
+  "method": "POST",
+  "url": "/api/payroll/payment-batches/e8c62ff9-2044-4875-aea2-568e90f461fd/submit-held",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:49:19.9342449Z",
+  "body": {
+    "batchId": "e8c62ff9-2044-4875-aea2-568e90f461fd",
+    "fileId": "353f885f-e9a4-47c9-ae36-fe56a51e67b5"
+  }
+}

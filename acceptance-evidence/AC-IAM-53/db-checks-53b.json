@@ -1,0 +1,15 @@
+{
+  "request": "e0166619-7890-4812-90d0-5a2f83959b32",
+  "approverForm": 403,
+  "approverPut": 403,
+  "posterDeduction": 403,
+  "posterGrade": 403,
+  "foreignGet": 404,
+  "foreignApprove": 404,
+  "foreignDetails": 404,
+  "foreignForm": 404,
+  "listedToTheOtherAgency": false,
+  "state": 0,
+  "before": "1:346764b7c4f235ad9081f31ef3312e9e / 0:d41d8cd98f00b204e9800998ecf8427e / 1:df97a3eec185492df7234350f52a983c / 1:c7c92d4c31b4cbcdafea008615619be1 / 1:ab41d6ab581d50109b42dfd1d7be22d3 / 0:d41d8cd98f00b204e9800998ecf8427e",
+  "after": "1:346764b7c4f235ad9081f31ef3312e9e / 0:d41d8cd98f00b204e9800998ecf8427e / 1:df97a3eec185492df7234350f52a983c / 1:c7c92d4c31b4cbcdafea008615619be1 / 1:ab41d6ab581d50109b42dfd1d7be22d3 / 0:d41d8cd98f00b204e9800998ecf8427e"
+}

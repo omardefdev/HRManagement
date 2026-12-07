@@ -1,0 +1,18 @@
+{
+  "step": "copy-lanmpmma",
+  "method": "FIXTURE",
+  "url": "/fixture/leaver-copy",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:48:23.3709481Z",
+  "body": {
+    "template": "a-leaver",
+    "employee": "7ab51dc5-f719-4629-a2aa-bbb1982eec3d",
+    "contract": "9d453ac7-2e89-40a2-8567-a1b77a08efa2",
+    "unit": "daa47952-5d7b-ee49-8dfb-fb891683ceab",
+    "hireDate": "2026-10-01",
+    "regimeClassified": {
+      "records": 1,
+      "exceptions": 0
+    }
+  }
+}

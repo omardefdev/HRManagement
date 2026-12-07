@@ -1,0 +1,7 @@
+{
+  "step": "63a-requisition-token-central-a",
+  "method": "GET",
+  "url": "/ui/hr-core/RecruitmentRequisitions/Create",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:49:59.7393282Z"
+}

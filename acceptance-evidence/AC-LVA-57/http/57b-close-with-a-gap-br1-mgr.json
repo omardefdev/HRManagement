@@ -1,0 +1,17 @@
+{
+  "step": "57b-close-with-a-gap-br1-mgr",
+  "method": "POST",
+  "url": "/api/hr-core/api/attendance/periods/2025-02/close",
+  "statusCode": 409,
+  "capturedAtUtc": "2026-12-07T21:50:00.6098959Z",
+  "body": {
+    "error": "\u0644\u0627 \u064A\u0645\u0643\u0646 \u0625\u063A\u0644\u0627\u0642 \u0627\u0644\u0641\u062A\u0631\u0629: 1 \u0645\u0648\u0638\u0641 \u0644\u0647 \u0623\u064A\u0627\u0645 \u0639\u0645\u0644 \u0628\u0644\u0627 \u0633\u062C\u0644 \u062D\u0636\u0648\u0631. \u0623\u0643\u0645\u0644 \u0627\u0644\u0633\u062C\u0644\u0627\u062A (\u0627\u0644\u0625\u062F\u062E\u0627\u0644 \u0627\u0644\u062C\u0645\u0627\u0639\u064A \u064A\u0645\u0644\u0623 \u0623\u064A\u0627\u0645 \u0627\u0644\u0639\u0645\u0644) \u062B\u0645 \u0623\u0639\u062F \u0627\u0644\u0625\u063A\u0644\u0627\u0642.",
+    "incomplete": [
+      {
+        "employeeId": "051ff795-19e8-8c4b-823f-d1a137b7173a",
+        "unrecordedWorkingDays": 1
+      }
+    ],
+    "total": 1
+  }
+}

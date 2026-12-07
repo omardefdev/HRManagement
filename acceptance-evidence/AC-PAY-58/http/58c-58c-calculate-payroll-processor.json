@@ -1,0 +1,10 @@
+{
+  "step": "58c-58c-calculate-payroll-processor",
+  "method": "POST",
+  "url": "/api/payroll/runs/3fd1bec2-b114-4369-bb5a-be23c4022afa/calculate",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:49:23.1754484Z",
+  "body": {
+    "linesGenerated": 1102
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "scenarios": {
+    "One_monthly_cycle_by_HTTP_alone_one_person_per_role": {
+      "status": "Pass",
+      "reason": null,
+      "correlationId": "b99d54e1-d520-4dc2-996c-5fc35e2c8a20",
+      "recordedAtUtc": "2026-12-07T21:45:10.4881880Z",
+      "testClass": "AcPay59FullCycleTests",
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+    }
+  },
+  "status": "Pass",
+  "reason": null,
+  "correlationId": "b99d54e1-d520-4dc2-996c-5fc35e2c8a20",
+  "recordedAtUtc": "2026-12-07T21:45:10.4881880Z"
+}

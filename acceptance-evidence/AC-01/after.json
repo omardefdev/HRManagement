@@ -1,6 +1,13 @@
 {
-  "returnedEmployeeIds": [
-    "a0000001-0000-4000-8000-000000000201",
-    "a0000001-0000-4000-8000-000000000203"
-  ]
+  "answers": {
+    "lookup-br1": 200,
+    "details-br1": 200,
+    "lookup-br2": 200,
+    "details-br2": 200,
+    "lookup-agency-b": 404,
+    "details-agency-b": 404
+  },
+  "exportStatus": 200,
+  "exportedRows": 1211,
+  "foreignInExport": false
 }

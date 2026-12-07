@@ -1,0 +1,13 @@
+{
+  "step": "58f-register-fdcd91b5",
+  "method": "POST",
+  "url": "/api/payroll/employees/fdcd91b5-c236-cc4f-b746-15a2d767c5cb/bank-accounts",
+  "statusCode": 201,
+  "capturedAtUtc": "2026-12-07T21:49:29.7374787Z",
+  "body": {
+    "accountId": "361b80a1-3a69-4b29-9a1a-2d5274ee15d1",
+    "status": "PendingVerification",
+    "retiredAccountId": null,
+    "holdsPlaced": 0
+  }
+}

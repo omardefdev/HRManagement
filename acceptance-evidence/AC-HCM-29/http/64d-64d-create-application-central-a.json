@@ -1,0 +1,17 @@
+{
+  "step": "64d-64d-create-application-central-a",
+  "method": "POST",
+  "url": "/ui/hr-core/RecruitmentApplications/Create",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:50:07.1761551Z",
+  "body": {
+    "fields": [
+      "ApplicantFullName=AC29 \u0631\u062A\u0628\u06291 23ead8a85fbc4",
+      "RequisitionId=82f0e99b-5792-48f4-b688-9bae7aca65da",
+      "Notes=AC-HCM-29"
+    ],
+    "postStatus": 302,
+    "redirect": "/ui/hr-core/RecruitmentApplications",
+    "final": "/ui/hr-core/RecruitmentApplications"
+  }
+}

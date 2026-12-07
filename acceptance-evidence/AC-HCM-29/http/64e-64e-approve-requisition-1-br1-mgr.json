@@ -1,0 +1,16 @@
+{
+  "step": "64e-64e-approve-requisition-1-br1-mgr",
+  "method": "POST",
+  "url": "/ui/hr-core/RecruitmentRequisitions/ApproveWorkflow/1cabdb29-4856-4af9-935a-7bf1a02b22cd",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:49:24.9431697Z",
+  "body": {
+    "fields": [
+      "RequisitionId=1cabdb29-4856-4af9-935a-7bf1a02b22cd",
+      "Comments=AC-HCM-29 step 1"
+    ],
+    "postStatus": 302,
+    "redirect": "/ui/hr-core/RecruitmentRequisitions/Details/1cabdb29-4856-4af9-935a-7bf1a02b22cd",
+    "final": "/ui/hr-core/RecruitmentRequisitions/Details/1cabdb29-4856-4af9-935a-7bf1a02b22cd"
+  }
+}

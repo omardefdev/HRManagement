@@ -584,7 +584,7 @@
   - إعادة كتابة AC-24/25 لتُثبت السلوك الصحيح.
   - منع SQL في سكربتات القبول إلا للقراءة، باختبار معماري.
 - **الخطة:** [PLAN-65](acceptance-plans/PLAN-65-wave1-verification-docs.md) (الوثائق والإعادة الحية)، مع إعادة كتابة AC-24/25 في [PLAN-58](acceptance-plans/PLAN-58-pay-disbursement-governance.md)، وإزالة SQL من سكربتات قبول الرواتب في [PLAN-59](acceptance-plans/PLAN-59-pay-full-cycle-production-proof.md)
-- **الحالة (2026-12-07، PLAN-65):** قيد الإغلاق — صُحّح في الوثائق والحراس: `[x]` في PAY-001 و`PAY_001_APPROVAL_BYPASS.md` لما أثبتته `AC-PAY-56/58/59` وحده، والمسح النصي لا يُذكر دليلاً؛ `PAY_004_ARREARS.md` يصف نموذج `Payroll.Domain` المستعمل، و`ArrearsLedgerEntry` غير المستعمل حُذف من SharedKernel؛ وPAY-003/PAY-004/FRD-001 `Blocked` بلا دليل حي (AC-22 تمرين الموجة 2، وAC-24/25 على مختبر lab). ولا تُعلن مغلقة قبل دليلها الحي: تشغيل Acceptance على `main` بعد دمج PLAN-65، يُضاف رقمه ونتيجته هنا.
+- **الحالة (2026-12-07، PLAN-65):** عولجت — صُحّح في الوثائق والحراس: `[x]` في PAY-001 و`PAY_001_APPROVAL_BYPASS.md` لما أثبتته `AC-PAY-56/58/59` وحده، والمسح النصي لا يُذكر دليلاً؛ `PAY_004_ARREARS.md` يصف نموذج `Payroll.Domain` المستعمل، و`ArrearsLedgerEntry` غير المستعمل حُذف من SharedKernel؛ وPAY-003/PAY-004/FRD-001 `Blocked` بلا دليل حي (AC-22 تمرين الموجة 2، وAC-24/25 على مختبر lab). والدليل الحي: التشغيل 47919454105 (التشغيل الأخضر الكامل لـ PR #70، الدليل المودَع في `acceptance-evidence/`) وتشغيل `main` 47877645784 على دمجه `add3eba1` بالنتيجة نفسها: 84 AC تثبت ادعاءها Pass، ولا Fail ولا Blocked، وAC-V1-65 Pass.
 - **التحقق المطلوب:** مراجعة سطرية لكل ادعاء مقابل `file:line`. وAC-12 وAC-21..25 `Pass` تحت `ACCEPTANCE_REQUIRE_ALL=true` بلا أي `UPDATE`/`INSERT` في السكربتات.
 
 #### G-PAY-23 — تحسينات صغيرة (P3)

@@ -1,0 +1,16 @@
+{
+  "step": "59-month-attendance-2026-07-central-a",
+  "method": "GET",
+  "url": "/api/hr-core/api/attendance/periods/2026-07",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:39:30.5075441Z",
+  "body": {
+    "periodId": null,
+    "periodStart": "2026-07-01",
+    "periodEnd": "2026-07-31",
+    "status": "Open",
+    "closedEmployees": 0,
+    "remainingEmployees": 1138,
+    "summaries": []
+  }
+}

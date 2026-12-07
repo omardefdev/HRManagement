@@ -1,0 +1,80 @@
+{
+  "scenarios": {
+    "62f": {
+      "status": "Pass",
+      "reason": null,
+      "correlationId": "eec4764e-11f5-4670-836f-bdbea7ca9057",
+      "recordedAtUtc": "2026-12-07T21:39:10.7397986Z",
+      "testClass": "AcSep62AccessClearanceTests",
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+    },
+    "62d": {
+      "status": "Pass",
+      "reason": null,
+      "correlationId": "7f23b057-0477-4afd-a98c-956dde667504",
+      "recordedAtUtc": "2026-12-07T21:40:17.0449534Z",
+      "testClass": "AcSep62AccessClearanceTests",
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+    },
+    "62b": {
+      "status": "Pass",
+      "reason": null,
+      "correlationId": "8feb399b-a813-4d44-a880-864c290e564d",
+      "recordedAtUtc": "2026-12-07T21:41:11.4130014Z",
+      "testClass": "AcSep62AccessClearanceTests",
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+    },
+    "62g": {
+      "status": "Pass",
+      "reason": null,
+      "correlationId": "f92fb5dc-d282-4f59-98de-2547d86899cc",
+      "recordedAtUtc": "2026-12-07T21:42:41.7727188Z",
+      "testClass": "AcSep62AccessClearanceTests",
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+    },
+    "62e": {
+      "status": "Pass",
+      "reason": null,
+      "correlationId": "b9357309-856e-4b94-b8fb-1d52810a420f",
+      "recordedAtUtc": "2026-12-07T21:42:56.1075494Z",
+      "testClass": "AcSep62AccessClearanceTests",
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+    },
+    "62c": {
+      "status": "Pass",
+      "reason": null,
+      "correlationId": "820e96d1-9099-474a-a6f3-29b7b7b0665a",
+      "recordedAtUtc": "2026-12-07T21:43:12.3241608Z",
+      "testClass": "AcSep62AccessClearanceTests",
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+    },
+    "62a": {
+      "status": "Pass",
+      "reason": null,
+      "correlationId": "b051001b-97ef-4133-af3a-18c87001508f",
+      "recordedAtUtc": "2026-12-07T21:47:22.1763152Z",
+      "testClass": "AcSep62AccessClearanceTests",
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+    },
+    "62h": {
+      "status": "Pass",
+      "reason": null,
+      "correlationId": "b21d8ae9-c6a8-4149-a176-3545964ab59e",
+      "recordedAtUtc": "2026-12-07T21:47:30.5867757Z",
+      "testClass": "AcSep62AccessClearanceTests",
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+    }
+  },
+  "status": "Pass",
+  "reason": null,
+  "correlationId": "b21d8ae9-c6a8-4149-a176-3545964ab59e",
+  "recordedAtUtc": "2026-12-07T21:47:30.5867757Z"
+}

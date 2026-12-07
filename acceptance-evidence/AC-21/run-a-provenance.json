@@ -1,0 +1,21 @@
+{
+  "payrollRunId": "81b1280a-9e39-417e-b85e-594c4091fd3e",
+  "periodStart": "2024-01-01T00:00:00Z",
+  "periodEnd": "2024-01-31T00:00:00Z",
+  "configContentHash": "9d0288237dcc9dceee8d735b9dccd560c4e787d4ce0b99a6646c6d1ad0f8de45",
+  "payrollConfigurationId": "eceb0812-838f-a749-8a7f-21584af9da7b",
+  "configEffectiveFrom": "2000-01-01T00:00:00Z",
+  "jobId": "071ff004-4483-43e7-8a8c-e6e88998a3ac",
+  "snapshotEmployeeCount": 1102,
+  "partitionCount": 6,
+  "lastCheckpointAt": "2026-12-07T21:54:47.684562Z",
+  "aggregateInputFingerprint": "117F8F6830571E85AD2ABECD2FDE84C03D717A755438CAE09DE3298265BC48C5",
+  "determinismPolicy": "PAY-002 pinned config + PAY-003 frozen snapshot",
+  "frameworkCode": "LAW_50_2004",
+  "frameworkVersionNumber": 1,
+  "frameworkHashSchemaVersion": 1,
+  "frameworkPredatesLegalPacks": true,
+  "interimIndicator": null,
+  "interimExceptionIds": [],
+  "jobLog": "مسار قديم: نسخة الإطار المثبتة أقدم من حزم الإطار القانوني (بصمة v1)؛ الخصومات النظامية والعطل العامة تُقرأ من الجداول العامة كما كانت."
+}

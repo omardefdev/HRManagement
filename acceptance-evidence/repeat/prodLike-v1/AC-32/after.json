@@ -1,0 +1,18 @@
+{
+  "stage": "after",
+  "domainSnapshot": "none",
+  "outcome": "Pass",
+  "correlationId": "d246254f-e85d-4bf8-ad5b-daf8135377e1",
+  "httpObservationCount": 3,
+  "lastHttpObservation": {
+    "step": "central-details-allowed",
+    "method": "GET",
+    "url": "/ui/admin-logistics/Assets/Details/a0000001-0000-4000-8000-000000000601",
+    "statusCode": 200,
+    "capturedAtUtc": "2026-12-07T21:50:36.7524410Z",
+    "body": {
+      "status": "OK"
+    }
+  },
+  "note": "Outcome is derived from the executed assertions and captured observations."
+}

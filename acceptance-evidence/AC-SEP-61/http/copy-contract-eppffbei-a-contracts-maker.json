@@ -1,0 +1,18 @@
+{
+  "step": "copy-contract-eppffbei-a-contracts-maker",
+  "method": "POST",
+  "url": "/ui/hr-contracts/Contracts/Create",
+  "statusCode": 302,
+  "capturedAtUtc": "2026-12-07T21:55:59.4189163Z",
+  "body": {
+    "fields": [
+      "EmployeeId=e075ee62-116a-40db-8fa6-5d2bd1e3f8bc",
+      "ContractTypeId=78d0f14b-440d-bd4b-bea0-c2065b6b8586",
+      "StartDate=2026-10-01",
+      "ProbationMonths=0",
+      "Terms=AC-SEP-60: \u0639\u0642\u062F \u0646\u0633\u062E\u0629 \u0627\u062E\u062A\u0628\u0627\u0631"
+    ],
+    "location": "/ui/hr-contracts",
+    "alerts": "\u062A\u0645 \u0625\u0646\u0634\u0627\u0621 \u0627\u0644\u0639\u0642\u062F"
+  }
+}

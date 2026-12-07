@@ -1,0 +1,14 @@
+{
+  "step": "53b-53b-foreign-approve-form-b-payroll-approver",
+  "method": "POST",
+  "url": "/ui/payroll/PayProfileChanges/Approve/e0166619-7890-4812-90d0-5a2f83959b32",
+  "statusCode": 404,
+  "capturedAtUtc": "2026-12-07T21:46:25.4295674Z",
+  "body": {
+    "fields": [
+      "note=53b"
+    ],
+    "postStatus": 404,
+    "final": "/ui/payroll/PayProfileChanges/Approve/e0166619-7890-4812-90d0-5a2f83959b32"
+  }
+}

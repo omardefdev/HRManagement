@@ -1,0 +1,14 @@
+{
+  "step": "53a-53a-own-approve-payroll-processor",
+  "method": "POST",
+  "url": "/ui/payroll/PayProfileChanges/Approve/baaed4be-b70b-41cf-99fe-716ddcc8ac04",
+  "statusCode": 403,
+  "capturedAtUtc": "2026-12-07T21:46:18.9451277Z",
+  "body": {
+    "fields": [
+      "note=53a"
+    ],
+    "postStatus": 403,
+    "final": "/ui/payroll/PayProfileChanges/Approve/baaed4be-b70b-41cf-99fe-716ddcc8ac04"
+  }
+}

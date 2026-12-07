@@ -1,6 +1,6 @@
 {
-  "pgClassBefore": 8169,
-  "pgClassAfter": 8169,
+  "pgClassBefore": 8332,
+  "pgClassAfter": 8332,
   "secondRunMigrationsApplied": 0,
   "rotation": "new password accepted, old refused (28P01)",
   "restored": true

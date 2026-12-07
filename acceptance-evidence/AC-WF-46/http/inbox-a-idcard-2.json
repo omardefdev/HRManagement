@@ -1,0 +1,7 @@
+{
+  "step": "inbox-a-idcard-2",
+  "method": "GET",
+  "url": "/ui/hr-core/WorkInbox",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T22:10:21.0938036Z"
+}

@@ -1,0 +1,53 @@
+{
+  "scenarios": {
+    "55a": {
+      "status": "Pass",
+      "reason": null,
+      "correlationId": "f0cb5bdf-663c-427b-8e42-1fff7bdf8a01",
+      "recordedAtUtc": "2026-12-07T21:49:44.4497843Z",
+      "testClass": "AcPay55BankAccountTests",
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+    },
+    "55b": {
+      "status": "Pass",
+      "reason": null,
+      "correlationId": "9bae40c9-b477-4278-abf7-205092ed3aae",
+      "recordedAtUtc": "2026-12-07T21:49:45.8605818Z",
+      "testClass": "AcPay55BankAccountTests",
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+    },
+    "55c": {
+      "status": "Pass",
+      "reason": null,
+      "correlationId": "537790e4-c7d1-4d40-92ad-6f0a53f94c1b",
+      "recordedAtUtc": "2026-12-07T21:49:50.6877298Z",
+      "testClass": "AcPay55BankAccountTests",
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+    },
+    "55d": {
+      "status": "Pass",
+      "reason": null,
+      "correlationId": "02f50283-ed7f-45a8-ba4e-aed37cd3f03f",
+      "recordedAtUtc": "2026-12-07T21:49:52.5676860Z",
+      "testClass": "AcPay55BankAccountTests",
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+    },
+    "55e": {
+      "status": "Pass",
+      "reason": null,
+      "correlationId": "fde458cd-0cfa-4c43-a2fe-f6cb86ea1da0",
+      "recordedAtUtc": "2026-12-07T21:49:54.0512514Z",
+      "testClass": "AcPay55BankAccountTests",
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+    }
+  },
+  "status": "Pass",
+  "reason": null,
+  "correlationId": "fde458cd-0cfa-4c43-a2fe-f6cb86ea1da0",
+  "recordedAtUtc": "2026-12-07T21:49:54.0512514Z"
+}

@@ -1,0 +1,13 @@
+{
+  "step": "56a-56a-plus-approve-payroll-approver",
+  "method": "POST",
+  "url": "/ui/payroll/PayrollAdjustments/Approve/65dd8585-4789-423b-a025-1df83ba65e40",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:51:22.9791845Z",
+  "body": {
+    "fields": [],
+    "postStatus": 302,
+    "redirect": "/ui/payroll/PayrollAdjustments",
+    "final": "/ui/payroll/PayrollAdjustments"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "central": {
+    "lookup": 404,
+    "details": 404,
+    "listed": false,
+    "export": 200,
+    "inExport": false
+  },
+  "branchManager": {
+    "lookup": 403
+  }
+}

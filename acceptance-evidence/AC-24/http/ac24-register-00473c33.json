@@ -1,0 +1,13 @@
+{
+  "step": "ac24-register-00473c33",
+  "method": "POST",
+  "url": "/api/payroll/employees/00473c33-2438-d141-b2ab-3e6caf82b84a/bank-accounts",
+  "statusCode": 201,
+  "capturedAtUtc": "2026-12-07T21:44:59.5357315Z",
+  "body": {
+    "accountId": "324ef2b0-0486-4f61-b3eb-e5ebffe7c279",
+    "status": "PendingVerification",
+    "retiredAccountId": null,
+    "holdsPlaced": 0
+  }
+}

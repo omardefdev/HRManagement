@@ -1,0 +1,17 @@
+{
+  "scenarios": {
+    "02": {
+      "status": "Pass",
+      "reason": null,
+      "correlationId": "0d1a8e42-83b1-412c-b1d8-2e8eb1c32471",
+      "recordedAtUtc": "2026-12-07T21:52:15.2873279Z",
+      "testClass": "Ac02BranchManagerScopeTests",
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+    }
+  },
+  "status": "Pass",
+  "reason": null,
+  "correlationId": "0d1a8e42-83b1-412c-b1d8-2e8eb1c32471",
+  "recordedAtUtc": "2026-12-07T21:52:15.2873279Z"
+}

@@ -3,13 +3,13 @@
   "method": "POST",
   "url": "/ui/hr-contracts/HireWizard/IssueAppointmentDecision",
   "statusCode": 200,
-  "capturedAtUtc": "2026-11-06T20:55:16.0698025Z",
+  "capturedAtUtc": "2026-12-07T21:58:28.0009821Z",
   "body": {
     "fields": [
-      "transactionId=266701c0-f8bb-4058-873f-b88864a20d57"
+      "transactionId=01ed240b-455a-4e47-9c51-cbcbcd940fec"
     ],
     "postStatus": 302,
-    "redirect": "/ui/hr-contracts/HireWizard/Step2?transactionId=266701c0-f8bb-4058-873f-b88864a20d57",
+    "redirect": "/ui/hr-contracts/HireWizard/Step2?transactionId=01ed240b-455a-4e47-9c51-cbcbcd940fec",
     "final": "/ui/hr-contracts/HireWizard/Step2"
   }
 }

@@ -1,0 +1,19 @@
+{
+  "step": "5-create-offer-central-a",
+  "method": "POST",
+  "url": "/ui/hr-core/RecruitmentApplications/CreateOffer",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:47:20.6279801Z",
+  "body": {
+    "fields": [
+      "ApplicationId=6c1ebf4d-504d-4fa4-9f66-c08240a4a7c6",
+      "OfferedSalary=400000",
+      "GradeCode=G5",
+      "ProposedStartDate=2027-01-06",
+      "ValidityDays=14"
+    ],
+    "files": null,
+    "postStatus": 302,
+    "final": "/ui/hr-core/OfferLetters/Details/f1149a18-923e-4ff5-beb3-f8628ff63d6c"
+  }
+}

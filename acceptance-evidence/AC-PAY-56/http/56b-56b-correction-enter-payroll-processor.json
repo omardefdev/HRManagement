@@ -1,0 +1,17 @@
+{
+  "step": "56b-56b-correction-enter-payroll-processor",
+  "method": "POST",
+  "url": "/ui/payroll/PayrollAdjustments/Create",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:51:29.3444113Z",
+  "body": {
+    "fields": [
+      "EmployeeId=064e44c6-690e-264f-a713-b4af00f18714",
+      "Amount=7500.00",
+      "AdjustmentReason=\u0628\u062F\u0644 \u0646\u0642\u0644 \u0644\u0645 \u064A\u064F\u062D\u062A\u0633\u0628 \u0642\u0628\u0644 \u0627\u0644\u0631\u0641\u0636 \u2014 AC-PAY-56b"
+    ],
+    "postStatus": 302,
+    "redirect": "/ui/payroll/PayrollAdjustments",
+    "final": "/ui/payroll/PayrollAdjustments"
+  }
+}

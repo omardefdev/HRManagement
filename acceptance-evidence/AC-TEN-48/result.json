@@ -1,0 +1,80 @@
+{
+  "scenarios": {
+    "48a": {
+      "status": "Pass",
+      "reason": null,
+      "correlationId": "6a740cdc-9b2a-483e-9a2d-e46d25ef4a95",
+      "recordedAtUtc": "2026-12-07T21:54:10.3687358Z",
+      "testClass": "AcTen48NationalScopeTests",
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+    },
+    "48b": {
+      "status": "Pass",
+      "reason": null,
+      "correlationId": "a335082b-b059-4d4d-8f88-74d73618ce56",
+      "recordedAtUtc": "2026-12-07T21:54:10.4999555Z",
+      "testClass": "AcTen48NationalScopeTests",
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+    },
+    "48c": {
+      "status": "Pass",
+      "reason": null,
+      "correlationId": "62ed35a6-bd99-4988-8963-3b22c085243c",
+      "recordedAtUtc": "2026-12-07T21:54:10.6387958Z",
+      "testClass": "AcTen48NationalScopeTests",
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+    },
+    "48d": {
+      "status": "Pass",
+      "reason": null,
+      "correlationId": "1b3616cf-422e-464a-95c7-64371ebe3524",
+      "recordedAtUtc": "2026-12-07T21:54:10.7115701Z",
+      "testClass": "AcTen48NationalScopeTests",
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+    },
+    "48e": {
+      "status": "Pass",
+      "reason": null,
+      "correlationId": "95d975a7-2bcc-4ce8-b9cd-003e16aecebb",
+      "recordedAtUtc": "2026-12-07T21:54:11.1249018Z",
+      "testClass": "AcTen48NationalScopeTests",
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+    },
+    "48f": {
+      "status": "Pass",
+      "reason": null,
+      "correlationId": "1ea0dddf-666d-477c-ae07-ecd9dbd6ff8a",
+      "recordedAtUtc": "2026-12-07T21:54:11.3590108Z",
+      "testClass": "AcTen48NationalScopeTests",
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+    },
+    "48g": {
+      "status": "Pass",
+      "reason": null,
+      "correlationId": "ea38d446-8c0d-424e-877d-43b9bd4accfa",
+      "recordedAtUtc": "2026-12-07T21:54:11.4714401Z",
+      "testClass": "AcTen48NationalScopeTests",
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+    },
+    "48-leastpriv": {
+      "status": "Pass",
+      "reason": null,
+      "correlationId": "5d82f892-b5f0-4763-aaff-15634f656aef",
+      "recordedAtUtc": "2026-12-07T21:35:36.4020195Z",
+      "testClass": "AcTen48LeastPrivilegeTests",
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+    }
+  },
+  "status": "Pass",
+  "reason": null,
+  "correlationId": "5d82f892-b5f0-4763-aaff-15634f656aef",
+  "recordedAtUtc": "2026-12-07T21:35:36.4020195Z"
+}

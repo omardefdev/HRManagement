@@ -1,0 +1,36 @@
+{
+  "copy": "AC-SEP-63-ajcpcijg",
+  "record": "0aabee88-1ac7-4274-87ed-180dbd568b5c",
+  "executedAt": "2026-12-07T21:49:56.6152317Z",
+  "decision": "DEC-SEP-2026-00016",
+  "position": {
+    "id": "a0000001-0000-4000-8000-000000000944",
+    "before": [
+      "Occupied",
+      "bf019896-1d4e-4893-bf05-c24eece8c53f",
+      "Occupied",
+      ""
+    ],
+    "after": [
+      "Vacant",
+      "",
+      "Vacated",
+      "DEC-SEP-2026-00016"
+    ]
+  },
+  "hrCoreUpdated": "true|hrcore:vacated:a0000001-0000-4000-8000-000000000944|",
+  "employee": {
+    "status": "2",
+    "lastSeparation": "0aabee88-1ac7-4274-87ed-180dbd568b5c",
+    "eligibility": "RequiresReview"
+  },
+  "requisition": "8693a56c-de93-4b24-b5a1-c00ff5f583d4",
+  "saga": [
+    "Completed",
+    "false",
+    "",
+    "Payroll,HR.Core,HR.Contracts,IDCard,Admin.Logistics,Auth.Directory,IT.Infra,Records.Archive,HR.Health",
+    "",
+    ""
+  ]
+}

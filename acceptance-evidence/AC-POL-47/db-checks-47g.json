@@ -1,0 +1,8 @@
+{
+  "messageType": "IPolicyPublished",
+  "versionId": "effe0615-2030-497f-8ddf-4f008f0aff02",
+  "messageId": "72b03e35-ace6-5117-b8ee-c01fadf418d3",
+  "sequenceBefore": 2762,
+  "sequenceAfter": 2763,
+  "pendingAfterDelivery": 0
+}

@@ -1,0 +1,13 @@
+{
+  "step": "copy-card-AC-SEP-63-aohpcpfk-799ed9fb",
+  "method": "FIXTURE",
+  "url": "/fixture/leaver-card",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:50:49.5870600Z",
+  "body": {
+    "copy": "AC-SEP-63-aohpcpfk",
+    "request": "8c86a874-1329-444c-ba1d-790cc40749d8",
+    "instance": "b3a241dc-aaee-47f7-9b16-889da9e25957",
+    "card": "799ed9fb-3400-4352-9f78-345fccd4e763"
+  }
+}

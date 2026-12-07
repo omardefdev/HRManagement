@@ -7,5 +7,6 @@
   ],
   "accountReadStatus": 403,
   "accountUpdateStatus": 403,
-  "tenantUnchanged": true
+  "tenantBefore": "a0000001-0000-4000-8000-000000000001",
+  "tenantAfter": "a0000001-0000-4000-8000-000000000001"
 }

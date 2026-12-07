@@ -1,9 +1,10 @@
 {
-  "workflowInstanceId": "98d00889-b9ef-4ee8-b4c3-1003a05f7112",
-  "assignmentId": "9ca546ea-fab2-4c84-8375-d805df2b0cb2",
+  "workflowInstanceId": "606e9ea3-d037-4bc2-b794-de797d127ad2",
+  "assignment": "ceb9b96d-338c-4476-ac12-0d00cd675eca",
+  "asset": "8cc7aa01-5d8c-4377-8e9a-3e9d6e7038dc",
   "signatureCount": 2,
   "historySteps": 2,
-  "stageSkipBlocked": true,
+  "stageSkipStatus": 400,
   "firstApproverBlockedOnStep2": true,
-  "requesterId": "7a4615fd-f1d6-7d49-8e3c-4df1e4b79396"
+  "status": "Active"
 }

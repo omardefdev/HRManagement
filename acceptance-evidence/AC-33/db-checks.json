@@ -1,4 +1,7 @@
 {
-  "explicitDatabaseQuery": false,
-  "note": "No separate database query was required or captured for this scenario."
+  "asset": "11df165f-4baf-443d-9eae-9547d6af4b8a",
+  "report": "57617d5c-ae6e-43b3-bb51-707c5bb680db",
+  "instance": "031da04f-e27b-4cba-ba56-e50b20b346f3",
+  "assetStatus": "Lost",
+  "settled": 1
 }

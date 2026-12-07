@@ -1,0 +1,31 @@
+{
+  "run": "b34be8ce-d539-49d8-960d-37b1e6aa40d2",
+  "batch": "4ad6be24-c924-4775-a607-ee406cf4e755",
+  "cycle": {
+    "approvals": {
+      "approvalsGiven": 2,
+      "approvalsRequired": 2,
+      "secondApprover": "a-payroll-approver-2"
+    },
+    "review": {
+      "review": {
+        "recordId": "0dec8d33-2118-431a-b3d2-bb311b977405",
+        "openedBy": "auditor",
+        "closedBy": "a-auditor-2",
+        "opened": 200,
+        "closed": 200
+      }
+    }
+  },
+  "paid": [
+    "fdfd52dd-3280-834d-96b5-e7b90475ca41",
+    "fdcd91b5-c236-cc4f-b746-15a2d767c5cb"
+  ],
+  "pending": "fd885f1e-d9c8-9243-8561-4530531ea40f",
+  "afterSending": "Held|NO-ACCOUNT",
+  "afterVerification": "Held|",
+  "repinned": "1|true",
+  "afterRelease": "Submitted|",
+  "files": "1:0:7,2:1:1",
+  "leftovers": "2|1|0|0|0|0"
+}

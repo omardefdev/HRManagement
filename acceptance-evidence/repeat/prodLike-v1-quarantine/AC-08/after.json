@@ -1,0 +1,7 @@
+{
+  "state": "a0000001-0000-4000-8000-000000000001|resolved|AssignTenant: AC-08 acceptance reconciliation|a0000001-0000-4000-8000-000000000001",
+  "listedAfter": false,
+  "blocked": 409,
+  "resolve": 200,
+  "allowed": 200
+}

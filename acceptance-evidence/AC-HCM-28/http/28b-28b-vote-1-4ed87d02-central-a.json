@@ -1,0 +1,18 @@
+{
+  "step": "28b-28b-vote-1-4ed87d02-central-a",
+  "method": "POST",
+  "url": "/ui/hr-core/SelectionCommittees/RecordVote",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:49:55.0925120Z",
+  "body": {
+    "fields": [
+      "sessionId=8c5cc7ff-43f4-436c-942b-0cacd162e403",
+      "memberId=4ed87d02-2581-4ec1-8d71-9c6993f7e0ce",
+      "applicationId=59f7f5cb-f384-8c4c-a8aa-8137f8e324c3",
+      "vote=Agree"
+    ],
+    "postStatus": 302,
+    "redirect": "/ui/hr-core/SelectionCommittees/Details/8c5cc7ff-43f4-436c-942b-0cacd162e403#votes",
+    "final": "/ui/hr-core/SelectionCommittees/Details/8c5cc7ff-43f4-436c-942b-0cacd162e403"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "step": "copy-requests-AC-SEP-63-63b-hire",
+  "method": "FIXTURE",
+  "url": "/fixture/leaver-requests",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:50:14.1743307Z",
+  "body": {
+    "copy": "AC-SEP-63-63b-hire",
+    "requests": {
+      "PendingLeave": "4ab73102-dff6-4ac1-9d1d-0a033ed641c3",
+      "ApprovedLeave": "025bbfa8-bdf4-4449-b1c6-bfa8333e47df",
+      "PendingAdvance": "2c340595-858d-4f4c-acfa-069f74f8e063",
+      "ApprovedYear": 2026,
+      "ApprovedDays": 2
+    },
+    "approvedStart": "2026-12-27",
+    "pendingStart": "2027-01-03"
+  }
+}

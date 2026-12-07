@@ -3,11 +3,11 @@
   "method": "POST",
   "url": "/api/internal/codes/generate",
   "statusCode": 200,
-  "capturedAtUtc": "2026-11-06T21:32:59.5348875Z",
+  "capturedAtUtc": "2026-12-07T21:50:28.7419880Z",
   "body": {
     "requested": 120,
-    "successCount": 120,
-    "distinct": 120,
+    "succeeded": 120,
+    "distinctPerTenant": 120,
     "statusCounts": {
       "200": 120
     }

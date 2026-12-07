@@ -1,0 +1,13 @@
+{
+  "step": "58g-58g-adjustment-approve-payroll-approver",
+  "method": "POST",
+  "url": "/ui/payroll/PayrollAdjustments/Approve/32678e05-47bc-447d-8d85-9df10e502a61",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:49:37.2175229Z",
+  "body": {
+    "fields": [],
+    "postStatus": 302,
+    "redirect": "/ui/payroll/PayrollAdjustments",
+    "final": "/ui/payroll/PayrollAdjustments"
+  }
+}

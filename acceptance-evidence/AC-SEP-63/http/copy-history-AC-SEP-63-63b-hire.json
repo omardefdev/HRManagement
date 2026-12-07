@@ -1,0 +1,17 @@
+{
+  "step": "copy-history-AC-SEP-63-63b-hire",
+  "method": "FIXTURE",
+  "url": "/fixture/leaver-history",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:50:12.9037881Z",
+  "body": {
+    "copy": "AC-SEP-63-63b-hire",
+    "history": {
+      "LostCard": "cba085c4-47e8-4f66-a1dd-a6dbc9f36fa1",
+      "ActiveCard": "197ffd7d-9773-4059-ace6-481bf58edc5c",
+      "CustodyAsset": "f9bf311f-397c-4521-9b8a-b960988fe3e5",
+      "ReturnedAssignment": "71b5c0b7-5400-4d05-92e2-4c6036e5f72c",
+      "RevokedPermission": "b292bb18-1b20-4771-b7f4-5e9e26a2f92f"
+    }
+  }
+}

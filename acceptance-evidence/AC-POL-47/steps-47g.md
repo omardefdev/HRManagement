@@ -1,0 +1,2 @@
+1. The OutboxMessage sequence of hr_core_db moved with the publication of 47a (its own save).
+2. No row is left for its deterministic MessageId within 60 s: delivered (every HR.Core instance clears its cache on it).

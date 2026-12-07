@@ -1,0 +1,7 @@
+{
+  "step": "download-clean",
+  "method": "GET",
+  "url": "/api/files/e07063af-78c4-43a7-9e80-0ccb336933f3/download",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:51:42.0141630Z"
+}

@@ -1,0 +1,14 @@
+{
+  "step": "03-export-excel-br2-br1-mgr",
+  "method": "POST",
+  "url": "/ui/hr-core/Reports/ExportEmployeesExcel",
+  "statusCode": 403,
+  "capturedAtUtc": "2026-12-07T21:47:07.5752846Z",
+  "body": {
+    "fields": [
+      "orgUnitId=a0000001-0000-4000-8000-000000000104"
+    ],
+    "postStatus": 403,
+    "final": "/ui/hr-core/Reports/ExportEmployeesExcel"
+  }
+}

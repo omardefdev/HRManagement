@@ -1,0 +1,11 @@
+{
+  "publishedVersions": 17,
+  "changedVersions": [],
+  "versionsBefore": 30,
+  "versionsAfterFirst": 30,
+  "versionsAfterSecond": 30,
+  "hireInEffective": 0,
+  "hireRowsAnywhere": 0,
+  "apiAdd": 409,
+  "sqlRefused": true
+}

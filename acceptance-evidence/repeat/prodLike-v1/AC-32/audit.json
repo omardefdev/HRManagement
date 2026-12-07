@@ -1,0 +1,6 @@
+{
+  "correlationId": "d246254f-e85d-4bf8-ad5b-daf8135377e1",
+  "auditQuery": "none",
+  "httpObservationCount": 3,
+  "note": "No separate audit-store query was required or captured for this scenario."
+}

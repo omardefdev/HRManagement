@@ -1,0 +1,25 @@
+{
+  "scenario": "63c",
+  "auditQuery": "explicit",
+  "source": "hr_contracts_db.AuditLogs",
+  "entityIds": [
+    "04b91f1f-1d5c-4d6b-afd3-9f3a3f901f3d",
+    "a45222d5-a9cf-497a-825c-4287fef22eaf"
+  ],
+  "rows": [
+    "Contract|a45222d5-a9cf-497a-825c-4287fef22eaf|Created|eec3ae84-a4f0-7247-85b5-8240c55dc027|2026-12-07T21:50:48",
+    "SeparationRecord|04b91f1f-1d5c-4d6b-afd3-9f3a3f901f3d|Created|eec3ae84-a4f0-7247-85b5-8240c55dc027|2026-12-07T21:50:55",
+    "SeparationRecord|04b91f1f-1d5c-4d6b-afd3-9f3a3f901f3d|Updated|eec3ae84-a4f0-7247-85b5-8240c55dc027|2026-12-07T21:50:55",
+    "SeparationRecord|04b91f1f-1d5c-4d6b-afd3-9f3a3f901f3d|Updated||2026-12-07T21:50:56",
+    "SeparationRecord|04b91f1f-1d5c-4d6b-afd3-9f3a3f901f3d|Updated|23852e58-388e-8943-9502-df1769a9562b|2026-12-07T21:50:57",
+    "SeparationRecord|04b91f1f-1d5c-4d6b-afd3-9f3a3f901f3d|Updated|23852e58-388e-8943-9502-df1769a9562b|2026-12-07T21:50:58",
+    "Contract|a45222d5-a9cf-497a-825c-4287fef22eaf|Updated|23852e58-388e-8943-9502-df1769a9562b|2026-12-07T21:50:58",
+    "SeparationRecord|04b91f1f-1d5c-4d6b-afd3-9f3a3f901f3d|Updated||2026-12-07T21:50:59",
+    "SeparationRecord|04b91f1f-1d5c-4d6b-afd3-9f3a3f901f3d|Updated||2026-12-07T21:50:59",
+    "SeparationRecord|04b91f1f-1d5c-4d6b-afd3-9f3a3f901f3d|Updated|23852e58-388e-8943-9502-df1769a9562b|2026-12-07T21:51:00",
+    "Contract|a45222d5-a9cf-497a-825c-4287fef22eaf|Updated||2026-12-07T21:51:01",
+    "SeparationRecord|04b91f1f-1d5c-4d6b-afd3-9f3a3f901f3d|Updated||2026-12-07T21:52:01",
+    "SeparationRecord|04b91f1f-1d5c-4d6b-afd3-9f3a3f901f3d|Updated|23852e58-388e-8943-9502-df1769a9562b|2026-12-07T21:52:02",
+    "SeparationRecord|04b91f1f-1d5c-4d6b-afd3-9f3a3f901f3d|Updated||2026-12-07T21:52:05"
+  ]
+}

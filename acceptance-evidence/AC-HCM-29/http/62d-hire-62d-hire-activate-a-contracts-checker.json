@@ -1,0 +1,15 @@
+{
+  "step": "62d-hire-62d-hire-activate-a-contracts-checker",
+  "method": "POST",
+  "url": "/ui/hr-contracts/Contracts/Activate/787c239e-3111-4b62-aa3c-9a28c31bee3c",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:39:18.4202209Z",
+  "body": {
+    "fields": [
+      "id=787c239e-3111-4b62-aa3c-9a28c31bee3c"
+    ],
+    "postStatus": 302,
+    "redirect": "/ui/hr-contracts/Contracts/Details/787c239e-3111-4b62-aa3c-9a28c31bee3c",
+    "final": "/ui/hr-contracts/Contracts/Details/787c239e-3111-4b62-aa3c-9a28c31bee3c"
+  }
+}

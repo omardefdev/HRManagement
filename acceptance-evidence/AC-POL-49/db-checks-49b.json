@@ -1,0 +1,83 @@
+{
+  "employee": "a0000001-0000-4000-8000-000000000202",
+  "leave": {
+    "id": "ec99ede1-1aa8-40cd-9a06-f0f3161ce9d5",
+    "from": "2027-01-03",
+    "status": "Approved"
+  },
+  "portalLeave": {
+    "id": "e9dadcee-f3f0-4ad4-b6b3-f766611c4fb7",
+    "from": "2027-01-10",
+    "status": "Pending",
+    "workingDays": 2
+  },
+  "ledger": [
+    {
+      "Entity": "ec99ede1-1aa8-40cd-9a06-f0f3161ce9d5",
+      "Action": "Create",
+      "Mode": "Shadow",
+      "Caller": "svc-hr-contracts",
+      "Tenant": "a0000001-0000-4000-8000-000000000001",
+      "FactsHash": "9311D8F08A94F65A",
+      "allowed": true,
+      "matched": []
+    },
+    {
+      "Entity": "e9dadcee-f3f0-4ad4-b6b3-f766611c4fb7",
+      "Action": "Create",
+      "Mode": "Shadow",
+      "Caller": "svc-hr-contracts",
+      "Tenant": "a0000001-0000-4000-8000-000000000001",
+      "FactsHash": "CD2220381A1BCE2B",
+      "allowed": true,
+      "matched": []
+    },
+    {
+      "Entity": "ec99ede1-1aa8-40cd-9a06-f0f3161ce9d5",
+      "Action": "Update",
+      "Mode": "Shadow",
+      "Caller": "svc-hr-contracts",
+      "Tenant": "a0000001-0000-4000-8000-000000000001",
+      "FactsHash": "22179A6223D45455",
+      "allowed": true,
+      "matched": []
+    },
+    {
+      "Entity": "ec99ede1-1aa8-40cd-9a06-f0f3161ce9d5",
+      "Action": "Approve",
+      "Mode": "Shadow",
+      "Caller": "svc-hr-contracts",
+      "Tenant": "a0000001-0000-4000-8000-000000000001",
+      "FactsHash": "1C62A45EDC6FFDB9",
+      "allowed": true,
+      "matched": []
+    }
+  ],
+  "maternity": {
+    "row": "f7daad00-e799-4a61-b94c-56562d542026|Pending|60",
+    "allowedByTheEngine": true,
+    "effectiveLeaveRules": [
+      "R-LEAVE-SELF"
+    ]
+  },
+  "overlap": {
+    "id": "42903534-caf4-4f3e-9e4c-c094e4996aae",
+    "status": "Rejected",
+    "notes": "\u0645\u0631\u0641\u0648\u0636 \u0622\u0644\u064A\u0627\u064B: \u062A\u0648\u062C\u062F \u0625\u062C\u0627\u0632\u0629 \u0645\u0639\u062A\u0645\u062F\u0629 \u0645\u062A\u062F\u0627\u062E\u0644\u0629 \u0645\u0639 \u0647\u0630\u0647 \u0627\u0644\u0641\u062A\u0631\u0629. / AC-POL-49b-ess-overlap-62b852f0",
+    "ledgerRows": 0,
+    "transactionState": "Cancelled"
+  },
+  "shadowCallMilliseconds": {
+    "calls": 5,
+    "minMs": 5,
+    "maxMs": 29,
+    "averageMs": 10.6,
+    "all": [
+      29,
+      5,
+      5,
+      5,
+      9
+    ]
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "step": "agency-b-search",
+  "method": "GET",
+  "url": "/ui/admin-logistics/InventoryItems?q=AC31-e9ac25e8f4c84adf817a8b11e66751ef\u0026page=1\u0026pageSize=20",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:50:47.4697947Z",
+  "body": {
+    "length": 19584,
+    "probeName": "AC31-e9ac25e8f4c84adf817a8b11e66751ef"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "reqPreview": "REQ-2027-00001",
+  "offPreview": "OFF-2026-00003",
+  "citPreview": "CIT-2026-000001",
+  "issued": [
+    "CitizenReference|CIT-2026-000001",
+    "OfferLetter|OFF-2026-00001",
+    "OfferLetter|OFF-2026-00002",
+    "RecruitmentRequisition|REQ-2026-00001",
+    "RecruitmentRequisition|REQ-2026-00002",
+    "RecruitmentRequisition|REQ-2026-00003",
+    "RecruitmentRequisition|REQ-2026-00004",
+    "RecruitmentRequisition|REQ-2026-00005",
+    "RecruitmentRequisition|REQ-2026-00006",
+    "RecruitmentRequisition|REQ-2026-00007",
+    "RecruitmentRequisition|REQ-2026-00008",
+    "RecruitmentRequisition|REQ-2026-00009",
+    "RecruitmentRequisition|REQ-2026-00010"
+  ],
+  "prefixlessIssuances": 0,
+  "codePoliciesInherited": true
+}

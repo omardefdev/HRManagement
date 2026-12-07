@@ -1,0 +1,2 @@
+1. central-a previews a ForensicCase number (no national policy is published for that kind): 422, problem code-policy-missing, an Arabic message.
+2. By psql: no ForensicCase issuance and no ForensicCase counter.

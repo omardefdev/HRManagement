@@ -1,6 +1,14 @@
 {
-  "stage": "before",
-  "explicitDomainSnapshot": false,
-  "correlationId": "6d3c95b9-1474-40e4-b65e-72a0e6d6c066",
-  "note": "No explicit pre-action domain snapshot was captured; see HTTP and DB evidence."
+  "month": "2026-08",
+  "runId": "bb401b2a-5d7e-4f46-b71f-266c6f88a9d2",
+  "refused": [
+    "2025-12: live regular run",
+    "2026-01: live regular run",
+    "2026-02: live regular run",
+    "2026-03: live regular run",
+    "2026-04: live regular run",
+    "2026-05: live regular run",
+    "2026-06: live regular run",
+    "2026-07: live regular run"
+  ]
 }

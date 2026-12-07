@@ -3,16 +3,16 @@
   "method": "POST",
   "url": "/ui/hr-core/SelectionCommittees/AddMember",
   "statusCode": 200,
-  "capturedAtUtc": "2026-11-06T21:27:34.1003035Z",
+  "capturedAtUtc": "2026-12-07T21:56:11.8526489Z",
   "body": {
     "fields": [
-      "sessionId=a23e4e2f-f9c0-4b9b-bd32-8775cbfb74b4",
+      "sessionId=e91f4708-e2fe-4e44-8dcd-49f8bf28d84d",
       "employeeId=0086c9f5-0aa8-6d41-9e2d-0e73632ab8c4",
       "role=Member",
       "hasConflictOfInterest=false"
     ],
     "postStatus": 302,
-    "redirect": "/ui/hr-core/SelectionCommittees/Details/a23e4e2f-f9c0-4b9b-bd32-8775cbfb74b4#members",
-    "final": "/ui/hr-core/SelectionCommittees/Details/a23e4e2f-f9c0-4b9b-bd32-8775cbfb74b4"
+    "redirect": "/ui/hr-core/SelectionCommittees/Details/e91f4708-e2fe-4e44-8dcd-49f8bf28d84d#members",
+    "final": "/ui/hr-core/SelectionCommittees/Details/e91f4708-e2fe-4e44-8dcd-49f8bf28d84d"
   }
 }

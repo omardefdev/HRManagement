@@ -1,0 +1,47 @@
+{
+  "requisition": "c4d0f684-a941-4f3f-b201-dd200b82c0cf",
+  "instance": "4dfa55bc-9611-45dc-b467-a77643b9f9db",
+  "stampedInAlep": "1",
+  "centralInstance": "fe2f844f-267b-4dba-9008-307e83ec0ebf",
+  "rifInstances": "18",
+  "centralList": {
+    "status": 200,
+    "count": 9,
+    "holdsAlep": true
+  },
+  "centralGet": 200,
+  "centralGetCentral": 200,
+  "br1Lists": {
+    "all": 200,
+    "requisitions": 200,
+    "count": 18,
+    "outsideRif": "0",
+    "holdsAlep": false
+  },
+  "answers": [
+    {
+      "Step": "foreign-get",
+      "Expected": 404,
+      "Actual": 404
+    },
+    {
+      "Step": "foreign-history",
+      "Expected": 404,
+      "Actual": 404
+    },
+    {
+      "Step": "central-get",
+      "Expected": 404,
+      "Actual": 404
+    },
+    {
+      "Step": "invalid-scope-list",
+      "Expected": 403,
+      "Actual": 403
+    }
+  ],
+  "cleanup": {
+    "status": 200,
+    "finalState": "Cancelled|4dfa55bc-9611-45dc-b467-a77643b9f9db|1|Cancelled"
+  }
+}

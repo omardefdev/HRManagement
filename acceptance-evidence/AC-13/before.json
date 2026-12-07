@@ -1,6 +1,60 @@
-{
-  "stage": "before",
-  "explicitDomainSnapshot": false,
-  "correlationId": "1613b311-943c-4e31-b993-663472db592f",
-  "note": "No explicit pre-action domain snapshot was captured; see HTTP and DB evidence."
-}
+[
+  {
+    "tenant": "AGENCY-A",
+    "kind": "AssetTag",
+    "counter": 0
+  },
+  {
+    "tenant": "AGENCY-A",
+    "kind": "ServiceTransaction",
+    "scope": "A13X",
+    "counter": 0
+  },
+  {
+    "tenant": "AGENCY-A",
+    "kind": "ServiceTransaction",
+    "scope": "A13Y",
+    "counter": 0
+  },
+  {
+    "tenant": "AGENCY-A",
+    "kind": "ArchiveReference",
+    "scope": "A13P",
+    "counter": 0
+  },
+  {
+    "tenant": "AGENCY-A",
+    "kind": "ArchiveReference",
+    "scope": "A13Q",
+    "counter": 0
+  },
+  {
+    "tenant": "AGENCY-B",
+    "kind": "AssetTag",
+    "counter": 0
+  },
+  {
+    "tenant": "AGENCY-B",
+    "kind": "ServiceTransaction",
+    "scope": "A13X",
+    "counter": 0
+  },
+  {
+    "tenant": "AGENCY-B",
+    "kind": "ServiceTransaction",
+    "scope": "A13Y",
+    "counter": 0
+  },
+  {
+    "tenant": "AGENCY-B",
+    "kind": "ArchiveReference",
+    "scope": "A13P",
+    "counter": 0
+  },
+  {
+    "tenant": "AGENCY-B",
+    "kind": "ArchiveReference",
+    "scope": "A13Q",
+    "counter": 0
+  }
+]

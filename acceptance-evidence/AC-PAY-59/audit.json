@@ -1,0 +1,9 @@
+{
+  "scenario": "AC-PAY-59",
+  "auditQuery": "none",
+  "source": "the API\u0027s own answers: the salary change\u0027s requester and decider, the review\u0027s opener and closer, the settlement\u0027s requester and decider",
+  "cleanUp": {
+    "change": "Cancelled",
+    "run": "posted (kept)"
+  }
+}

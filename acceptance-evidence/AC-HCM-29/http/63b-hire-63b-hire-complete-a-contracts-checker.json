@@ -1,0 +1,15 @@
+{
+  "step": "63b-hire-63b-hire-complete-a-contracts-checker",
+  "method": "POST",
+  "url": "/ui/hr-contracts/HireWizard/Step4Complete",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:50:05.2411723Z",
+  "body": {
+    "fields": [
+      "transactionId=6f511b43-2fe9-49e2-8f56-63d154323549"
+    ],
+    "postStatus": 302,
+    "redirect": "/ui/hr-contracts/HireWizard",
+    "final": "/ui/hr-contracts/HireWizard"
+  }
+}

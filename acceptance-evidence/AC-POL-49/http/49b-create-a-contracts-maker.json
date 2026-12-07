@@ -1,0 +1,20 @@
+{
+  "step": "49b-create-a-contracts-maker",
+  "method": "POST",
+  "url": "/ui/hr-contracts/LeaveRequests/Create",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:49:08.2030123Z",
+  "body": {
+    "fields": [
+      "EmployeeId=a0000001-0000-4000-8000-000000000202",
+      "LeaveType=Annual",
+      "StartDate=2027-01-03",
+      "EndDate=2027-01-05",
+      "DurationDays=3",
+      "Notes=AC-POL-49b-hr-62b852f0"
+    ],
+    "postStatus": 302,
+    "redirect": "/ui/hr-contracts/LeaveRequests",
+    "final": "/ui/hr-contracts/LeaveRequests"
+  }
+}

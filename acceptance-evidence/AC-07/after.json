@@ -1,6 +1,10 @@
 {
-  "firstApplyTenantId": "7c29a0f2-0f8a-4634-a996-11aee980cb97",
-  "secondApplySteps": [
+  "dryRun": 200,
+  "firstAlreadyApplied": false,
+  "secondAlreadyApplied": true,
+  "secondSteps": [
     "AlreadyApplied"
-  ]
+  ],
+  "tenantId": "0ce3f131-9f34-480f-aedf-ac6f2a2f714e",
+  "secondTenantId": "0ce3f131-9f34-480f-aedf-ac6f2a2f714e"
 }

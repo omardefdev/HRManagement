@@ -1,0 +1,1 @@
+Negative: an approved outcome naming an instance the request is not linked to: the request stays PendingApproval and idcard-web logs the ignored outcome with that id.

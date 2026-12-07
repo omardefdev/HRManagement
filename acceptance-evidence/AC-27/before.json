@@ -1,4 +1,6 @@
 {
-  "dsarId": "75976ce2-3d56-4385-af64-8d7c3d3f750d",
-  "packageLength": 2255
+  "stage": "before",
+  "domainSnapshot": "none",
+  "correlationId": "6e7b585e-1414-4ccb-8849-9b67e2575062",
+  "note": "No explicit pre-action domain snapshot was captured; see HTTP and DB evidence."
 }

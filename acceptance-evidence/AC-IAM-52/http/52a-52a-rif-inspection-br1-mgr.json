@@ -1,0 +1,19 @@
+{
+  "step": "52a-52a-rif-inspection-br1-mgr",
+  "method": "POST",
+  "url": "/ui/hr-core/FieldInspectionVisits/Create",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:51:01.9944196Z",
+  "body": {
+    "fields": [
+      "Title=AC52-RIF-42b53362",
+      "Location=AC-IAM-52",
+      "VisitDate=2026-12-07",
+      "OrgUnitId=a0000001-0000-4000-8000-000000000102",
+      "Summary=AC-IAM-52"
+    ],
+    "postStatus": 302,
+    "redirect": "/ui/hr-core/FieldInspectionVisits",
+    "final": "/ui/hr-core/FieldInspectionVisits"
+  }
+}

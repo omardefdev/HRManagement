@@ -1,0 +1,14 @@
+{
+  "scenario": "60i",
+  "snapshot": {
+    "a": "5d403f49-21d7-4042-a46a-470532ab9149",
+    "b": "e96b3ffa-7087-4195-93ea-51901d10769d",
+    "c": "42b99b18-9209-418e-80ad-289ec019aebf",
+    "instanceA": "163502e5-d8e6-4d19-9a8e-0400ee8acfcc",
+    "instanceB": "5a5def44-5eb5-40f4-a841-e660ea63e65e",
+    "instanceC": "3571cc29-5b09-4c29-b9eb-e785178283bb",
+    "status": "PendingApproval",
+    "queue": "hr-contracts-web-separation-approval-outcome",
+    "queuedBefore": 0
+  }
+}

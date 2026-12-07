@@ -1,0 +1,36 @@
+{
+  "step": "59-10-batch-payroll-processor",
+  "method": "GET",
+  "url": "/api/payroll/payment-batches/45a2cb9a-bb92-4add-b902-c1f23bb952ca",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:43:04.7163547Z",
+  "body": {
+    "id": "45a2cb9a-bb92-4add-b902-c1f23bb952ca",
+    "payrollRunId": "9570a101-70d6-4663-9e8d-35c48f25b9ca",
+    "endOfServiceSettlementId": null,
+    "status": "Pending",
+    "source": "PayrollRunPosted",
+    "totalAmount": 276109392.27,
+    "arrearsAmount": 0.00,
+    "disbursedAmount": 0.00,
+    "isPartial": false,
+    "fundingDecisionId": null,
+    "submittedAt": null,
+    "ackedAt": null,
+    "settledAt": null,
+    "settlementReference": null,
+    "orders": [
+      {
+        "status": "Draft",
+        "count": 1101,
+        "amount": 276019842.27
+      },
+      {
+        "status": "Held",
+        "count": 1,
+        "amount": 89550.00
+      }
+    ],
+    "files": []
+  }
+}

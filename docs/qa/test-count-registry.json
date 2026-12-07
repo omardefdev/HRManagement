@@ -1,9 +1,11 @@
 {
-  "generatedAt": "2026-08-01T19:03:10.156629+00:00",
-  "behavior": 851,
+  "generatedAt": "2026-12-07T17:33:33.110559+00:00",
+  "sourceSha": "add3eba18a943e8b253637444b7c58469a4ca741",
+  "ciRun": "47877645784",
+  "behavior": 4049,
   "artifactGate": 0,
-  "architectureFitness": 4,
-  "mixed": 1356,
-  "totalMethods": 2211,
+  "architectureFitness": 179,
+  "mixed": 1846,
+  "totalMethods": 6074,
   "note": "Publish behavior count separately from artifact/architecture gates (AUDIT_PROTOCOL §2)."
 }

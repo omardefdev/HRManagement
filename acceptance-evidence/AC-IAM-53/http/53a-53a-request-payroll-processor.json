@@ -1,0 +1,20 @@
+{
+  "step": "53a-53a-request-payroll-processor",
+  "method": "POST",
+  "url": "/ui/payroll/EmployeePayProfiles/Create",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:46:18.7486071Z",
+  "body": {
+    "fields": [
+      "EmployeeId=ff851bc8-a7db-ba43-9993-af1d5940754f",
+      "ProposedBaseSalary=636000",
+      "ProposedPayGradeId=",
+      "EffectiveFrom=2026-12-01",
+      "Reason=AC-IAM-53a: \u0632\u064A\u0627\u062F\u0629 \u0645\u0646 \u0623\u0648\u0644 \u0627\u0644\u0634\u0647\u0631",
+      "LegalReference=\u0627\u0644\u0642\u0631\u0627\u0631 53 \u0644\u0639\u0627\u0645 2026"
+    ],
+    "postStatus": 302,
+    "redirect": "/ui/payroll/PayProfileChanges/Details/baaed4be-b70b-41cf-99fe-716ddcc8ac04",
+    "final": "/ui/payroll/PayProfileChanges/Details/baaed4be-b70b-41cf-99fe-716ddcc8ac04"
+  }
+}

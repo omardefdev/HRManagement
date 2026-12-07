@@ -1,0 +1,4 @@
+1. scripts/pol049-outofscope-mode-boot-check.ps1 starts one more hr-core-web container of the stack with PolicyEngine__IT.Tickets=Shadow (docker compose run --no-deps).
+2. That container exits with a code other than 0, and its output says «PolicyEngine:IT.Tickets must be Off: the domain is out of the policy engine's scope». The check runs before the migrations and the seeds, so the database is not touched.
+3. The running hr-core-web is the same container, not restarted, and ready; the one-off container is removed.
+4. Positive: that running service has modes for its governed domains and started: only a domain out of scope is refused.

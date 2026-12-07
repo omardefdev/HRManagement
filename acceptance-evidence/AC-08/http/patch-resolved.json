@@ -1,0 +1,7 @@
+{
+  "step": "patch-resolved",
+  "method": "PATCH",
+  "url": "/api/hr-core/api/employees/10bbdc15-899f-4691-b411-f6a26ab98405",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:54:28.8204200Z"
+}

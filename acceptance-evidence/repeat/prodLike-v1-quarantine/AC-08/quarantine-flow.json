@@ -1,0 +1,7 @@
+{
+  "GeneratedAt": "2026-12-07T21:54:58.6314285Z",
+  "EmployeeId": "e0656ce4-0142-4878-a16e-da78100453a1",
+  "QuarantineEntryId": "fceb3766-8583-4070-8785-222eaeb44e59",
+  "OpenQuarantineCount": 44,
+  "ReconcileBefore": "/home/runner/work/HRManagement/HRManagement/artifacts/acceptance/stages/prodlike-v1/acceptance-evidence/repeat/prodLike-v1-quarantine/AC-08/reconcile-before.json"
+}

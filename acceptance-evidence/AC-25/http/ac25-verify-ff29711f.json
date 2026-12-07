@@ -1,0 +1,13 @@
+{
+  "step": "ac25-verify-ff29711f",
+  "method": "POST",
+  "url": "/api/payroll/employees/ff29711f-342e-154e-b13b-236e11023029/bank-accounts/676cf0ba-9e5e-4ec8-abe3-ad8309140f40/verify",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:50:21.1405844Z",
+  "body": {
+    "accountId": "676cf0ba-9e5e-4ec8-abe3-ad8309140f40",
+    "status": "Active",
+    "retiredAccountId": null,
+    "holdsPlaced": 0
+  }
+}

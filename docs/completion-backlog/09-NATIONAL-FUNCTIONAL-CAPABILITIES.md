@@ -180,7 +180,9 @@
 - **معايير القبول:** instance يحتفظ بنسخته؛ لا dead ends؛ تغيير التعريف لا يغيّر الجاري دون migration؛ config لا يتجاوز domain invariant؛ اختلاف الجهة والقيمة والدرجة دون code fork.
 - **التحقق:** model validation، long-running cases، definition upgrades، hostile config، failure/retry.
 - **الاعتماديات:** PROD-001, IAM-003, DATA-001.
-- **الحالة:** Blocked — لا دليل حي بعد (PLAN-65، D-V1-1): الدليل المنتظر `AC-WF-43` و`AC-WF-44` من تشغيل Acceptance على `main`، ثم توقيع مالك المنتج (D-V1-3). الحالة السابقة: Done (configurable workflow engine with version pinning)
+- **الحالة:** Blocked — بانتظار توقيع مالك المنتج (D-V1-3): دليلها الحي `AC-WF-43` و`AC-WF-44` Pass يثبت ادعاءه في تشغيل CI 47919454105 (PLAN-65: التشغيل الأخضر الكامل لـ PR #70، على شجرة `main` `add3eba1` مع إدخالات gitleaks الثلاثة للدليل؛ وتشغيل `main` 47877645784 بالنتيجة نفسها)؛ لا تصير Done إلا بسطر توقيعه. الحالة السابقة: Done (configurable workflow engine with version pinning)
+- **الدليل الحي:** acceptance-evidence/AC-WF-43، acceptance-evidence/AC-WF-44
+- **تشغيل CI:** 47919454105
 - **ما في المحرك اليوم (PLAN-65، G-WF-13):** خطوات **تسلسلية** فقط، وشروط (`WorkflowCondition`)، وتثبيت النسخة (`WorkflowInstance.DefinitionVersion`)، وحوكمة التعريف ونشره (PLAN-43، `AC-WF-43`)، وسلامة النسخة تحت التزامن والفشل مع المصالحة (PLAN-44، `AC-WF-44`)، وقواعد فصل الواجبات (`WorkflowSodRules`) وحارس المرحلة. **ليس في المحرك:** التوازي والنصاب، والمهل والتصعيد (`TimeoutHours` و`EscalationRole` معرَّفان في `WorkflowStepSnapshot` ولا يقرؤهما المحرك)، وإعادة إسناد عنصر بعينه وغياب المعتمد (التفويض الموجود تفويضُ دور لمدة: `ApprovalDelegation`، PLAN-50، `AC-IAM-50`)، وSLA، والتدفقات الفرعية، والمحاكاة، وترحيل النسخ الجارية. هذه نطاق الموجة 2 (WF-I).
 - **أدلة الإغلاق:**
   - [ADR-WF-001-workflow-engine.md](../ADR-WF-001-workflow-engine.md) / [WF_001_WORKFLOW_ENGINE.md](../WF_001_WORKFLOW_ENGINE.md)
@@ -189,7 +191,7 @@
   - `src/Shared/HRManagement.ServiceDefaults/Workflow/` (IWorkflowEngine, WorkflowEngine, WorkflowEngineExtensions, WorkflowSodRules, WorkflowStageGuard)
   - `src/Services/HRCore/HR.Core.Web/Controllers/WorkflowDefinitionsController.cs` / `WorkflowInstancesController.cs`
   - `src/Services/HRCore/HR.Core.Infrastructure/Migrations/20260731161000_WF001_WorkflowEngine.cs`
-  - الدليل الحي المنتظر: `AC-WF-43` و`AC-WF-44` على الملف الشبيه بالإنتاج. (`scripts/wf001-workflow-validate.ps1` و`Wf001WorkflowEngineTests` اختبارات وحدة في الذاكرة لا دليل قبول؛ وجسر `CreateViaEngineOrLegacy` حُذف في PLAN-44 فلا يُذكر دليلاً.)
+  - الدليل الحي (Pass في التشغيل 47919454105، PLAN-65): `AC-WF-43` و`AC-WF-44` على الملف الشبيه بالإنتاج. (`scripts/wf001-workflow-validate.ps1` و`Wf001WorkflowEngineTests` اختبارات وحدة في الذاكرة لا دليل قبول؛ وجسر `CreateViaEngineOrLegacy` حُذف في PLAN-44 فلا يُذكر دليلاً.)
 
 ## WF-002 — صندوق عمل وطني موحد
 
@@ -198,12 +200,14 @@
 - **معايير القبول:** المستخدم يرى مهامه فقط؛ العدد يتصالح مع المصادر؛ تعطل خدمة لا يخفي task؛ bulk approval محظور أو محكوم؛ كل تحويل مدقق.
 - **التحقق:** source outage/rebuild، cross-tenant search، delegation expiry، task race.
 - **الاعتماديات:** WF-001, PROD-005, COM-001.
-- **الحالة:** Blocked — لا دليل حي بعد (PLAN-65، D-V1-1): الدليل المنتظر `AC-WF-23` من تشغيل Acceptance على `main`، ثم توقيع مالك المنتج (D-V1-3). الحالة السابقة: Done
+- **الحالة:** Blocked — بانتظار توقيع مالك المنتج (D-V1-3): دليلها الحي `AC-WF-23` Pass يثبت ادعاءه في تشغيل CI 47919454105 (PLAN-65: التشغيل الأخضر الكامل لـ PR #70، على شجرة `main` `add3eba1` مع إدخالات gitleaks الثلاثة للدليل؛ وتشغيل `main` 47877645784 بالنتيجة نفسها)؛ لا تصير Done إلا بسطر توقيعه. الحالة السابقة: Done
+- **الدليل الحي:** acceptance-evidence/AC-WF-23
+- **تشغيل CI:** 47919454105
 - **أدلة الإغلاق:**
   - [docs/WF_002_WORK_INBOX.md](../WF_002_WORK_INBOX.md)
   - `src/Shared/HRManagement.ServiceDefaults/Workflow/WorkInboxItem.cs` (`WorkItemType`, `WorkItemPriority`, `WorkItemStatus`, `AgingDays`, `DelegatedFromId`)
   - `src/Shared/HRManagement.ServiceDefaults/Workflow/IWorkInboxService.cs` (`GetPersonalInboxAsync`؛ و`DelegateItemAsync` و`EscalateItemAsync` في الواجهة لكن `HrCoreWorkInboxService` يرمي `NotSupportedException` فيهما: لا تفويض ولا تصعيد من الصندوق اليوم)
-  - الدليل الحي المنتظر: `AC-WF-23` (إجراءات الصندوق على عناصر مزروعة). (`scripts/wf002-validate.ps1` و`Wf002WorkInboxTests` انعكاس ووجود ملفات، لا دليل سلوك.)
+  - الدليل الحي (Pass في التشغيل 47919454105، PLAN-65): `AC-WF-23` (إجراءات الصندوق على عناصر مزروعة). (`scripts/wf002-validate.ps1` و`Wf002WorkInboxTests` انعكاس ووجود ملفات، لا دليل سلوك.)
 
 ## SIG-001 — توقيع إلكتروني قانوني طويل الأجل
 

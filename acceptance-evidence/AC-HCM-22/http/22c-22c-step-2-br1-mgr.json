@@ -1,16 +1,16 @@
 {
   "step": "22c-22c-step-2-br1-mgr",
   "method": "POST",
-  "url": "/ui/hr-core/SelectionCommittees/ApproveWorkflow/a23e4e2f-f9c0-4b9b-bd32-8775cbfb74b4",
+  "url": "/ui/hr-core/SelectionCommittees/ApproveWorkflow/e91f4708-e2fe-4e44-8dcd-49f8bf28d84d",
   "statusCode": 200,
-  "capturedAtUtc": "2026-11-06T21:27:34.8258592Z",
+  "capturedAtUtc": "2026-12-07T21:56:12.5405461Z",
   "body": {
     "fields": [
-      "SessionId=a23e4e2f-f9c0-4b9b-bd32-8775cbfb74b4",
+      "SessionId=e91f4708-e2fe-4e44-8dcd-49f8bf28d84d",
       "Comments=PLAN-33 22c-step-2"
     ],
     "postStatus": 302,
-    "redirect": "/ui/hr-core/SelectionCommittees/Details/a23e4e2f-f9c0-4b9b-bd32-8775cbfb74b4",
-    "final": "/ui/hr-core/SelectionCommittees/Details/a23e4e2f-f9c0-4b9b-bd32-8775cbfb74b4"
+    "redirect": "/ui/hr-core/SelectionCommittees/Details/e91f4708-e2fe-4e44-8dcd-49f8bf28d84d",
+    "final": "/ui/hr-core/SelectionCommittees/Details/e91f4708-e2fe-4e44-8dcd-49f8bf28d84d"
   }
 }

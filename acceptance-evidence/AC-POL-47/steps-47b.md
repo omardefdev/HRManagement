@@ -1,0 +1,2 @@
+1. A new draft; ACC-P47-LE (value LessThanOrEqual 10000.5) is accepted; the version simulation matches value=10000.5 and not 10001.
+2. Negatives (400, an Arabic message naming the JSON path, no new row by psql): a nested "when", the operator LessThanOrEqualz, the field employeeName, TriggerWorkflow NOPE, Then=[].

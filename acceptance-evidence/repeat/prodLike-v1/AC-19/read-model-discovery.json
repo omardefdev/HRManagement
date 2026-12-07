@@ -1,0 +1,15 @@
+{
+  "readModelId": "f6a13b10-86b8-d241-95ee-db002099bfe1",
+  "database": "analytics_db",
+  "tenantId": "a0000001-0000-4000-8000-000000000001",
+  "postgresContainer": "hrm-acceptance-postgresql-1",
+  "before": {
+    "id": "f6a13b10-86b8-d241-95ee-db002099bfe1",
+    "name": "rm_compliance_open_items",
+    "lastFingerprint": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855",
+    "schema": "{\"orgUnitId\":null,\"created\":0,\"separated\":0,\"active\":0,\"fingerprint\":\"E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855\"}",
+    "tenantId": "a0000001-0000-4000-8000-000000000001"
+  },
+  "driftInjected": true,
+  "capturedAtUtc": "2026-12-07T21:50:33.3482465Z"
+}

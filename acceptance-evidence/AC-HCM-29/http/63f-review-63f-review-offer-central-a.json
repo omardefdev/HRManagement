@@ -1,0 +1,19 @@
+{
+  "step": "63f-review-63f-review-offer-central-a",
+  "method": "POST",
+  "url": "/ui/hr-core/RecruitmentApplications/CreateOffer",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:48:04.2043917Z",
+  "body": {
+    "fields": [
+      "ApplicationId=4e0a1bf7-23a6-47f0-9e6f-38570b2da7d0",
+      "OfferedSalary=400000",
+      "GradeCode=G5",
+      "ProposedStartDate=2027-01-06",
+      "ValidityDays=14"
+    ],
+    "postStatus": 302,
+    "redirect": "/ui/hr-core/OfferLetters/Details/dbbcf041-d14b-49c8-9866-b885ec355807",
+    "final": "/ui/hr-core/OfferLetters/Details/dbbcf041-d14b-49c8-9866-b885ec355807"
+  }
+}

@@ -1,4 +1,4 @@
 {
-  "explicitDatabaseQuery": false,
+  "databaseQuery": "none",
   "note": "No separate database query was required or captured for this scenario."
 }

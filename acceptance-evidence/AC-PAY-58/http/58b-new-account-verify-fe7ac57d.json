@@ -1,0 +1,13 @@
+{
+  "step": "58b-new-account-verify-fe7ac57d",
+  "method": "POST",
+  "url": "/api/payroll/employees/fe7ac57d-803d-514d-a81e-04b8fcf67a67/bank-accounts/dc4904ed-035f-4f8e-9eea-2f1be3aaa2b7/verify",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:49:20.2016783Z",
+  "body": {
+    "accountId": "dc4904ed-035f-4f8e-9eea-2f1be3aaa2b7",
+    "status": "Active",
+    "retiredAccountId": null,
+    "holdsPlaced": 0
+  }
+}

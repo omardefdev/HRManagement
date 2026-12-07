@@ -1,0 +1,19 @@
+{
+  "step": "49f-49f-ordinary-offer-central-a",
+  "method": "POST",
+  "url": "/ui/hr-core/RecruitmentApplications/CreateOffer",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:39:40.1771626Z",
+  "body": {
+    "fields": [
+      "ApplicationId=bb02ef77-a446-4324-a76a-59ea9ec0db5b",
+      "OfferedSalary=400000",
+      "GradeCode=G5",
+      "ProposedStartDate=2027-01-06",
+      "ValidityDays=14"
+    ],
+    "postStatus": 302,
+    "redirect": "/ui/hr-core/OfferLetters/Details/c47d5a5e-f182-468f-bc18-f38872c42deb",
+    "final": "/ui/hr-core/OfferLetters/Details/c47d5a5e-f182-468f-bc18-f38872c42deb"
+  }
+}

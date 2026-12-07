@@ -1,0 +1,58 @@
+{
+  "step": "59-15-batch-payroll-processor",
+  "method": "GET",
+  "url": "/api/payroll/payment-batches/45a2cb9a-bb92-4add-b902-c1f23bb952ca",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:45:10.4123303Z",
+  "body": {
+    "id": "45a2cb9a-bb92-4add-b902-c1f23bb952ca",
+    "payrollRunId": "9570a101-70d6-4663-9e8d-35c48f25b9ca",
+    "endOfServiceSettlementId": null,
+    "status": "Settled",
+    "source": "PayrollRunPosted",
+    "totalAmount": 276109392.27,
+    "arrearsAmount": 0.00,
+    "disbursedAmount": 276109392.27,
+    "isPartial": false,
+    "fundingDecisionId": null,
+    "submittedAt": "2026-12-07T21:43:05.141799Z",
+    "ackedAt": "2026-12-07T21:45:09.920461Z",
+    "settledAt": "2026-12-07T21:45:10.197058Z",
+    "settlementReference": "AC59-STMT-2026-08",
+    "orders": [
+      {
+        "status": "Settled",
+        "count": 1102,
+        "amount": 276109392.27
+      }
+    ],
+    "files": [
+      {
+        "id": "04c38c04-ac93-4582-849a-ce2b72df670b",
+        "sequence": 1,
+        "kind": "Initial",
+        "controlCount": 1101,
+        "controlTotal": 276019842.27,
+        "sha256": "36fe159dd03bce9094f912a713b872630a211daa8def21f9a39bb54ebb40aec7",
+        "generatedBy": "c2398f04-40a1-8648-9d6c-e3604739150f",
+        "generatedAt": "2026-12-07T21:43:05.443136Z",
+        "supersededById": null,
+        "reissueReason": null,
+        "reissueApprovedBy": null
+      },
+      {
+        "id": "5dac5eb8-4b61-427a-8bab-4c3dd7dce15e",
+        "sequence": 2,
+        "kind": "HeldRelease",
+        "controlCount": 1,
+        "controlTotal": 89550.00,
+        "sha256": "e59d58df53e054724101713f42cdbf77f40afcf977d80a2f4bfde38b46b8eb14",
+        "generatedBy": "c2398f04-40a1-8648-9d6c-e3604739150f",
+        "generatedAt": "2026-12-07T21:43:06.121872Z",
+        "supersededById": null,
+        "reissueReason": null,
+        "reissueApprovedBy": null
+      }
+    ]
+  }
+}

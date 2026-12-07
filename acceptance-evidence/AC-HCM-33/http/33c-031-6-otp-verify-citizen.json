@@ -3,10 +3,10 @@
   "method": "POST",
   "url": "/careers/my/verify",
   "statusCode": 200,
-  "capturedAtUtc": "2026-11-06T20:51:36.2203078Z",
+  "capturedAtUtc": "2026-12-07T21:42:50.2580043Z",
   "body": {
     "fields": [
-      "ReferenceNumber=-2026-00001",
+      "ReferenceNumber=CIT-2026-000001",
       "Code=***"
     ],
     "files": null,

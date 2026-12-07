@@ -1,0 +1,32 @@
+{
+  "scenario": "56f",
+  "auditQuery": "explicit",
+  "source": "payroll_db.AuditLogs",
+  "entityIds": [
+    "a67bdb41-1a68-4890-9f34-bba5005ba3ac",
+    "385bab13-228b-4c4b-ac31-fc643a30ad90",
+    "723e1066-a53c-40d1-b766-a6a87d3273f7",
+    "5d6ab432-8bc9-4323-ade1-005ca30352c0",
+    "a007b738-3703-485e-9cc3-86caea5c63f1"
+  ],
+  "rows": [
+    "PayrollAdjustment|385bab13-228b-4c4b-ac31-fc643a30ad90|Created|c5155b69-314b-2f4a-9da5-0228d2c92b00|2026-12-07T21:51:48",
+    "PayrollAdjustment|385bab13-228b-4c4b-ac31-fc643a30ad90|Updated|40d8e0fc-efc7-2442-8297-032165d95565|2026-12-07T21:51:49",
+    "PayrollAdjustment|723e1066-a53c-40d1-b766-a6a87d3273f7|Created|c5155b69-314b-2f4a-9da5-0228d2c92b00|2026-12-07T21:51:49",
+    "PayrollAdjustment|723e1066-a53c-40d1-b766-a6a87d3273f7|Updated|40d8e0fc-efc7-2442-8297-032165d95565|2026-12-07T21:51:49",
+    "PayrollRun|a67bdb41-1a68-4890-9f34-bba5005ba3ac|Created|c5155b69-314b-2f4a-9da5-0228d2c92b00|2026-12-07T21:51:49",
+    "PayrollRun|a67bdb41-1a68-4890-9f34-bba5005ba3ac|Updated|c5155b69-314b-2f4a-9da5-0228d2c92b00|2026-12-07T21:51:49",
+    "PayrollAdjustment|385bab13-228b-4c4b-ac31-fc643a30ad90|Updated|c5155b69-314b-2f4a-9da5-0228d2c92b00|2026-12-07T21:51:49",
+    "DeductionRecord|5d6ab432-8bc9-4323-ade1-005ca30352c0|Created|c5155b69-314b-2f4a-9da5-0228d2c92b00|2026-12-07T21:51:49",
+    "PayrollRun|a67bdb41-1a68-4890-9f34-bba5005ba3ac|Updated|c5155b69-314b-2f4a-9da5-0228d2c92b00|2026-12-07T21:51:49",
+    "PayrollRun|a67bdb41-1a68-4890-9f34-bba5005ba3ac|Updated|c5155b69-314b-2f4a-9da5-0228d2c92b00|2026-12-07T21:51:49",
+    "PayrollRun|a67bdb41-1a68-4890-9f34-bba5005ba3ac|Updated|40d8e0fc-efc7-2442-8297-032165d95565|2026-12-07T21:51:49",
+    "PayrollRun|a67bdb41-1a68-4890-9f34-bba5005ba3ac|Updated|c2398f04-40a1-8648-9d6c-e3604739150f|2026-12-07T21:51:50",
+    "PayrollRun|a007b738-3703-485e-9cc3-86caea5c63f1|Created|c5155b69-314b-2f4a-9da5-0228d2c92b00|2026-12-07T21:51:50",
+    "PayrollRun|a007b738-3703-485e-9cc3-86caea5c63f1|Updated|c5155b69-314b-2f4a-9da5-0228d2c92b00|2026-12-07T21:51:50",
+    "DeductionRecord|5d6ab432-8bc9-4323-ade1-005ca30352c0|Updated|c5155b69-314b-2f4a-9da5-0228d2c92b00|2026-12-07T21:51:50",
+    "PayrollAdjustment|723e1066-a53c-40d1-b766-a6a87d3273f7|Updated|c5155b69-314b-2f4a-9da5-0228d2c92b00|2026-12-07T21:51:50",
+    "PayrollRun|a007b738-3703-485e-9cc3-86caea5c63f1|Updated|c5155b69-314b-2f4a-9da5-0228d2c92b00|2026-12-07T21:51:51",
+    "PayrollRun|a007b738-3703-485e-9cc3-86caea5c63f1|Updated|c5155b69-314b-2f4a-9da5-0228d2c92b00|2026-12-07T21:51:51"
+  ]
+}

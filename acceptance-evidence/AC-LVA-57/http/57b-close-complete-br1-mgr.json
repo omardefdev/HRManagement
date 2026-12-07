@@ -1,0 +1,13 @@
+{
+  "step": "57b-close-complete-br1-mgr",
+  "method": "POST",
+  "url": "/api/hr-core/api/attendance/periods/2025-02/close",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:50:00.7688488Z",
+  "body": {
+    "periodId": "b91143ce-52ed-4b87-9140-46bbe3b402d4",
+    "status": "PartiallyClosed",
+    "closedEmployees": 43,
+    "skippedAlreadyClosed": 0
+  }
+}

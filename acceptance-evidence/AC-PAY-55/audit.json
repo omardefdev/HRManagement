@@ -1,0 +1,15 @@
+{
+  "scenario": "55d",
+  "auditQuery": "explicit",
+  "source": "payroll_db.AuditLogs",
+  "entityIds": [
+    "96b5852c-2874-4ed6-b46b-f49c7f8a6a06",
+    "76297d55-ee4b-472c-af30-43ad78ecf833"
+  ],
+  "rows": [
+    "EmployeeBankAccount|96b5852c-2874-4ed6-b46b-f49c7f8a6a06|Created|c5155b69-314b-2f4a-9da5-0228d2c92b00|2026-12-07T21:49:43",
+    "EmployeeBankAccount|96b5852c-2874-4ed6-b46b-f49c7f8a6a06|Updated|40d8e0fc-efc7-2442-8297-032165d95565|2026-12-07T21:49:44",
+    "PaymentHold|76297d55-ee4b-472c-af30-43ad78ecf833|Created|40d8e0fc-efc7-2442-8297-032165d95565|2026-12-07T21:49:52",
+    "EmployeeBankAccount|96b5852c-2874-4ed6-b46b-f49c7f8a6a06|Updated|40d8e0fc-efc7-2442-8297-032165d95565|2026-12-07T21:49:52"
+  ]
+}

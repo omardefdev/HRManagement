@@ -1,0 +1,9 @@
+{
+  "script": "scripts/pol049-outofscope-mode-boot-check.ps1",
+  "exit": 0,
+  "oneOffExitCode": "139",
+  "message": "| PolicyEngine configuration is invalid: PolicyEngine:IT.Tickets must be Off: the domain is out of the policy engine\u0027s scope (PLAN-49)",
+  "runningContainerUnchanged": true,
+  "leftovers": "",
+  "governedModeOfTheRunningService": "Shadow"
+}

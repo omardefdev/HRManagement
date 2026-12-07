@@ -1,0 +1,6 @@
+Profile: prod-like (PolicyEngine:Assets.Custody=Shadow on admin-logistics-web and hr-core-web, as the Production files).
+1. a-logistics-maker hands over a privileged asset without evidence: refused with the evidence message, no assignment. With evidence: the assignment is PendingApproval with an ASSET-ASSIGN-APPROVAL instance, as in Off.
+2. psql (hr_core_db): one ledger row for the assignment, Mode Shadow, CallerClientId svc-admin-logistics, the agency's tenant; the server's decision carries RequireEvidence and TriggerWorkflow ASSET-ASSIGN-APPROVAL.
+3. Negative: a-logistics-maker creates a legacy asset of the category «أصول ثابتة» worth 6000: it is privileged, as the static thresholds of Off say. The ledger holds one Classify row (the server too says isPrivileged=true) and one Create row, both Shadow; the Create row carries no TriggerWorkflow, and no Create row since the creation names a workflow.
+4. psql: every rule of the effective national custody version that triggers a workflow is bound to action Equals Assign.
+5. admin-logistics-web's log: the duration of each Shadow call to HR.Core.

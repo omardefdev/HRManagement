@@ -1,0 +1,15 @@
+{
+  "step": "63b-hire-63b-hire-submit-offer-central-a",
+  "method": "POST",
+  "url": "/ui/hr-core/OfferLetters/SubmitOffer",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:50:03.8763616Z",
+  "body": {
+    "fields": [
+      "id=13b59827-1b4b-479a-96aa-2852ba225f71"
+    ],
+    "postStatus": 302,
+    "redirect": "/ui/hr-core/OfferLetters/Details/13b59827-1b4b-479a-96aa-2852ba225f71",
+    "final": "/ui/hr-core/OfferLetters/Details/13b59827-1b4b-479a-96aa-2852ba225f71"
+  }
+}

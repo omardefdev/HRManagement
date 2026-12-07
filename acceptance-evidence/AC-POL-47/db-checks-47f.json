@@ -1,0 +1,6 @@
+{
+  "applications": "POL-049-ASSETS-ACTION:NoOp,POL-049-IDCARD-ORPHAN:NoOp,POL-049-LEAVE:Published,POL-2026-10-30-BASELINE:NoOp,POL-2026-10-30-BASELINE:Published,POL-2026-10-30-BASELINE:Published,POL-2026-10-30-RETIRE-R-REC-HIRE:NoOp",
+  "versionsBefore": 30,
+  "versionsAfterSecond": 30,
+  "tamperedImage": "not built (optional, P-6): the changed digest failing the boot is proved by Pol047SeedApplierPostgresTests on PostgreSQL"
+}

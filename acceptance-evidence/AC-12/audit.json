@@ -1,6 +1,19 @@
 {
-  "correlationId": "6d3c95b9-1474-40e4-b65e-72a0e6d6c066",
-  "explicitAuditQuery": false,
-  "httpObservationCount": 3,
-  "note": "No separate audit-store query was required or captured for this scenario."
+  "scenario": "AC-12",
+  "auditQuery": "none",
+  "source": "the API answers above",
+  "review": {
+    "review": {
+      "recordId": "8c987df4-c4de-4066-b53d-ce6fc80bf931",
+      "openedBy": "auditor",
+      "closedBy": "a-auditor-2",
+      "opened": 200,
+      "closed": 200
+    }
+  },
+  "approvals": {
+    "approvalsGiven": 2,
+    "approvalsRequired": 2,
+    "secondApprover": "a-payroll-approver-2"
+  }
 }

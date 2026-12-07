@@ -1,0 +1,21 @@
+{
+  "month": "2026-08",
+  "runId": "9570a101-70d6-4663-9e8d-35c48f25b9ca",
+  "batchId": "45a2cb9a-bb92-4add-b902-c1f23bb952ca",
+  "lines": 1102,
+  "orders": 1102,
+  "totalNetPay": 276109392.27,
+  "approvalsRequired": 2,
+  "held": "00676e84-b1e0-494d-b994-41fe015cb04c",
+  "initialFile": {
+    "ControlCount": 1101,
+    "ControlTotal": 276019842.27
+  },
+  "heldReleaseFile": {
+    "ControlCount": 1,
+    "ControlTotal": 89550.00
+  },
+  "settled": true,
+  "y": "00473c33-2438-d141-b2ab-3e6caf82b84a",
+  "z": "00d41fe8-6419-cc4e-b100-d3a7d2556d97"
+}

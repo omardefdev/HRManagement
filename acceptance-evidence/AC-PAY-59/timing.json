@@ -1,0 +1,20 @@
+{
+  "monthMs": 2620,
+  "1-frameworkMs": 23,
+  "2-accountsMs": 196278,
+  "3-salary-changeMs": 315,
+  "4-attendanceMs": 10629,
+  "5-calculateMs": 2967,
+  "6-rejectMs": 204,
+  "7-adjustMs": 2542,
+  "8-approveMs": 95,
+  "9-reviewMs": 472,
+  "10-postMs": 510,
+  "11-processMs": 976,
+  "12-verify-xMs": 71,
+  "13-submit-heldMs": 273,
+  "14-payslipsMs": 123711,
+  "15-settleMs": 547,
+  "gatewayRateLimitWaits": 5,
+  "totalMs": 342283
+}

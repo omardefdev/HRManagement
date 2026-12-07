@@ -1,0 +1,16 @@
+{
+  "step": "63f-review-63f-review-approve-requisition-2-a-management-approver",
+  "method": "POST",
+  "url": "/ui/hr-core/RecruitmentRequisitions/ApproveWorkflow/cfa618de-2072-41c7-a50a-3b062fa36e1c",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:48:03.7901000Z",
+  "body": {
+    "fields": [
+      "RequisitionId=cfa618de-2072-41c7-a50a-3b062fa36e1c",
+      "Comments=AC-HCM-29 step 2"
+    ],
+    "postStatus": 302,
+    "redirect": "/ui/hr-core/RecruitmentRequisitions/Details/cfa618de-2072-41c7-a50a-3b062fa36e1c",
+    "final": "/ui/hr-core/RecruitmentRequisitions/Details/cfa618de-2072-41c7-a50a-3b062fa36e1c"
+  }
+}

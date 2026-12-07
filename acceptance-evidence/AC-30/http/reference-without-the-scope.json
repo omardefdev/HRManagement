@@ -1,0 +1,8 @@
+{
+  "step": "reference-without-the-scope",
+  "method": "POST",
+  "url": "/api/files/3d30601e-6df1-40ae-adbb-c9b9fc29fc79/references",
+  "statusCode": 401,
+  "capturedAtUtc": "2026-12-07T21:47:09.2949690Z",
+  "body": ""
+}

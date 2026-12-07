@@ -1,0 +1,12 @@
+{
+  "step": "55a-register-second-pending-payroll-processor",
+  "method": "POST",
+  "url": "/api/payroll/employees/0086c9f5-0aa8-6d41-9e2d-0e73632ab8c4/bank-accounts",
+  "statusCode": 409,
+  "capturedAtUtc": "2026-12-07T21:49:43.8397442Z",
+  "body": {
+    "error": "\u0644\u0644\u0645\u0648\u0638\u0641 \u062D\u0633\u0627\u0628 \u0628\u0627\u0646\u062A\u0638\u0627\u0631 \u0627\u0644\u062A\u062D\u0642\u0642\u061B \u064A\u064F\u062A\u062D\u0642\u0642 \u0645\u0646\u0647 \u0623\u0648 \u064A\u064F\u0631\u0641\u0636 \u0642\u0628\u0644 \u062A\u0633\u062C\u064A\u0644 \u062D\u0633\u0627\u0628 \u0622\u062E\u0631",
+    "accountId": null,
+    "status": null
+  }
+}

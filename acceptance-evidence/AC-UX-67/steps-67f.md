@@ -1,0 +1,1 @@
+76 screenshots of 38 pages in screenshots/ (not committed); the hire page: an application of agency A with its offer accepted; the rules editor: a draft of agency A

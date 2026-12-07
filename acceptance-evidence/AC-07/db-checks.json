@@ -1,5 +1,4 @@
 {
-  "packId": "onb-acceptance-test-v1",
-  "orgUnitsInManifest": 2,
-  "secondApplyAlreadyApplied": true
+  "databaseQuery": "none",
+  "note": "No separate database query was required or captured for this scenario."
 }

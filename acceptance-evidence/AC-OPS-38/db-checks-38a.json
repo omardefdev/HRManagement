@@ -4,15 +4,15 @@
     {
       "Service": "hr-gateway",
       "Database": "gateway_audit_db",
-      "history": 7,
+      "history": 8,
       "owners": "gateway_audit_migrator",
-      "connectedAs": "",
+      "connectedAs": "gateway_audit_app",
       "healthy": true
     },
     {
       "Service": "hr-core-web",
       "Database": "hr_core_db",
-      "history": 86,
+      "history": 93,
       "owners": "hr_core_migrator",
       "connectedAs": "hr_core_app",
       "healthy": true
@@ -20,7 +20,7 @@
     {
       "Service": "hr-contracts-web",
       "Database": "hr_contracts_db",
-      "history": 28,
+      "history": 35,
       "owners": "hr_contracts_migrator",
       "connectedAs": "hr_contracts_app",
       "healthy": true
@@ -36,7 +36,7 @@
     {
       "Service": "hr-movements-web",
       "Database": "hr_movements_db",
-      "history": 18,
+      "history": 19,
       "owners": "hr_movements_migrator",
       "connectedAs": "hr_movements_app",
       "healthy": true
@@ -52,7 +52,7 @@
     {
       "Service": "payroll-web",
       "Database": "payroll_db",
-      "history": 29,
+      "history": 38,
       "owners": "payroll_migrator",
       "connectedAs": "payroll_app",
       "healthy": true
@@ -60,7 +60,7 @@
     {
       "Service": "idcard-web",
       "Database": "idcard_db",
-      "history": 11,
+      "history": 13,
       "owners": "idcard_migrator",
       "connectedAs": "idcard_app",
       "healthy": true
@@ -76,7 +76,7 @@
     {
       "Service": "admin-logistics-web",
       "Database": "admin_db",
-      "history": 16,
+      "history": 18,
       "owners": "admin_migrator",
       "connectedAs": "admin_app",
       "healthy": true
@@ -84,7 +84,7 @@
     {
       "Service": "it-infra-web",
       "Database": "it_infra_db",
-      "history": 10,
+      "history": 12,
       "owners": "it_infra_migrator",
       "connectedAs": "it_infra_app",
       "healthy": true
@@ -100,7 +100,7 @@
     {
       "Service": "compliance-web",
       "Database": "compliance_db",
-      "history": 14,
+      "history": 15,
       "owners": "compliance_migrator",
       "connectedAs": "compliance_app",
       "healthy": true
@@ -108,7 +108,7 @@
     {
       "Service": "auth-directory-web",
       "Database": "auth_directory_db",
-      "history": 8,
+      "history": 9,
       "owners": "auth_directory_migrator",
       "connectedAs": "auth_directory_app",
       "healthy": true

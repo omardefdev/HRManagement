@@ -1,0 +1,10 @@
+{
+  "step": "57e-open-cancel-payroll-processor",
+  "method": "POST",
+  "url": "/api/payroll/runs/d9ac2347-4528-4a34-8882-1a4ceafd9d16/cancel",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:50:23.7253945Z",
+  "body": {
+    "id": "d9ac2347-4528-4a34-8882-1a4ceafd9d16"
+  }
+}

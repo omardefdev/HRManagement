@@ -1,0 +1,110 @@
+{
+  "governed": [
+    {
+      "domain": "Assets.Custody",
+      "mode": "Shadow"
+    },
+    {
+      "domain": "Contracts.Leave",
+      "mode": "Shadow"
+    },
+    {
+      "domain": "Core.Establishment",
+      "mode": "Shadow"
+    },
+    {
+      "domain": "Core.Recruitment",
+      "mode": "Shadow"
+    },
+    {
+      "domain": "IDCard.Lifecycle",
+      "mode": "Shadow"
+    }
+  ],
+  "outOfScope": [
+    {
+      "domain": "Analytics.ETL",
+      "mode": "Off"
+    },
+    {
+      "domain": "Archive.Retention",
+      "mode": "Off"
+    },
+    {
+      "domain": "Assets.Procurement",
+      "mode": "Off"
+    },
+    {
+      "domain": "Compliance.Disciplinary",
+      "mode": "Off"
+    },
+    {
+      "domain": "Contracts.Advance",
+      "mode": "Off"
+    },
+    {
+      "domain": "Contracts.Contract",
+      "mode": "Off"
+    },
+    {
+      "domain": "Contracts.Hire",
+      "mode": "Off"
+    },
+    {
+      "domain": "Contracts.Separation",
+      "mode": "Off"
+    },
+    {
+      "domain": "Core.Employment",
+      "mode": "Off"
+    },
+    {
+      "domain": "Health.Insurance",
+      "mode": "Off"
+    },
+    {
+      "domain": "IT.Tickets",
+      "mode": "Off"
+    },
+    {
+      "domain": "Movements.Transfer",
+      "mode": "Off"
+    },
+    {
+      "domain": "Movements.Workforce",
+      "mode": "Off"
+    },
+    {
+      "domain": "Payroll.Period",
+      "mode": "Off"
+    },
+    {
+      "domain": "Training.Learning",
+      "mode": "Off"
+    }
+  ],
+  "negative": {
+    "domain": "IT.Tickets",
+    "pageForm": 302,
+    "pagePost": 302,
+    "api": 400,
+    "issues": [
+      "DOMAIN_OUT_OF_SCOPE"
+    ],
+    "templatesBefore": 0,
+    "versionsBefore": 0
+  },
+  "startUpInventory": {
+    "nationalRulesOfEffectiveVersionsRefused": 0,
+    "nationalTemplatesRead": 5,
+    "agencyTenantsRead": 3,
+    "agencyOverrideRulesRefused": [
+      "a0000002-0000-4000-8000-000000000001 ACC-R-OLD-FIRST-WF THEN_WORKFLOW_UNBOUND,CEILING_TRIGGER_WORKFLOW",
+      "a0000002-0000-4000-8000-000000000001 ACC-R-OLD-UNPRIV CEILING_SETFIELD",
+      "a0000002-0000-4000-8000-000000000001 ACC-R-PRIV-WORKFLOW THEN_WORKFLOW_NOT_ALLOWED,CEILING_TRIGGER_WORKFLOW",
+      "a0000003-0000-4000-8000-000000000001 ACC-R-OLD-FIRST-WF THEN_WORKFLOW_UNBOUND,CEILING_TRIGGER_WORKFLOW",
+      "a0000003-0000-4000-8000-000000000001 ACC-R-OLD-UNPRIV CEILING_SETFIELD",
+      "a0000003-0000-4000-8000-000000000001 ACC-R-PRIV-WORKFLOW THEN_WORKFLOW_NOT_ALLOWED,CEILING_TRIGGER_WORKFLOW"
+    ]
+  }
+}

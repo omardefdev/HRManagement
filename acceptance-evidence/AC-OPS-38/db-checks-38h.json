@@ -1,5 +1,5 @@
 {
-  "seedPackApplied": true,
+  "seedPacksApplied": "NATIONAL-MANDATORY-v1,ten048-code-policy-upgrade-v1",
   "defaultContractType": "1",
   "negative": "INSERT on WorkflowDefinitions revoked: HR.Core stopped with national-mandatory / SQLSTATE 42501",
   "restored": "grant restored, definition re-seeded, HR.Core ready"

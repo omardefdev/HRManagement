@@ -1,0 +1,2 @@
+1. Negative: a-idcard (the requester) sees no approve form; a POST to the URL a-idcard-2's page renders is refused with «لا يجوز لطالب الإجراء».
+2. Negative: ProcessRequest of the pending request is refused and issues no card (psql).

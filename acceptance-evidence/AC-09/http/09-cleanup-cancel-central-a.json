@@ -1,0 +1,15 @@
+{
+  "step": "09-cleanup-cancel-central-a",
+  "method": "POST",
+  "url": "/ui/hr-core/RecruitmentRequisitions/Cancel/b415e087-3c00-4cb0-b861-562ced4ee24c",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:48:58.4917620Z",
+  "body": {
+    "fields": [
+      "reason=\u062A\u0646\u0638\u064A\u0641 \u0628\u0639\u062F \u0633\u064A\u0646\u0627\u0631\u064A\u0648 \u0627\u0644\u0642\u0628\u0648\u0644"
+    ],
+    "postStatus": 302,
+    "redirect": "/ui/hr-core/RecruitmentRequisitions",
+    "final": "/ui/hr-core/RecruitmentRequisitions"
+  }
+}

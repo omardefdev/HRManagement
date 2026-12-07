@@ -1,9 +1,9 @@
 {
-  "leaveId": "4a7982c2-e218-4aab-9b2b-4c266fbb35db",
+  "leaveId": "e0f93f47-b5e5-41a4-8674-cd5a11d1ef20",
   "statusDuring": "Approved",
   "outboxDuring": 1,
-  "receiptsBefore": 2,
-  "receiptsAfter": 3,
-  "receiptsFinal": 3,
+  "receiptsBefore": 6,
+  "receiptsAfter": 7,
+  "receiptsFinal": 7,
   "outboxAfter": 0
 }

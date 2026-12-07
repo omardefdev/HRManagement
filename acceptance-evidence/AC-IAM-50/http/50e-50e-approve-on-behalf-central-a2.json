@@ -1,0 +1,13 @@
+{
+  "step": "50e-50e-approve-on-behalf-central-a2",
+  "method": "POST",
+  "url": "/ui/hr-movements/TransferRequests/Approve/cfc12f59-0cc5-4005-af0a-8b34614ca0fe",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:53:05.3609660Z",
+  "body": {
+    "fields": [],
+    "postStatus": 302,
+    "redirect": "/ui/hr-movements/TransferRequests/Details/cfc12f59-0cc5-4005-af0a-8b34614ca0fe",
+    "final": "/ui/hr-movements/TransferRequests/Details/cfc12f59-0cc5-4005-af0a-8b34614ca0fe"
+  }
+}

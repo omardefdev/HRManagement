@@ -1,4 +1,21 @@
 {
-  "explicitDatabaseQuery": false,
-  "note": "No separate database query was required or captured for this scenario."
+  "lastScenario": "09",
+  "checks": {
+    "requisition": "b415e087-3c00-4cb0-b861-562ced4ee24c",
+    "status": "PendingApproval",
+    "workflowInstance": "cb646f97-a082-4e32-8849-10bc03105301",
+    "workflow": "RECRUITMENT-REQUISITION-APPROVAL",
+    "ledger": [
+      {
+        "Domain": "Core.Recruitment",
+        "Action": "SubmitForApproval",
+        "Mode": "Shadow",
+        "Tenant": "a0000001-0000-4000-8000-000000000001",
+        "allowed": true,
+        "matched": [
+          "R-REQ-SUBMIT"
+        ]
+      }
+    ]
+  }
 }

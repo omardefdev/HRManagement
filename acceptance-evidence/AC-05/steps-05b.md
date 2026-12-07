@@ -1,0 +1,2 @@
+Persona br1-mgr (agency A). POST /api/platform/enter-tenant for agency B -> 403 (policy PlatformOperator), and no
+PlatformEnterTenant row for this correlation id in gateway_audit_db.security_audit_events.

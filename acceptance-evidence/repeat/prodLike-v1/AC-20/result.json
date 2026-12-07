@@ -1,0 +1,17 @@
+{
+  "scenarios": {
+    "Verify_postgres_service_roles_isolation": {
+      "status": "Pass",
+      "reason": null,
+      "correlationId": "11e2e37e-43c9-4833-a985-96c649afca7b",
+      "recordedAtUtc": "2026-12-07T21:52:29.1494604Z",
+      "testClass": "Ac20DatabaseIsolationTests",
+      "profile": "prodlike",
+      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+    }
+  },
+  "status": "Pass",
+  "reason": null,
+  "correlationId": "11e2e37e-43c9-4833-a985-96c649afca7b",
+  "recordedAtUtc": "2026-12-07T21:52:29.1494604Z"
+}

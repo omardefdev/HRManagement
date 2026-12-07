@@ -1,0 +1,35 @@
+{
+  "scenario": "AC-UX-67b: the policy template page \u2014 Arabic labels, people by name, times in Damascus = stored \u002B 3 h in one format; no id in a person\u0027s place and no English word outside the abbreviations; the registry names a user to staff only",
+  "personaId": "a-directory-checker, employee-a",
+  "correlationId": "ux67-67b-4d66b0168a6b4824951c9ed87a04b50b",
+  "capturedAtUtc": "2026-12-07T21:48:30.0000076Z",
+  "environment": {
+    "gateway": "http://localhost:6200",
+    "keycloak": "http://localhost:6388",
+    "runAcceptance": true
+  },
+  "gitSha": "7a43823cddcd5652e676d7884a21652008607a61",
+  "profile": "prodlike",
+  "sourceSha": "7a43823cddcd5652e676d7884a21652008607a61",
+  "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2",
+  "imageRevisions": {
+    "admin-logistics-web": "7a43823cddcd5652e676d7884a21652008607a61",
+    "auth-directory-web": "7a43823cddcd5652e676d7884a21652008607a61",
+    "compliance-web": "7a43823cddcd5652e676d7884a21652008607a61",
+    "dev-analytics-web": "7a43823cddcd5652e676d7884a21652008607a61",
+    "file-storage-web": "7a43823cddcd5652e676d7884a21652008607a61",
+    "hr-contracts-web": "7a43823cddcd5652e676d7884a21652008607a61",
+    "hr-core-web": "7a43823cddcd5652e676d7884a21652008607a61",
+    "hr-gateway": "7a43823cddcd5652e676d7884a21652008607a61",
+    "hr-health-web": "7a43823cddcd5652e676d7884a21652008607a61",
+    "hr-movements-web": "7a43823cddcd5652e676d7884a21652008607a61",
+    "hr-training-web": "7a43823cddcd5652e676d7884a21652008607a61",
+    "idcard-web": "7a43823cddcd5652e676d7884a21652008607a61",
+    "it-infra-web": "7a43823cddcd5652e676d7884a21652008607a61",
+    "payroll-web": "7a43823cddcd5652e676d7884a21652008607a61",
+    "records-archive-web": "7a43823cddcd5652e676d7884a21652008607a61"
+  },
+  "source": "ci",
+  "ciRunId": "47919454105",
+  "ciEvent": "pull_request"
+}

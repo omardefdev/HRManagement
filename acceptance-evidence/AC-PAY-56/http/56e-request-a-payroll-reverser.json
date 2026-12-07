@@ -1,0 +1,10 @@
+{
+  "step": "56e-request-a-payroll-reverser",
+  "method": "POST",
+  "url": "/api/payroll/runs/104f2074-8e9a-427d-8bbd-0b4d1bafadeb/reversal-requests",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:51:42.2528991Z",
+  "body": {
+    "id": "23194f47-f99d-4b52-bbe6-96b2e860edcf"
+  }
+}

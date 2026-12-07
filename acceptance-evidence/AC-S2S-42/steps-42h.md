@@ -1,3 +1,3 @@
-1. An employee with no hold: creation passes; publication passes once the checklist is complete and the record names law50 (setup by psql).
-2. Negative: LegalHold=true: creation is refused and no record exists; a record made before the hold cannot be published.
-3. Negative: hr-core-web stopped: publication is refused with the failure message and the record stays unpublished.
+1. An employee with no hold: creation passes; the record is submitted by the maker, approved from HR.Core's inbox (central-a, a-management-approver), its decision issued and its notification completed by the checker, and the execution passes once the employee names law50 (the regime set by psql; nothing of the record is).
+2. Negative: LegalHold=true: creation is refused and no record exists; a record made and approved before the hold cannot be executed.
+3. Negative: hr-core-web stopped: the execution is refused with the failure message and the record stays Approved; it is then cancelled.

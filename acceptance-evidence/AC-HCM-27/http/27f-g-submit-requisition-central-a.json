@@ -1,14 +1,14 @@
 {
   "step": "27f-g-submit-requisition-central-a",
   "method": "POST",
-  "url": "/ui/hr-core/RecruitmentRequisitions/Submit/5bdbec55-906d-4a15-9eda-98ea0833720d",
+  "url": "/ui/hr-core/RecruitmentRequisitions/Submit/190dddef-056a-4713-ab19-5342fda06ed9",
   "statusCode": 200,
-  "capturedAtUtc": "2026-11-06T20:53:18.0931415Z",
+  "capturedAtUtc": "2026-12-07T21:44:32.4051919Z",
   "body": {
     "fields": [],
     "postStatus": 302,
-    "redirect": "/ui/hr-core/RecruitmentRequisitions/Details/5bdbec55-906d-4a15-9eda-98ea0833720d",
-    "final": "/ui/hr-core/RecruitmentRequisitions/Details/5bdbec55-906d-4a15-9eda-98ea0833720d",
+    "redirect": "/ui/hr-core/RecruitmentRequisitions/Details/190dddef-056a-4713-ab19-5342fda06ed9",
+    "final": "/ui/hr-core/RecruitmentRequisitions/Details/190dddef-056a-4713-ab19-5342fda06ed9",
     "alerts": [
       "\u003Ci class=\u0022fas fa-check-circle\u0022\u003E",
       "\u0644\u0627 \u064A\u0645\u0643\u0646 \u0644\u0644\u0645\u0646\u0634\u0626 \u0627\u0639\u062A\u0645\u0627\u062F \u0637\u0644\u0628\u0647 \u0627\u0644\u062E\u0627\u0635."

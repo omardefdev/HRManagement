@@ -1,16 +1,16 @@
 {
   "step": "25d-25d-approve-2-a-management-approver",
   "method": "POST",
-  "url": "/ui/hr-core/RecruitmentRequisitions/ApproveWorkflow/a5e73999-dfe4-4958-b3e9-d25745c7f200",
+  "url": "/ui/hr-core/RecruitmentRequisitions/ApproveWorkflow/379ecb0d-01f2-4de3-a588-1ba32352fc04",
   "statusCode": 200,
-  "capturedAtUtc": "2026-11-06T20:53:03.0027334Z",
+  "capturedAtUtc": "2026-12-07T21:48:52.4342592Z",
   "body": {
     "fields": [
-      "RequisitionId=a5e73999-dfe4-4958-b3e9-d25745c7f200",
+      "RequisitionId=379ecb0d-01f2-4de3-a588-1ba32352fc04",
       "Comments=PLAN-33 25d-approve-2"
     ],
     "postStatus": 302,
-    "redirect": "/ui/hr-core/RecruitmentRequisitions/Details/a5e73999-dfe4-4958-b3e9-d25745c7f200",
-    "final": "/ui/hr-core/RecruitmentRequisitions/Details/a5e73999-dfe4-4958-b3e9-d25745c7f200"
+    "redirect": "/ui/hr-core/RecruitmentRequisitions/Details/379ecb0d-01f2-4de3-a588-1ba32352fc04",
+    "final": "/ui/hr-core/RecruitmentRequisitions/Details/379ecb0d-01f2-4de3-a588-1ba32352fc04"
   }
 }

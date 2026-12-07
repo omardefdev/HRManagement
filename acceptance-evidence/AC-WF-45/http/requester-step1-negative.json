@@ -1,0 +1,7 @@
+{
+  "step": "requester-step1-negative",
+  "method": "POST",
+  "url": "/ui/hr-core/WorkflowApprovals/ApproveWorkflow/e63740f8-4c44-47ce-8894-cc4084eea063",
+  "statusCode": 302,
+  "capturedAtUtc": "2026-12-07T22:00:23.2222530Z"
+}

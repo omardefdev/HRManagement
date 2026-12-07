@@ -1,0 +1,7 @@
+{
+  "step": "open-draft-a-contracts-maker",
+  "method": "GET",
+  "url": "/ui/hr-contracts/SeparationRecords/Details/c99368f3-2890-4461-a391-0d7d9650a1cd",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:54:53.0104113Z"
+}

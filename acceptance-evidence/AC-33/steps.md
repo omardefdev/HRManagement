@@ -1,9 +1,3 @@
-# AC-33 asset loss before/after snapshots
-
-- Persona: `br1-mgr`
-- Correlation ID: `42e7bfeb-bbeb-4d39-b184-e328c294d2de`
-- HTTP observations: `1`
-
-## Observed requests
-
-- `GET /ui/admin-logistics/Assets/Details/a0000001-0000-4000-8000-000000000601` -> `200`
+1. a-logistics-maker reports a privileged asset lost through its page: PendingApproval with an instance.
+2. a-logistics-checker approves step 1 and a-management-approver step 2, from the inbox, on the generic page.
+3. The report is Confirmed, the asset Lost, the settlement recorded and both snapshots written (psql).

@@ -1,0 +1,127 @@
+{
+  "record": "6ec0e6e3-fef0-4692-a6ee-fafee7851919",
+  "settlement": "66bed0d6-b15f-4df3-ac22-105b5452d8fc",
+  "table": {
+    "version": {
+      "Code": "LAW_50_2004",
+      "Regime": "LAW_50_2004",
+      "versionId": "eceb0812-838f-a749-8a7f-21584af9da7b",
+      "NonWorkingDays": "Friday,Saturday",
+      "Basis": "WorkingDays",
+      "DecimalPlaces": 2,
+      "RoundingMode": "AwayFromZero"
+    },
+    "rule": {
+      "Regime": "law50",
+      "Type": "*",
+      "GratuityMode": 0,
+      "tiers": "[]",
+      "LeavePayout": true,
+      "LeaveDivisor": 30,
+      "FinalPay": true,
+      "LegalSource": "LD-EOS-FORMULA"
+    },
+    "inputs": {
+      "employeeId": "942f405c-b33a-4d9a-b5e3-984da29e84f3",
+      "separationRecordId": "6ec0e6e3-fef0-4692-a6ee-fafee7851919",
+      "separationType": "Termination",
+      "effectiveDate": "2026-12-08",
+      "serviceRegimeCode": "law50",
+      "payrollRegimeCode": "LAW_50_2004",
+      "regimeNote": null,
+      "serviceStartDate": "2026-11-01",
+      "serviceInterruptionDays": 0,
+      "serviceRecordSummary": null,
+      "leaveDaysBalance": 0,
+      "leaveBalanceBasis": "\u0631\u0635\u064A\u062F 2026: 0 \u00D7 342 \u00F7 365 \u2212 0 \u0645\u0633\u062A\u062E\u062F\u0645 = 0\u061B \u0644\u0627 \u0631\u0635\u064A\u062F \u0645\u0631\u062D\u0651\u0644 (\u062D\u062A\u0649 1 \u0633\u0646\u0629 \u0633\u0627\u0628\u0642\u0629)\u061B \u0627\u0644\u0645\u062C\u0645\u0648\u0639 0 \u064A\u0648\u0645\u0627\u064B \u062D\u062A\u0649 2026-12-08",
+      "payProfileId": "a0a93cdb-589d-483e-9f38-e2b85da024be",
+      "payProfileReason": "\u0645\u0644\u0641 \u0627\u0644\u0623\u062C\u0631 \u0627\u0644\u0646\u0634\u0637 \u0639\u0646\u062F \u0627\u0644\u062A\u0646\u0641\u064A\u0630",
+      "baseSalary": 400000.00,
+      "fixedAllowances": [],
+      "unpaidFrom": "2026-11-01",
+      "lastPaidPeriodEnd": null,
+      "postedLinesPastEffective": [],
+      "correctionRecoveries": [],
+      "advanceInstallments": [],
+      "clearanceStatus": "NotStarted",
+      "clearanceOpenItems": 0,
+      "holidays": [],
+      "frameworkVersionId": "eceb0812-838f-a749-8a7f-21584af9da7b",
+      "frameworkCode": "LAW_50_2004",
+      "frameworkVersionNumber": 1,
+      "frameworkHashSchemaVersion": 1,
+      "frameworkContentHash": "9d0288237dcc9dceee8d735b9dccd560c4e787d4ce0b99a6646c6d1ad0f8de45"
+    },
+    "expected": [
+      {
+        "Kind": "FinalPay",
+        "Quantity": 22,
+        "Amount": 400000.00,
+        "Basis": "2026-11-01..2026-11-30"
+      },
+      {
+        "Kind": "FinalPay",
+        "Quantity": 6,
+        "Amount": 104347.83,
+        "Basis": "2026-12-01..2026-12-08"
+      },
+      {
+        "Kind": "LeavePayout",
+        "Quantity": 0,
+        "Amount": 0.00,
+        "Basis": "balance 0"
+      },
+      {
+        "Kind": "Gratuity",
+        "Quantity": 0.10,
+        "Amount": 0,
+        "Basis": "no gratuity"
+      }
+    ],
+    "actual": [
+      {
+        "Kind": "FinalPay",
+        "Quantity": 22.00,
+        "Amount": 400000.00,
+        "Basis": "2026-11-01..2026-11-30 (\u0623\u064A\u0627\u0645 \u0627\u0644\u0639\u0645\u0644)"
+      },
+      {
+        "Kind": "FinalPay",
+        "Quantity": 6.00,
+        "Amount": 104347.83,
+        "Basis": "2026-12-01..2026-12-08 (\u0623\u064A\u0627\u0645 \u0627\u0644\u0639\u0645\u0644)"
+      },
+      {
+        "Kind": "LeavePayout",
+        "Quantity": 0.00,
+        "Amount": 0.00,
+        "Basis": "\u0631\u0635\u064A\u062F \u0627\u0644\u0625\u062C\u0627\u0632\u0627\u062A 0 \u064A\u0648\u0645\u0627\u064B (\u0628\u0644\u0627 \u0633\u0642\u0641 \u2014 \u0628\u0627\u0646\u062A\u0638\u0627\u0631 \u0627\u0644\u062A\u0635\u062F\u064A\u0642)"
+      },
+      {
+        "Kind": "Gratuity",
+        "Quantity": 0.10,
+        "Amount": 0.00,
+        "Basis": "0.1 \u0633\u0646\u0629 \u062E\u062F\u0645\u0629"
+      }
+    ],
+    "net": 504347.83,
+    "netPayable": 504347.83,
+    "receivable": 0.00
+  },
+  "batch": "01ac4b49-9d8a-455b-ab01-d7b081ffac83",
+  "order": [
+    "1",
+    "504347.83",
+    "66bed0d6-b15f-4df3-ac22-105b5452d8fc",
+    "true",
+    ""
+  ],
+  "refused": "\u0628\u0627\u0646\u062A\u0638\u0627\u0631 \u0628\u0631\u0627\u0621\u0629 \u0627\u0644\u0630\u0645\u0629 | \u0628\u0627\u0646\u062A\u0638\u0627\u0631 \u0628\u0631\u0627\u0621\u0629 \u0627\u0644\u0630\u0645\u0629 | \u0645\u062D\u062C\u0648\u0632\u0629: \u0628\u0627\u0646\u062A\u0638\u0627\u0631 \u0628\u0631\u0627\u0621\u0629 \u0627\u0644\u0630\u0645\u0629 \u2014 \u0627\u0644\u0645\u0631\u062D\u0644\u0629 \u0627\u0644\u0645\u062D\u062C\u0648\u0632\u0629: \u0645\u0639\u062A\u0645\u062F",
+  "requested": "\u0637\u064F\u0644\u0628 \u0635\u0631\u0641 \u0627\u0644\u062A\u0633\u0648\u064A\u0629: \u062F\u0641\u0639\u0629 \u0627\u0644\u0635\u0631\u0641 01ac4b49-9d8a-455b-ab01-d7b081ffac83 | \u0637\u064F\u0644\u0628 \u0635\u0631\u0641 \u0627\u0644\u062A\u0633\u0648\u064A\u0629: \u062F\u0641\u0639\u0629 \u0627\u0644\u0635\u0631\u0641 01ac4b49-9d8a-455b-ab01-d7b081ffac83",
+  "second": {
+    "secondRecord": "1c66b3cc-e1ed-44d3-b715-45b32e346a43",
+    "secondSettlement": "c018d66c-a512-4093-80f3-8e145e17566c",
+    "approve": 403,
+    "request": 403
+  }
+}

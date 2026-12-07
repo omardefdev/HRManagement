@@ -1,0 +1,13 @@
+{
+  "step": "59-12-verify-x-payroll-approver",
+  "method": "POST",
+  "url": "/api/payroll/employees/00676e84-b1e0-494d-b994-41fe015cb04c/bank-accounts/716e406e-672d-4e9f-87df-0676d7198fe9/verify",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:43:05.8695545Z",
+  "body": {
+    "accountId": "716e406e-672d-4e9f-87df-0676d7198fe9",
+    "status": "Active",
+    "retiredAccountId": null,
+    "holdsPlaced": 0
+  }
+}

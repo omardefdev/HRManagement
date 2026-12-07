@@ -1,0 +1,48 @@
+{
+  "run": "586b823c-898d-4602-8734-bd7b1c1def77",
+  "afterCalculation": "1|1|true|true|286297295.00",
+  "runFormat": "status|revision|frozen|validated|total",
+  "raisedLine": "406000.00|145220.00|50000.00|310780.00",
+  "loweredLine": "231000.00|80470.00|-20000.00|130530.00",
+  "lineFormat": "gross|deductions|adjustments|net",
+  "afterApproval": "4|1|true|true|286297295.00",
+  "approvedTotal": 286297295.00,
+  "audit": {
+    "review": {
+      "recordId": "f818e5c0-2617-4b4d-b958-3c51442f164f",
+      "openedBy": "auditor",
+      "closedBy": "a-auditor-2",
+      "opened": 200,
+      "closed": 200
+    }
+  },
+  "afterPosting": "2|1|true|true|286297295.00",
+  "postedTotal": 286297295.00,
+  "sumOfLines": 286297295.00,
+  "lines": 1102,
+  "apiLines": 1102,
+  "apiSum": 286297295.00,
+  "apiTotal": 286297295.00,
+  "batch": "Pending|286297295.00",
+  "payslips": [
+    {
+      "employee": "064e44c6-690e-264f-a713-b4af00f18714",
+      "gross": 406000.00,
+      "deductions": 145220.00,
+      "adjustments": 50000.00,
+      "net": 310780.00
+    },
+    {
+      "employee": "064edc55-3055-c14e-be03-1bcb9a1145ad",
+      "gross": 231000.00,
+      "deductions": 80470.00,
+      "adjustments": -20000.00,
+      "net": 130530.00
+    }
+  ],
+  "adjustments": {
+    "plus": "586b823c-898d-4602-8734-bd7b1c1def77",
+    "minus": "586b823c-898d-4602-8734-bd7b1c1def77"
+  },
+  "freeAdjustmentsWithAnAmountLeft": 0
+}

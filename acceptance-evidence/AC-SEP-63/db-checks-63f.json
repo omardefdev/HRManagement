@@ -1,0 +1,71 @@
+{
+  "records": {
+    "eligible": "6174f760-8481-42c0-9e44-db36c275c648",
+    "disciplinary": "8fe31332-d22d-4d13-b480-a6bdb35cd44b",
+    "death": "0b423e32-7f88-4062-8376-c3b861113763"
+  },
+  "separated": {
+    "eligible": [
+      "3",
+      "6174f760-8481-42c0-9e44-db36c275c648",
+      "Eligible",
+      ""
+    ],
+    "disciplinary": [
+      "2",
+      "8fe31332-d22d-4d13-b480-a6bdb35cd44b",
+      "RequiresReview",
+      ""
+    ],
+    "death": [
+      "7",
+      "0b423e32-7f88-4062-8376-c3b861113763",
+      "Ineligible",
+      ""
+    ]
+  },
+  "eligible": {
+    "copy": "AC-SEP-63-hgdjdicn",
+    "application": "56a837e4-6768-4402-958b-0f596d54a5bc",
+    "oldRole": "hr-training",
+    "rolesBefore": [
+      "default-roles-hrmanagement",
+      "hr-employee",
+      "hr-training"
+    ],
+    "rolesAfter": [
+      "default-roles-hrmanagement",
+      "hr-employee"
+    ],
+    "login": [
+      "true",
+      "false",
+      "",
+      ""
+    ],
+    "hireTransaction": "a9c1db2f-0ab9-45e0-a796-bf6a446b3680",
+    "employee": [
+      "0",
+      "6174f760-8481-42c0-9e44-db36c275c648",
+      "Eligible",
+      ""
+    ]
+  },
+  "negatives": {
+    "application": "4e0a1bf7-23a6-47f0-9e6f-38570b2da7d0",
+    "disciplinaryWithoutReview": "\u0625\u0639\u0627\u062F\u0629 \u062A\u0639\u064A\u064A\u0646 \u0647\u0630\u0627 \u0627\u0644\u0645\u0648\u0638\u0641 \u062A\u062A\u0637\u0644\u0628 \u0645\u0631\u0627\u062C\u0639\u0629: \u064A\u0633\u062C\u0651\u0644\u0647\u0627 \u0645\u0639\u062A\u0645\u062F \u0625\u062F\u0627\u0631\u0629 \u0627\u0644\u0645\u0648\u0627\u0631\u062F \u0627\u0644\u0628\u0634\u0631\u064A\u0629 \u0645\u0646 \u0635\u0641\u062D\u0629 \u0627\u0644\u0645\u0648\u0638\u0641 \u0628\u0633\u0628\u0628 \u0644\u0627 \u064A\u0642\u0644 \u0639\u0646 20 \u062D\u0631\u0641\u0627\u064B\u060C \u062B\u0645 \u064A\u064F\u0639\u0627\u062F \u0627\u0644\u062A\u0639\u064A\u064A\u0646.",
+    "centralReview": 403,
+    "death": "\u0644\u0627 \u0625\u0639\u0627\u062F\u0629 \u062A\u0639\u064A\u064A\u0646 \u0644\u0645\u0648\u0638\u0641 \u0645\u062A\u0648\u0641\u0649."
+  },
+  "disciplinary": {
+    "copy": "AC-SEP-63-ofkjegbi",
+    "reviewApprover": "3050520d-0648-324b-988f-875c4d6ccca9",
+    "hireTransaction": "aa2890d7-6fcd-462c-ad8b-a4caa2f6d743",
+    "employee": [
+      "0",
+      "8fe31332-d22d-4d13-b480-a6bdb35cd44b",
+      "RequiresReview",
+      "3050520d-0648-324b-988f-875c4d6ccca9"
+    ]
+  }
+}

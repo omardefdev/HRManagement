@@ -1,0 +1,20 @@
+{
+  "runId": "789f0090-434b-46bf-9bc2-bfe6259398be",
+  "batchId": "2ce4bd91-6762-4532-9f76-c113c0725c00",
+  "totalNet": 276124665.00,
+  "approvals": {
+    "approvalsGiven": 2,
+    "approvalsRequired": 2,
+    "secondApprover": "a-payroll-approver-2"
+  },
+  "review": {
+    "review": {
+      "recordId": "a3cda15f-922b-4187-9bea-66988da1d58b",
+      "openedBy": "auditor",
+      "closedBy": "a-auditor-2",
+      "opened": 200,
+      "closed": 200
+    }
+  },
+  "posted": {}
+}

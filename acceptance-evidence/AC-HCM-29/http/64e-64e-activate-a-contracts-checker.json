@@ -1,0 +1,15 @@
+{
+  "step": "64e-64e-activate-a-contracts-checker",
+  "method": "POST",
+  "url": "/ui/hr-contracts/Contracts/Activate/e2f8561e-964a-4a83-9f5c-ff7d8ba2423e",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:49:30.0191573Z",
+  "body": {
+    "fields": [
+      "id=e2f8561e-964a-4a83-9f5c-ff7d8ba2423e"
+    ],
+    "postStatus": 302,
+    "redirect": "/ui/hr-contracts/Contracts/Details/e2f8561e-964a-4a83-9f5c-ff7d8ba2423e",
+    "final": "/ui/hr-contracts/Contracts/Details/e2f8561e-964a-4a83-9f5c-ff7d8ba2423e"
+  }
+}

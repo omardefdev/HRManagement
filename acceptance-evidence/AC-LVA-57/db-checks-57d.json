@@ -1,0 +1,31 @@
+{
+  "month": "2025-04",
+  "next": "2025-05",
+  "v1": "(f8207658-41eb-40e8-a8fd-bf8b34a32844, 1, 22, 22, 0, 0)",
+  "april": "ff71bb86-ae3e-4028-a59f-cc4295d885df",
+  "frozenRun": "3|1|true|258043295.00",
+  "frozenLine": "68c9646b-2a7e-4859-8aba-63e632427e38|850000.00|309500.00|540500.00",
+  "correction": "0761b016-bb10-4c8b-a0b9-9bc8f52e931f",
+  "v2": "(f8207658-41eb-40e8-a8fd-bf8b34a32844, 2, 22, 21, 1, 0)",
+  "rowsAfterCorrection": "2:1:true:free",
+  "runAfterCorrection": "3|1|true|258043295.00",
+  "lineAfterCorrection": "68c9646b-2a7e-4859-8aba-63e632427e38|850000.00|309500.00|540500.00",
+  "statusBefore": 200,
+  "carryForwardPending": 1,
+  "may": "da536149-528f-4f2d-8723-d9441680ea03",
+  "mayLine": [
+    "dc973ca1-fbf0-4891-8613-21b1214c018c",
+    "850000.00",
+    "349976.19",
+    "500023.81"
+  ],
+  "components": "\u0641\u0631\u0642 \u063A\u064A\u0627\u0628 \u0639\u0646 \u0641\u062A\u0631\u0629 2025-04=-40476.19",
+  "rowsAfterMay": "2:1:true:da536149-528f-4f2d-8723-d9441680ea03",
+  "mayStatus": 200,
+  "carryForwardApplied": 1,
+  "aprilAtTheEnd": "3|1|true|258043295.00",
+  "aprilLineAtTheEnd": "68c9646b-2a7e-4859-8aba-63e632427e38|850000.00|309500.00|540500.00",
+  "rowsAfterReplay": "2:1:true:da536149-528f-4f2d-8723-d9441680ea03",
+  "receiptAfterReplay": "2|1|1",
+  "freeCarried": "0"
+}

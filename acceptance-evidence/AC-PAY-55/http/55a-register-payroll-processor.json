@@ -1,0 +1,13 @@
+{
+  "step": "55a-register-payroll-processor",
+  "method": "POST",
+  "url": "/api/payroll/employees/0086c9f5-0aa8-6d41-9e2d-0e73632ab8c4/bank-accounts",
+  "statusCode": 201,
+  "capturedAtUtc": "2026-12-07T21:49:43.6728107Z",
+  "body": {
+    "accountId": "1b4593ae-9c04-4de7-bccf-49c030b770ca",
+    "status": "PendingVerification",
+    "retiredAccountId": null,
+    "holdsPlaced": 0
+  }
+}

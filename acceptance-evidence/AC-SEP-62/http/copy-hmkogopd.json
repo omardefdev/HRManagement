@@ -1,0 +1,18 @@
+{
+  "step": "copy-hmkogopd",
+  "method": "FIXTURE",
+  "url": "/fixture/leaver-copy",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-07T21:43:13.6057515Z",
+  "body": {
+    "template": "a-leaver",
+    "employee": "adb951aa-a1ea-4725-a98e-10b913f4f71b",
+    "contract": "11d6b29a-46a3-468f-82fe-53cff8b74408",
+    "unit": "daa47952-5d7b-ee49-8dfb-fb891683ceab",
+    "hireDate": "2026-10-01",
+    "regimeClassified": {
+      "records": 2,
+      "exceptions": 0
+    }
+  }
+}

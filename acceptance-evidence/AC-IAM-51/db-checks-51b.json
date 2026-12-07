@@ -1,0 +1,8 @@
+{
+  "serviceFlags": 200,
+  "employeeEssFlags": 404,
+  "employeeApiFlags": 403,
+  "employeeLookup": 403,
+  "markerLookup": 403,
+  "posterLookup": 200
+}

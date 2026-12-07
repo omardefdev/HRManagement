@@ -1,0 +1,41 @@
+{
+  "Source": "ci",
+  "SourceSha": "7a43823cddcd5652e676d7884a21652008607a61",
+  "visible": [
+    "lab:isolated",
+    "lab:journey",
+    "lab:main",
+    "prodLike:compensation",
+    "prodLike:cycle",
+    "prodLike:identity",
+    "prodLike:isolated",
+    "prodLike:journey",
+    "prodLike:main",
+    "prodLike:s2s42",
+    "prodLike:settlement",
+    "prodLike:v1",
+    "prodLike:v1-quarantine"
+  ],
+  "requiredCheckedHere": 90,
+  "notPassed": [],
+  "checkedByTheGuardOnly": [
+    "AcQa34PushableBaselineTests (lab:meta)",
+    "AcQa35RemoteCiTests (lab:meta)",
+    "AcPol49EnforceOverlayTests (prodLike:pol49)",
+    "Ac10EnforcePolicyTests (prodLike:pol49)",
+    "AcOps38FirstBootTests (prodLike:leastpriv)",
+    "AcTen48LeastPrivilegeTests (prodLike:leastpriv)"
+  ],
+  "totals": {
+    "total": 98,
+    "proven": 79,
+    "passedNotProving": 4,
+    "stale": 0,
+    "incomplete": 1,
+    "notRun": 14,
+    "fail": 0,
+    "blocked": 0
+  },
+  "notFresh": [],
+  "notThisCommit": []
+}

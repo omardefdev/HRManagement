@@ -3,7 +3,7 @@
   "method": "POST",
   "url": "/ui/hr-core/RecruitmentRequisitions/Create",
   "statusCode": 200,
-  "capturedAtUtc": "2026-11-06T20:55:35.7427862Z",
+  "capturedAtUtc": "2026-12-07T21:46:49.9802541Z",
   "body": {
     "fields": [
       "ScopeOrgUnitId=a0000001-0000-4000-8000-000000000102",
@@ -15,8 +15,8 @@
       "PublishingChannel=PublicOnly"
     ],
     "postStatus": 302,
-    "redirect": "/ui/hr-core/RecruitmentRequisitions/Details/caa3a27d-2ba8-4b68-9d2b-f2b31f6f666d",
-    "final": "/ui/hr-core/RecruitmentRequisitions/Details/caa3a27d-2ba8-4b68-9d2b-f2b31f6f666d",
+    "redirect": "/ui/hr-core/RecruitmentRequisitions/Details/5e369880-0039-48b1-90f9-98840e860e88",
+    "final": "/ui/hr-core/RecruitmentRequisitions/Details/5e369880-0039-48b1-90f9-98840e860e88",
     "alerts": [
       "\u003Ci class=\u0022fas fa-check-circle\u0022\u003E"
     ]

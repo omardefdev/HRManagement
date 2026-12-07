@@ -1,0 +1,11 @@
+{
+  "step": "64f-processor-approve-payroll-processor",
+  "method": "POST",
+  "url": "/ui/payroll/EndOfService/Approve/6cd86119-e2d6-4777-9f55-68046df95311",
+  "statusCode": 403,
+  "capturedAtUtc": "2026-12-07T21:49:55.1101624Z",
+  "body": {
+    "fields": [],
+    "alerts": ""
+  }
+}
