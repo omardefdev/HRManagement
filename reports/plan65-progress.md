@@ -240,9 +240,12 @@ Finished (UTC): 2026-12-06T23:12:03Z (inventories and baseline: 22:40Z → 2026-
   guard, «Doc truth (V1)», the formatting and the Release build `-warnaserror`) so the review's fixes build in its place; it runs again on
   the final commit.
 
+- Review fixes committed `9e3953d3` (format verified; the validator PASS on the scope). P7: the fresh-clone CI run on the final commit
+  (`artifacts/plan65/ci-clone.log`, summary `artifacts/plan65/ci-local/`), then the prepush, the release branch and the PR.
+
 ## Next step (exact)
 
-Commit P2 (test fixes), the product fixes, P4 (documents). Then the stack down, all images rebuilt from the committed tree
-(`artifacts/plan65/build-images.ps1`, one service at a time, >= 12 GB free), a fresh prod-like stack, the journey group, the failed
-classes alone (AC-03, 05, 06, 15, 29, 30, then AC-08), then the v1 group twice (`acceptance-job.ps1 -Profile ProdLike -Stage
-prodLike:v1,prodLike:v1-quarantine -SkipStackUp -Repeat -NoBuild`), then P5's program.
+P7: when `artifacts/plan65/ci-clone.log` shows END, read `artifacts/plan65/ci-local/summary.json` (every step passed but the named
+skip), copy it to `artifacts/ci-local/summary.json`, run `scripts/plan035-prepush.ps1 -AllowNotRun "Verify Docker builds"` (and any
+step not run, by name); then `git switch -c release/plan-65 origin/main`, `git merge --no-ff feature/plan-65-wave1-verification-docs`,
+push, `gh pr create` with `reports/plan65-pr.md`; then P8 beside the checks.
