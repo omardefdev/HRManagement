@@ -372,9 +372,26 @@ Merged by agent on owner instruction (UTC): 2026-12-07T17:20:26Z — PR #69 (`gh
   row); `v1-doc-truth-validate.ps1` PASS; the final report updated (the owner's two choices, the new run, the timing).
 - Finished (UTC): 2026-12-07T22:48:09Z — the evidence PR's content; push, reuse run, merge next.
 
+## Merge note (P9's end)
+
+Merged by agent on owner instruction (UTC): 2026-12-07T23:08:57Z — PR #70 (`gh pr merge 70 --merge`), merge commit `04e6a4c3`.
+
+- **PR #69** https://github.com/omardefdev/HRManagement/pull/69 (`release/plan-65`): 19/19 checks green on `b4d189f6` (run
+  47861569936); merged 2026-12-07T17:20:26Z, `add3eba1`. `main`'s run 47877645784 (workflow_dispatch, green on its second attempt);
+  the push run deduplicated.
+- **PR #70** https://github.com/omardefdev/HRManagement/pull/70 (`release/plan-65-evidence`): its full run 47919454105 on
+  `fa224c3c` (19/19, the evidence of record); 19/19 again on `7acfff96` (run 47938482791, 22:51 → 23:08Z, reusing the full run's
+  stages); merged 2026-12-07T23:08:57Z, `04e6a4c3`. The post-merge push run 47941442289 green (deduplicated; its whole-history
+  Gitleaks job green on `main` with the three entries).
+- On `main` = `origin/main` = `04e6a4c3`: `acceptance-baseline-validate.ps1 -Committed` PASS, `v1-doc-truth-validate.ps1` PASS.
+- The pre-push gitleaks reads `.gitleaks.toml` from the checkout it runs in: run from `main` with `-Head` on the evidence branch it
+  used `main`'s config and reported the 17 hits again; the same two scans with the branch's config (pinned image, the same flags,
+  as CI reads the PR's own file): 751 commits and the 5-commit range, no leaks. Recorded for QA.
+- Cleanup: keep-awake (PID 37978) stopped; the worktree `/home/omar/plan65-evidence-wt` removed; local branches
+  `backup-plan65-p1`, `backup-plan65-evidence-v1` and the merged `release/plan-65-evidence` deleted. The demo server answers (HR
+  site 302 to sign-in, 2026-12-07 ~20:5xZ); nothing on it changed after P8.
+- Finished (UTC): 2026-12-07T23:11:13Z — PLAN-65.
+
 ## Next step (exact)
 
-Pre-push (forbidden, nonprod, gitleaks with `-Head release/plan-65-evidence`) → push → PR #70's run (should reuse 47919454105)
-green → `gh pr merge 70 --merge` → `git switch main; git pull --ff-only`, both validators on `main` → the merge note on local
-branch `docs/plan-65-merge-note` (this file, stamped «Merged by agent on owner instruction (UTC)») → stop keep-awake (PID 37978),
-remove the worktree, delete local `backup-plan65-p1`, `backup-plan65-evidence-v1` → the Arabic summary.
+None: PLAN-65 is finished. This note stays on the local branch `docs/plan-65-merge-note` (no third PR).
