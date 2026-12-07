@@ -103,7 +103,8 @@ public class SeparationJourneyE2ETests
     private readonly PlaywrightFixture _fx;
     public SeparationJourneyE2ETests(PlaywrightFixture fx) => _fx = fx;
 
-    private const string SepPath = "/ui/hr-contracts/SeparationWizard";
+    // The wizard opens at Step1 (its menu link); the controller has no Index, so the bare path is 404.
+    private const string SepPath = "/ui/hr-contracts/SeparationWizard/Step1";
 
     [Trait("Category", "Journey")]
     [SkippableFact]
