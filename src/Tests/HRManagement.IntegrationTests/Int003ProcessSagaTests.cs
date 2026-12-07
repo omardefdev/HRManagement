@@ -124,7 +124,9 @@ public class Int003ProcessSagaTests
     [Fact]
     public async Task SeparationSaga_ResumeFromIntervention_WithoutManualDb()
     {
-        await using var env = await CreateSeparationSagaEnvAsync(parties: [ProcessParties.Payroll]);
+        // PLAN-65 (§2): the scenario the name states, one outcome per assertion. No party consumer: Payroll faults, the saga opens an
+        // intervention; the resume (a message, no manual database edit) sends Payroll its command again and completes nothing.
+        await using var env = await CreateSeparationSagaEnvAsync(parties: [ProcessParties.Payroll], registerPartyConsumer: false);
         var separationId = Guid.NewGuid();
 
         await env.Harness.Bus.Publish<IStartSeparationSaga>(new
@@ -137,6 +139,19 @@ public class Int003ProcessSagaTests
             CorrelationId = "r",
             TenantId = (Guid?)null
         });
+        Assert.True(await env.Harness.Published.Any<IExecuteSeparationParty>(x =>
+            x.Context.Message.SeparationRecordId == separationId && x.Context.Message.Party == ProcessParties.Payroll));
+
+        await env.Harness.Bus.Publish<ISeparationPartyFaulted>(new
+        {
+            SeparationRecordId = separationId,
+            EmployeeId = Guid.NewGuid(),
+            Party = ProcessParties.Payroll,
+            Reason = "payroll down",
+            CorrelationId = "r",
+            TenantId = (Guid?)null
+        });
+        Assert.True(await env.Harness.Published.Any<IProcessInterventionRequested>(x => x.Context.Message.CorrelationId == separationId));
 
         await env.Harness.Bus.Publish<IResumeSeparationSaga>(new
         {
@@ -145,9 +160,16 @@ public class Int003ProcessSagaTests
             TenantId = (Guid?)null
         });
 
-        // PLAN-65 (§2): one outcome each, never «consumed or published». The saga takes the resume; the Payroll party has not
-        // completed, so the resume completes nothing.
         Assert.True(await env.Harness.Consumed.Any<IResumeSeparationSaga>(x => x.Context.Message.SeparationRecordId == separationId));
+        var resent = 0;
+        for (var i = 0; i < 50 && resent < 2; i++)
+        {
+            resent = env.Harness.Published.Select<IExecuteSeparationParty>(x =>
+                x.Context.Message.SeparationRecordId == separationId && x.Context.Message.Party == ProcessParties.Payroll).Count();
+            if (resent < 2)
+                await Task.Delay(100);
+        }
+        Assert.Equal(2, resent);
         Assert.False(await env.Harness.Published.Any<ISeparationCompleted>());
     }
 
