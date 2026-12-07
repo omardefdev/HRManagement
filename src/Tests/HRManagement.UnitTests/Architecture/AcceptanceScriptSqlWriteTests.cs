@@ -21,8 +21,9 @@ public class AcceptanceScriptSqlWriteTests
     private static readonly Regex[] Statements =
     [
         new(@"\binsert\s+into\b", RegexOptions.IgnoreCase | RegexOptions.Compiled),
-        // UPDATE <table> [newline] SET: the table may be quoted ("x" or `"x`") and the SET may open the next line.
-        new(@"\bupdate\s+[`""\w.]+\s*(?:\r?\n\s*)?set\b", RegexOptions.IgnoreCase | RegexOptions.Compiled),
+        // UPDATE <table> [alias] [newline] SET: the table may be quoted ("x" or `"x`"), carry an alias after a quoted name (UPDATE "T" e SET), and the
+        // SET may open the next line.
+        new(@"\bupdate\s+(?:[`""]+[\w.]+[`""]+(?:\s+(?:as\s+)?(?!set\b)\w+)?|[\w.]+)\s*(?:\r?\n\s*)?set\b", RegexOptions.IgnoreCase | RegexOptions.Compiled),
         new(@"\bdelete\s+from\b", RegexOptions.IgnoreCase | RegexOptions.Compiled),
         new(@"\btruncate\s+(?:table\s+)?[`""\w]", RegexOptions.IgnoreCase | RegexOptions.Compiled),
     ];
@@ -93,7 +94,7 @@ public class AcceptanceScriptSqlWriteTests
         var planted = Path.Combine(RepoPaths.Root, PlantedDir, "acceptance-planted-sql-write.ps1.txt");
         var writes = FindSqlWrites("scripts/acceptance-planted-sql-write.ps1", global::System.IO.File.ReadAllText(planted));
 
-        Assert.Equal(["UPDATE", "DELETE"], writes.Select(w => w.Statement).ToArray());
+        Assert.Equal(["UPDATE", "DELETE", "UPDATE"], writes.Select(w => w.Statement).ToArray());
         var allowed = ReadAllowlist(Path.Combine(RepoPaths.Root, AllowlistPath));
         Assert.All(writes, w => Assert.DoesNotContain(allowed, a => Matches(a, w)));
     }

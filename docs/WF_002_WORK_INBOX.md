@@ -98,9 +98,9 @@ interface IWorkInboxService
 | `HR.Core.Web/Controllers/WorkflowApprovalsController.cs` | The generic approval page (PLAN-45) |
 | `HR.Core.Web/Services/WorkInboxAudience.cs` | Roles from outside HR.Core, and who reads an approval (PLAN-45) |
 | `scripts/wf002-validate.ps1` | Validates WF-002 artifacts |
-| `Wf002WorkInboxTests.cs` | Unit tests |
+| `Wf002WorkInboxTests.cs` | Unit tests that read the types by reflection and the files' existence: not behavioural evidence (PLAN-65) |
 
 ## Validation
 
-- `scripts/wf002-validate.ps1`
-- `Wf002WorkInboxTests`
+- `scripts/wf002-validate.ps1` and `Wf002WorkInboxTests`: artifact checks (files, types by reflection), not behavioural evidence.
+- The live evidence of the inbox: `AC-WF-23` (its actions on seeded items) on the acceptance stack, from `main`'s run (PLAN-65).

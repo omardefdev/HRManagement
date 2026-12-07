@@ -16,3 +16,5 @@ SET "CurrentStatus" = 0
 WHERE "Id" = '$EmployeeId';
 "@
 Invoke-PgNonQuery "DELETE FROM `"TenantQuarantineEntries`" WHERE `"RecordId`" = '$EmployeeId';"
+# An aliased table is an UPDATE too.
+Invoke-PgNonQuery "UPDATE `"ServiceRegimeExceptions`" e SET `"Status`" = 1 WHERE e.`"EmployeeId`" = '$EmployeeId';"

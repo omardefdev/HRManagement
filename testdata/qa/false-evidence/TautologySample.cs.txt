@@ -1,4 +1,4 @@
-// PLAN-65 (AC-V1-65d): a planted test, never compiled. The guard No_test_project_asserts_a_tautology must find five
+// PLAN-65 (AC-V1-65d): a planted test, never compiled. The guard No_test_project_asserts_a_tautology must find seven
 // expressions that hold whatever the system did. The shell text in a string and the comment below are not code:
 // Assert.True(x || true) in a comment.
 public class PlantedTautologyTests
@@ -11,6 +11,8 @@ public class PlantedTautologyTests
         Assert.True(harness.Consumed.Select<OrderPlaced>().Any() || harness.Published.Select<OrderPlaced>().Any());
         Assert.True(await bus.Published.Any<Paid>() || await bus.Consumed.Any<Paid>());
         Assert.True(page!.Ok || page.Status is >= 200 and < 500);
+        Assert.True(true || denied);
+        Assert.True(denied | true);
         var (code, _) = await RunAsync("grep -c 'event' /var/log/app.log || true");
         Assert.Equal(0, code);
     }

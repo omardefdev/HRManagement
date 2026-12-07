@@ -77,8 +77,10 @@ function Test-Done([string]$Status) { return $null -ne $Status -and $Status -mat
 function Test-Blocked([string]$Status) { return $null -ne $Status -and $Status -match '^\**\s*Blocked\b' }
 
 # The three lines of a Done card or document: each checked; the problems returned.
-function Get-ClosureProblems([string]$Block) {
+function Get-ClosureProblems([string]$Block, [string[]]$Acs = @()) {
     $problems = New-Object System.Collections.Generic.List[string]
+    # The CI runs that recorded the named folders (metadata.json ciRunId): the run line must be that run (checked offline, P-7).
+    $folderRuns = New-Object System.Collections.Generic.List[string]
     $evidence = Get-FieldValue $Block $labelEvidence
     $run = Get-FieldValue $Block $labelRun
     $signature = Get-FieldValue $Block $labelSignature
@@ -88,7 +90,13 @@ function Get-ClosureProblems([string]$Block) {
             $folder = Join-Path (Resolve-RepoPath $EvidenceDir) ($m.Groups[1].Value.Trim('/', '.'))
             $result = Join-Path $folder "result.json"
             $metadata = Join-Path $folder "metadata.json"
+            # The card's own ACs (docs/qa/v1-card-scope.json "acs"): its evidence is one of them, not any passing folder.
+            $topAc = ($m.Groups[1].Value.Trim('/', '.') -split '/')[0]
+            if (@($Acs).Count -gt 0 -and @($Acs) -notcontains $topAc) { [void]$problems.Add("$($m.Value): not one of the card's ACs ($(@($Acs) -join ', '))") }
             if (-not (Test-Path -LiteralPath $result)) { [void]$problems.Add("$($m.Value): no result.json"); continue }
+            $recordedRun = if (Test-Path -LiteralPath $metadata) { [string](Read-Text $metadata | ConvertFrom-Json).ciRunId } else { "" }
+            if ([string]::IsNullOrWhiteSpace($recordedRun)) { [void]$problems.Add("$($m.Value): recorded by no CI run (no ciRunId)") }
+            else { [void]$folderRuns.Add($recordedRun) }
             $json = Read-Text $result | ConvertFrom-Json
             $statuses = @()
             if ($json.PSObject.Properties["scenarios"]) { $statuses = @($json.scenarios.PSObject.Properties | ForEach-Object { [string]$_.Value.status }) }
@@ -109,9 +117,13 @@ function Get-ClosureProblems([string]$Block) {
         }
         if (-not ($evidence -match 'acceptance-evidence/')) { [void]$problems.Add("the live evidence line names no acceptance-evidence folder") }
     }
+    $id = ""
     if ([string]::IsNullOrWhiteSpace($run) -or -not ($run -match '(\d{6,})')) { [void]$problems.Add("no CI run line with a run id") }
-    elseif (-not $SkipRunLookup) {
-        $id = $Matches[1]
+    else { $id = $Matches[1] }
+    foreach ($recorded in @($folderRuns | Sort-Object -Unique)) {
+        if ($id -and $recorded -ne $id) { [void]$problems.Add("CI run ${id}: the evidence was recorded by run $recorded") }
+    }
+    if ($id -and -not $SkipRunLookup) {
         $repo = $Repository
         if ([string]::IsNullOrWhiteSpace($repo)) { $repo = $env:GITHUB_REPOSITORY }
         if ([string]::IsNullOrWhiteSpace($repo)) {
@@ -159,7 +171,7 @@ function Get-Cards([string]$Path) {
     return $cards
 }
 
-function Test-Card([string]$Id, [string]$File, [bool]$Enforced) {
+function Test-Card([string]$Id, [string]$File, [bool]$Enforced, [string[]]$Acs = @()) {
     $path = Resolve-RepoPath $File
     if (-not (Test-Path -LiteralPath $path)) { [void]$failures.Add("${Id}: $File is missing"); return }
     $cards = Get-Cards $path
@@ -167,7 +179,7 @@ function Test-Card([string]$Id, [string]$File, [bool]$Enforced) {
     $block = $cards[$Id]
     $status = Get-FieldValue $block $labelStatus
     $problems = @()
-    if (Test-Done $status) { $problems = @(Get-ClosureProblems $block) }
+    if (Test-Done $status) { $problems = @(Get-ClosureProblems $block $Acs) }
     elseif (Test-Blocked $status) {
         if (($status -replace '^\**\s*Blocked\**', '').Trim(" -()*`t").Length -lt 4) { $problems = @("Blocked without a reason") }
     }
@@ -215,7 +227,7 @@ function Test-Document([string]$File, [string]$Kind, [bool]$Enforced) {
 $scopedCards = @{}
 foreach ($card in @($scopeJson.cards)) {
     $scopedCards["$($card.id)|$($card.file)"] = $true
-    Test-Card -Id ([string]$card.id) -File ([string]$card.file) -Enforced (-not $ReportOnly)
+    Test-Card -Id ([string]$card.id) -File ([string]$card.file) -Enforced (-not $ReportOnly) -Acs @($card.acs | Where-Object { $_ })
 }
 $scopedDocs = @{}
 foreach ($doc in @($scopeJson.documents)) {
@@ -227,7 +239,8 @@ foreach ($doc in @($scopeJson.documents)) {
 #    inside guillemets (a study quoting the old claim) is not a claim.
 $docsRoot = Resolve-RepoPath $DocsDir
 $claimPatterns = @(
-    ("^\s*(\*\*)?(" + [regex]::Escape($labelStatus) + "|Status)(:\*\*|\*\*:|:)\s*.*ReadyForSign-off"),
+    ("^\s*(-\s*)?(\*\*)?(" + [regex]::Escape($labelStatus) + "|Status)(:\*\*|\*\*:|:)\s*.*ReadyForSign-off"),
+    ("^\|\s*(\*\*)?(" + [regex]::Escape($labelStatus) + "|Status)(\*\*)?\s*\|[^|]*ReadyForSign-off"),
     '^#.*ReadyForSign-off',
     '^\|\s*UAT ReadyForSign-off\s*\|\s*Yes\s*\|')
 $quoted = (U "\u00ab") + "[^" + (U "\u00bb") + "]*" + (U "\u00bb")

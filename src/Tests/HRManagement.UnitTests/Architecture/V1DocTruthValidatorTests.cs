@@ -112,6 +112,26 @@ public class V1DocTruthValidatorTests
         Assert.Contains("no signature line", output, StringComparison.Ordinal);
         Assert.Contains("unsigned signature table", output, StringComparison.Ordinal);
         Assert.Contains("claims ReadyForSign-off without a signature", output, StringComparison.Ordinal);
+        // A Done card whose folder failed, and a signature with no name and role.
+        Assert.Contains("ZZ-004", output, StringComparison.Ordinal);
+        Assert.Contains("AC-FIXTURE-FAIL: not Pass (Fail)", output, StringComparison.Ordinal);
+        Assert.Contains("the signature names no person, role and date", output, StringComparison.Ordinal);
+        // A Done card whose evidence is not one of its ACs, and a run line that is not the run that recorded the folder.
+        Assert.Contains("not one of the card's ACs (AC-OTHER)", output, StringComparison.Ordinal);
+        Assert.Contains("CI run 999999999999: the evidence was recorded by run 123456789012", output, StringComparison.Ordinal);
+        // A claim in a list item and in a table row.
+        Assert.Contains("FIXTURE_CLAIMS.md:3: claims ReadyForSign-off", output, StringComparison.Ordinal);
+        Assert.Contains("FIXTURE_CLAIMS.md:7: claims ReadyForSign-off", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_done_cards_evidence_must_come_from_mains_history()
+    {
+        // The pass set with the history check on: the fixture folder's commit (zeros) is in no history.
+        var (exit, output) = Run($"-Scope {Fixtures}/scope-pass.json -DocsDir {Fixtures}/pass/docs -EvidenceDir {Fixtures}/evidence -SkipRunLookup");
+
+        Assert.Equal(1, exit);
+        Assert.Contains("commit 0000000000000000000000000000000000000000 is not in the history of", output, StringComparison.Ordinal);
     }
 
     [Fact]

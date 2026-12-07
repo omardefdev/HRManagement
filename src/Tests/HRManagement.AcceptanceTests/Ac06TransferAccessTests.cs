@@ -1,16 +1,16 @@
 using System.Net;
-using System.Security.Cryptography;
-using System.Text.RegularExpressions;
 using HRManagement.ServiceDefaults;
 using static HRManagement.AcceptanceTests.RecruitmentAcceptance;
 
 namespace HRManagement.AcceptanceTests;
 
 /// <summary>
-/// AC-06: a transfer moves an employee's visibility. A new employee of BR1 (made for this run on HR.Core's form) is transferred to BR2
+/// AC-06: a transfer moves an employee's visibility. A seeded law50 employee of BR1 (a different one each run) is transferred to BR2
 /// through HR.Movements — a-movements records and executes it, a-management-approver (another person) approves it — the saga publishes
 /// ITransferExecuted and HR.Core moves him: br1-mgr loses him (403, PLAN-52) and br2-mgr gains him (200). PLAN-65: a real transfer,
-/// every state read from the databases.
+/// every state read from the databases, and no SQL write: HR.Core has no screen that classifies the regime of an employee created on its
+/// form (an UnclassifiedRegime exception opens only on a recruitment hire or the seed's backfill), so the class takes an employee the
+/// seed already classified, never one of the fixed ids the other classes read, and none with an open transfer or a separation.
 /// </summary>
 [Trait("Plan", "65")]
 [Trait("Wave", "1")]
@@ -29,13 +29,11 @@ public class Ac06TransferAccessTests
         AcceptanceEnv.RequireEnabled();
         var s = await StartAsync(Ac, "06", "AC-06 a real BR1 -> BR2 transfer: br1-mgr loses the employee, br2-mgr gains him",
             "br1-mgr", "br2-mgr", "a-movements", "a-management-approver");
-        var tenantA = AcceptanceSeedIds.AgencyAId.ToString("D");
-        var fromUnit = AcceptanceSeedIds.Br1D1OrgUnitId;
         var toUnit = AcceptanceSeedIds.Br2OrgUnitId;
         var tag = V1Evidence.RunTag("AC-06");
         s.Steps("""
-            1. central-a creates an employee in BR1's department on HR.Core's form (a name unique to the run), classified law50 as the
-               payroll classes' stated precondition (the movement validates the employee's regime).
+            1. hr_core_db: a seeded employee of BR1's subtree, active, classified law50, not one of the seed's fixed ids, with no open
+               transfer (hr_movements_db) and no separation (hr_contracts_db), at random among them: a different one each run.
             2. Before: br1-mgr's lookup of him -> 200, br2-mgr's -> 403.
             3. a-movements records a transfer BR1 -> BR2 effective today; a-management-approver approves it (another person); a-movements
                executes it.
@@ -44,11 +42,7 @@ public class Ac06TransferAccessTests
             5. After: br1-mgr's lookup -> 403, br2-mgr's -> 200.
             """);
 
-        var employee = await CreateEmployeeAsync(s, fromUnit, tag);
-        var classified = await AcceptancePayrollRegime.ClassifyEmployeeRecordAsync(tenantA, employee, "law50");
-        Assert.Equal(1, classified);
-        await UntilAsync("the employee's directory user", () => V1Evidence.CountAsync("auth_directory_db",
-            $"SELECT count(*) FROM \"AuthUsers\" WHERE \"EmployeeId\"='{employee:D}';"), n => n == 1, TimeSpan.FromMinutes(1));
+        var (employee, fromUnit) = await PickEmployeeAsync();
 
         var (br1Before, _) = await s["br1-mgr"].GetWithStatusAsync("before-br1", $"api/hr-core/api/lookup/employees/{employee:D}");
         var (br2Before, _) = await s["br2-mgr"].GetWithStatusAsync("before-br2", $"api/hr-core/api/lookup/employees/{employee:D}");
@@ -110,31 +104,37 @@ public class Ac06TransferAccessTests
         s.Recorder.WriteResult("Pass");
     }
 
+
+    /// <summary>
+    /// The subject of this run: a seeded employee of BR1's subtree (his own unit, from his open record), active, classified law50, not one
+    /// of AcceptanceSeedIds' fixed ids, with no open transfer and no separation; random among them, so the class repeats on one stack.
+    /// </summary>
+    private static async Task<(Guid Employee, Guid Unit)> PickEmployeeAsync()
+    {
+        var fixedIds = string.Join(",", typeof(AcceptanceSeedIds).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
+            .Where(f => f.FieldType == typeof(Guid)).Select(f => $"'{(Guid)f.GetValue(null)!:D}'"));
+        var candidates = await V1Evidence.TextAsync(V1Evidence.CoreDb,
+            "SELECT COALESCE(string_agg(x.id || ':' || x.unit, ','), '') FROM (SELECT e.\"Id\"::text AS id, e.\"PrimaryOrgUnitId\"::text AS unit " +
+            "FROM \"Employees\" e JOIN \"OrgUnits\" o ON o.\"Id\" = e.\"PrimaryOrgUnitId\" " +
+            "JOIN \"EmploymentRecords\" r ON r.\"EmployeeId\" = e.\"Id\" AND r.\"EndDate\" IS NULL AND r.\"OrgUnitId\" = e.\"PrimaryOrgUnitId\" " +
+            $"WHERE e.\"TenantId\"='{AcceptanceSeedIds.AgencyAId:D}' AND e.\"CurrentStatus\" = 0 AND lower(r.\"Status\") = 'active' AND r.\"LegalRegimeId\" = 'law50' " +
+            "AND o.\"MaterializedPath\" LIKE (SELECT COALESCE(NULLIF(\"MaterializedPath\", ''), '/' || \"Id\"::text || '/') FROM \"OrgUnits\" " +
+            $"WHERE \"Id\"='{AcceptanceSeedIds.Br1OrgUnitId:D}') || '%' AND e.\"Id\"::text NOT IN ({fixedIds}) ORDER BY random() LIMIT 40) x;");
+        var moving = await V1Evidence.IdsAsync(MovementsDb,
+            "SELECT COALESCE(string_agg(DISTINCT \"EmployeeId\"::text, ','), '') FROM \"TransferRequests\" WHERE \"Status\" IN (0, 1);");
+        var leaving = await V1Evidence.IdsAsync("hr_contracts_db",
+            "SELECT COALESCE(string_agg(DISTINCT \"EmployeeId\"::text, ','), '') FROM \"SeparationRecords\";");
+        var pick = candidates.Split(',', StringSplitOptions.RemoveEmptyEntries)
+            .Select(c => c.Split(':'))
+            .Select(p => (Employee: Guid.Parse(p[0]), Unit: Guid.Parse(p[1])))
+            .FirstOrDefault(c => !moving.Contains(c.Employee) && !leaving.Contains(c.Employee));
+        Assert.True(pick.Employee != Guid.Empty, "no seeded law50 employee of BR1 is free to transfer");
+        return pick;
+    }
+
     private static Task<string> UnitAsync(Guid employee) =>
         V1Evidence.TextAsync(V1Evidence.CoreDb, $"SELECT COALESCE((SELECT \"PrimaryOrgUnitId\"::text FROM \"Employees\" WHERE \"Id\"='{employee:D}'), '');");
 
-    /// <summary>An employee of this run on HR.Core's form (central-a): letters only in the name (an approval title refuses a long number).</summary>
-    private static async Task<Guid> CreateEmployeeAsync(RecruitmentSession s, Guid unit, string tag)
-    {
-        using var central = await ScreenSession.OpenAsync("central-a", s.Recorder);
-        var nationalId = "97" + string.Concat(Enumerable.Range(0, 9).Select(_ => RandomNumberGenerator.GetInt32(0, 10).ToString(System.Globalization.CultureInfo.InvariantCulture)));
-        var created = await central.PostAsync("create-employee", "ui/hr-core/Employees/Create", "ui/hr-core/Employees/Create",
-            new Dictionary<string, string>
-            {
-                ["NationalId"] = nationalId,
-                ["FirstName"] = "منقول",
-                ["MiddleName"] = "قبول",
-                ["LastName"] = tag,
-                ["BirthDate"] = "1990-03-15",
-                ["Gender"] = "Male",
-                ["MaritalStatus"] = "Single",
-                ["PrimaryOrgUnitId"] = unit.ToString("D"),
-                ["HireDate"] = DateTime.UtcNow.Date.AddMonths(-3).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)
-            });
-        var id = Regex.Match(created.Location ?? "", @"/Employees/Details/([0-9a-fA-F-]{36})");
-        Assert.True(id.Success, $"Employees/Create did not redirect to the new employee: {(int)created.Status} {created.Alerts}");
-        return Guid.Parse(id.Groups[1].Value);
-    }
 
     private static async Task<T> UntilAsync<T>(string what, Func<Task<T>> read, Func<T, bool> done, TimeSpan window)
     {

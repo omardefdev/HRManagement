@@ -197,11 +197,14 @@ public class AcceptanceSkipPatternArchitectureTests
 
     // A member whose value is a fixed id of the seed and nothing the test read: «tenantId = AcceptanceSeedIds.AgencyAId».
     private static readonly Regex SeedIdMember = new(
-        @"(?:(?<![=!<>])(?:\b\w+|\])\s*=\s*|[{,]\s*)AcceptanceSeedIds\.\w+(?:\.ToString\(\s*\))?\s*(?=[,})\]])", RegexOptions.Compiled);
+        @"(?:(?<![=!<>])(?:\b\w+|\])\s*=\s*|[{,]\s*)AcceptanceSeedIds\.\w+(?:\.ToString\([^()]*\))?\s*(?=[,})\]])", RegexOptions.Compiled);
 
     private static readonly Regex[] Tautologies =
     [
         new(@"\|\|\s*true\b", RegexOptions.Compiled),
+        // «true || x» and the non-short-circuit «x | true»: true whatever x is.
+        new(@"(?<!(?:==|!=)\s*)\btrue\s*\|\|", RegexOptions.Compiled),
+        new(@"(?<!\|)\|(?!\|)\s*true\b", RegexOptions.Compiled),
         new(@"\|\|\s*(?:\(int\)\s*)?[\w.!]*Status(?:Code)?\s*==\s*(?:200|HttpStatusCode\.OK)\b", RegexOptions.Compiled),
         // «Ok || Status is >= 200 and < 500»: any answer but a 5xx passes.
         new(@"\|\|\s*[\w.!]*Status(?:Code)?\s+is\s*>=\s*200\s+and\s*<\s*500\b", RegexOptions.Compiled),
@@ -258,10 +261,10 @@ public class AcceptanceSkipPatternArchitectureTests
     {
         // AC-V1-65d negatives: files planted under testdata/qa/false-evidence, never compiled.
         var constant = global::System.IO.File.ReadAllText(Path.Combine(PlantedDir, "ConstantDbCheckSample.cs.txt"));
-        Assert.Equal(5, FindConstantEvidence(constant).Count);
+        Assert.Equal(7, FindConstantEvidence(constant).Count);
 
         var tautology = global::System.IO.File.ReadAllText(Path.Combine(PlantedDir, "TautologySample.cs.txt"));
-        Assert.Equal(5, FindTautologies(tautology).Count);
+        Assert.Equal(7, FindTautologies(tautology).Count);
 
         var untagged = new SourceFile("UntaggedRequiredSample.cs.txt",
             global::System.IO.File.ReadAllText(Path.Combine(PlantedDir, "UntaggedRequiredSample.cs.txt")));
@@ -298,8 +301,10 @@ public class AcceptanceSkipPatternArchitectureTests
             var bare = Regex.Match(argument, @"^\s*(\w+)\s*$");
             if (bare.Success)
             {
-                // r.WriteDbChecks(checks): the object built before the call.
-                var declared = Regex.Match(code, $@"\b(?:var|object)\s+{bare.Groups[1].Value}\s*=\s*new\b[^{{;]*\{{");
+                // r.WriteDbChecks(checks): the object built before the call — the nearest declaration of that name before it, so
+                // a later method that reuses the name is read on its own.
+                var declared = Regex.Matches(code[..call.Index], $@"\b(?:var|object)\s+{bare.Groups[1].Value}\s*=\s*new\b[^{{;]*\{{")
+                    .LastOrDefault() ?? Match.Empty;
                 if (declared.Success)
                     argument = Braced(code, declared.Index + declared.Length - 1);
             }

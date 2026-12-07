@@ -9,7 +9,7 @@ CI-linked output or named signature closes the card.
 
 ## Overview
 
-Models the reality of constrained public treasury funding: when a payroll cycle cannot be fully funded, the system supports partial disbursement according to legally authorized priority rules, maintains a per-person arrears ledger, and ensures catch-up payments deduct from the arrears balance without double-payment. The arrears ledger interacts correctly with tax, insurance contributions, currency era transitions, and employee self-service disclosure.
+The card's aim is the reality of constrained public treasury funding: when a payroll cycle cannot be fully funded, a partial disbursement by legally authorized priority rules and a per-person arrears ledger, with catch-up payments that reduce the arrears without paying twice. **In the code today (PLAN-65):** the funding decision and the partial disbursement (PLAN-58, `AC-PAY-58`) and the arrears ledger entry (`Payroll.Domain` `ArrearsLedgerEntry`, below). Paying the arrears in a later cycle, and its tax, insurance and reconciliation, are not built (wave 2, PAY-I): see "What is not done".
 
 ## Arrears Model
 

@@ -4,7 +4,10 @@
   "cards": [
     {
       "id": "ZZ-002",
-      "file": "testdata/qa/doc-truth/pass/docs/completion-backlog/99-FIXTURE.md"
+      "file": "testdata/qa/doc-truth/pass/docs/completion-backlog/99-FIXTURE.md",
+      "acs": [
+        "AC-FIXTURE"
+      ]
     },
     {
       "id": "ZZ-003",

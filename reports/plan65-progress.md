@@ -3,7 +3,7 @@ Started (UTC): 2026-12-06T22:39:47Z
 # PLAN-65 progress — wave 1's live verification and the documents' truth (V1)
 
 Main folder: `/home/omar/HRManagement` (the owner's Linux notebook). Branch `feature/plan-65-wave1-verification-docs` from
-`origin/main` `87c19e26`. Keep-awake: `systemd-inhibit` PID 1468849 (`artifacts/plan65/keepawake.pid`).
+`origin/main` `87c19e26`. Keep-awake: `systemd-inhibit` PID 1468849 (until the 06:21Z shutdown; 37978 after it) (`artifacts/plan65/keepawake.pid`).
 
 ## P0 — preconditions and baseline
 
@@ -125,6 +125,120 @@ Finished (UTC): 2026-12-06T23:12:03Z (inventories and baseline: 22:40Z → 2026-
   generated in CI (sourceSha, ciRun) and uploaded with the test results, main's copy to be committed in P9; G-WF-13, G-POL-16 (one state,
   the matrix's), G-IAM-17, G-PAY-22, G-SEP-19 (two parties added to the matrix doc), G-OPS-16 corrections; the eight «الحالة» lines.
   Validator: PASS on the scope. Unit filter (plan's + new regression tests): 738/738.
+
+- **Commits:** `3117bf57` (P2 test fixes), `b35c747a` (the four product fixes), `3650a4d8` (P4), `6d5f9d52` (Int003's resume test:
+  the P1 split kept an auto-completing party, so its "nothing completes" half was false; now Payroll faults into an intervention and the
+  resume re-sends its command; Int003|Fun002 with Testcontainers 14/14). Architecture tests 444/444 (Debug, 01:02Z). Prepush gitleaks,
+  forbidden, signatures: PASS on the 8 commits then in the range.
+- **Images (00:45-01:17Z):** the stack down; all 16 rebuilt from `3650a4d8` (`artifacts/plan65/images/build-1.log`, `-2.log`). The run
+  stopped once at payroll-web on the 12 GB guard (11.9): 16 dangling images labelled `hrm-acceptance` (PLAN-64's replaced builds) and my
+  own Debug outputs of the architecture and integration projects were removed; nothing of another project.
+- Stack 2 (prod-like, the new images): started 01:17Z (`artifacts/plan65/stack/prodlike-2.log`).
+
+- **Stack 2 up 01:33Z (999 s).** Journey 1/1; AC-03, 05, 06, 15, 29, 30 alone: all Pass on the new images
+  (`artifacts/plan65/acc/p2b-each`): AC-15 finds 7/7 hops (HR.Core, HR.Contracts and Payroll now print the id); AC-03's audit row
+  carries `org-scope-denied`, `Employee` and the sibling's id; AC-05's header after exit answers 404; AC-29's link serves the same
+  bytes within its 60 s and 403 after. v1 twice (`acceptance-job.ps1 -Stage prodLike:v1,prodLike:v1-quarantine -SkipStackUp -Repeat
+  -NoBuild`) started 01:38Z (`artifacts/plan65/p2/v1-twice.log`).
+
+- **v1 twice on stack 2 (01:38-01:49Z, 688 s with the 86 s test build):** prodLike-v1 24/24 (271 s), repeat 24/24 (220 s);
+  v1-quarantine AC-08 1/1 (54 s), repeat 1/1 (53 s); acceptance-guard PASS (24 classes in 4 trx). The CI limit of `prodlike-v1`
+  (75 min, provisional) stays until the PR's run measures the job with its stack start.
+- P5 prodlike job (journey, main, isolated, s2s42) on a fresh stack with -Repeat: started 01:50Z (`artifacts/plan65/p5/prodlike.log`).
+
+- **P5 prodlike job (journey, main, isolated, s2s42) with -Repeat on a fresh stack, 01:50-03:22Z (5485 s):** the job's Chromium step
+  needs sudo here, so it ran with `-Classes` = every class of those stages but the browser class AcUx67 (run by hand later). First
+  pass: journey 1/1, main 95/95 (962 s), the 8 isolated classes all Pass, s2s42: AcWf46PolicyOrphan 1/1, AcS2s42 8/9 — Ac42i needs
+  `kubectl`, absent here (the prompt's known local-only failure). Second pass on the same stack: journey 1/1; isolated all Pass;
+  main 75/95 — the 20 are AC-IAM-53a, AC-PAY-54 (6), 55 (2), 56 (5), 58 (6), which take payroll months or a framework code of their
+  stack once and stop themselves with "start a fresh stack" (by design since PLAN-53..58; their repeat is not possible on one
+  stack); s2s42: Ac42i again (kubectl) and Ac46j «تعذّر الوصول إلى محرك الاعتماد» — the 46j flake that PR #68 (FIX-WF46J, another
+  session) fixes; it passed in the first pass. Old plans' stage folders moved to `artifacts/plan65/old-stages/`.
+- identity + compensation with -Repeat on a fresh stack: started 03:23Z (`artifacts/plan65/p5/identity.log`).
+
+- **identity + compensation with -Repeat, 03:23-04:17Z (3293 s, stack 935 s):** identity 8/8 (700 s) and 8/8 (642 s); compensation
+  8/8 (459 s) and 8/8 (526 s); guard PASS. Then a fresh stack for the cycle (`artifacts/plan65/p5/cycle.log`), kept up for AcUx67 by
+  hand and AC-V1-65a's negative.
+
+- **cycle (04:17-04:40Z):** fresh stack 932 s; AcPay59FullCycle 1/1 (407 s), guard PASS. Same stack: **AcUx67 by hand** (Chromium
+  already installed; the job's install needs sudo) 7/7 (182 s). AC-V1-65a's negative is lab-only by PLAN-41's design
+  (`ACCEPTANCE_SIMULATE_MISSING` forces the lab profile), so it runs on the lab stack, on AC-25 (AC-02 never calls RequireData).
+- **settlement (04:44-05:04Z, 1200 s):** AcSep64FinalSettlement 9/9, guard PASS.
+- **leastpriv decision:** the local run reuses `hr-migrate:local` of `40903344` (5.1 GB; 10.4 GB free): no migration, model snapshot,
+  bootstrap file or the Migrator Dockerfile changed since; CI builds its own from the PR's commit.
+- lab:main on a fresh lab stack, kept up for the negative: started 05:04Z (`artifacts/plan65/p5/lab-main.log`).
+
+- **lab:main (05:04-05:30Z, 1579 s, stack ~900 s):** 134/134 (651 s), guard PASS (29 classes). The negative on that used stack did not
+  reach its planted point: AC-25's own gate («agency A already has a payroll run of August 2027: start a fresh stack») came first, and
+  the job said so («did not reach its scenario»). Rerun first thing on the fresh lab stack that lab-rest needs
+  (`artifacts/plan65/p5/lab-rest.log`, started 05:31Z).
+
+- **AC-V1-65a negative (05:46Z, fresh lab stack):** `ACCEPTANCE_SIMULATE_MISSING=Ac25FraudHoldTests.Fraud_hold_blocks_pay_until_four_eyes_release`:
+  the job FAIL (rc 1), the guard names the required scenario «Blocked — Simulated by ACCEPTANCE_SIMULATE_MISSING», and the run's
+  evidence summary lists AC-25 with its owner PLAN-58 (`artifacts/plan65/p5/negative-65a-summary.md`).
+- **lab-rest on that stack (05:47-05:55Z):** lab journey 1/1, lab isolated (AcHcm26 5/5, AcHcm27 4/4, …) Pass, guard PASS.
+- leastpriv started 05:56Z (`artifacts/plan65/p5/leastpriv.log`).
+
+- **leastpriv try 1 (05:56-06:00Z):** `up -d --wait` exited 1 right after Keycloak's 4-minute reconcile; the same `up` on that stack
+  then answered 0 (transient). Rerun from scratch at 06:02Z: stack up in 403 s, tests started.
+- **STOP: the machine shut down at 06:21:49Z** (journal: an orderly systemd shutdown; it booted again at 11:52Z on kernel 7.0.0-44,
+  from 6.14.0-37) — 5 h 31 min. The leastpriv run was killed (137). After the boot: keep-awake again (`systemd-inhibit` PID 37978);
+  the half-restored `hrm-leastpriv` stack taken down with its volumes; four `reports/tenant-assignment-*.json` that AC-08's script wrote
+  moved to `artifacts/plan65/p5/tenant-assignment/` (not to commit).
+
+- **leastpriv (11:58-12:09Z, 663 s):** stack 209 s; AcOps38FirstBoot + AcTen48LeastPrivilege 9/9 (421 s); guard PASS. `main` unchanged
+  (`87c19e26`); PR #68 still open.
+- pol49 then final on one fresh prod-like stack: started 12:10Z (`artifacts/plan65/p5/pol49-final.log`).
+
+- **pol49 + final on one fresh stack (12:10-12:29Z, stack ~990 s):** AcPol49EnforceOverlay 2/2, AC-10 1/1 (its withdraw-all restore),
+  guard PASS. **final** found two bugs of `AcV1Wave1ClosureTests` that CI would have hit, fixed: (1) V1_65c read the second pass's
+  evidence only under the final stage's own folder; in a stage job it is in the repeated stage's folder: it now searches every stage
+  folder it sees, limited to the stages marked repeat (as for the test results); (2) V1_65a counted its own group's folders (AC-V1-65,
+  AC-QA-41), still being written, as Incomplete: they are left to the guard, which judges them after the run. Local layout: the final
+  stage seeds stage folders by CI's stage-job names, so the local folders were renamed to them (`prodlike`, `prodlike-v1`, …).
+  Rerun: V1_65c Pass (24 classes, 25 tests passed in both passes, 25 evidence folders compared, no difference); V1_65g Pass; V1_65a
+  and AC-QA-41e fail for the local reasons only: 82 folders Stale (the images were built from `3650a4d8`, the evidence is of
+  `6d5f9d52`), AcUx67 not in a stage folder (run by hand), Ac42i (no kubectl); no Fail, no Blocked.
+
+- **P-16 scripts (12:35Z):** sep064..060, pay059, pay058, lva057, pay056, pay055, pay054, iam053..050, ux067, syr001, syr003,
+  str002-control-catalog, int037-wiring-check, lint-compose (production 22 services, single-host 24): PASS. Three were red because of
+  P1, fixed in the tests (no validator changed): sep061 and pay059 read `[RequiredAcceptance]` directly above `public class`, and P1's
+  traits sat between: in the 85 acceptance/E2E classes the `Plan`/`Wave` traits now come first; pay058 refuses any file that names the
+  deleted audit fixture, and my SQL guard asserted its absence by name: that line is gone (pay058-validate itself holds the fixture
+  out). `acceptance-baseline-validate -Committed`: red as in P0 (the stale committed evidence; P9). `pol049-validate`: FAIL (28) as in
+  P0 (owner POL). Unit guard filter 168/168.
+
+- **Independent review (one read-only subagent, 12:45-13:00Z).** No weakened test, no signature, no committed evidence, the four
+  product fixes sound. Findings and what was done:
+  - (medium) AC-06 classified its new employee by SQL (`AcceptancePayrollRegime.ClassifyEmployeeRecordAsync`: an INSERT and two
+    UPDATEs), outside P-4's allowances: **fixed** — central-a resolves the UnclassifiedRegime exception the creation opened on HR.Core's
+    screen … — on the stack (13:37Z) that failed: an employee made on HR.Core's form gets **no** UnclassifiedRegime exception (one opens
+    only on a recruitment hire or the seed's backfill) and no screen sets his regime — a product gap, recorded for a later plan (HCM/SYR:
+    classify a hand-created employee). AC-06 now takes, each run, a random seeded law50 employee of BR1's subtree (not a fixed seed id,
+    no open transfer, no separation) and transfers him; no SQL write. Run twice on one stack (13:39Z): two different employees, each
+    saga Completed with its four parties, the request Executed, br1-mgr 200 → 403, br2-mgr 403 → 200, records 1 → 2. AC-02 1/1 beside.
+    (The SQL helper stays for PLAN-6x's leaver fixture, unchanged.)
+  - **Seeded counts by psql** (rows created before the stack was ready, 13:36:41Z): DATA-AUTH 73, DATA-DIRECTORY 64, DATA-SEPARATION 86.
+  - (medium) the eight «الحالة» lines said «عولجت» before `main`'s run exists, and G-QA-09's claimed unique data for every AC:
+    **fixed** — «قيد الإغلاق», closed with the run id in P9; the unique-data claim limited to the repeated v1 group (AC-24/25 keep fixed
+    months on lab).
+  - (medium) the CI step looks up no run id (no token there): **fixed offline** — a Done card's run line must be the run that recorded
+    its evidence (`metadata.json` `ciRunId`), and its folders must be among its scope `acs`; the gh lookup stays where a token is.
+    Negative fixtures added (a failed folder, a signature without a name, a foreign AC, a wrong run, claims in a list item and a table
+    row, a commit outside `main`'s history); the claim scan reads list items and table rows.
+  - (low-medium) guard holes: rule (b) now catches `true || x` (not `== true || x`) and `x | true`; rule (a) reads the nearest
+    declaration of a bare variable and a seed id's `ToString("D")`; the SQL guard reads `UPDATE "T" e SET`. Planted samples now 7 + 7
+    constants/tautologies and the aliased UPDATE. `PAY_004_ARREARS.md`'s overview and `WF_002_WORK_INBOX.md`'s validation corrected.
+  - (low) AC-20 required on prod-like with provesClaim false: kept false (the services there connect as the stack's administrator; the
+    roles' isolation is proved, the running confinement only on leastpriv), its reason rewritten.
+  - Recorded, not changed: AC-30's 401 proves the audience boundary, the scope policy (403) is not reached; a non-platform user without a
+    tenant claim still gets the client's `X-Tenant-ID` through the gateway (pre-existing; for TEN/IAM in wave 2 — the fix commit's
+    message overstates its reach, the PR and the report say it exactly); the link token is in the gateway audit's `Path` (5 minutes at
+    most); V1_65a sees no policy/leastpriv/meta stage (the guard of the merge judges them); prodlike-v1's limit set from the PR's runs;
+    AC-24/25 stay on lab (their payroll months are lab-main's in the registry; they cannot repeat on one stack).
+- The fresh-clone CI run on `dd93d4e1` stopped at «Check pending EF model changes» (13:10Z; 75 steps passed by then, among them every
+  guard, «Doc truth (V1)», the formatting and the Release build `-warnaserror`) so the review's fixes build in its place; it runs again on
+  the final commit.
 
 ## Next step (exact)
 

@@ -1,5 +1,5 @@
 // PLAN-65 (AC-V1-65d): a planted acceptance class, never compiled. The guard
-// Evidence_values_come_from_what_the_test_read must find five calls whose evidence is a constant.
+// Evidence_values_come_from_what_the_test_read must find seven calls whose evidence is a constant.
 public class AcPlantedConstantEvidenceTests
 {
     [SkippableFact]
@@ -8,9 +8,21 @@ public class AcPlantedConstantEvidenceTests
         r.WriteDbChecks(new { crossBranchDenied = true, rows });
         r.WriteAfter(new { br1MgrCanAccess = AcceptanceSeedIds.EmpBr1Id });
         r.WriteScenarioDbChecks(new { AcceptanceSeedIds.AgencyAId, count });
-        var checks = new { v2EffectiveToClosedOnPublish = true };
-        r.WriteDbChecks(checks);
+        var flags = new { v2EffectiveToClosedOnPublish = true };
+        r.WriteDbChecks(flags);
         r.WriteAudit(new Dictionary<string, object> { ["masked"] = false });
+        r.WriteAfter(new { tenant = AcceptanceSeedIds.AgencyAId.ToString("D") });
+
+        // Honest, and named like the constant of the next method (the guard reads the nearest declaration).
+        var checks = new { read = rows.Count };
+        r.WriteDbChecks(checks);
+    }
+
+    [SkippableFact]
+    public async Task Reuses_a_name_with_a_constant()
+    {
+        var checks = new { denied = true };
+        r.WriteDbChecks(checks);
 
         // Honest: values the test read.
         r.WriteDbChecks(new { denied = status == HttpStatusCode.Forbidden, tenantId = row.TenantId, note = "true" });
