@@ -69,7 +69,7 @@
 - **معايير القبول:** فقد node أو instance لا يوقف الخدمة فوق SLO؛ النشر rolling دون جلسات مكسورة؛ autoscaling لا يكرر jobs؛ topology موثقة وكودية.
 - **التحقق:** node drain/failure، rolling deploy، load أثناء failure، وتحقق zone distribution.
 - **الاعتماديات:** DEP-001, DB-001.
-- **الحالة:** Done (قصص A–E)
+- **الحالة:** Blocked — لا دليل حي (PLAN-65، D-V1-1): تمارين التوافر = الموجة 2 (AC-34/35/36 لا تثبت الادعاء). الحالة السابقة: Done (قصص A–E)
 - **أدلة الإغلاق:**
   - ADR: [ADR-OPS-001-orchestrator.md](../ADR-OPS-001-orchestrator.md) — Kubernetes + multi-AZ؛ Compose = non-HA
   - طوبولوجيا: [OPS_HA_TOPOLOGY.md](../OPS_HA_TOPOLOGY.md)؛ بوابة DEP: [DEP_001_RELEASE_GATE.md](../DEP_001_RELEASE_GATE.md)
@@ -86,7 +86,7 @@
 - **معايير القبول:** failover لكل مكون ضمن الزمن المعتمد ودون data loss فوق RPO؛ clients يعيدون الاتصال؛ split-brain محمي؛ upgrades مجربة.
 - **التحقق:** kill primary/leader/node، network partition controlled، consistency reconciliation.
 - **الاعتماديات:** OPS-001.
-- **الحالة:** Done (قصص A–E)
+- **الحالة:** Blocked — لا دليل حي (PLAN-65، D-V1-1): تمارين التوافر = الموجة 2 (AC-34/35/36 لا تثبت الادعاء). الحالة السابقة: Done (قصص A–E)
 - **أدلة الإغلاق:**
   - ADR: [ADR-OPS-002-data-ha.md](../ADR-OPS-002-data-ha.md)؛ طوبولوجيا: [OPS_DATA_HA_TOPOLOGY.md](../OPS_DATA_HA_TOPOLOGY.md)
   - Kustomize: `deploy/k8s/data/` (`staging-data-ha` / `production-data-ha`) — CNPG Cluster+Pooler، RabbitMQ 3، Keycloak ISPN، MinIO 4
@@ -102,7 +102,7 @@
 - **معايير القبول:** restore كامل ونقطي ناجح في بيئة معزولة؛ FileStorage ضمن النطاق؛ قياس RPO/RTO الفعلي؛ تنبيه عند تأخر/فساد النسخ؛ وصول backup بأقل صلاحية.
 - **التحقق:** restore شهري مؤتمت، checksum، حذف/تلف متعمد، ومقارنة business counts.
 - **الاعتماديات:** OPS-002, FILE-001.
-- **الحالة:** Done (قصص A–E)
+- **الحالة:** Blocked — لا دليل حي (PLAN-65، D-V1-1): اختبار الاستعادة تمرين من الموجة 2 (AC-35 لا يثبت الادعاء). الحالة السابقة: Done (قصص A–E)
 - **أدلة الإغلاق:**
   - ADR: [ADR-OPS-003-backup-pitr.md](../ADR-OPS-003-backup-pitr.md)؛ طوبولوجيا: [OPS_BACKUP_TOPOLOGY.md](../OPS_BACKUP_TOPOLOGY.md)
   - جرد dump كامل + `file_storage_db` + checksum/catalog؛ دور `hrm_backup` (`scripts/sql/create-hrm-backup-role.sql`)
@@ -119,7 +119,7 @@
 - **معايير القبول:** tabletop ثم technical failover ناجحان؛ أصحاب القرار معروفون؛ لا RTO/RPO تخميني؛ العودة للموقع الأساسي مجربة؛ الفجوات تتحول لبطاقات.
 - **التحقق:** DR drill دون خطوات يدوية غير موثقة، وقياس الزمن والفقد.
 - **الاعتماديات:** OPS-003.
-- **الحالة:** Done (قصص A–E)
+- **الحالة:** Blocked — لا دليل حي (PLAN-65، D-V1-1): تمارين DR وRTO/RPO = الموجة 2 (AC-34/36 نص عقد لا تمرين). الحالة السابقة: Done (قصص A–E)
 - **أدلة الإغلاق:**
   - ADR: [ADR-OPS-004-dr-rto-rpo.md](../ADR-OPS-004-dr-rto-rpo.md)؛ BIA: [OPS_DR_BIA_RTO_RPO.md](../OPS_DR_BIA_RTO_RPO.md)
   - طوبولوجيا: [OPS_DR_TOPOLOGY.md](../OPS_DR_TOPOLOGY.md)؛ اتصال: [OPS_DR_COMMUNICATION_TREE.md](../OPS_DR_COMMUNICATION_TREE.md)
@@ -135,7 +135,7 @@
 - **معايير القبول:** إنشاء staging من الصفر آلياً؛ drift يكتشف ويمنع؛ الأسرار مراجع لا قيم؛ production changes عبر PR وموافقة؛ destroy protections للبيانات.
 - **التحقق:** clean-room provision، drift injection، disaster bootstrap.
 - **الاعتماديات:** OPS-001, IAM-004.
-- **الحالة:** Done (قصص A–E)
+- **الحالة:** Blocked — لا دليل حي (PLAN-65، D-V1-1): لا AC حي لـ IaC وإدارة الإعداد. الحالة السابقة: Done (قصص A–E)
 - **أدلة الإغلاق:**
   - ADR: [ADR-OPS-005-iac.md](../ADR-OPS-005-iac.md)؛ طوبولوجيا: [OPS_IAC_TOPOLOGY.md](../OPS_IAC_TOPOLOGY.md)
   - Terraform: `terraform/modules/*` + `envs/{staging,production,dr-secondary}` + remote state example
@@ -152,7 +152,7 @@
 - **معايير القبول:** رحلة مستخدم تتبع end-to-end؛ جميع الخدمات تظهر في service map؛ لا PII خام؛ dashboards تكتشف توقف consumer أو تراكم outbox.
 - **التحقق:** synthetic journey، trace completeness، PII scan، ومقارنة inventory.
 - **الاعتماديات:** OPS-001.
-- **الحالة:** Done (قصص A–E)
+- **الحالة:** Blocked — لا دليل حي (PLAN-65، D-V1-1): لا AC حي للقياس عن بعد. الحالة السابقة: Done (قصص A–E)
 - **أدلة الإغلاق:**
   - ADR: [ADR-OBS-001-telemetry.md](../ADR-OBS-001-telemetry.md)؛ طوبولوجيا: [OBS_TELEMETRY_TOPOLOGY.md](../OBS_TELEMETRY_TOPOLOGY.md)
   - جرد: [OBS_SERVICE_INVENTORY.md](../OBS_SERVICE_INVENTORY.md)؛ PII/sampling: [OBS_TELEMETRY_PII_AND_SAMPLING.md](../OBS_TELEMETRY_PII_AND_SAMPLING.md)
@@ -170,7 +170,7 @@
 - **معايير القبول:** كل alert له مالك وسبب وفعل؛ Alertmanager يصل قناة حقيقية؛ alerts تختبر؛ SLO يعكس رحلة لا مجرد process up؛ تقارير شهرية.
 - **التحقق:** alert fire drills، black-box probes، ومراجعة false positives.
 - **الاعتماديات:** OBS-001.
-- **الحالة:** Done (قصص A–E)
+- **الحالة:** Blocked — لا دليل حي (PLAN-65، D-V1-1): لا AC حي لـ SLI/SLO والتنبيهات. الحالة السابقة: Done (قصص A–E)
 - **أدلة الإغلاق:**
   - ADR: [ADR-OBS-002-slo-alerts.md](../ADR-OBS-002-slo-alerts.md)؛ كتالوج: [OBS_SLO_CATALOG.md](../OBS_SLO_CATALOG.md)
   - طوبولوجيا: [OBS_ALERTING_TOPOLOGY.md](../OBS_ALERTING_TOPOLOGY.md)؛ runbooks: [OBS_ALERT_RUNBOOKS.md](../OBS_ALERT_RUNBOOKS.md)
@@ -202,7 +202,7 @@
 - **معايير القبول:** حجم الهدف وheadroom موثقان؛ SLO محقق تحت peak وfailure؛ لا تسرب ذاكرة/connection/queue؛ degradation معلوم وآمن؛ capacity plan لمدة 24 شهراً.
 - **التحقق:** تقارير موقعة، raw results، repeatability، وprofiling لأعلى ثلاثة اختناقات.
 - **الاعتماديات:** PERF-001, OPS-002.
-- **الحالة:** Done
+- **الحالة:** Blocked — لا دليل حي (PLAN-65، D-V1-1): لا AC حي للحمل والإجهاد (الموجة 2). الحالة السابقة: Done
 - **أدلة الإغلاق:**
   - ADR: [ADR-NFR-001-capacity-load.md](../ADR-NFR-001-capacity-load.md)؛ نموذج: [NFR_CAPACITY_MODEL.md](../NFR_CAPACITY_MODEL.md)؛ طوبولوجيا: [NFR_LOAD_TOPOLOGY.md](../NFR_LOAD_TOPOLOGY.md)
   - Seed: `scripts/nfr-seed-synthetic.ps1` / `.sh`؛ harness: `perf/k6/*` + `scripts/nfr-k6-run.*` + `docker-compose.load.yml`
@@ -217,7 +217,7 @@
 - **معايير القبول:** لا فساد صامت؛ retries bounded مع jitter؛ circuit breakers لا تخفي الخطأ؛ alarms تسبق SLO breach حيث أمكن؛ runbooks محدثة من النتائج.
 - **التحقق:** جدول game days، فرضيات ونتائج ومتابعات، وإعادة الاختبار بعد الإصلاح.
 - **الاعتماديات:** OPS-004, OBS-002.
-- **الحالة:** Done
+- **الحالة:** Blocked — لا دليل حي (PLAN-65، D-V1-1): لا AC حي للفشل والفوضى (الموجة 2). الحالة السابقة: Done
 - **أدلة الإغلاق:**
   - ADR: [ADR-NFR-002-chaos-recovery.md](../ADR-NFR-002-chaos-recovery.md)؛ كتالوج: [NFR_CHAOS_CATALOG.md](../NFR_CHAOS_CATALOG.md)؛ طوبولوجيا: [NFR_CHAOS_TOPOLOGY.md](../NFR_CHAOS_TOPOLOGY.md)
   - Harness: `docker-compose.chaos.yml` + `scripts/nfr-chaos-inject|restore.*`

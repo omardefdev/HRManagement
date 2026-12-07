@@ -1,0 +1,16 @@
+{
+  "card": "PLAN-65",
+  "description": "Fixture: must fail (run with -DocsDir testdata/qa/doc-truth/fail/docs).",
+  "cards": [
+    {
+      "id": "ZZ-001",
+      "file": "testdata/qa/doc-truth/fail/docs/completion-backlog/99-FIXTURE.md"
+    }
+  ],
+  "documents": [
+    {
+      "path": "testdata/qa/doc-truth/fail/docs/FIXTURE_READY_UAT_PACK.md",
+      "kind": "uat-pack"
+    }
+  ]
+}

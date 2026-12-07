@@ -1,4 +1,4 @@
-# EXT-003 — حزمة UAT (ReadyForSign-off)
+# EXT-003 — حزمة UAT (Template)
 
 توقيعات: Payroll + Finance Integration.
 
@@ -16,4 +16,4 @@
 | U10 | ext003-treasury-payment-validate | PASS | |
 | U11 | Ext003* unit | نجاح | |
 
-**الحالة:** ReadyForSign-off — treasury/payment channel gate pack.
+**الحالة:** Template — قالب لم يوقَّع بعد (D-V1-2، PLAN-65): يوقّعه مالك المنتج بملء عمود التوقيع (الاسم والدور والتاريخ) وربط كل سطر بمجلد دليل حي من `acceptance-evidence/` من تشغيل `main`. treasury/payment channel gate pack.

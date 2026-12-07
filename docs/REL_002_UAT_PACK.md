@@ -1,4 +1,4 @@
-# REL-002 — حزمة UAT (ReadyForSign-off)
+# REL-002 — حزمة UAT (Template)
 
 | # | سيناريو | نتيجة متوقعة | توقيع |
 |---|---|---|---|
@@ -13,4 +13,4 @@
 | U9 | Readiness blockedOn columns | UAT/TRN/MIG/ONB/SRE/SUP ظاهرة | |
 | U10 | لا ادعاء National ATO | خارج النطاق موثّق | |
 
-**الحالة:** ReadyForSign-off — التوقيع الخارجي متعدد السلطات ضمن **UAT-001** (يبقى Blocked على REL-002).
+**الحالة:** Template — قالب لم يوقَّع بعد (D-V1-2، PLAN-65): يوقّعه مالك المنتج بملء عمود التوقيع (الاسم والدور والتاريخ) وربط كل سطر بمجلد دليل حي من `acceptance-evidence/` من تشغيل `main`. التوقيع الخارجي متعدد السلطات ضمن **UAT-001** (يبقى Blocked على REL-002).

@@ -376,6 +376,7 @@
 - **الأثر:** «Done» في أربع بطاقات لا يقابلها فصل واحد مكتمل في أي بيئة. والاختبارات الخضراء لا تكشف G-SEP-01..05.
 - **الإصلاح المقترح:** سيناريوهات `AC-SEP-*` بأدلة حية على ملف الإنتاج الشبيه، ورحلة E2E من طلب الفصل حتى إخلاء المنصب، واختبارات تستخدم المستهلكين الحقيقيين والرسالة كما تنشرها الـsaga، وتصحيح الوثائق.
 - **الخطة:** [PLAN-65](acceptance-plans/PLAN-65-wave1-verification-docs.md)
+- **الحالة (2026-12-07، PLAN-65):** عولجت في الوثائق: FUN-002 وDOM-001 وINT-003 و`FUN_002_VERIFICATION.md` `Blocked` حتى `AC-SEP-60`..`AC-SEP-64` في تشغيل `main` وتوقيع المالك؛ وحزمة UAT «Template»؛ و`FUN_002_JOURNEY_MATRIX.md` يضم طرفي التأمين الصحي (HR.Health، PLAN-62) والطلبات المعلقة (PLAN-63). والدليل الحي: تشغيل Acceptance على `main` بعد دمج PLAN-65، ورقمه ونتيجته في `reports/plan65-final-report.md`.
 
 ### 4.6 تقاطعات مع الدراسات الأخرى
 - → IAM: لا نطاق وحدة على قائمة الفصل وتفاصيله ([SeparationRecordHandlers.cs:36-53](../src/Services/HRContracts/HR.Contracts.Application/Features/SeparationRecords/SeparationRecordHandlers.cs))، ولا على المعالج، ولا على `EndOfService` ([EndOfServiceController.cs:39-65](../src/Services/Payroll/Payroll.Web/Controllers/EndOfServiceController.cs))، ولا على `ProcessInterventions` ([ProcessInterventionsController.cs:21-54](../src/Services/HRContracts/HR.Contracts.Web/Controllers/ProcessInterventionsController.cs)). بينما الإجازات والسلف في الخدمة نفسها لها نطاق.

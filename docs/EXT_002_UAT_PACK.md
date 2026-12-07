@@ -1,4 +1,4 @@
-# EXT-002 — حزمة UAT (ReadyForSign-off)
+# EXT-002 — حزمة UAT (Template)
 
 توقيعات: Integration + Privacy.
 
@@ -14,4 +14,4 @@
 | U8 | ext002-civil-registry-validate | PASS | |
 | U9 | Ext002* unit | نجاح | |
 
-**الحالة:** ReadyForSign-off — civil-registry contract gate pack.
+**الحالة:** Template — قالب لم يوقَّع بعد (D-V1-2، PLAN-65): يوقّعه مالك المنتج بملء عمود التوقيع (الاسم والدور والتاريخ) وربط كل سطر بمجلد دليل حي من `acceptance-evidence/` من تشغيل `main`. civil-registry contract gate pack.

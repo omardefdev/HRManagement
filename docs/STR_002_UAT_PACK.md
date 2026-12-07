@@ -1,4 +1,4 @@
-# STR-002 — حزمة UAT (ReadyForSign-off)
+# STR-002 — حزمة UAT (Template)
 
 توقيعات: Legal + Privacy + CISO + HR/Finance.
 
@@ -15,4 +15,4 @@
 | U9 | GOV-002 غير منسوخ | إشارة register فقط | |
 | U10 | Readiness blockedOn SYR/SYD | لا إغلاق وهمي | |
 
-**الحالة:** ReadyForSign-off — كتالوج ضوابط؛ المدونة المصدّقة = SYR-001 لاحقاً.
+**الحالة:** Template — قالب لم يوقَّع بعد (D-V1-2، PLAN-65): يوقّعه مالك المنتج بملء عمود التوقيع (الاسم والدور والتاريخ) وربط كل سطر بمجلد دليل حي من `acceptance-evidence/` من تشغيل `main`. كتالوج ضوابط؛ المدونة المصدّقة = SYR-001 لاحقاً.

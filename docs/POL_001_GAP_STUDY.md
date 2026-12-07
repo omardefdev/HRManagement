@@ -484,6 +484,7 @@
   - تصحيح البطاقة والمصفوفة وADR وFUN_005 والأطروحة وسجل المجالات.
   - ربط حراس ProdPolicy بالمسار الحقيقي أو حذفها.
 - **الخطة:** [PLAN-65](acceptance-plans/PLAN-65-wave1-verification-docs.md)
+- **الحالة (2026-12-07، PLAN-65):** عولجت في الوثائق والاختبارات: حالة واحدة لـ live-policy-engine في البطاقة و`PROD_001_VERIFICATION.md` وحزمة UAT كما في `policy-platform-matrix.json` (Satisfied: خمسة مجالات بوضع Shadow في الإنتاج، D-POL-13)؛ وحراس `IPolicyPlatformClaimGuard` المختبرة وحدها لا تُذكر دليلاً؛ وAC-09 يثبت Shadow بسطر الدفتر، وAC-10 يثبت Enforce على مكدس pol49 بمسودة وأربع عيون ونشر ورفض فعلي ثم استعادة. والدليل الحي: تشغيل Acceptance على `main` بعد دمج PLAN-65، ورقمه ونتيجته في `reports/plan65-final-report.md`.
 - **التحقق المطلوب:**
   - مجلدات `acceptance-evidence/AC-09`، `AC-10`، `AC-POL-*` بالعناصر الثمانية ونتيجة لكل سيناريو.
   - سالب: لا اختبار قبول للمحرك ينجح دون شرطه المسبق.

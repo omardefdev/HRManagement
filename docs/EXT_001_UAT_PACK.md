@@ -1,4 +1,4 @@
-# EXT-001 — حزمة UAT (ReadyForSign-off)
+# EXT-001 — حزمة UAT (Template)
 
 توقيعات: National IAM + Security Architecture.
 
@@ -14,4 +14,4 @@
 | U8 | ext001-federation-validate | PASS | |
 | U9 | Ext001* unit | نجاح | |
 
-**الحالة:** ReadyForSign-off — federation/assurance gate pack.
+**الحالة:** Template — قالب لم يوقَّع بعد (D-V1-2، PLAN-65): يوقّعه مالك المنتج بملء عمود التوقيع (الاسم والدور والتاريخ) وربط كل سطر بمجلد دليل حي من `acceptance-evidence/` من تشغيل `main`. federation/assurance gate pack.

@@ -21,7 +21,7 @@ CRUD بطاقة/أصل/أجهزة موجود مع تفاعل فصل جزئي، �
 | أصول | فهرس فريد للتعيين المفتوح؛ Lost + IsPrivileged |
 | IT | ProvisioningStatus Failed/Retry؛ فصل يفصل الأجهزة |
 | Auth Retry | SyncFromKeycloak القائم (لا إعادة بناء IAM-004) |
-| UAT | ReadyForSign-off (`FUN_005_UAT_PACK.md`) |
+| UAT | `FUN_005_UAT_PACK.md` Template (لم توقَّع بعد؛ D-V1-2) |
 | خارج النطاق | FUN-006؛ طابعات فعلية؛ مخزون وطني كامل |
 
 ## العواقب

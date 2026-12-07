@@ -1,4 +1,4 @@
-# MIG-004 — حزمة UAT (ReadyForSign-off)
+# MIG-004 — حزمة UAT (Template)
 
 توقيعات: Data Quality + Privacy.
 
@@ -15,4 +15,4 @@
 | U9 | mig004-match-validate | PASS | |
 | U10 | Mig004* unit | نجاح | |
 
-**الحالة:** ReadyForSign-off — identity match/merge gate pack.
+**الحالة:** Template — قالب لم يوقَّع بعد (D-V1-2، PLAN-65): يوقّعه مالك المنتج بملء عمود التوقيع (الاسم والدور والتاريخ) وربط كل سطر بمجلد دليل حي من `acceptance-evidence/` من تشغيل `main`. identity match/merge gate pack.

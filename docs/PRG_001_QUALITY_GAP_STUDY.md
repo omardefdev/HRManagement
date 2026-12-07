@@ -300,6 +300,7 @@
   - جعل كل سيناريو قابلاً للإعادة (معرّفات فريدة أو إعادة ضبط).
   - توسيع الاختبار المعماري ليكشف `db-checks` الثابتة و`||` التحصيلية.
 - **الخطة:** [PLAN-65](acceptance-plans/PLAN-65-wave1-verification-docs.md)
+- **الحالة (2026-12-07، PLAN-65):** عولجت في الاختبارات: AC-01..37 المطلوبة تقرأ `db-checks` من استعلامات psql حقيقية، ولكل حالة رفض واحد مقرر، والنقل (AC-06) والتعيين (AC-15) حقيقيان، ونمطا السياسة عبر المجال (AC-09 Shadow، AC-10 Enforce)، والبيانات فريدة لكل تشغيل، وكل صنف مطلوب يحمل `[RequiredAcceptance]` ووسمي `Plan` و`Wave`. وحراس الدليل الوهمي (`AcceptanceSkipPatternArchitectureTests`: لا ثابت في db-checks ولا تحصيل حاصل؛ `AcceptanceScriptSqlWriteTests`: لا SQL يكتب في سكربت قبول إلا المسمّى في `tests/acceptance/sql-write-allowlist.json`) حمراء على الملفات المزروعة في `testdata/qa/false-evidence/`. ومجموعة `prodlike-v1` تُشغَّل مرتين على المكدّس نفسه. والدليل الحي: تشغيل Acceptance على `main` بعد دمج PLAN-65، ورقمه ونتيجته في `reports/plan65-final-report.md`. وما وجدته الاختبارات المقوّاة من عيوب منتج (AC-03، AC-05، AC-15، AC-29) أُصلح في PLAN-65 باختبارات انحدار.
 - **التحقق المطلوب:**
   - موجب: تشغيلان متتاليان لـ AC-01..37 على المكدّس نفسه بالنتيجة نفسها.
   - سالب: حذف أصل البذرة لـ AC-33 ← الوظيفة حمراء (Required)، لا Pass ولا Skip.
@@ -391,6 +392,7 @@
   - كل «Done» يحمل رابط تشغيل CI أو مجلد أدلة بـ`gitSha`.
   - مدقّق يرفض «Done» بلا رابط.
 - **الخطة:** [PLAN-65](acceptance-plans/PLAN-65-wave1-verification-docs.md)
+- **الحالة (2026-12-07، PLAN-65):** عولجت في الوثائق: `scripts/v1-doc-truth-validate.ps1` (خطوة CI «Doc truth (V1)») يفرض على البطاقات والوثائق الـ37/74 في `docs/qa/v1-card-scope.json` ألا «Done» بلا الدليل الحي وتشغيل CI والتوقيع، ولا «ReadyForSign-off» بلا توقيع؛ فصارت البطاقات الـ37 `Blocked` بسبب، وحزم UAT الـ46 في النطاق «Template»، و`QA_COVERAGE_VERIFICATION.md` برقم آخر تشغيل CI، و`QA_E2E_VERIFICATION.md` بالأمر المصحّح و«47 حالة: رحلة حقيقية واحدة و46 فحص سطح»، و`test-count-registry.json` يولَّد في CI على HEAD. والدليل الحي: تشغيل Acceptance على `main` بعد دمج PLAN-65، ورقمه ونتيجته في `reports/plan65-final-report.md`.
 - **التحقق المطلوب:**
   - موجب: المدقّق ينجح على الوثائق المصحّحة.
   - سالب: إضافة «Done» بلا رابط ← المدقّق يفشل.

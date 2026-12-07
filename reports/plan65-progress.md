@@ -65,7 +65,70 @@ Finished (UTC): 2026-12-06T23:12:03Z (inventories and baseline: 22:40Z → 2026-
   - SQL guard: `scripts/**/acceptance-*.ps1`; the allowlist matches file + statement + exact line content; stale entries fail.
     AC-08's script now seeds a new orphan per run (no UPDATE reset, no DELETE).
 
+- P1 work done (uncommitted, 01:20Z): guards (a)-(d) + SQL guard + planted negatives; Plan/Wave traits on every class (script
+  `scratchpad/traits.py`); `[RequiredAcceptance]` on the required classes that lacked it (Ac24, AcEst*, AcHcm06, the infra classes);
+  ~45 constant-evidence calls outside P2 fixed by writing the values the tests read (EST-10/11/12/16/18, HCM-22/25/29/32, IAM-51/52,
+  INT-37, OPS-38/39 (+VPS), CareersRef VPS, POL-47 VPS, POL-49 x2, S2S-42 x3, TEN-48 x3, WF-23, WF-46, AC-11, AC-12, AC-14, AC-17,
+  AC-35, AC-36); Int003 tautology split into two outcomes; E2E HIR-H1/SEP-H1 assert 200; rule (b) also catches
+  «Ok || Status is >= 200 and < 500»; `SharedKernel/Payroll/ArrearsLedgerEntry.cs` deleted, `PAY_004_ARREARS.md` rewritten on the
+  used entity (Status Blocked, settlement = wave 2), `V1DocTruthFalseEvidenceTests` (AC-V1-65f). Disk: build cache of this repo
+  pruned by id (11 → 15 GB free). Images: P2 dev runs use the existing local images (PLAN-64's tree; service code differs only by the
+  deleted unused file); the full rebuild is P5's.
+- Remaining rule-(a) offenders: only P2's classes (Ac01..10, 19, 26, 27, 31, 32).
+
+- **P1 committed** `25567394` (00:00Z; guards, traits, the old patterns, the rewritten AC classes, AC-V1-65f). Unit filter
+  (AcceptanceSkipPattern, AcceptanceScriptSqlWrite, V1DocTruth, CiStepsParity, Qa066, Pay059, DatedObligations, Pay004): 182/182 after
+  AC-20's tag; acceptance static classes (CiScope, EvidenceSummary, Gate, Coverage, V2Catalog, TenantConsistency, RecruitmentStatesFile):
+  78/78. Format: whitespace fixed and verified on every changed .cs.
+- **Gitleaks** flagged my own P0 progress line «ED25519 key SHA256:…» (generic-api-key). Nothing was pushed: the two commits were
+  rebuilt with `git commit-tree` (the line reworded, trees otherwise identical; old head kept as local branch `backup-plan65-p1`, to
+  delete after the push). P0 is now `97d15eff`. Gitleaks then PASS.
+- **P3 committed early** `8c79477b` (00:01Z), before P2's stack runs, because those runs use the v1 group and -Repeat: ci-scope.json
+  (v1, v1-quarantine, AC-10 in pol49; AC-11/24/25 stay on lab with reasons), stageJobs prodlike-v1 (repeat), prodlike-final waits for
+  it, acceptance-job.ps1 -SkipStackUp/-Repeat, ci.yml matrix prodlike-v1 (timeout 75 provisional), AcV1Wave1ClosureTests, the thesis
+  sync on PLAN-41's summary + V1DocTruthThesisSyncTests (2/2). actionlint is not installed here: CI's lint runs it.
+- **Decisions in P2/P3:** AC-08 in its own group after v1 (assign-tenants quarantines every platform-tenant row of ~12 services); AC-10 in
+  pol49 (Core.Recruitment in Enforce is PLAN-49's only Enforce binding; production is Shadow everywhere, D-POL-13); AC-15 runs the
+  prod-like recruitment journey (made public, returns the hire and its correlation id) and asserts each hop; AC-29 asserts that the
+  presigned link works before and is refused after its expiry — with the Local file provider (both stacks, and production's default)
+  the link is `/local-files/<key>` with no expiry and no route: expected to fail as a product defect (to confirm on the stack).
+- Stack 1 (prod-like, existing images of PLAN-64's tree): started 00:02:03Z (`artifacts/plan65/stack/prodlike-1.log`, PID file beside).
+  Reference check of the rewritten classes: a read-only subagent, running beside it.
+
+- **P2 first stack (existing images), 00:18-00:29Z.** Stack 1 up in 967 s. Journey group: 1/1 Pass (42 s). Each v1 class alone
+  (`artifacts/plan65/acc/p2-each`): Pass AC-01, 02, 04, 07, 09, 13, 16, 19, 20, 26, 27, 28, 31, 32, 33, 37, HCM-06-DSAR; Fail AC-03,
+  05, 06, 15, 29, 30. The reference check (read-only subagent, back at 00:30Z) predicted the same and also AC-08's stored resolution and
+  AC-10's restore on a fresh pol49 stack (its AC-04 prediction, no SELECT for hr_core_app, did not happen: AC-04 passed).
+  - **Test defects, fixed:** AC-06 read a column that does not exist (`TransferRequests.ExecutedAt`): it now asserts the request's
+    `Status = Executed` set by the saga's consumer. AC-08 expected `Resolution = AssignTenant`; the controller stores
+    `AssignTenant: <reason>`, now asserted with the reason. AC-10's restore published an empty version (refused) when the override held
+    only AC-10's rules: it now publishes the explicit withdraw-all draft (PLAN-47's path). AC-30 expected 403; the decided refusal is
+    401 (svc-payroll holds no File.Storage scope, so no token File.Storage accepts); the original accepted any >= 400.
+  - **Product defects, fixed (local and plain, each with regression tests):**
+    - AC-05 (security, owner TEN/IAM): after leaving agency A, a platform admin read an agency A employee (200) by sending
+      `X-Tenant-ID`: the gateway replaced the header only when it had resolved a tenant. `GatewayAccessTokenTransformProvider
+      .ForwardResolvedTenant` now always drops the client's header (`GatewayTenantHeaderForwardingTests`).
+    - AC-03 (IAM-002): the gateway audited a module's org-scope 403 without reason, resource type or id (the module kept them in its
+      own process). The module now states them in three response headers; the gateway's response transform takes them into its items
+      and strips them (`OrgScopeDenialHeadersTests`).
+    - AC-15 (OBS-001): HR.Core, HR.Contracts and Payroll never printed the correlation id (a log-context property the default console
+      template omits). `SerilogExtensions.ConsoleTemplate` (and the file template) render `{CorrelationId}` (`SerilogCorrelationTemplateTests`).
+    - AC-29 (FILE-002): the Local provider (both stacks and production's default) returned `/local-files/<key>`: no route served it
+      (404) and nothing expired it. `LocalFileLinkSigner` signs file id + expiry (HMAC-SHA256, per-process key); File.Storage serves
+      `GET api/files/links/{token}` through the verified download until the moment, 403 after (`LocalFileLinkSignerTests`).
+  - The fixes are in shared code of every image: the rebuild (P5's procedure) comes before the next stack.
+- **P4 (01:00Z):** validator + scope (37 cards with their awaited ACs, 74 documents) + fixtures + `V1DocTruthValidatorTests` + CI step
+  «Doc truth (V1)» after the guards (no token in that step: CiStepsParityTests allows one env block; the run id is looked up where gh is
+  signed in, as P-7 allows); the 46 packs in scope «Template»; 15 readiness rows and every other unsigned claim corrected; the 37 cards
+  `Blocked` (16 «لا دليل حي بعد» with the ACs awaited from `main`'s run, 21 «لا دليل حي» with what is missing); the verification
+  documents; QA_COVERAGE (run 47636563212: gate 93.9%), QA_E2E (command, 47 = 1 journey + 46 surface checks); test-count registry
+  generated in CI (sourceSha, ciRun) and uploaded with the test results, main's copy to be committed in P9; G-WF-13, G-POL-16 (one state,
+  the matrix's), G-IAM-17, G-PAY-22, G-SEP-19 (two parties added to the matrix doc), G-OPS-16 corrections; the eight «الحالة» lines.
+  Validator: PASS on the scope. Unit filter (plan's + new regression tests): 738/738.
+
 ## Next step (exact)
 
-P1: fix the 63 constant-evidence calls the guard lists (outside P2's rewrites: read the asserted values instead), the Int003
-tautology, then the unit filter + architecture project, format, commit P0 (baseline) and P1.
+Commit P2 (test fixes), the product fixes, P4 (documents). Then the stack down, all images rebuilt from the committed tree
+(`artifacts/plan65/build-images.ps1`, one service at a time, >= 12 GB free), a fresh prod-like stack, the journey group, the failed
+classes alone (AC-03, 05, 06, 15, 29, 30, then AC-08), then the v1 group twice (`acceptance-job.ps1 -Profile ProdLike -Stage
+prodLike:v1,prodLike:v1-quarantine -SkipStackUp -Repeat -NoBuild`), then P5's program.

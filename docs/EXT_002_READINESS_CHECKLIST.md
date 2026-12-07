@@ -11,6 +11,6 @@
 | Certified live sandbox | No | **live-sandbox-cert** |
 | Arabic name normalization | No | **L10N-002** |
 | Live national IdP | No | **national-idp-live** |
-| UAT ReadyForSign-off | Yes | |
+| UAT pack signed | No — Template until the product owner signs it (D-V1-2, PLAN-65) | |
 
 **Pack closure:** Yes — civil-registry contract gate pack.

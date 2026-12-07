@@ -1,4 +1,4 @@
-# EXT-005 — حزمة UAT (ReadyForSign-off)
+# EXT-005 — حزمة UAT (Template)
 
 توقيعات: API Governance + Integration Architecture.
 
@@ -15,4 +15,4 @@
 | U9 | ext005-api-exchange-validate | PASS | |
 | U10 | Ext005* unit | نجاح | |
 
-**الحالة:** ReadyForSign-off — gov data-exchange / API contract gate pack.
+**الحالة:** Template — قالب لم يوقَّع بعد (D-V1-2، PLAN-65): يوقّعه مالك المنتج بملء عمود التوقيع (الاسم والدور والتاريخ) وربط كل سطر بمجلد دليل حي من `acceptance-evidence/` من تشغيل `main`. gov data-exchange / API contract gate pack.

@@ -112,14 +112,14 @@ The contract: [PAYROLL_SALARY_CHANGE.md](PAYROLL_SALARY_CHANGE.md). Validation: 
 |------|---------|
 | `docs/PAY_001_APPROVAL_BYPASS.md` | This document |
 | `scripts/pay001-validate.ps1` | Validates all PAY-001 artifacts and patterns |
-| `Pay001ApprovalBypassTests.cs` | Architectural scan: no PaymentBatch creation outside PostHandler, approverId not client-bound |
+| `Pay001ApprovalBypassTests.cs` | Architectural scan of the source text: no PaymentBatch creation outside PostHandler, approverId not client-bound. A text scan, not behavioural evidence (PLAN-65) |
 
 ## Acceptance Criteria Mapping
 
-- [x] No endpoint creates `PaymentBatch` before review and posting — batch created only in `PostPayrollRunHandler`
-- [x] No `SalaryLine` edits after lock — `ValidateCanModifyLines()` + `ResultsFrozen`
-- [x] Amount, actor, and status server-derived, no overposting — `[Bind]` allowlist + server computation
-- [x] Same user cannot create, approve, and post — dual-check in `ApprovePayrollRunHandler` + `PostPayrollRunHandler`
+- [x] No endpoint creates `PaymentBatch` before review and posting — batch created only in `PostPayrollRunHandler`; live: `AC-PAY-58` (a posting before the review is 400) and `AC-PAY-59`
+- [x] No `SalaryLine` edits after lock — `ValidateCanModifyLines()` + `ResultsFrozen`; live: `AC-PAY-56` (an approved run is neither calculated nor validated again; corrections by reversal or a targeted adjustment)
+- [x] Amount, actor, and status server-derived, no overposting — `[Bind]` allowlist + server computation; live: `AC-PAY-56` (the run's total is the sum of its lines' nets) and `AC-PAY-58` (an approver in the body is ignored)
+- [x] Same user cannot create, approve, and post — dual-check in `ApprovePayrollRunHandler` + `PostPayrollRunHandler`; live: `AC-PAY-59` (one person per role) and `AC-PAY-58` (the multi-role user is refused every financial act)
 
 ## Validation
 

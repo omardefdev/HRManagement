@@ -18,7 +18,7 @@ Implement a lightweight, built-in workflow engine (WF-001) with the following ar
 2. **HR.Core.Domain/Entities/Workflow/** — EF entities (`WorkflowDefinition`, `WorkflowInstance`, `WorkflowDelegation`) inheriting `BaseEntity`
 3. **ServiceDefaults/Workflow/** — `IWorkflowEngine` interface + `WorkflowEngine` implementation + `AddWorkflowEngine` DI extension
 4. **Controllers** — REST API for definition CRUD/publish and instance lifecycle (start/approve/reject/history)
-5. **Bridge** — `ApprovalWorkflowService.CreateViaEngineOrLegacy` creates both legacy `ApprovalRequest` and optionally a `WorkflowInstance`, enabling gradual migration
+5. **Bridge** — `ApprovalWorkflowService.CreateViaEngineOrLegacy` creates both legacy `ApprovalRequest` and optionally a `WorkflowInstance`, enabling gradual migration **(Removed in PLAN-44: the bridge had no caller; it is not evidence of WF-001 — PLAN-65.)**
 
 ### Version Pinning
 When a workflow instance is created, it records the definition's `Version`. Even if the definition is later upgraded, in-flight instances continue using their original version.

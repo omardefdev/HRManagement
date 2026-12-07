@@ -1,7 +1,7 @@
 # FRD-001 — Ghost Employee Prevention & Continuous Anti-Fraud
 
 **Card:** FRD-001
-**Status:** Done
+**Status:** Blocked — no live evidence (D-V1-1, PLAN-65): AC-25 runs on the lab stack and does not prove the claim (provesClaim=false in tests/acceptance/ac-ownership.json). Was: Done
 **Priority:** P0-National / XL
 **Owner:** Internal Audit + Payroll + Data Quality + SOC
 
@@ -38,11 +38,11 @@ The machine-readable anomaly rule set is at `docs/frd/anomaly-rules.json`.
 
 ### Payment Hold Rules
 
-- Every anomaly alert has an assigned owner and required resolution decision
-- Hold cannot be released by a single operator
-- Hold release requires documented reason and supporting evidence
-- No hold can be closed by silent expiry — explicit decision required
-- All hold/release actions recorded in EVD-001 evidence chain
+- Every anomaly alert has an assigned owner and required resolution decision — not shown by a live scenario (PLAN-65)
+- Hold cannot be released by a single operator — live: `AC-PAY-58` (the release is asked by one approver and decided by another from his own session; the requester's own decision is 400)
+- Hold release requires documented reason and supporting evidence — not shown by a live scenario (PLAN-65)
+- No hold can be closed by silent expiry — explicit decision required — not shown by a live scenario (PLAN-65)
+- All hold/release actions recorded in EVD-001 evidence chain — not shown by a live scenario (PLAN-65)
 
 ## Reconciliation
 

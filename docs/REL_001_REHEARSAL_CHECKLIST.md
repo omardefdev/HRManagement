@@ -29,4 +29,4 @@
 - [ ] Production بنفس `IMAGE_TAG` فقط (DEP-001).
 - [ ] Rollback plan جاهز من `deployments.log`.
 
-**الحالة المستهدفة:** ReadyForSign-off ضمن `REL_001_UAT_PACK.md`.
+**الحالة المستهدفة:** توقيع مالك المنتج على `REL_001_UAT_PACK.md` (وهي حتى ذلك الحين Template، D-V1-2).

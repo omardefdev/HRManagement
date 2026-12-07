@@ -334,6 +334,9 @@ jobs:
       - name: Master data DQ report offline (GOV-003-D)
         run: bash scripts/ci/run-steps.sh --step "Master data DQ report offline (GOV-003-D)"
 
+      - name: Doc truth (V1)
+        run: bash scripts/ci/run-steps.sh --step "Doc truth (V1)"
+
       - name: Restore (locked mode)
         run: bash scripts/ci/run-steps.sh --step "Restore (locked mode)"
 
@@ -411,6 +414,7 @@ jobs:
             vuln-report.txt
             artifacts/ci-local/summary.json
             artifacts/ci-local/logs/
+            docs/qa/test-count-registry.json
 
   e2e:
     name: E2E

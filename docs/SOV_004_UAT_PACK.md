@@ -1,5 +1,7 @@
 ﻿# SOV-004 UAT Pack
 
+**Status:** Template — not signed yet (D-V1-2, PLAN-65): the product owner signs it by filling the signature column (name, role, date) and linking each row to a live evidence folder under `acceptance-evidence/` from `main`'s run.
+
 | Id | Case | Expect |
 |---|---|---|
 | U1 | ADR + blockers | IAM/SOV-003 Satisfied; live-* Blocked; SOV-005 Satisfied (TM binding); NAT NotStarted |

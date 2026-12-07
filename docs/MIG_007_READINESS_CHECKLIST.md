@@ -12,6 +12,6 @@
 | PROD-002 self-admin | No | **NotStarted** |
 | ONB-001 signed provision | No | **Blocked** |
 | Live dual-agency onboard | No | **live-dual-agency-onboard** |
-| UAT ReadyForSign-off | Yes | |
+| UAT pack signed | No — Template until the product owner signs it (D-V1-2, PLAN-65) | |
 
 **Pack closure:** Yes — agency onboarding gate pack (Done-with-blockers).

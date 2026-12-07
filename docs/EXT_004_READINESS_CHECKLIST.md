@@ -13,6 +13,6 @@
 | Live TSA | No | **tsa-live** |
 | Key sovereignty product | No | **SOV-003** |
 | Legal trust-chain decision | No | **SYD-011** |
-| UAT ReadyForSign-off | Yes | |
+| UAT pack signed | No — Template until the product owner signs it (D-V1-2, PLAN-65) | |
 
 **Pack closure:** Yes — PKI/signature contract gate pack.

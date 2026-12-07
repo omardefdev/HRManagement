@@ -1,4 +1,4 @@
-# STR-007 — حزمة UAT (ReadyForSign-off)
+# STR-007 — حزمة UAT (Template)
 
 توقيعات: Product + Audit.
 
@@ -15,4 +15,4 @@
 | U9 | str007-value-kpi-validate | PASS | |
 | U10 | Str007* unit | نجاح | |
 
-**الحالة:** ReadyForSign-off — value/baseline gate pack؛ التكلفة/ESS الحية = بطاقات لاحقة.
+**الحالة:** Template — قالب لم يوقَّع بعد (D-V1-2، PLAN-65): يوقّعه مالك المنتج بملء عمود التوقيع (الاسم والدور والتاريخ) وربط كل سطر بمجلد دليل حي من `acceptance-evidence/` من تشغيل `main`. value/baseline gate pack؛ التكلفة/ESS الحية = بطاقات لاحقة.

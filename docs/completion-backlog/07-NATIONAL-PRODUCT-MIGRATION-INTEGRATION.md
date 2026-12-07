@@ -90,7 +90,7 @@
   - `ProgramGovernance/` في ServiceDefaults + `AddProgramGovernance` على Gateway/Payroll/HR.Core
   - `str005-governance-validate.ps1` (شكل) + `str005-governance-runtime-validate.ps1` (تشغيل/CI)
   - [ADR-STR-005-production-governance-binding.md](../ADR-STR-005-production-governance-binding.md)؛ [STR_005_ADOPTION_MINUTES.md](../STR_005_ADOPTION_MINUTES.md)؛ [STR_005_INDEPENDENT_REVIEW_WAIVER.md](../STR_005_INDEPENDENT_REVIEW_WAIVER.md)
-  - [STR_005_UAT_PACK.md](../STR_005_UAT_PACK.md) ReadyForSign-off؛ [STR_005_VERIFICATION.md](../STR_005_VERIFICATION.md)؛ `Str005ProductionBindingTests`
+  - [STR_005_UAT_PACK.md](../STR_005_UAT_PACK.md) Template (لم توقَّع بعد؛ D-V1-2)؛ [STR_005_VERIFICATION.md](../STR_005_VERIFICATION.md)؛ `Str005ProductionBindingTests`
 - **Blockers المتبقية:** SYD-017 = Blocked (أسماء الموقعين)؛ PGM-001 = NotStarted (مستهلك لاحق)
 
 ## STR-006 — ملكية دائمة وتمويل ومهارات وخطة موردين
@@ -108,7 +108,7 @@
   - `Ownership/` في ServiceDefaults + `AddOwnership` على Gateway/Payroll/HR.Core
   - `str006-ownership-runtime-validate.ps1` (تشغيل/CI)
   - [ADR-STR-006-production-ownership-binding.md](../ADR-STR-006-production-ownership-binding.md)؛ [STR_006_ADOPTION_MINUTES.md](../STR_006_ADOPTION_MINUTES.md)؛ [STR_006_INDEPENDENT_REVIEW_WAIVER.md](../STR_006_INDEPENDENT_REVIEW_WAIVER.md)
-  - [STR_006_UAT_PACK.md](../STR_006_UAT_PACK.md) ReadyForSign-off؛ [STR_006_VERIFICATION.md](../STR_006_VERIFICATION.md)؛ `Str006ProductionBindingTests`
+  - [STR_006_UAT_PACK.md](../STR_006_UAT_PACK.md) Template (لم توقَّع بعد؛ D-V1-2)؛ [STR_006_VERIFICATION.md](../STR_006_VERIFICATION.md)؛ `Str006ProductionBindingTests`
 - **Blockers المتبقية:** STR-005 = Satisfied؛ SOV-007 = Satisfied (vendor-exit binding Done؛ live exit drill = VEN-001)؛ FIN-001 = NotStarted؛ SRE-001 = Blocked
 
 ## STR-007 — مؤشرات القيمة والمنافسة وخط الأساس
@@ -126,7 +126,7 @@
   - `ValueKpi/` في ServiceDefaults + `AddValueKpi` على Gateway/Payroll/HR.Core
   - `str007-value-runtime-validate.ps1` (تشغيل/CI)
   - [ADR-STR-007-production-value-binding.md](../ADR-STR-007-production-value-binding.md)؛ [STR_007_ADOPTION_MINUTES.md](../STR_007_ADOPTION_MINUTES.md)؛ [STR_007_INDEPENDENT_REVIEW_WAIVER.md](../STR_007_INDEPENDENT_REVIEW_WAIVER.md)
-  - [STR_007_UAT_PACK.md](../STR_007_UAT_PACK.md) ReadyForSign-off؛ [STR_007_VERIFICATION.md](../STR_007_VERIFICATION.md)؛ `Str007ProductionBindingTests`
+  - [STR_007_UAT_PACK.md](../STR_007_UAT_PACK.md) Template (لم توقَّع بعد؛ D-V1-2)؛ [STR_007_VERIFICATION.md](../STR_007_VERIFICATION.md)؛ `Str007ProductionBindingTests`
 - **Blockers المتبقية:** STR-001/STR-003/GOV-003 = Satisfied؛ FIN-001 = NotStarted؛ PROD-003 = Satisfied
 
 ## MIG-001 — جرد الأنظمة القديمة ومصادر البيانات وملكية الحقول
@@ -144,7 +144,7 @@
   - `MigInventory/` في ServiceDefaults + `AddMigInventory` على Gateway/Payroll/HR.Core
   - `mig001-inventory-runtime-validate.ps1` (تشغيل/CI)
   - [ADR-MIG-001-production-inventory-binding.md](../ADR-MIG-001-production-inventory-binding.md)؛ [MIG_001_ADOPTION_MINUTES.md](../MIG_001_ADOPTION_MINUTES.md)؛ [MIG_001_INDEPENDENT_REVIEW_WAIVER.md](../MIG_001_INDEPENDENT_REVIEW_WAIVER.md)
-  - [MIG_001_UAT_PACK.md](../MIG_001_UAT_PACK.md) ReadyForSign-off؛ [MIG_001_VERIFICATION.md](../MIG_001_VERIFICATION.md)؛ `Mig001ProductionBindingTests`
+  - [MIG_001_UAT_PACK.md](../MIG_001_UAT_PACK.md) Template (لم توقَّع بعد؛ D-V1-2)؛ [MIG_001_VERIFICATION.md](../MIG_001_VERIFICATION.md)؛ `Mig001ProductionBindingTests`
 - **Blockers المتبقية:** STR-001/GOV-003 = Satisfied؛ agency-extract-access = Blocked؛ SYR-002 = Blocked
 
 ## MIG-002 — النموذج القانوني الموحد وخرائط الأكواد
@@ -162,7 +162,7 @@
   - `MigCanonical/` في ServiceDefaults + `AddMigCanonical` على Gateway/Payroll/HR.Core
   - `mig002-codemap-runtime-validate.ps1` (تشغيل/CI)
   - [ADR-MIG-002-production-codemap-binding.md](../ADR-MIG-002-production-codemap-binding.md)؛ [MIG_002_ADOPTION_MINUTES.md](../MIG_002_ADOPTION_MINUTES.md)؛ [MIG_002_INDEPENDENT_REVIEW_WAIVER.md](../MIG_002_INDEPENDENT_REVIEW_WAIVER.md)
-  - [MIG_002_UAT_PACK.md](../MIG_002_UAT_PACK.md) ReadyForSign-off؛ [MIG_002_VERIFICATION.md](../MIG_002_VERIFICATION.md)؛ `Mig002ProductionBindingTests`
+  - [MIG_002_UAT_PACK.md](../MIG_002_UAT_PACK.md) Template (لم توقَّع بعد؛ D-V1-2)؛ [MIG_002_VERIFICATION.md](../MIG_002_VERIFICATION.md)؛ `Mig002ProductionBindingTests`
 - **Blockers المتبقية:** MIG-001/TEN-001/GOV-003 = Satisfied؛ agency-extract-access / SYR-003 / MDM-001 = Blocked
 
 ## MIG-003 — مصنع هجرة آمن قابل للإعادة
@@ -180,7 +180,7 @@
   - `MigFactory/` في ServiceDefaults + `AddMigFactory` على Gateway/Payroll/HR.Core
   - `mig003-factory-runtime-validate.ps1` (تشغيل/CI)
   - [ADR-MIG-003-production-factory-binding.md](../ADR-MIG-003-production-factory-binding.md)؛ [MIG_003_ADOPTION_MINUTES.md](../MIG_003_ADOPTION_MINUTES.md)؛ [MIG_003_INDEPENDENT_REVIEW_WAIVER.md](../MIG_003_INDEPENDENT_REVIEW_WAIVER.md)
-  - [MIG_003_UAT_PACK.md](../MIG_003_UAT_PACK.md) ReadyForSign-off؛ [MIG_003_VERIFICATION.md](../MIG_003_VERIFICATION.md)؛ `Mig003ProductionBindingTests`
+  - [MIG_003_UAT_PACK.md](../MIG_003_UAT_PACK.md) Template (لم توقَّع بعد؛ D-V1-2)؛ [MIG_003_VERIFICATION.md](../MIG_003_VERIFICATION.md)؛ `Mig003ProductionBindingTests`
 - **Blockers المتبقية:** MIG-002/TEN-002/OPS-005 = Satisfied؛ agency-extract-access / live-cutover-perf = Blocked
 - **لاحقاً (خارج هذا الربط):** MIG-003a–d عمال ETL حيّة
 
@@ -199,7 +199,7 @@
   - `MigMatch/` في ServiceDefaults + `AddMigMatch` على Gateway/Payroll/HR.Core
   - `mig004-match-runtime-validate.ps1` (تشغيل/CI)
   - [ADR-MIG-004-production-match-binding.md](../ADR-MIG-004-production-match-binding.md)؛ [MIG_004_ADOPTION_MINUTES.md](../MIG_004_ADOPTION_MINUTES.md)؛ [MIG_004_INDEPENDENT_REVIEW_WAIVER.md](../MIG_004_INDEPENDENT_REVIEW_WAIVER.md)
-  - [MIG_004_UAT_PACK.md](../MIG_004_UAT_PACK.md) ReadyForSign-off؛ [MIG_004_VERIFICATION.md](../MIG_004_VERIFICATION.md)؛ `Mig004ProductionBindingTests`
+  - [MIG_004_UAT_PACK.md](../MIG_004_UAT_PACK.md) Template (لم توقَّع بعد؛ D-V1-2)؛ [MIG_004_VERIFICATION.md](../MIG_004_VERIFICATION.md)؛ `Mig004ProductionBindingTests`
 - **Blockers المتبقية:** MIG-002/DATA-002/GOV-001/GOV-003-merge = Satisfied؛ agency-extract-access / live-labelled-metrics = Blocked؛ L10N-002 = NotStarted
 - **لاحقاً (خارج هذا الربط):** MIG-004a–d matcher حي
 
@@ -218,7 +218,7 @@
   - `MigEvidence/` في ServiceDefaults + `AddMigEvidence` على Gateway/Payroll/HR.Core
   - `mig005-evidence-runtime-validate.ps1` (تشغيل/CI)
   - [ADR-MIG-005-production-evidence-binding.md](../ADR-MIG-005-production-evidence-binding.md)؛ [MIG_005_ADOPTION_MINUTES.md](../MIG_005_ADOPTION_MINUTES.md)؛ [MIG_005_INDEPENDENT_REVIEW_WAIVER.md](../MIG_005_INDEPENDENT_REVIEW_WAIVER.md)
-  - [MIG_005_UAT_PACK.md](../MIG_005_UAT_PACK.md) ReadyForSign-off؛ [MIG_005_VERIFICATION.md](../MIG_005_VERIFICATION.md)؛ `Mig005ProductionBindingTests`
+  - [MIG_005_UAT_PACK.md](../MIG_005_UAT_PACK.md) Template (لم توقَّع بعد؛ D-V1-2)؛ [MIG_005_VERIFICATION.md](../MIG_005_VERIFICATION.md)؛ `Mig005ProductionBindingTests`
 - **Blockers المتبقية:** MIG-003/OBS-003 = Satisfied؛ agency-extract-access / live-agency-recon / live-independent-sql = Blocked
 - **لاحقاً (خارج هذا الربط):** MIG-005a–d recon حي / vault / SQL مستقل
 
@@ -237,7 +237,7 @@
   - `MigCutover/` في ServiceDefaults + `AddMigCutover` على Gateway/Payroll/HR.Core
   - `mig006-cutover-runtime-validate.ps1` (تشغيل/CI)
   - [ADR-MIG-006-production-cutover-binding.md](../ADR-MIG-006-production-cutover-binding.md)؛ [MIG_006_ADOPTION_MINUTES.md](../MIG_006_ADOPTION_MINUTES.md)؛ [MIG_006_INDEPENDENT_REVIEW_WAIVER.md](../MIG_006_INDEPENDENT_REVIEW_WAIVER.md)
-  - [MIG_006_UAT_PACK.md](../MIG_006_UAT_PACK.md) ReadyForSign-off؛ [MIG_006_VERIFICATION.md](../MIG_006_VERIFICATION.md)؛ `Mig006ProductionBindingTests`
+  - [MIG_006_UAT_PACK.md](../MIG_006_UAT_PACK.md) Template (لم توقَّع بعد؛ D-V1-2)؛ [MIG_006_VERIFICATION.md](../MIG_006_VERIFICATION.md)؛ `Mig006ProductionBindingTests`
 - **Blockers المتبقية:** MIG-005/OPS-003/REL-001 = Satisfied؛ agency-extract-access / live-cutover-perf / live-agency-recon / live-rehearsal-at-scale = Blocked
 - **لاحقاً (خارج هذا الربط):** MIG-006a–d قطع جهة حي / DNS إنتاجي / rehearsal بحجم جهة
 
@@ -256,7 +256,7 @@
   - `MigOnboarding/` في ServiceDefaults + `AddMigOnboarding` على Gateway/Payroll/HR.Core
   - `mig007-onboarding-runtime-validate.ps1` (تشغيل/CI)
   - [ADR-MIG-007-production-onboarding-binding.md](../ADR-MIG-007-production-onboarding-binding.md)؛ [MIG_007_ADOPTION_MINUTES.md](../MIG_007_ADOPTION_MINUTES.md)؛ [MIG_007_INDEPENDENT_REVIEW_WAIVER.md](../MIG_007_INDEPENDENT_REVIEW_WAIVER.md)
-  - [MIG_007_UAT_PACK.md](../MIG_007_UAT_PACK.md) ReadyForSign-off؛ [MIG_007_VERIFICATION.md](../MIG_007_VERIFICATION.md)؛ `Mig007ProductionBindingTests`
+  - [MIG_007_UAT_PACK.md](../MIG_007_UAT_PACK.md) Template (لم توقَّع بعد؛ D-V1-2)؛ [MIG_007_VERIFICATION.md](../MIG_007_VERIFICATION.md)؛ `Mig007ProductionBindingTests`
 - **Blockers المتبقية:** MIG-006/STR-004 = Satisfied؛ EXT-006 = NotStarted؛ PROD-002 = Satisfied؛ ONB-001 / agency-extract-access / live-dual-agency-onboard = Blocked
 - **لاحقاً (خارج هذا الربط):** MIG-007a–d dual-agency حي / EXT-006 portal / PROD-002 self-admin / ONB-001 provision
 
@@ -275,7 +275,7 @@
   - `ExtFederation/` في ServiceDefaults + `AddExtFederation` على Gateway/Payroll/HR.Core
   - `ext001-federation-runtime-validate.ps1` (تشغيل/CI)
   - [ADR-EXT-001-production-federation-binding.md](../ADR-EXT-001-production-federation-binding.md)؛ [EXT_001_ADOPTION_MINUTES.md](../EXT_001_ADOPTION_MINUTES.md)؛ [EXT_001_INDEPENDENT_REVIEW_WAIVER.md](../EXT_001_INDEPENDENT_REVIEW_WAIVER.md)
-  - [EXT_001_UAT_PACK.md](../EXT_001_UAT_PACK.md) ReadyForSign-off؛ [EXT_001_VERIFICATION.md](../EXT_001_VERIFICATION.md)؛ `Ext001ProductionBindingTests`
+  - [EXT_001_UAT_PACK.md](../EXT_001_UAT_PACK.md) Template (لم توقَّع بعد؛ D-V1-2)؛ [EXT_001_VERIFICATION.md](../EXT_001_VERIFICATION.md)؛ `Ext001ProductionBindingTests`
 - **Blockers المتبقية:** IAM-003/IAM-004/STR-002 = Satisfied؛ IAM-001 / national-idp-live / agency-idp-live / phishing-mfa-fleet / live-federation-conformance = Blocked
 - **لاحقاً (خارج هذا الربط):** EXT-001a–d IdP حي / phishing-MFA fleet / conformance حي
 
@@ -294,7 +294,7 @@
   - `ExtCivil/` في ServiceDefaults + `AddExtCivil` على Gateway/Payroll/HR.Core
   - `ext002-civil-registry-runtime-validate.ps1` (تشغيل/CI)
   - [ADR-EXT-002-production-civil-binding.md](../ADR-EXT-002-production-civil-binding.md)؛ [EXT_002_ADOPTION_MINUTES.md](../EXT_002_ADOPTION_MINUTES.md)؛ [EXT_002_INDEPENDENT_REVIEW_WAIVER.md](../EXT_002_INDEPENDENT_REVIEW_WAIVER.md)
-  - [EXT_002_UAT_PACK.md](../EXT_002_UAT_PACK.md) ReadyForSign-off؛ [EXT_002_VERIFICATION.md](../EXT_002_VERIFICATION.md)؛ `Ext002ProductionBindingTests`
+  - [EXT_002_UAT_PACK.md](../EXT_002_UAT_PACK.md) Template (لم توقَّع بعد؛ D-V1-2)؛ [EXT_002_VERIFICATION.md](../EXT_002_VERIFICATION.md)؛ `Ext002ProductionBindingTests`
 - **Blockers المتبقية:** EXT-001/GOV-001/MIG-004 = Satisfied؛ moi-civil-registry-live / live-sandbox-cert / national-idp-live = Blocked؛ L10N-002 = NotStarted
 - **لاحقاً (خارج هذا الربط):** EXT-002a–d MOI حي / sandbox معتمد / rate-audit sink / correction UI
 
@@ -313,7 +313,7 @@
   - `ExtTreasury/` في ServiceDefaults + `AddExtTreasury` على Gateway/Payroll/HR.Core
   - `ext003-treasury-payment-runtime-validate.ps1` (تشغيل/CI)
   - [ADR-EXT-003-production-treasury-binding.md](../ADR-EXT-003-production-treasury-binding.md)؛ [EXT_003_ADOPTION_MINUTES.md](../EXT_003_ADOPTION_MINUTES.md)؛ [EXT_003_INDEPENDENT_REVIEW_WAIVER.md](../EXT_003_INDEPENDENT_REVIEW_WAIVER.md)
-  - [EXT_003_UAT_PACK.md](../EXT_003_UAT_PACK.md) ReadyForSign-off؛ [EXT_003_VERIFICATION.md](../EXT_003_VERIFICATION.md)؛ `Ext003ProductionBindingTests`
+  - [EXT_003_UAT_PACK.md](../EXT_003_UAT_PACK.md) Template (لم توقَّع بعد؛ D-V1-2)؛ [EXT_003_VERIFICATION.md](../EXT_003_VERIFICATION.md)؛ `Ext003ProductionBindingTests`
 - **Blockers المتبقية:** PAY-003/IAM-003/INT-003 = Satisfied؛ EXT-004 = NotStarted؛ treasury-live / bank-sandbox-cert / postal-channel-live = Blocked
 - **لاحقاً (خارج هذا الربط):** EXT-003a–e MOF/بنك/بريد حي / ProcessPaymentBatch / SYR-011/PAY-004 / PKI حي
 
@@ -332,7 +332,7 @@
   - `ExtPki/` في ServiceDefaults + `AddExtPki` على Gateway/Payroll/HR.Core
   - `ext004-pki-signature-runtime-validate.ps1` (تشغيل/CI)
   - [ADR-EXT-004-production-pki-binding.md](../ADR-EXT-004-production-pki-binding.md)؛ [EXT_004_ADOPTION_MINUTES.md](../EXT_004_ADOPTION_MINUTES.md)؛ [EXT_004_INDEPENDENT_REVIEW_WAIVER.md](../EXT_004_INDEPENDENT_REVIEW_WAIVER.md)
-  - [EXT_004_UAT_PACK.md](../EXT_004_UAT_PACK.md) ReadyForSign-off؛ [EXT_004_VERIFICATION.md](../EXT_004_VERIFICATION.md)؛ `Ext004ProductionBindingTests`
+  - [EXT_004_UAT_PACK.md](../EXT_004_UAT_PACK.md) Template (لم توقَّع بعد؛ D-V1-2)؛ [EXT_004_VERIFICATION.md](../EXT_004_VERIFICATION.md)؛ `Ext004ProductionBindingTests`
 - **Blockers المتبقية:** STR-002/OBS-003 = Satisfied؛ SOV-003 = Satisfied (production key-sovereignty binding — ليس HSM حي)؛ national-pki-live / hsm-prod / tsa-live / SYD-011 = Blocked
 - **لاحقاً (خارج هذا الربط):** EXT-004a–f CA/HSM/TSA حي / SIG-001 / EXT-003e / SYD-011
 
@@ -351,7 +351,7 @@
   - `ExtApi/` في ServiceDefaults + `AddExtApi` على Gateway/Payroll/HR.Core
   - `ext005-api-exchange-runtime-validate.ps1` (تشغيل/CI)
   - [ADR-EXT-005-production-api-exchange-binding.md](../ADR-EXT-005-production-api-exchange-binding.md)؛ [EXT_005_ADOPTION_MINUTES.md](../EXT_005_ADOPTION_MINUTES.md)؛ [EXT_005_INDEPENDENT_REVIEW_WAIVER.md](../EXT_005_INDEPENDENT_REVIEW_WAIVER.md)
-  - [EXT_005_UAT_PACK.md](../EXT_005_UAT_PACK.md) ReadyForSign-off؛ [EXT_005_VERIFICATION.md](../EXT_005_VERIFICATION.md)؛ `Ext005ProductionBindingTests`
+  - [EXT_005_UAT_PACK.md](../EXT_005_UAT_PACK.md) Template (لم توقَّع بعد؛ D-V1-2)؛ [EXT_005_VERIFICATION.md](../EXT_005_VERIFICATION.md)؛ `Ext005ProductionBindingTests`
 - **Blockers المتبقية:** IAM-004/TEN-003/INT-002 = Satisfied؛ PROD-007 = Satisfied (production extensibility-platform binding)؛ gov-exchange-bus-live / schema-registry-live / partner-cdc-cert / national-openapi-publish = Blocked
 - **لاحقاً (خارج هذا الربط):** EXT-005a–e bus/registry حي / EXT-006 / IOP-SYR
 
@@ -369,7 +369,7 @@
   - `ExtSandbox/` في ServiceDefaults + `AddExtSandbox` على Gateway/Payroll/HR.Core
   - `ext006-sandbox-cert-runtime-validate.ps1` (تشغيل/CI)
   - [ADR-EXT-006-production-sandbox-cert-binding.md](../ADR-EXT-006-production-sandbox-cert-binding.md)؛ [EXT_006_ADOPTION_MINUTES.md](../EXT_006_ADOPTION_MINUTES.md)؛ [EXT_006_INDEPENDENT_REVIEW_WAIVER.md](../EXT_006_INDEPENDENT_REVIEW_WAIVER.md)
-  - [EXT_006_UAT_PACK.md](../EXT_006_UAT_PACK.md) ReadyForSign-off؛ [EXT_006_VERIFICATION.md](../EXT_006_VERIFICATION.md)؛ `Ext006SandboxCertPackTests` + `Ext006ProductionBindingTests`
+  - [EXT_006_UAT_PACK.md](../EXT_006_UAT_PACK.md) Template (لم توقَّع بعد؛ D-V1-2)؛ [EXT_006_VERIFICATION.md](../EXT_006_VERIFICATION.md)؛ `Ext006SandboxCertPackTests` + `Ext006ProductionBindingTests`
 - **Blockers المتبقية:** EXT-005/REL-001 = Satisfied؛ live-developer-portal / real-pii-in-sandbox / partner-cert-fleet-live = Blocked؛ EXT-007 = Satisfied
 - **لاحقاً (خارج هذا الربط):** EXT-006a–e بوابة حية / أسطول شركاء / key rotation / analytics / MIG-007 flip
 
@@ -387,14 +387,14 @@
   - `ExtSector/` في ServiceDefaults + `AddExtSector` على Gateway/Payroll/HR.Core
   - `ext007-sector-catalog-runtime-validate.ps1` (تشغيل/CI)
   - [ADR-EXT-007-production-sector-catalog-binding.md](../ADR-EXT-007-production-sector-catalog-binding.md)؛ [EXT_007_ADOPTION_MINUTES.md](../EXT_007_ADOPTION_MINUTES.md)؛ [EXT_007_INDEPENDENT_REVIEW_WAIVER.md](../EXT_007_INDEPENDENT_REVIEW_WAIVER.md)
-  - [EXT_007_UAT_PACK.md](../EXT_007_UAT_PACK.md) ReadyForSign-off؛ [EXT_007_VERIFICATION.md](../EXT_007_VERIFICATION.md)؛ `Ext007SectorCatalogPackTests` + `Ext007ProductionBindingTests`
+  - [EXT_007_UAT_PACK.md](../EXT_007_UAT_PACK.md) Template (لم توقَّع بعد؛ D-V1-2)؛ [EXT_007_VERIFICATION.md](../EXT_007_VERIFICATION.md)؛ `Ext007SectorCatalogPackTests` + `Ext007ProductionBindingTests`
   - مزامنة blocker EXT-007 في مصفوفة EXT-006 → Satisfied
 - **Blockers المتبقية:** EXT-005/STR-003 = Satisfied؛ live-sector-adapters / live-notification-channel / adapter-fleet-certified-live = Blocked؛ PROD-005 = Satisfied؛ COM-001 = NotStarted
 - **لاحقاً (خارج هذا الربط):** EXT-007a–e adapters حية / إشعار حي / أسطول شهادة / COM-001
 
 ## PROD-001 — منصة سياسات وسير عمل ونماذج مؤرخة
 
-- **الحالة:** Done (production policy-platform binding)
+- **الحالة:** Blocked — لا دليل حي بعد (PLAN-65، D-V1-1): الدليل المنتظر `AC-POL-47`، `AC-POL-49` و`AC-10` من تشغيل Acceptance على `main`، ثم توقيع مالك المنتج (D-V1-3). الحالة السابقة: Done (production policy-platform binding)
 - **الأولوية/الحجم/المسؤول:** P1-National / XL / Product Platform + Legal
 - **النطاق:** policy/rule/workflow/form templates كبيانات versioned؛ effective dates؛ four-eyes publication؛ simulation؛ rollback؛ tenant inheritance/override؛ no arbitrary code؛ audit/diff؛ ربط تشغيلي عند الإقلاع/CI.
 - **معايير القبول:** تغيير قانون/مسار معتمد دون deploy أو fork؛ الماضي يستخدم نسخته؛ simulation على بيانات اصطناعية؛ invalid policy لا تنشر؛ override لا يتجاوز national mandatory controls.
@@ -406,9 +406,9 @@
   - `ProdPolicy/` في ServiceDefaults + `AddProdPolicy` على Gateway/Payroll/HR.Core
   - `prod001-policy-platform-runtime-validate.ps1` (تشغيل/CI)
   - [ADR-PROD-001-production-policy-platform-binding.md](../ADR-PROD-001-production-policy-platform-binding.md)؛ [PROD_001_ADOPTION_MINUTES.md](../PROD_001_ADOPTION_MINUTES.md)؛ [PROD_001_INDEPENDENT_REVIEW_WAIVER.md](../PROD_001_INDEPENDENT_REVIEW_WAIVER.md)
-  - [PROD_001_UAT_PACK.md](../PROD_001_UAT_PACK.md) ReadyForSign-off؛ [PROD_001_VERIFICATION.md](../PROD_001_VERIFICATION.md)؛ `Prod001PolicyPlatformPackTests` + `Prod001ProductionBindingTests`
+  - [PROD_001_UAT_PACK.md](../PROD_001_UAT_PACK.md) Template (لم توقَّع بعد؛ D-V1-2)؛ [PROD_001_VERIFICATION.md](../PROD_001_VERIFICATION.md)؛ `Prod001PolicyPlatformPackTests` + `Prod001ProductionBindingTests` (اختبارات تقرأ JSON ونصاً، وتستدعي حراس `IPolicyPlatformClaimGuard` مباشرة: خمسة منها بلا مستدعٍ في الإنتاج؛ فلا تُذكر دليلاً. الدليل الحي المنتظر: `AC-POL-47` و`AC-POL-49` و`AC-10`)
   - مزامنة blocker PROD-001 في مصفوفة STR-004 → Satisfied؛ SoftBlockedIds = ONB-001 فقط
-- **Blockers المتبقية:** PAY-002/GOV-002/STR-002 = Satisfied؛ live-policy-engine / live-workflow-runtime / live-form-designer = Blocked؛ PROD-002 = Satisfied؛ ONB-001 = Blocked
+- **Blockers المتبقية (كما في `policy-platform-matrix.json`، الذي يقرؤه `ProdPolicyEvaluator` عند الإقلاع؛ PLAN-65 وحّد الوثائق عليه):** PAY-002/GOV-002/STR-002 = Satisfied؛ live-policy-engine وlive-workflow-runtime = Satisfied (المحرك موصول: `PolicyOrchestrator` والدفتر وربط سير العمل؛ في الإنتاج خمسة مجالات محكومة بوضع Shadow، D-POL-13، وEnforce على مكدس اختبار PLAN-49 وحده)؛ live-form-designer = Blocked (قوالب نماذج مختبرية فقط)؛ PROD-002 وONB-001 = Satisfied في المصفوفة
 - **لاحقاً (خارج هذا الربط):** PROD-001a–e محرك حي / workflow / forms / override / WF-001
 
 ## PROD-002 — إدارة الجهة ذاتياً ضمن حدود الحوكمة
@@ -425,7 +425,7 @@
   - `ProdAgency/` في ServiceDefaults + `AddProdAgency` على Gateway/Payroll/HR.Core
   - `prod002-agency-selfadmin-runtime-validate.ps1` (تشغيل/CI)
   - [ADR-PROD-002-production-agency-selfadmin-binding.md](../ADR-PROD-002-production-agency-selfadmin-binding.md)؛ [PROD_002_ADOPTION_MINUTES.md](../PROD_002_ADOPTION_MINUTES.md)؛ [PROD_002_INDEPENDENT_REVIEW_WAIVER.md](../PROD_002_INDEPENDENT_REVIEW_WAIVER.md)
-  - [PROD_002_UAT_PACK.md](../PROD_002_UAT_PACK.md) ReadyForSign-off؛ [PROD_002_VERIFICATION.md](../PROD_002_VERIFICATION.md)؛ `Prod002AgencySelfAdminPackTests` + `Prod002ProductionBindingTests`
+  - [PROD_002_UAT_PACK.md](../PROD_002_UAT_PACK.md) Template (لم توقَّع بعد؛ D-V1-2)؛ [PROD_002_VERIFICATION.md](../PROD_002_VERIFICATION.md)؛ `Prod002AgencySelfAdminPackTests` + `Prod002ProductionBindingTests`
   - مزامنة blocker PROD-002 في مصفوفتي PROD-001 و MIG-007 → Satisfied
 - **Blockers المتبقية:** IAM-003/TEN-003/PROD-001 = Satisfied؛ live-agency-selfadmin / live-delegated-admin-ui / cross-tenant-admin = Blocked؛ ONB-001 = Blocked؛ PROD-003 = Satisfied
 - **لاحقاً (خارج هذا الربط):** PROD-002a–e UI حي / تفويض حي / ONB-001
@@ -444,7 +444,7 @@
   - `ProdEss/` في ServiceDefaults + `AddProdEss` على Gateway/Payroll/HR.Core
   - `prod003-employee-selfservice-runtime-validate.ps1` (تشغيل/CI)
   - [ADR-PROD-003-production-employee-selfservice-binding.md](../ADR-PROD-003-production-employee-selfservice-binding.md)؛ [PROD_003_ADOPTION_MINUTES.md](../PROD_003_ADOPTION_MINUTES.md)؛ [PROD_003_INDEPENDENT_REVIEW_WAIVER.md](../PROD_003_INDEPENDENT_REVIEW_WAIVER.md)
-  - [PROD_003_UAT_PACK.md](../PROD_003_UAT_PACK.md) ReadyForSign-off؛ [PROD_003_VERIFICATION.md](../PROD_003_VERIFICATION.md)؛ `Prod003EmployeeSelfServicePackTests` + `Prod003ProductionBindingTests`
+  - [PROD_003_UAT_PACK.md](../PROD_003_UAT_PACK.md) Template (لم توقَّع بعد؛ D-V1-2)؛ [PROD_003_VERIFICATION.md](../PROD_003_VERIFICATION.md)؛ `Prod003EmployeeSelfServicePackTests` + `Prod003ProductionBindingTests`
   - مزامنة blocker PROD-003 في مصفوفتي PROD-002 و STR-007 → Satisfied
 - **Blockers المتبقية:** IAM-003/FUN-001..006/UX-002 = Satisfied؛ IAM-002 = NotStarted؛ live-employee-portal / live-manager-portal / live-usage-telemetry = Blocked؛ ESS-001/MSS-001 = NotStarted؛ PROD-004 = Satisfied
 - **لاحقاً (خارج هذا الربط):** PROD-003a–e بوابات حية / قياس استخدام حي / ESS-001 / MSS-001
@@ -463,7 +463,7 @@
   - `ProdBranch/` في ServiceDefaults + `AddProdBranch` على Gateway/Payroll/HR.Core
   - `prod004-remote-branch-runtime-validate.ps1` (تشغيل/CI)
   - [ADR-PROD-004-production-remote-branch-binding.md](../ADR-PROD-004-production-remote-branch-binding.md)؛ [PROD_004_ADOPTION_MINUTES.md](../PROD_004_ADOPTION_MINUTES.md)؛ [PROD_004_INDEPENDENT_REVIEW_WAIVER.md](../PROD_004_INDEPENDENT_REVIEW_WAIVER.md)
-  - [PROD_004_UAT_PACK.md](../PROD_004_UAT_PACK.md) ReadyForSign-off؛ [PROD_004_VERIFICATION.md](../PROD_004_VERIFICATION.md)؛ `Prod004RemoteBranchPackTests` + `Prod004ProductionBindingTests`
+  - [PROD_004_UAT_PACK.md](../PROD_004_UAT_PACK.md) Template (لم توقَّع بعد؛ D-V1-2)؛ [PROD_004_VERIFICATION.md](../PROD_004_VERIFICATION.md)؛ `Prod004RemoteBranchPackTests` + `Prod004ProductionBindingTests`
   - مزامنة blocker PROD-004 في مصفوفة PROD-003 → Satisfied
 - **Blockers المتبقية:** UX-002/DATA-001/FILE-001 = Satisfied؛ live-remote-branch-ux / live-pwa-fleet / live-offline-field = Blocked؛ L10N-001/MOB-001/SYR-013 = NotStarted؛ PROD-005 = Satisfied
 - **لاحقاً (خارج هذا الربط):** PROD-004a–e أسطول PWA حي / offline ميداني / L10N-001 / MOB-001 / SYR-013
@@ -482,7 +482,7 @@
   - `ProdWorkbox/` في ServiceDefaults + `AddProdWorkbox` على Gateway/Payroll/HR.Core
   - `prod005-workbox-runtime-validate.ps1` (تشغيل/CI)
   - [ADR-PROD-005-production-workbox-binding.md](../ADR-PROD-005-production-workbox-binding.md)؛ [PROD_005_ADOPTION_MINUTES.md](../PROD_005_ADOPTION_MINUTES.md)؛ [PROD_005_INDEPENDENT_REVIEW_WAIVER.md](../PROD_005_INDEPENDENT_REVIEW_WAIVER.md)
-  - [PROD_005_UAT_PACK.md](../PROD_005_UAT_PACK.md) ReadyForSign-off؛ [PROD_005_VERIFICATION.md](../PROD_005_VERIFICATION.md)؛ `Prod005WorkboxPackTests` + `Prod005ProductionBindingTests`
+  - [PROD_005_UAT_PACK.md](../PROD_005_UAT_PACK.md) Template (لم توقَّع بعد؛ D-V1-2)؛ [PROD_005_VERIFICATION.md](../PROD_005_VERIFICATION.md)؛ `Prod005WorkboxPackTests` + `Prod005ProductionBindingTests`
   - مزامنة blocker PROD-005 في مصفوفتي PROD-004 و EXT-007 → Satisfied
 - **Blockers المتبقية:** INT-003/EXT-007 = Satisfied؛ IAM-002 = NotStarted؛ live-workbox-ui / live-notification-delivery / live-safe-search = Blocked؛ COM-001/WF-002/NAT-005 = NotStarted؛ PROD-006 = Satisfied (production semantic-layer binding)
 - **لاحقاً (خارج هذا الربط):** PROD-005a–e UI حي / إشعارات حية / بحث حي / COM-001 / WF-002 / NAT-005
@@ -501,7 +501,7 @@
   - `ProdSemantic/` في ServiceDefaults + `AddProdSemantic` على Gateway/Payroll/HR.Core
   - `prod006-semantic-layer-runtime-validate.ps1` (تشغيل/CI)
   - [ADR-PROD-006-production-semantic-layer-binding.md](../ADR-PROD-006-production-semantic-layer-binding.md)؛ [PROD_006_ADOPTION_MINUTES.md](../PROD_006_ADOPTION_MINUTES.md)؛ [PROD_006_INDEPENDENT_REVIEW_WAIVER.md](../PROD_006_INDEPENDENT_REVIEW_WAIVER.md)
-  - [PROD_006_UAT_PACK.md](../PROD_006_UAT_PACK.md) ReadyForSign-off؛ [PROD_006_VERIFICATION.md](../PROD_006_VERIFICATION.md)؛ `Prod006SemanticLayerPackTests` + `Prod006ProductionBindingTests`
+  - [PROD_006_UAT_PACK.md](../PROD_006_UAT_PACK.md) Template (لم توقَّع بعد؛ D-V1-2)؛ [PROD_006_VERIFICATION.md](../PROD_006_VERIFICATION.md)؛ `Prod006SemanticLayerPackTests` + `Prod006ProductionBindingTests`
   - مزامنة blocker PROD-006 في مصفوفة PROD-005 → Satisfied؛ إعادة استهداف STR-007 `LiveDashboardClaim` إلى PROD-006c / live-bi-dashboard؛ مزامنة blocker PROD-007 → Satisfied عند Done منصة التوسعة
 - **Blockers المتبقية:** GOV-003/FUN-006/PERF-004/TEN-003 = Satisfied؛ live-warehouse / live-bi-dashboard / live-open-data-feed = Blocked؛ ANA-001/REP-001 = NotStarted؛ PROD-007 = Satisfied (production extensibility-platform binding)
 - **لاحقاً (خارج هذا الربط):** PROD-006a–e warehouse حي / محرك metrics حي / لوحة BI حية / ANA-001 / REP-001 / open-data feed حي
@@ -520,7 +520,7 @@
   - `ProdExtensibility/` في ServiceDefaults + `AddProdExtensibility` على Gateway/Payroll/HR.Core
   - `prod007-extensibility-runtime-validate.ps1` (تشغيل/CI)
   - [ADR-PROD-007-production-extensibility-platform-binding.md](../ADR-PROD-007-production-extensibility-platform-binding.md)؛ [PROD_007_ADOPTION_MINUTES.md](../PROD_007_ADOPTION_MINUTES.md)؛ [PROD_007_INDEPENDENT_REVIEW_WAIVER.md](../PROD_007_INDEPENDENT_REVIEW_WAIVER.md)
-  - [PROD_007_UAT_PACK.md](../PROD_007_UAT_PACK.md) ReadyForSign-off؛ [PROD_007_VERIFICATION.md](../PROD_007_VERIFICATION.md)؛ `Prod007ExtensibilityPackTests` + `Prod007ProductionBindingTests`
+  - [PROD_007_UAT_PACK.md](../PROD_007_UAT_PACK.md) Template (لم توقَّع بعد؛ D-V1-2)؛ [PROD_007_VERIFICATION.md](../PROD_007_VERIFICATION.md)؛ `Prod007ExtensibilityPackTests` + `Prod007ProductionBindingTests`
   - مزامنة blocker PROD-007 في مصفوفتي EXT-005 و PROD-006 → Satisfied
 - **Blockers المتبقية:** INT-002/SUP-001/STR-004 = Satisfied؛ live-extension-runtime / live-partner-sdk / live-webhook-delivery = Blocked؛ EXT-006/IOP-001/REL-004 = NotStarted
 - **لاحقاً (خارج هذا الربط):** PROD-007a–e runtime حي / SDK حي / webhooks حية / EXT-006 / REL-004

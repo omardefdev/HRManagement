@@ -1,4 +1,4 @@
-# EXT-004 — حزمة UAT (ReadyForSign-off)
+# EXT-004 — حزمة UAT (Template)
 
 توقيعات: PKI + Legal + Security.
 
@@ -15,4 +15,4 @@
 | U9 | ext004-pki-signature-validate | PASS | |
 | U10 | Ext004* unit | نجاح | |
 
-**الحالة:** ReadyForSign-off — PKI/signature contract gate pack.
+**الحالة:** Template — قالب لم يوقَّع بعد (D-V1-2، PLAN-65): يوقّعه مالك المنتج بملء عمود التوقيع (الاسم والدور والتاريخ) وربط كل سطر بمجلد دليل حي من `acceptance-evidence/` من تشغيل `main`. PKI/signature contract gate pack.
