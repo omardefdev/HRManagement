@@ -7,9 +7,9 @@ namespace HRManagement.AcceptanceTests;
 /// the two counts read from auth_directory_db here, polled until the consumer has run and read again after a window (a second
 /// delivery processed late would show), never taken from a script's exit code; new ids for each run.
 /// </summary>
-[RequiredAcceptance]
 [Trait("Plan", "65")]
 [Trait("Wave", "1")]
+[RequiredAcceptance]
 public class Ac16DuplicateMessageTests
 {
     private const string Ac = "AC-16";

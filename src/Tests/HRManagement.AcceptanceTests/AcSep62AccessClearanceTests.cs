@@ -16,9 +16,9 @@ namespace HRManagement.AcceptanceTests;
 /// recreates or stops services, so it runs alone, in a stage job of its own (the <c>identity</c> group); every scenario leaves Keycloak running and every service as
 /// its compose files define it, whatever happened, and no asset or device assigned to a copy. psql only reads.
 /// </summary>
-[RequiredAcceptance]
 [Trait("Plan", "62")]
 [Trait("Wave", "1")]
+[RequiredAcceptance]
 public class AcSep62AccessClearanceTests
 {
     private const string Ac = "AC-SEP-62";

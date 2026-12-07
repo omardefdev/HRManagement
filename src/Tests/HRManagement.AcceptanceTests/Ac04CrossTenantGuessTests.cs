@@ -10,9 +10,9 @@ namespace HRManagement.AcceptanceTests;
 /// tenant: zero rows). One persona per case: central-a (no branch scope) meets 404, the tenant filter; br1-mgr meets 403, the
 /// scope filter that finds no such key (PLAN-52). PLAN-65: every value read from the system.
 /// </summary>
-[RequiredAcceptance]
 [Trait("Plan", "65")]
 [Trait("Wave", "1")]
+[RequiredAcceptance]
 public class Ac04CrossTenantGuessTests
 {
     private const string Ac = "AC-04";

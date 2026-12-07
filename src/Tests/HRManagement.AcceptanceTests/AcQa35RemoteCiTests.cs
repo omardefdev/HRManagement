@@ -10,9 +10,9 @@ namespace HRManagement.AcceptanceTests;
 /// the protection through an authenticated <c>gh</c> (<c>GH_TOKEN</c> or <c>gh auth login</c>). Without it the remote
 /// scenarios are <c>Blocked</c> (and fail under <c>ACCEPTANCE_REQUIRE_ALL=true</c>), never Pass.
 /// </summary>
-[RequiredAcceptance]
 [Trait("Plan", "35")]
 [Trait("Wave", "1")]
+[RequiredAcceptance]
 public class AcQa35RemoteCiTests
 {
     private const string Ac = "AC-QA-35";

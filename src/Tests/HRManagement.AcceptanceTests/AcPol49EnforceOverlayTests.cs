@@ -15,9 +15,9 @@ namespace HRManagement.AcceptanceTests;
 /// own mode and the rule before it relies on them. It runs alone, in the pol49 stage of tests/acceptance/ci-scope.json, on a stack
 /// started for it; it stops and recreates no container of the stack (the start-up refusal uses one more container, removed after).
 /// </summary>
-[RequiredAcceptance]
 [Trait("Plan", "49")]
 [Trait("Wave", "1")]
+[RequiredAcceptance]
 public class AcPol49EnforceOverlayTests
 {
     private const string WeakRule = "ACC-POL49-WEAK-OFFER";

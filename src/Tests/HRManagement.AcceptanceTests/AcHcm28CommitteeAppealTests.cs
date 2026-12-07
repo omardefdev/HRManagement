@@ -17,8 +17,8 @@ namespace HRManagement.AcceptanceTests;
 /// ranking precondition of the appeal requisitions (ranking is AC-HCM-26's scope) and for time travel (appeal window).
 /// Flash (TempData) messages are not observable through the gateway, so negatives are asserted on database state.
 /// </summary>
-[RequiredAcceptance]
 [Trait("Plan", "28")]
+[RequiredAcceptance]
 public class AcHcm28CommitteeAppealTests
 {
     private const string Ac = "AC-HCM-28";

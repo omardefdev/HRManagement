@@ -10,9 +10,9 @@ namespace HRManagement.AcceptanceTests;
 /// generated persona password. The negatives are static (AcceptanceEvidenceSummaryTests, AcceptanceCiScopeTests) or remote
 /// (the dispatched run with ACCEPTANCE_SIMULATE_MISSING).
 /// </summary>
-[RequiredAcceptance]
 [Trait("Plan", "41")]
 [Trait("Wave", "1")]
+[RequiredAcceptance]
 public class AcQa41AcceptanceBaselineTests
 {
     private const string Ac = "AC-QA-41";

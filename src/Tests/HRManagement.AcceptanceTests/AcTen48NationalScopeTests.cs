@@ -25,9 +25,9 @@ namespace HRManagement.AcceptanceTests;
 /// Row security is not enforced on this stack (superuser), so the national read under forced row security is proved by
 /// Ten048NationalRlsIntegrationTests.
 /// </summary>
-[RequiredAcceptance]
 [Trait("Plan", "48")]
 [Trait("Wave", "1")]
+[RequiredAcceptance]
 public class AcTen48NationalScopeTests
 {
     private const string Ac = "AC-TEN-48";

@@ -18,9 +18,9 @@ namespace HRManagement.AcceptanceTests;
 /// fixture — a salary change from the run's first day — no longer looks like a new hire; FR-04 is the fraud rule a live stack can
 /// raise through the screens.) The month is August 2027 of agency A (lab), which no other class uses (AC-12 takes June, AC-24 April).
 /// </summary>
-[RequiredAcceptance]
 [Trait("Plan", "58")]
 [Trait("Wave", "1")]
+[RequiredAcceptance]
 public class Ac25FraudHoldTests
 {
     private const string Payroll = "payroll_db";

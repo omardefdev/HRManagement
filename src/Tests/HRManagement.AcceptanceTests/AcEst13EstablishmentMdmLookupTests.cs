@@ -4,8 +4,8 @@ using HRManagement.ServiceDefaults;
 namespace HRManagement.AcceptanceTests;
 
 /// <summary>AC-EST-13: MDM reference lookup for establishment forms.</summary>
-[RequiredAcceptance]
 [Trait("Plan", "18")]
+[RequiredAcceptance]
 public class AcEst13EstablishmentMdmLookupTests
 {
     [SkippableFact]

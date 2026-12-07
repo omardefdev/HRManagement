@@ -78,11 +78,11 @@ public class AcceptanceScriptSqlWriteTests
     [Fact]
     public void The_payroll_scripts_stay_clean()
     {
-        // PLAN-59 rewrote them on the API (CancelRun); PLAN-58 deleted the audit fixture. Neither may come back with SQL.
+        // PLAN-59 rewrote them on the API (CancelRun) and they may not come back with SQL. (PLAN-58's deleted fixture is held out by
+        // scripts/pay058-validate.ps1, which also refuses any file that names it.)
         var payroll = ScriptFiles().Where(f => Path.GetFileName(f).StartsWith("acceptance-payroll", StringComparison.Ordinal)).ToList();
         Assert.NotEmpty(payroll);
         Assert.All(payroll, f => Assert.Empty(FindSqlWrites(Relative(f), global::System.IO.File.ReadAllText(f))));
-        Assert.False(global::System.IO.File.Exists(Path.Combine(RepoPaths.Root, "scripts", "acceptance-payroll-audit-fixture.ps1")));
     }
 
     [Fact]

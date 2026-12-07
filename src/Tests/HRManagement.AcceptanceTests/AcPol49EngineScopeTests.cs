@@ -222,9 +222,9 @@ internal static class PolicyScopeJourney
 /// starts a workflow. It stops and recreates no container. AC-POL-49f and the start-up refusal of 49a need another configuration:
 /// <see cref="AcPol49EnforceOverlayTests"/>.
 /// </summary>
-[RequiredAcceptance]
 [Trait("Plan", "49")]
 [Trait("Wave", "1")]
+[RequiredAcceptance]
 public class AcPol49EngineScopeTests
 {
     private const string Contracts = "svc-hr-contracts";

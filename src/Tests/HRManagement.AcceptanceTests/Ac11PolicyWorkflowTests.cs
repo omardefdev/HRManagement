@@ -11,9 +11,9 @@ namespace HRManagement.AcceptanceTests;
 /// AC-11: Policy Enforce says an approval is needed, and a real handover goes through both steps on the pages a person uses, with its
 /// signatures, and stage-skip blocked. The requester acts on no step.
 /// </summary>
-[RequiredAcceptance]
 [Trait("Plan", "45")]
 [Trait("Wave", "1")]
+[RequiredAcceptance]
 public class Ac11PolicyWorkflowTests
 {
     [SkippableFact]

@@ -9,9 +9,9 @@ namespace HRManagement.AcceptanceTests;
 /// nothing leaked in the lookup, the details, the list or the export, and the attempt is recorded with its reason (PLAN-65: the
 /// gateway's audit row read from gateway_audit_db, never written by the test).
 /// </summary>
-[RequiredAcceptance]
 [Trait("Plan", "65")]
 [Trait("Wave", "1")]
+[RequiredAcceptance]
 public class Ac03SiblingAccessDeniedTests
 {
     private const string Ac = "AC-03";

@@ -18,9 +18,9 @@ namespace HRManagement.AcceptanceTests;
 /// and the management approver write nothing); e: a service account with <c>hr-core.workflow</c> starts a workflow and writes no employee;
 /// f: agency onboarding is the platform administrator's, and <c>apply-file</c> is gone. Nothing stops or recreates a container.
 /// </summary>
-[RequiredAcceptance]
 [Trait("Plan", "51")]
 [Trait("Wave", "1")]
+[RequiredAcceptance]
 public class AcIam51ExplicitPolicyTests
 {
     private const string Ac = "AC-IAM-51";

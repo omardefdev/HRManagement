@@ -7,9 +7,9 @@ namespace HRManagement.AcceptanceTests;
 /// collector with a masked package: no national number, no code challenge values (PLAN-30 K2), a content hash, kept with the request.
 /// PLAN-65 (the shape of AC-27): the gates before any parsing, and the stored request read from compliance_db.
 /// </summary>
-[RequiredAcceptance]
 [Trait("Plan", "65")]
 [Trait("Wave", "1")]
+[RequiredAcceptance]
 public class AcHcm06CandidateDsarTests
 {
     [SkippableFact]

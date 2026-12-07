@@ -6,8 +6,8 @@ using HRManagement.ServiceDefaults.Seeding;
 namespace HRManagement.AcceptanceTests;
 
 /// <summary>AC-EST-12: finance CSV import + reconciliation variance (stub — no live ERP).</summary>
-[RequiredAcceptance]
 [Trait("Plan", "17")]
+[RequiredAcceptance]
 public class AcEst12FinanceReconciliationTests
 {
     [SkippableFact]

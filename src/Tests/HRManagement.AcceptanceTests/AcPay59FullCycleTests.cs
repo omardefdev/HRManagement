@@ -14,9 +14,9 @@ namespace HRManagement.AcceptanceTests;
 /// of records — every check is an API read, written to <c>db-checks.json</c>.
 /// </para>
 /// </summary>
-[RequiredAcceptance]
 [Trait("Plan", "59")]
 [Trait("Wave", "1")]
+[RequiredAcceptance]
 public class AcPay59FullCycleTests
 {
     private const string Steps = """

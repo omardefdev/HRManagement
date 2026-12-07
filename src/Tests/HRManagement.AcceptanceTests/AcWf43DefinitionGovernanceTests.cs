@@ -12,9 +12,9 @@ namespace HRManagement.AcceptanceTests;
 /// rules hold in a real custody approval. The negatives that cannot be reached live (a service account approving, an unlinked
 /// instance) are in <c>Wf043GovernanceIntegrationTests</c>.
 /// </summary>
-[RequiredAcceptance]
 [Trait("Plan", "43")]
 [Trait("Wave", "1")]
+[RequiredAcceptance]
 public class AcWf43DefinitionGovernanceTests
 {
     private const string Ac = "AC-WF-43";

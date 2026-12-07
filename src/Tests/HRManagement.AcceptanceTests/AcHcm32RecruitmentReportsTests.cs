@@ -14,8 +14,8 @@ namespace HRManagement.AcceptanceTests;
 /// 37 days), REQ-2026-A-AC32-2 (Aleppo) and REQ-2026-A-AC32-3 (RIF, approval pending since 2026-09-01, past the 48 h SLA).
 /// Reports are read-only GETs: no fixture is changed, so the journey can be repeated.
 /// </summary>
-[RequiredAcceptance]
 [Trait("Plan", "32")]
+[RequiredAcceptance]
 public class AcHcm32RecruitmentReportsTests
 {
     private const string Ac = "AC-HCM-32";

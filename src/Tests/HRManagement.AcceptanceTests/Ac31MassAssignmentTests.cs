@@ -11,9 +11,9 @@ namespace HRManagement.AcceptanceTests;
 /// (302 to the list), and admin_db read for what was written: a server id, agency A, a creation time of now and the maker as creator —
 /// never the forged values — and no approver column the forged ApprovedBy could have reached.
 /// </summary>
-[RequiredAcceptance]
 [Trait("Plan", "65")]
 [Trait("Wave", "1")]
+[RequiredAcceptance]
 public class Ac31MassAssignmentTests
 {
     [SkippableFact]

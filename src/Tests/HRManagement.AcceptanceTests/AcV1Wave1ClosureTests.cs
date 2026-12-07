@@ -20,9 +20,9 @@ namespace HRManagement.AcceptanceTests;
 /// </list>
 /// A local run (source local) proves the test, not the claim: the claim is the run of <c>main</c> (D-QA-20).
 /// </summary>
-[RequiredAcceptance]
 [Trait("Plan", "65")]
 [Trait("Wave", "1")]
+[RequiredAcceptance]
 public class AcV1Wave1ClosureTests
 {
     private const string Ac = "AC-V1-65";

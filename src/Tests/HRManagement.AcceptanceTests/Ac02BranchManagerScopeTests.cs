@@ -8,9 +8,9 @@ namespace HRManagement.AcceptanceTests;
 /// AC-02: the branch manager of BR1 sees BR1 and its department — in the lookup, the list, the details and the export — and not the
 /// sibling branch BR2 (PLAN-65: the export compared with hr_core_db's BR1 subtree; one refusal as PLAN-52 decided, 403).
 /// </summary>
-[RequiredAcceptance]
 [Trait("Plan", "65")]
 [Trait("Wave", "1")]
+[RequiredAcceptance]
 public class Ac02BranchManagerScopeTests
 {
     private const string Ac = "AC-02";

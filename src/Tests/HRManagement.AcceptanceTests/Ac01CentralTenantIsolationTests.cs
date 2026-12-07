@@ -8,9 +8,9 @@ namespace HRManagement.AcceptanceTests;
 /// AC-01: a central user of agency A sees the employees of both branches of A — in the lookup, the list, the details and the
 /// export — and nothing of agency B (PLAN-65: every value read from the system; the export compared with hr_core_db's rows).
 /// </summary>
-[RequiredAcceptance]
 [Trait("Plan", "65")]
 [Trait("Wave", "1")]
+[RequiredAcceptance]
 public class Ac01CentralTenantIsolationTests
 {
     private const string Ac = "AC-01";

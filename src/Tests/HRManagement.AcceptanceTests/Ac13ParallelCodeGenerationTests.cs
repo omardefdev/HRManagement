@@ -16,9 +16,9 @@ namespace HRManagement.AcceptanceTests;
 /// and its tenant; the database holds one issuance per number in the right tenant, and each counter moved by exactly the numbers of
 /// its scope (the type codes and prefixes are this class's own, so no other class moves those counters). No number crosses scopes.
 /// </summary>
-[RequiredAcceptance]
 [Trait("Plan", "48")]
 [Trait("Wave", "1")]
+[RequiredAcceptance]
 public class Ac13ParallelCodeGenerationTests
 {
     private const string Ac = "AC-13";

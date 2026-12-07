@@ -17,9 +17,9 @@ namespace HRManagement.AcceptanceTests;
 /// recruitment hire makes one, AC-HCM-29 proves that path) and an internal vacancy with its application (a requisition published internally,
 /// AC-HCM-26). Nothing stops or recreates a container.
 /// </summary>
-[RequiredAcceptance]
 [Trait("Plan", "52")]
 [Trait("Wave", "1")]
+[RequiredAcceptance]
 public class AcIam52BranchScopeTests
 {
     private const string Ac = "AC-IAM-52";

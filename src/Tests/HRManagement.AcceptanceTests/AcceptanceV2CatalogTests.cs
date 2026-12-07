@@ -5,9 +5,9 @@ using HRManagement.SharedKernel.SeparationOfDuties;
 
 namespace HRManagement.AcceptanceTests;
 
-[RequiredAcceptance]
 [Trait("Plan", "41")]
 [Trait("Wave", "1")]
+[RequiredAcceptance]
 public class AcceptanceV2CatalogTests
 {
     [Fact]

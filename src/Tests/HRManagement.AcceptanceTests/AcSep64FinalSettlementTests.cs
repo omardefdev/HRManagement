@@ -23,9 +23,9 @@ namespace HRManagement.AcceptanceTests;
 /// The class leaves no payroll run live outside its months, no batch in flight but M0's posted batch, no rule changed, no version
 /// published and no intervention open.
 /// </summary>
-[RequiredAcceptance]
 [Trait("Plan", "64")]
 [Trait("Wave", "1")]
+[RequiredAcceptance]
 public class AcSep64FinalSettlementTests
 {
     private const string Ac = "AC-SEP-64";

@@ -12,9 +12,9 @@ namespace HRManagement.AcceptanceTests;
 /// ITransferExecuted and HR.Core moves him: br1-mgr loses him (403, PLAN-52) and br2-mgr gains him (200). PLAN-65: a real transfer,
 /// every state read from the databases.
 /// </summary>
-[RequiredAcceptance]
 [Trait("Plan", "65")]
 [Trait("Wave", "1")]
+[RequiredAcceptance]
 public class Ac06TransferAccessTests
 {
     private const string Ac = "AC-06";

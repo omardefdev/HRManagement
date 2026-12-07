@@ -12,9 +12,9 @@ namespace HRManagement.AcceptanceTests;
 /// it, not through the gateway), "no side effect" proved in C# by the file's references counted in file_storage_db before, after the
 /// allowed call and after the refused one; a new file for each run.
 /// </summary>
-[RequiredAcceptance]
 [Trait("Plan", "65")]
 [Trait("Wave", "1")]
+[RequiredAcceptance]
 public class Ac30S2sFileReferenceRejectionTests
 {
     private const string Ac = "AC-30";

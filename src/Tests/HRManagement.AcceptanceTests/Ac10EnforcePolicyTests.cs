@@ -15,9 +15,9 @@ namespace HRManagement.AcceptanceTests;
 /// eyes even holding the approver's role, another approver publishes; the submission is refused and the ledger says Enforce; the
 /// override is then restored, and the publication of its successor closes the AC-10 version (EffectiveTo read from hr_core_db).
 /// </summary>
-[RequiredAcceptance]
 [Trait("Plan", "65")]
 [Trait("Wave", "1")]
+[RequiredAcceptance]
 public class Ac10EnforcePolicyTests
 {
     private const string Ac = "AC-10";

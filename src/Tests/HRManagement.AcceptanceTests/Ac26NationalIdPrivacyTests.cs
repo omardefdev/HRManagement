@@ -12,9 +12,9 @@ namespace HRManagement.AcceptanceTests;
 /// the search and on the employee's details page — and the PII scan finds no number in the clear. PLAN-65: the real details page
 /// (not the search again), the stored value and hash read from hr_core_db, and each check of the scan asserted here.
 /// </summary>
-[RequiredAcceptance]
 [Trait("Plan", "65")]
 [Trait("Wave", "1")]
+[RequiredAcceptance]
 public class Ac26NationalIdPrivacyTests
 {
     private const string Ac = "AC-26";

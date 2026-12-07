@@ -12,9 +12,9 @@ namespace HRManagement.AcceptanceTests;
 /// tests/acceptance/sql-write-allowlist.json: no API makes such a record on purpose; no UPDATE resets anything), and the reconciliation's
 /// state before and after is read from hr_core_db and the quarantine API and asserted here, not taken from the script's exit code.
 /// </summary>
-[RequiredAcceptance]
 [Trait("Plan", "65")]
 [Trait("Wave", "1")]
+[RequiredAcceptance]
 public class Ac08QuarantineReconciliationTests
 {
     private const string Ac = "AC-08";

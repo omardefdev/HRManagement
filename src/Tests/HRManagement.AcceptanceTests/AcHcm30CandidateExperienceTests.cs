@@ -22,8 +22,8 @@ namespace HRManagement.AcceptanceTests;
 /// the ids HR's screens show only through TempData, and the numbers of the steps that do not prove the page, are read by SQL.
 /// Test-only SQL preconditions are documented at each use. One-time codes and national ids never reach the evidence.
 /// </summary>
-[RequiredAcceptance]
 [Trait("Plan", "30")]
+[RequiredAcceptance]
 public class AcHcm30CandidateExperienceTests
 {
     private const string Ac = "AC-HCM-30";

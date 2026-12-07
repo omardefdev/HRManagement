@@ -141,9 +141,9 @@ internal static class CrossServiceJourney
 /// AC-WF-46 (PLAN-46) on the prod-like stack: the ID card and the disciplinary action through HR.Core's engine, positive and negative.
 /// Isolated: AC-WF-46i stops <c>hr-core-web</c>. AC-WF-46j runs with a policy overlay (<see cref="AcWf46PolicyOrphanTests"/>).
 /// </summary>
-[RequiredAcceptance]
 [Trait("Plan", "46")]
 [Trait("Wave", "1")]
+[RequiredAcceptance]
 public class AcWf46CrossServiceApprovalTests
 {
     private const string Ac = "AC-WF-46";
@@ -458,9 +458,9 @@ public class AcWf46CrossServiceApprovalTests
 /// definitions are unpublished, and processing a card starts nothing. PLAN-49 retired the rule that fired there (R-ID-PROCESS,
 /// TriggerWorkflow ID-CARD-ISSUANCE): the count this scenario keeps now holds because no rule is left to fire.
 /// </summary>
-[RequiredAcceptance]
 [Trait("Plan", "46")]
 [Trait("Wave", "1")]
+[RequiredAcceptance]
 public class AcWf46PolicyOrphanTests
 {
     private static readonly string[] Orphans = ["HIRE-WIZARD", "TRANSFER-APPROVAL", "IT-TICKET", "SEPARATION-WIZARD"];

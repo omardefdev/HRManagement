@@ -13,8 +13,8 @@ namespace HRManagement.AcceptanceTests;
 /// where a scenario needs a Ranked or Assessed candidate it sets that precondition by test-only SQL (as AC-HCM-27/28 do);
 /// the full real path runs in the requisition-to-hire E2E journey (AC-HCM-33c).
 /// </summary>
-[RequiredAcceptance]
 [Trait("Plan", "22")]
+[RequiredAcceptance]
 public class AcHcm22RecruitmentWorkflowsUiTests
 {
     private const string Ac = "AC-HCM-22";

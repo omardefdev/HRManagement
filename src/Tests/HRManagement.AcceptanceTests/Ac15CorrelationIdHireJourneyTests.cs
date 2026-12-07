@@ -9,9 +9,9 @@ namespace HRManagement.AcceptanceTests;
 /// the run's correlation id traced (scripts/acceptance-correlation-trace.ps1) through the gateway, HR.Core, HR.Contracts, Payroll and
 /// Auth.Directory, each hop asserted here and their count with it.
 /// </summary>
-[RequiredAcceptance]
 [Trait("Plan", "65")]
 [Trait("Wave", "1")]
+[RequiredAcceptance]
 public class Ac15CorrelationIdHireJourneyTests
 {
     private const string Ac = "AC-15";

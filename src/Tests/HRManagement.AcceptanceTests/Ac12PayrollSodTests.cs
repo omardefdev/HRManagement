@@ -13,9 +13,9 @@ namespace HRManagement.AcceptanceTests;
 /// A run not posted is cancelled in <c>finally</c> (PLAN-56), so its month stays free. The handlers' own rules, which no persona reaches
 /// since PLAN-58, are <c>Pay059PayrollSodHandlerTests</c>'.
 /// </summary>
-[RequiredAcceptance]
 [Trait("Plan", "59")]
 [Trait("Wave", "1")]
+[RequiredAcceptance]
 public class Ac12PayrollSodTests
 {
     private const string Owner = "AC-12";

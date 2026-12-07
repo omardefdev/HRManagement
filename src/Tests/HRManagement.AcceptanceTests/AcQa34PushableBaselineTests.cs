@@ -14,9 +14,9 @@ namespace HRManagement.AcceptanceTests;
 /// the base compose stack without MinIO (<c>ACQA34_BASE_STACK_URL</c>). Missing evidence is <c>Blocked</c> (and fails under
 /// <c>ACCEPTANCE_REQUIRE_ALL=true</c>), never Pass.
 /// </summary>
-[RequiredAcceptance]
 [Trait("Plan", "34")]
 [Trait("Wave", "1")]
+[RequiredAcceptance]
 public class AcQa34PushableBaselineTests
 {
     private const string Ac = "AC-QA-34";

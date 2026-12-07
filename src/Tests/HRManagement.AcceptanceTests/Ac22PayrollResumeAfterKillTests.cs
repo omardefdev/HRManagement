@@ -7,8 +7,8 @@ namespace HRManagement.AcceptanceTests;
 /// cancels the run through PLAN-56's API at the end, and the class cancels it if the script did not. The class stays out of CI
 /// (<c>excluded[]</c>: it kills Payroll on a shared stack, QA-G's drill) and is proved on the local prod-like stack.
 /// </summary>
-[RequiredAcceptance]
 [Trait("Plan", "06")]
+[RequiredAcceptance]
 public class Ac22PayrollResumeAfterKillTests
 {
     private const string Owner = "AC-22";

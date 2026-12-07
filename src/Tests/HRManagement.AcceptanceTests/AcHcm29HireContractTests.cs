@@ -20,8 +20,8 @@ namespace HRManagement.AcceptanceTests;
 /// at each use: ranks (AC-HCM-26's scope), the application national id, the contract signature/commencement needed to
 /// activate, and moving the hire transaction to Executing with the non-PLAN-29 checklist items completed.
 /// </summary>
-[RequiredAcceptance]
 [Trait("Plan", "29")]
+[RequiredAcceptance]
 public class AcHcm29HireContractTests
 {
     private const string Ac = "AC-HCM-29";

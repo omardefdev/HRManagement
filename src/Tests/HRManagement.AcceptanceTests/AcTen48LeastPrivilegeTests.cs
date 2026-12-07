@@ -15,9 +15,9 @@ namespace HRManagement.AcceptanceTests;
 /// national one, with its prefix. The start of a national workflow definition from an agency session is proved on PostgreSQL by
 /// Ten048NationalRlsIntegrationTests (OwnOrNational through EF as a non-owner role).
 /// </summary>
-[RequiredAcceptance]
 [Trait("Plan", "48")]
 [Trait("Wave", "1")]
+[RequiredAcceptance]
 public class AcTen48LeastPrivilegeTests
 {
     /// <summary>psql as the administrator in the hrm-leastpriv stack's postgres (the acceptance helper looks in hrm-acceptance).</summary>

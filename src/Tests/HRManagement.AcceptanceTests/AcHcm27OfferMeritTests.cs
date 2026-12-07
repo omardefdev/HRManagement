@@ -16,8 +16,8 @@ namespace HRManagement.AcceptanceTests;
 /// AC-HCM-26's scope, so ranks are set by a documented test-only SQL precondition; direct SQL is otherwise used
 /// only for evidence checks and for time travel (offer expiry date, reserve date).
 /// </summary>
-[RequiredAcceptance]
 [Trait("Plan", "27")]
+[RequiredAcceptance]
 public class AcHcm27OfferMeritTests
 {
     private const string Ac = "AC-HCM-27";

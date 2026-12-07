@@ -284,9 +284,9 @@ internal static class CustodyJourney
 /// AC-WF-45 (PLAN-45) on the prod-like stack: a privileged handover and a loss through the D-WF-2 chain, the start that survives HR.Core
 /// being down, the withdrawal, and who sees the approval. Isolated: AC-WF-45b stops <c>hr-core-web</c>.
 /// </summary>
-[RequiredAcceptance]
 [Trait("Plan", "45")]
 [Trait("Wave", "1")]
+[RequiredAcceptance]
 public class AcWf45AssetApprovalLoopTests
 {
     private const string Ac = "AC-WF-45";

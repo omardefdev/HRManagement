@@ -5,8 +5,8 @@ using HRManagement.ServiceDefaults.Seeding;
 namespace HRManagement.AcceptanceTests;
 
 /// <summary>AC-EST-10: establishment gap from FundedPosition with positive deficit.</summary>
-[RequiredAcceptance]
 [Trait("Plan", "17")]
+[RequiredAcceptance]
 public class AcEst10EstablishmentGapTests
 {
     [SkippableFact]

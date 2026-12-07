@@ -10,9 +10,9 @@ namespace HRManagement.AcceptanceTests;
 /// becomes Infected and its download is refused. PLAN-65: the uploads, the polls and the downloads made here through the gateway, and
 /// the verdicts read from file_storage_db (Files, FileScanResults) — no script's exit code.
 /// </summary>
-[RequiredAcceptance]
 [Trait("Plan", "65")]
 [Trait("Wave", "1")]
+[RequiredAcceptance]
 public class Ac28FileScanTests
 {
     private const string Ac = "AC-28";

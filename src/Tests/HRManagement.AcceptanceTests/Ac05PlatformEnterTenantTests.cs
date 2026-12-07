@@ -9,9 +9,9 @@ namespace HRManagement.AcceptanceTests;
 /// without a session does not open it. A user of an agency cannot enter one (PLAN-65: two scenarios, two keys; every value read from
 /// the system).
 /// </summary>
-[RequiredAcceptance]
 [Trait("Plan", "65")]
 [Trait("Wave", "1")]
+[RequiredAcceptance]
 public class Ac05PlatformEnterTenantTests
 {
     private const string Ac = "AC-05";

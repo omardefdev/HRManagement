@@ -7,9 +7,9 @@ namespace HRManagement.AcceptanceTests;
 /// AC-27: a DSAR access request for an employee is fulfilled with a real package: every source collected, no national number in the
 /// clear, a content hash, kept with the request. PLAN-65: the gates before any parsing, and the stored request read from compliance_db.
 /// </summary>
-[RequiredAcceptance]
 [Trait("Plan", "65")]
 [Trait("Wave", "1")]
+[RequiredAcceptance]
 public class Ac27DsarExportTests
 {
     [SkippableFact]

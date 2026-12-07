@@ -7,8 +7,8 @@ using HRManagement.ServiceDefaults;
 namespace HRManagement.AcceptanceTests;
 
 /// <summary>AC-EST-18: MDM admin UI — create grades/classifications, RBAC, deactivate impact.</summary>
-[RequiredAcceptance]
 [Trait("Plan", "20")]
+[RequiredAcceptance]
 public class AcEst18ReferenceCatalogAdminTests
 {
     [SkippableFact]

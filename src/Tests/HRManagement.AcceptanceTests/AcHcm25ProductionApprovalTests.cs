@@ -17,8 +17,8 @@ namespace HRManagement.AcceptanceTests;
 /// are asserted on database state (flash messages are not observable through the gateway) and, where the panel shows it,
 /// on the server-computed block reason.
 /// </summary>
-[RequiredAcceptance]
 [Trait("Plan", "25")]
+[RequiredAcceptance]
 public class AcHcm25ProductionApprovalTests
 {
     private const string Ac = "AC-HCM-25";

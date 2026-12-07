@@ -5,8 +5,8 @@ using HRManagement.ServiceDefaults;
 namespace HRManagement.AcceptanceTests;
 
 /// <summary>AC-EST-16: invalid grade in CSV rejected with line reference.</summary>
-[RequiredAcceptance]
 [Trait("Plan", "19")]
+[RequiredAcceptance]
 public class AcEst16JobCatalogImportValidationTests
 {
     [SkippableFact]

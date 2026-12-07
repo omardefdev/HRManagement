@@ -18,9 +18,9 @@ namespace HRManagement.AcceptanceTests;
 /// writes only through the class's two named allowances — the payroll classes' regime precondition before e's calculation, and h's
 /// legacy deactivation (<see cref="AcceptanceLegacyDeactivation"/>) — and the fixture's own two.
 /// </summary>
-[RequiredAcceptance]
 [Trait("Plan", "61")]
 [Trait("Wave", "1")]
+[RequiredAcceptance]
 public class AcSep61LegalTypesSingleEntryTests
 {
     private const string Ac = "AC-SEP-61";

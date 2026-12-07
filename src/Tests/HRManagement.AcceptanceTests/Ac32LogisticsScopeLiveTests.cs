@@ -5,9 +5,9 @@ using HRManagement.ServiceDefaults;
 namespace HRManagement.AcceptanceTests;
 
 /// <summary>AC-32: branch org-scope on logistics custody (live via gateway).</summary>
-[RequiredAcceptance]
 [Trait("Plan", "52")]
 [Trait("Wave", "1")]
+[RequiredAcceptance]
 public class Ac32LogisticsScopeLiveTests
 {
     [SkippableFact]

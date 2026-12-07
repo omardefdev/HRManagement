@@ -7,8 +7,8 @@ using HRManagement.SharedKernel.Legal;
 namespace HRManagement.AcceptanceTests;
 
 /// <summary>AC-EST-15: bulk job catalog CSV import through governed change request.</summary>
-[RequiredAcceptance]
 [Trait("Plan", "19")]
+[RequiredAcceptance]
 public class AcEst15JobCatalogBulkImportTests
 {
     [SkippableFact]

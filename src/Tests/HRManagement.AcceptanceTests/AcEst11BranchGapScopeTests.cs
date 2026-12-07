@@ -5,8 +5,8 @@ using HRManagement.ServiceDefaults.Seeding;
 namespace HRManagement.AcceptanceTests;
 
 /// <summary>AC-EST-11: branch manager scoped to BR1; sibling BR2 forbidden.</summary>
-[RequiredAcceptance]
 [Trait("Plan", "17")]
+[RequiredAcceptance]
 public class AcEst11BranchGapScopeTests
 {
     [SkippableFact]

@@ -8,8 +8,8 @@ namespace HRManagement.AcceptanceTests;
 /// PLAN-33 AC-HCM-33a/33b: a missing precondition is recorded as Blocked and reported as Skipped, never Passed; under
 /// <c>ACCEPTANCE_REQUIRE_ALL=true</c> a required scenario fails instead. Runs without the acceptance stack.
 /// </summary>
-[RequiredAcceptance]
 [Trait("Plan", "33")]
+[RequiredAcceptance]
 public class AcceptanceGateTests
 {
     [Fact]

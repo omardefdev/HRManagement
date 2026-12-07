@@ -9,9 +9,9 @@ namespace HRManagement.AcceptanceTests;
 /// nothing. PLAN-65: a pack and an agency unique to each run (the example manifest, renamed in memory), and the tree, the tenant and
 /// the recorded application counted in hr_core_db, never taken from the file.
 /// </summary>
-[RequiredAcceptance]
 [Trait("Plan", "65")]
 [Trait("Wave", "1")]
+[RequiredAcceptance]
 public class Ac07AgencyOnboardingTests
 {
     private const string Ac = "AC-07";

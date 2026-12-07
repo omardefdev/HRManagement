@@ -9,9 +9,9 @@ namespace HRManagement.AcceptanceTests;
 /// RecruitmentRequisitionLifecycleService) asks the engine, the ledger keeps the decision in Shadow, and the request goes on to the
 /// service's own approval. PLAN-65: the ledger row read from hr_core_db, never matched as a substring of an answer.
 /// </summary>
-[RequiredAcceptance]
 [Trait("Plan", "65")]
 [Trait("Wave", "1")]
+[RequiredAcceptance]
 public class Ac09ShadowPolicyTests
 {
     private const string Ac = "AC-09";

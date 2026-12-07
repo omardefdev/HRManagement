@@ -27,9 +27,9 @@ namespace HRManagement.AcceptanceTests;
 /// at the end, whatever happened; no saga waits, no intervention or requisition is left open, and every copy's Keycloak user ends disabled.
 /// </para>
 /// </summary>
-[RequiredAcceptance]
 [Trait("Plan", "63")]
 [Trait("Wave", "1")]
+[RequiredAcceptance]
 public class AcSep63SagaCompensationTests
 {
     private const string Ac = "AC-SEP-63";

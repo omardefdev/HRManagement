@@ -9,9 +9,9 @@ namespace HRManagement.AcceptanceTests;
 /// and is refused once it has expired. PLAN-65: the link is used, not only issued — before its expiry it downloads the file, after its
 /// expiry (a minute and a margin) it answers 403 — and the access log of the file is read from file_storage_db.
 /// </summary>
-[RequiredAcceptance]
 [Trait("Plan", "65")]
 [Trait("Wave", "1")]
+[RequiredAcceptance]
 public class Ac29FileAccessExpiryTests
 {
     private const string Ac = "AC-29";

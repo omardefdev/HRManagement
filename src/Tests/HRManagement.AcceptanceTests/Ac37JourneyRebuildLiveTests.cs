@@ -8,9 +8,9 @@ namespace HRManagement.AcceptanceTests;
 /// in it with its answer. PLAN-65: the lookup's 200 asserted, its audit row read from gateway_audit_db by the correlation id, and that
 /// row found in the journey by its id, path and status (no 404 gate hiding the audit queue's delay).
 /// </summary>
-[RequiredAcceptance]
 [Trait("Plan", "65")]
 [Trait("Wave", "1")]
+[RequiredAcceptance]
 public class Ac37JourneyRebuildLiveTests
 {
     private const string Ac = "AC-37";

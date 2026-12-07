@@ -10,8 +10,8 @@ namespace HRManagement.AcceptanceTests;
 /// an offer at step 1, an appeal assigned to a-compliance, and a legacy ApprovalRequest (role hr-core). Visibility follows
 /// the step role, the org scope, creator SoD and the assigned reviewer. Every check reads; nothing is approved.
 /// </summary>
-[RequiredAcceptance]
 [Trait("Plan", "23")]
+[RequiredAcceptance]
 public class AcWf23WorkInboxUiTests
 {
     private const string Ac = "AC-WF-23";

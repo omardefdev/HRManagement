@@ -3,8 +3,8 @@ using HRManagement.ServiceDefaults;
 namespace HRManagement.AcceptanceTests;
 
 /// <summary>PLAN-33 P2: <c>recruitment-states.json</c> names exactly the ids the seed patch creates (runs without the stack).</summary>
-[RequiredAcceptance]
 [Trait("Plan", "33")]
+[RequiredAcceptance]
 public class RecruitmentStatesFileTests
 {
     [Fact]

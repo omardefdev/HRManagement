@@ -9,9 +9,9 @@ namespace HRManagement.AcceptanceTests;
 /// from analytics_db after the injected drift (the named SQL allowance: the drift is the scenario), after the live reconciliation and
 /// after the second run, asserted here beside the API's answers.
 /// </summary>
-[RequiredAcceptance]
 [Trait("Plan", "65")]
 [Trait("Wave", "1")]
+[RequiredAcceptance]
 public class Ac19AnalyticsReconciliationTests
 {
     [SkippableFact]
