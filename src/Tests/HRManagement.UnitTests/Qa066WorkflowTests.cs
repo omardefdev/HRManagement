@@ -36,7 +36,7 @@ public class Qa066WorkflowTests
     private static List<(string Name, string[] Stages)> Matrix()
     {
         var job = Job("acceptance-stage");
-        return Regex.Matches(job, @"- name: ([a-z-]+)\n\s+stages: ([^\n]+)\n\s+timeout: \d+")
+        return Regex.Matches(job, @"- name: ([a-z0-9-]+)\n\s+stages: ([^\n]+)\n\s+timeout: \d+")
             .Select(m => (m.Groups[1].Value, m.Groups[2].Value.Split(',')))
             .ToList();
     }

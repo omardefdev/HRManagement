@@ -20,6 +20,9 @@
 .EXAMPLE
   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ci/acceptance-job.ps1 -Stage lab:main
 
+  PLAN-65: -SkipStackUp runs on the stack that is already up; -Repeat runs each stage twice on it (AC-V1-65c):
+  powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ci/acceptance-job.ps1 -Profile ProdLike -SkipStackUp -Repeat
+
   PLAN-66: -Stage runs only those entries of "order", with their stacks, overlays and teardown, and writes under
   artifacts/acceptance/stages/<name>/. The parallel jobs of ci.yml run it once per stage job; -MergeStages then assembles their
   results into artifacts/acceptance/run/ and applies the summary, the validator and the guard, as a sequential run does.
@@ -41,7 +44,14 @@ param(
     # PLAN-66: no stage runs here: the results of the stage jobs become the one evidence of the run.
     [switch]$MergeStages,
     # PLAN-66: prints the stages this run would take and stops.
-    [switch]$ListStages
+    [switch]$ListStages,
+    # PLAN-65: use the stack that is running (lab or prodlike, project hrm-acceptance): no reset before, no stack start, and the stack
+    # stays up after. A stage that needs another stack still starts it.
+    [switch]$SkipStackUp,
+    # PLAN-65 (AC-V1-65c): each stage's tests run a second time on the same stack, without a reset; the second results go beside the
+    # first (repeat/<part>-<group>/ under the evidence, repeat/TestResults/), and a failure of the second pass fails the job. A stage
+    # job whose entry in stageJobs[] says "repeat": true repeats without the switch.
+    [switch]$Repeat
 )
 
 $ErrorActionPreference = "Stop"
@@ -256,6 +266,18 @@ function Add-StageOverlay {
 function Use-Stack {
     param([Parameter(Mandatory)][string]$Stack)
     if ($Stack -eq $script:currentStack -and -not $script:stackChanged) { return }
+    # PLAN-65: -SkipStackUp takes the stack that is up for the first stage that needs it (and keeps it up at the end).
+    if ($SkipStackUp -and $script:currentStack -eq "none" -and $Stack -in @("lab", "prodlike")) {
+        Measure-Step "Stack $Stack (running, -SkipStackUp)" {
+            Remove-Item -Path Env:ACCEPTANCE_COMPOSE_PROJECT -ErrorAction SilentlyContinue
+            Import-StackEnvironment
+            Wait-Gateway
+            $script:currentStack = $Stack
+            $script:imagesBuilt = $true
+            $script:keptStack = $true
+        }
+        return
+    }
     $script:stackChanged = $false
     Measure-Step "Stack $Stack" {
         Stop-CurrentStack
@@ -467,6 +489,9 @@ function Invoke-Summary {
 }
 
 $stageJob = @(Get-AcceptanceStageJobs -ScopeFile $scopeFile | Where-Object { [string]$_.name -eq $StageName })
+# PLAN-65: the stages of a job marked "repeat" run twice on one stack, as -Repeat asks.
+$repeatStages = [bool]$Repeat -or @($stageJob | Where-Object { [bool](Get-AcceptanceProperty $_ "repeat") }).Count -gt 0
+$script:keptStack = $false
 $stageClasses = @(Get-AcceptanceStageClasses -ScopeFile $scopeFile -Selection @($selection | Where-Object { $ran -eq "both" -or [string]$_.part -eq $ran }) -Limit $limit)
 $nothingToRun = $stageMode -and $stageClasses.Count -eq 0
 $script:stageTimings = @()
@@ -490,9 +515,11 @@ try {
             bash scripts/prepare-ci-compose-env.sh
             if ($LASTEXITCODE -ne 0) { throw "prepare-ci-compose-env.sh failed with exit code $LASTEXITCODE" }
         }
-        Invoke-RepoScript -Script "scripts/acceptance-reset.ps1"
-        # An interrupted run can leave this stack on the acceptance ports.
-        docker compose -p hrm-leastpriv down --volumes --remove-orphans
+        if (-not $SkipStackUp) {
+            Invoke-RepoScript -Script "scripts/acceptance-reset.ps1"
+            # An interrupted run can leave this stack on the acceptance ports.
+            docker compose -p hrm-leastpriv down --volumes --remove-orphans
+        }
     }
     Measure-Step "Build the test projects" {
         dotnet build src/Tests/HRManagement.E2E/HRManagement.E2E.csproj --configuration Release
@@ -570,14 +597,26 @@ try {
         if ($overlay.Count -gt 0) { Measure-Step "Overlay $label" { Add-StageOverlay -Stage $stageEntry } }
 
         $projects = @($entries | Group-Object -Property { if (Get-AcceptanceProperty $_ "project") { [string]$_.project } else { $acceptanceProject } })
-        foreach ($project in $projects) {
-            $short = if ($project.Name -eq $acceptanceProject) { "" } else { "-e2e" }
-            if ([string]$stageEntry.group -eq "isolated" -or $overlay.Count -gt 0) {
-                # P-7: a class that stops or recreates containers runs alone, in its own test process.
-                foreach ($entry in $project.Group) { Invoke-TestRun -Name "$label$short-$($entry.class)" -Project $project.Name -Entries @($entry) }
+        $passes = if ($repeatStages) { @("", "-repeat") } else { @("") }
+        foreach ($pass in $passes) {
+            # PLAN-65 (AC-V1-65c): the second pass runs on the same stack without a reset; its evidence goes to repeat/<part>-<group>/
+            # beside the first, its trx beside the first's with -repeat in its name, so the guard reads both passes.
+            $firstPassEvidence = $env:ACCEPTANCE_EVIDENCE_DIR
+            if ($pass) { $env:ACCEPTANCE_EVIDENCE_DIR = Join-Path (Join-Path $evidenceDir "repeat") $label }
+            try {
+                foreach ($project in $projects) {
+                    $short = if ($project.Name -eq $acceptanceProject) { "" } else { "-e2e" }
+                    if ([string]$stageEntry.group -in @("isolated", "v1-quarantine") -or $overlay.Count -gt 0) {
+                        # P-7: a class that stops or recreates containers runs alone, in its own test process.
+                        foreach ($entry in $project.Group) { Invoke-TestRun -Name "$label$short-$($entry.class)$pass" -Project $project.Name -Entries @($entry) }
+                    }
+                    else {
+                        Invoke-TestRun -Name "$label$short$pass" -Project $project.Name -Entries @($project.Group)
+                    }
+                }
             }
-            else {
-                Invoke-TestRun -Name "$label$short" -Project $project.Name -Entries @($project.Group)
+            finally {
+                $env:ACCEPTANCE_EVIDENCE_DIR = $firstPassEvidence
             }
         }
     }
@@ -600,7 +639,7 @@ $notRunByRule = @()
 if ($stageMode) {
     Remove-SeededEvidence
     # On the owner's machine the stack goes with the stage, so the lock can be released; a runner ends with its job.
-    if (-not $inCi) {
+    if (-not $inCi -and -not $script:keptStack) {
         try { Stop-CurrentStack }
         catch { Write-Host "Could not stop the stack: $($_.Exception.Message)" }
     }
