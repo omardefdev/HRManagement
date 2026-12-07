@@ -1,0 +1,23 @@
+{
+  "card": "PLAN-65",
+  "description": "Fixture: must pass (run with -DocsDir testdata/qa/doc-truth/pass/docs).",
+  "cards": [
+    {
+      "id": "ZZ-002",
+      "file": "testdata/qa/doc-truth/pass/docs/completion-backlog/99-FIXTURE.md",
+      "acs": [
+        "AC-FIXTURE"
+      ]
+    },
+    {
+      "id": "ZZ-003",
+      "file": "testdata/qa/doc-truth/pass/docs/completion-backlog/99-FIXTURE.md"
+    }
+  ],
+  "documents": [
+    {
+      "path": "testdata/qa/doc-truth/pass/docs/FIXTURE_TEMPLATE_UAT_PACK.md",
+      "kind": "uat-pack"
+    }
+  ]
+}

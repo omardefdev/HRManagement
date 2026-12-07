@@ -16,7 +16,7 @@
   - `SovBaseline/` في ServiceDefaults + `AddSovBaseline` على Gateway/Payroll/HR.Core
   - `sov001-control-baseline-runtime-validate.ps1` (تشغيل/CI)
   - [ADR-SOV-001-production-control-baseline-binding.md](../ADR-SOV-001-production-control-baseline-binding.md)؛ [SOV_001_ADOPTION_MINUTES.md](../SOV_001_ADOPTION_MINUTES.md)؛ [SOV_001_INDEPENDENT_REVIEW_WAIVER.md](../SOV_001_INDEPENDENT_REVIEW_WAIVER.md)
-  - [SOV_001_UAT_PACK.md](../SOV_001_UAT_PACK.md) ReadyForSign-off؛ [SOV_001_VERIFICATION.md](../SOV_001_VERIFICATION.md)؛ `Sov001ControlBaselinePackTests` + `Sov001ProductionBindingTests`
+  - [SOV_001_UAT_PACK.md](../SOV_001_UAT_PACK.md) Template (لم توقَّع بعد؛ D-V1-2)؛ [SOV_001_VERIFICATION.md](../SOV_001_VERIFICATION.md)؛ `Sov001ControlBaselinePackTests` + `Sov001ProductionBindingTests`
   - مزامنة blocker SOV-001 في [`control-catalog.json`](../str-legal/control-catalog.json) → Satisfied دون قلب `CTRL-*` Blocked-Legal
 - **Blockers المتبقية:** STR-002/SUP-001/GOV-001 = Satisfied؛ live-independent-ato / continuous-assessment-workers / live-poam-system = Blocked؛ SYR-001/NAT-001 = NotStarted؛ SOV-002 = Satisfied (production data-sovereignty binding)
 - **لاحقاً (خارج هذا الربط):** SOV-001a–e ATO حي / تقييم مستمر / POA&M حي / SYR-001؛ egress/JIT حي = SOV-002a–c
@@ -35,7 +35,7 @@
   - `SovData/` في ServiceDefaults + `AddSovData` على Gateway/Payroll/HR.Core
   - `sov002-data-sovereignty-runtime-validate.ps1` (تشغيل/CI)
   - [ADR-SOV-002-production-data-sovereignty-binding.md](../ADR-SOV-002-production-data-sovereignty-binding.md)؛ [SOV_002_ADOPTION_MINUTES.md](../SOV_002_ADOPTION_MINUTES.md)؛ [SOV_002_INDEPENDENT_REVIEW_WAIVER.md](../SOV_002_INDEPENDENT_REVIEW_WAIVER.md)
-  - [SOV_002_UAT_PACK.md](../SOV_002_UAT_PACK.md) ReadyForSign-off؛ [SOV_002_VERIFICATION.md](../SOV_002_VERIFICATION.md)؛ `Sov002DataSovereigntyPackTests` + `Sov002ProductionBindingTests`
+  - [SOV_002_UAT_PACK.md](../SOV_002_UAT_PACK.md) Template (لم توقَّع بعد؛ D-V1-2)؛ [SOV_002_VERIFICATION.md](../SOV_002_VERIFICATION.md)؛ `Sov002DataSovereigntyPackTests` + `Sov002ProductionBindingTests`
   - مزامنة blocker SOV-002 في [`control-baseline-matrix.json`](../sov-baseline/control-baseline-matrix.json) → Satisfied دون رفع `LiveAtoClaim`
 - **Blockers المتبقية:** GOV-001/OPS-003/STR-002/SOV-001 = Satisfied؛ live-egress-enforcement / live-support-jit-workers / live-deletion-certificate-system = Blocked؛ SYR-008/NAT-001 = NotStarted؛ SOV-003 = Satisfied (production key-sovereignty binding)
 - **لاحقاً (خارج هذا الربط):** SOV-002a–e egress حي / JIT حي / محو حي / SYR-008؛ HSM حي = SOV-003a
@@ -54,7 +54,7 @@
   - `SovKeys/` في ServiceDefaults + `AddSovKeys` على Gateway/Payroll/HR.Core
   - `sov003-key-sovereignty-runtime-validate.ps1` (تشغيل/CI)
   - [ADR-SOV-003-production-key-sovereignty-binding.md](../ADR-SOV-003-production-key-sovereignty-binding.md)؛ [SOV_003_ADOPTION_MINUTES.md](../SOV_003_ADOPTION_MINUTES.md)؛ [SOV_003_INDEPENDENT_REVIEW_WAIVER.md](../SOV_003_INDEPENDENT_REVIEW_WAIVER.md)
-  - [SOV_003_UAT_PACK.md](../SOV_003_UAT_PACK.md) ReadyForSign-off؛ [SOV_003_VERIFICATION.md](../SOV_003_VERIFICATION.md)؛ `Sov003KeySovereigntyPackTests` + `Sov003ProductionBindingTests`
+  - [SOV_003_UAT_PACK.md](../SOV_003_UAT_PACK.md) Template (لم توقَّع بعد؛ D-V1-2)؛ [SOV_003_VERIFICATION.md](../SOV_003_VERIFICATION.md)؛ `Sov003KeySovereigntyPackTests` + `Sov003ProductionBindingTests`
   - مزامنة blocker SOV-003 في مصفوفتي SOV-002 وEXT-004 → Satisfied دون قلب `hsm-prod` أو إغلاق SEC-004
 - **Blockers المتبقية:** OPS-002/STR-002/SOV-002/EXT-004 = Satisfied؛ SEC-004 / live-hsm-prod / live-key-ceremony-workers / live-trusted-time = Blocked؛ SOV-004 = Satisfied (production zero-trust binding)؛ SIG-001/NAT-001 = NotStarted
 - **لاحقاً (خارج هذا الربط):** SOV-003a–e HSM حي / مراسم حية / تدوير حي / trusted time حي؛ إغلاق SEC-004؛ PAM حي = SOV-004a

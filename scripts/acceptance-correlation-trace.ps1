@@ -1,11 +1,13 @@
-# AC-15: prove one correlation across gateway audit/logs and the asynchronous consumer side effect.
+# AC-15: the hops one correlation id reaches: the gateway's audit and log, the logs of HR.Core, HR.Contracts, Payroll and
+# Auth.Directory, and Auth.Directory's side effect (the hired employee's user). PLAN-65: the script reports each hop; the test
+# asserts them (it does not trust "ok"). -MessageId is optional: a real hire publishes its own messages, whose ids the caller does
+# not know; when given, the inbox receipt of that message is a hop too.
 param(
     [Parameter(Mandatory = $true)]
     [string]$CorrelationId,
     [Parameter(Mandatory = $true)]
     [string]$EmployeeId,
-    [Parameter(Mandatory = $true)]
-    [string]$MessageId,
+    [string]$MessageId = "",
     [int]$SinceMinutes = 10,
     [string]$OutputPath = "",
     [string]$ComposeProjectName = $(if ($env:COMPOSE_PROJECT_NAME) { $env:COMPOSE_PROJECT_NAME } else { "hrm-acceptance" }),
@@ -42,6 +44,7 @@ $gateway = Resolve-ComposeServiceContainer "hr-gateway"
 $hrCore = Resolve-ComposeServiceContainer "hr-core-web"
 $contracts = Resolve-ComposeServiceContainer "hr-contracts-web"
 $auth = Resolve-ComposeServiceContainer "auth-directory-web"
+$payroll = Resolve-ComposeServiceContainer "payroll-web"
 
 function Test-DockerLogHop([string]$Container, [string]$Needle) {
     $since = (Get-Date).AddMinutes(-1 * $SinceMinutes).ToUniversalTime().ToString("o")
@@ -66,17 +69,16 @@ $hops = @(
     [ordered]@{ name = "gateway-log"; found = (Test-DockerLogHop $gateway $CorrelationId) },
     [ordered]@{ name = "hr-core-log"; found = (Test-DockerLogHop $hrCore $CorrelationId) },
     [ordered]@{ name = "hr-contracts-log"; found = (Test-DockerLogHop $contracts $CorrelationId) },
+    [ordered]@{ name = "payroll-log"; found = (Test-DockerLogHop $payroll $CorrelationId) },
     [ordered]@{ name = "auth-directory-consumer-log"; found = (Test-DockerLogHop $auth $CorrelationId) },
-    [ordered]@{ name = "auth-directory-side-effect"; found = (Invoke-PsqlCount $AuthDb $authUserSql) -eq 1 },
-    [ordered]@{ name = "auth-directory-inbox-receipt"; found = (Invoke-PsqlCount $AuthDb $receiptSql) -eq 1 }
+    [ordered]@{ name = "auth-directory-side-effect"; found = (Invoke-PsqlCount $AuthDb $authUserSql) -eq 1 }
 )
+if (-not [string]::IsNullOrWhiteSpace($MessageId)) {
+    $hops += [ordered]@{ name = "auth-directory-inbox-receipt"; found = (Invoke-PsqlCount $AuthDb $receiptSql) -eq 1 }
+}
 
 $foundCount = @($hops | Where-Object { $_.found }).Count
-$ok = $foundCount -ge 5 `
-    -and ($hops | Where-Object name -eq "gateway-audit").found `
-    -and ($hops | Where-Object name -eq "auth-directory-consumer-log").found `
-    -and ($hops | Where-Object name -eq "auth-directory-side-effect").found `
-    -and ($hops | Where-Object name -eq "auth-directory-inbox-receipt").found
+$ok = $foundCount -eq $hops.Count
 
 $report = [ordered]@{
     correlationId = $CorrelationId
@@ -84,7 +86,7 @@ $report = [ordered]@{
     messageId = $MessageId
     sinceMinutes = $SinceMinutes
     foundCount = $foundCount
-    requiredMin = 5
+    required = $hops.Count
     ok = [bool]$ok
     hops = $hops
     capturedAtUtc = (Get-Date).ToUniversalTime().ToString("o")

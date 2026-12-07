@@ -18,6 +18,8 @@ namespace HRManagement.AcceptanceTests;
 /// version, P0: <c>LAW_50_2004:6,LAW_53_2021:2</c>), <c>SEP064_VPS_LEGACY</c> (the settlements made legacy, P0: 10) and
 /// <c>SEP064_VPS_AFR</c> (the AdvanceFinalRecovery deductions, P0: 0).
 /// </summary>
+[Trait("Plan", "64")]
+[Trait("Wave", "1")]
 public partial class AcOps36VpsBootTests
 {
     private const string Sep64Processor = "e2e-payroll-processor";

@@ -5,6 +5,8 @@ using HRManagement.ServiceDefaults.Seeding;
 namespace HRManagement.AcceptanceTests;
 
 /// <summary>AC-EST-10: establishment gap from FundedPosition with positive deficit.</summary>
+[Trait("Plan", "17")]
+[RequiredAcceptance]
 public class AcEst10EstablishmentGapTests
 {
     [SkippableFact]
@@ -42,7 +44,7 @@ public class AcEst10EstablishmentGapTests
 
         recorder.WriteDbChecks(new
         {
-            orgUnitId = AcceptanceSeedIds.Br1OrgUnitId,
+            query = url,
             fiscalYear,
             funded,
             occupied,
@@ -50,7 +52,8 @@ public class AcEst10EstablishmentGapTests
             frozen,
             deficit,
             source,
-            analyticsNotUsed = true
+            // PLAN-65: read from the answer, not written: the gap comes from the funded positions, not from the analytics model.
+            analyticsNotUsed = source == "FundedPosition"
         });
         recorder.WriteResult("Pass");
     }

@@ -13,6 +13,7 @@ namespace HRManagement.E2E;
 /// Run: RUN_PLAYWRIGHT_E2E=true, GATEWAY_BASE_URL=http://localhost:6200, KEYCLOAK_BASE_URL=http://localhost:6388,
 /// KEYCLOAK_HR_GATEWAY_CLIENT_SECRET (from .env); stack from scripts/acceptance-up.ps1.
 /// </summary>
+[Trait("Plan", "33")]
 public class RecruitmentToHireJourneyE2ETests
 {
     [Trait("Category", "Journey")]
@@ -33,6 +34,7 @@ public class RecruitmentToHireJourneyE2ETests
 /// no admin bypass — the Production values). Green since PLAN-25 closed G-02 and runs in the CI journey filter
 /// (e2e-journeys.yml); evidence in acceptance-evidence/AC-HCM-33/prodlike.
 /// </summary>
+[Trait("Plan", "33")]
 public class RecruitmentToHireJourneyProdLikeE2ETests
 {
     [Trait("Category", "JourneyProdLike")]
@@ -47,7 +49,10 @@ public class RecruitmentToHireJourneyProdLikeE2ETests
     }
 }
 
-internal static class RecruitmentJourney
+/// <summary>The hire the journey made: the new employee and the correlation id every request of the run carried (PLAN-65: AC-15 traces it).</summary>
+public sealed record RecruitmentJourneyOutcome(string EmployeeId, string CorrelationId);
+
+public static class RecruitmentJourney
 {
     private const string Plan = """
         Personas: central-a (HR, creator), br1-mgr (step 1, hr-core, RIF), a-management-approver (step 2), an anonymous citizen.
@@ -74,15 +79,16 @@ internal static class RecruitmentJourney
     private const int AppUnderReview = 1, AppShortlisted = 2, AppHired = 4, AppInterview = 5, AppAssessed = 6, AppRanked = 7, AppOfferExtended = 8, AppOfferAccepted = 9;
     private const int OfferPending = 1, OfferIssued = 2, OfferAccepted = 3;
 
-    public static async Task RunAsync(string folder, string key, bool prodLike)
+    public static async Task<RecruitmentJourneyOutcome> RunAsync(string folder, string key, bool prodLike)
     {
         var correlationId = Guid.NewGuid().ToString("D");
         var ev = new JourneyEvidence(folder, key, correlationId,
             prodLike ? "AC-HCM-33 requisition-to-hire journey, production-like settings (G-02 probe)" : "AC-HCM-33c requisition-to-hire journey (acceptance profile)");
         try
         {
-            await RunCoreAsync(ev, correlationId);
+            var employee = await RunCoreAsync(ev, correlationId);
             ev.Result("Pass", null, Plan);
+            return new RecruitmentJourneyOutcome(employee, correlationId);
         }
         catch (SkipException ex)
         {
@@ -97,7 +103,7 @@ internal static class RecruitmentJourney
         }
     }
 
-    private static async Task RunCoreAsync(JourneyEvidence ev, string corr)
+    private static async Task<string> RunCoreAsync(JourneyEvidence ev, string corr)
     {
         var central = await SignInAsync("central-a", corr, ev);
         var br1 = await SignInAsync("br1-mgr", corr, ev);
@@ -327,9 +333,10 @@ internal static class RecruitmentJourney
         var audit = await CoreSql(
             "SELECT COALESCE(string_agg(\"EntityType\" || '|' || \"Action\" || '|' || to_char(\"CreatedAt\", 'YYYY-MM-DD\"T\"HH24:MI:SS'), E'\\n' ORDER BY \"CreatedAt\"),'') " +
             $"FROM \"AuditLogs\" WHERE \"EntityId\" IN ('{req}','{app}','{offer}');");
-        ev.Audit(new { explicitAuditQuery = true, source = "hr_core_db.AuditLogs", correlationId = corr, rows = audit.Split('\n', StringSplitOptions.RemoveEmptyEntries) });
+        ev.Audit(new { auditQuery = "explicit", source = "hr_core_db.AuditLogs", correlationId = corr, rows = audit.Split('\n', StringSplitOptions.RemoveEmptyEntries) });
         ev.After(new { requisition = await CoreSql($"SELECT \"Status\" FROM \"RecruitmentRequisitions\" WHERE \"Id\"='{req}';"), application = AppHired, offer = OfferAccepted, employee });
         ev.Enter("done");
+        return employee;
     }
 
     private static Task<string> AppStatusAsync(string app) =>

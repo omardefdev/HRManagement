@@ -21,6 +21,7 @@ namespace HRManagement.AcceptanceTests;
 /// database. Test-only SQL preconditions are documented at each use. No national id or score reaches a candidate message or the
 /// evidence.
 /// </summary>
+[Trait("Plan", "31")]
 [RequiredAcceptance]
 public class AcHcm31CompetitionTests
 {

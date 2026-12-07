@@ -19,7 +19,7 @@
 | Auth.Directory | طرف إلزامي في `Sagas:Hire:MandatoryParties` |
 | HireChecklist | OwnerRole / SlaHours / EvidenceRef / CompletedBy |
 | Cancel | `ICancelHireSaga` → Compensate=true للأطراف المكتملة |
-| UAT | حزمة ReadyForSign-off (`FUN_001_UAT_PACK.md`) |
+| UAT | `FUN_001_UAT_PACK.md` Template (لم توقَّع بعد؛ D-V1-2) |
 | خارج النطاق | FUN-002، ONB-001، HCM-001، FUN-006 |
 
 ## العواقب

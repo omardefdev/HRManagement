@@ -61,7 +61,7 @@
 
 ## SYR-005 — حزم الأجر والتعويض والضريبة المؤرخة
 
-- **الحالة:** Done (Decree 67/68 wage/compensation/tax rule pack structure; base/compensation/taxable/insurable separation; governance; docs, tests)
+- **الحالة:** Blocked — لا دليل حي بعد (PLAN-65، D-V1-1): الدليل المنتظر `AC-PAY-54` من تشغيل Acceptance على `main`، ثم توقيع مالك المنتج (D-V1-3). الحالة السابقة: Done (Decree 67/68 wage/compensation/tax rule pack structure; base/compensation/taxable/insurable separation; governance; docs, tests)
 - **الأولوية/الحجم/المسؤول:** P0-National / XL / Ministry of Finance + Payroll Product Owner
 - **النطاق:** جداول 67/2026 و68/2026 وملحقاتها؛ الزيادات النوعية؛ التعويضات الملغاة/المستمرة؛ البعيد وشبه البعيد؛ الحد الأدنى؛ علاوة الترفيع؛ شرائح ضريبة الدخل النافذة فقط؛ الحسميات؛ التمويل؛ قواعد التقريب؛ جهة/مسمى/نظام الاستحقاق.
 - **معايير القبول:** rule pack موقع من المالية؛ فصل base wage عن compensation وtaxable/insurable bases؛ لا تطبيق للإصلاح الضريبي المقترح قبل نفاذه؛ منع ازدواج 67/68 والفئات المستثناة؛ simulation وdiff قبل التفعيل؛ four-eyes؛ rollback يوقف الدفع ولا يمحو نتائج سابقة.
@@ -74,7 +74,7 @@
 
 ## SYR-006 — التأمينات الاجتماعية والتأمين والمعاشات
 
-- **الحالة:** Done (GOSI/GOIP jurisdiction map; contribution rates; beneficiary rules; reconciliation; docs, tests)
+- **الحالة:** Blocked — لا دليل حي (PLAN-65، D-V1-1): لا AC حي للتأمينات الاجتماعية والمعاشات. الحالة السابقة: Done (GOSI/GOIP jurisdiction map; contribution rates; beneficiary rules; reconciliation; docs, tests)
 - **الأولوية/الحجم/المسؤول:** P0-National / XL / Social Insurance + Pensions + Finance
 - **النطاق:** المؤسسة العامة للتأمينات الاجتماعية والمؤسسة العامة للتأمين والمعاشات كجهتين مستقلتين؛ الاشتراك والأجر الخاضع ومدد الخدمة والانقطاع وإصابات العمل/العجز/الوفاة؛ إحالة للتقاعد؛ المرسوم 135/2026؛ beneficiaries؛ دفع المعاش ومصالحة البنك/البريد؛ تحديث القانون الجاري.
 - **معايير القبول:** خريطة اختصاص مكتوبة تمنع إرسال شخص للجهة الخاطئة؛ rates/ceilings من نص مصدق ومؤرخ؛ contribution/pension control totals متصالحة؛ لا duplicate beneficiary؛ كل رفض أو فرق يعود لحالة قابلة للمعالجة؛ تعديل القانون ينتج إصداراً جديداً لا patch يدوياً.

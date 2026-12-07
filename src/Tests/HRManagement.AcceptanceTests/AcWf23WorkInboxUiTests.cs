@@ -10,6 +10,7 @@ namespace HRManagement.AcceptanceTests;
 /// an offer at step 1, an appeal assigned to a-compliance, and a legacy ApprovalRequest (role hr-core). Visibility follows
 /// the step role, the org scope, creator SoD and the assigned reviewer. Every check reads; nothing is approved.
 /// </summary>
+[Trait("Plan", "23")]
 [RequiredAcceptance]
 public class AcWf23WorkInboxUiTests
 {
@@ -161,13 +162,14 @@ public class AcWf23WorkInboxUiTests
             """);
 
         var inbox = await InboxAsync(s["br1-mgr"], "23f-inbox");
-        Assert.True(inbox.Has(Legacy(st.LegacyApprovalRequest.Id)), "The legacy request should be listed.");
+        var listed = inbox.Has(Legacy(st.LegacyApprovalRequest.Id));
+        Assert.True(listed, "The legacy request should be listed.");
         // PLAN-67: the badge and the record type read in Arabic.
         Assert.Contains(">النظام القديم<", System.Net.WebUtility.HtmlDecode(inbox.Html), StringComparison.Ordinal);
         var review = await s["br1-mgr"].GetAsync("23f-review", $"ui/hr-core/Approvals/Review/{st.LegacyApprovalRequest.Id:D}");
         Assert.Contains(HRManagement.SharedKernel.Localization.EntityTypeNamesAr.Get("ApprovedCV"), System.Net.WebUtility.HtmlDecode(review), StringComparison.Ordinal);
 
-        s.Checks(new { legacyId = st.LegacyApprovalRequest.Id, listed = true });
+        s.Checks(new { legacyId = st.LegacyApprovalRequest.Id, listed });
         s.Recorder.WriteResult("Pass");
     }
 }

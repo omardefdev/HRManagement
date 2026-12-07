@@ -8,6 +8,9 @@ namespace HRManagement.AcceptanceTests;
 /// PLAN-41 (AC-QA-41f): tests/acceptance/ci-scope.json lists every class exactly once, and the guard of the Acceptance job
 /// refuses what the scope does not allow. The guard runs on the fixture trx files in testdata/acceptance-ci. No stack needed.
 /// </summary>
+[Trait("Plan", "41")]
+[Trait("Wave", "1")]
+[RequiredAcceptance]
 public class AcceptanceCiScopeTests
 {
     private static string Fixture(string name) => Path.Combine(RepoPaths.Root, "testdata", "acceptance-ci", name);

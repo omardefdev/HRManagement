@@ -1,0 +1,8 @@
+{
+  "status": "Fail",
+  "scenarios": {
+    "a": {
+      "status": "Fail"
+    }
+  }
+}

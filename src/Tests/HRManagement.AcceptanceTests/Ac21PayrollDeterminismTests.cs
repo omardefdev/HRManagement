@@ -11,6 +11,8 @@ namespace HRManagement.AcceptanceTests;
 /// API (which frees the period and every input its calculation took, so run B reads the same frozen inputs) and run B at the end;
 /// the class cancels whatever the script did not.
 /// </summary>
+[Trait("Plan", "59")]
+[Trait("Wave", "1")]
 [RequiredAcceptance]
 public class Ac21PayrollDeterminismTests
 {

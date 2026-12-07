@@ -21,6 +21,8 @@ namespace HRManagement.AcceptanceTests;
 /// <c>PAY055_VPS_PROFILES_AMOUNTS_MD5</c> carry its values).
 /// </para>
 /// </summary>
+[Trait("Plan", "55")]
+[Trait("Wave", "1")]
 public partial class AcOps36VpsBootTests
 {
     private const string Pay55Processor = "e2e-payroll-processor";

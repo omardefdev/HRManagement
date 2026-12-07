@@ -46,6 +46,13 @@ public sealed class GatewayAccessTokenTransformProvider : ITransformProvider
         // flash cookie (scoped to /careers there, no identity) crosses too, so the confirmation page shows the reference number.
         var forwardCareersSession = GatewayUpstreamCookieForwarding.IsCareersRoute(context.Route.RouteId, pathPattern);
 
+        // PLAN-65 (AC-03): a module's org-scope denial reaches the gateway's audit row, and its headers stop here.
+        context.AddResponseTransform(responseContext =>
+        {
+            OrgScopeDenialContext.TakeFromProxiedResponse(responseContext.HttpContext);
+            return ValueTask.CompletedTask;
+        });
+
         context.AddRequestTransform(async transformContext =>
         {
             var httpContext = transformContext.HttpContext;
@@ -92,14 +99,7 @@ public sealed class GatewayAccessTokenTransformProvider : ITransformProvider
                     correlationIdValue);
             }
 
-            if (httpContext.Items.TryGetValue(TenantIdMiddleware.ItemKey, out var tenantIdItem)
-                && tenantIdItem is Guid tenantIdValue)
-            {
-                transformContext.ProxyRequest.Headers.Remove(TenantIdMiddleware.HeaderName);
-                transformContext.ProxyRequest.Headers.TryAddWithoutValidation(
-                    TenantIdMiddleware.HeaderName,
-                    tenantIdValue.ToString("D"));
-            }
+            ForwardResolvedTenant(transformContext.ProxyRequest, httpContext);
 
             var configuration = httpContext.RequestServices.GetRequiredService<IConfiguration>();
             var proofPath = transformContext.Path;
@@ -116,6 +116,18 @@ public sealed class GatewayAccessTokenTransformProvider : ITransformProvider
                 httpContext.RequestServices.GetRequiredService<IHostEnvironment>(),
                 $"{proofPath}{httpContext.Request.QueryString}");
         });
+    }
+
+    /// <summary>
+    /// PLAN-65 (AC-05): a service sees the tenant the gateway resolved, never one a client wrote. The client's <c>X-Tenant-ID</c> is
+    /// always dropped; the resolved tenant (the token's claim, a platform admin's open session, or the header the gateway itself read
+    /// for a caller with neither) is written back. A platform admin outside a session thus reaches no tenant by sending the header.
+    /// </summary>
+    internal static void ForwardResolvedTenant(HttpRequestMessage proxyRequest, HttpContext httpContext)
+    {
+        proxyRequest.Headers.Remove(TenantIdMiddleware.HeaderName);
+        if (httpContext.Items.TryGetValue(TenantIdMiddleware.ItemKey, out var tenantIdItem) && tenantIdItem is Guid tenantIdValue)
+            proxyRequest.Headers.TryAddWithoutValidation(TenantIdMiddleware.HeaderName, tenantIdValue.ToString("D"));
     }
 
     internal static bool ShouldPreserveApiPrefix(string prefix) =>

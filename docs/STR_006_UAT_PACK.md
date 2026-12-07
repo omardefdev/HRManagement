@@ -1,4 +1,4 @@
-# STR-006 — حزمة UAT (ReadyForSign-off)
+# STR-006 — حزمة UAT (Template)
 
 توقيعات: Sponsor + Finance + HR + Procurement.
 
@@ -16,4 +16,4 @@
 | U10 | Str006* unit | نجاح | |
 | U11 | لا ادعاء SRE/FIN/SOV Done | EXCEPTION | |
 
-**الحالة:** ReadyForSign-off — ownership/sustainment gate pack؛ المكاتب الحية = بطاقات لاحقة.
+**الحالة:** Template — قالب لم يوقَّع بعد (D-V1-2، PLAN-65): يوقّعه مالك المنتج بملء عمود التوقيع (الاسم والدور والتاريخ) وربط كل سطر بمجلد دليل حي من `acceptance-evidence/` من تشغيل `main`. ownership/sustainment gate pack؛ المكاتب الحية = بطاقات لاحقة.

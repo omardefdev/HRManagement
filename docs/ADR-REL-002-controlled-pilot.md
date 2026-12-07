@@ -9,7 +9,7 @@
 
 ## السياق
 
-Staging وsynthetic وrehearsal مغلقة تحت REL-001، ورحلات FUN مغلقة بحزم UAT ReadyForSign-off. لا يوجد charter لجهة Pilot واحدة، ولا قالب Go/No-Go منفصل عن الاعتماد الوطني، ولا harness لثلاث دورات رواتب متوازية، ولا سجل blockers للاعتماديات الوطنية المفتوحة.
+Staging وsynthetic وrehearsal مغلقة تحت REL-001، ورحلات FUN لها حزم UAT ما زالت قوالب لم توقَّع (Template، D-V1-2، PLAN-65). لا يوجد charter لجهة Pilot واحدة، ولا قالب Go/No-Go منفصل عن الاعتماد الوطني، ولا harness لثلاث دورات رواتب متوازية، ولا سجل blockers للاعتماديات الوطنية المفتوحة.
 
 ## القرار
 

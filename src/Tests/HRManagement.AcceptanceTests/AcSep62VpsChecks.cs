@@ -17,6 +17,8 @@ namespace HRManagement.AcceptanceTests;
 /// The expectations from the picture before the deploy, in the environment: <c>SEP062_VPS_TAG</c> (the deployed tag) and
 /// <c>SEP062_VPS_REALM_ENABLED</c> (the realm's enabled users: the reconciliation leaves them as they were).
 /// </summary>
+[Trait("Plan", "62")]
+[Trait("Wave", "1")]
 public partial class AcOps36VpsBootTests
 {
     private const string Sep62Admin = "hradmin";

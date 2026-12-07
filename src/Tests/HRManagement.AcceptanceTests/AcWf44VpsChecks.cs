@@ -9,6 +9,8 @@ namespace HRManagement.AcceptanceTests;
 /// from the server's .env into memory only. Evidence goes under <c>artifacts/plan44/vps</c>: it is never committed. The approval check leaves one
 /// approved requisition («أمين مستودع», marked «PLAN-44 server check» in its justification) on the demo server.
 /// </summary>
+[Trait("Plan", "44")]
+[Trait("Wave", "1")]
 public partial class AcOps36VpsBootTests
 {
     private const string Wf44Marker = "PLAN-44 server check";

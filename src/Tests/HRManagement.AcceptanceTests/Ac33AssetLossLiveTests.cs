@@ -3,6 +3,8 @@ using HRManagement.E2E;
 namespace HRManagement.AcceptanceTests;
 
 /// <summary>AC-33: a privileged asset reported lost goes through both approvals; the asset ends Lost, with its settlement and snapshots.</summary>
+[Trait("Plan", "45")]
+[Trait("Wave", "1")]
 [RequiredAcceptance]
 public class Ac33AssetLossLiveTests
 {

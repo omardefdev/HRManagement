@@ -1,4 +1,4 @@
-# REL-001 — حزمة UAT (ReadyForSign-off)
+# REL-001 — حزمة UAT (Template)
 
 | # | سيناريو | نتيجة متوقعة | توقيع |
 |---|---|---|---|
@@ -13,4 +13,4 @@
 | U9 | Feature flags قائمة كاملة | لا وحدة زائدة | |
 | U10 | Rehearsal checklist + نفس digest | جاهز للترقية DEP-001 | |
 
-**الحالة:** ReadyForSign-off — التوقيع الخارجي ضمن UAT-001 / promote program.
+**الحالة:** Template — قالب لم يوقَّع بعد (D-V1-2، PLAN-65): يوقّعه مالك المنتج بملء عمود التوقيع (الاسم والدور والتاريخ) وربط كل سطر بمجلد دليل حي من `acceptance-evidence/` من تشغيل `main`. التوقيع الخارجي ضمن UAT-001 / promote program.

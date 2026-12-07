@@ -13,6 +13,8 @@ namespace HRManagement.AcceptanceTests;
 /// removed at the end; the class also runs alone (group isolated), so no other class's repair run meets them.
 /// The races that need a barrier to happen on every run are in <c>Wf044InstanceIntegrityPostgresTests</c>.
 /// </summary>
+[Trait("Plan", "44")]
+[Trait("Wave", "1")]
 [RequiredAcceptance]
 public class AcWf44InstanceIntegrityTests
 {

@@ -24,7 +24,7 @@
 | Compliance | `IsAnonymous` + إخفاء المبلغ عنه؛ `InvestigationChecklist`؛ `CanIssue` على التأديب |
 | FILE-002 | مرفقات أدلة/شهادات عبر `IFileReferenceClient` |
 | Retention | soft-cancel؛ بوابة purge تحترم `ret-medical` (لا job وطني كامل) |
-| UAT | ReadyForSign-off (`FUN_004_UAT_PACK.md`) |
+| UAT | `FUN_004_UAT_PACK.md` Template (لم توقَّع بعد؛ D-V1-2) |
 | خارج النطاق | FUN-005/006؛ wizards من الصفر؛ saga صحة/تدريب؛ منصة إشعارات وطنية |
 
 ## العواقب

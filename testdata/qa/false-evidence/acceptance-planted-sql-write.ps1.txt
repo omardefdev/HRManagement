@@ -1,0 +1,20 @@
+# PLAN-65 (AC-V1-65d): a planted scenario script, never run. AcceptanceScriptSqlWriteTests must be red on it.
+# This comment line says UPDATE "Employees" SET "CurrentStatus" = 0 and is not code.
+<#
+  Neither is this block: DELETE FROM "Runs".
+#>
+param([string]$EmployeeId = "a0000001-0000-4000-8000-000000000999")
+
+function Invoke-PgNonQuery([string]$Sql) {
+    & psql -h localhost -p 6433 -U hrm_ci -d hr_core_db -t -A -c $Sql
+}
+
+# The forbidden pattern: a state reset with SQL so the scenario can run again.
+Invoke-PgNonQuery @"
+UPDATE "Employees"
+SET "CurrentStatus" = 0
+WHERE "Id" = '$EmployeeId';
+"@
+Invoke-PgNonQuery "DELETE FROM `"TenantQuarantineEntries`" WHERE `"RecordId`" = '$EmployeeId';"
+# An aliased table is an UPDATE too.
+Invoke-PgNonQuery "UPDATE `"ServiceRegimeExceptions`" e SET `"Status`" = 1 WHERE e.`"EmployeeId`" = '$EmployeeId';"

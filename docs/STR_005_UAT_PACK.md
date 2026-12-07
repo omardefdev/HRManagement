@@ -1,4 +1,4 @@
-# STR-005 — حزمة UAT (ReadyForSign-off)
+# STR-005 — حزمة UAT (Template)
 
 توقيعات: Program Sponsor + Architecture.
 
@@ -17,4 +17,4 @@
 | U11 | Str005* unit | نجاح | |
 | U12 | لا ادعاء أسماء SYD-017 / جدول PGM-001 | EXCEPTION / READINESS | |
 
-**الحالة:** ReadyForSign-off — governance gate pack؛ أسماء الموقعين = SYD-017 لاحقاً.
+**الحالة:** Template — قالب لم يوقَّع بعد (D-V1-2، PLAN-65): يوقّعه مالك المنتج بملء عمود التوقيع (الاسم والدور والتاريخ) وربط كل سطر بمجلد دليل حي من `acceptance-evidence/` من تشغيل `main`. governance gate pack؛ أسماء الموقعين = SYD-017 لاحقاً.

@@ -19,12 +19,14 @@
 | ITAccessRevoked | ItAccessRevoked | إقرار الطرف | IT.Infra | نعم | it-infra | 48 | party ACK | IT.Infra |
 | HrCoreUpdated | HrCoreUpdated | إقرار الطرف | HR.Core | نعم | hr-core | 24 | party ACK | HR.Core |
 | Archived | Archived | إقرار الطرف | Records.Archive | نعم | records-archive | 24 | party ACK | Records.Archive |
+| InsuranceClosed | InsuranceClosed | إقرار الطرف | HR.Health | نعم | hr-health | 48 | party ACK: إغلاق التأمين الصحي (PLAN-62) | HR.Health |
+| PendingRequestsClosed | PendingRequestsClosed | إقرار الطرف | HR.Contracts | نعم | hr-contracts | 24 | `contracts:leave={n}:advance={m}`: إغلاق الإجازات والسلف المعلقة (PLAN-63) | HR.Contracts |
 | SeparationCompleted | — | — | — | نعم | hr-contracts | 1 | ISeparationCompleted | SeparationSaga |
 
 \* `Separation:Checklist:RequireEmployeeNotification=false` يجعل التبليغ غير إلزامي في السجلات الجديدة.
 
-**أطراف الـsaga الإلزامية:** Payroll, HR.Core, IDCard, Auth.Directory, Admin.Logistics, IT.Infra, Records.Archive — وهي أطراف بنود
-«إقرار الطرف» السبعة.
+**أطراف الـsaga الإلزامية:** Payroll, HR.Core, IDCard, Auth.Directory, Admin.Logistics, IT.Infra, Records.Archive, HR.Health، وHR.Contracts
+لبند الطلبات المعلقة — وهي أطراف بنود «إقرار الطرف» التسعة (PLAN-65 صحّح الجدول بعد PLAN-62/63 ليطابق `journey-matrix.json` و`SeparationChecklistDefaults`).
 
 **قاعدة:** لا تنفيذ قبل اعتماد السجل في محرك سير العمل، وقرار مرقّم، وتبليغ الموظف (أو استثنائه باعتماد ثانٍ)، وبلوغ تاريخ النفاذ بتوقيت
 دمشق. لا يُعلَن `Completed` قبل إقرار كل الأطراف الإلزامية. الإلغاء من «مسودة» و«بانتظار الاعتماد» و«معتمد» فقط، بسبب إلزامي؛ إلغاء ما

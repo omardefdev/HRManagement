@@ -5,6 +5,8 @@ using HRManagement.ServiceDefaults;
 namespace HRManagement.AcceptanceTests;
 
 /// <summary>PLAN-00.1: tenant IDs aligned across seed, personas, and e2e manifest.</summary>
+[Trait("Plan", "00")]
+[RequiredAcceptance]
 public class AcceptanceTenantConsistencyTests
 {
     [Fact]

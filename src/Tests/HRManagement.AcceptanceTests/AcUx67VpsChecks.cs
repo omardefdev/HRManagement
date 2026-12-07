@@ -14,6 +14,7 @@ namespace HRManagement.AcceptanceTests;
 /// session state lives in a temporary file deleted at the end; evidence goes under <c>artifacts/plan67/vps/&lt;label&gt;</c> and is
 /// never committed.
 /// </summary>
+[Trait("Plan", "67")]
 public partial class AcOps36VpsBootTests
 {
     private const string Ux67Marker = "PLAN-67 server check";

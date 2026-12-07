@@ -11,6 +11,8 @@ namespace HRManagement.AcceptanceTests;
 /// delegations they create (revoked at the end). <c>e2e-delegate-hr</c> is the demo user this plan adds (hr-core and an employee id, no
 /// approver role) with <c>scripts/vps/add-demo-user.sh --employee-id</c>.
 /// </summary>
+[Trait("Plan", "50")]
+[Trait("Wave", "1")]
 public partial class AcOps36VpsBootTests
 {
     private const string Iam50Marker = "PLAN-50 server check";

@@ -24,4 +24,4 @@ Independent review of the **envelope numbers and assumptions** (not CAP-001 load
 
 ## Gate rule
 
-Empty assessor **and** empty waiver = envelope adoption incomplete for external “national scale” claims (UAT may stay ReadyForSign-off internally; VERIFICATION notes slot).
+Empty assessor **and** empty waiver = envelope adoption incomplete for external “national scale” claims (the UAT pack stays a Template until the product owner signs it, D-V1-2; VERIFICATION notes slot).

@@ -20,6 +20,8 @@ namespace HRManagement.AcceptanceTests;
 /// </summary>
 [RequiredAcceptance]
 [Collection(AcMsg40Collection.Name)]
+[Trait("Plan", "40")]
+[Trait("Wave", "1")]
 public class AcMsg40AtomicPublishingTests
 {
     private const string Ac = "AC-MSG-40";

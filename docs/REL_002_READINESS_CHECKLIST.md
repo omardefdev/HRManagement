@@ -6,7 +6,7 @@ Rows may remain **Blocked** on national cards; that is expected for REL-002 Done
 |---|---|---|---|---|
 | Scope charter | Yes / No | scope-matrix.json | — | program |
 | Staging parity | Yes | REL-001 | — | platform |
-| FUN UAT packs | ReadyForSign-off | FUN_*_UAT | UAT-001 | qa |
+| FUN UAT packs | Template (not signed yet; D-V1-2, PLAN-65) | FUN_*_UAT | UAT-001 | qa |
 | Training field | No | — | TRN-001 | enablement |
 | Migration rehearsals | No | stub | MIG-006 | migration |
 | Onboarding factory | No | — | ONB-001 | onboarding |

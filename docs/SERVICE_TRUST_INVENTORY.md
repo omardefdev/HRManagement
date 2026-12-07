@@ -16,6 +16,7 @@ Service clients use `client_credentials` only.
 ## API resource audiences
 
 The callers of each audience follow from the scopes in [SERVICE_WIRING_MATRIX.md](SERVICE_WIRING_MATRIX.md) (PLAN-37); the table below is the historical IAM-004 view.
+The live evidence of the boundary is acceptance, not this table: `AC-S2S-42` (PLAN-42, positive and negative between services on the prod-like stack) and `AC-30` (svc-hr-core with the reference scope adds a file reference on File.Storage directly; svc-payroll, with no File.Storage scope, gets no token File.Storage accepts: 401, nothing written), from `main`'s run (PLAN-65).
 
 | Resource API | Audience | Valid callers |
 |--------------|----------|---------------|

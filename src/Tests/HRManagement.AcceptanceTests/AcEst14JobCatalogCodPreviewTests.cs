@@ -6,6 +6,9 @@ using HRManagement.ServiceDefaults;
 namespace HRManagement.AcceptanceTests;
 
 /// <summary>AC-EST-14: COD preview for JobCatalogEntry codes.</summary>
+[Trait("Plan", "48")]
+[Trait("Wave", "1")]
+[RequiredAcceptance]
 public class AcEst14JobCatalogCodPreviewTests
 {
     [SkippableFact]

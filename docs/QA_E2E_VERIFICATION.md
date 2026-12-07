@@ -1,12 +1,16 @@
 # تحقق رحلات E2E (QA-004)
 
+**الحالة:** Blocked — لا دليل حي بعد (PLAN-65، D-V1-1): QA-004 ينتظر `AC-15` و`AC-SEP-60` من تشغيل Acceptance على `main`، ثم توقيع مالك المنتج (D-V1-3).
+
+> **ما تثبته هذه المجموعة اليوم (PLAN-65، G-QA-10/13):** 47 حالة `Category=Journey`: **رحلة حقيقية واحدة** (التوظيف، `RecruitmentToHireJourneyE2ETests`) و**46 فحص سطح** (تحدٍّ للمجهول، «لا 5xx»، سطح مصرّح يُفتح، دخيل، ومقارنات لملف `personas.json`). وتبقى كذلك حتى QA-H. الرحلات الحية للفصل والنقل والرواتب في اختبارات القبول (`AC-SEP-60..64`، `AC-06`، `AC-PAY-59`)، لا هنا. والخدمات لا تقوم بلا `--profile full-stack` (كل خدمة في `docker-compose.services.yml` تحت هذا الملف الشخصي).
+
 ## أوامر محلية
 
 ```powershell
 # Seed personas: import docker/keycloak/realm-qa004-e2e.json users into realm (lab)
 # أو عيّن E2E_PERSONA_*_PASSWORD
 
-docker compose -f docker-compose.yml -f docker-compose.services.yml up -d --wait
+docker compose -f docker-compose.yml -f docker-compose.services.yml --profile full-stack up -d --wait
 
 $env:RUN_PLAYWRIGHT_E2E = "true"
 $env:GATEWAY_BASE_URL = "http://localhost:5000"
@@ -21,7 +25,7 @@ Smoke سريع (وسم PR `e2e`): بدون filter — يشمل Gateway smoke.
 ```powershell
 $env:IMAGE_TAG = "<sha12>"
 $env:GITHUB_REPOSITORY_OWNER = "<owner>"
-docker compose -f docker-compose.yml -f docker-compose.services.yml -f docker-compose.images.yml up -d --wait
+docker compose -f docker-compose.yml -f docker-compose.services.yml -f docker-compose.images.yml --profile full-stack up -d --wait
 # ثم نفس أوامر الاختبار أعلاه
 ```
 

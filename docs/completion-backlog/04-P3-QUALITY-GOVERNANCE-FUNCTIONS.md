@@ -9,7 +9,7 @@
 - **معايير القبول:** 100% من invariants P0/P1 لها اختبارات فشل ونجاح؛ حدود تغطية تدريجية مع منع الانخفاض؛ mutation score معتمد للمحركات الحساسة؛ لا flaky test مخفي بإعادة لا نهائية.
 - **التحقق:** تقرير coverage/mutation ومصفوفة requirement→test.
 - **الاعتماديات:** QA-001.
-- **الحالة:** Done
+- **الحالة:** Blocked — لا دليل حي (PLAN-65، D-V1-1): لا AC يقيس استراتيجية التغطية المبنية على المخاطر؛ بوابة التغطية (Coverage gate) قياس في CI لا اختبار قبول. الحالة السابقة: Done
 - **أدلة الإغلاق:**
   - [ADR-QA-002-risk-based-coverage.md](../ADR-QA-002-risk-based-coverage.md) + [QA_RISK_TO_TEST_MATRIX.md](../QA_RISK_TO_TEST_MATRIX.md)
   - بوابة 60% على `gateAssemblies` + floors في [`coverage-floors.json`](../../coverage-floors.json) عبر `scripts/check-coverage.py`
@@ -24,7 +24,7 @@
 - **معايير القبول:** لا SQLite/InMemory كدليل وحيد لمسار إنتاجي؛ failure modes الأساسية مغطاة؛ tests تعمل من clone نظيف؛ artifacts وتشخيص الفشل محفوظان بأمان.
 - **التحقق:** إطفاء كل dependency، duplicate messages، migration upgrade، token matrix.
 - **الاعتماديات:** DB-001, INT-002.
-- **الحالة:** Done
+- **الحالة:** Blocked — لا دليل حي بعد (PLAN-65، D-V1-1): الدليل المنتظر `AC-INT-37` و`AC-MSG-40` من تشغيل Acceptance على `main`، ثم توقيع مالك المنتج (D-V1-3). الحالة السابقة: Done
 - **أدلة الإغلاق:**
   - [ADR-QA-003-real-infra-tests.md](../ADR-QA-003-real-infra-tests.md) + [QA_REAL_INFRA_TOPOLOGY.md](../QA_REAL_INFRA_TOPOLOGY.md)
   - Fixtures: `TestFixtures.cs` (PG/Rabbit/Keycloak/MinIO)
@@ -39,7 +39,7 @@
 - **معايير القبول:** كل رحلة حرجة لها happy path وثلاثة failure/authorization paths على الأقل؛ 503 ليس نجاحاً؛ اختبارات على image release نفسها؛ نتائج مستقرة وقابلة للإعادة.
 - **التحقق:** nightly + pre-release suite ونتائج UAT مربوطة.
 - **الاعتماديات:** IAM-003, INT-003.
-- **الحالة:** Done
+- **الحالة:** Blocked — لا دليل حي بعد (PLAN-65، D-V1-1): الدليل المنتظر `AC-15` و`AC-SEP-60` من تشغيل Acceptance على `main`، ثم توقيع مالك المنتج (D-V1-3). الحالة السابقة: Done
 - **أدلة الإغلاق:**
   - [ADR-QA-004-e2e-journeys.md](../ADR-QA-004-e2e-journeys.md) + [QA_E2E_JOURNEY_MATRIX.md](../QA_E2E_JOURNEY_MATRIX.md)
   - Harness: `E2eHarness.cs` / `PlaywrightFixture.cs`؛ seed `testdata/e2e/` + `realm-qa004-e2e.json`
@@ -149,13 +149,13 @@
 - **معايير القبول:** لا تعلن مكتملة قبل الخطوات الإلزامية؛ كل خطوة لها مالك وSLA ودليل؛ فشل خدمة يظهر ويستأنف؛ duplicate event لا ينشئ موارد مكررة؛ UAT موقع.
 - **التحقق:** QA-004 journey، outage لكل خدمة، وreconciliation checklist.
 - **الاعتماديات:** INT-003, QA-004.
-- **الحالة:** Done
+- **الحالة:** Blocked — لا دليل حي بعد (PLAN-65، D-V1-1): الدليل المنتظر `AC-15` من تشغيل Acceptance على `main`، ثم توقيع مالك المنتج (D-V1-3). الحالة السابقة: Done
 - **أدلة الإغلاق:**
   - [ADR-FUN-001-hire-journey-closure.md](../ADR-FUN-001-hire-journey-closure.md) + [FUN_001_JOURNEY_MATRIX.md](../FUN_001_JOURNEY_MATRIX.md)
   - HireChecklist: OwnerRole/SlaHours/EvidenceRef/CompletedBy؛ Auth.Directory إلزامي في Hire saga
   - Cancel/Compensate: `ICancelHireSaga`؛ [FUN_001_RECONCILIATION_CHECKLIST.md](../FUN_001_RECONCILIATION_CHECKLIST.md)
   - [FUN_001_EXCEPTION_PATHS.md](../FUN_001_EXCEPTION_PATHS.md) + `Fun001*` tests
-  - [FUN_001_UAT_PACK.md](../FUN_001_UAT_PACK.md) ReadyForSign-off؛ [FUN_001_VERIFICATION.md](../FUN_001_VERIFICATION.md)
+  - [FUN_001_UAT_PACK.md](../FUN_001_UAT_PACK.md) Template (لم توقَّع بعد؛ D-V1-2)؛ [FUN_001_VERIFICATION.md](../FUN_001_VERIFICATION.md)
 
 ## FUN-002 — إغلاق رحلة الفصل والتسوية
 
@@ -164,17 +164,17 @@
 - **معايير القبول:** لا access أو أصل أو راتب دوري يبقى بلا قرار استثناء؛ final settlement قابلة للتفسير؛ الإلغاء قبل النفاذ يعكس الخطوات؛ التاريخ لا يحذف؛ UAT موقع.
 - **التحقق:** happy/future/cancel/failure/rehire scenarios، وأثر عبر كل خدمة.
 - **الاعتماديات:** INT-003, PAY-003.
-- **الحالة:** Done
+- **الحالة:** Blocked — لا دليل حي بعد (PLAN-65، D-V1-1): الدليل المنتظر `AC-SEP-60`، `AC-SEP-61`، `AC-SEP-62`، `AC-SEP-63` و`AC-SEP-64` من تشغيل Acceptance على `main`، ثم توقيع مالك المنتج (D-V1-3). الحالة السابقة: Done
 - **أدلة الإغلاق:**
   - [ADR-FUN-002-separation-journey-closure.md](../ADR-FUN-002-separation-journey-closure.md) + [FUN_002_JOURNEY_MATRIX.md](../FUN_002_JOURNEY_MATRIX.md)
   - SeparationChecklist: OwnerRole/SlaHours؛ soft-cancel (`IsCancelled`)؛ Auth compensate + EOS draft void
   - [FUN_002_RECONCILIATION_CHECKLIST.md](../FUN_002_RECONCILIATION_CHECKLIST.md) + [FUN_002_EXCEPTION_PATHS.md](../FUN_002_EXCEPTION_PATHS.md)
-  - [FUN_002_UAT_PACK.md](../FUN_002_UAT_PACK.md) ReadyForSign-off؛ [FUN_002_VERIFICATION.md](../FUN_002_VERIFICATION.md)؛ `Fun002*` tests
+  - [FUN_002_UAT_PACK.md](../FUN_002_UAT_PACK.md) Template (لم توقَّع بعد؛ D-V1-2)؛ [FUN_002_VERIFICATION.md](../FUN_002_VERIFICATION.md)؛ `Fun002*` tests
 
 ## FUN-003 — إغلاق النقل والانتداب والإعارة
 
 - **الأولوية/الحجم/المسؤول:** P3 / L / HR Movements + Payroll
-- **الحالة:** **Done**
+- **الحالة:** Blocked — لا دليل حي (PLAN-65، D-V1-1): AC-06 وAC-IAM-50 يثبتان النقل وحده؛ الانتداب والإعارة والترفيع بلا AC حي. الحالة السابقة: **Done**
 - **النطاق:** source/target authority؛ effective date؛ checklist؛ soft-cancel/compensate؛ SoD انتداب/إعارة؛ إنهاء restore؛ conflict gate؛ Loan event-hardened.
 - **معايير القبول:** لا نقل دون صلاحية على المصدر والهدف؛ الأثر المالي والوظيفي متزامنان أو حالة معلقة واضحة؛ لا forged approver؛ انتهاء الانتداب يعيد الحالة الصحيحة؛ تقارير الجهة صحيحة.
 - **التحقق:** cross-tenant/branch tests، concurrent movement، effective-date cases.
@@ -185,12 +185,12 @@
   - soft-cancel + `ICancel*Saga` + Compensate + interventions Cancel
   - EffectiveDate/future gate + تعارض حركة + Close/`ILoanAssignmentEnded`
   - [FUN_003_RECONCILIATION_CHECKLIST.md](../FUN_003_RECONCILIATION_CHECKLIST.md) + [FUN_003_EXCEPTION_PATHS.md](../FUN_003_EXCEPTION_PATHS.md)
-  - [FUN_003_UAT_PACK.md](../FUN_003_UAT_PACK.md) ReadyForSign-off؛ [FUN_003_VERIFICATION.md](../FUN_003_VERIFICATION.md)؛ `Fun003*` tests
+  - [FUN_003_UAT_PACK.md](../FUN_003_UAT_PACK.md) Template (لم توقَّع بعد؛ D-V1-2)؛ [FUN_003_VERIFICATION.md](../FUN_003_VERIFICATION.md)؛ `Fun003*` tests
 
 ## FUN-004 — إغلاق الصحة والتدريب والالتزام
 
 - **الأولوية/الحجم/المسؤول:** P3 / L / أصحاب الوحدات + Privacy
-- **الحالة:** **Done**
+- **الحالة:** Blocked — لا دليل حي (PLAN-65، D-V1-1): لا AC حي للصحة والتدريب والالتزام. الحالة السابقة: **Done**
 - **النطاق:** medical least-access/consent؛ insurance lifecycle؛ training enrollment/completion/certification؛ compliance complaint/investigation/discipline؛ attachments؛ retention؛ notifications؛ appeals؛ reporting aggregates.
 - **معايير القبول:** السجل الطبي لا يظهر لأدوار HR العامة؛ الشكوى تحمي المبلغ عنه؛ الإجراءات التأديبية لا تتجاوز workflow؛ الشهادة قابلة للتحقق؛ كل ملف يخضع FILE-002.
 - **التحقق:** persona/privacy tests، workflow UAT، retention and redaction tests.
@@ -201,12 +201,12 @@
   - `TrainingChecklist` + `/api/certificates/verify` + FILE-002 شهادات
   - whistleblower walls + `InvestigationChecklist` + `CanIssue` + أدلة FILE-002
   - [FUN_004_RECONCILIATION_CHECKLIST.md](../FUN_004_RECONCILIATION_CHECKLIST.md) + [FUN_004_EXCEPTION_PATHS.md](../FUN_004_EXCEPTION_PATHS.md)
-  - [FUN_004_UAT_PACK.md](../FUN_004_UAT_PACK.md) ReadyForSign-off؛ [FUN_004_VERIFICATION.md](../FUN_004_VERIFICATION.md)؛ `Fun004*` tests
+  - [FUN_004_UAT_PACK.md](../FUN_004_UAT_PACK.md) Template (لم توقَّع بعد؛ D-V1-2)؛ [FUN_004_VERIFICATION.md](../FUN_004_VERIFICATION.md)؛ `Fun004*` tests
 
 ## FUN-005 — إغلاق الهوية والأصول وتقنية المعلومات
 
 - **الأولوية/الحجم/المسؤول:** P3 / L / IDCard + Logistics + IT
-- **الحالة:** **Done**
+- **الحالة:** Blocked — لا دليل حي (PLAN-65، D-V1-1): AC-WF-45 وAC-33 (العهدة والفقد) وAC-SEP-62 (قطع الوصول) تثبت أجزاء؛ دورة الهوية وتقنية المعلومات كاملة بلا AC حي. الحالة السابقة: **Done**
 - **النطاق:** card request/design/issue/print/deliver/revoke؛ asset assign/transfer/return/loss؛ directory/account/device provisioning؛ expiry/renewal؛ separation reactions؛ inventory reconciliation؛ privileged assets/access.
 - **معايير القبول:** لا بطاقة فعالة بعد الفصل؛ التسليم يثبت المستلم؛ الأصل لا يملك حائزين متزامنين؛ account provisioning failure مرئي ويعاد؛ revoke عاجل يعمل ضمن SLA.
 - **التحقق:** lost card/asset, reissue, failed provisioning, separation E2E.
@@ -217,12 +217,12 @@
   - أصل: حائز واحد + Lost/IsPrivileged + Transfer→InStorage
   - `ProvisioningStatus` Failed/Retry + فصل أجهزة؛ Auth SyncFromKeycloak كمسار Retry
   - [FUN_005_RECONCILIATION_CHECKLIST.md](../FUN_005_RECONCILIATION_CHECKLIST.md) + [FUN_005_EXCEPTION_PATHS.md](../FUN_005_EXCEPTION_PATHS.md)
-  - [FUN_005_UAT_PACK.md](../FUN_005_UAT_PACK.md) ReadyForSign-off؛ [FUN_005_VERIFICATION.md](../FUN_005_VERIFICATION.md)؛ `Fun005*` tests
+  - [FUN_005_UAT_PACK.md](../FUN_005_UAT_PACK.md) Template (لم توقَّع بعد؛ D-V1-2)؛ [FUN_005_VERIFICATION.md](../FUN_005_VERIFICATION.md)؛ `Fun005*` tests
 
 ## FUN-006 — إغلاق الأرشيف والتحليلات والتقارير
 
 - **الأولوية/الحجم/المسؤول:** P3 / L / Archive + Analytics + Reporting
-- **الحالة:** **Done**
+- **الحالة:** Blocked — لا دليل حي (PLAN-65، D-V1-1): لا AC حي للأرشيف والتحليلات والتقارير (AC-13 يثبت الترقيم وحده). الحالة السابقة: **Done**
 - **النطاق:** file plan/retention/legal hold/disposal؛ immutable archival evidence؛ analytics contracts تحفظ tenant/org attributes؛ late events/rebuild؛ source freshness؛ report definitions؛ row-level security؛ exports.
 - **معايير القبول:** تقرير الفرع لا يعرض الإجمالي الوطني؛ الأرقام تتصالح مع المصادر؛ الأرشيف يثبت completeness/hash/custody؛ إعادة بناء projection تعطي النتيجة نفسها؛ حذف retention معتمد.
 - **التحقق:** golden reports، cross-tenant BI test، replay rebuild، archive retrieval/disposal drill.
@@ -233,7 +233,7 @@
   - `OrgUnitId` على AnalyticsEvent + Rebuild حتمي + freshness
   - Branch RLS على gap-analysis/headcount + ExportJob PERF-004 (Analytics + Archive)
   - [FUN_006_RECONCILIATION_CHECKLIST.md](../FUN_006_RECONCILIATION_CHECKLIST.md) + [FUN_006_EXCEPTION_PATHS.md](../FUN_006_EXCEPTION_PATHS.md)
-  - [FUN_006_UAT_PACK.md](../FUN_006_UAT_PACK.md) ReadyForSign-off؛ [FUN_006_VERIFICATION.md](../FUN_006_VERIFICATION.md)؛ `Fun006*` tests
+  - [FUN_006_UAT_PACK.md](../FUN_006_UAT_PACK.md) Template (لم توقَّع بعد؛ D-V1-2)؛ [FUN_006_VERIFICATION.md](../FUN_006_VERIFICATION.md)؛ `Fun006*` tests
 
 ## REL-001 — Staging مماثل للإنتاج وبيانات اصطناعية
 
@@ -249,7 +249,7 @@
   - `testdata/rel001/` + seed/reset؛ `realm-rel001-staging.json`؛ حظر prod dump
   - Feature flags + RACI + rehearsal checklist (يمدّ DEP-001)
   - [REL_001_RECONCILIATION_CHECKLIST.md](../REL_001_RECONCILIATION_CHECKLIST.md) + [REL_001_EXCEPTION_PATHS.md](../REL_001_EXCEPTION_PATHS.md)
-  - [REL_001_UAT_PACK.md](../REL_001_UAT_PACK.md) ReadyForSign-off؛ [REL_001_VERIFICATION.md](../REL_001_VERIFICATION.md)؛ `Rel001*` tests
+  - [REL_001_UAT_PACK.md](../REL_001_UAT_PACK.md) Template (لم توقَّع بعد؛ D-V1-2)؛ [REL_001_VERIFICATION.md](../REL_001_VERIFICATION.md)؛ `Rel001*` tests
 
 ## REL-002 — Pilot مضبوط وقرار Go/No-Go للـPilot فقط
 
@@ -264,7 +264,7 @@
   - قوالب أدلة: report / defect leakage / daily recon / SLO / readiness
   - harness رواتب متوازية 3 دورات اصطناعية + `rel002-payroll-parallel-compare.ps1`
   - Support contacts + DR/security binder + migration stub → MIG-006
-  - [REL_002_PILOT_GO_NO_GO.md](../REL_002_PILOT_GO_NO_GO.md) + EXCEPTION / RECONCILIATION / UAT ReadyForSign-off / VERIFICATION
+  - [REL_002_PILOT_GO_NO_GO.md](../REL_002_PILOT_GO_NO_GO.md) + EXCEPTION / RECONCILIATION / UAT Template (لم توقَّع بعد؛ D-V1-2) / VERIFICATION
   - `Rel002*` unit tests
 - **Blockers المتبقية (متعمدة):** UAT-001, TRN-001, MIG-006, ONB-001, SRE-001..003, SUP-002..004 = Blocked؛ REL-001 = Satisfied
 
@@ -281,7 +281,7 @@
   - Incident / problem / change / status-maintenance processes؛ روابط تصعيد OBS → REL-003
   - On-call roster + `rel003-incident-game-day.ps1` + MTTA/MTTR ledger؛ صف `Q+REL003` في NFR calendar
   - Access review + patch cadence + postmortem template/actions + readiness (`blockedOn` TRN/SUP/SRE/OPS-007)
-  - EXCEPTION / RECONCILIATION / UAT ReadyForSign-off / VERIFICATION؛ `Rel003*` tests
+  - EXCEPTION / RECONCILIATION / UAT Template (لم توقَّع بعد؛ D-V1-2) / VERIFICATION؛ `Rel003*` tests
 - **خارج العمق (موثّق):** SUP-002..004، SRE-001..003، OPS-007 وطني، status page وطني
 
 ## مخرجات بوابة P3

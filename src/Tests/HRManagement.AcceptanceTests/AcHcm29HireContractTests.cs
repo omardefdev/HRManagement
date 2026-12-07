@@ -20,6 +20,7 @@ namespace HRManagement.AcceptanceTests;
 /// at each use: ranks (AC-HCM-26's scope), the application national id, the contract signature/commencement needed to
 /// activate, and moving the hire transaction to Executing with the non-PLAN-29 checklist items completed.
 /// </summary>
+[Trait("Plan", "29")]
 [RequiredAcceptance]
 public class AcHcm29HireContractTests
 {
@@ -426,7 +427,7 @@ public class AcHcm29HireContractTests
             {
                 var fresh = await WithFreshTokensAsync(s);
                 var (contract, transaction, state) = await CompleteThroughTheSagaAsync(fresh, $"{tag}-{step}", employee.ToString("D"));
-                WriteDbChecks(fresh, new { requisition = req.Id, offer, applicationId = appId, employeeId = employee, contract, transaction, state, rehire = true });
+                WriteDbChecks(fresh, new { requisition = req.Id, offer, applicationId = appId, employeeId = employee, contract, transaction, state, path = "rehire" });
                 fresh.Recorder.FlushTiming();
                 return transaction;
             });

@@ -1,0 +1,9 @@
+{
+  "card": "PLAN-65",
+  "description": "A planted scope for the negative test of rule (c): AcPlantedUntaggedTests is required here.",
+  "lab": [
+    { "class": "AcPlantedUntaggedTests", "required": true, "group": "main" }
+  ],
+  "prodLike": [],
+  "excluded": []
+}

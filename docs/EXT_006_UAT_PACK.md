@@ -10,4 +10,4 @@
 | U6 | Key rotation / rate-error | PASS |
 | U7 | Pack validate script | PASS |
 
-Status: ReadyForSign-off (lab pack).
+Status: Template — not signed yet (D-V1-2, PLAN-65): the product owner signs it by filling the signature column (name, role, date) and linking each row to a live evidence folder under `acceptance-evidence/` from `main`'s run (lab pack).

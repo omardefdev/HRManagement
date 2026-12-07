@@ -1,6 +1,6 @@
 # SOV-003 UAT pack
 
-**Status:** ReadyForSign-off
+**Status:** Template — not signed yet (D-V1-2, PLAN-65): the product owner signs it by filling the signature column (name, role, date) and linking each row to a live evidence folder under `acceptance-evidence/` from `main`'s run.
 
 | Id | Check | Expect |
 |---|---|---|

@@ -2,6 +2,11 @@
 
 **Date:** 2026-05-29
 
+**Status:** Blocked — no live evidence (PLAN-65, D-V1-1). This page is a 2026-05-29 checklist, not a staging environment's result: the
+counts below (such as "429 tests") are of that date, and `rel-staging/parity-diff-last.json` compares configuration files, not a
+running environment. The live evidence of a production-like stack is the `Acceptance` run on `main` (AC folders under
+`acceptance-evidence/`), and the demo server's checks (`AC-OPS-36`); the sign-offs below are not given.
+
 ## Automated checks (CI / local)
 
 | Check | Command | Status |

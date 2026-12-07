@@ -24,6 +24,8 @@ namespace HRManagement.AcceptanceTests;
 /// and after by checksums, and with the picture when <c>LVA057_VPS_ATTENDANCE_MD5</c>, <c>LVA057_VPS_RUNS_MD5</c> and
 /// <c>LVA057_VPS_LINES_MD5</c> carry its values. No name and no amount is written into evidence.
 /// </summary>
+[Trait("Plan", "57")]
+[Trait("Wave", "1")]
 public partial class AcOps36VpsBootTests
 {
     private const string Lva57Decider = "e2e-hr-admin";

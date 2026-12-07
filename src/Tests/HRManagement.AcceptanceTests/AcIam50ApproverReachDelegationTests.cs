@@ -15,6 +15,8 @@ namespace HRManagement.AcceptanceTests;
 /// request; e: a delegate approves a transfer on behalf, a delegation of another type does not reach it, and after the revocation and
 /// the movement service's cache time he is refused. Each scenario revokes the delegations it creates. The delegate is <c>central-a2</c>.
 /// </summary>
+[Trait("Plan", "50")]
+[Trait("Wave", "1")]
 [RequiredAcceptance]
 public class AcIam50ApproverReachDelegationTests
 {

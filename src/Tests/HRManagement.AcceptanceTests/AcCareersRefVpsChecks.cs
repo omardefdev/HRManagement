@@ -13,6 +13,7 @@ namespace HRManagement.AcceptanceTests;
 /// none holds the visitor's test national id before or after, and every tenant's count is recorded. Evidence holds statuses, paths
 /// and cookie names, never a value, and goes under <c>artifacts/fix-careers-ref/vps/</c> (never committed).
 /// </summary>
+[Trait("Plan", "FIX-CAREERS-REF")]
 public partial class AcOps36VpsBootTests
 {
     private const string UnavailablePostingMessage = "الإعلان غير متاح للتقديم";
@@ -76,7 +77,8 @@ public partial class AcOps36VpsBootTests
         Assert.Contains(UnavailablePostingMessage, landingHtml, StringComparison.Ordinal);
         // Read once: the landing ended the flash cookie, so the next visit shows no refusal.
         using var again = await client.GetAsync($"https://{AppDomain}/careers");
-        Assert.DoesNotContain(UnavailablePostingMessage, WebUtility.HtmlDecode(await again.Content.ReadAsStringAsync()), StringComparison.Ordinal);
+        var againHtml = WebUtility.HtmlDecode(await again.Content.ReadAsStringAsync());
+        Assert.DoesNotContain(UnavailablePostingMessage, againHtml, StringComparison.Ordinal);
 
         using var confirmation = await client.GetAsync($"https://{AppDomain}/careers/submitted");
         var confirmationHtml = WebUtility.HtmlDecode(await confirmation.Content.ReadAsStringAsync());
@@ -90,13 +92,24 @@ public partial class AcOps36VpsBootTests
         var observed = new
         {
             apply = new { status = (int)posted.StatusCode, location = landingUri.AbsolutePath, flashCookie = "set, path=/careers" },
-            landing = new { status = (int)landing.StatusCode, refusalShown = true, shownAgainOnTheNextVisit = false },
-            confirmationWithoutNumber = new { status = (int)confirmation.StatusCode, emptyBadge = false, saysSo = true, messagePromised = promised },
+            landing = new
+            {
+                status = (int)landing.StatusCode,
+                refusalShown = landingHtml.Contains(UnavailablePostingMessage, StringComparison.Ordinal),
+                shownAgainOnTheNextVisit = againHtml.Contains(UnavailablePostingMessage, StringComparison.Ordinal)
+            },
+            confirmationWithoutNumber = new
+            {
+                status = (int)confirmation.StatusCode,
+                emptyBadge = confirmationHtml.Contains("class=\"careers-badge\"", StringComparison.Ordinal),
+                saysSo = confirmationHtml.Contains(ReferenceUnavailableMarker, StringComparison.Ordinal),
+                messagePromised = promised
+            },
             candidateNotificationProvider = provider.Length == 0 ? "None (not set)" : provider,
-            citizenApplications = new { before, after, visitor = 0 }
+            citizenApplications = new { before, after, visitor = VisitorApplications() }
         };
         recorder.WriteAfter(observed);
-        recorder.WriteDbChecks(new { citizenApplications = new { before, after, visitor = 0 } });
+        recorder.WriteDbChecks(new { citizenApplications = new { before, after, visitor = VisitorApplications() } });
         recorder.WriteResult("Pass");
     }
 }

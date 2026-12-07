@@ -10,6 +10,8 @@ namespace HRManagement.AcceptanceTests;
 /// key-ring canary passed on the existing data and the gateway's key ring kept the session). Secrets stay on the
 /// server or in memory; the evidence (<c>acceptance-evidence/AC-OPS-39/vps/</c>) holds names, counts and states.
 /// </summary>
+[Trait("Plan", "39")]
+[Trait("Wave", "1")]
 public partial class AcOps36VpsBootTests
 {
     private static EvidenceRecorder StartOps39(string key, string scenario)
@@ -106,7 +108,8 @@ public partial class AcOps36VpsBootTests
         var recreateSeconds = (int)sw.Elapsed.TotalSeconds;
         Assert.NotNull(afterPage);
         Assert.True(afterPage!.IsSuccessStatusCode, $"details after: {(int)afterPage.StatusCode}");
-        Assert.Equal(AppDomain, afterPage.RequestMessage!.RequestUri!.Host, ignoreCase: true);   // the same session, no new sign-in
+        var sessionKept = string.Equals(AppDomain, afterPage.RequestMessage!.RequestUri!.Host, StringComparison.OrdinalIgnoreCase);
+        Assert.True(sessionKept, "a new sign-in was asked after the recreate");   // the same session, no new sign-in
         var after = Shown(await afterPage.Content.ReadAsStringAsync());
         Assert.Equal(before, after);
 
@@ -121,9 +124,9 @@ public partial class AcOps36VpsBootTests
         recorder.WriteScenarioDbChecks(new
         {
             employeeId = employee,
-            shownBefore = true,
-            sameAfter = true,
-            sessionKept = true,
+            shownBefore = !string.IsNullOrEmpty(before),
+            sameAfter = before == after,
+            sessionKept,
             recreateSeconds,
             canary = Regex.Replace(canary, @"^\S+\s+\S+\s+", ""),
             reconcile = Regex.Replace(reconcile, @"^\S+\s+", ""),

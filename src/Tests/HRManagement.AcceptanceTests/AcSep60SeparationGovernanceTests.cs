@@ -11,6 +11,8 @@ namespace HRManagement.AcceptanceTests;
 /// approval from HR.Core's inbox. AC-SEP-60i (the sweep and the withdrawal of an ended instance) stops <c>hr-contracts-web</c>, and is
 /// <see cref="AcSep60OutcomeSweepTests"/> in the isolated group.
 /// </summary>
+[Trait("Plan", "60")]
+[Trait("Wave", "1")]
 [RequiredAcceptance]
 public class AcSep60SeparationGovernanceTests
 {

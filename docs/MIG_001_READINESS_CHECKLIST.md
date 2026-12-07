@@ -11,7 +11,7 @@
 | Official census volumes | No | **SYR-002 Blocked** |
 | MIG-002 code maps | No | Downstream |
 | MIG-003 pipeline | No | Out of scope |
-| UAT ReadyForSign-off | Yes | |
+| UAT pack signed | No — Template until the product owner signs it (D-V1-2, PLAN-65) | |
 
 **Pack closure:** Yes — inventory gate pack.  
 **Live migration extract readiness:** No — wait agency access + SYR-002 as needed.

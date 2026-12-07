@@ -12,6 +12,8 @@ namespace HRManagement.AcceptanceTests;
 /// into memory only; evidence goes under <c>artifacts/plan52/vps</c> and is never committed. The checks create nothing: every write they
 /// send is refused before it reaches the database (404 or 403), and the rows they target are read before and after.
 /// </summary>
+[Trait("Plan", "52")]
+[Trait("Wave", "1")]
 public partial class AcOps36VpsBootTests
 {
     private const string Iam52User = "e2e-branch-manager";

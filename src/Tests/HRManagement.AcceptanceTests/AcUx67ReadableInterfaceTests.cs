@@ -15,6 +15,7 @@ namespace HRManagement.AcceptanceTests;
 /// computed styles and takes the screenshots. Nothing here stops or recreates a container, and what a scenario creates it removes or
 /// cancels through the application.
 /// </summary>
+[Trait("Plan", "67")]
 [RequiredAcceptance]
 public class AcUx67ReadableInterfaceTests
 {

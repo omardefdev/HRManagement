@@ -9,6 +9,8 @@ namespace HRManagement.AcceptanceTests;
 /// the upgrade shows its budget year; /CodePolicies shows the national templates (the demo has no agency, so they carry the
 /// «وطني» badge; the inherited badge is AC-TEN-48a's, on the prod-like stack).
 /// </summary>
+[Trait("Plan", "48")]
+[Trait("Wave", "1")]
 public partial class AcOps36VpsBootTests
 {
     private const string Ten48Reader = "e2e-checker-mgmt";

@@ -14,6 +14,8 @@ namespace HRManagement.AcceptanceTests;
 /// (a freeze of a vacant position, submitted, then cancelled with its approval), both marked «PLAN-49 server check», and the three ledger
 /// rows they wrote. The third check reads what every server check of the plans before wrote since the deploy: run it after them.
 /// </summary>
+[Trait("Plan", "49")]
+[Trait("Wave", "1")]
 public partial class AcOps36VpsBootTests
 {
     private const string Pol49Marker = "PLAN-49 server check";

@@ -12,6 +12,8 @@ namespace HRManagement.AcceptanceTests;
 /// the deploy (<c>PAY059_VPS_RUNS</c>, <c>_LINES</c>, <c>_BATCHES</c>, <c>_ORDERS</c>, <c>_ARREARS</c>: «count|md5», never an amount).
 /// </para>
 /// </summary>
+[Trait("Plan", "59")]
+[Trait("Wave", "1")]
 public partial class AcOps36VpsBootTests
 {
     private const string Pay59Processor = "e2e-payroll-processor";

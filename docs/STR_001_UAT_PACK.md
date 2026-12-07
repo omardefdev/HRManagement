@@ -1,4 +1,4 @@
-# STR-001 — حزمة UAT (ReadyForSign-off)
+# STR-001 — حزمة UAT (Template)
 
 توقيعات: Program Board + Product + Architecture.
 
@@ -15,4 +15,4 @@
 | U9 | Independent review slot | مقيّم أو waiver | |
 | U10 | Str001* unit | نجاح | |
 
-**الحالة:** ReadyForSign-off — الاعتماد الداخلي للمغلف؛ التعداد الرسمي لاحقاً SYR-002؛ الحمل الوطني CAP-001.
+**الحالة:** Template — قالب لم يوقَّع بعد (D-V1-2، PLAN-65): يوقّعه مالك المنتج بملء عمود التوقيع (الاسم والدور والتاريخ) وربط كل سطر بمجلد دليل حي من `acceptance-evidence/` من تشغيل `main`. الاعتماد الداخلي للمغلف؛ التعداد الرسمي لاحقاً SYR-002؛ الحمل الوطني CAP-001.

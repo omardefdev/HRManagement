@@ -8,6 +8,12 @@ namespace HRManagement.ServiceDefaults;
 
 public static class SerilogExtensions
 {
+    /// <summary>
+    /// PLAN-65 (AC-15): Serilog's console template with the correlation id the HTTP middleware and the consume filter push into the log
+    /// context (empty outside a request or a message). Without it a service's console said nothing of the id it carried.
+    /// </summary>
+    public const string ConsoleTemplate = "[{Timestamp:HH:mm:ss} {Level:u3}] {Message:lj} {CorrelationId}{NewLine}{Exception}";
+
     public static IHostBuilder UseHrManagementSerilog(this IHostBuilder host)
     {
         host.UseSerilog((context, services, configuration) =>
@@ -19,7 +25,7 @@ public static class SerilogExtensions
                 .Enrich.WithEnvironmentName()
                 .Enrich.WithProperty("Application", context.HostingEnvironment.ApplicationName)
                 .Enrich.With<ActivityTraceEnricher>()
-                .WriteTo.Console();
+                .WriteTo.Console(outputTemplate: ConsoleTemplate);
 
             var filePath = context.Configuration["Serilog:FilePath"];
             if (!string.IsNullOrEmpty(filePath))
@@ -28,7 +34,7 @@ public static class SerilogExtensions
                     filePath,
                     rollingInterval: RollingInterval.Day,
                     retainedFileCountLimit: 30,
-                    outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] {Application} TraceId={TraceId} {Message:lj}{NewLine}{Exception}");
+                    outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] {Application} TraceId={TraceId} {Message:lj} {CorrelationId}{NewLine}{Exception}");
             }
 
             var seqUrl = context.Configuration["Serilog:SeqUrl"];

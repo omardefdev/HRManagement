@@ -13,10 +13,19 @@ public sealed class OrgScopeDenialRecord
     public string? ResourceId { get; init; }
 }
 
-/// <summary>HttpContext.Items bridge from service controllers to gateway audit middleware.</summary>
+/// <summary>
+/// The bridge from a module's org-scope denial to the gateway's audit row (AC-03). In the module the denial is kept in
+/// <c>HttpContext.Items</c> and stated in three response headers; the gateway's response transform moves those headers into its own
+/// request's items (<see cref="TakeFromProxiedResponse"/>) and strips them, so the audit middleware reads the reason, the resource type
+/// and the resource id, and the client sees none of them. PLAN-65: before, the items of the module's process never reached the gateway,
+/// and every proxied denial was audited without its reason.
+/// </summary>
 public static class OrgScopeDenialContext
 {
     public const string ItemKey = "OrgScopeDenial";
+    public const string ReasonHeader = "X-Hrm-OrgScope-Denial";
+    public const string ResourceTypeHeader = "X-Hrm-OrgScope-Resource-Type";
+    public const string ResourceIdHeader = "X-Hrm-OrgScope-Resource-Id";
 
     public static void Record(
         HttpContext? http,
@@ -41,6 +50,42 @@ public static class OrgScopeDenialContext
             Reason = reason,
             ResourceType = resourceType,
             ResourceId = resourceId
+        };
+
+        if (!http.Response.HasStarted)
+        {
+            http.Response.Headers[ReasonHeader] = reason;
+            if (!string.IsNullOrEmpty(resourceType))
+                http.Response.Headers[ResourceTypeHeader] = resourceType;
+            if (!string.IsNullOrEmpty(resourceId))
+                http.Response.Headers[ResourceIdHeader] = resourceId;
+        }
+    }
+
+    /// <summary>
+    /// Gateway: the denial a module stated in its response headers, kept in this request's items for the audit row (unless the gateway
+    /// recorded its own), and the headers removed from the response the client receives.
+    /// </summary>
+    public static void TakeFromProxiedResponse(HttpContext http)
+    {
+        var headers = http.Response.Headers;
+        var reason = headers[ReasonHeader].ToString();
+        var resourceType = headers[ResourceTypeHeader].ToString();
+        var resourceId = headers[ResourceIdHeader].ToString();
+        headers.Remove(ReasonHeader);
+        headers.Remove(ResourceTypeHeader);
+        headers.Remove(ResourceIdHeader);
+        if (reason.Length == 0 || Get(http) is not null)
+            return;
+
+        Guid? tenantId = Guid.TryParse(http.User.FindFirst(TenantContext.TenantClaimType)?.Value, out var parsed) ? parsed : null;
+        http.Items[ItemKey] = new OrgScopeDenialRecord
+        {
+            TenantId = tenantId,
+            ScopeOrgUnitId = TryParseScopeOrgUnit(http.User),
+            Reason = reason,
+            ResourceType = resourceType.Length > 0 ? resourceType : null,
+            ResourceId = resourceId.Length > 0 ? resourceId : null
         };
     }
 

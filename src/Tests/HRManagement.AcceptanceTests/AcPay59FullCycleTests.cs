@@ -14,6 +14,8 @@ namespace HRManagement.AcceptanceTests;
 /// of records — every check is an API read, written to <c>db-checks.json</c>.
 /// </para>
 /// </summary>
+[Trait("Plan", "59")]
+[Trait("Wave", "1")]
 [RequiredAcceptance]
 public class AcPay59FullCycleTests
 {
@@ -80,7 +82,7 @@ public class AcPay59FullCycleTests
             recorder.WriteAudit(new
             {
                 scenario = "AC-PAY-59",
-                explicitAuditQuery = false,
+                auditQuery = "none",
                 source = "the API's own answers: the salary change's requester and decider, the review's opener and closer, the settlement's requester and decider",
                 cleanUp = new { change = checks.GetValueOrDefault("finally-change"), run = checks.GetValueOrDefault("finally-run") },
             });

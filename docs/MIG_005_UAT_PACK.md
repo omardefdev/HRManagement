@@ -1,4 +1,4 @@
-# MIG-005 — حزمة UAT (ReadyForSign-off)
+# MIG-005 — حزمة UAT (Template)
 
 توقيعات: Migration QA + Internal Audit.
 
@@ -15,4 +15,4 @@
 | U9 | mig005-evidence-validate | PASS | |
 | U10 | Mig005* unit | نجاح | |
 
-**الحالة:** ReadyForSign-off — reconciliation/evidence gate pack.
+**الحالة:** Template — قالب لم يوقَّع بعد (D-V1-2، PLAN-65): يوقّعه مالك المنتج بملء عمود التوقيع (الاسم والدور والتاريخ) وربط كل سطر بمجلد دليل حي من `acceptance-evidence/` من تشغيل `main`. reconciliation/evidence gate pack.

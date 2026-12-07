@@ -229,7 +229,7 @@ internal sealed record RecruitmentSession(EvidenceRecorder Recorder, string Key,
         Recorder.WriteAudit(new
         {
             scenario = Key,
-            explicitAuditQuery = true,
+            auditQuery = "explicit",
             source = "hr_core_db.AuditLogs",
             entityIds,
             rows = rows.Split('\n', StringSplitOptions.RemoveEmptyEntries)

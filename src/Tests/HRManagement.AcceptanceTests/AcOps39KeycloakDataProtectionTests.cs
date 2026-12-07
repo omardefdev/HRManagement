@@ -23,6 +23,8 @@ namespace HRManagement.AcceptanceTests;
 /// </summary>
 [RequiredAcceptance]
 [Collection(AcOps39Collection.Name)]
+[Trait("Plan", "39")]
+[Trait("Wave", "1")]
 public class AcOps39KeycloakDataProtectionTests
 {
     private const string Ac = "AC-OPS-39";
@@ -356,7 +358,8 @@ public class AcOps39KeycloakDataProtectionTests
         Assert.All(matrixScopes, s => Assert.Contains(s, scopes));
         Assert.Equal(9, matrixScopes.Count);
         // The Acceptance exception (the harness signs personas in with the password grant).
-        Assert.True((bool)clients["hr-gateway-client"]["directAccessGrantsEnabled"]!);
+        var gatewayPasswordGrantInAcceptance = (bool)clients["hr-gateway-client"]["directAccessGrantsEnabled"]!;
+        Assert.True(gatewayPasswordGrantInAcceptance);
         // PLAN-62: with the directory sync required on the prod-like stack, every employee a class creates gets its provisioned user
         // (u_{employeeId:N}), so the realm's count grows with the classes that ran before. The people the import brought are the approved
         // personas: the users that are neither provisioned nor a client's service account.
@@ -374,6 +377,8 @@ public class AcOps39KeycloakDataProtectionTests
 
         // The Production profile of the same sources (P-4: imported and exercised in Ops039KeycloakRealmImportTests).
         var outFile = Path.Combine(Path.GetTempPath(), $"ops039-prod-{Guid.NewGuid():N}.json");
+        bool? productionGatewayGrant = null;
+        string? productionAdminAction = null;
         try
         {
             var (exit, output) = await RunAsync(OperatingSystem.IsWindows() ? "powershell" : "pwsh", null, null, "-NoProfile", "-ExecutionPolicy", "Bypass",
@@ -381,11 +386,13 @@ public class AcOps39KeycloakDataProtectionTests
             Assert.True(exit == 0, output);
             var production = JsonNode.Parse(File.ReadAllText(outFile))!;
             var gateway = production["clients"]!.AsArray().Single(c => (string?)c!["clientId"] == "hr-gateway-client")!;
-            Assert.False((bool)gateway["directAccessGrantsEnabled"]!);
+            productionGatewayGrant = (bool)gateway["directAccessGrantsEnabled"]!;
+            Assert.False(productionGatewayGrant);
             Assert.Equal("external", (string?)production["sslRequired"]);
             // PLAN-62: beside the directory-sync service account (not a person), one bootstrap administrator.
             var admin = Assert.Single(production["users"]!.AsArray(), u => u!["serviceAccountClientId"] is null)!;
-            Assert.Equal("UPDATE_PASSWORD", (string?)admin["requiredActions"]![0]);
+            productionAdminAction = (string?)admin["requiredActions"]![0];
+            Assert.Equal("UPDATE_PASSWORD", productionAdminAction);
         }
         finally
         {
@@ -399,15 +406,15 @@ public class AcOps39KeycloakDataProtectionTests
                              "(imported and exercised in Ops039KeycloakRealmImportTests: password grant -> unauthorized_client, update-password form at first login).");
         r.WriteScenarioDbChecks(new
         {
-            sslRequired = "external",
-            bruteForceProtected = true,
-            failureFactor = 5,
-            passwordPolicy = "length(12) and notUsername and passwordHistory(3)",
+            sslRequired = (string?)realm["sslRequired"],
+            bruteForceProtected = (bool)realm["bruteForceProtected"]!,
+            failureFactor = (int)realm["failureFactor"]!,
+            passwordPolicy = (string?)realm["passwordPolicy"],
             clients = serviceClients.Count + 2,
             scopes = matrixScopes,
-            gatewayPasswordGrantInAcceptance = true,
+            gatewayPasswordGrantInAcceptance,
             importLogLineInCurrentContainer = imported,
-            productionProfile = new { gatewayPasswordGrant = false, bootstrapAdminRequiredAction = "UPDATE_PASSWORD" },
+            productionProfile = new { gatewayPasswordGrant = productionGatewayGrant, bootstrapAdminRequiredAction = productionAdminAction },
         });
         r.WriteResult("Pass");
     }
@@ -489,14 +496,15 @@ public class AcOps39KeycloakDataProtectionTests
         }
 
         var after = (await AdminGetAsync($"/users?username={persona.Username}&exact=true&briefRepresentation=false")).AsArray().Single()!;
-        Assert.Equal(Attribute("tenant_id"), after["attributes"]?["tenant_id"]?[0]?.GetValue<string>());
+        var tenantAfter = after["attributes"]?["tenant_id"]?[0]?.GetValue<string>();
+        Assert.Equal(Attribute("tenant_id"), tenantAfter);
         var again = AcceptanceHarness.ParseJwt(await AcceptanceHarness.FetchPasswordGrantTokenAsync(persona));
         Assert.Equal(Claim("tenant_id"), again.Claims.First(c => c.Type == "tenant_id").Value);
 
         r.WriteScenarioSteps("1. Password-grant token of br1-mgr (Acceptance exception): the three claims equal the user's attributes.\n" +
                              "2. Negative: POST /realms/hrmanagement/account with a changed tenant_id (user token).\n" +
                              "3. tenant_id unchanged in the admin API and in a new token (managed attribute, admin edit only).");
-        r.WriteScenarioDbChecks(new { persona = persona.Id, claims = new[] { "tenant_id", "employee_id", "scope_org_unit_id" }, accountReadStatus = (int)me.StatusCode, accountUpdateStatus = updateStatus, tenantUnchanged = true });
+        r.WriteScenarioDbChecks(new { persona = persona.Id, claims = new[] { "tenant_id", "employee_id", "scope_org_unit_id" }, accountReadStatus = (int)me.StatusCode, accountUpdateStatus = updateStatus, tenantBefore = Attribute("tenant_id"), tenantAfter });
         r.WriteResult("Pass");
     }
 
@@ -600,6 +608,7 @@ public class AcOps39KeycloakDataProtectionTests
         var employeeId = Regex.Match(createdUrl, "/Employees/Details/(?<id>[0-9a-fA-F-]{36})").Groups["id"].Value;
         var stored = await AdminSqlAsync("hr_core_db", $"SELECT left(\"NationalId\", 5) FROM \"Employees\" WHERE \"Id\" = '{employeeId}'");
         Assert.Equal("CfDJ8", stored);   // protected at rest
+        var sessionKept = false;
         // A form rendered before the recreate (its antiforgery token protected with HR.Core's key ring).
         var oldForm = await (await browser.GetAsync(Gateway + "/ui/hr-core/Employees/Create")).Content.ReadAsStringAsync();
         var secondId = NewNationalId();
@@ -615,19 +624,20 @@ public class AcOps39KeycloakDataProtectionTests
         var details = await browser.GetAsync($"{Gateway}/ui/hr-core/Employees/Details/{employeeId}");
         var detailsHtml = await details.Content.ReadAsStringAsync();
         Assert.True(details.IsSuccessStatusCode, $"details after recreate: {(int)details.StatusCode}");
-        Assert.StartsWith(Gateway, details.RequestMessage!.RequestUri!.ToString(), StringComparison.Ordinal);   // no new sign-in
+        sessionKept = details.RequestMessage!.RequestUri!.ToString().StartsWith(Gateway, StringComparison.Ordinal);
+        Assert.True(sessionKept, "a new sign-in was asked after the recreate");   // no new sign-in
         Assert.Contains(nationalId, detailsHtml);
         Assert.DoesNotContain("محمي", Regex.Match(detailsHtml, nationalId.Length > 0 ? Regex.Escape(nationalId) + ".{0,40}" : "x").Value);
 
         var postedAfter = await browser.PostAsync(Gateway + "/ui/hr-core/Employees/Create", new FormUrlEncodedContent(formBefore));
         var afterUrl = postedAfter.RequestMessage!.RequestUri!.ToString();
-        Assert.True(postedAfter.IsSuccessStatusCode && afterUrl.Contains("/Employees/Details/", StringComparison.Ordinal),
-            $"form from before the recreate refused ({(int)postedAfter.StatusCode} {afterUrl})");
+        var oldFormAccepted = postedAfter.IsSuccessStatusCode && afterUrl.Contains("/Employees/Details/", StringComparison.Ordinal);
+        Assert.True(oldFormAccepted, $"form from before the recreate refused ({(int)postedAfter.StatusCode} {afterUrl})");
 
         r.WriteScenarioSteps("1. central-a2 signs in through the gateway (code flow) and creates an employee with a national ID (stored as CfDJ8...).\n" +
                              "2. A second create form is loaded (antiforgery token).\n3. docker compose up -d --force-recreate (every service), all applications ready.\n" +
                              "4. The same browser session opens the employee: the national ID is shown in full; the form from step 2 is accepted.");
-        r.WriteScenarioDbChecks(new { employeeId, nationalIdStoredProtected = true, recreateSeconds, sessionKept = true, oldFormAccepted = true });
+        r.WriteScenarioDbChecks(new { employeeId, storedPrefix = stored, recreateSeconds, sessionKept, oldFormAccepted });
         r.WriteResult("Pass");
     }
 
@@ -647,7 +657,7 @@ public class AcOps39KeycloakDataProtectionTests
         var (_, hrEnv) = await RunAsync("docker", null, null, "inspect", "-f", "{{range .Config.Env}}{{println .}}{{end}}", hrCore);
         var connection = hrEnv.Split('\n').Select(l => l.Trim()).First(l => l.StartsWith("ConnectionStrings__HRCoreDb=", StringComparison.Ordinal))["ConnectionStrings__HRCoreDb=".Length..];
         var cloneConnection = Regex.Replace(connection, "Database=[^;]+", "Database=" + clone);
-        string refusal = "", resetLine = "";
+        string refusal = "", resetLine = "", ringKeysAfterRefusal = "";
         try
         {
             await AdminSqlAsync("postgres", $"DROP DATABASE IF EXISTS {clone}");
@@ -668,7 +678,8 @@ public class AcOps39KeycloakDataProtectionTests
             Assert.False(string.IsNullOrEmpty(refusal), "no canary message in the output");
             Assert.Contains("/var/hrm/dpkeys-ops039", refusal);
             var (_, keys) = await RunAsync("docker", null, null, "run", "--rm", "-v", $"{ring}:/v:ro", "alpine:3.20.3", "sh", "-c", "ls /v | grep -c '^key-' || true");
-            Assert.Equal("0", keys.Trim());   // no new ring was generated
+            ringKeysAfterRefusal = keys.Trim();
+            Assert.Equal("0", ringKeysAfterRefusal);   // no new ring was generated
 
             // Positive: the emergency switch lets the start go on, with Critical.
             var name = "ops039-reset-" + Guid.NewGuid().ToString("N")[..8];
@@ -721,7 +732,7 @@ public class AcOps39KeycloakDataProtectionTests
                              "3. Positive: the same with DataProtection__AllowKeyRingReset=true keeps running and logs Critical.\n" +
                              "4. Clone and scratch ring removed; the stack's HR.Core is ready, its canary passed. (The acceptance stack shares one key-ring " +
                              "volume between services, so the lost dp_hr_core volume is played by the empty scratch ring.)");
-        r.WriteScenarioDbChecks(new { refusal, resetLine = resetLine.Length > 300 ? resetLine[..300] : resetLine, newRingGenerated = false, stackCanaryPassed = canaryOk });
+        r.WriteScenarioDbChecks(new { refusal, resetLine = resetLine.Length > 300 ? resetLine[..300] : resetLine, ringKeysAfterRefusal, stackCanaryPassed = canaryOk });
         r.WriteResult("Pass");
     }
 

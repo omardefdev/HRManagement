@@ -8,6 +8,8 @@ namespace HRManagement.AcceptanceTests;
 /// PLAN-33 AC-HCM-33a/33b: a missing precondition is recorded as Blocked and reported as Skipped, never Passed; under
 /// <c>ACCEPTANCE_REQUIRE_ALL=true</c> a required scenario fails instead. Runs without the acceptance stack.
 /// </summary>
+[Trait("Plan", "33")]
+[RequiredAcceptance]
 public class AcceptanceGateTests
 {
     [Fact]
@@ -244,8 +246,13 @@ public class AcceptanceGateTests
     [Fact]
     public async Task Unmarked_test_method_is_not_required()
     {
-        await Task.Yield();
-        Assert.False(AcceptanceGate.IsRequiredScenario(new StackTrace()));
+        // PLAN-65: this class is required in the CI scope and carries [RequiredAcceptance], so the unmarked case runs in an
+        // unmarked stand-in class, as the marked case does in RequiredSample.
+        var sample = new OptionalSample();
+        await sample.DetectAsync();
+        Assert.False(sample.AsyncResult);
+        sample.DetectSync();
+        Assert.False(sample.SyncResult);
     }
 
     [Fact]
@@ -261,8 +268,10 @@ public class AcceptanceGateTests
     [Fact]
     public async Task Optional_stays_optional_in_a_helper_after_an_await()
     {
-        Assert.False(AcceptanceGate.CaptureRequired(new StackTrace()));
-        Assert.False(await GateInHelperAsync());
+        var sample = new OptionalSample();
+        await sample.CaptureThenHelperAsync();
+        Assert.False(sample.Captured);
+        Assert.False(sample.InHelper);
     }
 
     private static async Task<bool> GateInHelperAsync()
@@ -322,6 +331,32 @@ public class AcceptanceGateTests
 
         [Fact]
         public void DetectSync() => SyncResult = AcceptanceGate.IsRequiredScenario(new StackTrace());
+    }
+
+    /// <summary>Stand-in for an optional scenario class: no [RequiredAcceptance] on the class or its methods.</summary>
+    private sealed class OptionalSample
+    {
+        public bool AsyncResult { get; private set; }
+        public bool SyncResult { get; private set; }
+        public bool Captured { get; private set; }
+        public bool InHelper { get; private set; }
+
+        [Fact]
+        public async Task DetectAsync()
+        {
+            await Task.Yield();
+            AsyncResult = AcceptanceGate.IsRequiredScenario(new StackTrace());
+        }
+
+        [Fact]
+        public void DetectSync() => SyncResult = AcceptanceGate.IsRequiredScenario(new StackTrace());
+
+        [Fact]
+        public async Task CaptureThenHelperAsync()
+        {
+            Captured = AcceptanceGate.CaptureRequired(new StackTrace());
+            InHelper = await GateInHelperAsync();
+        }
     }
 
     /// <summary>Two scenarios of one folder, as AC-05 has: a positive and a negative test with no scenario key.</summary>

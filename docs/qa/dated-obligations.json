@@ -192,6 +192,18 @@
       "note": "PLAN-41 (P-6): an acceptance class left out of the Acceptance job needs a reason CI cannot meet, an owner plan and a review date."
     },
     {
+      "id": "QA-ACCEPTANCE-SQL-WRITES",
+      "file": "tests/acceptance/sql-write-allowlist.json",
+      "selector": "entries[*]",
+      "idField": "id",
+      "dateField": "reviewBy",
+      "statusField": "status",
+      "closedStatuses": ["Closed"],
+      "enforcedBy": ["ci:Dated obligations horizon (QA-034)", "test:AcceptanceScriptSqlWriteTests"],
+      "owner": "qa",
+      "note": "PLAN-65 (G-QA-09): the only SQL writes an acceptance script may hold, each with its reason and owner. An entry closes when its write is removed, never by moving its date."
+    },
+    {
       "id": "QA-GOVERNANCE-EXCEPTIONS",
       "file": "docs/qa/governance-exceptions.json",
       "selector": "exceptions[*]",

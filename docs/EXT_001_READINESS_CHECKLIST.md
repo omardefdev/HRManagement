@@ -12,6 +12,6 @@
 | Live national/agency IdP | No | **national-idp-live** / **agency-idp-live** |
 | Phishing-MFA fleet | No | **phishing-mfa-fleet** |
 | Live federation conformance | No | **live-federation-conformance** |
-| UAT ReadyForSign-off | Yes | |
+| UAT pack signed | No — Template until the product owner signs it (D-V1-2, PLAN-65) | |
 
 **Pack closure:** Yes — federation/assurance gate pack (Done-with-blockers).
