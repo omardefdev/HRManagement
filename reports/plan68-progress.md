@@ -280,6 +280,20 @@ Finished (UTC) P5: 2026-12-08T10:23:02Z
 
 Finished (UTC) P6: 2026-12-08T17:34:54Z
 
+## P7 - main, the local gates, the release branch, the PR
+
+- origin/main has not moved (04e6a4c3): nothing to merge.
+- The Testcontainers step: P6's run stands (nothing it builds or tests changed since: only acceptance-test code, ci.yml's key order
+  and the progress file).
+- Release build -warnaserror: 0 errors, 0 warnings (434 s).
+- The local CI steps in a fresh clone of 3f89e7d6 (/home/omar/plan68-ci-clone, run-steps.sh --all --continue-on-error, compiler
+  servers and node reuse off, build-server shutdown first): 92 passed, 1 failed, 1 not run, 62.9 min. Unit 8007/8007, architecture
+  447/447, integration 718 (+4 skipped), Testcontainers 371 (370 + Ops038's image test skipped, as in CI).
+  - Failed, local-only: "Generate coverage report" (exit 150): the reportgenerator tool started under /usr/lib/dotnet, which has the
+    .NET 9 runtime only. Rerun alone with DOTNET_ROOT=/home/omar/.dotnet: green (12 s).
+  - Not run: "Verify Docker builds" (--skip): every image was built from this tree in P6 and the migrator too; CI runs it.
+- 2026-12-08T18:47:10Z: release/plan-68 from main, the feature branch merged --no-ff, reports/plan68-pr.md, then plan035-prepush.
+
 ## Status
 
 P0-P6 committed. P7 next. No server change.
