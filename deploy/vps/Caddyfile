@@ -34,9 +34,16 @@
 		-Server
 		-X-Powered-By
 	}
+	# PLAN-68 (D-68-3): the access log stays JSON (AC-OPS-36 reads its remote_ip), and the token of a File.Storage link
+	# (/api/files/links/<token>, any letter case, an encoded slash taken for a slash) is replaced before the line is written.
 	log {
 		output stdout
-		format json
+		format filter {
+			wrap json
+			fields {
+				request>uri regexp (?i)(/api/files/links(?:/|%2f))[^/?#]+ ${1}[redacted]
+			}
+		}
 	}
 }
 

@@ -2,8 +2,14 @@ using System.Collections.Concurrent;
 
 namespace HRManagement.Gateway.Services;
 
-public sealed class GatewayRequestMetricsStore
+/// <summary>
+/// The gateway's request counters by module and its last errors. PLAN-68 (§3): an error's path is kept redacted
+/// (<see cref="Middleware.GatewayAuditPathRedactor"/>): the operations page never shows a link's token.
+/// </summary>
+public sealed class GatewayRequestMetricsStore(Middleware.GatewayAuditPathRedactor? redactor = null)
 {
+    private readonly Middleware.GatewayAuditPathRedactor _redactor = redactor ?? Middleware.GatewayAuditPathRedactor.Default;
+
     private readonly ConcurrentDictionary<string, ConcurrentQueue<long>> _latencyByModule = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, long> _requestCountByModule = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, long> _errorCountByModule = new(StringComparer.OrdinalIgnoreCase);
@@ -27,7 +33,7 @@ public sealed class GatewayRequestMetricsStore
         _statusCounters.AddOrUpdate(statusCode, 1, (_, current) => current + 1);
         if (statusCode >= 500)
         {
-            _recentErrors.Enqueue($"{DateTimeOffset.UtcNow:O} {path} => {statusCode}");
+            _recentErrors.Enqueue($"{DateTimeOffset.UtcNow:O} {_redactor.Redact(path)} => {statusCode}");
             while (_recentErrors.Count > 100 && _recentErrors.TryDequeue(out _)) { }
         }
     }

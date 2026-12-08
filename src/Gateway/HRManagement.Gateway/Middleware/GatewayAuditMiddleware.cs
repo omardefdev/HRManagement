@@ -18,9 +18,12 @@ public sealed class GatewayAuditMiddleware(RequestDelegate next)
         HttpContext context,
         IGatewayAuditQueue auditQueue,
         ISecurityAuditPublisher securityAudit,
-        ILogger<GatewayAuditMiddleware> logger)
+        ILogger<GatewayAuditMiddleware> logger,
+        GatewayAuditPathRedactor? pathRedactor = null)
     {
-        var path = context.Request.Path.Value ?? string.Empty;
+        // PLAN-68 (§3, D-68-3): the path as stored and logged, with a link's token replaced; the raw path is never kept.
+        var redactor = pathRedactor ?? GatewayAuditPathRedactor.Default;
+        var path = redactor.Redact(context.Request.Path.Value);
         var shouldAudit = path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase)
             || path.StartsWith("/ui/", StringComparison.OrdinalIgnoreCase);
         if (!shouldAudit)
@@ -98,7 +101,7 @@ public sealed class GatewayAuditMiddleware(RequestDelegate next)
         };
 
         if (!auditQueue.TryEnqueue(entry))
-            logger.LogWarning("Gateway audit queue is full; dropping audit event for {Path}", path);
+            logger.LogWarning("Gateway audit queue is full; dropping audit event for {Path}", redactor.ForLog(path));
 
         // OBS-003: bulk lookup / bulk export SIEM signals
         if (path.Contains("/lookup", StringComparison.OrdinalIgnoreCase) && statusCode is >= 200 and < 300)
@@ -154,7 +157,7 @@ public sealed class GatewayAuditMiddleware(RequestDelegate next)
 
         logger.LogInformation(
             "GatewayAudit {Decision} {Method} {Path} => {StatusCode} in {ElapsedMs}ms (corr={CorrelationId})",
-            decision, entry.Method, entry.Path, statusCode, entry.ElapsedMs, correlationId);
+            decision, redactor.ForLog(entry.Method), redactor.ForLog(entry.Path), statusCode, entry.ElapsedMs, redactor.ForLog(correlationId));
     }
 
     private static bool IsPrivilegedPath(string path) =>

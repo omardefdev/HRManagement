@@ -109,13 +109,38 @@ Finished (UTC) P1: 2026-12-08T08:33:02Z
 
 Finished (UTC) P2: 2026-12-08T08:52:36Z
 
+## P3 - the link token
+
+- PathSegmentRedactor (ServiceDefaults; GatewayAudit:RedactedPathSegments, default ["/api/files/links/"]; any case, %2F as a
+  slash, anywhere in a text; ForLog also drops CR/LF). GatewayAuditPathRedactor (gateway Middleware) wraps it; registered
+  in the gateway; gateway appsettings.json carries the default list.
+- Sinks fixed: the audit row Path, its security events' Resource, the "GatewayAudit" and "queue full" log lines, the
+  "Gateway routed" line, GatewayRequestMetricsStore (recent errors, redacted itself too); every host's Serilog events
+  (RedactedPathLogEnricher, last enricher: Path, RequestPath, targetUrl... and so the console, file and Seq); OTel
+  PiiScrubActivityProcessor (url.path, url.full, url.original, http.target, http.url); Caddy access log (format filter,
+  wrap json, request>uri regexp) - adapted and proved with caddy:2.8.4 (5 URIs: 3 redacted, 2 kept).
+- Defect found and fixed: AuditHashChain hashed OccurredAtUtc at 100 ns while timestamptz keeps microseconds, so no row read
+  back could verify; Seal now truncates to microseconds (ToMicroseconds) and ComputeEventHash uses it. Old rows keep their
+  hashes (unchanged status).
+- Migration 20261208130000_PLAN68_RedactLinkTokensInAuditPaths (gateway_audit_db, Npgsql only): scrubs Path and
+  security_audit_events.Resource, re-seals each chain from its first changed sealed row (SQL payload = C# payload), lifts
+  FORCE per statement and puts it back, NOTICE with counts, one-way. Integration test as a NOSUPERUSER owner under FORCE
+  (GatewayAuditPathScrubMigrationPostgreSqlTests): pass; second run changes nothing.
+- Route table (ArchitectureTests GatewayAuditPathRedactionRouteTests): only file-storage api/files/links/{token} is under
+  the prefix; 4 named exceptions (lookup {code}, DSAR by-hash, pay-grade {gradeCode}, gateway ErrorStatus {code:int}).
+- CodeQL: GatewayAuditMiddleware's and Program.cs's logged values now pass ForLog (no CR/LF); if CQ-log-forging-001/002
+  then match no finding, mark them Fixed after the PR's CodeQL run (stale = warning only).
+- Tests: unit 71/71, architecture 3/3, integration (Testcontainers) 3/3; lint-compose PASS; build 0/0; format clean.
+
+Finished (UTC) P3: 2026-12-08T09:03:47Z
+
 ## Status
 
-P2 committed. P3 in progress. No server change.
+P3 committed. P4 in progress. No server change.
 
 ## Next step
 
-P3: GatewayAuditPathRedactor (GatewayAudit:RedactedPathSegments, default /api/files/links/) on the audit row, security events,
-the "Gateway routed" line, GatewayRequestMetricsStore; a Serilog enricher (all hosts) that rewrites the token segment in every
-string property (RequestPath, Path, targetUrl...); OTel PiiScrub of url.path/url.full; Caddy filter encoder; scrub migration
-with chain re-seal (lift FORCE per statement) + integration test as migrator; GatewayAuditPathRedactionTests over the route table.
+P4: summary fields ciRef/ciInputs (summarize script, EvidenceRecorder, ci.yml env), acceptance-baseline-validate -Committed rule
+(dispatch/schedule on main, fullness online by jobs / offline by fields), committed-evidence-check.sh, tests; settlement and
+stage limits (step timeout + job), one gitleaks rule, pol049 patterns + -CatalogPath + CI step, AC-06 ownership text,
+Int037 publish hang fix, Ac61c leftover cause; actionlint.

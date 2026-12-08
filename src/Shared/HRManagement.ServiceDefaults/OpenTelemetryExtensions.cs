@@ -92,7 +92,7 @@ public static class OpenTelemetryExtensions
                     .AddEntityFrameworkCoreInstrumentation()
                     .AddSource("MassTransit")
                     .AddSource(JobActivitySource.Name)
-                    .AddProcessor(new PiiScrubActivityProcessor());
+                    .AddProcessor(new PiiScrubActivityProcessor(PathSegmentRedactor.FromConfiguration(builder.Configuration)));
 
                 if (!string.IsNullOrWhiteSpace(otlpEndpoint))
                     tracing.AddOtlpExporter();
@@ -183,9 +183,19 @@ public static class OpenTelemetryExtensions
     }
 }
 
-/// <summary>OBS-001: drop / redact sensitive Activity tags before export.</summary>
-public sealed class PiiScrubActivityProcessor : BaseProcessor<Activity>
+/// <summary>
+/// OBS-001: drop / redact sensitive Activity tags before export. PLAN-68 (§3): the URL tags (<c>url.path</c>, <c>url.full</c> and their
+/// older names) keep their value with the secret segment of a link replaced (<see cref="PathSegmentRedactor"/>).
+/// </summary>
+public sealed class PiiScrubActivityProcessor(PathSegmentRedactor? redactor = null) : BaseProcessor<Activity>
 {
+    private static readonly HashSet<string> UrlKeys = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "url.path", "url.full", "url.original", "http.target", "http.url"
+    };
+
+    private readonly PathSegmentRedactor _redactor = redactor ?? PathSegmentRedactor.Default;
+
     private static readonly HashSet<string> ForbiddenKeys = new(StringComparer.OrdinalIgnoreCase)
     {
         "national_id", "NationalId", "password", "Password", "access_token", "Authorization",
@@ -199,6 +209,8 @@ public sealed class PiiScrubActivityProcessor : BaseProcessor<Activity>
         {
             if (ForbiddenKeys.Contains(tag.Key) || LooksLikeSecretKey(tag.Key))
                 activity.SetTag(tag.Key, "[redacted]");
+            else if (UrlKeys.Contains(tag.Key) && tag.Value is string url && _redactor.HasSecretSegment(url))
+                activity.SetTag(tag.Key, _redactor.Redact(url));
         }
     }
 

@@ -136,6 +136,8 @@ builder.Services.AddHttpClient("hr-core-journey", client =>
 }).AddHttpMessageHandler<GatewayProofSigningHandler>();
 builder.Services.AddTransient<GatewayProofSigningHandler>();
 builder.Services.AddSingleton<GatewayRequestMetricsStore>();
+// PLAN-68 (§3, D-68-3): GatewayAudit:RedactedPathSegments, default ["/api/files/links/"].
+builder.Services.AddSingleton(sp => GatewayAuditPathRedactor.FromConfiguration(sp.GetRequiredService<IConfiguration>()));
 builder.Services.AddSingleton<EvidenceImmutabilityInterceptor>();
 builder.Services.AddDbContext<GatewayAuditDbContext>((sp, options) =>
 {
@@ -229,13 +231,15 @@ app.Use(async (context, next) =>
     var sw = System.Diagnostics.Stopwatch.StartNew();
     await next();
     sw.Stop();
+    // PLAN-68 (§3): a link's token is neither logged nor kept in the metrics' recent errors.
+    var pathRedactor = context.RequestServices.GetRequiredService<GatewayAuditPathRedactor>();
     app.Logger.LogInformation(
         "Gateway routed {Method} {Path} -> {StatusCode} in {Elapsed}ms",
-        context.Request.Method,
-        context.Request.Path.Value,
+        pathRedactor.ForLog(context.Request.Method),
+        pathRedactor.ForLog(pathValue),
         context.Response.StatusCode,
         sw.ElapsedMilliseconds);
-    metrics.Record(pathValue, context.Response.StatusCode, sw.ElapsedMilliseconds);
+    metrics.Record(pathRedactor.Redact(pathValue), context.Response.StatusCode, sw.ElapsedMilliseconds);
 });
 app.UseCookiePolicy(new CookiePolicyOptions
 {
