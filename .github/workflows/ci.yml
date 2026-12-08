@@ -640,10 +640,12 @@ jobs:
           # AC-21 and AC-23 into its main group: 35m44s on PR #60's first run, so 55 stays. PLAN-60 adds AC-SEP-60a..h to main (about
           # 1.5 min) and AC-SEP-60i to isolated (about 5.5 min, the sweep's StaleAfterMinutes): 39m57s on PR #61's first run, so 60.
           # PLAN-61 adds AC-SEP-61a..h to main (2m32s and 2m04s locally, twice on one stack; about 3.5 min in CI): about 43.5 min, so 65.
+          # PLAN-68: AcV1T68WaveOneTailTests joins prodLike:main (its offline scenarios 70 s locally, with its stack scenarios about
+          # 4 minutes): + 6 by QA-066's rule.
           - name: prodlike
             stages: prodLike:journey,prodLike:main,prodLike:isolated,prodLike:s2s42
-            stage_timeout: 74
-            timeout: 99
+            stage_timeout: 80
+            timeout: 105
           # PLAN-62 (P-14): AC-SEP-62a..h stop Keycloak and recreate services; about 11 min alone (11m26s and 10m15s locally, twice on one
           # stack), which could take the prodlike job past 60 minutes (35m34s on PR #64, about 52 min on the night of 2026-12-04). So a
           # stage job of its own, on its own stack (group identity). QA-066's rule: the stack (~16 min locally, ~20 in CI) and the class,

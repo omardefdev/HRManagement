@@ -37,7 +37,7 @@ public partial class AcOps36VpsBootTests
     }
 
     private static string Sep64Env(string name, string fallback) =>
-        Environment.GetEnvironmentVariable($"SEP064_VPS_{name}") is { Length: > 0 } value ? value : fallback;
+        VpsPicture.Value($"SEP064_VPS_{name}") is { Length: > 0 } value ? value : fallback;
 
     private static string Sep64Payroll(string sql) => Sep60One("payroll_db", sql);
 
@@ -166,6 +166,7 @@ public partial class AcOps36VpsBootTests
     // ------------------------------------------------------------------------------------------------ the pages
 
     [SkippableFact]
+    [VpsWrites(VpsWriteKind.AuditOnly, "settlement writes refused (404)", "gateway_audit_db.gateway_audit_entries")]
     public async Task AC_SEP_64_vps_the_legacy_settlements_are_read_only_and_no_settlement_is_typed_or_marked_paid()
     {
         var recorder = StartSep64("pages",

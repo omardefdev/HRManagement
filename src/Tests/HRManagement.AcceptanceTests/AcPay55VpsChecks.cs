@@ -251,8 +251,8 @@ public partial class AcOps36VpsBootTests
         var pinnedAll = Sql("payroll_db",
             "select (select count(\"BankAccountId\") from \"SalaryLines\") || '|' || (select count(\"BankAccountId\") from \"PayrollRunInputSnapshots\")").Single();
         var profiles = Pay55Profiles().Split('~');
-        var pictureProfiles = Environment.GetEnvironmentVariable("PAY055_VPS_PROFILES_MD5");
-        var pictureAmounts = Environment.GetEnvironmentVariable("PAY055_VPS_PROFILES_AMOUNTS_MD5");
+        var pictureProfiles = VpsPicture.Value("PAY055_VPS_PROFILES_MD5");
+        var pictureAmounts = VpsPicture.Value("PAY055_VPS_PROFILES_AMOUNTS_MD5");
 
         recorder.WriteScenarioDbChecks(new
         {
@@ -292,6 +292,7 @@ public partial class AcOps36VpsBootTests
     }
 
     [SkippableFact]
+    [VpsWrites(VpsWriteKind.Data, "a CHK55 account (BBAN marker) registered, verified and retired; the employee's DPAY account restored", "payroll_db.EmployeeBankAccounts")]
     public async Task AC_PAY_55_vps_an_account_is_registered_by_one_person_verified_by_another_and_then_retired()
     {
         var recorder = StartPay55("account",
@@ -416,6 +417,7 @@ public partial class AcOps36VpsBootTests
     }
 
     [SkippableFact]
+    [VpsWrites(VpsWriteKind.Data, "a CHK55 account (variant 02), rejected", "payroll_db.EmployeeBankAccounts")]
     public async Task AC_PAY_55_vps_a_second_account_is_not_verified_by_its_registrar_and_the_approver_rejects_it()
     {
         var recorder = StartPay55("second-account",
@@ -580,6 +582,7 @@ public partial class AcOps36VpsBootTests
     }
 
     [SkippableFact]
+    [VpsWrites(VpsWriteKind.Data, "a CHK55 account (variant 04), rejected", "payroll_db.EmployeeBankAccounts")]
     public async Task AC_PAY_55_vps_the_bank_account_screens_open_in_arabic_under_one_policy_with_the_number_masked()
     {
         var recorder = StartPay55("screens",

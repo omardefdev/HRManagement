@@ -107,21 +107,29 @@ public class AcInt37VpsServerTests
     }
 
     [SkippableFact]
+    [VpsWrites(VpsWriteKind.Stack, "the keycloak-reconcile one-shot run again (it writes only on drift, asserted none) and a one-off container of Keycloak's image for kcadm, removed", "containers.keycloak-reconcile", "keycloak_db.realm")]
     public void Server_realm_has_every_matrix_client_and_the_sync_is_idempotent()
     {
         var recorder = Start("vps-keycloak", "Demo server: realm in step with deploy/wiring/service-wiring.json, reconcile idempotent");
         // PLAN-39 (P-2): the deployed release's keycloak-reconcile one-shot, run once more, has nothing left to change.
+        // PLAN-68 (P-9): the reconcile's last lines, not its last line only (it sometimes prints its result one line earlier).
         var (checkExit, check) = SshScript("""
             rc=$(docker ps -aq --filter label=com.docker.compose.project=hrm --filter label=com.docker.compose.service=keycloak-reconcile | head -1)
             [ -n "$rc" ] || { echo "no keycloak-reconcile container"; exit 1; }
-            docker start -a "$rc" 2>&1 | tail -1
+            docker start -a "$rc" 2>&1 | tail -5
             """);
         Assert.True(checkExit == 0 && check.Contains("reconcile: 0 changes", StringComparison.Ordinal), check);
 
-        // kcadm inside the keycloak container; the admin password reaches its prompt on stdin there (never a command line).
+        // PLAN-68 (P-9, DEMO-PAY): kcadm runs in a one-off container of Keycloak's image that shares Keycloak's network (localhost:8080 is
+        // Keycloak), with its own memory: nothing runs inside the Keycloak container (1 GiB, about 950 MiB in use; kcadm there gave no
+        // output in PLAN-65). The two admin values reach the container by name from Keycloak's environment, never on a command line, and
+        // the password reaches kcadm's prompt on stdin.
         var (exit, clients) = SshScript("""
             kc=$(docker ps -q --filter label=com.docker.compose.project=hrm --filter label=com.docker.compose.service=keycloak)
-            docker exec -i "$kc" sh -c '{ printf "%s\n" "$KEYCLOAK_ADMIN_PASSWORD"; sleep 2; } | timeout 60 /opt/keycloak/bin/kcadm.sh config credentials --server http://localhost:8080 --realm master --user "$KEYCLOAK_ADMIN" > /dev/null 2>&1 && /opt/keycloak/bin/kcadm.sh get clients -r hrmanagement --fields clientId,enabled --format csv --noquotes' < /dev/null
+            [ -n "$kc" ] || { echo "no keycloak container"; exit 1; }
+            KEYCLOAK_ADMIN=$(docker exec "$kc" printenv KEYCLOAK_ADMIN) KEYCLOAK_ADMIN_PASSWORD=$(docker exec "$kc" printenv KEYCLOAK_ADMIN_PASSWORD) \
+              docker run --rm -i --memory 512m --network "container:$kc" -e KEYCLOAK_ADMIN -e KEYCLOAK_ADMIN_PASSWORD \
+                --entrypoint sh "$(docker inspect -f '{{.Config.Image}}' "$kc")" -c '{ printf "%s\n" "$KEYCLOAK_ADMIN_PASSWORD"; sleep 2; } | timeout 60 /opt/keycloak/bin/kcadm.sh config credentials --config /tmp/kcadm.config --server http://localhost:8080 --realm master --user "$KEYCLOAK_ADMIN" > /dev/null 2>&1 && /opt/keycloak/bin/kcadm.sh get clients -r hrmanagement --config /tmp/kcadm.config --fields clientId,enabled --format csv --noquotes' < /dev/null
             """);
         Assert.True(exit == 0, clients);
         using var matrix = JsonDocument.Parse(File.ReadAllText(Path.Combine(Root, "deploy", "wiring", "service-wiring.json")));
@@ -137,7 +145,7 @@ public class AcInt37VpsServerTests
         Assert.All(expected, c => Assert.True(enabled.Contains(c), $"client {c} missing or disabled in the server realm"));
 
         recorder.WriteScenarioSteps("1. keycloak-reconcile run again on the server (docker start -a): reconcile: 0 changes.\n" +
-            "2. kcadm get clients: every matrix service client exists and is enabled.");
+            "2. kcadm get clients, from a one-off container of Keycloak's image on its network: every matrix service client exists and is enabled.");
         recorder.WriteScenarioDbChecks(new { check = check.Trim(), clients = expected });
         recorder.WriteResult("Pass");
     }

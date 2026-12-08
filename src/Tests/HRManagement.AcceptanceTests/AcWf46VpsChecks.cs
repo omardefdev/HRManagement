@@ -69,6 +69,7 @@ public partial class AcOps36VpsBootTests
     }
 
     [SkippableFact]
+    [VpsWrites(VpsWriteKind.Data, "two card requests for a new random employee id, one issued, kept", "idcard_db.CardRequests", "idcard_db.IssuedCards", "hr_core_db.WorkflowInstances")]
     public async Task AC_WF_46_vps_a_card_through_the_card_office_and_a_withdrawal()
     {
         var recorder = StartWf46("vps-card", "Demo server: a card request submitted, approved by the second card officer from the inbox, processed; a withdrawal");
@@ -132,6 +133,7 @@ public partial class AcOps36VpsBootTests
     }
 
     [SkippableFact]
+    [VpsWrites(VpsWriteKind.Data, "an approved warning and its payroll adjustment, kept", "compliance_db.DisciplinaryActions", "payroll_db.PayrollAdjustments", "hr_core_db.WorkflowInstances")]
     public async Task AC_WF_46_vps_a_warning_through_compliance_and_the_authority_reaches_payroll_once()
     {
         var recorder = StartWf46("vps-discipline", "Demo server: a warning approved by the second compliance user, then the authority; payroll once");

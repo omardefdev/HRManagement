@@ -90,6 +90,12 @@
     "AC-QA-35": { "ownerPlan": "PLAN-35", "provesClaim": true, "legacyContractOnly": false, "reason": "Asserts the remote checks from GitHub\u0027s own records." },
     "AC-QA-41": { "ownerPlan": "PLAN-41", "provesClaim": true, "legacyContractOnly": false, "reason": "Asserts the evidence of the run itself: profile, image sources, source, validator." },
     "AC-V1-65": { "ownerPlan": "PLAN-65", "provesClaim": true, "legacyContractOnly": false, "reason": "PLAN-65: the closure of wave 1 read from the run itself (AcV1Wave1ClosureTests, group final): every required class of the stages it sees passed with fresh evidence of this commit and its images (a), the repeated stage passed twice on one stack with the same results (c), and the thesis register would be written only from fresh Pass evidence that proves its claim (g)." },
+    "AC-V1T-68": {
+      "ownerPlan": "PLAN-68",
+      "provesClaim": true,
+      "legacyContractOnly": false,
+      "reason": "PLAN-68: wave 1's tail on the prod-like stack - the evidence rule (a full green run on main is evidence of record; a narrowed run, another branch and a test-merge card refused), the gateway takes X-Tenant-ID from a service account only, no link token in the audit or the logs, no SQL write in an acceptance script (named fixtures), the dated horizon, pol049-validate, one gitleaks rule for the evidence, and the server checks' write declarations."
+    },
     "AC-WF-23": { "ownerPlan": "PLAN-23", "provesClaim": true, "legacyContractOnly": false, "reason": "Asserts the work inbox actions on seeded items." },
     "HCM-01": { "ownerPlan": "PLAN-65", "provesClaim": false, "legacyContractOnly": true, "reason": "A steps file with no writer class: nothing runs it." },
     "AC-SEP-60": { "ownerPlan": "PLAN-60", "provesClaim": true, "legacyContractOnly": false, "reason": "PLAN-60 (SEP-A): a separation is executed from the interface only on an approved, numbered decision: the state machine on the server, the approval through HR.Core's engine (the creator never approves), the DEC-SEP decision and the employee's notification before the execution, the record's integrity, the outcome sweep. a..h in prodLike main; i isolated (it stops hr-contracts-web)." },

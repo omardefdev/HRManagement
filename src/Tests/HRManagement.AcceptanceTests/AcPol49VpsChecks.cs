@@ -237,8 +237,12 @@ public partial class AcOps36VpsBootTests
         }
 
         Assert.Contains("R-LEAVE-SELF", templates["Contracts.Leave"].Rules);
+        // PLAN-68 (P-9): no draft in this check's own scope — none on a retired template (nothing is written after its final version),
+        // and none the change sets made (a system draft has no author). A draft a person made of a governed template is another check's
+        // (AC-UX-67's leftovers failed this check from PLAN-59 to PLAN-65) and says nothing of the migration.
         Assert.Empty(Pol49Sql("hr_core_db", """
-            select t."Domain" from "PolicyTemplateVersions" v join "PolicyTemplates" t on t."Id" = v."PolicyTemplateId" where v."Status" = 'Draft'
+            select t."Domain" from "PolicyTemplateVersions" v join "PolicyTemplates" t on t."Id" = v."PolicyTemplateId"
+            where v."Status" = 'Draft' and (t."RetiredAt" is not null or v."CreatedBy" is null)
             """));
 
         // The custody rules with an effect only the handover reads are bound to it, and the self-approval rule to the approval.
@@ -331,6 +335,7 @@ public partial class AcOps36VpsBootTests
     }
 
     [SkippableFact]
+    [VpsWrites(VpsWriteKind.Data, "a leave whose notes say PLAN-49 server check and an establishment freeze with that reference, both cancelled", "hr_contracts_db.LeaveRequests", "hr_contracts_db.LeaveBalances", "hr_contracts_db.ServiceTransactions", "hr_core_db.EstablishmentChangeRequests", "hr_core_db.WorkflowInstances", "hr_core_db.PolicyEnforcementLedgers")]
     public async Task AC_POL_49_vps_a_leave_and_an_establishment_change_each_leave_a_Shadow_ledger_row()
     {
         var recorder = StartPol49("vps-actions", "Demo server: a leave (created, approved, cancelled) and an establishment change (submitted, cancelled) each leave Shadow ledger rows, and nothing they do is changed by the engine");

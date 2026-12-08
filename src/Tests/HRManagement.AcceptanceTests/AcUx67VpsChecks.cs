@@ -66,7 +66,14 @@ public partial class AcOps36VpsBootTests
 
     private static async Task Ux67CloseAsync((IPlaywright Playwright, IBrowser Browser, string State) chromium)
     {
-        await chromium.Browser.DisposeAsync();
+        // PLAN-68 (P-9): a browser that would not close is left behind within a limit; the check's clean-up has run.
+        try
+        {
+            await chromium.Browser.DisposeAsync().AsTask().WaitAsync(Ux067PageProbe.StepLimit);
+        }
+        catch (TimeoutException)
+        {
+        }
         chromium.Playwright.Dispose();
         if (File.Exists(chromium.State))
             File.Delete(chromium.State);
@@ -79,6 +86,7 @@ public partial class AcOps36VpsBootTests
     }
 
     [SkippableFact]
+    [VpsWrites(VpsWriteKind.Data, "an approval request whose description is the UX-067 server-check marker (SQL, deleted after) and a policy draft discarded after, with its own drafts left by a stopped run", "hr_core_db.ApprovalRequests", "hr_core_db.ApprovalSteps", "hr_core_db.PolicyTemplateVersions", "hr_core_db.PolicyRules", "hr_core_db.PolicyVersionEdits")]
     public async Task AC_UX_67_vps_every_key_page_carries_one_policy_and_raises_no_violation()
     {
         var recorder = StartUx67("csp", "Demo server: the key pages, one CSP policy each and no securitypolicyviolation, with screenshots at two sizes");
@@ -95,6 +103,20 @@ public partial class AcOps36VpsBootTests
             // precondition (as the confirmation check's), and a draft through the template's own page, discarded through the editor's.
             if (!string.Equals(Ux67Label, "before", StringComparison.OrdinalIgnoreCase))
             {
+                admin = await SignInAsync("hradmin", DemoPassword(), "/ui/hr-core/PolicyTemplates");
+                // PLAN-68 (P-9): a run stopped by the hang limit skips its finally and leaves its draft; the next run then took another
+                // template, so four drafts piled up on the demo (2026-11-27 and 2026-12-07) and AC-POL-49 read them. This check's own
+                // leftovers — a draft hradmin made of a non-leave template and never edited (its copy is its only edit) — are discarded
+                // first, through the editor's page, as the finally below does.
+                foreach (var leftover in Sql("hr_core_db",
+                             "select v.\"Id\" from \"PolicyTemplateVersions\" v join \"PolicyTemplates\" t on t.\"Id\" = v.\"PolicyTemplateId\" " +
+                             $"where v.\"Status\" = 'Draft' and t.\"Domain\" <> 'Contracts.Leave' and v.\"CreatedBy\" = '{KeycloakUserId("hradmin")}' " +
+                             "and (select count(*) from \"PolicyVersionEdits\" e where e.\"PolicyTemplateVersionId\" = v.\"Id\") = 1"))
+                {
+                    await Wf45PostRenderedAsync(admin.Value.Client, $"/ui/hr-core/PolicyTemplates/EditRules?versionId={leftover}", "DiscardDraft");
+                    Assert.Empty(Sql("hr_core_db", $"select \"Id\" from \"PolicyTemplateVersions\" where \"Id\" = '{leftover}' and \"Status\" = 'Draft'"));
+                }
+
                 var template = Sql("hr_core_db",
                     "select t.\"Id\" || '|' || t.\"TenantId\" from \"PolicyTemplates\" t where t.\"RetiredAt\" is null and t.\"Domain\" <> 'Contracts.Leave' " +
                     "and not exists (select 1 from \"PolicyTemplateVersions\" v where v.\"PolicyTemplateId\" = t.\"Id\" and v.\"Status\" = 'Draft') " +
@@ -106,7 +128,6 @@ public partial class AcOps36VpsBootTests
                     $"values ('{request}','{tenant}','Employee',gen_random_uuid(),'{Ux67Marker}','النظام',now(),0,1,now(),now()); " +
                     "insert into \"ApprovalSteps\" (\"Id\",\"TenantId\",\"ApprovalRequestId\",\"Level\",\"RoleRequired\",\"Status\",\"CreatedAt\",\"UpdatedAt\") " +
                     $"values (gen_random_uuid(),'{tenant}','{request}',1,'',0,now(),now());");
-                admin = await SignInAsync("hradmin", DemoPassword(), "/ui/hr-core/PolicyTemplates");
                 await Wf45PostRenderedAsync(admin.Value.Client, $"/ui/hr-core/PolicyTemplates/Details/{template[0]}", "CreateTemplateDraft");
                 draft = Sql("hr_core_db", $"select \"Id\" from \"PolicyTemplateVersions\" where \"PolicyTemplateId\" = '{template[0]}' and \"Status\" = 'Draft'").SingleOrDefault();
                 Assert.True(draft is not null, "The policy draft was not made through the template's page.");
@@ -254,6 +275,7 @@ public partial class AcOps36VpsBootTests
     }
 
     [SkippableFact]
+    [VpsWrites(VpsWriteKind.Data, "a requisition draft deleted through its page and an approval request (SQL, deleted after), both with the UX-067 marker", "hr_core_db.RecruitmentRequisitions", "hr_core_db.CodeIssuances", "hr_core_db.ApprovalRequests", "hr_core_db.ApprovalSteps")]
     public async Task AC_UX_67_vps_a_destructive_form_asks_first_and_the_reviewers_comments_reach_the_record()
     {
         var recorder = StartUx67("confirm", "Demo server: a requisition draft's delete asks first, cancel changes nothing, confirm deletes it; a reviewer's rejection comments reach the record; both records removed");
@@ -361,6 +383,7 @@ public partial class AcOps36VpsBootTests
     /// backup taken before the deploy; the ids are recorded.
     /// </summary>
     [SkippableFact]
+    [VpsWrites(VpsWriteKind.Data, "closes published postings marked server check (normally none)", "hr_core_db.RecruitmentRequisitions", "hr_core_db.JobPostings")]
     public async Task AC_UX_67_vps_close_the_public_postings_of_the_server_checks()
     {
         var recorder = StartUx67("residue", "Demo server: the server checks' public postings closed through the requisition's own action");

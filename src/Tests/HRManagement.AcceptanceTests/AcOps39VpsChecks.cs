@@ -72,6 +72,7 @@ public partial class AcOps36VpsBootTests
     }
 
     [SkippableFact]
+    [VpsWrites(VpsWriteKind.Stack, "the whole stack recreated: the one-shots and every start-up seeding run again", "containers.all")]
     public async Task AC_OPS_39_vps_f_A_protected_national_id_shows_after_recreating_every_service()
     {
         var recorder = StartOps39("vps-39f", "Demo server: an employee's national ID shows in the same session after docker compose up -d --force-recreate");

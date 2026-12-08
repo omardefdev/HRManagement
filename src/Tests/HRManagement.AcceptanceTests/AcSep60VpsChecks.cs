@@ -43,13 +43,35 @@ public partial class AcOps36VpsBootTests
 
     private static string Sep60One(string database, string sql) => Sql(database, sql).SingleOrDefault() ?? "";
 
-    private static string Sep60Env(string name) => Environment.GetEnvironmentVariable($"SEP060_VPS_{name}") ?? "";
+    private static string Sep60Env(string name) => VpsPicture.Value($"SEP060_VPS_{name}") ?? "";
 
     /// <summary>«a|b;c|d» as a sorted list of rows, for a comparison with psql's rows.</summary>
     private static List<string> Sep60Rows(string value) =>
         value.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Order(StringComparer.Ordinal).ToList();
 
     // ------------------------------------------------------------------------------------------------ the release
+
+    // PLAN-68 (P-9): what the picture keeps for these checks, read the same way by the checks and by the picture tool.
+
+    /// <summary>The records by status and legacy flag, the checks' own records (PLAN-60's, and PLAN-61's since its deploy) left out.</summary>
+    internal static List<string> Sep60Statuses() => Sql(Sep60Contracts,
+        $"select \"Status\", \"IsLegacyDraft\", count(*) from \"SeparationRecords\" where coalesce(\"Reason\", '') not like '{Sep60Marker}%' " +
+        "and coalesce(\"Reason\", '') not like 'PLAN-61 server check%' group by 1, 2 order by 1, 2").ToList();
+
+    internal static string Sep60Linked() => Sep60One(Sep60Contracts,
+        "select count(*) from \"ServiceTransactions\" t join \"SeparationRecords\" r on r.\"Id\" = t.\"SeparationRecordId\" " +
+        $"where coalesce(r.\"Reason\", '') not like '{Sep60Marker}%'");
+
+    internal static Dictionary<string, string> Sep60Payroll()
+    {
+        var payroll = Pay58Picture();
+        payroll["PROFILES"] = Pay58One("select count(*) || '|' || md5(string_agg(\"Id\"::text||\"IsActive\"::text, ',' order by \"Id\")) from \"EmployeePayProfiles\"");
+        return payroll;
+    }
+
+    internal static List<string> Sep60ContractsByStatus() => Sql(Sep60Contracts, "select \"Status\", count(*) from \"Contracts\" group by 1 order by 1").ToList();
+
+    internal static List<string> Sep60EmployeesByStatus() => Sql(Sep60Core, "select \"CurrentStatus\", count(*) from \"Employees\" group by 1 order by 1").ToList();
 
     [SkippableFact]
     public void AC_SEP_60_vps_the_release_runs_every_container_is_healthy_and_SEP060_is_the_last_contracts_migration()
@@ -83,10 +105,7 @@ public partial class AcOps36VpsBootTests
     public void AC_SEP_60_vps_the_backfill_gave_the_statuses_the_picture_predicts_and_left_its_index_items_and_links()
     {
         var recorder = StartSep60("backfill", "Demo server: SEP060's statuses as the picture predicts, rule by rule; the partial index; every open record's ten items; the links");
-        // The checks' own records (PLAN-60's, and PLAN-61's since its deploy) are not the backfill's.
-        var notTheChecks = $"coalesce(\"Reason\", '') not like '{Sep60Marker}%' and coalesce(\"Reason\", '') not like 'PLAN-61 server check%'";
-        var statuses = Sql(Sep60Contracts,
-            $"select \"Status\", \"IsLegacyDraft\", count(*) from \"SeparationRecords\" where {notTheChecks} group by 1, 2 order by 1, 2").ToList();
+        var statuses = Sep60Statuses();
         var plan60Cancelled = Sql(Sep60Contracts,
             "select \"CancellationReason\", count(*) from \"SeparationRecords\" where \"CancellationReason\" like 'PLAN-60:%' group by 1 order by 1").ToList();
         var index = Sep60One(Sep60Contracts,
@@ -98,9 +117,7 @@ public partial class AcOps36VpsBootTests
             "(select count(*) from \"SeparationChecklists\" c where c.\"SeparationRecordId\" = r.\"Id\" and c.\"Step\" not in ('InsuranceClosed', 'PendingRequestsClosed')) <> 10");
         var modes = Sql(Sep60Contracts,
             "select \"CompletionMode\", count(*) from \"SeparationChecklists\" group by 1 order by 1").ToList();
-        var linked = Sep60One(Sep60Contracts,
-            "select count(*) from \"ServiceTransactions\" t join \"SeparationRecords\" r on r.\"Id\" = t.\"SeparationRecordId\" " +
-            $"where coalesce(r.\"Reason\", '') not like '{Sep60Marker}%'");
+        var linked = Sep60Linked();
         var force = Sql(Sep60Contracts,
             "select relname, relforcerowsecurity from pg_class where relname in ('SeparationRecords', 'SeparationChecklists', 'SeparationSagaStates', 'ServiceTransactions') order by 1").ToList();
         var expected = Sep60Rows(Sep60Env("STATUSES"));
@@ -202,6 +219,7 @@ public partial class AcOps36VpsBootTests
     }
 
     [SkippableFact]
+    [VpsWrites(VpsWriteKind.Data, "a resignation whose reason starts PLAN-60 server check, approved then cancelled", "hr_contracts_db.SeparationRecords", "hr_contracts_db.SeparationChecklists", "hr_core_db.WorkflowInstances")]
     public async Task AC_SEP_60_vps_a_resignation_reaches_Approved_through_HR_Cores_inbox_and_is_cancelled_with_its_reason()
     {
         var recorder = StartSep60("approved",
@@ -285,12 +303,11 @@ public partial class AcOps36VpsBootTests
     public void AC_SEP_60_vps_nothing_else_moved_payroll_the_contracts_and_the_employees_are_as_in_the_picture()
     {
         var recorder = StartSep60("picture", "Demo server: Payroll's checksums, the contracts by status and HR.Core's employees by status as in the picture before the deploy");
-        var payroll = Pay58Picture();
-        payroll["PROFILES"] = Pay58One("select count(*) || '|' || md5(string_agg(\"Id\"::text||\"IsActive\"::text, ',' order by \"Id\")) from \"EmployeePayProfiles\"");
+        var payroll = Sep60Payroll();
         var expectedPayroll = new[] { "RUNS", "LINES", "BATCHES", "ORDERS", "ARREARS", "PROFILES" }
             .ToDictionary(k => k, Sep60Env, StringComparer.Ordinal);
-        var contracts = Sql(Sep60Contracts, "select \"Status\", count(*) from \"Contracts\" group by 1 order by 1").ToList();
-        var employees = Sql(Sep60Core, "select \"CurrentStatus\", count(*) from \"Employees\" group by 1 order by 1").ToList();
+        var contracts = Sep60ContractsByStatus();
+        var employees = Sep60EmployeesByStatus();
         recorder.WriteScenarioDbChecks(new
         {
             payroll,

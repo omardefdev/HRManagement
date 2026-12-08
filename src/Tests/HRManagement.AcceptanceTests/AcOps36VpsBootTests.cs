@@ -334,6 +334,7 @@ public partial class AcOps36VpsBootTests
     // ---------------------------------------------------------------- AC-OPS-36a
 
     [SkippableFact]
+    [VpsWrites(VpsWriteKind.Stack, "a deploy of tag latest refused before any change; a temporary file removed", "containers.none")]
     public async Task AC_OPS_36a_Boots_from_the_registry_with_every_container_healthy()
     {
         var recorder = Start("36a", "AC-OPS-36a deploy pulls from the registry and all containers become healthy within 10 minutes");
@@ -713,6 +714,7 @@ public partial class AcOps36VpsBootTests
     // ---------------------------------------------------------------- AC-OPS-36f
 
     [SkippableFact]
+    [VpsWrites(VpsWriteKind.Stack, "two one-off hr-core-web containers that refuse to start", "containers.hr-core-web (one-off)")]
     public async Task AC_OPS_36f_Placeholder_or_short_secret_stops_the_service()
     {
         var recorder = Start("36f", "AC-OPS-36f placeholder AllowedHosts stops hr-core-web; a broken gateway proof public key stops hr-core-web; the live services stay healthy");
@@ -751,6 +753,7 @@ public partial class AcOps36VpsBootTests
     // ---------------------------------------------------------------- AC-OPS-36g
 
     [SkippableFact]
+    [VpsWrites(VpsWriteKind.Data, "one uploaded file ops36g.pdf, kept", "file_storage_db.StoredFiles", "file_storage_db.FileAccessAuditLogs")]
     public async Task AC_OPS_36g_File_upload_through_the_gateway_and_no_proof_403()
     {
         var recorder = Start("36g", "AC-OPS-36g upload through the gateway to /api/files 201; hr-core-web without the gateway proof 403");
@@ -898,6 +901,7 @@ public partial class AcOps36VpsBootTests
     // ---------------------------------------------------------------- AC-OPS-36j
 
     [SkippableFact]
+    [VpsWrites(VpsWriteKind.Stack, "hr-gateway recreated", "containers.hr-gateway")]
     public async Task AC_OPS_36j_Redeploy_keeps_the_session_and_rollback_restores_the_previous_tag()
     {
         var recorder = Start("36j", "AC-OPS-36j redeploy with a new tag and force-recreate of the gateway keep the session and data; rollback restores the previous tag");
@@ -945,6 +949,7 @@ public partial class AcOps36VpsBootTests
     // ---------------------------------------------------------------- AC-OPS-36k
 
     [SkippableFact]
+    [VpsWrites(VpsWriteKind.Stack, "a one-off gateway with an expired licence, removed", "containers.hr-gateway (one-off)")]
     public async Task AC_OPS_36k_Header_shows_the_organization_and_the_demo_banner_and_license_spares_health()
     {
         var recorder = Start("36k", "AC-OPS-36k header shows HRM_ORGANIZATION_NAME and the demo banner; an expired license gives 402 but /health/live 200");

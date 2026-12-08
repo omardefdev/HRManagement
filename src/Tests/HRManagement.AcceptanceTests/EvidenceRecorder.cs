@@ -80,7 +80,7 @@ public sealed class EvidenceRecorder
         WriteMergedResult("Fail", "Started but did not record a result (the test failed or was aborted before WriteResult).");
     }
 
-    public void WriteSteps(string markdown) => File.WriteAllText(Path.Combine(_acFolder, "steps.md"), markdown);
+    public void WriteSteps(string markdown) => File.WriteAllText(Path.Combine(_acFolder, "steps.md"), Safe(markdown));
 
     public void CaptureHttp(string stepName, string method, string url, int statusCode, object? responseBody = null)
     {
@@ -265,7 +265,7 @@ public sealed class EvidenceRecorder
 
         result["correlationId"] = _correlationId;
         result["recordedAtUtc"] = recordedAt;
-        File.WriteAllText(path, result.ToJsonString(JsonOptions));
+        File.WriteAllText(path, Safe(result.ToJsonString(JsonOptions)));
     }
 
     /// <summary>
@@ -288,7 +288,7 @@ public sealed class EvidenceRecorder
 
     /// <summary>Per-scenario steps next to the folder's <c>steps.md</c> (<c>steps-21a.md</c>).</summary>
     public void WriteScenarioSteps(string markdown) =>
-        File.WriteAllText(Path.Combine(_acFolder, $"steps-{RequireKey()}.md"), markdown);
+        File.WriteAllText(Path.Combine(_acFolder, $"steps-{RequireKey()}.md"), Safe(markdown));
 
     /// <summary>Per-scenario database checks next to <c>db-checks.json</c> (<c>db-checks-21a.json</c>).</summary>
     public void WriteScenarioDbChecks(object checks) => WriteJson($"db-checks-{RequireKey()}.json", checks);
@@ -310,7 +310,7 @@ public sealed class EvidenceRecorder
                 using var stream = new FileStream(summaryPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Read);
                 stream.Seek(0, SeekOrigin.End);
                 using var writer = new StreamWriter(stream);
-                writer.Write(line);
+                writer.Write(Safe(line));
                 return;
             }
             catch (IOException) when (attempt < 4)
@@ -323,5 +323,11 @@ public sealed class EvidenceRecorder
     private void WriteJson(string fileName, object payload) =>
         File.WriteAllText(
             Path.Combine(_acFolder, fileName),
-            JsonSerializer.Serialize(payload, JsonOptions));
+            Safe(JsonSerializer.Serialize(payload, JsonOptions)));
+
+    /// <summary>
+    /// PLAN-68 (§3, D-68-3): evidence never keeps a File.Storage link's token (a response that issued a link, a request that used it,
+    /// a log the scenario read): the segment after the redacted prefixes is <c>[redacted]</c> in every file the recorder writes.
+    /// </summary>
+    private static string Safe(string text) => HRManagement.ServiceDefaults.PathSegmentRedactor.Default.Redact(text);
 }

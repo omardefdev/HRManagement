@@ -82,6 +82,7 @@ public partial class AcOps36VpsBootTests
     }
 
     [SkippableFact]
+    [VpsWrites(VpsWriteKind.AuditOnly, "writes outside the branch refused (403/404), rows compared before and after", "gateway_audit_db.gateway_audit_entries", "gateway_audit_db.security_audit_events")]
     public async Task AC_IAM_52_vps_the_branch_manager_stays_in_his_branch_on_the_hr_core_and_logistics_screens()
     {
         var recorder = StartIam52("screens", "Demo server: e2e-branch-manager opens his department's roster; key positions and supply orders list his department's only (counts equal psql); Finance's key position, attendance and supply order answer 404 on details and on a POST by id, and stay unchanged; inventory and vendor writes 403");

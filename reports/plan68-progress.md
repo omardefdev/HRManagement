@@ -175,13 +175,37 @@ Finished (UTC) P3: 2026-12-08T09:03:47Z
 
 Finished (UTC) P4: 2026-12-08T09:27:50Z
 
+## P5 - the server checks and AC-V1T-68
+
+- Every writing server check declares its writes: `[VpsWrites(kind, scope, tables)]` on 53 checks; the architecture test
+  `VpsCheckWriteDeclarationArchitectureTests` names an undeclared write (planted sample under testdata/qa/false-evidence).
+- One picture tool: `scripts/vps/refresh-picture.ps1` (read, or `-Compare a,b`) and `VpsPicture.Value`; no hand-filled value left.
+- The realm check runs kcadm in a sibling container on the Keycloak container's network (never inside it).
+- The six failing checks fixed (OPS-38 start date and LVA-B gate, POL-47 file-free proof, POL-49 draft scope, UX-67 own drafts
+  first and bounded browser, IAM-53 bounded probes, SEP-61 cancel retried).
+- AC-V1T-68a..h written (a, d-h offline, b and c on the stack); a, d, e, f, g, h green offline 6/6 (84 s). b reads the gateway's
+  counter by caller and the audit reason; c compares the token's parts by SHA-256 inside PostgreSQL, so the token never leaves
+  the test and the evidence keeps counts only.
+- AC-V1T-68f's planting moved out of the test method: the architecture scan counts braces and a `'}'` literal hid its asserts.
+- Unit filters (VpsCheckWriteDeclaration, AcceptanceScriptSqlWrite, AcceptanceSkipPattern, ScriptInvocation, CiStepsParity,
+  Qa066, AcceptanceCiScope, AcceptanceEvidence, Pol049): green after the two fixes above.
+- Stand-still (P6 started early): the bootstrap built hr-gateway from MCR in 1084 s (slow download, ~0.25 MB/s), but
+  `docker tag mcr.microsoft.com/dotnet/sdk:10.0.400` failed (BuildKit keeps the SDK out of the image store), so the first
+  service build failed at 10:15Z for want of hrm-local-dotnet-sdk. Fix: `docker pull` of the SDK into the store, then tag,
+  then resume the helper (it skips the bootstrap when both local tags exist).
+- The SDK pull took 6 s (its layers were on disk); tagged hrm-local-dotnet-sdk:10.0.400 at 10:21Z.
+- Solution build with -warnaserror: 0 errors, 0 warnings (2 min 37 s).
+- The owner's dev container hrm-keycloak restarts in a loop (2017 restarts, no JDBC connection); not touched, for the report.
+
+Finished (UTC) P5: 2026-12-08T10:23:02Z
+
 ## Status
 
-P4 committed. P5 in progress. No server change.
+P0-P5 committed. P6 in progress. No server change.
 
 ## Next step
 
-P5: VpsCheckWriteDeclaration attribute + architecture test (planted case); scripts/vps/refresh-picture.ps1 (+ -Compare); checks
-read the picture file when env vars are absent; realm check via sibling container (and no tail -1 flicker); AC-OPS-38 data via
-LeaveBalances/Create (or not-run with owner); POL-47 file-free proof; POL-49 drafts by own scope; IAM-53/UX-67 bounded waits;
-AcV1T68VpsChecks.cs; AcV1T68WaveOneTailTests (+ci-scope, ownership, stage limit). Reference check subagent before the stack.
+P6: resume the service image builds (local bases now both tagged), then the migrator (compose build), then
+acceptance-reset and acceptance-up -Profile ProdLike -UseLocalBaseImages -NoBuild; the inventory on Services, the switch,
+the classes again, AC-V1T-68, AC-08/AC-19 twice, AC-29; the independent review subagent runs in parallel with the builds.
+Disk ~17 GB free; the 13 GB of old CI clones in ~ could not be removed (permission refused) - left.
