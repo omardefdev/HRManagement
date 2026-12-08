@@ -26,6 +26,8 @@ param(
     [string]$SshHost = "hrm-vps",
     [string]$AppDomain = "hr.161-97-185-71.sslip.io",
     [string]$SsoDomain = "sso.161-97-185-71.sslip.io",
+    # The demo's address: the checks' HTTP client maps both host names to it (VPS_TARGET_IP; 127.0.0.1 is the local chain's).
+    [string]$TargetIp = "161.97.185.71",
     [switch]$NoBuild,
     [string]$RepoRoot = ""
 )
@@ -98,6 +100,7 @@ New-Item -ItemType Directory -Force -Path $dir | Out-Null
 $env:VPS_SSH_HOST = $SshHost
 $env:VPS_APP_DOMAIN = $AppDomain
 $env:VPS_SSO_DOMAIN = $SsoDomain
+$env:VPS_TARGET_IP = $TargetIp
 $env:VPS_PICTURE_DIR = $dir
 $env:VPS_PICTURE_DEPLOY_TAG = $DeployTag
 $testArgs = @("test", (Join-Path $RepoRoot "src/Tests/HRManagement.AcceptanceTests/HRManagement.AcceptanceTests.csproj"),
