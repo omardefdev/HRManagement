@@ -43,7 +43,7 @@ public sealed partial class AcV1T68WaveOneTailTests
             3. central-a GET /api/hr-core/api/lookup/employees/{an AGENCY-B employee} with X-Tenant-ID of AGENCY-B -> 403 or 404.
             4. Negative: negative-no-tenant (no tenant claim) with X-Tenant-ID of AGENCY-A -> 403 (the gateway's tenant barrier), or 200
                with no item, or 404; the audit row's reason is client-tenant-header-ignored.
-            5. Negative: no token, X-Tenant-ID of AGENCY-A -> 401.
+            5. Negative: no token, X-Tenant-ID of AGENCY-A -> 401, or a redirect to the identity provider's sign-in; no item.
             6. svc-payroll (scope hr-core.lookup) straight to HR.Core with X-Tenant-ID of AGENCY-A -> 200, the service record of br1's
                employee; with AGENCY-B -> 404 (the service still takes a service account's header).
             7. The counter after: no change for caller user, anonymous or platform-admin.
@@ -81,10 +81,18 @@ public sealed partial class AcV1T68WaveOneTailTests
         var noTenantItems = noTenantStatus == HttpStatusCode.OK ? ItemIds(noTenantBody).Count : 0;
         var noTenantAudit = await V1Evidence.GatewayAuditAsync(noTenantCorrelation, "/api/hr-core/api/lookup/employees", (int)noTenantStatus);
 
-        // 5. No token at all.
-        using var anonymousHttp = new HttpClient { BaseAddress = new Uri(E2eEnv.BaseUrl.TrimEnd('/') + "/") };
-        var (anonymousStatus, _) = await GetWithTenantAsync(anonymousHttp, EmployeesLookup, AcceptanceSeedIds.AgencyAId);
-        s.CaptureHttp("anonymous-names-agency-a", "GET", "/" + EmployeesLookup, (int)anonymousStatus);
+        // 5. No token at all: the first answer, not where a redirect leads (the gateway sends an anonymous caller to sign in).
+        using var anonymousHttp = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
+        {
+            BaseAddress = new Uri(E2eEnv.BaseUrl.TrimEnd('/') + "/")
+        };
+        using var anonymousRequest = new HttpRequestMessage(HttpMethod.Get, EmployeesLookup);
+        anonymousRequest.Headers.Add("X-Tenant-ID", AcceptanceSeedIds.AgencyAId.ToString("D"));
+        using var anonymousAnswer = await anonymousHttp.SendAsync(anonymousRequest);
+        var anonymousStatus = anonymousAnswer.StatusCode;
+        var anonymousItems = ItemIds(await anonymousAnswer.Content.ReadAsStringAsync()).Count;
+        var anonymousTo = anonymousAnswer.Headers.Location?.AbsolutePath ?? "";
+        s.CaptureHttp("anonymous-names-agency-a", "GET", "/" + EmployeesLookup, (int)anonymousStatus, new { location = anonymousTo, items = anonymousItems });
 
         // 6. A service account names its tenant, straight to HR.Core.
         var serviceRecord = $"api/internal/employees/{AcceptanceSeedIds.EmpBr1Id:D}/service-record";
@@ -123,7 +131,7 @@ public sealed partial class AcV1T68WaveOneTailTests
                 agencyBEmployeeById = (int)detailStatus
             },
             noTenant = new { status = (int)noTenantStatus, items = noTenantItems },
-            anonymous = (int)anonymousStatus,
+            anonymous = new { status = (int)anonymousStatus, location = anonymousTo, items = anonymousItems },
             serviceAccount = new { agencyA = (int)ownTenant.StatusCode, employeeNamed = namedEmployee == AcceptanceSeedIds.EmpBr1Id.ToString("D"), agencyB = (int)otherTenant.StatusCode }
         });
 
@@ -138,7 +146,11 @@ public sealed partial class AcV1T68WaveOneTailTests
         Assert.True(noTenantStatus is HttpStatusCode.Forbidden or HttpStatusCode.NotFound || (noTenantStatus == HttpStatusCode.OK && noTenantItems == 0),
             $"a user without a tenant claim who named AGENCY-A got {(int)noTenantStatus} with {noTenantItems} item(s)");
         Assert.Equal(TenantResolution.ClientHeaderIgnoredReason, noTenantAudit.GetValueOrDefault("reason"));
-        Assert.Equal(HttpStatusCode.Unauthorized, anonymousStatus);
+        // Refused (401), or sent to the identity provider's sign-in (302 to its authorization endpoint); never an answer with items.
+        Assert.True(anonymousStatus == HttpStatusCode.Unauthorized
+                    || (anonymousStatus == HttpStatusCode.Redirect && anonymousTo.EndsWith("/protocol/openid-connect/auth", StringComparison.Ordinal)),
+            $"an anonymous caller who named AGENCY-A got {(int)anonymousStatus} (to '{anonymousTo}')");
+        Assert.Equal(0, anonymousItems);
         Assert.Equal(HttpStatusCode.OK, ownTenant.StatusCode);
         Assert.Equal(AcceptanceSeedIds.EmpBr1Id.ToString("D"), namedEmployee);
         Assert.Equal(HttpStatusCode.NotFound, otherTenant.StatusCode);

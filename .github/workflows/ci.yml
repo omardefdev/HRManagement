@@ -629,12 +629,12 @@ jobs:
         include:
           - name: lab-main
             stages: lab:main
-            stage_timeout: 38
             timeout: 63
+            stage_timeout: 38
           - name: lab-rest
             stages: lab:journey,lab:isolated
-            stage_timeout: 25
             timeout: 50
+            stage_timeout: 25
           # PLAN-58: QA-066's rule (about 1.5 times the measured duration). The prodlike job took 25m50s (PR #58) and 33m36s (PR #57),
           # and PLAN-58 adds a required class of eight scenarios to its main group; prodlike-final waits for it. PLAN-59 moved AC-12,
           # AC-21 and AC-23 into its main group: 35m44s on PR #60's first run, so 55 stays. PLAN-60 adds AC-SEP-60a..h to main (about
@@ -644,8 +644,8 @@ jobs:
           # 4 minutes): + 6 by QA-066's rule.
           - name: prodlike
             stages: prodLike:journey,prodLike:main,prodLike:isolated,prodLike:s2s42
-            stage_timeout: 80
             timeout: 105
+            stage_timeout: 80
           # PLAN-62 (P-14): AC-SEP-62a..h stop Keycloak and recreate services; about 11 min alone (11m26s and 10m15s locally, twice on one
           # stack), which could take the prodlike job past 60 minutes (35m34s on PR #64, about 52 min on the night of 2026-12-04). So a
           # stage job of its own, on its own stack (group identity). QA-066's rule: the stack (~16 min locally, ~20 in CI) and the class,
@@ -655,46 +655,46 @@ jobs:
           # first run; QA-066's rule (about 1.5 times the measured duration) gives 40.
           - name: prodlike-identity
             stages: prodLike:identity,prodLike:compensation
-            stage_timeout: 39
             timeout: 64
+            stage_timeout: 39
           # PLAN-59 (P-11): the monthly payroll cycle on a prod-like stack of its own (it gives every employee of agency A a verified
           # account). QA-066's rule: about 1.5 times the measured duration — 17m25s on PR #60's first run (locally ~26 min): 27.
           - name: prodlike-cycle
             stages: prodLike:cycle
-            stage_timeout: 27
             timeout: 52
+            stage_timeout: 27
           # PLAN-64 (P-13, D5): AC-SEP-64a..i on a prod-like stack of their own: the class posts a full regular month of agency A and
           # runs nine separations, so it stays out of prodlike (65) and prodlike-identity (40). The job, with its stack, took 11m13s,
           # 10m12s and 16m6s on PR #67's three runs (the class 3m17s–3m44s locally, alone; the stage step 7–13 min on the runners);
           # QA-066's rule (about 1.5 times the longest) gives 25.
           - name: prodlike-settlement
             stages: prodLike:settlement
-            stage_timeout: 20
             timeout: 45
+            stage_timeout: 20
           # PLAN-65 (P-6): the required AC-01..37 that PLAN-65 hardened, on a prod-like stack of their own, each stage run twice on it
           # (stageJobs[].repeat: AC-V1-65c), AC-08's quarantine last (it quarantines the platform tenant's rows). QA-066's rule: about
           # 1.5 times the measured duration (the stack and both passes): 19m56s on PR #69's first run (locally 11m28s for both passes
           # on a running stack, plus ~16 min for the stack), so 30.
           - name: prodlike-v1
             stages: prodLike:v1,prodLike:v1-quarantine
-            stage_timeout: 30
             timeout: 55
+            stage_timeout: 30
           - name: prodlike-final
             stages: prodLike:final
-            stage_timeout: 77
             timeout: 102
+            stage_timeout: 77
           - name: prodlike-policy
             stages: prodLike:pol49
-            stage_timeout: 18
             timeout: 43
+            stage_timeout: 18
           - name: leastpriv
             stages: prodLike:leastpriv
-            stage_timeout: 12
             timeout: 37
+            stage_timeout: 12
           - name: meta
             stages: lab:meta
-            stage_timeout: 70
             timeout: 95
+            stage_timeout: 70
     permissions:
       actions: read
       contents: read

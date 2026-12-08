@@ -231,14 +231,60 @@ Finished (UTC) P5: 2026-12-08T10:23:02Z
       `EvidenceRecorder.WriteText` (seven call sites). The committed AC-29 evidence still holds expired tokens; it is replaced by
       main's run in the evidence PR, which adds a guard against an unredacted link in committed evidence (P9).
 - Because the fixes touch ServiceDefaults, every service image is rebuilt before the stack.
+- Stand-still: the owner stopped the solution build of the review fixes (about 11:2xZ); resumed on «اكمل» about 14:45Z.
+  The rebuilt build: 0 errors, 0 warnings (2 min 53 s); the unit filters 621/621; the validator tests and AC-V1T-68 offline 44/44;
+  lint-compose green. Review fixes committed as 32a5b766; images rebuilt from it from 14:57Z.
+- Images rebuilt from 32a5b766: 16 in 21.9 min (14:57-15:18:50Z; hr-core-web 168 s, the others 53-106 s). The disk fell to
+  12 GB during it: this session's superseded images (label hrm-acceptance, made before 14:57Z) were removed by id as they were
+  replaced, and this morning's own build-cache entries (09:57-10:55Z) pruned by id: back to 15-17 GB.
+- Stand-still: the migrator build hit my 1500 s limit in its EF-bundle step (exit 124; PLAN-64's took 1225 s for that step alone);
+  restarted at about 15:45Z with a one-hour limit.
+- Migrator: built in 1203 s (the bundle step was cached from the first try). Disk then 5.6 GB free (the migrator image is 5.1 GB,
+  the build cache 13.75 GB): this session's own build-cache entries since 14:57Z pruned by id -> 10 GB.
+- The prod-like stack on Services (HRM_GATEWAY_TENANT_HEADER_FROM=Services): ready in 909 s (16:04-16:19Z); the scrub migration
+  applied; 21 audit rows, 0 with a raw link.
+- The inventory on Services: journey 1/1 (41 s); AC-01..05, AC-13, AC-30, AcTen48NationalScope 8/9 (AC-05 red, below); s2s42 with
+  its overlay 9/10 (Ac42i: no kubectl on this machine, local-only, recorded). The gateway's counter by caller: anonymous 15 -> 24
+  (rising with retries), platform-admin 1, user 0, service-account 0. Who:
+  - anonymous: the file-reference outbox (HttpFileReferenceClient) posting /api/files/{id}/references through the gateway with a
+    service token the gateway refuses (IDX10214 audience) -> anonymous -> an OIDC challenge on an API path -> PAR redirect_uri
+    error -> 500; hr_core_db.FileReferenceOutbox keeps a Pending row (LastError 500). Pre-existing (the gateway's audience and
+    the client are unchanged); the same under both settings. A product finding for the owner.
+  - platform-admin: AC-05's negative probe (a forged header with no session). Services takes a platform admin's header (a service
+    must: the gateway forwards the session tenant that way); main's middleware never did, at the gateway or in a service. So on
+    Services AC-05 is red (200), on ServiceAccountsOnly green. The gateway never runs Services (the Production guard refuses it).
+  - user: none. No human depends on the header at the gateway: the switch breaks nothing.
+- The switch: the gateway recreated on ServiceAccountsOnly. s2s42 9/10 (Ac42i, as above); overlay removed; journey 1/1; AC-01..05,
+  AC-13, AC-30, AcTen48NationalScope, AC-V1T-68, AC-29: 17/18 - AC-V1T-68b's anonymous probe followed the gateway's redirect to the
+  sign-in page (200); fixed to read the first answer (302 to the identity provider's sign-in, or 401; no item) -> AC-V1T-68 8/8.
+  The counter after: no sample at all (no tenant taken from a header at the gateway).
+- AC-08 and AC-19 through their fixtures, twice, each in its own process: 4/4 Pass, each with its fixture record (name, sha256).
+- Scrub counts after the runs: 613 audit rows, 4 link rows, 0 unredacted; security events with a raw link: 0. (Before: the fresh
+  stack, 0 of 21. Old rows with tokens: the integration test, as P-11 allows.)
+- P-17's validators: all green but pay059-validate, red because P4 put stage_timeout between stages and timeout in ci.yml's matrix;
+  the keys reordered (timeout after stages again; Qa066's pattern follows) -> pay059 green; actionlint no findings; Qa066,
+  CiStepsParity and AcceptanceCiScope 139/139; lint-compose green.
+- acceptance-verify: Pass on the fresh stack (acceptance-up, operational). After the runs, the seeded counts differ (expected) and
+  three integrity checks fail; TENANT-01/02 are 4 hr_core_db.AuditLogs rows with an empty tenant, written by the journey's
+  DeclareCoi and CreateCriteriaVersion (EntityAuditLog is global, never stamped, and those two writers set no tenant; unchanged since
+  October): pre-existing, both settings, for the owner. REF-01: workflow and card rows of employees the runs made and the checks
+  do not seed.
+- The prod-like stack down -v (16:47Z); the committed acceptance-evidence/ untouched (git status clean).
+- AcTen48LeastPrivilegeTests and AcOps38FirstBootTests on their own least-privilege stack, through scripts/ci/acceptance-job.ps1:
+  on Services 9/9 (587 s), on ServiceAccountsOnly 9/9 (553 s).
+- The Testcontainers step on the host, CI's filter: 370 passed, 1 skipped (Ops038's image test needs HRM_MIGRATE_IMAGE, as in CI),
+  17 min 14 s; the scrub migration's test among them.
+- Product findings for the owner (none hidden, none fixed here; each pre-existing and the same under both settings): the
+  file-reference outbox through the gateway (500, a Pending row); two hr-core audit writers with no tenant; the SEP-60 cancel race
+  (unconfirmed, nightly 47807852623); and an anonymous API call is sent to the sign-in page (302) rather than refused (401).
+
+Finished (UTC) P6: 2026-12-08T17:34:54Z
 
 ## Status
 
-P0-P5 committed. P6 in progress. No server change.
+P0-P6 committed. P7 next. No server change.
 
 ## Next step
 
-P6: resume the service image builds (local bases now both tagged), then the migrator (compose build), then
-acceptance-reset and acceptance-up -Profile ProdLike -UseLocalBaseImages -NoBuild; the inventory on Services, the switch,
-the classes again, AC-V1T-68, AC-08/AC-19 twice, AC-29; the independent review subagent runs in parallel with the builds.
-Disk ~17 GB free; the 13 GB of old CI clones in ~ could not be removed (permission refused) - left.
+P7: merge origin/main if it moved; the local gates (Release build -warnaserror, the local CI steps in a fresh clone with the build
+servers off, plan035-prepush); release/plan-68 (--no-ff), reports/plan68-pr.md, push, PR, wait on its checks.
