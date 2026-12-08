@@ -496,7 +496,7 @@ public class AcHcm26AssessmentInterviewTests
     private static void WriteScenarioSteps(EvidenceRecorder recorder, string markdown)
     {
         var scenario = ScenarioTags.TryGetValue(recorder, out var t) ? t : "scenario";
-        File.WriteAllText(Path.Combine(recorder.Folder, $"steps-{scenario}.md"), markdown);
+        recorder.WriteText($"steps-{scenario}.md", markdown);
         var combined = Directory.GetFiles(recorder.Folder, "steps-*.md")
             .OrderBy(f => f, StringComparer.Ordinal)
             .Select(f => $"## {Path.GetFileNameWithoutExtension(f)[6..]}\n\n{File.ReadAllText(f)}");

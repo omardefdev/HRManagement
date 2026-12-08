@@ -21,6 +21,7 @@ public partial class AcOps36VpsBootTests
     private const string MessagePromise = "فستصلك رسالة تتضمن الرقم المرجعي";
 
     [SkippableFact]
+    [VpsWrites(VpsWriteKind.AuditOnly, "an anonymous application to a made-up posting, refused before any write", "gateway_audit_db.gateway_audit_entries")]
     public async Task AC_CAREERS_REF_vps_a_portal_refusal_reaches_the_visitor_through_the_gateway_and_nothing_is_written()
     {
         var recorder = new EvidenceRecorder("vps", $"careers-ref-{Guid.NewGuid():N}",

@@ -147,9 +147,9 @@ public partial class AcOps36VpsBootTests
         var runs = Sql("payroll_db",
             "select coalesce(string_agg(m || ':' || s || ':' || n || ':' || pinned, ',' order by m, s), '') from (select to_char(\"PeriodStart\", 'YYYY-MM') m, \"Status\" s, count(*) n, " +
             "count(\"PayrollConfigurationId\") pinned from \"PayrollRuns\" group by 1, 2) r").Single();
-        var pictureVersions = Environment.GetEnvironmentVariable("PAY054_VPS_VERSIONS_MD5");
-        var pictureDecisions = Environment.GetEnvironmentVariable("PAY054_VPS_DECISIONS");
-        var pictureInputs = Environment.GetEnvironmentVariable("PAY054_VPS_INPUTS");
+        var pictureVersions = VpsPicture.Value("PAY054_VPS_VERSIONS_MD5");
+        var pictureDecisions = VpsPicture.Value("PAY054_VPS_DECISIONS");
+        var pictureInputs = VpsPicture.Value("PAY054_VPS_INPUTS");
 
         recorder.WriteScenarioDbChecks(new
         {
@@ -182,6 +182,7 @@ public partial class AcOps36VpsBootTests
     }
 
     [SkippableFact]
+    [VpsWrites(VpsWriteKind.Data, "a version of code LAW_50_2004_CHK54, kept by design", "payroll_db.PayrollConfigurations", "payroll_db.TaxBrackets", "payroll_db.StatutoryDeductionRules", "payroll_db.DisbursementPriorityRules", "payroll_db.FieldSources", "payroll_db.PayrollConfigurationEditors", "payroll_db.EosRules", "payroll_db.LegalAttestations")]
     public async Task AC_PAY_54_vps_three_people_take_a_version_to_attested_and_it_is_not_published_into_a_posted_month()
     {
         var recorder = StartPay54("cycle",
@@ -314,6 +315,7 @@ public partial class AcOps36VpsBootTests
     }
 
     [SkippableFact]
+    [VpsWrites(VpsWriteKind.Data, "a manual allowance of 54054.54 in the last posted month, rejected", "payroll_db.AllowanceRecords")]
     public async Task AC_PAY_54_vps_a_manual_allowance_waits_its_author_cannot_approve_it_and_the_approver_rejects_it()
     {
         var recorder = StartPay54("manual-input",

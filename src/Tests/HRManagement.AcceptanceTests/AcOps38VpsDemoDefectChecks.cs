@@ -67,15 +67,23 @@ public partial class AcOps36VpsBootTests
         Sql("keycloak_db", $"select u.id from user_entity u join realm r on r.id = u.realm_id where r.name = 'hrmanagement' and u.username = '{username}'").Single();
 
     [SkippableFact]
+    [VpsWrites(VpsWriteKind.Data, "a leave whose notes say PLAN-38 server check, approved then cancelled, in a year with a balance; a card request and an issued card for its employee", "hr_contracts_db.LeaveRequests", "hr_contracts_db.LeaveBalances", "hr_contracts_db.ServiceTransactions", "idcard_db.CardRequests", "idcard_db.IssuedCards")]
     public async Task AC_OPS_38_vps_leave_approval_and_id_card_creation_work_on_the_demo_server()
     {
         var recorder = StartOps38("38-vps-p6", "PLAN-38 P6 on the demo server: a leave filed by e2e-maker-contracts is approved by hradmin (balance debited once, transaction completed) and cancelled again; hradmin issues an ID card");
         var password = DemoPassword();
         var approverId = KeycloakUserId(LeaveApprover);
 
-        // A future working period with notice, inside the year of the seeded Annual balances.
+        // A future working period with notice, inside the year of the seeded Annual balances. PLAN-68 (P-9): the approval checks the
+        // policy's notice (MinNoticeDays, seven days for an annual leave on the demo), so the period is the first one past it with a day
+        // to spare, as AC-POL-49's check does; 21 days pushed it into a year the demo holds no balance for (2027 from 2026-12-08). In the
+        // last days of December the period falls into the next year: opening a year's balances at an agency's scale is LVA-B (PLAN-71),
+        // and the balance query below then blocks the check with that reason, never a Pass.
+        var notice = int.Parse(
+            Sql("hr_contracts_db", "select coalesce(max(\"MinNoticeDays\"), 7) from \"LeavePolicies\" where \"LeaveType\" = 'Annual'").Single(),
+            CultureInfo.InvariantCulture);
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        var start = today.AddDays(21);
+        var start = today.AddDays(Math.Max(notice, 7) + 1);
         while (start.DayOfWeek != DayOfWeek.Sunday)
             start = start.AddDays(1);
         var end = start.AddDays(2);
@@ -88,7 +96,8 @@ public partial class AcOps36VpsBootTests
             $"and l.\"Status\" in ('Pending', 'Approved') and l.\"EndDate\" >= '{startText}' and l.\"StartDate\" <= '{endText}') " +
             "order by b.\"EmployeeId\" limit 1");
         AcceptanceGate.RequireData(recorder, candidate.Length == 1, "لا رصيد إجازات سنوية مناسب",
-            $"No employee with an Annual {start.Year} balance of 10 days or more and no leave in {startText}..{endText}.");
+            $"No employee with an Annual {start.Year} balance of 10 days or more and no leave in {startText}..{endText}. " +
+            "Opening a year's balances at an agency's scale is LVA-B (PLAN-71); the check does not make one by hand.");
         var parts = candidate[0].Split('|');
         var employeeId = Guid.Parse(parts[0]);
         var balanceId = Guid.Parse(parts[1]);

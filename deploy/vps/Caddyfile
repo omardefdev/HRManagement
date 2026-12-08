@@ -20,6 +20,17 @@
 		disable_http_challenge
 		{$CADDY_ACME_EMAIL_OPTION}
 	}
+	# PLAN-68 (review): Caddy's own logs carry the request too (http.log.error writes it when an upstream fails mid-download):
+	# the same filter as the access log's below, so no link token reaches the container's log either way.
+	log default {
+		output stderr
+		format filter {
+			wrap json
+			fields {
+				request>uri regexp (?i)((?:/|%2f)(?:a|%61)(?:p|%70)(?:i|%69)(?:/|%2f)(?:f|%66)(?:i|%69)(?:l|%6c)(?:e|%65)(?:s|%73)(?:/|%2f)(?:l|%6c)(?:i|%69)(?:n|%6e)(?:k|%6b)(?:s|%73)(?:/|%2f))[^/?#]+ ${1}[redacted]
+			}
+		}
+	}
 }
 
 (edge_common) {
@@ -34,9 +45,17 @@
 		-Server
 		-X-Powered-By
 	}
+	# PLAN-68 (D-68-3): the access log stays JSON (AC-OPS-36 reads its remote_ip), and the token of a File.Storage link
+	# (/api/files/links/<token>, any letter case, any character of the prefix percent-encoded, as the gateway decodes it) is
+	# replaced before the line is written.
 	log {
 		output stdout
-		format json
+		format filter {
+			wrap json
+			fields {
+				request>uri regexp (?i)((?:/|%2f)(?:a|%61)(?:p|%70)(?:i|%69)(?:/|%2f)(?:f|%66)(?:i|%69)(?:l|%6c)(?:e|%65)(?:s|%73)(?:/|%2f)(?:l|%6c)(?:i|%69)(?:n|%6e)(?:k|%6b)(?:s|%73)(?:/|%2f))[^/?#]+ ${1}[redacted]
+			}
+		}
 	}
 }
 

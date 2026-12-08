@@ -12,17 +12,22 @@
 # Usage (PowerShell 5.1):
 #   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/pol049-validate.ps1
 #   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/pol049-validate.ps1 -SkipTests
+#   PLAN-68 (AC-V1T-68f): -CatalogPath, -DomainsPath and -RegistryPath point at copies, for the negative test of a planted domain.
 param(
-    [switch]$SkipTests
+    [switch]$SkipTests,
+    [string]$CatalogPath = "src/Shared/HRManagement.SharedKernel/Policy/PolicyDomainCatalog.cs",
+    [string]$DomainsPath = "src/Shared/HRManagement.SharedKernel/Policy/PolicyDomains.cs",
+    [string]$RegistryPath = "docs/POLICY_DOMAIN_REGISTRY.md",
+    [string]$RepoRoot = ""
 )
 
 $ErrorActionPreference = "Stop"
-$root = Split-Path -Parent $PSScriptRoot
+$root = if ([string]::IsNullOrWhiteSpace($RepoRoot)) { Split-Path -Parent $PSScriptRoot } else { $RepoRoot }
 $failures = New-Object System.Collections.Generic.List[string]
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 
 function Read-Text([string]$relative) {
-    $path = Join-Path $root $relative
+    $path = if ([System.IO.Path]::IsPathRooted($relative)) { $relative } else { Join-Path $root $relative }
     if (-not (Test-Path -LiteralPath $path)) { $script:failures.Add("missing $relative"); return "" }
     return [System.IO.File]::ReadAllText($path, $utf8)
 }
@@ -35,8 +40,8 @@ function Get-Relative([string]$fullName) {
 $governedByDecision = @("Assets.Custody", "Contracts.Leave", "Core.Establishment", "Core.Recruitment", "IDCard.Lifecycle")
 
 # 1. The catalog against the list of names.
-$domainsSource = Read-Text "src/Shared/HRManagement.SharedKernel/Policy/PolicyDomains.cs"
-$catalogSource = Read-Text "src/Shared/HRManagement.SharedKernel/Policy/PolicyDomainCatalog.cs"
+$domainsSource = Read-Text $DomainsPath
+$catalogSource = Read-Text $CatalogPath
 $constants = @{}
 foreach ($m in [regex]::Matches($domainsSource, 'public const string (\w+) = "([^"]+)";')) { $constants[$m.Groups[1].Value] = $m.Groups[2].Value }
 if ($constants.Count -ne 20) { $failures.Add("PolicyDomains.cs holds $($constants.Count) domain constants, expected 20") }
@@ -52,14 +57,16 @@ function Resolve-Owner([string]$token) {
 }
 
 $governed = @{}
-foreach ($m in [regex]::Matches($catalogSource, 'Domain = PolicyDomains\.(\w+),\s*Status = PolicyDomainStatus\.Governed,\s*OwnerService = ([\w"\.]+),')) {
+# PLAN-68 (P-8): PLAN-67 gave every descriptor its Arabic name (NameAr) between Domain and Status, and every OutOfScope(...) its
+# name as the second argument; the patterns follow that shape (before, they found 0 of 5 and 0 of 15).
+foreach ($m in [regex]::Matches($catalogSource, 'Domain = PolicyDomains\.(\w+),\s*NameAr = "[^"]*",\s*Status = PolicyDomainStatus\.Governed,\s*OwnerService = ([\w"\.]+),')) {
     $name = $m.Groups[1].Value
     if (-not $constants.ContainsKey($name)) { $failures.Add("the catalog governs PolicyDomains.$name, which is not a constant"); continue }
     $governed[$constants[$name]] = Resolve-Owner $m.Groups[2].Value
 }
 $outOfScope = @{}
 $reasons = @{}
-foreach ($m in [regex]::Matches($catalogSource, 'OutOfScope\(PolicyDomains\.(\w+),\s*([\w"\.]+),\s*"([^"]*)"\)')) {
+foreach ($m in [regex]::Matches($catalogSource, 'OutOfScope\(PolicyDomains\.(\w+),\s*"[^"]*",\s*([\w"\.]+),\s*"([^"]*)"\)')) {
     $name = $m.Groups[1].Value
     if (-not $constants.ContainsKey($name)) { $failures.Add("the catalog retires PolicyDomains.$name, which is not a constant"); continue }
     $outOfScope[$constants[$name]] = Resolve-Owner $m.Groups[2].Value
@@ -80,7 +87,7 @@ foreach ($domain in $outOfScope.Keys) {
 }
 
 # 2. The registry document.
-$registry = Read-Text "docs/POLICY_DOMAIN_REGISTRY.md"
+$registry = Read-Text $RegistryPath
 if ($registry -notmatch '(?m)^## Governed domains \(5\)\s*$') { $failures.Add("POLICY_DOMAIN_REGISTRY.md has no 'Governed domains (5)' heading") }
 if ($registry -notmatch '(?m)^## Out of scope \(15\)\s*$') { $failures.Add("POLICY_DOMAIN_REGISTRY.md has no 'Out of scope (15)' heading") }
 $outHeading = $registry.IndexOf("## Out of scope")

@@ -337,6 +337,9 @@ jobs:
       - name: Doc truth (V1)
         run: bash scripts/ci/run-steps.sh --step "Doc truth (V1)"
 
+      - name: POL-049 policy domain registry validate
+        run: bash scripts/ci/run-steps.sh --step "POL-049 policy domain registry validate"
+
       - name: Restore (locked mode)
         run: bash scripts/ci/run-steps.sh --step "Restore (locked mode)"
 
@@ -619,21 +622,30 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # PLAN-68 (P-8, QA-066's rule): each entry has two limits. stage_timeout is the step "Run the stage": about 1.5 times its longest
+        # measured duration (runs of 2026-11-29..12-08, artifacts of PLAN-68's baseline). timeout is the job: the stage's limit plus 25
+        # minutes for the shared images (the longest download seen was 15.7 minutes, on main's run 47877645784, attempt 1, which cut
+        # prodlike-settlement at its old 25), their load and the setup, with a margin; never lower than the job's limit before.
         include:
           - name: lab-main
             stages: lab:main
-            timeout: 35
+            timeout: 63
+            stage_timeout: 38
           - name: lab-rest
             stages: lab:journey,lab:isolated
-            timeout: 30
+            timeout: 50
+            stage_timeout: 25
           # PLAN-58: QA-066's rule (about 1.5 times the measured duration). The prodlike job took 25m50s (PR #58) and 33m36s (PR #57),
           # and PLAN-58 adds a required class of eight scenarios to its main group; prodlike-final waits for it. PLAN-59 moved AC-12,
           # AC-21 and AC-23 into its main group: 35m44s on PR #60's first run, so 55 stays. PLAN-60 adds AC-SEP-60a..h to main (about
           # 1.5 min) and AC-SEP-60i to isolated (about 5.5 min, the sweep's StaleAfterMinutes): 39m57s on PR #61's first run, so 60.
           # PLAN-61 adds AC-SEP-61a..h to main (2m32s and 2m04s locally, twice on one stack; about 3.5 min in CI): about 43.5 min, so 65.
+          # PLAN-68: AcV1T68WaveOneTailTests joins prodLike:main (its offline scenarios 70 s locally, with its stack scenarios about
+          # 4 minutes): + 6 by QA-066's rule.
           - name: prodlike
             stages: prodLike:journey,prodLike:main,prodLike:isolated,prodLike:s2s42
-            timeout: 65
+            timeout: 105
+            stage_timeout: 80
           # PLAN-62 (P-14): AC-SEP-62a..h stop Keycloak and recreate services; about 11 min alone (11m26s and 10m15s locally, twice on one
           # stack), which could take the prodlike job past 60 minutes (35m34s on PR #64, about 52 min on the night of 2026-12-04). So a
           # stage job of its own, on its own stack (group identity). QA-066's rule: the stack (~16 min locally, ~20 in CI) and the class,
@@ -643,38 +655,46 @@ jobs:
           # first run; QA-066's rule (about 1.5 times the measured duration) gives 40.
           - name: prodlike-identity
             stages: prodLike:identity,prodLike:compensation
-            timeout: 40
+            timeout: 64
+            stage_timeout: 39
           # PLAN-59 (P-11): the monthly payroll cycle on a prod-like stack of its own (it gives every employee of agency A a verified
           # account). QA-066's rule: about 1.5 times the measured duration — 17m25s on PR #60's first run (locally ~26 min): 27.
           - name: prodlike-cycle
             stages: prodLike:cycle
-            timeout: 27
+            timeout: 52
+            stage_timeout: 27
           # PLAN-64 (P-13, D5): AC-SEP-64a..i on a prod-like stack of their own: the class posts a full regular month of agency A and
           # runs nine separations, so it stays out of prodlike (65) and prodlike-identity (40). The job, with its stack, took 11m13s,
           # 10m12s and 16m6s on PR #67's three runs (the class 3m17s–3m44s locally, alone; the stage step 7–13 min on the runners);
           # QA-066's rule (about 1.5 times the longest) gives 25.
           - name: prodlike-settlement
             stages: prodLike:settlement
-            timeout: 25
+            timeout: 45
+            stage_timeout: 20
           # PLAN-65 (P-6): the required AC-01..37 that PLAN-65 hardened, on a prod-like stack of their own, each stage run twice on it
           # (stageJobs[].repeat: AC-V1-65c), AC-08's quarantine last (it quarantines the platform tenant's rows). QA-066's rule: about
           # 1.5 times the measured duration (the stack and both passes): 19m56s on PR #69's first run (locally 11m28s for both passes
           # on a running stack, plus ~16 min for the stack), so 30.
           - name: prodlike-v1
             stages: prodLike:v1,prodLike:v1-quarantine
-            timeout: 30
+            timeout: 55
+            stage_timeout: 30
           - name: prodlike-final
             stages: prodLike:final
-            timeout: 60
+            timeout: 102
+            stage_timeout: 77
           - name: prodlike-policy
             stages: prodLike:pol49
-            timeout: 25
+            timeout: 43
+            stage_timeout: 18
           - name: leastpriv
             stages: prodLike:leastpriv
-            timeout: 20
+            timeout: 37
+            stage_timeout: 12
           - name: meta
             stages: lab:meta
-            timeout: 60
+            timeout: 95
+            stage_timeout: 70
     permissions:
       actions: read
       contents: read
@@ -719,6 +739,7 @@ jobs:
 
       - name: Run the stage
         if: env.RUN_STAGE == 'true'
+        timeout-minutes: ${{ matrix.stage_timeout }}
         env:
           ACCEPTANCE_SIMULATE_MISSING: ${{ inputs.simulate_missing }}
           ACCEPTANCE_CLASSES: ${{ inputs.classes }}

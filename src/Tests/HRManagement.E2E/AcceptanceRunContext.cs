@@ -15,7 +15,9 @@ public sealed record AcceptanceRunContext(
     IReadOnlyDictionary<string, string> ImageRevisions,
     string Source,
     string? CiRunId,
-    string? CiEvent)
+    string? CiEvent,
+    string? CiRef = null,
+    IReadOnlyDictionary<string, string>? CiInputs = null)
 {
     public const string RevisionLabel = "org.opencontainers.image.revision";
     private const string DefaultProject = "hrm-acceptance";
@@ -37,8 +39,19 @@ public sealed record AcceptanceRunContext(
             ParseRevisions(containers, Project),
             ciRunId is null ? "local" : "ci",
             ciRunId,
-            Variable("GITHUB_EVENT_NAME"));
+            Variable("GITHUB_EVENT_NAME"),
+            // PLAN-68 (D-68-1, P-7): the ref the run ran on and the two inputs of a manual run, as the run received them (empty on
+            // other events), so a folder says itself whether it comes from a full run on main.
+            ciRunId is null ? null : Variable("GITHUB_REF"),
+            ciRunId is null ? null : CiInputsOf());
     }
+
+    /// <summary>The narrowing inputs of <c>ci.yml</c>'s manual run, as its steps pass them (empty when not set).</summary>
+    public static IReadOnlyDictionary<string, string> CiInputsOf() => new SortedDictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["classes"] = Variable("ACCEPTANCE_CLASSES") ?? string.Empty,
+        ["simulate_missing"] = Variable("ACCEPTANCE_SIMULATE_MISSING") ?? string.Empty
+    };
 
     private static string? Variable(string name)
     {

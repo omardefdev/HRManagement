@@ -138,6 +138,7 @@ public partial class AcOps36VpsBootTests
     }
 
     [SkippableFact]
+    [VpsWrites(VpsWriteKind.Data, "three assets whose reason says PLAN-45 server check, their assignments and a loss report, kept by design", "admin_db.Assets", "admin_db.AssetAssignments", "admin_db.AssetLossReports", "admin_db.IdempotencyRecords", "hr_core_db.WorkflowInstances", "hr_core_db.PolicyEnforcementLedgers")]
     public async Task AC_WF_45_vps_custody_loss_and_withdrawal_through_the_chain()
     {
         var recorder = StartWf45("vps-journey", "Demo server: a handover and a loss through both steps from the inbox, a withdrawal, and the refusals");

@@ -89,6 +89,26 @@ public static class OrgScopeDenialContext
         };
     }
 
+    /// <summary>PLAN-68 (D-68-2): the item that marks a request whose client-sent tenant header was not taken.</summary>
+    public const string ClientTenantHeaderIgnoredItemKey = "ClientTenantHeaderIgnored";
+
+    /// <summary>
+    /// PLAN-68: marks the request so the gateway's audit row carries <see cref="TenantResolution.ClientHeaderIgnoredReason"/> when no
+    /// org-scope denial gives another reason. Nothing of the header's value is kept, and no response header is written.
+    /// </summary>
+    public static void MarkClientTenantHeaderIgnored(HttpContext? http)
+    {
+        if (http is not null)
+            http.Items[ClientTenantHeaderIgnoredItemKey] = true;
+    }
+
+    public static bool IsClientTenantHeaderIgnored(HttpContext? http) =>
+        http?.Items.TryGetValue(ClientTenantHeaderIgnoredItemKey, out var value) == true && value is true;
+
+    /// <summary>The reason of the audit row: an org-scope denial's reason first, then an ignored client tenant header, else none.</summary>
+    public static string? AuditReason(HttpContext? http) =>
+        Get(http)?.Reason ?? (IsClientTenantHeaderIgnored(http) ? TenantResolution.ClientHeaderIgnoredReason : null);
+
     public static OrgScopeDenialRecord? Get(HttpContext? http) =>
         http?.Items.TryGetValue(ItemKey, out var value) == true && value is OrgScopeDenialRecord record
             ? record

@@ -58,6 +58,19 @@ public interface IKeycloakUserProvisioningService
 
     /// <summary>The readiness check's probe: a client token, then a users query (it needs <c>query-users</c>).</summary>
     Task<KeycloakProvisionResult> ProbeAdminAccessAsync(CancellationToken ct = default);
+
+    /// <summary>PLAN-68 (P-5): one page of the realm's users with their attributes.</summary>
+    Task<KeycloakCall<IReadOnlyList<KeycloakUserInfo>>> ListUsersAsync(int first, int max, CancellationToken ct = default);
+
+    /// <summary>PLAN-68 (P-5): the ids of the users who hold a realm role directly.</summary>
+    Task<KeycloakCall<IReadOnlyList<string>>> ListRealmRoleUserIdsAsync(string role, CancellationToken ct = default);
+
+    /// <summary>
+    /// PLAN-68 (review): whether the admin API shows a user's <paramref name="attribute"/>: the realm's user profile declares it with an
+    /// admin permission, or lets the admin see unmanaged attributes. When it does not, the attribute is stored but every user reads
+    /// as without it.
+    /// </summary>
+    Task<KeycloakCall<bool>> AttributeVisibleToAdminAsync(string attribute, CancellationToken ct = default);
 }
 
 /// <summary>PLAN-62: what a Keycloak call came to.</summary>
@@ -113,8 +126,13 @@ public sealed record KeycloakCall<T>(KeycloakProvisionResult Result, T? Value)
 }
 
 /// <summary>The part of a Keycloak user the lifecycle reads.</summary>
-public sealed record KeycloakUserInfo(string Id, string Username, bool Enabled, IReadOnlyDictionary<string, string[]> Attributes)
+/// <summary>A realm user; <paramref name="ServiceAccountClientId"/> is Keycloak's <c>serviceAccountClientLink</c> (set for a client's service account only).</summary>
+public sealed record KeycloakUserInfo(
+    string Id, string Username, bool Enabled, IReadOnlyDictionary<string, string[]> Attributes, string? ServiceAccountClientId = null)
 {
+    /// <summary>The service account of a client, by Keycloak's own link, never by the user's name.</summary>
+    public bool IsServiceAccount => !string.IsNullOrEmpty(ServiceAccountClientId);
+
     public string? Attribute(string name) =>
         Attributes.TryGetValue(name, out var values) && values.Length > 0 ? values[0] : null;
 }

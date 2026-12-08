@@ -32,7 +32,7 @@ public partial class AcOps36VpsBootTests
 
     private static Dictionary<string, string> Pay59Expected() =>
         new[] { "RUNS", "LINES", "BATCHES", "ORDERS", "ARREARS" }
-            .Select(k => (k, v: Environment.GetEnvironmentVariable($"PAY059_VPS_{k}") ?? ""))
+            .Select(k => (k, v: VpsPicture.Value($"PAY059_VPS_{k}") ?? ""))
             .Where(x => x.v.Length > 0)
             .ToDictionary(x => x.k, x => x.v, StringComparer.Ordinal);
 
@@ -55,7 +55,7 @@ public partial class AcOps36VpsBootTests
     public void AC_PAY_59_vps_the_release_runs_every_container_is_healthy_and_no_payroll_migration_is_pending()
     {
         var recorder = StartPay59("release", "Demo server: PLAN-59's tag runs, every container healthy, no payroll migration pending");
-        var expectedTag = Environment.GetEnvironmentVariable("PAY059_VPS_TAG") ?? "";
+        var expectedTag = VpsPicture.Value("PAY059_VPS_TAG") ?? "";
         var tags = Sh("docker ps --format '{{.Image}}' | grep -o ':[0-9a-f]\\{12\\}$' | sort | uniq -c").Output.Trim();
         var unhealthy = Sh("docker ps --format '{{.Names}} {{.Status}}' | grep -v '(healthy)' | grep -ci 'starting\\|unhealthy' || true").Output.Trim();
         // PLAN-64: a migration's id starts with its timestamp; Sep064SettlementGovernanceData.cs beside them is no migration.

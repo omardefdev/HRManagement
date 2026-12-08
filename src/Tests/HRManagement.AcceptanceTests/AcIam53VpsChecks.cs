@@ -81,6 +81,7 @@ public partial class AcOps36VpsBootTests
         (decimal.Parse(numeric, CultureInfo.InvariantCulture) + delta).ToString("0.##", CultureInfo.InvariantCulture);
 
     [SkippableFact]
+    [VpsWrites(VpsWriteKind.AuditOnly, "five payroll writes refused (403), checksums compared", "gateway_audit_db.gateway_audit_entries", "gateway_audit_db.security_audit_events")]
     public async Task AC_IAM_53_vps_the_migration_ran_and_each_payroll_role_writes_only_what_the_mapping_gives()
     {
         var recorder = StartIam53("policies",
@@ -166,6 +167,7 @@ public partial class AcOps36VpsBootTests
     }
 
     [SkippableFact]
+    [VpsWrites(VpsWriteKind.Data, "a salary change request whose source is PLAN-53 server check, cancelled", "payroll_db.PayProfileChangeRequests", "payroll_db.OutboxMessage")]
     public async Task AC_IAM_53_vps_a_salary_change_is_requested_scheduled_and_cancelled_and_no_pay_profile_changes()
     {
         var recorder = StartIam53("salary-change",
@@ -297,6 +299,7 @@ public partial class AcOps36VpsBootTests
     }
 
     [SkippableFact]
+    [VpsWrites(VpsWriteKind.Data, "a grade change request (the highest grade in use, MaxSalary + 1000), rejected; the refused delete writes nothing", "payroll_db.PayrollReferenceChangeRequests")]
     public async Task AC_IAM_53_vps_a_grade_change_is_requested_and_rejected_and_a_grade_in_use_is_not_deleted()
     {
         var recorder = StartIam53("reference-change",
@@ -435,7 +438,10 @@ public partial class AcOps36VpsBootTests
             try
             {
                 await Ux067PageProbe.SignInAndSaveStateAsync(browser, $"https://{AppDomain}", Iam53Processor, password, state);
-                results = await Ux067PageProbe.ProbeAsync(browser, $"https://{AppDomain}", state, pages, [(1366, 768), (390, 844)], Path.Combine(output, "screenshots"));
+                // PLAN-68 (P-9): page by page, each attempt and the whole tour with a limit (a hang here once outlived the run's limit).
+                var probed = await Ux067PageProbe.ProbeEachAsync(browser, $"https://{AppDomain}", state, pages, [(1366, 768), (390, 844)], Path.Combine(output, "screenshots"));
+                networkChanges.AddRange(probed.Repeats);
+                results = probed.Results;
             }
             catch (PlaywrightException ex) when (ex.Message.Contains("ERR_NETWORK_CHANGED", StringComparison.Ordinal))
             {
@@ -443,7 +449,14 @@ public partial class AcOps36VpsBootTests
             }
             finally
             {
-                await browser.DisposeAsync();
+                try
+                {
+                    await browser.DisposeAsync().AsTask().WaitAsync(Ux067PageProbe.StepLimit);
+                }
+                catch (TimeoutException)
+                {
+                    // A browser that would not close is left behind; the check has its results.
+                }
                 playwright.Dispose();
                 if (File.Exists(state)) File.Delete(state);
             }

@@ -501,11 +501,24 @@ internal static class SeparationJourney
         {
             try
             {
-                var page = await checker.PostAsync("cleanup-cancel", Details(record), ActionPath("Cancel", record),
-                    new Dictionary<string, string> { ["reason"] = CleanupReason });
-                var (status, instance) = await StateAsync(record);
+                // PLAN-68 (P-8, nightly 47807852623): a record submitted a moment before can meet its engine's withdrawal event while the
+                // cancel withdraws it (the record turns Draft under the cancel, which answers a concurrency conflict). The clean-up asks
+                // again, at most three times, each time on the status it reads; a record still open after that is a leftover.
+                string status = "", alerts = "";
+                Guid? instance = null;
+                for (var attempt = 1; attempt <= 3; attempt++)
+                {
+                    var page = await checker.PostAsync(attempt == 1 ? "cleanup-cancel" : $"cleanup-cancel-{attempt}", Details(record),
+                        ActionPath("Cancel", record), new Dictionary<string, string> { ["reason"] = CleanupReason });
+                    alerts = page.Alerts;
+                    (status, instance) = await StateAsync(record);
+                    if (status is not ("Draft" or "PendingApproval" or "Rejected" or "Approved"))
+                        break;
+                    await Task.Delay(TimeSpan.FromSeconds(2 * attempt));
+                }
+
                 if (status != "Cancelled")
-                    problems.Add($"{record:D} is {status} after the cancellation: {page.Alerts}");
+                    problems.Add($"{record:D} is {status} after the cancellation: {alerts}");
                 if (instance is Guid id && (await InstanceAsync(id)).Status is "NotStarted" or "InProgress")
                     problems.Add($"{record:D}: instance {id:D} has not ended.");
             }

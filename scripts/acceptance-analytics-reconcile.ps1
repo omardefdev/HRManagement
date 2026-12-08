@@ -41,12 +41,6 @@ function Invoke-PgScalar([string]$Sql) {
     return ($out | Out-String).Trim()
 }
 
-function Invoke-PgNonQuery([string]$Sql) {
-    $out = docker exec $PostgresContainer psql -X -v ON_ERROR_STOP=1 `
-        -U $PostgresUser -d $AnalyticsDatabase -t -A -c $Sql 2>&1
-    if ($LASTEXITCODE -ne 0) { throw "psql failed: $out" }
-}
-
 Write-Host "=== AC-19 Analytics read-model reconciliation ===" -ForegroundColor Cyan
 try {
     $TenantId = ([guid]::Parse($TenantId)).ToString("D")
@@ -74,11 +68,14 @@ SELECT json_build_object(
 )::text FROM "ReadModels" WHERE "Id" = '$readModelId';
 "@
 
-Invoke-PgNonQuery @"
-UPDATE "ReadModels"
-SET "LastFingerprint" = 'DEADBEEF', "Schema" = '{}'
-WHERE "Id" = '$readModelId';
-"@
+# PLAN-68 (D-68-4): the drift is the scenario, written by the named fixture AC-19-read-model-drift through its runner, as the role
+# that migrates analytics_db on this stack, every value a psql variable; its name and hash go into AC-19's evidence.
+$fixtureRunner = Join-Path $PSScriptRoot "acceptance-apply-fixture.ps1"
+$fixtureRecord = & $fixtureRunner -Fixture "AC-19-read-model-drift" -Database $AnalyticsDatabase `
+    -PostgresContainer $PostgresContainer -PostgresUser $PostgresUser -EvidenceDir (Split-Path -Parent $OutputPath) `
+    -Variables @{ read_model_id = $readModelId; tenant_id = $TenantId }
+if ($LASTEXITCODE -ne 0) { throw "The fixture AC-19-read-model-drift was not applied (see the runner's line above)." }
+$fixture = ($fixtureRecord | Select-Object -Last 1) | ConvertFrom-Json
 
 $outputDirectory = Split-Path -Parent $OutputPath
 if ($outputDirectory) {
@@ -92,6 +89,7 @@ $result = [ordered]@{
     postgresContainer = $PostgresContainer
     before = ($before | ConvertFrom-Json)
     driftInjected = $true
+    fixture = [ordered]@{ name = $fixture.fixture; file = $fixture.file; sha256 = $fixture.sha256; role = $fixture.role }
     capturedAtUtc = (Get-Date).ToUniversalTime().ToString("o")
 }
 $result | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $OutputPath -Encoding UTF8

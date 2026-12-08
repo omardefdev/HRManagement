@@ -1,0 +1,26 @@
+// PLAN-68 (AC-V1T-68h negative): planted server checks, never compiled. VpsCheckWriteDeclarationArchitectureTests must find the
+// first two: one posts with no declaration, one declares a table and writes another.
+public partial class AcPlantedVpsChecks
+{
+    [SkippableFact]
+    public async Task AC_PLANTED_vps_posts_and_declares_nothing()
+    {
+        var (maker, _) = await SignInAsync("e2e-maker-contracts", DemoPassword());
+        await PostFormAsync(maker, "/ui/hr-contracts/LeaveRequests/Create", new Dictionary<string, string>());
+    }
+
+    [SkippableFact]
+    [VpsWrites(VpsWriteKind.Data, "PLANTED server check card requests", "idcard_db.CardRequests")]
+    public void AC_PLANTED_vps_writes_a_table_it_did_not_declare()
+    {
+        Sql("idcard_db", "insert into \"CardRequests\" (\"Id\") values (gen_random_uuid())");
+        Sql("idcard_db", "insert into \"IssuedCards\" (\"Id\") values (gen_random_uuid())");
+    }
+
+    [SkippableFact]
+    public void AC_PLANTED_vps_reads_only()
+    {
+        var count = Sql("hr_core_db", "select count(*) from \"Employees\"");
+        var (code, output) = Sh("docker exec hrm-postgresql psql -c 'begin; update \"PolicyRules\" set \"WhenJson\" = ''{}''; rollback;'");
+    }
+}

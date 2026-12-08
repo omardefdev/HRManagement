@@ -93,6 +93,9 @@ $json = [ordered]@{
     source = $source
     ciRunId = $runId
     ciEvent = $env:GITHUB_EVENT_NAME
+    # PLAN-68 (D-68-1, P-7): the run's ref and its two inputs as the run received them (empty on other events and locally).
+    ciRef = $(if ($runId) { [string]$env:GITHUB_REF } else { "" })
+    ciInputs = [ordered]@{ classes = $(if ($runId) { [string]$env:ACCEPTANCE_CLASSES } else { "" }); simulate_missing = $(if ($runId) { [string]$env:ACCEPTANCE_SIMULATE_MISSING } else { "" }) }
     repository = $env:GITHUB_REPOSITORY
     codeTree = $CodeTree
     totals = $totals

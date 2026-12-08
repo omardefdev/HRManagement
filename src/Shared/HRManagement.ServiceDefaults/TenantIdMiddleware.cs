@@ -1,24 +1,36 @@
 using HRManagement.SharedKernel.Tenancy;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Configuration;
 
 namespace HRManagement.ServiceDefaults;
 
 /// <summary>
-/// Extracts tenant into <see cref="TenantIdFlow"/> from JWT, platform impersonation, or gateway header.
+/// Puts the request's tenant into <see cref="TenantIdFlow"/> and <c>HttpContext.Items</c>, as <see cref="TenantResolution.Resolve"/>
+/// decides it under <c>TenantResolution:AcceptHeaderFrom</c> (PLAN-68, D-68-2): <see cref="TenantHeaderSource.ServiceAccountsOnly"/>
+/// at the gateway, <see cref="TenantHeaderSource.Services"/> in each service. A tenant taken from the header is counted by caller kind
+/// (<c>tenant_header_resolution_total{caller}</c>); a header that was not taken from a non-service caller is marked for the gateway's
+/// audit row (<see cref="OrgScopeDenialContext.MarkClientTenantHeaderIgnored"/>), without its value.
 /// </summary>
-public sealed class TenantIdMiddleware(RequestDelegate next)
+public sealed class TenantIdMiddleware(RequestDelegate next, IConfiguration? configuration = null)
 {
     public const string HeaderName = "X-Tenant-ID";
     public const string ItemKey = "TenantId";
 
+    private readonly TenantHeaderSource _source = TenantResolution.Read(configuration);
+
     public async Task InvokeAsync(HttpContext context)
     {
-        Guid? tenantId = ResolveTenantId(context);
+        var resolution = TenantResolution.Resolve(context, _source);
+        var tenantId = resolution.TenantId;
         TenantIdFlow.Set(tenantId);
 
         if (tenantId.HasValue)
             context.Items[ItemKey] = tenantId.Value;
+        if (resolution.FromHeader)
+            TenantResolution.CountFromHeader(resolution.Caller);
+        if (resolution.HeaderIgnored)
+            OrgScopeDenialContext.MarkClientTenantHeaderIgnored(context);
 
         try
         {
@@ -30,27 +42,9 @@ public sealed class TenantIdMiddleware(RequestDelegate next)
         }
     }
 
-    internal static Guid? ResolveTenantId(HttpContext context)
-    {
-        if (context.User.IsInRole(HrManagementRoles.PlatformAdmin))
-        {
-            if (context.Items.TryGetValue(PlatformTenantSessionMiddleware.ItemKey, out var sessionItem)
-                && sessionItem is PlatformTenantSessionEntry session)
-                return session.TenantId;
-
-            return null;
-        }
-
-        var claim = context.User.FindFirst(TenantContext.TenantClaimType)?.Value;
-        if (Guid.TryParse(claim, out var id))
-            return id;
-
-        if (context.Request.Headers.TryGetValue(HeaderName, out var headerValues)
-            && Guid.TryParse(headerValues.FirstOrDefault(), out var headerId))
-            return headerId;
-
-        return null;
-    }
+    /// <summary>The tenant this middleware resolves for <paramref name="context"/> under <paramref name="source"/>.</summary>
+    internal static Guid? ResolveTenantId(HttpContext context, TenantHeaderSource source = TenantHeaderSource.ServiceAccountsOnly) =>
+        TenantResolution.Resolve(context, source).TenantId;
 }
 
 public static class TenantIdMiddlewareExtensions

@@ -291,24 +291,110 @@ public sealed class KeycloakUserProvisioningService : IKeycloakUserProvisioningS
                 return KeycloakCall<KeycloakUserInfo>.From(Fail("read user", response.StatusCode));
 
             using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
-            var root = doc.RootElement;
-            var attributes = new Dictionary<string, string[]>(StringComparer.Ordinal);
-            if (root.TryGetProperty("attributes", out var attrs) && attrs.ValueKind == JsonValueKind.Object)
-            {
-                foreach (var attr in attrs.EnumerateObject())
-                {
-                    attributes[attr.Name] = attr.Value.ValueKind == JsonValueKind.Array
-                        ? attr.Value.EnumerateArray().Select(v => v.GetString() ?? string.Empty).ToArray()
-                        : [attr.Value.ToString()];
-                }
-            }
-
-            return KeycloakCall<KeycloakUserInfo>.Of(new KeycloakUserInfo(
-                root.GetProperty("id").GetString() ?? keycloakUserId,
-                root.TryGetProperty("username", out var u) ? u.GetString() ?? string.Empty : string.Empty,
-                root.TryGetProperty("enabled", out var e) && e.ValueKind == JsonValueKind.True,
-                attributes));
+            return KeycloakCall<KeycloakUserInfo>.Of(ParseUser(doc.RootElement, keycloakUserId));
         }
+    }
+
+    /// <summary>PLAN-68 (P-5): one page of the realm's users with their attributes (the full representation).</summary>
+    public async Task<KeycloakCall<IReadOnlyList<KeycloakUserInfo>>> ListUsersAsync(int first, int max, CancellationToken ct = default)
+    {
+        var (result, response) = await SendAsync(HttpMethod.Get,
+            $"users?briefRepresentation=false&first={Math.Max(0, first)}&max={Math.Clamp(max, 1, 500)}", null, "list users", ct);
+        using (response)
+        {
+            if (response is null)
+                return KeycloakCall<IReadOnlyList<KeycloakUserInfo>>.From(result);
+            if (!response.IsSuccessStatusCode)
+                return KeycloakCall<IReadOnlyList<KeycloakUserInfo>>.From(Fail("list users", response.StatusCode));
+            using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+            return KeycloakCall<IReadOnlyList<KeycloakUserInfo>>.Of(
+                doc.RootElement.EnumerateArray().Select(u => ParseUser(u, string.Empty)).ToList());
+        }
+    }
+
+    /// <summary>PLAN-68 (P-5): the ids of the users who hold a realm role directly (the platform admins, counted apart).</summary>
+    public async Task<KeycloakCall<IReadOnlyList<string>>> ListRealmRoleUserIdsAsync(string role, CancellationToken ct = default)
+    {
+        var (result, response) = await SendAsync(HttpMethod.Get,
+            $"roles/{Escape(role)}/users?briefRepresentation=true&first=0&max=1000", null, "list role users", ct);
+        using (response)
+        {
+            if (response is null)
+                return KeycloakCall<IReadOnlyList<string>>.From(result);
+            if (response.StatusCode == HttpStatusCode.NotFound)
+                return KeycloakCall<IReadOnlyList<string>>.Of([]);
+            if (!response.IsSuccessStatusCode)
+                return KeycloakCall<IReadOnlyList<string>>.From(Fail("list role users", response.StatusCode));
+            using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+            return KeycloakCall<IReadOnlyList<string>>.Of(doc.RootElement.EnumerateArray()
+                .Select(u => u.TryGetProperty("id", out var id) ? id.GetString() ?? string.Empty : string.Empty)
+                .Where(id => id.Length > 0)
+                .ToList());
+        }
+    }
+
+    private static KeycloakUserInfo ParseUser(JsonElement root, string fallbackId)
+    {
+        var attributes = new Dictionary<string, string[]>(StringComparer.Ordinal);
+        if (root.TryGetProperty("attributes", out var attrs) && attrs.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var attr in attrs.EnumerateObject())
+            {
+                attributes[attr.Name] = attr.Value.ValueKind == JsonValueKind.Array
+                    ? attr.Value.EnumerateArray().Select(v => v.GetString() ?? string.Empty).ToArray()
+                    : [attr.Value.ToString()];
+            }
+        }
+
+        return new KeycloakUserInfo(
+            root.TryGetProperty("id", out var id) ? id.GetString() ?? fallbackId : fallbackId,
+            root.TryGetProperty("username", out var u) ? u.GetString() ?? string.Empty : string.Empty,
+            root.TryGetProperty("enabled", out var e) && e.ValueKind == JsonValueKind.True,
+            attributes,
+            root.TryGetProperty("serviceAccountClientLink", out var link) && link.ValueKind == JsonValueKind.String ? link.GetString() : null);
+    }
+
+    /// <summary>PLAN-68 (review): the realm's user profile, read for whether the admin API shows <paramref name="attribute"/>.</summary>
+    public async Task<KeycloakCall<bool>> AttributeVisibleToAdminAsync(string attribute, CancellationToken ct = default)
+    {
+        var (result, response) = await SendAsync(HttpMethod.Get, "users/profile", null, "read user profile", ct);
+        using (response)
+        {
+            if (response is null)
+                return KeycloakCall<bool>.From(result);
+            if (!response.IsSuccessStatusCode)
+                return KeycloakCall<bool>.From(Fail("read user profile", response.StatusCode));
+            using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+            return KeycloakCall<bool>.Of(AdminSees(doc.RootElement, attribute));
+        }
+    }
+
+    /// <summary>
+    /// The profile shows <paramref name="attribute"/> to the admin API: declared with <c>admin</c> in its view or edit permission, or the
+    /// unmanaged attributes are visible to the admin (ENABLED, ADMIN_VIEW, ADMIN_EDIT).
+    /// </summary>
+    public static bool AdminSees(JsonElement profile, string attribute)
+    {
+        if (profile.TryGetProperty("unmanagedAttributePolicy", out var policy)
+            && policy.GetString() is "ENABLED" or "ADMIN_VIEW" or "ADMIN_EDIT")
+            return true;
+        if (!profile.TryGetProperty("attributes", out var attributes) || attributes.ValueKind != JsonValueKind.Array)
+            return false;
+        foreach (var declared in attributes.EnumerateArray())
+        {
+            if (!declared.TryGetProperty("name", out var name) || name.GetString() != attribute)
+                continue;
+            if (!declared.TryGetProperty("permissions", out var permissions) || permissions.ValueKind != JsonValueKind.Object)
+                return false;
+            foreach (var kind in new[] { "view", "edit" })
+            {
+                if (permissions.TryGetProperty(kind, out var roles) && roles.ValueKind == JsonValueKind.Array
+                    && roles.EnumerateArray().Any(r => r.GetString() == "admin"))
+                    return true;
+            }
+            return false;
+        }
+        return false;
     }
 
     public async Task<KeycloakCall<IReadOnlyList<string>>> GetRealmRolesAsync(string keycloakUserId, CancellationToken ct = default)

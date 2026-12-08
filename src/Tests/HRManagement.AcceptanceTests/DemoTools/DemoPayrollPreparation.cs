@@ -93,11 +93,11 @@ public class DemoPayrollPreparation(ITestOutputHelper output)
         var added = new List<object>();
         // The script's kcadm is a JVM: inside the Keycloak container (1 GiB, about 850 MiB in use) a few of them pushed it over its limit and
         // it restarted (2026-12-02 23:17Z). So the script runs in a one-off container of the same image that shares Keycloak's network
-        // (localhost:8080 is Keycloak) and has its own memory. The three secrets go from Keycloak's environment into that container's by
-        // name only: never printed, never on a command line.
+        // (localhost:8080 is Keycloak) and has its own memory. The three secrets are read from Keycloak's container configuration with docker inspect
+        // (PLAN-68: nothing runs inside the Keycloak container) and go into that container's by name only: never printed, never on a command line.
         const string sibling =
-            "KEYCLOAK_ADMIN=$(docker exec hrm-keycloak printenv KEYCLOAK_ADMIN) KEYCLOAK_ADMIN_PASSWORD=$(docker exec hrm-keycloak printenv KEYCLOAK_ADMIN_PASSWORD) " +
-            "DEMO_USERS_PASSWORD=$(docker exec hrm-keycloak printenv DEMO_USERS_PASSWORD) docker run --rm -i --network container:hrm-keycloak " +
+            "KEYCLOAK_ADMIN=$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' hrm-keycloak | sed -n 's/^KEYCLOAK_ADMIN=//p') KEYCLOAK_ADMIN_PASSWORD=$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' hrm-keycloak | sed -n 's/^KEYCLOAK_ADMIN_PASSWORD=//p') " +
+            "DEMO_USERS_PASSWORD=$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' hrm-keycloak | sed -n 's/^DEMO_USERS_PASSWORD=//p') docker run --rm -i --network container:hrm-keycloak " +
             "-e KEYCLOAK_ADMIN -e KEYCLOAK_ADMIN_PASSWORD -e DEMO_USERS_PASSWORD --entrypoint bash $(docker inspect -f '{{.Config.Image}}' hrm-keycloak) -s --";
         foreach (var (user, email, lastName, roles) in NewUsers)
         {
@@ -170,7 +170,7 @@ public class DemoPayrollPreparation(ITestOutputHelper output)
         finally
         {
             recorder.WriteDbChecks(checks);
-            File.WriteAllText(Path.Combine(recorder.Folder, "rehearsal-timing.json"), JsonSerializer.Serialize(timing, Indented));
+            recorder.WriteText("rehearsal-timing.json", JsonSerializer.Serialize(timing, Indented));
         }
 
         Finish(recorder, figures!);

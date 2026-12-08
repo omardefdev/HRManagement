@@ -26,11 +26,14 @@ public partial class AcOps36VpsBootTests
         return recorder;
     }
 
-    /// <summary>kcadm in the keycloak container; the admin password reaches its prompt on stdin there.</summary>
+    /// <summary>
+    /// kcadm in a one-off container of Keycloak's image on Keycloak's network (PLAN-68 review: never inside the Keycloak container);
+    /// the admin password reaches its prompt on stdin there.
+    /// </summary>
     private static string Kcadm(string args)
     {
         var kc = ContainerOf("keycloak");
-        var (code, output) = Sh($"docker exec -i {kc} sh -c {Q("{ printf '%s\\n' \"$KEYCLOAK_ADMIN_PASSWORD\"; sleep 2; } | timeout 60 /opt/keycloak/bin/kcadm.sh config credentials --server http://localhost:8080 --realm master --user \"$KEYCLOAK_ADMIN\" > /dev/null 2>&1 && /opt/keycloak/bin/kcadm.sh " + args)} < /dev/null");
+        var (code, output) = Sh($"kc={Q(kc)}\n" + VpsKeycloakAdmin.Script(args));
         Assert.True(code == 0, $"kcadm {args.Split(' ')[0]} failed: {output}");
         return output.Trim();
     }
@@ -49,10 +52,10 @@ public partial class AcOps36VpsBootTests
         Assert.StartsWith("keycloak=", owners[0], StringComparison.Ordinal);
         Assert.Equal("keycloak", Sql("postgres", "SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname = 'keycloak_db'").Single());
 
-        // Negative: keycloak's own password (read from Keycloak's environment on the server, never printed) on hr_core_db.
+        // Negative: keycloak's own password (read from Keycloak's container configuration with docker inspect, never printed) on hr_core_db.
         var kc = ContainerOf("keycloak");
         var pg = ContainerOf("postgresql");
-        var (deniedCode, denied) = Sh($"docker exec {kc} printenv KC_DB_PASSWORD | docker exec -i {pg} sh -c {Q("PGPASSWORD=\"$(cat)\" psql -X -h postgresql -U keycloak -d hr_core_db -Atc 'SELECT 1'")}");
+        var (deniedCode, denied) = Sh($"docker inspect -f '{{{{range .Config.Env}}}}{{{{println .}}}}{{{{end}}}}' {kc} | sed -n 's/^KC_DB_PASSWORD=//p' | docker exec -i {pg} sh -c {Q("PGPASSWORD=\"$(cat)\" psql -X -h postgresql -U keycloak -d hr_core_db -Atc 'SELECT 1'")}");
         Assert.NotEqual(0, deniedCode);
         Assert.Contains("permission denied for database", denied);
 
@@ -72,6 +75,7 @@ public partial class AcOps36VpsBootTests
     }
 
     [SkippableFact]
+    [VpsWrites(VpsWriteKind.Stack, "the whole stack recreated: the one-shots and every start-up seeding run again", "containers.all")]
     public async Task AC_OPS_39_vps_f_A_protected_national_id_shows_after_recreating_every_service()
     {
         var recorder = StartOps39("vps-39f", "Demo server: an employee's national ID shows in the same session after docker compose up -d --force-recreate");

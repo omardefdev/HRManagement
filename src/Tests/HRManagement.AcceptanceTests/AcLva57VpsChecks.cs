@@ -171,6 +171,10 @@ public partial class AcOps36VpsBootTests
 
     // ---------------------------------------------------------------- 1. the migrations
 
+    /// <summary>Leave-made attendance records outside the checks' month; PLAN-68: shared with the picture tool.</summary>
+    internal static string Lva57LeaveMade() =>
+        Lva57Core($"select count(*) from \"DailyAttendanceRecords\" where \"Source\" = 2 and \"AttendanceDate\" not between '{Lva57Start}' and '{Lva57End}'");
+
     [SkippableFact]
     public void AC_LVA_57_vps_the_migrations_ran_the_new_tables_are_under_forced_row_security_and_no_record_run_or_line_changed()
     {
@@ -190,7 +194,7 @@ public partial class AcOps36VpsBootTests
         var indexes = Lva57Core(
             "select count(*) from pg_indexes where indexdef like 'CREATE UNIQUE INDEX%' and indexname in ('IX_AttendanceCorrections_OnePendingPerDay', 'IX_AttendanceCorrections_OnePerLeaveEventDay')");
         // The fill: leave-made records outside the checks' month (the checks make none), and what each record's source is.
-        var leaveMade = Lva57Core($"select count(*) from \"DailyAttendanceRecords\" where \"Source\" = 2 and \"AttendanceDate\" not between '{Lva57Start}' and '{Lva57End}'");
+        var leaveMade = Lva57LeaveMade();
         var sources = Lva57Core("select coalesce(string_agg(s || ':' || n, ',' order by s), '') from (select \"Source\" s, count(*) n from \"DailyAttendanceRecords\" group by 1) t");
         // DEMO-PAY: since the demo's payroll preparation, records outside the checks' month are also written through the product after
         // the migration: the bulk entry of a whole month (source 1) by a person. They are told apart, and counted on their own: a record
@@ -201,10 +205,10 @@ public partial class AcOps36VpsBootTests
         var (attendance, runs, lines) = Lva57DemoData();
         var rabbit = ContainerOf("rabbitmq");
         var (_, queues) = Sh($"docker exec {rabbit} rabbitmqctl -q list_queues name messages consumers 2>/dev/null | grep -i attendance || true");
-        var pictureLeaveMade = Environment.GetEnvironmentVariable("LVA057_VPS_LEAVE_MADE");
-        var pictureAttendance = Environment.GetEnvironmentVariable("LVA057_VPS_ATTENDANCE_MD5");
-        var pictureRuns = Environment.GetEnvironmentVariable("LVA057_VPS_RUNS_MD5");
-        var pictureLines = Environment.GetEnvironmentVariable("LVA057_VPS_LINES_MD5");
+        var pictureLeaveMade = VpsPicture.Value("LVA057_VPS_LEAVE_MADE");
+        var pictureAttendance = VpsPicture.Value("LVA057_VPS_ATTENDANCE_MD5");
+        var pictureRuns = VpsPicture.Value("LVA057_VPS_RUNS_MD5");
+        var pictureLines = VpsPicture.Value("LVA057_VPS_LINES_MD5");
 
         recorder.WriteScenarioDbChecks(new
         {
@@ -250,6 +254,7 @@ public partial class AcOps36VpsBootTests
     // ---------------------------------------------------------------- 2. one close
 
     [SkippableFact]
+    [VpsWrites(VpsWriteKind.Data, "attendance of unit HR-ATT for 2026-08, closed and kept by design (a second run changes nothing)", "hr_core_db.DailyAttendanceRecords", "hr_core_db.AttendancePeriods", "hr_core_db.AttendancePeriodClosures", "hr_core_db.AttendanceEmployeeSummaries", "payroll_db.AttendanceSummaryReceipts")]
     public async Task AC_LVA_57_vps_a_small_unit_closes_a_past_month_and_payroll_receives_each_summary()
     {
         var recorder = StartLva57("close",
@@ -369,6 +374,7 @@ public partial class AcOps36VpsBootTests
     // ---------------------------------------------------------------- 3. two corrections that cancel each other
 
     [SkippableFact]
+    [VpsWrites(VpsWriteKind.Data, "two corrections on an employee of HR-ATT 2026-08 that cancel each other; what waits is rejected", "hr_core_db.AttendanceCorrections", "hr_core_db.DailyAttendanceRecords", "hr_core_db.AttendanceEmployeeSummaries", "payroll_db.AbsenceDeductions", "payroll_db.AttendanceSummaryReceipts")]
     public async Task AC_LVA_57_vps_two_corrections_cancel_each_other_and_the_requester_does_not_approve_his_own()
     {
         var recorder = StartLva57("corrections",
@@ -566,6 +572,7 @@ public partial class AcOps36VpsBootTests
     // ---------------------------------------------------------------- 5. the screens
 
     [SkippableFact]
+    [VpsWrites(VpsWriteKind.Data, "one correction on HR-ATT 2026-08, rejected", "hr_core_db.AttendanceCorrections")]
     public async Task AC_LVA_57_vps_the_attendance_screens_open_in_arabic_under_the_enforced_policy_with_names()
     {
         var recorder = StartLva57("screens",

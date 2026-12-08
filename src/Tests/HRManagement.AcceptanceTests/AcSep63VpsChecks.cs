@@ -37,7 +37,7 @@ public partial class AcOps36VpsBootTests
         return recorder;
     }
 
-    private static string Sep63Env(string name) => Environment.GetEnvironmentVariable($"SEP063_VPS_{name}") ?? "";
+    private static string Sep63Env(string name) => VpsPicture.Value($"SEP063_VPS_{name}") ?? "";
 
     /// <summary>A seed record executing with no saga row (the demo's sixteen, P0), or empty.</summary>
     private static string Sep63LegacyExecuting() => Sep60One(Sep60Contracts,
@@ -146,6 +146,7 @@ public partial class AcOps36VpsBootTests
     // ------------------------------------------------------------------------------------------------ the repair's dry run
 
     [SkippableFact]
+    [VpsWrites(VpsWriteKind.AuditOnly, "a positions repair dry run", "gateway_audit_db.gateway_audit_entries")]
     public async Task AC_SEP_63_vps_the_positions_repair_lists_for_the_owner_and_vacates_nothing()
     {
         var recorder = StartSep63("repair",
@@ -191,6 +192,7 @@ public partial class AcOps36VpsBootTests
     // ------------------------------------------------------------------------------------------------ the refused cancel
 
     [SkippableFact]
+    [VpsWrites(VpsWriteKind.AuditOnly, "a cancel refused, the record as before", "gateway_audit_db.gateway_audit_entries")]
     public async Task AC_SEP_63_vps_a_cancel_of_a_seed_record_executing_with_no_saga_is_refused_and_changes_nothing()
     {
         var recorder = StartSep63("legacy-cancel",

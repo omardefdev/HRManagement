@@ -44,29 +44,22 @@ function Invoke-PgScalar([string]$Sql) {
     return ($out | Out-String).Trim()
 }
 
-function Invoke-PgNonQuery([string]$Sql) {
-    $env:PGPASSWORD = $PostgresPassword
-    $out = & psql -h $PostgresHost -p $PostgresPort -U $PostgresUser -d $HrCoreDatabase -t -A -c $Sql 2>&1
-    if ($LASTEXITCODE -ne 0) { throw "psql failed: $out" }
-}
-
 Write-Host "=== AC-08 Quarantine acceptance flow ===" -ForegroundColor Cyan
 
 # 1. Seed the orphan employee on the PLATFORM tenant (no org match): a record from before the tenant migration, which no API
-# makes on purpose (tests/acceptance/sql-write-allowlist.json, SQLW-AC08-ORPHAN-INSERT). Its id is new for each run.
+# makes on purpose. PLAN-68 (D-68-4): the write is the named fixture AC-08-pre-migration-orphan, applied by its runner as the role
+# that migrates hr_core_db on this stack, every value a psql variable; its name and hash go into AC-08's evidence. Its id is new
+# for each run.
 $exists = Invoke-PgScalar "SELECT COUNT(*) FROM `"Employees`" WHERE `"Id`" = '$EmployeeId';"
 if ([int]$exists -ne 0) { throw "Employee $EmployeeId exists already: pass a new id (each run seeds its own orphan)." }
-Invoke-PgNonQuery @"
-INSERT INTO "Employees" (
-    "Id", "TenantId", "NationalId", "NationalIdHash", "FirstName", "LastName", "FullName",
-    "BirthDate", "Gender", "MaritalStatus", "CurrentStatus", "Cadre", "WorkScheduleMode",
-    "CreatedAt", "UpdatedAt"
-) VALUES (
-    '$EmployeeId', '$DefaultTenantId', '$NationalId', '$NationalIdHash', 'orphan', 'acceptance', 'orphan acceptance',
-    '1990-01-01T00:00:00Z', 0, 0, 0, 0, 0, NOW(), NOW()
-);
-"@ | Out-Null
-Write-Host "Seeded orphan employee $EmployeeId on PLATFORM tenant."
+$fixtureRunner = Join-Path $PSScriptRoot "acceptance-apply-fixture.ps1"
+$fixtureRecord = & $fixtureRunner -Fixture "AC-08-pre-migration-orphan" -Database $HrCoreDatabase `
+    -PostgresHost $PostgresHost -PostgresPort $PostgresPort -PostgresUser $PostgresUser -PostgresPassword $PostgresPassword `
+    -EvidenceDir (Split-Path -Parent $ReportPath) `
+    -Variables @{ employee_id = $EmployeeId; tenant_id = $DefaultTenantId; national_id = $NationalId; national_id_hash = $NationalIdHash }
+if ($LASTEXITCODE -ne 0) { throw "The fixture AC-08-pre-migration-orphan was not applied (see the runner's line above)." }
+$fixture = ($fixtureRecord | Select-Object -Last 1) | ConvertFrom-Json
+Write-Host "Seeded orphan employee $EmployeeId on PLATFORM tenant (fixture $($fixture.fixture), sha256 $($fixture.sha256))."
 
 # 2. assign-tenants (dry-run then live)
 $assignScript = Join-Path $PSScriptRoot "assign-tenants.ps1"
@@ -96,6 +89,7 @@ $report = [ordered]@{
     EmployeeId = $EmployeeId
     QuarantineEntryId = $entryId
     OpenQuarantineCount = [int]$openCount
+    Fixture = [ordered]@{ name = $fixture.fixture; file = $fixture.file; sha256 = $fixture.sha256; role = $fixture.role }
     ReconcileBefore = $reconcileBefore
 }
 

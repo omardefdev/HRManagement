@@ -40,6 +40,16 @@ function Get-Lines($report) {
     $attention = @($report.needsAttention | Where-Object { $null -ne $_ })
     $lines.Add("$labelNeedsAttention (leavers needing attention): $($attention.Count)")
     foreach ($item in $attention) { $lines.Add("  - $($item.username): $($item.reason)") }
+    # PLAN-68 (P-5): the realm's users without tenant_id; service accounts and platform admins have none by design.
+    $realm = $report.realmUsersWithoutTenant
+    if ($null -ne $realm) {
+        $admins = @($realm.platformAdmins | Where-Object { $null -ne $_ })
+        $others = @($realm.others | Where-Object { $null -ne $_ })
+        $lines.Add("Realm users without tenant_id (read: $($realm.read), examined $($realm.examined)): service accounts $($realm.serviceAccounts), platform admins $($admins.Count), others $($realm.othersCount)")
+        foreach ($name in $admins) { $lines.Add("  * platform admin: $name") }
+        foreach ($name in $others) { $lines.Add("  ! without tenant_id: $name") }
+        if ($realm.detail) { $lines.Add("  ($($realm.detail))") }
+    }
     return $lines
 }
 
@@ -59,6 +69,13 @@ if ($SelfTest) {
         }
         $listed = @($lines | Where-Object { $_ -like "  - user*" }).Count
         if ($listed -ne (3 * $n)) { $failures += "with $n items: $listed listed lines, not $(3 * $n)" }
+    }
+    $realmSample = '{"generatedAt":"x","syncEnabled":true,"syncRequired":true,"withoutKeycloakUser":{"total":0,"active":0,"inactive":0,"withEmployee":0,"withoutEmployee":0},' +
+                   '"leaversEnabledInKeycloak":[],"failedProvisionings":[],"needsAttention":[],' +
+                   '"realmUsersWithoutTenant":{"read":true,"examined":5,"serviceAccounts":2,"platformAdmins":["pa"],"othersCount":1,"others":["hand-made"],"detail":null}}'
+    $realmText = (Get-Lines ($realmSample | ConvertFrom-Json)) -join "`n"
+    foreach ($label in @("service accounts 2, platform admins 1, others 1", "  * platform admin: pa", "  ! without tenant_id: hand-made")) {
+        if (-not $realmText.Contains($label)) { $failures += "realm section: '$label' missing" }
     }
     if ($failures.Count -gt 0) {
         $failures | ForEach-Object { Write-Host "[FAIL] $_" }

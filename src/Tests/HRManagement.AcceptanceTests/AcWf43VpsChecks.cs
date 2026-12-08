@@ -53,6 +53,7 @@ public partial class AcOps36VpsBootTests
     }
 
     [SkippableFact]
+    [VpsWrites(VpsWriteKind.Data, "a requisition whose notes say PLAN-43 server check, approved and kept", "hr_core_db.RecruitmentRequisitions", "hr_core_db.WorkflowInstances", "hr_core_db.SignatureRecords", "hr_core_db.CodeIssuances", "hr_core_db.CodeSequenceCounters", "hr_core_db.PolicyEnforcementLedgers")]
     public async Task AC_WF_43_vps_a_user_cannot_start_and_a_recruitment_approval_still_works()
     {
         var recorder = StartWf43("vps-tour", "Demo server: a user token is refused on the start, and e2e-checker-mgmt approves a requisition");

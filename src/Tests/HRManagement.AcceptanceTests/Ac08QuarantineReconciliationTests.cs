@@ -30,7 +30,8 @@ public class Ac08QuarantineReconciliationTests
         var recorder = new EvidenceRecorder(Ac, correlationId) { ScenarioKey = "08" };
         recorder.WriteMetadata("AC-08 quarantine: a pre-migration orphan quarantined, its operations refused, resolved to agency A, then allowed", admin.Id);
         recorder.WriteScenarioSteps("""
-            1. scripts/acceptance-quarantine-flow.ps1 seeds a new orphan employee on the platform tenant (the named SQL allowance), runs
+            1. scripts/acceptance-quarantine-flow.ps1 seeds a new orphan employee on the platform tenant (the named fixture
+               AC-08-pre-migration-orphan through scripts/acceptance-apply-fixture.ps1, its name and hash in the evidence), runs
                assign-tenants.ps1 and reconcile-tenants.ps1, and names the employee and his quarantine entry.
             2. Before: hr_core_db -> the employee on the platform tenant, his entry open (no ResolvedAt); the quarantine API lists it.
             3. central-a's PATCH of the employee -> 409 with the quarantine error code.
@@ -46,6 +47,7 @@ public class Ac08QuarantineReconciliationTests
         Assert.NotNull(report);
         var employee = Guid.Parse(report.RootElement.GetProperty("EmployeeId").GetString()!);
         var entry = Guid.Parse(report.RootElement.GetProperty("QuarantineEntryId").GetString()!);
+        var fixture = AcceptanceFixtureEvidence.Expect(report.RootElement.GetProperty("Fixture"), "AC-08-pre-migration-orphan");
 
         var before = await StateAsync(employee, entry);
         using var adminHttp = await AcceptanceHarness.CreateAuthorizedClientAsync(admin, correlationId);
@@ -67,7 +69,7 @@ public class Ac08QuarantineReconciliationTests
         recorder.CaptureHttp("patch-resolved", "PATCH", $"/api/hr-core/api/employees/{employee:D}", (int)allowed.StatusCode, null);
 
         recorder.WriteAfter(new { state = after, listedAfter, blocked = (int)blocked.StatusCode, resolve = (int)resolve.StatusCode, allowed = (int)allowed.StatusCode });
-        recorder.WriteScenarioDbChecks(new { source = "hr_core_db (Employees, TenantQuarantineEntries)", before, after });
+        recorder.WriteScenarioDbChecks(new { source = "hr_core_db (Employees, TenantQuarantineEntries)", before, after, fixture });
 
         Assert.Equal($"{PlatformTenant}|open|", before);
         Assert.True(listedBefore, "the quarantine API does not list the open entry");

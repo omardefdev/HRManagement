@@ -93,6 +93,7 @@ public partial class AcOps36VpsBootTests
     }
 
     [SkippableFact]
+    [VpsWrites(VpsWriteKind.Data, "a transfer whose reason is PLAN-50 server check, cancelled by its creator", "hr_movements_db.TransferRequests", "hr_movements_db.TransferApprovals")]
     public async Task AC_IAM_50_vps_the_approver_reaches_the_movements_and_the_creator_role_does_not_approve()
     {
         var recorder = StartIam50("reach", "Demo server: the approver opens the five lists (200), is refused on create (403); the creator is refused on approve (403); a transfer is created, approved by the approver, then cancelled by its creator");
@@ -141,6 +142,7 @@ public partial class AcOps36VpsBootTests
     }
 
     [SkippableFact]
+    [VpsWrites(VpsWriteKind.Data, "a one-day delegation and a transfer marked PLAN-50 server check, revoked and cancelled", "hr_core_db.ApprovalDelegations", "hr_movements_db.TransferRequests", "hr_movements_db.TransferApprovals")]
     public async Task AC_IAM_50_vps_a_delegate_approves_a_transfer_on_behalf_and_is_refused_after_the_revocation()
     {
         var recorder = StartIam50("delegation", "Demo server: the approver delegates his role to e2e-delegate-hr for one day; both see it; the delegate opens the transfers list and approves a transfer on behalf; after the revocation and the cache time the list is 403; the internal endpoint refuses a user");
@@ -248,6 +250,7 @@ public partial class AcOps36VpsBootTests
     /// Leaves an approved requisition marked «PLAN-50 server check» on one vacant funded position, and the revoked delegation.
     /// </summary>
     [SkippableFact]
+    [VpsWrites(VpsWriteKind.Data, "a requisition whose notes say PLAN-50 server check (kept Approved by design) and a delegation revoked after", "hr_core_db.RecruitmentRequisitions", "hr_core_db.WorkflowInstances", "hr_core_db.SignatureRecords", "hr_core_db.CodeIssuances", "hr_core_db.CodeSequenceCounters", "hr_core_db.PolicyEnforcementLedgers", "hr_core_db.ApprovalDelegations")]
     public async Task AC_IAM_50_vps_a_delegate_approves_step_two_of_a_requisition_on_behalf()
     {
         var recorder = StartIam50("engine", "Demo server: hradmin files a requisition; e2e-delegate-hr approves step 1 himself and step 2 on behalf of e2e-checker-mgmt; the history and the signature name the principal");
