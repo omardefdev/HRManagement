@@ -82,6 +82,12 @@ public sealed class EvidenceRecorder
 
     public void WriteSteps(string markdown) => File.WriteAllText(Path.Combine(_acFolder, "steps.md"), Safe(markdown));
 
+    /// <summary>
+    /// PLAN-68 (review): any other text file of the folder (a DSAR package, a scenario's own steps), redacted as every write of the
+    /// recorder is, so no link token reaches the evidence through a file the recorder does not name.
+    /// </summary>
+    public void WriteText(string fileName, string text) => File.WriteAllText(Path.Combine(_acFolder, fileName), Safe(text));
+
     public void CaptureHttp(string stepName, string method, string url, int statusCode, object? responseBody = null)
     {
         var capture = new

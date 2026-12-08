@@ -171,20 +171,39 @@ public class AcceptanceEvidenceSummaryTests : IClassFixture<EvidenceFixture>
     /// <summary>GitHub's answers for a run: every stage job of the scope with the given conclusion (one may differ).</summary>
     private static object Record(
         string ev, string branch = "main", string conclusion = "success", bool onMain = true, string? odd = null,
-        string oddConclusion = "skipped", string[]? annotations = null)
+        string oddConclusion = "skipped", string[]? annotations = null, bool acceptanceJob = true, bool annotationsReadable = true)
     {
         using var scope = JsonDocument.Parse(File.ReadAllText(Path.Combine(RepoPaths.Root, "tests", "acceptance", "ci-scope.json")));
         var jobs = scope.RootElement.GetProperty("stageJobs").EnumerateArray()
             .Select(j => j.GetProperty("name").GetString()!)
             .Select(n => new { name = $"Acceptance stage ({n})", conclusion = n == odd ? oddConclusion : "success" })
             .ToList();
-        return new
-        {
-            run = new { repository = new { full_name = "plan68/fixture" }, conclusion, @event = ev, head_branch = branch, head_sha = "0123abcd", run_attempt = 2 },
-            jobs,
-            onMain,
-            annotations = annotations ?? []
-        };
+        if (acceptanceJob)
+            jobs.Add(new { name = "Acceptance", conclusion = "success" });
+        var run = new { repository = new { full_name = "plan68/fixture" }, conclusion, @event = ev, head_branch = branch, head_sha = "0123abcd", run_attempt = 2 };
+        return annotationsReadable
+            ? new { run, jobs, onMain, annotations = annotations ?? [] }
+            : (object)new { run, jobs, onMain, annotations = annotations ?? [], annotationsError = "HTTP 502" };
+    }
+
+    [Fact]
+    public void A_run_whose_acceptance_job_is_missing_or_whose_annotations_cannot_be_read_is_refused_online()
+    {
+        // PLAN-68 review: an unread annotation list hid a narrowed run; now the scope must be readable to be accepted.
+        var unread = ValidateRun("workflow_dispatch", "refs/heads/main", record: Record("workflow_dispatch", annotationsReadable: false));
+        Assert.Equal(1, unread.ExitCode);
+        Assert.Contains("annotations could not be read", unread.Output, StringComparison.Ordinal);
+        var missing = ValidateRun("schedule", "refs/heads/main", record: Record("schedule", acceptanceJob: false));
+        Assert.Equal(1, missing.ExitCode);
+        Assert.Contains("no Acceptance job", missing.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_committed_summary_that_names_no_event_is_refused_offline()
+    {
+        var result = ValidateRun("", "refs/heads/main");
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains("names no CI event", result.Output, StringComparison.Ordinal);
     }
 
     [Theory]

@@ -28,7 +28,16 @@ public sealed class Sep062FakeKeycloak : HttpMessageHandler
         public int Sessions { get; set; }
         public HashSet<string> OfflineClients { get; } = new();
         public HashSet<string> Consents { get; } = new();
+
+        /// <summary>PLAN-68: the client whose service account this user is (Keycloak's serviceAccountClientLink); null for a person.</summary>
+        public string? ServiceAccountClient { get; init; }
     }
+
+    /// <summary>PLAN-68: GET users/profile answers this status and body (by default: tenant_id declared, the admin sees it).</summary>
+    public HttpStatusCode UserProfileStatus { get; set; } = HttpStatusCode.OK;
+
+    public string UserProfileJson { get; set; } =
+        """{"attributes":[{"name":"username"},{"name":"tenant_id","permissions":{"view":["admin","user"],"edit":["admin"]}}]}""";
 
     public List<User> Users { get; } = new();
     public HashSet<string> RealmRoles { get; } = new(StringComparer.OrdinalIgnoreCase)
@@ -115,8 +124,21 @@ public sealed class Sep062FakeKeycloak : HttpMessageHandler
             // PLAN-68: a page of the realm (first/max), each user with its attributes, as briefRepresentation=false answers.
             var first = int.TryParse(query["first"], out var f) ? f : 0;
             var max = int.TryParse(query["max"], out var m) ? m : 100;
-            return Json(found.Skip(first).Take(max).Select(u => new { id = u.Id, username = u.Username, enabled = u.Enabled, attributes = u.Attributes }));
+            return Json(found.Skip(first).Take(max).Select(u => new
+            {
+                id = u.Id,
+                username = u.Username,
+                enabled = u.Enabled,
+                attributes = u.Attributes,
+                serviceAccountClientLink = u.ServiceAccountClient
+            }));
         }
+
+        if (segments is ["users", "profile"] && request.Method == HttpMethod.Get)
+            return new HttpResponseMessage(UserProfileStatus)
+            {
+                Content = new StringContent(UserProfileJson, System.Text.Encoding.UTF8, "application/json")
+            };
 
         if (segments is ["roles", var roleName, "users"] && request.Method == HttpMethod.Get)
             return Json(Users.Where(u => u.Roles.Contains(roleName, StringComparer.OrdinalIgnoreCase)).Select(u => new { id = u.Id, username = u.Username }));

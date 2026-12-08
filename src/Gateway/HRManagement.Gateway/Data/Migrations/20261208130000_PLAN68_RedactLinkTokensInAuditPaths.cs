@@ -19,7 +19,7 @@ namespace HRManagement.Gateway.Data.Migrations;
 public partial class PLAN68_RedactLinkTokensInAuditPaths : Migration
 {
     /// <summary>The prefix of PLAN-68 (D-68-3), as a PostgreSQL pattern: the prefix (an encoded slash taken for a slash), then the secret segment.</summary>
-    public const string Pattern = "(/api/files/links(/|%2[fF]))[^/?#[:space:]]+";
+    public const string Pattern = "((/|%2[fF])api(/|%2[fF])files(/|%2[fF])links(/|%2[fF]))[^/?#[:space:]]+";
 
     public const string Sql = $$"""
         DO $plan68$

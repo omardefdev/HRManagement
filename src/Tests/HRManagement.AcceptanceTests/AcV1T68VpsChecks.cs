@@ -163,7 +163,10 @@ public partial class AcOps36VpsBootTests
         Directory.CreateDirectory(dir!);
 
         var values = new SortedDictionary<string, string>(StringComparer.Ordinal);
-        var tag = V1T68RunningTag();
+        // The *_VPS_TAG values are the tag the checks expect of the server: the one about to be deployed when the baseline is taken
+        // before a deploy (refresh-picture.ps1 -Baseline -DeployTag), the running one for a later reading.
+        var runningTag = V1T68RunningTag();
+        var tag = Environment.GetEnvironmentVariable("VPS_PICTURE_DEPLOY_TAG") is { Length: > 0 } deploying ? deploying : runningTag;
         foreach (var plan in new[] { "PAY059", "SEP060", "SEP061", "SEP062", "SEP063", "SEP064" })
             values[$"{plan}_VPS_TAG"] = tag;
         values["PAY054_VPS_VERSIONS_MD5"] = Pay54Versions().Split('|')[^1];
@@ -195,7 +198,7 @@ public partial class AcOps36VpsBootTests
         values["SEP062_VPS_REALM_ENABLED"] = Sep62Keycloak($"select count(*) from user_entity where realm_id = {Sep62RealmId} and enabled and service_account_client_link is null");
 
         var takenAt = DateTime.UtcNow.ToString("o");
-        var env = new StringBuilder($"# PLAN-68 picture of the demo server, {takenAt}, tag {tag} (scripts/vps/refresh-picture.ps1; read-only)\n");
+        var env = new StringBuilder($"# PLAN-68 picture of the demo server, {takenAt}, running {runningTag}, expected tag {tag} (scripts/vps/refresh-picture.ps1; read-only)\n");
         foreach (var (key, value) in values)
             env.Append(key).Append('=').Append(value).Append('\n');
         await File.WriteAllTextAsync(Path.Combine(dir!, "picture.env"), env.ToString());
@@ -209,7 +212,7 @@ public partial class AcOps36VpsBootTests
                     tables[$"{database}.{cells[0]}"] = $"{cells[1]}|{cells[2]}";
             }
         await File.WriteAllTextAsync(Path.Combine(dir!, "tables.json"),
-            JsonSerializer.Serialize(new { takenAtUtc = takenAt, tag, tables }, new JsonSerializerOptions { WriteIndented = true }));
+            JsonSerializer.Serialize(new { takenAtUtc = takenAt, runningTag, expectedTag = tag, tables }, new JsonSerializerOptions { WriteIndented = true }));
 
         var declared = typeof(AcOps36VpsBootTests).Assembly.GetTypes()
             .SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Instance))
@@ -223,7 +226,7 @@ public partial class AcOps36VpsBootTests
         Assert.True(tables.Count > 100, $"only {tables.Count} tables read");
         Assert.NotEmpty(declared);
         Assert.All(values, v => Assert.False(string.IsNullOrWhiteSpace(v.Value), $"{v.Key} has no value"));
-        recorder.WriteScenarioDbChecks(new { tag, values = values.Count, tables = tables.Count, declarations = declared.Count });
+        recorder.WriteScenarioDbChecks(new { runningTag, expectedTag = tag, values = values.Count, tables = tables.Count, declarations = declared.Count });
         recorder.WriteResult("Pass");
     }
 

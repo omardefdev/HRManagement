@@ -2,8 +2,8 @@ namespace HRManagement.AcceptanceTests;
 
 /// <summary>
 /// PLAN-68 (§6, D-68-6, P-9): the stored values the server checks compare with (<c>PAY059_VPS_*</c>, <c>SEP060_VPS_*</c> and the
-/// others), taken by one tool, <c>scripts/vps/refresh-picture.ps1</c>, after each deploy and after a pass of the checks that write; never
-/// filled by hand. A variable set in the environment still wins; otherwise the value comes from the tool's file
+/// others), taken by one tool, <c>scripts/vps/refresh-picture.ps1 -Baseline -DeployTag</c>, before the deploy (a picture taken after it
+/// would compare the server with itself); never filled by hand. A variable set in the environment still wins; otherwise the value comes from the tool's file
 /// (<c>VPS_PICTURE_FILE</c>, by default <c>artifacts/vps/picture.env</c>: <c>KEY=VALUE</c> lines, git-ignored).
 /// </summary>
 public static class VpsPicture

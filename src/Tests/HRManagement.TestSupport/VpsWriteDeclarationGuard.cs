@@ -36,7 +36,7 @@ public static class VpsWriteDeclarationGuard
     ];
 
     private static readonly Regex StackWrite = new(
-        @"\bdocker\s+(?:start|restart|stop|rm|run|compose\s+(?:up|run|restart|stop))\b|\bCompose\(\s*\$?""(?:up|run)\b|\bcompose\s+(?:up|run)\b|remote-deploy\.sh\s+deploy|kcadm\.sh\s+(?:create|update|delete)\b",
+        @"\bdocker\s+(?:start|restart|stop|rm|run|compose\s+(?:up|run|restart|stop))\b|\bCompose\(\s*\$?""(?:up|run)\b|\bcompose\s+(?:up|run)\b|remote-deploy\.sh\s+deploy|kcadm\.sh\s+(?:create|update|delete|set-password|add-roles|remove-roles)\b|VpsKeycloakAdmin\.Script\(\s*\$?""(?:create|update|delete|set-password|add-roles|remove-roles)\b|\bKcadm\(\s*\$?""(?:create|update|delete|set-password|add-roles|remove-roles)\b",
         RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     private static readonly Regex SqlWrite = new(
@@ -89,12 +89,40 @@ public static class VpsWriteDeclarationGuard
         return found.Distinct(StringComparer.Ordinal).ToList();
     }
 
-    /// <summary>The tables a body's SQL writes into, a statement rolled back on its own line left out.</summary>
-    public static IReadOnlyList<string> SqlWrites(string body) =>
-        body.Split('\n')
-            .Where(line => !line.Contains("rollback;", StringComparison.OrdinalIgnoreCase))
-            .SelectMany(line => SqlWrite.Matches(line).Select(m => m.Groups["t"].Value))
+    /// <summary>The seam of two C# string literals joined by <c>+</c> (on one line or across lines): the SQL reads on through it.</summary>
+    private static readonly Regex Concatenation = new(@"""\s*\+\s*\$?@?""", RegexOptions.Compiled);
+
+    /// <summary>
+    /// The tables a body's SQL writes into, a statement rolled back on its own line left out. The lines are read together, the seams
+    /// of concatenated literals removed, so a statement split across lines (<c>update "X"</c>, then <c>set</c> on the next) is found.
+    /// </summary>
+    public static IReadOnlyList<string> SqlWrites(string body)
+    {
+        var kept = string.Join('\n', body.Split('\n').Where(line => !line.Contains("rollback;", StringComparison.OrdinalIgnoreCase)));
+        return SqlWrite.Matches(Concatenation.Replace(kept, string.Empty))
+            .Select(m => m.Groups["t"].Value)
             .Distinct(StringComparer.Ordinal)
+            .ToList();
+    }
+
+    /// <summary>
+    /// PLAN-68 (review): nothing runs inside the demo's Keycloak container. Each line of a server check or demo tool that runs
+    /// <c>docker exec</c> against it (by <c>$kc</c>, <c>{kc}</c> or its name) is reported; kcadm goes through <c>VpsKeycloakAdmin</c>.
+    /// </summary>
+    private static readonly Regex DockerExec = new(@"docker\s+exec\s+(?:-[\w-]+\s+)*(?<container>\S+)", RegexOptions.Compiled);
+
+    /// <summary>The container argument names the Keycloak container: <c>{kc}</c>, <c>$kc</c> (quoted or not), or a name with keycloak in it.</summary>
+    private static bool IsKeycloak(string container)
+    {
+        var bare = container.Replace("\\\"", "", StringComparison.Ordinal).Trim('"', '\'');
+        return bare is "{kc}" or "$kc" or "${kc}" || bare.Contains("keycloak", StringComparison.OrdinalIgnoreCase);
+    }
+
+    public static IReadOnlyList<string> KeycloakExecs(string file, string text) =>
+        text.Replace("\r\n", "\n").Split('\n')
+            .Select((line, i) => (line, i))
+            .Where(x => DockerExec.Matches(x.line).Any(m => IsKeycloak(m.Groups["container"].Value)))
+            .Select(x => $"{file}:{x.i + 1} runs a command inside the Keycloak container: {x.line.Trim()}")
             .ToList();
 
     public static VpsWriteDeclaration? DeclarationOf(VpsCheckSource check)

@@ -35,5 +35,44 @@ public class VpsCheckWriteDeclarationArchitectureTests
         Assert.DoesNotContain(problems, p => p.Contains("AC_PLANTED_vps_reads_only", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public void No_server_check_or_demo_tool_runs_a_command_inside_the_demo_keycloak_container()
+    {
+        var files = VpsWriteDeclarationGuard.ServerCheckFiles(RepoPaths.Root)
+            .Concat(Directory.EnumerateFiles(Path.Combine(RepoPaths.Root, "src", "Tests", "HRManagement.AcceptanceTests", "DemoTools"), "*.cs"))
+            .ToList();
+        var problems = files.SelectMany(f => VpsWriteDeclarationGuard.KeycloakExecs(Rel(f), global::System.IO.File.ReadAllText(f))).ToList();
+        Assert.True(problems.Count == 0, "Run kcadm through VpsKeycloakAdmin and read Keycloak's environment with docker inspect:\n" + string.Join('\n', problems));
+    }
+
+    [Fact]
+    public void The_keycloak_rule_names_an_exec_into_keycloak_and_not_one_into_postgresql()
+    {
+        const string sample = """
+            var (a, _) = Sh($"docker exec -i {kc} sh -c {Q("kcadm.sh get realms")}");
+            KEYCLOAK_ADMIN=$(docker exec "$kc" printenv KEYCLOAK_ADMIN) \
+            "KEYCLOAK_ADMIN=$(docker exec hrm-keycloak printenv KEYCLOAK_ADMIN) " +
+            var (b, _) = Sh($"docker exec -i {pg} sh -c {Q("psql -X -h postgresql -U keycloak -d hr_core_db")}");
+            var c = $"docker inspect -f '{{{{.Config.Image}}}}' {kc}";
+            """;
+
+        var found = VpsWriteDeclarationGuard.KeycloakExecs("Sample.cs", sample);
+
+        Assert.Equal(["Sample.cs:1", "Sample.cs:2", "Sample.cs:3"], found.Select(f => f.Split(' ')[0]).ToArray());
+    }
+
+    [Fact]
+    public void A_statement_split_across_lines_and_a_kcadm_write_verb_are_writes()
+    {
+        const string body = """
+                Sql("payroll_db", "update \"EmployeePayProfiles\" " +
+                    "set \"BaseSalary\" = 1 where false");
+                Sh($"kc=x\n" + VpsKeycloakAdmin.Script("set-password -r hrmanagement --username someone --new-password x"));
+            """;
+
+        Assert.Equal(["EmployeePayProfiles"], VpsWriteDeclarationGuard.SqlWrites(body));
+        Assert.Contains(VpsWriteDeclarationGuard.Writes(body), w => w.Contains("set-password", StringComparison.Ordinal));
+    }
+
     private static string Rel(string path) => Path.GetRelativePath(RepoPaths.Root, path).Replace('\\', '/');
 }

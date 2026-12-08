@@ -284,8 +284,8 @@ public partial class AcOps36VpsBootTests
         Assert.Equal("0", Pay55Count($"\"Status\" in (0, 1) and {Pay55Mine}"));        // and no account of the checks was left so
         Assert.Equal("0", notTheChecks);                                               // every account is the checks' or the preparation's
         Assert.Equal("0|0", pinned);                                                   // and no line or snapshot pins any other
-        // The salary and the grade of every active profile, as in the picture; the whole row too, but for what the repair filled
-        // (PAY055_VPS_PROFILES_MD5 is given only when the repair's report says it filled nothing).
+        // The salary and the grade of every active profile, as in the picture; the whole row too. PLAN-68: the picture is the baseline
+        // taken before the deploy (refresh-picture.ps1 -Baseline); PLAN-55's repair has long run, so the whole row is compared too.
         if (pictureAmounts is not null) Assert.Equal(pictureAmounts, profiles[2]);
         if (pictureProfiles is not null) Assert.Equal(pictureProfiles, profiles[1]);
         recorder.WriteResult("Pass");

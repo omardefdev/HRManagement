@@ -28,6 +28,10 @@ public class GatewayAuditPathRedactionTests
     [InlineData("/API/Files/LINKS/" + LinkValue, "/API/Files/LINKS/[redacted]")]
     [InlineData("/api/files/links%2F" + LinkValue, "/api/files/links%2F[redacted]")]
     [InlineData("/api/files/links%2f" + LinkValue + "?download=1", "/api/files/links%2f[redacted]?download=1")]
+    // PLAN-68 review: a percent-encoded letter of the prefix (Kestrel decodes it to the route; a raw URI keeps it), an encoded slash anywhere.
+    [InlineData("/api/files/link%73/" + LinkValue, "/api/files/link%73/[redacted]")]
+    [InlineData("/%61pi/FILES/%6C%69nks/" + LinkValue, "/%61pi/FILES/%6C%69nks/[redacted]")]
+    [InlineData("/api%2Ffiles%2Flinks%2F" + LinkValue, "/api%2Ffiles%2Flinks%2F[redacted]")]
     [InlineData("http://file-storage-web:8080/api/files/links/" + LinkValue, "http://file-storage-web:8080/api/files/links/[redacted]")]
     [InlineData("Request starting HTTP/1.1 GET http://hr-gateway:8080/api/files/links/" + LinkValue + " - - -",
         "Request starting HTTP/1.1 GET http://hr-gateway:8080/api/files/links/[redacted] - - -")]
@@ -119,7 +123,9 @@ public class GatewayAuditPathRedactionTests
             new LogEventProperty("Path", new ScalarValue("/api/files/links/" + LinkValue)),
             new LogEventProperty("targetUrl", new ScalarValue("http://file-storage-web:8080/api/files/links/" + LinkValue)),
             new LogEventProperty("RequestPath", new ScalarValue("/api/files/links/" + LinkValue)),
-            new LogEventProperty("StatusCode", new ScalarValue(200))
+            new LogEventProperty("StatusCode", new ScalarValue(200)),
+            // PLAN-68 review: an HttpClient's request URI is logged as a Uri, not a string.
+            new LogEventProperty("Uri", new ScalarValue(new Uri("http://file-storage-web:8080/api/files/links/" + LinkValue)))
         ]);
 
         new RedactedPathLogEnricher(Redactor).Enrich(logEvent, null!);
@@ -128,6 +134,7 @@ public class GatewayAuditPathRedactionTests
         Assert.Equal("Request starting \"GET\" \"/api/files/links/[redacted]\" -> \"http://file-storage-web:8080/api/files/links/[redacted]\"", rendered);
         Assert.Equal("\"/api/files/links/[redacted]\"", logEvent.Properties["RequestPath"].ToString());
         Assert.Equal("200", logEvent.Properties["StatusCode"].ToString());
+        Assert.Equal("\"http://file-storage-web:8080/api/files/links/[redacted]\"", logEvent.Properties["Uri"].ToString());
     }
 
     [Fact]

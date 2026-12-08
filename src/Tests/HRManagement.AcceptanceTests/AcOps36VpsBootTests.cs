@@ -88,7 +88,7 @@ public partial class AcOps36VpsBootTests
     private static readonly JsonSerializerOptions EvidenceJson = new() { WriteIndented = true };
 
     private static void Keep(EvidenceRecorder recorder, string kind, object value) =>
-        File.WriteAllText(Path.Combine(recorder.Folder, $"{recorder.ScenarioKey}-{kind}.json"), JsonSerializer.Serialize(value, EvidenceJson));
+        recorder.WriteText($"{recorder.ScenarioKey}-{kind}.json", JsonSerializer.Serialize(value, EvidenceJson));
 
     private static void After(EvidenceRecorder recorder, object value)
     {

@@ -158,6 +158,27 @@ public class TenantIdMiddlewareResolutionTests
         Assert.Equal(TenantCallerKind.User, r.Caller);
     }
 
+    [Fact]
+    public void Gateway_a_cookie_session_named_like_a_service_account_without_azp_is_still_a_user()
+    {
+        // PLAN-68 review: the OIDC cookie keeps no azp, so a name would decide in ServiceCallerPrincipal.IsServiceAccount; here it never does.
+        var user = new ClaimsPrincipal(new ClaimsIdentity([new Claim("preferred_username", "service-account-svc-payroll")], "Cookies"));
+        var r = Gateway(Request(user, header: TenantA));
+        Assert.Null(r.TenantId);
+        Assert.False(r.FromHeader);
+        Assert.Equal(TenantCallerKind.User, r.Caller);
+        Assert.True(r.HeaderIgnored);
+    }
+
+    [Fact]
+    public void Gateway_a_token_of_an_unknown_client_is_not_a_service_account()
+    {
+        var user = new ClaimsPrincipal(new ClaimsIdentity([new Claim("azp", "svc-unknown"), new Claim("preferred_username", "service-account-svc-unknown")], "test"));
+        var r = Gateway(Request(user, header: TenantA));
+        Assert.Null(r.TenantId);
+        Assert.Equal(TenantCallerKind.User, r.Caller);
+    }
+
     // ---------------------------------------------------------------------------------------------- a service
 
     [Fact]

@@ -199,6 +199,39 @@ Finished (UTC) P4: 2026-12-08T09:27:50Z
 
 Finished (UTC) P5: 2026-12-08T10:23:02Z
 
+## P6 - the local stack and the independent review
+
+- Service images: 16 built from a5fd3f6f in 27 min (10:25-10:52Z; first 217 s, then 68-108 s each with the restore cached).
+- Independent review (one fresh subagent, read-only, ran beside the builds; 18 min): 12 findings. Each was checked against the
+  code before any change; the high one by reading (the `docker exec -i {kc}` lines are plain). Triage and fixes:
+  1. High, confirmed: AC-OPS-39's kcadm and its `printenv KC_DB_PASSWORD`, the realm check's two `printenv`, and the demo tool ran
+     inside the demo's Keycloak container. Fixed: `VpsKeycloakAdmin` (kcadm in a sibling container, environment by docker inspect);
+     a new architecture test names any `docker exec` into Keycloak in a server check or demo tool.
+  2. Medium, confirmed in the docs and the script header: the picture was to be taken after the deploy (a self-comparison). Fixed:
+     `refresh-picture.ps1 -Baseline -DeployTag` before the deploy writes the values (the *_VPS_TAG ones are the tag about to be
+     deployed); later readings are for -Compare only. The checks' code was already right.
+  3. Medium, confirmed: UX-67's leftover clean-up matched hradmin's unedited drafts. Fixed: only ids, from a ledger on this machine
+     and the four known leftovers (read on the demo, their templates in the check's own order).
+  4. Medium: the SEP-60 clean-up retry. Kept (a clean-up, its retries visible as cleanup-cancel-N steps in the evidence); the race
+     is recorded for the owner as an unconfirmed product finding (nightly 47807852623, "Draft after the cancellation").
+  5. Medium, confirmed: the temp-table rule read comments and literals. Fixed: comments and complete literals stripped before the
+     create is looked for; a dropped table or any search_path change refuses; six new cases.
+  6. Low-medium, confirmed on a throwaway Caddy 2.8.4: without a global filter the error log carried the token once. Fixed: `log
+     default` with the same filter; the prefix matched with any character percent-encoded (C# redactor too, and a Uri-typed log
+     property); proof: 4 downloads (plain, upper case + link%73, %2F, %61pi) -> 8 redactions, 0 tokens, in both logs.
+  7. Low, confirmed: a cookie session has no azp, so a name could make a service account. Fixed: the resolver's caller kind needs
+     azp/client_id of a known service client. The drift report now counts service accounts by serviceAccountClientLink, reads the
+     realm's user profile, and lists no one when tenant_id is hidden from the admin API (the demo realm's case) or unprovable.
+  8. Low, confirmed: keycloak_db wholly "system" in the comparison; a write split across lines; kcadm write verbs. Fixed all three.
+  9. Low: the scrub's pattern took %2F at the last slash only (fixed, every slash); the re-seal and the WORM exports documented
+     (the exports keep the pre-scrub hashes; tokens there expired five minutes after issue).
+  10. Low, confirmed: unreadable annotations and a committed summary with no event passed. Both refused now, with tests.
+  11. Low: AC-OPS-38 blocked from about 2026-12-21 (the period reaches 2027, no balances: LVA-B, PLAN-71) - as P-9 says; reported.
+  12. Low: three tests wrote evidence files without the recorder's redaction; now every such write goes through
+      `EvidenceRecorder.WriteText` (seven call sites). The committed AC-29 evidence still holds expired tokens; it is replaced by
+      main's run in the evidence PR, which adds a guard against an unredacted link in committed evidence (P9).
+- Because the fixes touch ServiceDefaults, every service image is rebuilt before the stack.
+
 ## Status
 
 P0-P5 committed. P6 in progress. No server change.

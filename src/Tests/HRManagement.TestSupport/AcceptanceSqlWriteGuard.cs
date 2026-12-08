@@ -155,6 +155,20 @@ public static class AcceptanceSqlWriteGuard
         return writes.OrderBy(w => w.Line).ToList();
     }
 
+    /// <summary>A complete SQL string literal (kept, as two quotes) or comment (dropped), in the text before a write.</summary>
+    private static readonly Regex LiteralOrComment = new(@"'(?:[^']|'')*'|--[^\n]*|/\*.*?\*/", RegexOptions.Singleline | RegexOptions.Compiled);
+
+    /// <summary>A change of the search path: after it an unqualified name may resolve to a permanent table first.</summary>
+    private static readonly Regex SearchPath = new(@"\bsearch_path\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    private static readonly Regex DropTable = new(
+        @"\bdrop\s+table\s+(?:if\s+exists\s+)?(?<t>" + Identifier + ")", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    /// <summary>
+    /// The write goes into a temporary table the same SQL text created before it: an unqualified or <c>pg_temp</c> name, created by
+    /// <c>create temp table</c> outside any SQL comment or string literal (PLAN-68 review: a commented or quoted create made a write
+    /// into a permanent table pass), not dropped again before the write, and no change of <c>search_path</c> anywhere before it.
+    /// </summary>
     private static bool IntoOwnTempTable(string joined, int unitStart, int writeIndex)
     {
         var target = WriteTarget.Match(joined, writeIndex);
@@ -163,13 +177,26 @@ public static class AcceptanceSqlWriteGuard
         var (schema, name) = Split(target.Groups["t"].Value);
         if (schema is not null && schema != "pg_temp")
             return false;
-        foreach (Match created in CreateTempTable.Matches(joined[unitStart..writeIndex]))
+        var before = joined[unitStart..writeIndex];
+        if (SearchPath.IsMatch(before))
+            return false;
+        var code = LiteralOrComment.Replace(before, m => m.Value.StartsWith('\'') ? "''" : " ");
+        var createdAt = -1;
+        foreach (Match created in CreateTempTable.Matches(code))
         {
             var (_, createdName) = Split(created.Groups["t"].Value);
             if (createdName == name)
-                return true;
+                createdAt = created.Index;
         }
-        return false;
+        if (createdAt < 0)
+            return false;
+        foreach (Match dropped in DropTable.Matches(code, createdAt))
+        {
+            var (_, droppedName) = Split(dropped.Groups["t"].Value);
+            if (droppedName == name)
+                return false;
+        }
+        return true;
     }
 
     /// <summary>A written identifier as PostgreSQL reads it: a quoted part keeps its case, a plain one is folded to lower case.</summary>

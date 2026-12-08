@@ -44,6 +44,7 @@ public sealed class GatewayAuditPathScrubMigrationPostgreSqlTests(PostgreSqlFixt
             "/api/files/links%2F" + LinkValue,
             "/api/files/linksets/keep-this",
             "/api/files/links/",
+            "/api%2Ffiles%2Flinks%2F" + LinkValue,
         };
         var start = new DateTimeOffset(2026, 12, 1, 8, 0, 0, TimeSpan.Zero);
         var prev = AuditHashChain.GenesisPrevHash;
@@ -103,6 +104,7 @@ public sealed class GatewayAuditPathScrubMigrationPostgreSqlTests(PostgreSqlFixt
                 "/api/files/links%2F[redacted]",
                 "/api/files/linksets/keep-this",
                 "/api/files/links/",
+                "/api%2Ffiles%2Flinks%2F[redacted]",
             ],
             rows.Select(r => r.Path));
         Assert.All(rows, r => Assert.DoesNotContain(LinkValue, r.Path, StringComparison.Ordinal));

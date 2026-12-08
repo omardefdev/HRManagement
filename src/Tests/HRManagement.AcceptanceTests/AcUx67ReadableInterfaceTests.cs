@@ -260,7 +260,7 @@ public class AcUx67ReadableInterfaceTests
             var auditorResults = await Ux067PageProbe.ProbeAsync(chromium.Browser, BaseUrl, auditor, Ux067PageProbe.AuditorPages, [(1366, 768)],
                 Path.Combine(r.Folder, "csp-pages-auditor"));
             var results = adminResults.Concat(auditorResults).ToList();
-            await File.WriteAllTextAsync(Path.Combine(r.Folder, "csp-pages.json"), Ux067PageProbe.ToJson(results));
+            r.WriteText("csp-pages.json", Ux067PageProbe.ToJson(results));
             r.WriteScenarioSteps(string.Join("\n", results.Select(x => x.Resolved
                 ? $"- {x.Name}: HTTP {x.Status}, {x.CspHeaders} header(s), {x.CspPolicies} policy, {x.ReportOnlyPolicies} report-only, {x.Violations.Count} violation(s){(x.Note is null ? "" : $" ({x.Note})")}"
                 : $"- {x.Name}: no record of this kind on the stack{(x.Optional ? " (optional)" : "")} — {x.Note}")));
@@ -738,7 +738,7 @@ public class AcUx67ReadableInterfaceTests
         {
             var folder = Path.Combine(r.Folder, "screenshots");
             var results = await Ux067PageProbe.ProbeAsync(chromium.Browser, BaseUrl, admin, pages, [(1366, 768), (390, 844)], folder);
-            await File.WriteAllTextAsync(Path.Combine(r.Folder, "screenshots.json"), Ux067PageProbe.ToJson(results));
+            r.WriteText("screenshots.json", Ux067PageProbe.ToJson(results));
             var failures = results.Where(x => !x.Passes).Select(x => $"{x.Name}: {x.CspPolicies} policies, {x.Violations.Count} violations {x.Note}").ToList();
             Assert.True(failures.Count == 0, string.Join("\n", failures));
             Assert.All(results.Where(x => x.Resolved), x => Assert.Equal(2, x.Screenshots.Count));

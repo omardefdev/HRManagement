@@ -38,7 +38,18 @@ public static class TenantCallerKind
             return Anonymous;
         if (user.IsInRole(HrManagementRoles.PlatformAdmin))
             return PlatformAdmin;
-        return ServiceCallerPrincipal.IsServiceAccount(user) ? ServiceAccount : User;
+        return IsServiceClient(user) ? ServiceAccount : User;
+    }
+
+    /// <summary>
+    /// PLAN-68 (review): a service account here is a token whose <c>azp</c> (or <c>client_id</c>) names one of the platform's service
+    /// clients. Unlike <see cref="ServiceCallerPrincipal.IsServiceAccount"/>, a user's name never decides: a cookie session carries no
+    /// <c>azp</c>, so a person named <c>service-account-x</c> would otherwise choose a tenant by header at the gateway.
+    /// </summary>
+    public static bool IsServiceClient(System.Security.Claims.ClaimsPrincipal user)
+    {
+        var client = user.FindFirst("azp")?.Value ?? user.FindFirst("client_id")?.Value;
+        return !string.IsNullOrWhiteSpace(client) && ServiceClientIds.All.Contains(client, StringComparer.OrdinalIgnoreCase);
     }
 }
 

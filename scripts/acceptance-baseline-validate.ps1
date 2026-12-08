@@ -19,7 +19,8 @@ param(
     # Tests only: skip the GitHub call that proves the run exists (the fixtures carry a made-up run id).
     [switch]$SkipRunLookup,
     # Tests only: a JSON file that stands for GitHub's answers about the run (PLAN-68): { "run": { repository: { full_name }, conclusion, event,
-    # head_branch, head_sha }, "jobs": [ { name, conclusion } ], "onMain": true|false, "annotations": [ "..." ] }.
+    # head_branch, head_sha }, "jobs": [ { name, conclusion } ], "onMain": true|false, "annotations": [ "..." ], "annotationsError": "..." (optional:
+    # the annotations call failed) }.
     [string]$RunRecord = ""
 )
 
@@ -91,14 +92,22 @@ function Get-OnlineRunProblems([string]$RunId, [string]$SummaryEvent, [string]$S
     if (-not $onMain) { $problems += "Run ${RunId}: its commit $([string]$run.head_sha) is not in main's history." }
 
     # Fullness: every stage job of the scope succeeded in the run's last attempt, none skipped; the merge saw no narrowed scope.
-    if ($null -ne $record) { $jobs = @($record.jobs); $annotations = @($record.annotations) }
+    if ($null -ne $record) {
+        $jobs = @($record.jobs); $annotations = @($record.annotations)
+        if (@($jobs | Where-Object { [string]$_.name -eq "Acceptance" }).Count -eq 0) { $problems += "Run ${RunId}: no Acceptance job; whether the run was narrowed cannot be read." }
+        if ($record.PSObject.Properties.Name -contains "annotationsError") { $problems += "Run ${RunId}: the Acceptance job's annotations could not be read; whether the run was narrowed is unknown." }
+    }
     else {
         $jobsRaw = & gh api "repos/$Repository/actions/runs/$RunId/jobs?per_page=100&filter=latest" 2>$null
         $jobs = if ($LASTEXITCODE -eq 0 -and $jobsRaw) { @((($jobsRaw -join "`n") | ConvertFrom-Json).jobs) } else { @() }
         $annotations = @()
-        foreach ($job in @($jobs | Where-Object { [string]$_.name -eq "Acceptance" })) {
+        # PLAN-68 (review): an Acceptance job whose annotations cannot be read leaves the run's scope unknown, so it is refused, not passed.
+        $acceptanceJobs = @($jobs | Where-Object { [string]$_.name -eq "Acceptance" })
+        if ($acceptanceJobs.Count -eq 0) { $problems += "Run ${RunId}: no Acceptance job; whether the run was narrowed cannot be read." }
+        foreach ($job in $acceptanceJobs) {
             $notes = & gh api "repos/$Repository/check-runs/$($job.id)/annotations" --jq '.[].message' 2>$null
-            if ($LASTEXITCODE -eq 0 -and $notes) { $annotations += @($notes) }
+            if ($LASTEXITCODE -ne 0) { $problems += "Run ${RunId}: the Acceptance job's annotations could not be read; whether the run was narrowed is unknown."; continue }
+            if ($notes) { $annotations += @($notes) }
         }
     }
     $scopePathOnline = if ([System.IO.Path]::IsPathRooted($Scope)) { $Scope } else { Join-Path $RepoRoot $Scope }
@@ -202,6 +211,10 @@ else {
             $ciEvent = [string]$summary.ciEvent
             $ciRef = [string](Get-AcceptanceProperty $summary "ciRef")
             $inputs = Get-AcceptanceProperty $summary "ciInputs"
+            # PLAN-68 (review): a committed summary names its run's event; without it no event rule applies, so it is refused.
+            if ([string]::IsNullOrWhiteSpace($ciEvent)) {
+                [void]$failures.Add("Run ${runId}: the committed summary names no CI event; the evidence of record states the kind of its run.")
+            }
             if ($ciEvent -in @("workflow_dispatch", "schedule")) {
                 foreach ($problem in @(Get-RunScopeProblems -RunId $runId -Event $ciEvent -Ref $ciRef -Inputs $inputs -Where "the summary")) { [void]$failures.Add($problem) }
                 foreach ($folder in @(Get-ChildItem -LiteralPath $evidencePath -Filter "metadata.json" -Recurse -File)) {

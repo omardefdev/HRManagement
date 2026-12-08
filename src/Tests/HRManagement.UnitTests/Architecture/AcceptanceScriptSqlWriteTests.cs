@@ -161,6 +161,47 @@ public class AcceptanceScriptSqlWriteTests
     }
 
     [Fact]
+    public void A_create_in_a_comment_or_a_literal_a_dropped_table_or_a_changed_search_path_makes_no_temporary_table()
+    {
+        // PLAN-68 review: each of these writes reaches a permanent table, though the text "creates" a temporary one of that name.
+        const string script = """
+            $a = @'
+            -- create temp table "Employees"(x int);
+            insert into "Employees" values (1);
+            '@
+            $b = @'
+            /* create temp table "Employees"(x int); */
+            insert into "Employees" values (2);
+            '@
+            $c = @'
+            select 'create temp table "Employees"(x int)';
+            insert into "Employees" values (3);
+            '@
+            $d = @'
+            create temp table "Employees"(x int);
+            drop table "Employees";
+            insert into "Employees" values (4);
+            '@
+            $e = @'
+            create temp table "Employees"(x int);
+            set search_path = public, pg_temp;
+            insert into "Employees" values (5);
+            '@
+            $f = @'
+            create temp table t2(x int); -- a comment after the create
+            select '--not a comment';
+            insert into t2 values (6);
+            '@
+            """;
+
+        var writes = FindSqlWrites("scripts/acceptance-sample.ps1", script);
+
+        Assert.Equal(
+            [("INSERT", 3, false), ("INSERT", 7, false), ("INSERT", 11, false), ("INSERT", 16, false), ("INSERT", 21, false), ("INSERT", 26, true)],
+            writes.Select(w => (w.Statement, w.Line, w.IntoOwnTempTable)).ToArray());
+    }
+
+    [Fact]
     public void The_reader_finds_each_statement_shape_and_skips_comments()
     {
         const string script = """

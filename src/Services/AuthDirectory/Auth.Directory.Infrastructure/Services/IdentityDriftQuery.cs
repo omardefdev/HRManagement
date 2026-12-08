@@ -113,6 +113,15 @@ public sealed class IdentityDriftQuery(
             return new RealmUsersWithoutTenant(false, 0, 0, [], 0, [], $"تعذّرت قراءة مديري المنصة: {admins.Result.Detail}");
         var adminIds = (admins.Value ?? []).ToHashSet(StringComparer.Ordinal);
 
+        // PLAN-68 (review): the admin API shows tenant_id only when the realm's user profile lets the admin see it; otherwise every
+        // user would read as without it. Unreadable profile: a user who shows tenant_id proves it visible; none, and nothing is listed.
+        var visibility = await keycloak.AttributeVisibleToAdminAsync(KeycloakUserProvisioningService.TenantIdAttribute, ct);
+        bool? visible = visibility.Result.Outcome == KeycloakOutcome.Succeeded ? visibility.Value : null;
+        if (visible == false)
+            return new RealmUsersWithoutTenant(false, 0, 0, [], 0, [],
+                "ملف المستخدم في المجال لا يُظهر tenant_id لواجهة الإدارة: لا يُعرف من بلا جهة (the realm's user profile hides tenant_id from the admin API)");
+        var anyWithTenant = false;
+
         var examined = 0;
         var serviceAccounts = 0;
         var platformAdmins = new List<string>();
@@ -129,8 +138,12 @@ public sealed class IdentityDriftQuery(
             {
                 examined++;
                 if (!string.IsNullOrWhiteSpace(user.Attribute(KeycloakUserProvisioningService.TenantIdAttribute)))
+                {
+                    anyWithTenant = true;
                     continue;
-                if (user.Username.StartsWith("service-account-", StringComparison.OrdinalIgnoreCase))
+                }
+                // A service account by Keycloak's own link: a person named service-account-* is listed like anyone else.
+                if (user.IsServiceAccount)
                     serviceAccounts++;
                 else if (adminIds.Contains(user.Id))
                     platformAdmins.Add(user.Username);
@@ -143,10 +156,17 @@ public sealed class IdentityDriftQuery(
             }
 
             if (batch.Count < RealmPageSize)
-                return new RealmUsersWithoutTenant(true, examined, serviceAccounts, platformAdmins, othersCount, others, null);
+                return Unproven()
+                    ?? new RealmUsersWithoutTenant(true, examined, serviceAccounts, platformAdmins, othersCount, others, null);
         }
 
-        return new RealmUsersWithoutTenant(true, examined, serviceAccounts, platformAdmins, othersCount, others,
+        RealmUsersWithoutTenant? Unproven() =>
+            visible is null && !anyWithTenant && othersCount > 0
+                ? new RealmUsersWithoutTenant(false, examined, serviceAccounts, platformAdmins, 0, [],
+                    $"تعذّرت قراءة ملف المستخدم ولا يُظهر أي مستخدم tenant_id: لا يُعرف من بلا جهة ({visibility.Result.Detail})")
+                : null;
+
+        return Unproven() ?? new RealmUsersWithoutTenant(true, examined, serviceAccounts, platformAdmins, othersCount, others,
             $"قُرئ أول {RealmMaxPages * RealmPageSize} مستخدم فقط");
     }
 }

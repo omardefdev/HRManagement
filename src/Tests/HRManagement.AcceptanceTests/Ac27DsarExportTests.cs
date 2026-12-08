@@ -31,7 +31,7 @@ public class Ac27DsarExportTests
             http,
             new { requestType = DsarRequestType.Access, subjectEmployeeId = AcceptanceSeedIds.EmpBr1Id, notes = "AC-27 acceptance" },
             "مصدر بيانات الموظف لطلبات الوصول غير متاح في بيئة القبول", "The employee DSAR sources are unavailable in the acceptance stack.");
-        File.WriteAllText(Path.Combine(recorder.Folder, "package.json"), outcome.PackageJson);
+        recorder.WriteText("package.json", outcome.PackageJson);
 
         recorder.WriteAudit(new { source = "compliance_db.DsarRequests", outcome.DsarId, exporter = officer.Id, outcome.PackageHash, stored = outcome.Stored });
         recorder.WriteScenarioDbChecks(new

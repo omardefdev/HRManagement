@@ -85,8 +85,40 @@ public partial class AcOps36VpsBootTests
         await page.WaitForLoadStateAsync(LoadState.DOMContentLoaded);
     }
 
+    /// <summary>
+    /// The four drafts stopped UX-67 runs left on the demo (read 2026-12-08): each a copy hradmin's session made of the next template in
+    /// the check's own order (Domain descending), with its copy as its only edit.
+    /// </summary>
+    private static readonly string[] Ux67KnownLeftovers =
+    [
+        "c3d4aef7-780a-4ebf-abac-95641f107709", // IDCard.Lifecycle, 2026-11-27 19:58Z
+        "1a63fc4c-4ca5-4df7-8c29-3414aa2e8723", // Core.Recruitment, 2026-11-27 21:25Z
+        "924de793-07a0-4072-93b1-d5b4320754a5", // Core.Establishment, 2026-12-07 19:10Z
+        "20117260-dccb-48c6-9a1c-ea7629e356a5", // Assets.Custody, 2026-12-07 20:29Z
+    ];
+
+    /// <summary>The ids of the drafts this check made and has not yet discarded, kept on this machine (git-ignored) across a stopped run.</summary>
+    private static class Ux67DraftLedger
+    {
+        private static string File => Path.Combine(AcceptanceHarness.RepoRoot, "artifacts", "vps", "ux67-drafts.txt");
+
+        public static IReadOnlyList<string> Ids() =>
+            System.IO.File.Exists(File)
+                ? System.IO.File.ReadAllLines(File).Select(l => l.Trim()).Where(l => Guid.TryParse(l, out _)).ToList()
+                : [];
+
+        public static void Add(string id)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(File)!);
+            System.IO.File.AppendAllLines(File, [id]);
+        }
+
+        public static void Remove(string id) =>
+            System.IO.File.WriteAllLines(File, Ids().Where(l => !string.Equals(l, id, StringComparison.Ordinal)));
+    }
+
     [SkippableFact]
-    [VpsWrites(VpsWriteKind.Data, "an approval request whose description is the UX-067 server-check marker (SQL, deleted after) and a policy draft discarded after, with its own drafts left by a stopped run", "hr_core_db.ApprovalRequests", "hr_core_db.ApprovalSteps", "hr_core_db.PolicyTemplateVersions", "hr_core_db.PolicyRules", "hr_core_db.PolicyVersionEdits")]
+    [VpsWrites(VpsWriteKind.Data, "an approval request whose description is the UX-067 server-check marker (SQL, deleted after) and a policy draft discarded after, with its own drafts left by a stopped run (by id: its ledger and the four known)", "hr_core_db.ApprovalRequests", "hr_core_db.ApprovalSteps", "hr_core_db.PolicyTemplateVersions", "hr_core_db.PolicyRules", "hr_core_db.PolicyVersionEdits")]
     public async Task AC_UX_67_vps_every_key_page_carries_one_policy_and_raises_no_violation()
     {
         var recorder = StartUx67("csp", "Demo server: the key pages, one CSP policy each and no securitypolicyviolation, with screenshots at two sizes");
@@ -106,15 +138,22 @@ public partial class AcOps36VpsBootTests
                 admin = await SignInAsync("hradmin", DemoPassword(), "/ui/hr-core/PolicyTemplates");
                 // PLAN-68 (P-9): a run stopped by the hang limit skips its finally and leaves its draft; the next run then took another
                 // template, so four drafts piled up on the demo (2026-11-27 and 2026-12-07) and AC-POL-49 read them. This check's own
-                // leftovers — a draft hradmin made of a non-leave template and never edited (its copy is its only edit) — are discarded
-                // first, through the editor's page, as the finally below does.
-                foreach (var leftover in Sql("hr_core_db",
-                             "select v.\"Id\" from \"PolicyTemplateVersions\" v join \"PolicyTemplates\" t on t.\"Id\" = v.\"PolicyTemplateId\" " +
-                             $"where v.\"Status\" = 'Draft' and t.\"Domain\" <> 'Contracts.Leave' and v.\"CreatedBy\" = '{KeycloakUserId("hradmin")}' " +
-                             "and (select count(*) from \"PolicyVersionEdits\" e where e.\"PolicyTemplateVersionId\" = v.\"Id\") = 1"))
+                // leftovers, and only those, are discarded first through the editor's page, as the finally below does: the drafts its
+                // runs recorded by id in a ledger on this machine before using them, and the four of those runs, named by id (PLAN-68
+                // review: matching hradmin's unedited drafts would also discard a person's draft made with the shared account). A
+                // leftover is discarded only while it is still a Draft of hradmin with its copy as its only edit.
+                foreach (var leftover in Ux67DraftLedger.Ids().Concat(Ux67KnownLeftovers).Distinct(StringComparer.Ordinal))
                 {
-                    await Wf45PostRenderedAsync(admin.Value.Client, $"/ui/hr-core/PolicyTemplates/EditRules?versionId={leftover}", "DiscardDraft");
-                    Assert.Empty(Sql("hr_core_db", $"select \"Id\" from \"PolicyTemplateVersions\" where \"Id\" = '{leftover}' and \"Status\" = 'Draft'"));
+                    var still = Sql("hr_core_db",
+                        $"select v.\"Id\" from \"PolicyTemplateVersions\" v where v.\"Id\" = '{leftover}' and v.\"Status\" = 'Draft' " +
+                        $"and v.\"CreatedBy\" = '{KeycloakUserId("hradmin")}' " +
+                        "and (select count(*) from \"PolicyVersionEdits\" e where e.\"PolicyTemplateVersionId\" = v.\"Id\") = 1");
+                    if (still.Length == 1)
+                    {
+                        await Wf45PostRenderedAsync(admin.Value.Client, $"/ui/hr-core/PolicyTemplates/EditRules?versionId={leftover}", "DiscardDraft");
+                        Assert.Empty(Sql("hr_core_db", $"select \"Id\" from \"PolicyTemplateVersions\" where \"Id\" = '{leftover}' and \"Status\" = 'Draft'"));
+                    }
+                    Ux67DraftLedger.Remove(leftover);
                 }
 
                 var template = Sql("hr_core_db",
@@ -131,6 +170,7 @@ public partial class AcOps36VpsBootTests
                 await Wf45PostRenderedAsync(admin.Value.Client, $"/ui/hr-core/PolicyTemplates/Details/{template[0]}", "CreateTemplateDraft");
                 draft = Sql("hr_core_db", $"select \"Id\" from \"PolicyTemplateVersions\" where \"PolicyTemplateId\" = '{template[0]}' and \"Status\" = 'Draft'").SingleOrDefault();
                 Assert.True(draft is not null, "The policy draft was not made through the template's page.");
+                Ux67DraftLedger.Add(draft!);
                 pages = pages.Select(p => p.Name switch
                 {
                     "approval-review" => new Ux067KeyPage(p.Name, $"/ui/hr-core/Approvals/Review/{request}"),
@@ -171,6 +211,7 @@ public partial class AcOps36VpsBootTests
             {
                 await Wf45PostRenderedAsync(admin.Value.Client, $"/ui/hr-core/PolicyTemplates/EditRules?versionId={draft}", "DiscardDraft");
                 Assert.Empty(Sql("hr_core_db", $"select \"Id\" from \"PolicyTemplateVersions\" where \"Id\" = '{draft}' and \"Status\" = 'Draft'"));
+                Ux67DraftLedger.Remove(draft);
             }
 
             admin?.Client.Dispose();

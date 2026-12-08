@@ -9,8 +9,8 @@ namespace HRManagement.ServiceDefaults;
 /// PLAN-68 (§3, D-68-3): a request path whose next segment after a configured prefix grants access by itself (a File.Storage link's
 /// token) is never stored or logged as it came. The segment after each prefix of <c>GatewayAudit:RedactedPathSegments</c> (default
 /// <c>["/api/files/links/"]</c>) becomes <c>[redacted]</c>, wherever the prefix stands in the text (a path, a URL, a log line), in any
-/// letter case, with an encoded slash (<c>%2F</c>) taken for a slash. The gateway's audit row, its log lines, its metrics, every
-/// host's Serilog events and its trace tags pass through it.
+/// letter case, with an encoded slash (<c>%2F</c>) taken for a slash and any other character of the prefix percent-encoded. The
+/// gateway's audit row, its log lines, its metrics, every host's Serilog events and its trace tags pass through it.
 /// </summary>
 public sealed class PathSegmentRedactor
 {
@@ -34,13 +34,17 @@ public sealed class PathSegmentRedactor
         _probes = Prefixes.Select(p => p.Trim('/').Split('/')[^1]).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         if (Prefixes.Count == 0)
             return;
-        const string slash = "(?:/|%2[Ff])";
-        var alternatives = Prefixes.Select(p => slash + string.Join(slash, p.Trim('/').Split('/').Select(Regex.Escape)) + slash);
+        // Each character of a prefix may come percent-encoded (Kestrel decodes /api/files/link%73/<token> to the route; a raw URI, as an
+        // edge or a client logs it, keeps the encoding), and a slash as %2F; the letter case of both is free.
+        var alternatives = Prefixes.Select(p => string.Concat(p.Select(Encodable)));
         _pattern = new Regex(
             "(?<prefix>" + string.Join("|", alternatives) + ")(?<secret>[^/?#\\s\"'<>\\\\]+)",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled,
             TimeSpan.FromMilliseconds(250));
     }
+
+    private static string Encodable(char c) =>
+        c == '/' ? "(?:/|%2F)" : $"(?:{Regex.Escape(c.ToString())}|%{(int)c:X2})";
 
     /// <summary>The prefixes, each with one leading and one trailing slash.</summary>
     public IReadOnlyList<string> Prefixes { get; }
@@ -83,6 +87,9 @@ public sealed class PathSegmentRedactor
 
     private bool MayContain(string text)
     {
+        // A percent sign may stand for any letter of a prefix: the full pattern decides then.
+        if (text.Contains('%', StringComparison.Ordinal))
+            return true;
         foreach (var probe in _probes)
             if (text.Contains(probe, StringComparison.OrdinalIgnoreCase))
                 return true;
@@ -102,7 +109,9 @@ public sealed class RedactedPathLogEnricher(PathSegmentRedactor redactor) : ILog
         List<LogEventProperty>? replaced = null;
         foreach (var (name, value) in logEvent.Properties)
         {
-            if (value is ScalarValue { Value: string text } && redactor.HasSecretSegment(text))
+            // A string, or a Uri (an HttpClient's request URI is logged as one).
+            var text = value is ScalarValue { Value: string s } ? s : value is ScalarValue { Value: Uri uri } ? uri.OriginalString : null;
+            if (text is not null && redactor.HasSecretSegment(text))
                 (replaced ??= []).Add(new LogEventProperty(name, new ScalarValue(redactor.Redact(text))));
         }
 

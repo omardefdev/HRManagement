@@ -122,15 +122,12 @@ public class AcInt37VpsServerTests
 
         // PLAN-68 (P-9, DEMO-PAY): kcadm runs in a one-off container of Keycloak's image that shares Keycloak's network (localhost:8080 is
         // Keycloak), with its own memory: nothing runs inside the Keycloak container (1 GiB, about 950 MiB in use; kcadm there gave no
-        // output in PLAN-65). The two admin values reach the container by name from Keycloak's environment, never on a command line, and
-        // the password reaches kcadm's prompt on stdin.
-        var (exit, clients) = SshScript("""
-            kc=$(docker ps -q --filter label=com.docker.compose.project=hrm --filter label=com.docker.compose.service=keycloak)
-            [ -n "$kc" ] || { echo "no keycloak container"; exit 1; }
-            KEYCLOAK_ADMIN=$(docker exec "$kc" printenv KEYCLOAK_ADMIN) KEYCLOAK_ADMIN_PASSWORD=$(docker exec "$kc" printenv KEYCLOAK_ADMIN_PASSWORD) \
-              docker run --rm -i --memory 512m --network "container:$kc" -e KEYCLOAK_ADMIN -e KEYCLOAK_ADMIN_PASSWORD \
-                --entrypoint sh "$(docker inspect -f '{{.Config.Image}}' "$kc")" -c '{ printf "%s\n" "$KEYCLOAK_ADMIN_PASSWORD"; sleep 2; } | timeout 60 /opt/keycloak/bin/kcadm.sh config credentials --config /tmp/kcadm.config --server http://localhost:8080 --realm master --user "$KEYCLOAK_ADMIN" > /dev/null 2>&1 && /opt/keycloak/bin/kcadm.sh get clients -r hrmanagement --config /tmp/kcadm.config --fields clientId,enabled --format csv --noquotes' < /dev/null
-            """);
+        // output in PLAN-65). The two admin values are read from the container's configuration with docker inspect and reach the one-off
+        // container by name, never on a command line; the password reaches kcadm's prompt on stdin.
+        var (exit, clients) = SshScript(
+            "kc=$(docker ps -q --filter label=com.docker.compose.project=hrm --filter label=com.docker.compose.service=keycloak)\n" +
+            "[ -n \"$kc\" ] || { echo \"no keycloak container\"; exit 1; }\n" +
+            VpsKeycloakAdmin.Script("get clients -r hrmanagement --fields clientId,enabled --format csv --noquotes"));
         Assert.True(exit == 0, clients);
         using var matrix = JsonDocument.Parse(File.ReadAllText(Path.Combine(Root, "deploy", "wiring", "service-wiring.json")));
         var expected = matrix.RootElement.GetProperty("services").EnumerateArray()
