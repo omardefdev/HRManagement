@@ -1,0 +1,71 @@
+Started (UTC): 2026-12-08T07:52:55Z
+
+# PLAN-68 progress
+
+Main folder: /home/omar/HRManagement (branch main, 04e6a4c3, clean).
+Keep-awake: systemd-inhibit PID 3193126 (artifacts/plan68/keepawake.pid); stop it by that PID.
+
+## P0 - preconditions (2026-12-08T07:54:17Z)
+
+1. Other sessions: PID 30428 is an idle Claude Code session in this folder (CPU time unchanged, no children); FIX-WF46J worktree (.claude/worktrees/ecstatic-goodall-0ed39e) and /home/omar/HRManagement-ghcr have no running session. PASS.
+2. origin/main = 04e6a4c3 holds the merges of PR #69 (add3eba1) and PR #70 (04e6a4c3). PASS.
+3. The plan file docs/acceptance-plans/PLAN-68-wave1-tail-main-evidence-obligations.md: NOT FOUND - not on origin/main, not on any local or remote branch (all refs searched), not in any open PR (#68, #40, #42, Dependabot only), not uncommitted, not anywhere on disk; WAVE2A_REVIEW.md is absent too; the roadmap on main only says wave 2A starts at PLAN-68, and the register has no D-68 rows. FAIL.
+4. Working tree clean (only this progress file). PASS.
+5. ssh -o BatchMode=yes hrm-vps whoami -> hrm; the ED25519 host fingerprint matches the expected one. PASS.
+6. gh: omardefdev, scopes repo, workflow (plus gist, read:org). PASS.
+
+## Resume / owner decision
+
+Resumed (UTC): 2026-12-08T07:56:21Z - the owner answered the block with «افعل المناسب».
+Decision P0-1 (agent, under that answer): the wave-2A package is absent; this prompt carries the plan's defaults (D-68-1..6),
+scenarios (AC-V1T-68a..h), phases and rules, so it serves as the specification. Recorded as a deviation: the plan file is not
+committed by this plan (it does not exist here), and "the plan's 4 corrected" has no file to correct - the corrected counts go
+into the two owner files and the final report instead. P-1 case: "absent" (neither on a branch nor uncommitted).
+
+## P0 progress
+
+- Branch feature/plan-68-wave1-tail from origin/main 04e6a4c3 (upstream unset). Merge note cherry-picked (862e31de);
+  docs/plan-65-merge-note deleted after checking equal content. Prompt committed (3c446867), taken verbatim from the
+  session transcript. Gitleaks over 775 commits: clean.
+- Horizon (scripts/qa/dated-obligations-check.ps1 -AsOfDate): 2026-12-08/12-21 pass (WARN coverage floor); 2026-12-22 FAIL
+  (coverage floor only); 2027-01-20 FAIL coverage only (+WARN 123 due 01-28, 10 due 01-31); 2027-01-21 FAIL +122 items of
+  01-28 (10 CI exclusions, 4 SQL writes, 103 CodeQL, 5 governance); 2027-01-24 FAIL +10 items of 01-31 (7 STR-002
+  exceptions, the watch, ObjectStorage category, DemoPayrollPreparation). Before 2027-07-01 also: MIG001 (2027-06-30) and
+  SUP004-VENDOR-EOL one item (2027-06-30) - the prompt named only MIG001.
+- Coverage: Payroll.Application 90.6% (2131/2353) in main's full run 47877645784 (CI job 146883061661) and PR #70's run
+  47919454105 (job 146978585029): restore to 75 from measurement.
+- Run 47877645784 is event workflow_dispatch on main (add3eba1), attempt 2, every stage + meta: a manual run without inputs
+  runs everything (dedupe only skips push; reuse never for dispatch/schedule).
+- Nightly reds: 47807852623 (12-07) = Int037PublishOutputTests hang (dotnet publish > 5m blame) -> meta's AC-QA-34/35 follow;
+  prodlike Ac61c leftover "fa9174e8 is Draft after the cancellation" (boundary record, submitted 2 s before cleanup).
+  47636563212 (12-06) and 47255624971 (12-04) = AC-WF-46j flake (FIX-WF46J's PR #68, not touched).
+- Stage durations (runs since 2026-11-29): artifacts/plan68/baseline/stage-durations.txt; settlement stage max 13.0 m,
+  download max 15.7 m (the 47877645784/1 cancel: download 15.7 + load 1.9 + stage cut at 25).
+- pol049-validate: 28 failures, one cause: PLAN-67's NameAr between Domain and Status (governed regex) and as 2nd argument
+  of OutOfScope(...) (out-of-scope regex).
+- Gitleaks without PLAN-65's 3 entries on committed evidence (scratch git repo): 17 findings, five field names (the key-position id as a JSON field and inside a
+  string element, the Keycloak user id, the leave code fields); values GUID or ACC-T48-*. With today's config: 0.
+- Demo (read-only, 08:1x UTC): tag 59015cd07ac0; gateway_audit_entries 80157 rows, 0 with /api/files/links/; table
+  relrowsecurity=t relforcerowsecurity=t (also security_audit_events); 37 GB free. Realm hrmanagement: 24 human users all
+  with tenant_id 00000000-0000-4000-8000-000000000001, 15 service accounts without (by design), no platform admin user.
+  Note: the admin API hides tenant_id (not in the user profile) - read from keycloak_db.
+
+- Inventories (two read-only subagents, 07:59-08:13 UTC, about 13 min each, in parallel; a third, server checks, 08:16-08:28):
+  header senders, path sinks, server checks that write. Summaries in reports/plan68-baseline.md.
+- Key findings that shape P2/P3: services learn a platform admin's tenant from the gateway's header (TenantContext);
+  HttpFileReferenceClient calls File.Storage THROUGH the gateway with a service token the gateway's bearer does not accept
+  (audience) - the live counter decides; Serilog minimum is Information everywhere (Logging:LogLevel ignored), so hosting
+  "Request starting" and YARP "Proxying to" lines carry the token; OTel spans carry url.path; gateway_audit_entries.Path is in
+  the audit hash chain (a scrub must re-seal); security_audit_events.Resource holds 403 paths of /files.
+- Baseline durations: horizon runs 13 s; CI-log reads and stage measurements about 10 min.
+
+Finished (UTC) P0: 2026-12-08T08:26:22Z
+
+## Status
+
+P0 committed. P1 in progress. No server change.
+
+## Next step
+
+P1: coverage floor (done in tree), SQL guard + fixtures + runner + index (done in tree, unit filter green 22/22), the two owner
+files (STR002-EXPIRY-2027-01-31.md, DATED-OBLIGATIONS-HORIZON-2027.md), solution build, format check, commit P1.
