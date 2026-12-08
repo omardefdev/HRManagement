@@ -69,7 +69,9 @@ public sealed class EvidenceRecorder
             imageRevisions = run.ImageRevisions,
             source = run.Source,
             ciRunId = run.CiRunId,
-            ciEvent = run.CiEvent
+            ciEvent = run.CiEvent,
+            ciRef = run.CiRef,
+            ciInputs = run.CiInputs
         };
         WriteJson("metadata.json", meta);
 

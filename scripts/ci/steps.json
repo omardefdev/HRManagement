@@ -369,6 +369,12 @@
       "comment": "PLAN-65 (P-7, D-V1-1, D-V1-5): every card and document of docs/qa/v1-card-scope.json tells the truth - a card Done carries its live evidence (a Pass folder from main's history), its CI run and the owner's signature, else Blocked with a reason; a UAT pack is Template or signed. main's recent history is fetched so a Done card's evidence commit can be checked."
     },
     {
+      "name": "POL-049 policy domain registry validate",
+      "kind": "guard",
+      "run": "pwsh -NoProfile -File scripts/pol049-validate.ps1 -SkipTests",
+      "comment": "PLAN-68 (P-8, AC-V1T-68f): the policy domain catalog, docs/POLICY_DOMAIN_REGISTRY.md, the policy page and the enforce client agree (PLAN-49), read from the files. -SkipTests: the unit step already runs Pol049PolicyDomainCatalogTests and Pol049PolicyModeConsistencyTests."
+    },
+    {
       "name": "Restore (locked mode)",
       "kind": "build",
       "run": "dotnet restore HRManagement.slnx --locked-mode"

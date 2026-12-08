@@ -17,13 +17,103 @@ param(
     # -Committed: the repository the run must belong to. The default comes from GITHUB_REPOSITORY, then the origin remote.
     [string]$Repository = "",
     # Tests only: skip the GitHub call that proves the run exists (the fixtures carry a made-up run id).
-    [switch]$SkipRunLookup
+    [switch]$SkipRunLookup,
+    # Tests only: a JSON file that stands for GitHub's answers about the run (PLAN-68): { "run": { repository: { full_name }, conclusion, event,
+    # head_branch, head_sha }, "jobs": [ { name, conclusion } ], "onMain": true|false, "annotations": [ "..." ] }.
+    [string]$RunRecord = ""
 )
 
 $ErrorActionPreference = "Stop"
 if ([string]::IsNullOrWhiteSpace($RepoRoot)) { $RepoRoot = Split-Path -Parent $PSScriptRoot }
 . (Join-Path (Join-Path $RepoRoot "scripts") "acceptance-evidence-lib.ps1")
 . (Join-Path (Join-Path (Join-Path $RepoRoot "scripts") "ci") "acceptance-stage-lib.ps1")
+
+# PLAN-68 (D-68-1): what makes a manual or nightly run evidence of record. Each refusal names its cause.
+function Test-AcceptanceInputsEmpty($Inputs) {
+    if ($null -eq $Inputs) { return $true }
+    foreach ($name in @("classes", "simulate_missing")) {
+        if (-not [string]::IsNullOrWhiteSpace([string](Get-AcceptanceProperty $Inputs $name))) { return $false }
+    }
+    return $true
+}
+
+function Get-RunScopeProblems([string]$RunId, [string]$Event, [string]$Ref, $Inputs, [string]$Where) {
+    $kind = if ($Event -eq "schedule") { "a nightly run" } else { "a manual run" }
+    $problems = @()
+    if ($Ref -ne "refs/heads/main") {
+        $shown = if ([string]::IsNullOrWhiteSpace($Ref)) { "no ref" } else { $Ref }
+        $problems += "Run ${RunId}: $kind on $shown, not on main ($Where)."
+    }
+    if (-not (Test-AcceptanceInputsEmpty $Inputs)) {
+        $problems += ("Run ${RunId}: a narrowed manual run (classes '{0}', simulate_missing '{1}') ({2})." -f `
+            [string](Get-AcceptanceProperty $Inputs "classes"), [string](Get-AcceptanceProperty $Inputs "simulate_missing"), $Where)
+    }
+    return $problems
+}
+
+function Get-OnlineRunProblems([string]$RunId, [string]$SummaryEvent, [string]$SummaryRef) {
+    $problems = @()
+    if ([string]::IsNullOrWhiteSpace($Repository)) { $script:Repository = [string]$env:GITHUB_REPOSITORY }
+    if ([string]::IsNullOrWhiteSpace($Repository)) {
+        $origin = & git -C $RepoRoot remote get-url origin
+        if ($origin -match 'github\.com[:/](.+?)(\.git)?$') { $script:Repository = $Matches[1] }
+    }
+    $record = $null
+    if (-not [string]::IsNullOrWhiteSpace($RunRecord)) { $record = Read-AcceptanceJson -Path $RunRecord }
+    if ($null -ne $record) { $run = $record.run }
+    else {
+        $raw = & gh api "repos/$Repository/actions/runs/$RunId" 2>$null
+        $run = if ($LASTEXITCODE -eq 0 -and $raw) { ($raw -join "`n") | ConvertFrom-Json } else { $null }
+    }
+    if ($null -eq $run -or [string]$run.repository.full_name -ne $Repository) { return @("Run $RunId does not belong to $Repository.") }
+
+    # P-3: the evidence of record comes from a green run.
+    if ([string]$run.conclusion -ne "success") { $problems += "Run $RunId concluded '$($run.conclusion)'; the evidence of record comes from a green run." }
+    $event = [string]$run.event
+    if (-not [string]::IsNullOrWhiteSpace($SummaryEvent) -and $SummaryEvent -ne $event) {
+        $problems += "Run ${RunId}: the summary says '$SummaryEvent', the run is a '$event' run."
+    }
+    if ($event -in @("pull_request", "push")) { return $problems }
+    if ($event -notin @("workflow_dispatch", "schedule")) {
+        return $problems + "Run $RunId is a '$event' run; the evidence of record comes from a pull request, a push, or a full manual or nightly run on main."
+    }
+
+    $kind = if ($event -eq "schedule") { "a nightly run" } else { "a manual run" }
+    if ([string]$run.head_branch -ne "main") { $problems += "Run ${RunId}: $kind on $($run.head_branch), not on main." }
+    elseif ($SummaryRef -ne "refs/heads/main") { $problems += "Run ${RunId}: the summary says $SummaryRef, the run ran on main." }
+
+    # Its commit is in main's history.
+    if ($null -ne $record) { $onMain = [bool]$record.onMain }
+    else {
+        $status = & gh api "repos/$Repository/compare/$($run.head_sha)...main" --jq '.status' 2>$null
+        $onMain = $LASTEXITCODE -eq 0 -and [string]$status -in @("ahead", "identical")
+    }
+    if (-not $onMain) { $problems += "Run ${RunId}: its commit $([string]$run.head_sha) is not in main's history." }
+
+    # Fullness: every stage job of the scope succeeded in the run's last attempt, none skipped; the merge saw no narrowed scope.
+    if ($null -ne $record) { $jobs = @($record.jobs); $annotations = @($record.annotations) }
+    else {
+        $jobsRaw = & gh api "repos/$Repository/actions/runs/$RunId/jobs?per_page=100&filter=latest" 2>$null
+        $jobs = if ($LASTEXITCODE -eq 0 -and $jobsRaw) { @((($jobsRaw -join "`n") | ConvertFrom-Json).jobs) } else { @() }
+        $annotations = @()
+        foreach ($job in @($jobs | Where-Object { [string]$_.name -eq "Acceptance" })) {
+            $notes = & gh api "repos/$Repository/check-runs/$($job.id)/annotations" --jq '.[].message' 2>$null
+            if ($LASTEXITCODE -eq 0 -and $notes) { $annotations += @($notes) }
+        }
+    }
+    $scopePathOnline = if ([System.IO.Path]::IsPathRooted($Scope)) { $Scope } else { Join-Path $RepoRoot $Scope }
+    $scopeOnline = Read-AcceptanceJson -Path $scopePathOnline
+    foreach ($stage in @(Get-AcceptanceStageJobs -ScopeFile $scopeOnline)) {
+        $name = "Acceptance stage ($($stage.name))"
+        $job = @($jobs | Where-Object { [string]$_.name -eq $name }) | Select-Object -First 1
+        if ($null -eq $job) { $problems += "Run ${RunId}: stage job $($stage.name) did not succeed (it did not run)." }
+        elseif ([string]$job.conclusion -ne "success") { $problems += "Run ${RunId}: stage job $($stage.name) did not succeed ($($job.conclusion))." }
+    }
+    foreach ($note in $annotations) {
+        if ([string]$note -match "Narrowed run") { $problems += "Run ${RunId}: a narrowed manual run (the Acceptance job says: $note)." }
+    }
+    return $problems
+}
 
 $evidencePath = if ([System.IO.Path]::IsPathRooted($EvidenceDir)) { $EvidenceDir } else { Join-Path $RepoRoot $EvidenceDir }
 $ownershipPath = if ([System.IO.Path]::IsPathRooted($Ownership)) { $Ownership } else { Join-Path $RepoRoot $Ownership }
@@ -106,18 +196,34 @@ else {
         if ($runId -notmatch '^[0-9]+$') {
             [void]$failures.Add("The committed summary has no CI run id.")
         }
-        elseif (-not $SkipRunLookup) {
-            if ([string]::IsNullOrWhiteSpace($Repository)) { $Repository = [string]$env:GITHUB_REPOSITORY }
-            if ([string]::IsNullOrWhiteSpace($Repository)) {
-                $origin = & git -C $RepoRoot remote get-url origin
-                if ($origin -match 'github\.com[:/](.+?)(\.git)?$') { $Repository = $Matches[1] }
+        else {
+            # PLAN-68 (D-68-1, P-7), offline: a manual or nightly run is evidence only as a full run on main, and the summary says so by
+            # its own fields, as does every folder of that run. With a token (below) the run itself is asked, and the two must agree.
+            $ciEvent = [string]$summary.ciEvent
+            $ciRef = [string](Get-AcceptanceProperty $summary "ciRef")
+            $inputs = Get-AcceptanceProperty $summary "ciInputs"
+            if ($ciEvent -in @("workflow_dispatch", "schedule")) {
+                foreach ($problem in @(Get-RunScopeProblems -RunId $runId -Event $ciEvent -Ref $ciRef -Inputs $inputs -Where "the summary")) { [void]$failures.Add($problem) }
+                foreach ($folder in @(Get-ChildItem -LiteralPath $evidencePath -Filter "metadata.json" -Recurse -File)) {
+                    $meta = Read-AcceptanceJson -Path $folder.FullName
+                    if ($null -eq $meta -or [string](Get-AcceptanceProperty $meta "ciRunId") -ne $runId) { continue }
+                    $where = "the folder " + $folder.Directory.FullName.Substring($evidencePath.Length).TrimStart('\', '/')
+                    # A folder that states its run's ref or inputs must agree with a full run on main (older writers state neither).
+                    $folderRef = Get-AcceptanceProperty $meta "ciRef"
+                    $folderInputs = Get-AcceptanceProperty $meta "ciInputs"
+                    if ($null -eq $folderRef -and $null -eq $folderInputs) { continue }
+                    if ($null -eq $folderRef) { $folderRef = "refs/heads/main" }
+                    foreach ($problem in @(Get-RunScopeProblems -RunId $runId -Event $ciEvent -Ref ([string]$folderRef) -Inputs $folderInputs -Where $where)) {
+                        [void]$failures.Add($problem)
+                    }
+                }
             }
-            $found = @(& gh api "repos/$Repository/actions/runs/$runId" --jq '.repository.full_name, .conclusion, .event' 2>$null)
-            if ($LASTEXITCODE -ne 0 -or $found.Count -lt 3 -or [string]$found[0] -ne $Repository) { [void]$failures.Add("Run $runId does not belong to $Repository.") }
-            else {
-                # P-3: the evidence of record comes from a green run of a pull request or a push, never from a narrowed dispatch.
-                if ([string]$found[1] -ne "success") { [void]$failures.Add("Run $runId concluded '$($found[1])'; the evidence of record comes from a green run.") }
-                if ([string]$found[2] -notin @("pull_request", "push")) { [void]$failures.Add("Run $runId is a '$($found[2])' run; the evidence of record comes from a pull request or a push.") }
+            elseif (-not [string]::IsNullOrWhiteSpace($ciEvent) -and $ciEvent -notin @("pull_request", "push")) {
+                [void]$failures.Add("Run $runId is a '$ciEvent' run; the evidence of record comes from a pull request, a push, or a full manual or nightly run on main.")
+            }
+
+            if (-not $SkipRunLookup) {
+                foreach ($problem in @(Get-OnlineRunProblems -RunId $runId -SummaryEvent $ciEvent -SummaryRef $ciRef)) { [void]$failures.Add($problem) }
             }
         }
         if ([string]$summary.codeTree -ne $CodeTree) {

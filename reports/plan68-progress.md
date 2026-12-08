@@ -134,13 +134,54 @@ Finished (UTC) P2: 2026-12-08T08:52:36Z
 
 Finished (UTC) P3: 2026-12-08T09:03:47Z
 
+## P4 - the evidence rule and CI upkeep
+
+- Summary/metadata fields: summarize writes ciRef (GITHUB_REF) and ciInputs {classes, simulate_missing} (empty locally and on
+  other events; the stage step and the Acceptance job's assemble step already receive both inputs as env); EvidenceRecorder
+  writes ciRef and ciInputs (AcceptanceRunContext.CiRef/CiInputs). No ci.yml change needed for the inputs.
+- Validator -Committed: pull_request/push as before; workflow_dispatch/schedule only as a full green run on main. Offline:
+  summary ciRef refs/heads/main and empty ciInputs, and every folder of the run that states ciRef/ciInputs agrees. Online
+  (token): repository, conclusion success, summary event == run event, head_branch main, commit in main's history (GitHub
+  compare), every stageJobs[] job "Acceptance stage (<name>)" success in the last attempt, and no "Narrowed run" annotation on
+  the Acceptance job (a narrowed run on main can be green with every job green - the annotation is how the merge says it).
+  -RunRecord (tests only) stands for GitHub's answers. Refusals named: "a narrowed manual run", "a manual run on <ref>, not on
+  main", "stage job <name> did not succeed (<conclusion>)", "concluded '<x>'", "is not in main's history".
+  committed-evidence-check.sh: comment only (the rule is the validator's).
+- Tests: AcceptanceEvidenceSummaryTests +10 (36/36): dispatch and schedule on main offline+online (rerun attempt 2), classes,
+  simulate_missing, other branch, red run, summary says main for a run that was not / off main / other event, skipped stage
+  job, narrowed annotation, contradicting folder, pull_request unchanged. Fixture Summarize now pins GITHUB_EVENT_NAME,
+  GITHUB_REF and the inputs (the runner's own never leak: needed so nightly/manual meta runs stay green).
+- Stage limits (ci.yml): step "Run the stage" timeout-minutes = matrix.stage_timeout = ceil(1.5 x max measured stage);
+  job = max(old, stage + 25). settlement 20/45 (was 25), lab-main 38/63, lab-rest 25/50, prodlike 74/99, identity 39/64,
+  cycle 27/52, v1 30/55, final 77/102, policy 18/43, leastpriv 12/37, meta 70/95. Qa066WorkflowTests reads the new layout
+  and holds job - stage >= 25.
+- Gitleaks: PLAN-65's three entries replaced by one (path ^acceptance-evidence/, whole line, fields keycloakUserId|KeyPosition|
+  KeyPositionId|leaveKey|key, value GUID or ACC- code; plus the "KeyPositionId=<GUID>" string element). Committed evidence: 0.
+  Finding: gitleaks 8.28 --no-git skips a path-allowlisted file wholesale even with condition AND (measured with an impossible
+  pattern); git mode honours AND (planted value and non-GUID fire, GUID allowed). No gate uses --no-git (gitleaks.sh and
+  plan035-prepush scan git history). Deviation: AC-V1T-68g's negative scans a scratch git repo, not --no-git.
+- pol049-validate: both patterns follow NameAr (governed: NameAr between Domain and Status; OutOfScope: name as 2nd arg) ->
+  PASS (5/15). -CatalogPath/-DomainsPath/-RegistryPath/-RepoRoot for the planted negative. New CI step "POL-049 policy domain
+  registry validate" (-SkipTests) after Doc truth, in steps.json and ci.yml. Pol049ValidateScriptTests (green + planted domain
+  fails naming Planted.Domain).
+- AC-06 ownership text: a seeded law-50 employee of BR1.
+- Nightly causes: Int037PublishOutputTests - publish with --disable-build-servers -nodeReuse:false, no shared compilation or
+  Razor server, MSBUILDDISABLENODEREUSE=1, DOTNET_CLI_USE_MSBUILD_SERVER=0, waits bounded under the blame limit (local 84 s +
+  36 s, no server left). AC-SEP-61c leftover: cause by reading (artifact has no service logs): the engine's withdrawal event
+  can reach the record while the cancel withdraws it -> Draft + concurrency conflict answered "retry"; the clean-up
+  (AcSep60Journey.CancelLeftoversAsync, shared) now retries up to 3 times on the status it reads. Not proven by a repro.
+  AC-WF-46j flake: FIX-WF46J's PR #68 (not touched).
+- actionlint: no findings. Unit 401/401, acceptance (scope+summary) 54/54. Build 0/0. Format clean.
+
+Finished (UTC) P4: 2026-12-08T09:27:50Z
+
 ## Status
 
-P3 committed. P4 in progress. No server change.
+P4 committed. P5 in progress. No server change.
 
 ## Next step
 
-P4: summary fields ciRef/ciInputs (summarize script, EvidenceRecorder, ci.yml env), acceptance-baseline-validate -Committed rule
-(dispatch/schedule on main, fullness online by jobs / offline by fields), committed-evidence-check.sh, tests; settlement and
-stage limits (step timeout + job), one gitleaks rule, pol049 patterns + -CatalogPath + CI step, AC-06 ownership text,
-Int037 publish hang fix, Ac61c leftover cause; actionlint.
+P5: VpsCheckWriteDeclaration attribute + architecture test (planted case); scripts/vps/refresh-picture.ps1 (+ -Compare); checks
+read the picture file when env vars are absent; realm check via sibling container (and no tail -1 flicker); AC-OPS-38 data via
+LeaveBalances/Create (or not-run with owner); POL-47 file-free proof; POL-49 drafts by own scope; IAM-53/UX-67 bounded waits;
+AcV1T68VpsChecks.cs; AcV1T68WaveOneTailTests (+ci-scope, ownership, stage limit). Reference check subagent before the stack.

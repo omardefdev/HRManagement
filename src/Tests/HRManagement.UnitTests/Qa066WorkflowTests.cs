@@ -36,9 +36,24 @@ public class Qa066WorkflowTests
     private static List<(string Name, string[] Stages)> Matrix()
     {
         var job = Job("acceptance-stage");
-        return Regex.Matches(job, @"- name: ([a-z0-9-]+)\n\s+stages: ([^\n]+)\n\s+timeout: \d+")
+        return Regex.Matches(job, @"- name: ([a-z0-9-]+)\n\s+stages: ([^\n]+)\n\s+stage_timeout: \d+\n\s+timeout: \d+")
             .Select(m => (m.Groups[1].Value, m.Groups[2].Value.Split(',')))
             .ToList();
+    }
+
+    [Fact]
+    public void Each_stage_job_limits_its_stage_and_leaves_its_job_the_download_and_a_margin()
+    {
+        // PLAN-68 (P-8): the step "Run the stage" has its own limit (QA-066's rule, about 1.5 times the measured stage), and the job's
+        // limit adds at least 25 minutes for the shared images (15.7 minutes was seen), their load and the setup.
+        var job = Job("acceptance-stage");
+        Assert.Contains("timeout-minutes: ${{ matrix.stage_timeout }}", job, StringComparison.Ordinal);
+        var limits = Regex.Matches(job, @"- name: ([a-z0-9-]+)\n\s+stages: [^\n]+\n\s+stage_timeout: (\d+)\n\s+timeout: (\d+)").ToList();
+        Assert.Equal(Matrix().Count, limits.Count);
+        Assert.All(limits, m => Assert.True(
+            int.Parse(m.Groups[3].Value, System.Globalization.CultureInfo.InvariantCulture)
+            - int.Parse(m.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture) >= 25,
+            $"{m.Groups[1].Value}: the job's limit leaves less than 25 minutes beyond its stage"));
     }
 
     [Fact]
