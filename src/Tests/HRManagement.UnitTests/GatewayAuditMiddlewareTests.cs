@@ -33,6 +33,28 @@ public class GatewayAuditMiddlewareTests
         Assert.DoesNotContain("abc", queue.Last.QueryString);
     }
 
+    [Fact]
+    public async Task An_ignored_client_tenant_header_is_audited_with_its_reason_and_without_its_value()
+    {
+        // PLAN-68 (D-68-2, AC-V1T-68b): TenantIdMiddleware marked the request; the row says why, and keeps nothing of the header.
+        var queue = new CapturingAuditQueue();
+        var middleware = new GatewayAuditMiddleware(_ => Task.CompletedTask);
+        var forged = Guid.NewGuid().ToString("D");
+        var ctx = new DefaultHttpContext();
+        ctx.Request.Method = "GET";
+        ctx.Request.Path = "/api/hr-core/api/employees";
+        ctx.Request.Headers[TenantIdMiddleware.HeaderName] = forged;
+        ctx.Items[CorrelationIdMiddleware.ItemKey] = "corr-68";
+        OrgScopeDenialContext.MarkClientTenantHeaderIgnored(ctx);
+
+        await middleware.InvokeAsync(ctx, queue, NoopSecurity.Instance, NullLogger<GatewayAuditMiddleware>.Instance);
+
+        Assert.NotNull(queue.Last);
+        Assert.Equal(TenantResolution.ClientHeaderIgnoredReason, queue.Last!.Reason);
+        Assert.Null(queue.Last.TenantId);
+        Assert.DoesNotContain(forged, System.Text.Json.JsonSerializer.Serialize(queue.Last), StringComparison.OrdinalIgnoreCase);
+    }
+
     private sealed class CapturingAuditQueue : IGatewayAuditQueue
     {
         public GatewayAuditEntry? Last { get; private set; }

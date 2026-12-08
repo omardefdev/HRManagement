@@ -11,6 +11,19 @@ public sealed record IdentityDriftCounts(int Total, int Active, int Inactive, in
 
 public sealed record IdentityDriftLogin(Guid AuthUserId, string Username, Guid? EmployeeId, string? Detail);
 
+/// <summary>
+/// PLAN-68 (P-5): the realm's users without a <c>tenant_id</c> attribute. Service accounts have none by design and are only counted;
+/// platform admins have none by design and are listed apart; anyone else is listed for the owner (nothing is changed).
+/// </summary>
+public sealed record RealmUsersWithoutTenant(
+    bool Read,
+    int Examined,
+    int ServiceAccounts,
+    IReadOnlyList<string> PlatformAdmins,
+    int OthersCount,
+    IReadOnlyList<string> Others,
+    string? Detail);
+
 /// <summary>What <c>GET api/auth-directory/admin/identity-drift</c> answers (read-only; printed by sep062-identity-drift-report.ps1).</summary>
 public sealed record IdentityDriftReport(
     DateTime GeneratedAt,
@@ -19,7 +32,8 @@ public sealed record IdentityDriftReport(
     IdentityDriftCounts WithoutKeycloakUser,
     IReadOnlyList<IdentityDriftLogin> LeaversEnabledInKeycloak,
     IReadOnlyList<IdentityDriftLogin> FailedProvisionings,
-    IReadOnlyList<IdentityAttentionItem> NeedsAttention);
+    IReadOnlyList<IdentityAttentionItem> NeedsAttention,
+    RealmUsersWithoutTenant RealmUsersWithoutTenant);
 
 /// <summary>
 /// PLAN-62 (P-5): the identity drift of the current agency — the logins with no <c>KeycloakUserId</c> by state, the local leavers whose
@@ -80,6 +94,59 @@ public sealed class IdentityDriftQuery(
             counts,
             enabledLeavers,
             failed,
-            await reconciler.NeedsAttentionAsync(ct));
+            await reconciler.NeedsAttentionAsync(ct),
+            await RealmUsersWithoutTenantAsync(ct));
+    }
+
+    /// <summary>The page size and the bound of the realm read: 20 pages of 500 users.</summary>
+    public const int RealmPageSize = 500;
+    public const int RealmMaxPages = 20;
+
+    /// <summary>PLAN-68 (P-5): the realm's users without <c>tenant_id</c>, read from Keycloak when the directory sync is on.</summary>
+    public async Task<RealmUsersWithoutTenant> RealmUsersWithoutTenantAsync(CancellationToken ct = default)
+    {
+        if (!DirectorySyncSettings.Enabled(configuration))
+            return new RealmUsersWithoutTenant(false, 0, 0, [], 0, [], "مزامنة الدليل معطلة: لا يُقرأ المجال");
+
+        var admins = await keycloak.ListRealmRoleUserIdsAsync(HRManagement.ServiceDefaults.HrManagementRoles.PlatformAdmin, ct);
+        if (admins.Result.Outcome != KeycloakOutcome.Succeeded)
+            return new RealmUsersWithoutTenant(false, 0, 0, [], 0, [], $"تعذّرت قراءة مديري المنصة: {admins.Result.Detail}");
+        var adminIds = (admins.Value ?? []).ToHashSet(StringComparer.Ordinal);
+
+        var examined = 0;
+        var serviceAccounts = 0;
+        var platformAdmins = new List<string>();
+        var others = new List<string>();
+        var othersCount = 0;
+        for (var page = 0; page < RealmMaxPages; page++)
+        {
+            var users = await keycloak.ListUsersAsync(page * RealmPageSize, RealmPageSize, ct);
+            if (users.Result.Outcome != KeycloakOutcome.Succeeded)
+                return new RealmUsersWithoutTenant(false, examined, serviceAccounts, platformAdmins, othersCount, others,
+                    $"تعذّرت قراءة مستخدمي المجال: {users.Result.Detail}");
+            var batch = users.Value ?? [];
+            foreach (var user in batch)
+            {
+                examined++;
+                if (!string.IsNullOrWhiteSpace(user.Attribute(KeycloakUserProvisioningService.TenantIdAttribute)))
+                    continue;
+                if (user.Username.StartsWith("service-account-", StringComparison.OrdinalIgnoreCase))
+                    serviceAccounts++;
+                else if (adminIds.Contains(user.Id))
+                    platformAdmins.Add(user.Username);
+                else
+                {
+                    othersCount++;
+                    if (others.Count < SearchFilterBase.MaxPageSize)
+                        others.Add(user.Username);
+                }
+            }
+
+            if (batch.Count < RealmPageSize)
+                return new RealmUsersWithoutTenant(true, examined, serviceAccounts, platformAdmins, othersCount, others, null);
+        }
+
+        return new RealmUsersWithoutTenant(true, examined, serviceAccounts, platformAdmins, othersCount, others,
+            $"قُرئ أول {RealmMaxPages * RealmPageSize} مستخدم فقط");
     }
 }

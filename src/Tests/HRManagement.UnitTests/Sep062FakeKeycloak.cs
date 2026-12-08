@@ -112,8 +112,14 @@ public sealed class Sep062FakeKeycloak : HttpMessageHandler
             var query = System.Web.HttpUtility.ParseQueryString(request.RequestUri.Query);
             var username = query["username"];
             var found = username is null ? Users : Users.Where(u => string.Equals(u.Username, username, StringComparison.OrdinalIgnoreCase)).ToList();
-            return Json(found.Select(u => new { id = u.Id, username = u.Username }));
+            // PLAN-68: a page of the realm (first/max), each user with its attributes, as briefRepresentation=false answers.
+            var first = int.TryParse(query["first"], out var f) ? f : 0;
+            var max = int.TryParse(query["max"], out var m) ? m : 100;
+            return Json(found.Skip(first).Take(max).Select(u => new { id = u.Id, username = u.Username, enabled = u.Enabled, attributes = u.Attributes }));
         }
+
+        if (segments is ["roles", var roleName, "users"] && request.Method == HttpMethod.Get)
+            return Json(Users.Where(u => u.Roles.Contains(roleName, StringComparer.OrdinalIgnoreCase)).Select(u => new { id = u.Id, username = u.Username }));
 
         if (segments is ["users"] && request.Method == HttpMethod.Post)
         {

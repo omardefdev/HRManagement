@@ -92,7 +92,7 @@ public sealed class GatewayAuditMiddleware(RequestDelegate next)
             },
             TenantId = tenantId,
             ScopeOrgUnitId = scopeOrgUnitId,
-            Reason = denial?.Reason,
+            Reason = OrgScopeDenialContext.AuditReason(context),
             ResourceType = denial?.ResourceType,
             ResourceId = denial?.ResourceId
         };

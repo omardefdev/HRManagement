@@ -84,12 +84,38 @@ Finished (UTC) P0: 2026-12-08T08:26:22Z
 
 Finished (UTC) P1: 2026-12-08T08:33:02Z
 
+## P2 - the tenant header
+
+- One resolver: TenantResolution.Resolve (ServiceDefaults) under TenantResolution:AcceptHeaderFrom (ServiceAccountsOnly |
+  Services; missing = ServiceAccountsOnly, an unknown value stops the host naming the key). TenantIdMiddleware uses it,
+  counts tenant_header_resolution_total{caller} (meter HRManagement.Tenancy, added to the OTel meter list), and marks an
+  ignored client header (OrgScopeDenialContext.MarkClientTenantHeaderIgnored; AuditReason = org-scope denial first, then
+  client-tenant-header-ignored; no value kept). TenantContext.ResolveImpersonatedTenantId reads TenantIdFlow, never the header.
+  Caller kinds: platform-admin, service-account (ServiceCallerPrincipal: azp decides), user, anonymous.
+- Settings: gateway appsettings.json ServiceAccountsOnly; all 14 service appsettings.json Services; docker-compose.acceptance.yml
+  gateway env TenantResolution__AcceptHeaderFrom: ${HRM_GATEWAY_TENANT_HEADER_FROM:-ServiceAccountsOnly} and
+  OpenTelemetry__Enabled "true" (the gateway's /metrics for the counter; private addresses only, as in Production).
+- Guard: ProductionConfigurationGuard refuses, in Production and for the host that signs the gateway proof, any value but
+  ServiceAccountsOnly (naming the key, never echoing the value).
+- Provisioning: no Keycloak user for a login with an empty tenant (WithoutTenantMessage). Identity drift report gains
+  RealmUsersWithoutTenant (service accounts counted, platform admins listed apart, others listed), read page by page via two
+  new admin calls (users?briefRepresentation=false, roles/<role>/users); sep062-identity-drift-report.ps1 prints it (self-test).
+- Tests: TenantIdMiddlewareResolutionTests (16 rows + setting + middleware counter + TenantContext), ProductionConfiguration
+  GuardTenantHeaderTests, TenantIdMiddlewareSettingsTests, Plan68IdentityTenantTests, GatewayAuditMiddlewareTests (+1).
+  Unit filter (tenant, guard, audit, Sep062, S2s042, Ops036/038, OrgScope, ForwardTenant): 496/496. Integration (Fs030,
+  Hcm027, FileReferenceTenantPipeline, CrossTenantApiPenetration, Ux067PortalRouting): 21/21. Build 0/0. Format clean.
+- Open question for the live inventory: HttpFileReferenceClient (service token through the gateway) - counted as anonymous or
+  service-account? Look at the counter and the outbox delivery on the first stack.
+
+Finished (UTC) P2: 2026-12-08T08:52:36Z
+
 ## Status
 
-P1 committed. P2 in progress. No server change.
+P2 committed. P3 in progress. No server change.
 
 ## Next step
 
-P2: TenantResolutionOptions + one resolver in TenantIdMiddleware, TenantContext reads TenantIdFlow, defaults in gateway and
-15 service appsettings.json, compose gateway env HRM_GATEWAY_TENANT_HEADER_FROM, Production guard, ignored-header reason in
-the gateway audit, counter tenant_header_resolution_total{caller}, provisioning guard + reconciliation count; tests.
+P3: GatewayAuditPathRedactor (GatewayAudit:RedactedPathSegments, default /api/files/links/) on the audit row, security events,
+the "Gateway routed" line, GatewayRequestMetricsStore; a Serilog enricher (all hosts) that rewrites the token segment in every
+string property (RequestPath, Path, targetUrl...); OTel PiiScrub of url.path/url.full; Caddy filter encoder; scrub migration
+with chain re-seal (lift FORCE per statement) + integration test as migrator; GatewayAuditPathRedactionTests over the route table.

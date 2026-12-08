@@ -5,7 +5,8 @@ using Microsoft.AspNetCore.Http;
 namespace HRManagement.ServiceDefaults;
 
 /// <summary>
-/// Resolves tenant from JWT <c>tenant_id</c> claim, platform impersonation, or <see cref="TenantIdFlow"/>.
+/// Resolves tenant from JWT <c>tenant_id</c> claim, platform impersonation, or <see cref="TenantIdFlow"/> (what
+/// <see cref="TenantIdMiddleware"/> resolved; PLAN-68: never the header itself).
 /// </summary>
 public sealed class TenantContext(IHttpContextAccessor http) : ITenantContext
 {
@@ -33,10 +34,8 @@ public sealed class TenantContext(IHttpContextAccessor http) : ITenantContext
             && sessionItem is PlatformTenantSessionEntry session)
             return session.TenantId;
 
-        var header = http.HttpContext?.Request.Headers[TenantIdMiddleware.HeaderName].FirstOrDefault();
-        if (Guid.TryParse(header, out var headerId))
-            return headerId;
-
+        // PLAN-68 (D-68-2): what TenantIdMiddleware resolved, never the header itself. In a service the gateway's forwarded tenant
+        // is resolved there (TenantResolution, Services); at the gateway the header names no tenant for a platform admin.
         return TenantIdFlow.Get();
     }
 

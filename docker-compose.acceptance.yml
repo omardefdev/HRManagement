@@ -261,6 +261,12 @@ services:
       Keycloak__PublicAuthority: http://localhost:6388/realms/hrmanagement
       GatewayCallerProof__PrivateKeyPem: ${ACCEPTANCE_GATEWAY_PROOF_PRIVATE_KEY_B64:?Acceptance gateway proof private key is required}
       RateLimiting__PermitLimitPerMinute: "2000"
+      # PLAN-68 (D-68-2): the gateway takes X-Tenant-ID from service accounts only (its appsettings.json says the same). The
+      # header inventory of P-5 recreates the gateway once with HRM_GATEWAY_TENANT_HEADER_FROM=Services (the old behaviour) to count
+      # who still names a tenant by header; nothing else sets it.
+      TenantResolution__AcceptHeaderFrom: ${HRM_GATEWAY_TENANT_HEADER_FROM:-ServiceAccountsOnly}
+      # PLAN-68: the gateway's /metrics (tenant_header_resolution_total), as in Production; served to private addresses only.
+      OpenTelemetry__Enabled: "true"
     volumes: *acceptance-dp-volumes
     depends_on: *after-volume-init
 

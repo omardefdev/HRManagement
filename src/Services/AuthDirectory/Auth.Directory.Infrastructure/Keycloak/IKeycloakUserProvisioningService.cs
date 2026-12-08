@@ -58,6 +58,12 @@ public interface IKeycloakUserProvisioningService
 
     /// <summary>The readiness check's probe: a client token, then a users query (it needs <c>query-users</c>).</summary>
     Task<KeycloakProvisionResult> ProbeAdminAccessAsync(CancellationToken ct = default);
+
+    /// <summary>PLAN-68 (P-5): one page of the realm's users with their attributes.</summary>
+    Task<KeycloakCall<IReadOnlyList<KeycloakUserInfo>>> ListUsersAsync(int first, int max, CancellationToken ct = default);
+
+    /// <summary>PLAN-68 (P-5): the ids of the users who hold a realm role directly.</summary>
+    Task<KeycloakCall<IReadOnlyList<string>>> ListRealmRoleUserIdsAsync(string role, CancellationToken ct = default);
 }
 
 /// <summary>PLAN-62: what a Keycloak call came to.</summary>

@@ -135,6 +135,8 @@ public sealed class ProductionConfigurationGuard(
 
         EvaluateGatewayProofKeys(configuration, options, Fail);
 
+        EvaluateTenantHeaderSource(configuration, environment, options, Fail);
+
         EvaluateCredentials(configuration, environment, Fail);
 
         var publicAuthority = configuration["Keycloak:PublicAuthority"];
@@ -226,6 +228,30 @@ public sealed class ProductionConfigurationGuard(
     /// PLAN-42 (rule 4 of section 3): a present key must load as ECDSA P-256 (a missing one is a required key above), and a module
     /// must not hold the private key: with it, a module could make the gateway's proof.
     /// </summary>
+    /// <summary>
+    /// PLAN-68 (D-68-2): in Production the gateway (the one host that signs the caller proof) takes <c>X-Tenant-ID</c> from service
+    /// accounts only. Any other value of <c>TenantResolution:AcceptHeaderFrom</c> stops it, naming the key; a missing value is the
+    /// middleware's closed default.
+    /// </summary>
+    private static void EvaluateTenantHeaderSource(
+        IConfiguration configuration,
+        IHostEnvironment environment,
+        ProductionConfigurationGuardOptions options,
+        Action<string, string, string> fail)
+    {
+        if (!environment.IsProduction() || !options.SignsGatewayProof)
+            return;
+        var value = configuration[TenantResolution.AcceptHeaderFromKey];
+        if (string.IsNullOrWhiteSpace(value))
+            return;
+        if (!TenantResolution.TryParse(value, out var source) || source != TenantHeaderSource.ServiceAccountsOnly)
+        {
+            fail(TenantResolution.AcceptHeaderFromKey,
+                "يجب أن تكون ServiceAccountsOnly في البوابة في الإنتاج: لا يختار المستخدم جهته بترويسة",
+                "must be ServiceAccountsOnly at the gateway in Production: no user picks his tenant by header");
+        }
+    }
+
     private static void EvaluateGatewayProofKeys(
         IConfiguration configuration,
         ProductionConfigurationGuardOptions options,
