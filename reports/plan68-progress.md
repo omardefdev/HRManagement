@@ -61,11 +61,35 @@ into the two owner files and the final report instead. P-1 case: "absent" (neith
 
 Finished (UTC) P0: 2026-12-08T08:26:22Z
 
+## P1 - dated obligations closed by work
+
+- Coverage floor: Payroll.Application 73 -> 75, temporaryFloors entry Restored with measured 90.6 (run 47877645784,
+  2026-12-07); ADR-QA-002 note; reviewBy unchanged. No test added (the measurement is above 75).
+- SQL guard (AcceptanceScriptSqlWriteTests): a write into a temp table the same SQL text created earlier (same here-string, or
+  same line outside one; unqualified or pg_temp; PostgreSQL identifier folding) is not a system write; Open entries only
+  match; Closed entries need closedOn/closedReason. Planted file testdata/qa/false-evidence/acceptance-planted-sql-insert.ps1.txt
+  (INSERT outside fixtures, temp table of another script, schema-qualified permanent table, write before create) -> 4 named.
+- Fixtures: tests/acceptance/fixtures/AC-08-pre-migration-orphan.sql, AC-19-read-model-drift.sql (psql variables, RLS-proof:
+  set_config app.current_tenant in the transaction), index.json (sha256 of LF text, variables, appliedBy), README.md.
+  Runner scripts/acceptance-apply-fixture.ps1 (refuses unlisted fixture, other hash, other variables; role passed by the
+  caller = POSTGRES_USER on prod-like, which is the migrating role there; writes fixture-<name>.json in the AC's folder).
+  AC-08/AC-19 scripts call it; their tests assert name + sha against the index (AcceptanceFixtureEvidence).
+  Allowlist: the 4 entries Closed 2026-12-08 with reasons (reviewBy unchanged).
+- Owner files: docs/str-legal/STR002-EXPIRY-2027-01-31.md, docs/qa/DATED-OBLIGATIONS-HORIZON-2027.md (Arabic).
+  Deviation: the plan's 4 cannot be corrected (no plan file); the counts are in these files and the final report.
+- Horizon after P1: 2026-12-22 PASS, 2026-12-30 PASS (118 warnings), 2027-01-20 PASS (128 warnings), 2027-01-22 FAIL 118
+  (none SQL/coverage), 2027-01-24 FAIL 128.
+- Tests: unit filter AcceptanceScriptSqlWrite|DatedObligations 22/22 (after one fix: the runner prints a refusal as one
+  plain line and exits 1; callers check $LASTEXITCODE). Build -warnaserror 0/0 (2 min 18 s). Format clean.
+
+Finished (UTC) P1: 2026-12-08T08:33:02Z
+
 ## Status
 
-P0 committed. P1 in progress. No server change.
+P1 committed. P2 in progress. No server change.
 
 ## Next step
 
-P1: coverage floor (done in tree), SQL guard + fixtures + runner + index (done in tree, unit filter green 22/22), the two owner
-files (STR002-EXPIRY-2027-01-31.md, DATED-OBLIGATIONS-HORIZON-2027.md), solution build, format check, commit P1.
+P2: TenantResolutionOptions + one resolver in TenantIdMiddleware, TenantContext reads TenantIdFlow, defaults in gateway and
+15 service appsettings.json, compose gateway env HRM_GATEWAY_TENANT_HEADER_FROM, Production guard, ignored-header reason in
+the gateway audit, counter tenant_header_resolution_total{caller}, provisioning guard + reconciliation count; tests.

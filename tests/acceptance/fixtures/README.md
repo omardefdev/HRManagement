@@ -1,0 +1,23 @@
+# Acceptance fixtures (PLAN-68, D-68-4)
+
+An acceptance scenario proves behaviour through the system's own interfaces. A SQL write is allowed only where no interface
+makes a state on purpose, or where the write is the scenario itself; such a write lives here, as a named fixture, and nowhere
+else.
+
+- `index.json` lists every fixture: its file, its SHA-256 (of the text with LF line ends), its scenario, its database, the psql
+  variables it takes, the script that applies it, the reason and the owner.
+- `scripts/acceptance-apply-fixture.ps1` is the only way to apply one. It refuses a fixture the index does not list, a hash that
+  differs from the index, and a variable the index does not name; it applies the fixture as the role that migrates the database
+  on the stack; every value reaches the SQL as a psql variable (`:'name'`), never pasted into it; and it writes
+  `fixture-<name>.json` (name, file, hash, database, role) into the scenario's evidence folder.
+- `AcceptanceScriptSqlWriteTests` (unit project) holds the rule: no SQL write and no `.sql` file in any `scripts/**/acceptance-*.ps1`
+  but this runner, every `.sql` file here listed in the index with its hash, and a write into a temporary table a script creates
+  itself in the same SQL text (`create temp table`) is not a write into the system.
+
+| Fixture | Scenario | Why no interface makes this state | Owner |
+|---|---|---|---|
+| `AC-08-pre-migration-orphan.sql` | AC-08: an employee record from before the tenant migration is quarantined by `assign-tenants.ps1` and reported by the reconciliation | The API stamps every new employee with a tenant and an org unit; a record on the PLATFORM tenant with no unit exists only in data from before the migration. A new employee id and national number for each run, so the scenario repeats on one stack without resetting a row. | PLAN-65 (AC-08); the fixture since PLAN-68 |
+| `AC-19-read-model-drift.sql` | AC-19: the analytics reconciliation finds a read model whose fingerprint and schema no longer match its source, dry-run then live | The drift is the scenario itself; no interface writes a wrong fingerprint on purpose. | PLAN-65 (AC-19); the fixture since PLAN-68 |
+
+A fixture changes with its index entry (the hash), in the same commit. A new fixture needs a scenario that cannot be made through an
+interface, its reason and its owner here; it is never a way to reset a state with `UPDATE`.

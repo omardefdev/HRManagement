@@ -1,6 +1,6 @@
 {
   "card": "PLAN-65",
-  "description": "PLAN-65 (G-QA-09, G-PAY-22, G-SEP-19): the only SQL writes an acceptance script may hold. AcceptanceScriptSqlWriteTests reads the PowerShell code of every scripts/**/acceptance-*.ps1 (comments left out, here-strings kept) and fails on an INSERT, UPDATE, DELETE or TRUNCATE statement this list does not name by its file and the exact content of its line, and on an entry that no longer matches a statement. A scenario proves behaviour through the system's own API; a write is allowed only where the state cannot be made through an API on purpose, or where the write is the scenario itself. Each entry has a reason, an owner and a review date registered in docs/qa/dated-obligations.json (QA-ACCEPTANCE-SQL-WRITES). An entry is closed by removing the write, never by moving its date.",
+  "description": "PLAN-65 (G-QA-09, G-PAY-22, G-SEP-19), PLAN-68 (D-68-4): the only SQL writes an acceptance script may hold. AcceptanceScriptSqlWriteTests reads the PowerShell code of every scripts/**/acceptance-*.ps1 (comments left out, here-strings kept) and fails on an INSERT, UPDATE, DELETE or TRUNCATE statement that no Open entry names by its file and the exact content of its line, and on an Open entry that no longer matches a statement. A write into a temporary table the same SQL text created earlier (create temp table) is not a write into the system. A state that no interface makes on purpose is a named fixture of tests/acceptance/fixtures/ (index.json, README.md), applied only by scripts/acceptance-apply-fixture.ps1. Each entry has a reason, an owner and a review date registered in docs/qa/dated-obligations.json (QA-ACCEPTANCE-SQL-WRITES). An entry is closed by removing the write (status Closed, with closedOn and closedReason), never by moving its date.",
   "entries": [
     {
       "id": "SQLW-AC08-ORPHAN-INSERT",
@@ -10,7 +10,10 @@
       "reason": "AC-08: the employee record from before the tenant migration (on the PLATFORM tenant, with no org unit) that assign-tenants.ps1 must quarantine. No API creates such a record on purpose: the API stamps every new employee with a tenant and a unit. A new employee id and national number for each run, so the scenario repeats without resetting anything.",
       "owner": "PLAN-65",
       "reviewBy": "2027-01-28",
-      "status": "Open"
+      "status": "Closed",
+      "closedOn": "2026-12-08",
+      "closedBy": "PLAN-68 (D-68-4)",
+      "closedReason": "The write moved into the named fixture tests/acceptance/fixtures/AC-08-pre-migration-orphan.sql, applied by scripts/acceptance-apply-fixture.ps1 (as the role that migrates hr_core_db, every value a psql variable, its name and SHA-256 in AC-08's evidence); the script holds no SQL write."
     },
     {
       "id": "SQLW-AC19-DRIFT-UPDATE",
@@ -20,7 +23,10 @@
       "reason": "AC-19: the drift is the scenario. The reconciliation must find a read model whose fingerprint and schema no longer match the source; no API writes a wrong fingerprint on purpose.",
       "owner": "PLAN-65",
       "reviewBy": "2027-01-28",
-      "status": "Open"
+      "status": "Closed",
+      "closedOn": "2026-12-08",
+      "closedBy": "PLAN-68 (D-68-4)",
+      "closedReason": "The write moved into the named fixture tests/acceptance/fixtures/AC-19-read-model-drift.sql, applied by scripts/acceptance-apply-fixture.ps1 (as the role that migrates analytics_db, every value a psql variable, its name and SHA-256 in AC-19's evidence); the script holds no SQL write."
     },
     {
       "id": "SQLW-VERIFY-BREAKDOWN-TEMP",
@@ -30,7 +36,10 @@
       "reason": "The seed verification counts rows into acceptance_breakdown, a temporary table it creates itself in the same session (create temp table): nothing of the system is written.",
       "owner": "PLAN-65",
       "reviewBy": "2027-01-28",
-      "status": "Open"
+      "status": "Closed",
+      "closedOn": "2026-12-08",
+      "closedBy": "PLAN-68 (D-68-4)",
+      "closedReason": "The guard now knows that an insert into a temporary table the same SQL text created earlier (create temp table acceptance_breakdown) writes nothing of the system; the statement stays and is no longer a write the guard counts."
     },
     {
       "id": "SQLW-VERIFY-REFERENCES-TEMP",
@@ -40,7 +49,10 @@
       "reason": "The seed verification counts the tenant references into acceptance_references, a temporary table it creates itself in the same session (create temp table): nothing of the system is written.",
       "owner": "PLAN-65",
       "reviewBy": "2027-01-28",
-      "status": "Open"
+      "status": "Closed",
+      "closedOn": "2026-12-08",
+      "closedBy": "PLAN-68 (D-68-4)",
+      "closedReason": "The guard now knows that an insert into a temporary table the same SQL text created earlier (create temp table acceptance_references) writes nothing of the system; the statement stays and is no longer a write the guard counts."
     }
   ]
 }
