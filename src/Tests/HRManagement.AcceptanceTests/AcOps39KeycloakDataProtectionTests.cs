@@ -116,6 +116,7 @@ public class AcOps39KeycloakDataProtectionTests
     private static Task<(int ExitCode, string Output)> ComposeAsync(TimeSpan? timeout, params string[] args)
     {
         var all = new List<string> { "compose", "-p", Project };
+        all.AddRange(AcceptanceHarness.StackEnvArgs);
         foreach (var f in ComposeFiles) all.AddRange(["-f", f]);
         all.AddRange(["--profile", "full-stack"]);
         all.AddRange(args);

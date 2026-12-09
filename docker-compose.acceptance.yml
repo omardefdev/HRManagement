@@ -1,4 +1,73 @@
 # Acceptance v2 override. Always run with COMPOSE_PROJECT_NAME=hrm-acceptance.
+#
+# PLAN-69 (P-9, OPS-D): every acceptance stack (the lab: this file; the prod-like: + docker-compose.acceptance-prodlike.yml; the
+# first boot from empty volumes: + docker-compose.acceptance-leastpriv.yml) runs the production database posture:
+#   - hrm-bootstrap (image hr-migrate:local) creates the databases and the roles, migrates every database as its <svc>_migrator,
+#     applies TEN-002C and TEN-048 as the table owner, and creates the mq_* broker users; every application waits for it;
+#   - every application connects as its <svc>_app role (NOSUPERUSER NOBYPASSRLS, owner of nothing) and its mq_* user, with
+#     Database:RunMigrationsAtStartup=false, so row-level security is enforced for it (the administrator, a superuser, skipped it);
+#   - Database:Rls:ThrowOnMissingTenant=true: a command on a tenant table with neither an agency nor the declared public scope
+#     fails its request or its job and names the table (PLAN-69 P-4). It is never turned off on a test stack.
+# The role and broker passwords are generated per stack into the git-ignored env file .env.acceptance
+# (scripts/acceptance-up.ps1 and the CI stage jobs, through scripts/vps/init-secrets.ps1; names printed, values never); every
+# docker compose call on these stacks passes --env-file .env.acceptance. The administrator account (POSTGRES_USER) is used by
+# hrm-bootstrap and the postgres container's own initialisation only.
+
+x-db-role-passwords: &db-role-passwords
+  POSTGRES_GATEWAY_AUDIT_APP_PASSWORD: ${POSTGRES_GATEWAY_AUDIT_APP_PASSWORD:?POSTGRES_GATEWAY_AUDIT_APP_PASSWORD required}
+  POSTGRES_GATEWAY_AUDIT_MIGRATOR_PASSWORD: ${POSTGRES_GATEWAY_AUDIT_MIGRATOR_PASSWORD:?POSTGRES_GATEWAY_AUDIT_MIGRATOR_PASSWORD required}
+  POSTGRES_HR_CORE_APP_PASSWORD: ${POSTGRES_HR_CORE_APP_PASSWORD:?POSTGRES_HR_CORE_APP_PASSWORD required}
+  POSTGRES_HR_CORE_MIGRATOR_PASSWORD: ${POSTGRES_HR_CORE_MIGRATOR_PASSWORD:?POSTGRES_HR_CORE_MIGRATOR_PASSWORD required}
+  POSTGRES_HR_CONTRACTS_APP_PASSWORD: ${POSTGRES_HR_CONTRACTS_APP_PASSWORD:?POSTGRES_HR_CONTRACTS_APP_PASSWORD required}
+  POSTGRES_HR_CONTRACTS_MIGRATOR_PASSWORD: ${POSTGRES_HR_CONTRACTS_MIGRATOR_PASSWORD:?POSTGRES_HR_CONTRACTS_MIGRATOR_PASSWORD required}
+  POSTGRES_PAYROLL_APP_PASSWORD: ${POSTGRES_PAYROLL_APP_PASSWORD:?POSTGRES_PAYROLL_APP_PASSWORD required}
+  POSTGRES_PAYROLL_MIGRATOR_PASSWORD: ${POSTGRES_PAYROLL_MIGRATOR_PASSWORD:?POSTGRES_PAYROLL_MIGRATOR_PASSWORD required}
+  POSTGRES_HR_HEALTH_APP_PASSWORD: ${POSTGRES_HR_HEALTH_APP_PASSWORD:?POSTGRES_HR_HEALTH_APP_PASSWORD required}
+  POSTGRES_HR_HEALTH_MIGRATOR_PASSWORD: ${POSTGRES_HR_HEALTH_MIGRATOR_PASSWORD:?POSTGRES_HR_HEALTH_MIGRATOR_PASSWORD required}
+  POSTGRES_HR_MOVEMENTS_APP_PASSWORD: ${POSTGRES_HR_MOVEMENTS_APP_PASSWORD:?POSTGRES_HR_MOVEMENTS_APP_PASSWORD required}
+  POSTGRES_HR_MOVEMENTS_MIGRATOR_PASSWORD: ${POSTGRES_HR_MOVEMENTS_MIGRATOR_PASSWORD:?POSTGRES_HR_MOVEMENTS_MIGRATOR_PASSWORD required}
+  POSTGRES_HR_TRAINING_APP_PASSWORD: ${POSTGRES_HR_TRAINING_APP_PASSWORD:?POSTGRES_HR_TRAINING_APP_PASSWORD required}
+  POSTGRES_HR_TRAINING_MIGRATOR_PASSWORD: ${POSTGRES_HR_TRAINING_MIGRATOR_PASSWORD:?POSTGRES_HR_TRAINING_MIGRATOR_PASSWORD required}
+  POSTGRES_IDCARD_APP_PASSWORD: ${POSTGRES_IDCARD_APP_PASSWORD:?POSTGRES_IDCARD_APP_PASSWORD required}
+  POSTGRES_IDCARD_MIGRATOR_PASSWORD: ${POSTGRES_IDCARD_MIGRATOR_PASSWORD:?POSTGRES_IDCARD_MIGRATOR_PASSWORD required}
+  POSTGRES_ARCHIVE_APP_PASSWORD: ${POSTGRES_ARCHIVE_APP_PASSWORD:?POSTGRES_ARCHIVE_APP_PASSWORD required}
+  POSTGRES_ARCHIVE_MIGRATOR_PASSWORD: ${POSTGRES_ARCHIVE_MIGRATOR_PASSWORD:?POSTGRES_ARCHIVE_MIGRATOR_PASSWORD required}
+  POSTGRES_ADMIN_APP_PASSWORD: ${POSTGRES_ADMIN_APP_PASSWORD:?POSTGRES_ADMIN_APP_PASSWORD required}
+  POSTGRES_ADMIN_MIGRATOR_PASSWORD: ${POSTGRES_ADMIN_MIGRATOR_PASSWORD:?POSTGRES_ADMIN_MIGRATOR_PASSWORD required}
+  POSTGRES_IT_INFRA_APP_PASSWORD: ${POSTGRES_IT_INFRA_APP_PASSWORD:?POSTGRES_IT_INFRA_APP_PASSWORD required}
+  POSTGRES_IT_INFRA_MIGRATOR_PASSWORD: ${POSTGRES_IT_INFRA_MIGRATOR_PASSWORD:?POSTGRES_IT_INFRA_MIGRATOR_PASSWORD required}
+  POSTGRES_ANALYTICS_APP_PASSWORD: ${POSTGRES_ANALYTICS_APP_PASSWORD:?POSTGRES_ANALYTICS_APP_PASSWORD required}
+  POSTGRES_ANALYTICS_MIGRATOR_PASSWORD: ${POSTGRES_ANALYTICS_MIGRATOR_PASSWORD:?POSTGRES_ANALYTICS_MIGRATOR_PASSWORD required}
+  POSTGRES_COMPLIANCE_APP_PASSWORD: ${POSTGRES_COMPLIANCE_APP_PASSWORD:?POSTGRES_COMPLIANCE_APP_PASSWORD required}
+  POSTGRES_COMPLIANCE_MIGRATOR_PASSWORD: ${POSTGRES_COMPLIANCE_MIGRATOR_PASSWORD:?POSTGRES_COMPLIANCE_MIGRATOR_PASSWORD required}
+  POSTGRES_AUTH_DIRECTORY_APP_PASSWORD: ${POSTGRES_AUTH_DIRECTORY_APP_PASSWORD:?POSTGRES_AUTH_DIRECTORY_APP_PASSWORD required}
+  POSTGRES_AUTH_DIRECTORY_MIGRATOR_PASSWORD: ${POSTGRES_AUTH_DIRECTORY_MIGRATOR_PASSWORD:?POSTGRES_AUTH_DIRECTORY_MIGRATOR_PASSWORD required}
+  POSTGRES_FILE_STORAGE_APP_PASSWORD: ${POSTGRES_FILE_STORAGE_APP_PASSWORD:?POSTGRES_FILE_STORAGE_APP_PASSWORD required}
+  POSTGRES_FILE_STORAGE_MIGRATOR_PASSWORD: ${POSTGRES_FILE_STORAGE_MIGRATOR_PASSWORD:?POSTGRES_FILE_STORAGE_MIGRATOR_PASSWORD required}
+  POSTGRES_BACKUP_PASSWORD: ${POSTGRES_BACKUP_PASSWORD:?POSTGRES_BACKUP_PASSWORD required}
+
+x-mq-user-passwords: &mq-user-passwords
+  RABBITMQ_HR_CORE_PASS: ${RABBITMQ_HR_CORE_PASS:?RABBITMQ_HR_CORE_PASS required}
+  RABBITMQ_HR_CONTRACTS_PASS: ${RABBITMQ_HR_CONTRACTS_PASS:?RABBITMQ_HR_CONTRACTS_PASS required}
+  RABBITMQ_HR_HEALTH_PASS: ${RABBITMQ_HR_HEALTH_PASS:?RABBITMQ_HR_HEALTH_PASS required}
+  RABBITMQ_HR_MOVEMENTS_PASS: ${RABBITMQ_HR_MOVEMENTS_PASS:?RABBITMQ_HR_MOVEMENTS_PASS required}
+  RABBITMQ_HR_TRAINING_PASS: ${RABBITMQ_HR_TRAINING_PASS:?RABBITMQ_HR_TRAINING_PASS required}
+  RABBITMQ_PAYROLL_PASS: ${RABBITMQ_PAYROLL_PASS:?RABBITMQ_PAYROLL_PASS required}
+  RABBITMQ_IDCARD_PASS: ${RABBITMQ_IDCARD_PASS:?RABBITMQ_IDCARD_PASS required}
+  RABBITMQ_RECORDS_ARCHIVE_PASS: ${RABBITMQ_RECORDS_ARCHIVE_PASS:?RABBITMQ_RECORDS_ARCHIVE_PASS required}
+  RABBITMQ_ADMIN_LOGISTICS_PASS: ${RABBITMQ_ADMIN_LOGISTICS_PASS:?RABBITMQ_ADMIN_LOGISTICS_PASS required}
+  RABBITMQ_IT_INFRA_PASS: ${RABBITMQ_IT_INFRA_PASS:?RABBITMQ_IT_INFRA_PASS required}
+  RABBITMQ_DEV_ANALYTICS_PASS: ${RABBITMQ_DEV_ANALYTICS_PASS:?RABBITMQ_DEV_ANALYTICS_PASS required}
+  RABBITMQ_COMPLIANCE_PASS: ${RABBITMQ_COMPLIANCE_PASS:?RABBITMQ_COMPLIANCE_PASS required}
+  RABBITMQ_AUTH_DIRECTORY_PASS: ${RABBITMQ_AUTH_DIRECTORY_PASS:?RABBITMQ_AUTH_DIRECTORY_PASS required}
+  RABBITMQ_FILE_STORAGE_PASS: ${RABBITMQ_FILE_STORAGE_PASS:?RABBITMQ_FILE_STORAGE_PASS required}
+
+x-acceptance-least-privilege: &acceptance-least-privilege
+  Database__RunMigrationsAtStartup: "false"
+  Deployment__DbPosture: least-privilege
+  Deployment__MqPosture: least-privilege
+  Database__Rls__ThrowOnMissingTenant: "true"
+
 x-acceptance-service: &acceptance-service
   ASPNETCORE_ENVIRONMENT: Acceptance
   Seed__Profile: Acceptance
@@ -21,6 +90,8 @@ x-acceptance-dp-volumes: &acceptance-dp-volumes
 x-after-volume-init: &after-volume-init
   acceptance-volume-init:
     condition: service_completed_successfully
+  hrm-bootstrap:
+    condition: service_completed_successfully
 
 services:
   postgresql:
@@ -35,6 +106,7 @@ services:
     # As the production file: the connection strings here have no Maximum Pool Size, and PLAN-40 put 13 services on the
     # consumer outbox, where every message in flight holds a transaction (the default 100 ran out on a start-up re-sync).
     command: ["postgres", "-c", "max_connections=250"]
+    environment: *db-role-passwords
 
   rabbitmq:
     container_name: !reset null
@@ -64,6 +136,37 @@ services:
     volumes:
       - acceptance_data_protection:/v/dpkeys
       - acceptance_file_storage:/v/files
+
+  # PLAN-38 (moved here from docker-compose.acceptance-leastpriv.yml by PLAN-69): the data plane's one-shot initialiser.
+  hrm-bootstrap:
+    image: hr-migrate:local
+    restart: "no"
+    user: "1654:1654"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    environment:
+      <<: [*db-role-passwords, *mq-user-passwords]
+      PGHOST: postgresql
+      PGPORT: "5432"
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD required}
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:?RABBITMQ_DEFAULT_USER required}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:?RABBITMQ_DEFAULT_PASS required}
+      HRM_RABBITMQ_API: http://rabbitmq:15672/api
+    volumes:
+      - acceptance_bootstrap_results:/var/hrm/bootstrap
+    depends_on:
+      postgresql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      acceptance-volume-init:
+        condition: service_completed_successfully
 
   # PLAN-33 (decision 6): the pinned MinIO image can no longer be pulled (PLAN-30-EXECUTION), so the acceptance stack
   # runs File.Storage on its Local provider (volume acceptance_file_storage) and MinIO only on explicit request.
@@ -96,7 +199,10 @@ services:
     ports: !override
       - "6210:8080"
     environment:
-      <<: *acceptance-service
+      <<: [*acceptance-service, *acceptance-least-privilege]
+      ConnectionStrings__HRCoreDb: Host=postgresql;Port=5432;Database=hr_core_db;Username=hr_core_app;Password=${POSTGRES_HR_CORE_APP_PASSWORD:?POSTGRES_HR_CORE_APP_PASSWORD required}
+      RabbitMQ__Username: mq_hr_core
+      RabbitMQ__Password: ${RABBITMQ_HR_CORE_PASS:?RABBITMQ_HR_CORE_PASS required}
       HrGateway__PublicBaseUrl: http://localhost:6200
       # PLAN-42: the server derives the mode, so the custody decisions of AC-10 and AC-11 need it here. admin-logistics-web stays
       # Off in this stack and never calls; the prod-like s2s42 overlay sets both sides.
@@ -134,7 +240,11 @@ services:
     container_name: !reset null
     ports: !override
       - "6220:8080"
-    environment: *acceptance-service
+    environment:
+      <<: [*acceptance-service, *acceptance-least-privilege]
+      ConnectionStrings__ContractsDb: Host=postgresql;Port=5432;Database=hr_contracts_db;Username=hr_contracts_app;Password=${POSTGRES_HR_CONTRACTS_APP_PASSWORD:?POSTGRES_HR_CONTRACTS_APP_PASSWORD required}
+      RabbitMQ__Username: mq_hr_contracts
+      RabbitMQ__Password: ${RABBITMQ_HR_CONTRACTS_PASS:?RABBITMQ_HR_CONTRACTS_PASS required}
     volumes: *acceptance-dp-volumes
     depends_on: *after-volume-init
 
@@ -142,7 +252,11 @@ services:
     container_name: !reset null
     ports: !override
       - "6230:8080"
-    environment: *acceptance-service
+    environment:
+      <<: [*acceptance-service, *acceptance-least-privilege]
+      ConnectionStrings__HealthDb: Host=postgresql;Port=5432;Database=hr_health_db;Username=hr_health_app;Password=${POSTGRES_HR_HEALTH_APP_PASSWORD:?POSTGRES_HR_HEALTH_APP_PASSWORD required}
+      RabbitMQ__Username: mq_hr_health
+      RabbitMQ__Password: ${RABBITMQ_HR_HEALTH_PASS:?RABBITMQ_HR_HEALTH_PASS required}
     volumes: *acceptance-dp-volumes
     depends_on: *after-volume-init
 
@@ -150,7 +264,11 @@ services:
     container_name: !reset null
     ports: !override
       - "6240:8080"
-    environment: *acceptance-service
+    environment:
+      <<: [*acceptance-service, *acceptance-least-privilege]
+      ConnectionStrings__MovementsDb: Host=postgresql;Port=5432;Database=hr_movements_db;Username=hr_movements_app;Password=${POSTGRES_HR_MOVEMENTS_APP_PASSWORD:?POSTGRES_HR_MOVEMENTS_APP_PASSWORD required}
+      RabbitMQ__Username: mq_hr_movements
+      RabbitMQ__Password: ${RABBITMQ_HR_MOVEMENTS_PASS:?RABBITMQ_HR_MOVEMENTS_PASS required}
     volumes: *acceptance-dp-volumes
     depends_on: *after-volume-init
 
@@ -158,7 +276,11 @@ services:
     container_name: !reset null
     ports: !override
       - "6250:8080"
-    environment: *acceptance-service
+    environment:
+      <<: [*acceptance-service, *acceptance-least-privilege]
+      ConnectionStrings__TrainingDb: Host=postgresql;Port=5432;Database=hr_training_db;Username=hr_training_app;Password=${POSTGRES_HR_TRAINING_APP_PASSWORD:?POSTGRES_HR_TRAINING_APP_PASSWORD required}
+      RabbitMQ__Username: mq_hr_training
+      RabbitMQ__Password: ${RABBITMQ_HR_TRAINING_PASS:?RABBITMQ_HR_TRAINING_PASS required}
     volumes: *acceptance-dp-volumes
     depends_on: *after-volume-init
 
@@ -166,7 +288,11 @@ services:
     container_name: !reset null
     ports: !override
       - "6260:8080"
-    environment: *acceptance-service
+    environment:
+      <<: [*acceptance-service, *acceptance-least-privilege]
+      ConnectionStrings__PayrollDb: Host=postgresql;Port=5432;Database=payroll_db;Username=payroll_app;Password=${POSTGRES_PAYROLL_APP_PASSWORD:?POSTGRES_PAYROLL_APP_PASSWORD required}
+      RabbitMQ__Username: mq_payroll
+      RabbitMQ__Password: ${RABBITMQ_PAYROLL_PASS:?RABBITMQ_PAYROLL_PASS required}
     volumes: *acceptance-dp-volumes
     depends_on: *after-volume-init
 
@@ -174,7 +300,11 @@ services:
     container_name: !reset null
     ports: !override
       - "6270:8080"
-    environment: *acceptance-service
+    environment:
+      <<: [*acceptance-service, *acceptance-least-privilege]
+      ConnectionStrings__IDCardDb: Host=postgresql;Port=5432;Database=idcard_db;Username=idcard_app;Password=${POSTGRES_IDCARD_APP_PASSWORD:?POSTGRES_IDCARD_APP_PASSWORD required}
+      RabbitMQ__Username: mq_idcard
+      RabbitMQ__Password: ${RABBITMQ_IDCARD_PASS:?RABBITMQ_IDCARD_PASS required}
     volumes: *acceptance-dp-volumes
     depends_on: *after-volume-init
 
@@ -182,7 +312,11 @@ services:
     container_name: !reset null
     ports: !override
       - "6280:8080"
-    environment: *acceptance-service
+    environment:
+      <<: [*acceptance-service, *acceptance-least-privilege]
+      ConnectionStrings__ArchiveDb: Host=postgresql;Port=5432;Database=archive_db;Username=archive_app;Password=${POSTGRES_ARCHIVE_APP_PASSWORD:?POSTGRES_ARCHIVE_APP_PASSWORD required}
+      RabbitMQ__Username: mq_records_archive
+      RabbitMQ__Password: ${RABBITMQ_RECORDS_ARCHIVE_PASS:?RABBITMQ_RECORDS_ARCHIVE_PASS required}
     volumes: *acceptance-dp-volumes
     depends_on: *after-volume-init
 
@@ -191,7 +325,10 @@ services:
     ports: !override
       - "6290:8080"
     environment:
-      <<: *acceptance-service
+      <<: [*acceptance-service, *acceptance-least-privilege]
+      ConnectionStrings__AdminDb: Host=postgresql;Port=5432;Database=admin_db;Username=admin_app;Password=${POSTGRES_ADMIN_APP_PASSWORD:?POSTGRES_ADMIN_APP_PASSWORD required}
+      RabbitMQ__Username: mq_admin_logistics
+      RabbitMQ__Password: ${RABBITMQ_ADMIN_LOGISTICS_PASS:?RABBITMQ_ADMIN_LOGISTICS_PASS required}
       # PLAN-45: the acceptance tests wait for the retry job.
       AssetApproval__Retry__IntervalSeconds: "15"
     volumes: *acceptance-dp-volumes
@@ -201,7 +338,11 @@ services:
     container_name: !reset null
     ports: !override
       - "6300:8080"
-    environment: *acceptance-service
+    environment:
+      <<: [*acceptance-service, *acceptance-least-privilege]
+      ConnectionStrings__ITInfraDb: Host=postgresql;Port=5432;Database=it_infra_db;Username=it_infra_app;Password=${POSTGRES_IT_INFRA_APP_PASSWORD:?POSTGRES_IT_INFRA_APP_PASSWORD required}
+      RabbitMQ__Username: mq_it_infra
+      RabbitMQ__Password: ${RABBITMQ_IT_INFRA_PASS:?RABBITMQ_IT_INFRA_PASS required}
     volumes: *acceptance-dp-volumes
     depends_on: *after-volume-init
 
@@ -209,7 +350,11 @@ services:
     container_name: !reset null
     ports: !override
       - "6310:8080"
-    environment: *acceptance-service
+    environment:
+      <<: [*acceptance-service, *acceptance-least-privilege]
+      ConnectionStrings__AnalyticsDb: Host=postgresql;Port=5432;Database=analytics_db;Username=analytics_app;Password=${POSTGRES_ANALYTICS_APP_PASSWORD:?POSTGRES_ANALYTICS_APP_PASSWORD required}
+      RabbitMQ__Username: mq_dev_analytics
+      RabbitMQ__Password: ${RABBITMQ_DEV_ANALYTICS_PASS:?RABBITMQ_DEV_ANALYTICS_PASS required}
     volumes: *acceptance-dp-volumes
     depends_on: *after-volume-init
 
@@ -217,7 +362,11 @@ services:
     container_name: !reset null
     ports: !override
       - "6320:8080"
-    environment: *acceptance-service
+    environment:
+      <<: [*acceptance-service, *acceptance-least-privilege]
+      ConnectionStrings__ComplianceDb: Host=postgresql;Port=5432;Database=compliance_db;Username=compliance_app;Password=${POSTGRES_COMPLIANCE_APP_PASSWORD:?POSTGRES_COMPLIANCE_APP_PASSWORD required}
+      RabbitMQ__Username: mq_compliance
+      RabbitMQ__Password: ${RABBITMQ_COMPLIANCE_PASS:?RABBITMQ_COMPLIANCE_PASS required}
     volumes: *acceptance-dp-volumes
     depends_on: *after-volume-init
 
@@ -225,7 +374,11 @@ services:
     container_name: !reset null
     ports: !override
       - "6330:8080"
-    environment: *acceptance-service
+    environment:
+      <<: [*acceptance-service, *acceptance-least-privilege]
+      ConnectionStrings__AuthDirectoryDb: Host=postgresql;Port=5432;Database=auth_directory_db;Username=auth_directory_app;Password=${POSTGRES_AUTH_DIRECTORY_APP_PASSWORD:?POSTGRES_AUTH_DIRECTORY_APP_PASSWORD required}
+      RabbitMQ__Username: mq_auth_directory
+      RabbitMQ__Password: ${RABBITMQ_AUTH_DIRECTORY_PASS:?RABBITMQ_AUTH_DIRECTORY_PASS required}
     volumes: *acceptance-dp-volumes
     depends_on: *after-volume-init
 
@@ -234,7 +387,10 @@ services:
     ports: !override
       - "6340:8080"
     environment:
-      <<: *acceptance-service
+      <<: [*acceptance-service, *acceptance-least-privilege]
+      ConnectionStrings__FileStorageDb: Host=postgresql;Port=5432;Database=file_storage_db;Username=file_storage_app;Password=${POSTGRES_FILE_STORAGE_APP_PASSWORD:?POSTGRES_FILE_STORAGE_APP_PASSWORD required}
+      RabbitMQ__Username: mq_file_storage
+      RabbitMQ__Password: ${RABBITMQ_FILE_STORAGE_PASS:?RABBITMQ_FILE_STORAGE_PASS required}
       # PLAN-33 (decision 6): Local provider instead of the unpullable MinIO image; ClamAV stays required.
       FileStorage__Provider: Local
       FileStorage__LocalRootPath: /var/hrm/file-storage
@@ -255,6 +411,8 @@ services:
     ports: !override
       - "6200:8080"
     environment:
+      <<: *acceptance-least-privilege
+      ConnectionStrings__GatewayAuditDb: Host=postgresql;Port=5432;Database=gateway_audit_db;Username=gateway_audit_app;Password=${POSTGRES_GATEWAY_AUDIT_APP_PASSWORD:?POSTGRES_GATEWAY_AUDIT_APP_PASSWORD required}
       ASPNETCORE_ENVIRONMENT: Acceptance
       DataProtection__KeyRingPath: /var/hrm/dpkeys
       HrAuth__BehindGateway: "false"
@@ -273,3 +431,4 @@ services:
 volumes:
   acceptance_data_protection:
   acceptance_file_storage:
+  acceptance_bootstrap_results:

@@ -222,6 +222,7 @@ internal static class Sep62Stack
     public static async Task<(int Exit, string Output)> ComposeAsync(IEnumerable<string> overlays, params string[] args)
     {
         var all = new List<string> { "compose", "-p", Project, "--project-directory", Root };
+        all.AddRange(AcceptanceHarness.StackEnvArgs);
         foreach (var file in ComposeFiles.Concat(overlays))
             all.AddRange(["-f", Path.Combine(Root, file)]);
         all.AddRange(["--profile", "full-stack"]);

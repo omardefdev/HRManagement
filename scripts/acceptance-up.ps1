@@ -67,7 +67,10 @@ if ($ProdLike) {
     $composeFiles += "docker-compose.acceptance-prodlike.yml"
     Write-Host "== Prod-like profile: docker-compose.acceptance-prodlike.yml on every service =="
 }
-$composeArgs = $composeFiles | ForEach-Object { "-f", $_ }
+# PLAN-69 (P-9): the stack's env file: the developer .env, the acceptance credentials and every role, broker and portal key the
+# files require, generated here (names printed, values never). Every application connects as its *_app role after hrm-bootstrap.
+$stackEnvFile = Write-AcceptanceStackEnvFile -RepoRoot $root -ComposeFiles $composeFiles
+$composeArgs = @(Get-AcceptanceComposeEnvArgs -RepoRoot $root) + @($composeFiles | ForEach-Object { "-f", $_ })
 
 Write-Host "== Validating isolated Compose configuration =="
 docker compose -p $projectName @composeArgs --profile full-stack config --quiet
@@ -140,6 +143,15 @@ if (-not $SkipComposeUp) {
                 throw "Acceptance image build failed with exit code $LASTEXITCODE"
             }
         }
+    }
+
+    # PLAN-69 (P-9): hrm-bootstrap runs the migrator image on every acceptance stack (built with the services unless -NoBuild).
+    if (-not $NoBuild) {
+        docker build -f docker/Migrator.Dockerfile -t hr-migrate:local --build-arg BUILDKIT_SYNTAX=docker/dockerfile:1.19 --build-arg "SOURCE_SHA=$env:SOURCE_SHA" .
+        if ($LASTEXITCODE -ne 0) { throw "hr-migrate build failed with exit code $LASTEXITCODE" }
+    }
+    elseif (-not (Test-DockerImage "hr-migrate:local")) {
+        throw "The migrator image hr-migrate:local (hrm-bootstrap) is missing: build it (docker/Migrator.Dockerfile) or run without -NoBuild."
     }
 
     if ($BuildOnly) {

@@ -256,7 +256,8 @@ function Start-AcceptanceStack {
 function Add-StageOverlay {
     param([Parameter(Mandatory)]$Stage)
     $files = @($prodLikeFiles) + @(Get-AcceptanceProperty $Stage "composeFiles")
-    $arguments = @("compose", "-p", "hrm-acceptance") + @($files | ForEach-Object { "-f", $_ })
+    # PLAN-69 (P-9): the stack's env file (role and broker passwords), as every compose call on the acceptance stacks.
+    $arguments = @("compose", "-p", "hrm-acceptance") + @(Get-AcceptanceComposeEnvArgs -RepoRoot $RepoRoot) + @($files | ForEach-Object { "-f", $_ })
     $arguments += @("--profile", "full-stack", "up", "-d", "--no-deps", "--no-build", "--force-recreate") + @(Get-AcceptanceProperty $Stage "recreate")
     & docker @arguments
     if ($LASTEXITCODE -ne 0) { throw "The overlay of $($Stage.part)-$($Stage.group) did not apply." }

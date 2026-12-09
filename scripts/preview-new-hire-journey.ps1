@@ -64,11 +64,12 @@ if (-not $SkipDockerRebuild) {
     $env:COMPOSE_PROJECT_NAME = $projectName
     $env:GATEWAY_BASE_URL = $GatewayBaseUrl
 
-    & "$PSScriptRoot/acceptance-local-env.ps1" | Out-Null
+    . "$PSScriptRoot/acceptance-local-env.ps1"
     Import-AcceptanceLocalEnvironment -RepoRoot $root
 
+    # PLAN-69 (P-9): the stack's env file (role and broker passwords).
     $composeArgs = @(
-        "-p", $projectName,
+        "-p", $projectName) + @(Get-AcceptanceComposeEnvArgs -RepoRoot $root) + @(
         "-f", "docker-compose.yml",
         "-f", "docker-compose.services.yml",
         "-f", "docker-compose.dev-profiles.yml",

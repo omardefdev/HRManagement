@@ -19,7 +19,8 @@ $composeFiles = @(
     "docker-compose.full-stack-gateway.yml",
     "docker-compose.acceptance.yml"
 )
-$composeArgs = @()
+# PLAN-69 (P-9): the stack's env file (role and broker passwords).
+$composeArgs = @(Get-AcceptanceComposeEnvArgs -RepoRoot $root)
 foreach ($file in $composeFiles) { $composeArgs += @("-f", (Join-Path $root $file)) }
 
 $container = (& docker compose -p $ComposeProjectName @composeArgs ps -q postgresql | Out-String).Trim()

@@ -25,7 +25,8 @@ $composeFiles = @(
     "docker-compose.full-stack-gateway.yml",
     "docker-compose.acceptance.yml"
 )
-$composeArgs = @()
+# PLAN-69 (P-9): the stack's env file (role and broker passwords; Get-AcceptanceComposeEnvArgs).
+$composeArgs = @(Get-AcceptanceComposeEnvArgs -RepoRoot $root)
 foreach ($file in $composeFiles) {
     $composeArgs += @("-f", $file)
 }
