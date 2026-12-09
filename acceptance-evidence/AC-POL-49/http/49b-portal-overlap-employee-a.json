@@ -3,13 +3,13 @@
   "method": "POST",
   "url": "/ui/hr-core/EssPortal/Leave",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:49:09.7244334Z",
+  "capturedAtUtc": "2026-12-09T02:54:37.7961356Z",
   "body": {
     "fields": [
       "LeaveType=Annual",
       "StartDate=2027-01-03",
       "EndDate=2027-01-04",
-      "Notes=AC-POL-49b-ess-overlap-62b852f0"
+      "Notes=AC-POL-49b-ess-overlap-afacec5a"
     ],
     "postStatus": 302,
     "redirect": "/ui/hr-core/EssPortal/Leave",

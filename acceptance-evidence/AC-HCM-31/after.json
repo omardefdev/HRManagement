@@ -2,19 +2,19 @@
   "stage": "after",
   "domainSnapshot": "none",
   "outcome": "Pass",
-  "correlationId": "0ab80299-ec69-4595-b9ed-3ad14090444b",
+  "correlationId": "b898d73c-3c77-4321-b6e8-14522b909042",
   "httpObservationCount": 16,
   "lastHttpObservation": {
     "step": "31a-31a-public-apply-closed-citizen",
     "method": "POST",
     "url": "/careers/competitions/apply",
     "statusCode": 200,
-    "capturedAtUtc": "2026-12-07T21:45:45.1621439Z",
+    "capturedAtUtc": "2026-12-09T02:50:48.0697411Z",
     "body": {
       "fields": [
         "CompetitionId=a0000001-0000-4000-8000-000000000526",
         "PublicJobPostingId=a0000001-0000-4000-8000-000000000529",
-        "Preferences[0]=8fe73901-0500-4256-b425-3fc88f968387",
+        "Preferences[0]=b51b7269-7826-4eb5-8222-836e07330a82",
         "FullName=(set)",
         "NationalId=***",
         "Email=(set)",

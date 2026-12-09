@@ -3,6 +3,6 @@
   "method": "GET",
   "url": "/ui/hr-movements/TransferRequests",
   "statusCode": 403,
-  "capturedAtUtc": "2026-12-07T21:52:04.3503902Z",
+  "capturedAtUtc": "2026-12-09T02:56:08.7047957Z",
   "body": ""
 }

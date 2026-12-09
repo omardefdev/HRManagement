@@ -1,13 +1,13 @@
 {
   "step": "06-execute-a-movements",
   "method": "POST",
-  "url": "/ui/hr-movements/TransferRequests/Execute/8659d240-8bf1-4db1-b124-d6aa1eac8e05",
+  "url": "/ui/hr-movements/TransferRequests/Execute/45273a6b-7351-4220-a24a-52fa1bbedb14",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:50:24.5192549Z",
+  "capturedAtUtc": "2026-12-09T02:49:26.6088379Z",
   "body": {
     "fields": [],
     "postStatus": 302,
-    "redirect": "/ui/hr-movements/TransferRequests/Details/8659d240-8bf1-4db1-b124-d6aa1eac8e05",
-    "final": "/ui/hr-movements/TransferRequests/Details/8659d240-8bf1-4db1-b124-d6aa1eac8e05"
+    "redirect": "/ui/hr-movements/TransferRequests/Details/45273a6b-7351-4220-a24a-52fa1bbedb14",
+    "final": "/ui/hr-movements/TransferRequests/Details/45273a6b-7351-4220-a24a-52fa1bbedb14"
   }
 }

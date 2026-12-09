@@ -3,10 +3,10 @@
   "method": "POST",
   "url": "/ui/hr-core/RecruitmentAssessmentCriteria/Create",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:50:37.8040571Z",
+  "capturedAtUtc": "2026-12-09T02:53:22.0001112Z",
   "body": {
     "fields": [
-      "RequisitionId=a65fa2cb-0642-4102-8d7c-c0f694d5fd95",
+      "RequisitionId=e7cfe33d-e963-4adc-9116-a325384df64d",
       "Title=\u0645\u0639\u0627\u064A\u064A\u0631 \u0631\u062D\u0644\u0629 E2E",
       "Items.Index=r0",
       "Items[r0].Key=interview",
@@ -32,6 +32,6 @@
     ],
     "files": null,
     "postStatus": 302,
-    "final": "/ui/hr-core/RecruitmentRequisitions/Details/a65fa2cb-0642-4102-8d7c-c0f694d5fd95"
+    "final": "/ui/hr-core/RecruitmentRequisitions/Details/e7cfe33d-e963-4adc-9116-a325384df64d"
   }
 }

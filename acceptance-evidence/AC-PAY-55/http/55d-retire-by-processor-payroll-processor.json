@@ -1,8 +1,8 @@
 {
   "step": "55d-retire-by-processor-payroll-processor",
   "method": "POST",
-  "url": "/api/payroll/employees/00d41fe8-6419-cc4e-b100-d3a7d2556d97/bank-accounts/96b5852c-2874-4ed6-b46b-f49c7f8a6a06/retire",
+  "url": "/api/payroll/employees/00d41fe8-6419-cc4e-b100-d3a7d2556d97/bank-accounts/baedc6d1-2d62-4c4a-a67c-8cc8c6539361/retire",
   "statusCode": 403,
-  "capturedAtUtc": "2026-12-07T21:49:51.9835711Z",
+  "capturedAtUtc": "2026-12-09T02:58:58.1921158Z",
   "body": ""
 }

@@ -3,12 +3,12 @@
   "method": "POST",
   "url": "/ui/hr-core/EmployeeCorrections/RequestCorrection",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:51:57.3699580Z",
+  "capturedAtUtc": "2026-12-09T02:56:00.9049446Z",
   "body": {
     "fields": [
-      "employeeId=c24ced06-7d3c-f646-be43-abf20a2853ce",
-      "reason=AC-IAM-50 50b-correction 4ae6e",
-      "changesJson={\u0022MiddleName\u0022:\u0022\u0022}"
+      "employeeId=61104b5d-e900-c64e-a70b-824b1c1bd66f",
+      "reason=AC-IAM-50 50b-correction 1a350",
+      "changesJson={\u0022MiddleName\u0022:\u0022\\u0635\\u0628\\u0627\u0022}"
     ],
     "postStatus": 200,
     "final": "/ui/hr-core/EmployeeCorrections/RequestCorrection"

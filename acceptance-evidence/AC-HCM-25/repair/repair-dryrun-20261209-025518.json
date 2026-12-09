@@ -1,0 +1,31 @@
+{
+  "dryRun": true,
+  "ranAt": "2026-12-09T02:55:18.7422111Z",
+  "items": [
+    {
+      "entityType": "RecruitmentRequisition",
+      "entityId": "12503f9d-f3e0-49eb-8369-ce81c402b5e5",
+      "reference": "REQ-2026-00005",
+      "action": "StartWorkflow",
+      "result": "Listed",
+      "error": null,
+      "workflowInstanceId": null
+    },
+    {
+      "entityType": "RecruitmentApplication",
+      "entityId": "a0000001-0000-4000-8000-000000000910",
+      "reference": null,
+      "action": "CancelOrphanHireWorkflow",
+      "result": "Listed",
+      "error": null,
+      "workflowInstanceId": "91b2ef68-8db4-4d93-972e-4d93d082d34d"
+    }
+  ],
+  "found": 2,
+  "repaired": 0,
+  "failed": 0,
+  "byEntityType": {
+    "RecruitmentRequisition": 1,
+    "RecruitmentApplication": 1
+  }
+}

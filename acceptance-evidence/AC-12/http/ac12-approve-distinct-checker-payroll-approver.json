@@ -1,11 +1,11 @@
 {
   "step": "ac12-approve-distinct-checker-payroll-approver",
   "method": "POST",
-  "url": "/api/payroll/runs/bb401b2a-5d7e-4f46-b71f-266c6f88a9d2/approve",
+  "url": "/api/payroll/runs/ba0db766-09aa-4613-a2c5-9ba5a0451acc/approve",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:48:35.6500925Z",
+  "capturedAtUtc": "2026-12-09T02:54:23.3071296Z",
   "body": {
-    "id": "bb401b2a-5d7e-4f46-b71f-266c6f88a9d2",
+    "id": "ba0db766-09aa-4613-a2c5-9ba5a0451acc",
     "status": "UnderReview",
     "approvalsGiven": 1,
     "approvalsRequired": 2,

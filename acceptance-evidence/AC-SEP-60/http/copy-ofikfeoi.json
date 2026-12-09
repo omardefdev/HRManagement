@@ -1,0 +1,18 @@
+{
+  "step": "copy-ofikfeoi",
+  "method": "FIXTURE",
+  "url": "/fixture/leaver-copy",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-09T03:01:38.1628806Z",
+  "body": {
+    "template": "a-leaver",
+    "employee": "6f0322fc-66f5-4f8e-82ef-7dc71c1ed5a2",
+    "contract": "3f3f1029-1400-4ed0-a195-89e13597e0f6",
+    "unit": "daa47952-5d7b-ee49-8dfb-fb891683ceab",
+    "hireDate": "2026-10-01",
+    "regimeClassified": {
+      "records": 1,
+      "exceptions": 0
+    }
+  }
+}

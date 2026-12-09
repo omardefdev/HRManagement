@@ -3,11 +3,11 @@
   "method": "POST",
   "url": "/ui/hr-core/RecruitmentApplications/Create",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:49:59.5813523Z",
+  "capturedAtUtc": "2026-12-09T02:54:54.9532328Z",
   "body": {
     "fields": [
-      "ApplicantFullName=AC28 \u0631\u062A\u0628\u06292 45381dd6e7294",
-      "RequisitionId=7ee0c4ed-92e9-4377-804e-7e63f5320a1e",
+      "ApplicantFullName=AC28 \u0631\u062A\u0628\u06292 ece9d53353754",
+      "RequisitionId=435efc5d-a49e-41ef-89a4-7cbbb6ea830f",
       "Notes=AC-HCM-28"
     ],
     "postStatus": 302,

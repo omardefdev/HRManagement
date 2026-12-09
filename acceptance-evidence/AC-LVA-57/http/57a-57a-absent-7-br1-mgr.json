@@ -1,12 +1,12 @@
 {
   "step": "57a-57a-absent-7-br1-mgr",
   "method": "POST",
-  "url": "/ui/hr-core/DailyAttendanceRecords/Edit/4fe96282-8f81-4ef2-9a50-67cec0129260",
+  "url": "/ui/hr-core/DailyAttendanceRecords/Edit/566799e8-1401-4ba7-bff6-503101c8673a",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:49:56.6909758Z",
+  "capturedAtUtc": "2026-12-09T02:52:38.0910073Z",
   "body": {
     "fields": [
-      "Id=4fe96282-8f81-4ef2-9a50-67cec0129260",
+      "Id=566799e8-1401-4ba7-bff6-503101c8673a",
       "Status=Absent",
       "Notes=\u063A\u064A\u0627\u0628 \u0628\u0644\u0627 \u0639\u0630\u0631"
     ],

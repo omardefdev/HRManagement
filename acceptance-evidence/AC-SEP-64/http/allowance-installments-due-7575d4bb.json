@@ -1,0 +1,12 @@
+{
+  "step": "allowance-installments-due-7575d4bb",
+  "method": "SQL",
+  "url": "/allowance/installments-due",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-09T02:46:49.4190477Z",
+  "body": {
+    "advance": "7575d4bb-30da-46b8-8a23-9c9a0aea598c",
+    "month": "2026-08-01",
+    "moved": 3
+  }
+}

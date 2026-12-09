@@ -3,15 +3,15 @@
     "Inventory_create_ignores_hidden_tenant_and_audit_fields": {
       "status": "Pass",
       "reason": null,
-      "correlationId": "c3807089-5578-4c64-bf2d-920f10241cbb",
-      "recordedAtUtc": "2026-12-07T21:50:47.4769849Z",
+      "correlationId": "4337fbb5-8139-4b36-be64-be36d4c1359d",
+      "recordedAtUtc": "2026-12-09T02:54:39.3554602Z",
       "testClass": "Ac31MassAssignmentTests",
       "profile": "prodlike",
-      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+      "codeTree": "7f3bb1b28562dff1b8c5278e6fb5e8032ef66817e26f0e7aa0c90bee4a0809fc"
     }
   },
   "status": "Pass",
   "reason": null,
-  "correlationId": "c3807089-5578-4c64-bf2d-920f10241cbb",
-  "recordedAtUtc": "2026-12-07T21:50:47.4769849Z"
+  "correlationId": "4337fbb5-8139-4b36-be64-be36d4c1359d",
+  "recordedAtUtc": "2026-12-09T02:54:39.3554602Z"
 }

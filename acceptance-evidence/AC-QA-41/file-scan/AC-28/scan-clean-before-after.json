@@ -1,11 +1,6 @@
 {
-  "before": {
-    "fileId": "25e5df9b-1149-4b76-9a41-cec74fc37f76",
-    "scanStatus": null
-  },
-  "downloadStatus": 200,
   "after": {
-    "fileId": "25e5df9b-1149-4b76-9a41-cec74fc37f76",
+    "fileId": "0d998b88-3759-4541-a12a-e9934a1d4ee9",
     "originalName": "clean.pdf",
     "extension": ".pdf",
     "mimeType": "application/pdf",
@@ -14,11 +9,16 @@
     "status": "Pending",
     "scanStatus": "Clean",
     "visibility": "Private",
-    "uploadedAt": "2026-12-07T22:11:13.612284Z",
+    "uploadedAt": "2026-12-09T03:18:17.53354Z",
     "uploadedBy": "dedecc59-a5ae-3640-af24-6336110f0991",
     "legalHold": false,
     "retainUntil": null,
     "threatName": null,
     "cdrApplied": true
-  }
+  },
+  "before": {
+    "fileId": "0d998b88-3759-4541-a12a-e9934a1d4ee9",
+    "scanStatus": null
+  },
+  "downloadStatus": 200
 }

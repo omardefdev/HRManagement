@@ -1,10 +1,10 @@
 {
   "step": "ac24-review-open-auditor",
   "method": "POST",
-  "url": "/api/payroll/runs/789f0090-434b-46bf-9bc2-bfe6259398be/audit-records",
+  "url": "/api/payroll/runs/83097928-f9df-4db2-a671-1d1138a2f9eb/audit-records",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:45:05.2896546Z",
+  "capturedAtUtc": "2026-12-09T02:54:21.1006185Z",
   "body": {
-    "recordId": "a3cda15f-922b-4187-9bea-66988da1d58b"
+    "recordId": "8b27e0b5-1b6f-43df-aa20-ea2eb346f585"
   }
 }

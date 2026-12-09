@@ -1,0 +1,15 @@
+{
+  "step": "copy-account-AC-SEP-62-himaijck",
+  "method": "FIXTURE",
+  "url": "/fixture/leaver-account",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-09T02:47:49.6571084Z",
+  "body": {
+    "copy": "AC-SEP-62-himaijck",
+    "login": "7737d2bd-ebc2-4612-88c9-78230664d7d0",
+    "username": "u_1853a3cdb93a49bba98eb917c338d9b2",
+    "keycloakUserId": "456a880b-c889-4a04-a650-a30e306cc77c",
+    "provisioning": "Succeeded",
+    "password": "(set in memory)"
+  }
+}

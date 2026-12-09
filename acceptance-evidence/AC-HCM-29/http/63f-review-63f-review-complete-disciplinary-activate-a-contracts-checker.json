@@ -1,15 +1,15 @@
 {
   "step": "63f-review-63f-review-complete-disciplinary-activate-a-contracts-checker",
   "method": "POST",
-  "url": "/ui/hr-contracts/Contracts/Activate/0e1f42d3-8473-428a-9e01-915ddca4c6be",
+  "url": "/ui/hr-contracts/Contracts/Activate/b1076ca6-b4fa-496d-8c1f-245c3c67e945",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:48:08.5483577Z",
+  "capturedAtUtc": "2026-12-09T02:54:50.1276272Z",
   "body": {
     "fields": [
-      "id=0e1f42d3-8473-428a-9e01-915ddca4c6be"
+      "id=b1076ca6-b4fa-496d-8c1f-245c3c67e945"
     ],
     "postStatus": 302,
-    "redirect": "/ui/hr-contracts/Contracts/Details/0e1f42d3-8473-428a-9e01-915ddca4c6be",
-    "final": "/ui/hr-contracts/Contracts/Details/0e1f42d3-8473-428a-9e01-915ddca4c6be"
+    "redirect": "/ui/hr-contracts/Contracts/Details/b1076ca6-b4fa-496d-8c1f-245c3c67e945",
+    "final": "/ui/hr-contracts/Contracts/Details/b1076ca6-b4fa-496d-8c1f-245c3c67e945"
   }
 }

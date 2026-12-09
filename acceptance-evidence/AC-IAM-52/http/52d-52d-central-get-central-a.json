@@ -1,8 +1,8 @@
 {
   "step": "52d-52d-central-get-central-a",
   "method": "GET",
-  "url": "/api/hr-core/api/workflow-instances/4dfa55bc-9611-45dc-b467-a77643b9f9db",
+  "url": "/api/hr-core/api/workflow-instances/520bdbcc-0d52-431d-9380-17e53b7778ca",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:50:57.8214572Z",
-  "body": "{\u0022definitionId\u0022:\u0022f0050010-0010-4000-8000-000000000010\u0022,\u0022definitionVersion\u0022:1,\u0022entityType\u0022:\u0022RecruitmentRequisition\u0022,\u0022entityId\u0022:\u0022c4d0f684-a941-4f3f-b201-dd200b82c0cf\u0022,\u0022currentStepLevel\u0022:1,\u0022status\u0022:1,\u0022stepHistoryJson\u0022:\u0022[]\u0022,\u0022contextJson\u0022:\u0022{\\\u0022requisitionId\\\u0022:\\\u0022c4d0f684-a941-4f3f-b201-dd200b82c0cf\\\u0022,\\\u0022fundedPositionId\\\u0022:\\\u002204d12ddc-c894-a249-9fd0-ae6f098fab89\\\u0022,\\\u0022requisitionNumber\\\u0022:\\\u0022REQ-2026-00007\\\u0022}\u0022,\u0022initiatedBy\u0022:\u0022775c2919-e97a-1446-ab7e-eeea07401beb\u0022,\u0022initiatedByName\u0022:\u0022acc-central-a\u0022,\u0022startedAt\u0022:\u00222026-12-07T21:50:57.669419Z\u0022,\u0022completedAt\u0022:null,\u0022approvalRequestId\u0022:null,\u0022requestedByUserId\u0022:null,\u0022r"
+  "capturedAtUtc": "2026-12-09T02:55:29.3365045Z",
+  "body": "{\u0022definitionId\u0022:\u0022f0050010-0010-4000-8000-000000000010\u0022,\u0022definitionVersion\u0022:1,\u0022entityType\u0022:\u0022RecruitmentRequisition\u0022,\u0022entityId\u0022:\u0022794e7299-db4c-488b-9dad-3f51a7f5f608\u0022,\u0022currentStepLevel\u0022:1,\u0022status\u0022:1,\u0022stepHistoryJson\u0022:\u0022[]\u0022,\u0022contextJson\u0022:\u0022{\\\u0022requisitionId\\\u0022:\\\u0022794e7299-db4c-488b-9dad-3f51a7f5f608\\\u0022,\\\u0022fundedPositionId\\\u0022:\\\u002204d12ddc-c894-a249-9fd0-ae6f098fab89\\\u0022,\\\u0022requisitionNumber\\\u0022:\\\u0022REQ-2026-00006\\\u0022}\u0022,\u0022initiatedBy\u0022:\u0022775c2919-e97a-1446-ab7e-eeea07401beb\u0022,\u0022initiatedByName\u0022:\u0022acc-central-a\u0022,\u0022startedAt\u0022:\u00222026-12-09T02:55:29.088425Z\u0022,\u0022completedAt\u0022:null,\u0022approvalRequestId\u0022:null,\u0022requestedByUserId\u0022:null,\u0022r"
 }

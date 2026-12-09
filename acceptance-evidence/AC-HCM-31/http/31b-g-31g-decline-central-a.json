@@ -1,17 +1,17 @@
 {
   "step": "31b-g-31g-decline-central-a",
   "method": "POST",
-  "url": "/ui/hr-core/OfferLetters/DeclineOffer/3c5bdfde-edb7-4456-aa4e-645966806029",
+  "url": "/ui/hr-core/OfferLetters/DeclineOffer/56d52772-484e-4f8c-88d1-d435626c1262",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:49:36.0041757Z",
+  "capturedAtUtc": "2026-12-09T02:53:58.4364284Z",
   "body": {
     "fields": [
-      "id=3c5bdfde-edb7-4456-aa4e-645966806029",
+      "id=56d52772-484e-4f8c-88d1-d435626c1262",
       "ReasonCategory=Personal",
       "Reason=\u0627\u0639\u062A\u0630\u0631 \u0627\u0644\u0645\u0631\u0634\u062D \u0639\u0646 \u0627\u0644\u0627\u0644\u062A\u062D\u0627\u0642 (\u0627\u062E\u062A\u0628\u0627\u0631 \u0642\u0628\u0648\u0644)"
     ],
     "postStatus": 302,
-    "redirect": "/ui/hr-core/OfferLetters/Details/3c5bdfde-edb7-4456-aa4e-645966806029",
-    "final": "/ui/hr-core/OfferLetters/Details/3c5bdfde-edb7-4456-aa4e-645966806029"
+    "redirect": "/ui/hr-core/OfferLetters/Details/56d52772-484e-4f8c-88d1-d435626c1262",
+    "final": "/ui/hr-core/OfferLetters/Details/56d52772-484e-4f8c-88d1-d435626c1262"
   }
 }

@@ -3,12 +3,12 @@
   "method": "SUMMARY",
   "url": "/cleanup",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T22:08:48.6818393Z",
+  "capturedAtUtc": "2026-12-09T03:15:40.1952925Z",
   "body": {
     "cancelled": [
-      "5d403f49-21d7-4042-a46a-470532ab9149",
-      "42b99b18-9209-418e-80ad-289ec019aebf",
-      "e96b3ffa-7087-4195-93ea-51901d10769d"
+      "e8ba69c6-2c59-4a0c-afdb-b8e9819dcb78",
+      "d1645d62-5d62-4973-b87f-9a9fdd29cfc4",
+      "cd7ac8e6-9baa-4f30-98e9-5eac3788a1ec"
     ],
     "problems": []
   }

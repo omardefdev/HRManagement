@@ -1,8 +1,8 @@
 {
   "scenario": "10",
   "checks": {
-    "draft": "072b1f5a-62e1-43b7-9bf0-899ebef37735",
-    "rule": "ACC-V1-AC10-ECFCBF",
+    "draft": "e7397145-08d2-4d3d-81cf-d92ad8ecda90",
+    "rule": "ACC-V1-AC10-CFFDBA",
     "position": "a0000001-0000-4000-8000-000000000942",
     "editorPublish": {
       "status": 403,
@@ -11,13 +11,13 @@
     "authorPublish": 403,
     "statusAfterRefusals": "Draft",
     "approverPublish": 200,
-    "version": "Published|2026-12-07 21:39:46.728553\u002B00|",
+    "version": "Published|2026-12-09 02:48:30.003993\u002B00|",
     "publishers": {
       "author": "775c2919-e97a-1446-ab7e-eeea07401beb",
       "editor": "dca9f8af-f0ea-2246-ac5b-0bc4b5779040",
       "approver": "3050520d-0648-324b-988f-875c4d6ccca9"
     },
-    "requisition": "fe1391a1-e913-4901-a8d6-4f1db99ab3e7",
+    "requisition": "3c1766cf-8b93-4c13-9cf3-652dae92e469",
     "requisitionStatus": "Draft",
     "workflowInstance": "",
     "ledger": [
@@ -27,16 +27,16 @@
         "Mode": "Enforce",
         "allowed": false,
         "matched": [
-          "ACC-V1-AC10-ECFCBF",
-          "ACC-V1-AC10-ECFCBF-B",
+          "ACC-V1-AC10-CFFDBA",
+          "ACC-V1-AC10-CFFDBA-B",
           "R-REQ-SUBMIT"
         ]
       }
     ],
     "restored": {
-      "Successor": "e7c8b4ea-e033-4d12-9131-5a606bbc6f67",
+      "Successor": "809d8dad-48d0-4d2b-b25a-2b24dced1d4f",
       "SuccessorStatus": "Published",
-      "ClosedEffectiveTo": "2026-12-07 21:39:47.509755\u002B00"
+      "ClosedEffectiveTo": "2026-12-09 02:48:30.711581\u002B00"
     }
   }
 }

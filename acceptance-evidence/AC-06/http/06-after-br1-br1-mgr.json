@@ -1,8 +1,8 @@
 {
   "step": "06-after-br1-br1-mgr",
   "method": "GET",
-  "url": "/api/hr-core/api/lookup/employees/ed5084a2-dee8-ce47-807d-a070061d82f8",
+  "url": "/api/hr-core/api/lookup/employees/fe7ac57d-803d-514d-a81e-04b8fcf67a67",
   "statusCode": 403,
-  "capturedAtUtc": "2026-12-07T21:50:27.8274645Z",
+  "capturedAtUtc": "2026-12-09T02:49:29.9537634Z",
   "body": ""
 }

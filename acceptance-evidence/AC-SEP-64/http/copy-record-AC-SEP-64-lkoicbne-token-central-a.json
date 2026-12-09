@@ -1,0 +1,7 @@
+{
+  "step": "copy-record-AC-SEP-64-lkoicbne-token-central-a",
+  "method": "GET",
+  "url": "/ui/hr-core/EmploymentRecords/Create?employeeId=f1b78c97-0457-4f10-96a7-63af0adaa805",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-09T02:47:36.2505523Z"
+}

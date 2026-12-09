@@ -1,13 +1,13 @@
 {
   "step": "53b-foreign-get-b-payroll-approver",
   "method": "GET",
-  "url": "/api/payroll/pay-profile-changes/e0166619-7890-4812-90d0-5a2f83959b32",
+  "url": "/api/payroll/pay-profile-changes/715bb162-4cb1-4774-baa6-b4bfbdb30af7",
   "statusCode": 404,
-  "capturedAtUtc": "2026-12-07T21:46:25.3918808Z",
+  "capturedAtUtc": "2026-12-09T02:55:49.3588970Z",
   "body": {
     "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
     "title": "Not Found",
     "status": 404,
-    "traceId": "00-f3303110fa397e2b38f36a260d10f151-1a39f631149c9175-00"
+    "traceId": "00-2c56d903cbe98b0167ca3ee215d4e61b-dd434f3656632c3a-00"
   }
 }

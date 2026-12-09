@@ -1,0 +1,13 @@
+{
+  "step": "copy-record-AC-SEP-64-lkoicbne",
+  "method": "FIXTURE",
+  "url": "/fixture/leaver-employment-record",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-09T02:47:36.3149151Z",
+  "body": {
+    "copy": "AC-SEP-64-lkoicbne",
+    "record": "56608dcb-d145-4636-8bdf-764833ec9254",
+    "start": "2019-01-01",
+    "end": "2026-09-30"
+  }
+}

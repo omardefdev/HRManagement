@@ -3,6 +3,6 @@
   "method": "POST",
   "url": "/api/compliance/api/dsar",
   "statusCode": 201,
-  "capturedAtUtc": "2026-12-07T21:50:22.3736256Z",
-  "body": "{\u0022id\u0022:\u00226ddbc88f-2ef4-458f-b2c3-f62ffcd2056b\u0022,\u0022tenantId\u0022:\u0022a0000001-0000-4000-8000-000000000001\u0022,\u0022requestType\u0022:0,\u0022status\u0022:0,\u0022subjectEmployeeId\u0022:\u0022a0000001-0000-4000-8000-000000000201\u0022,\u0022subjectCitizenApplicationId\u0022:null,\u0022subjectNationalIdHash\u0022:null,\u0022requestedAt\u0022:\u00222026-12-07T21:50:22.3698366Z\u0022,\u0022completedAt\u0022:null,\u0022notes\u0022:\u0022AC-27 acceptance\u0022,\u0022discoveryPackageJson\u0022:null,\u0022packageContentHash\u0022:null}"
+  "capturedAtUtc": "2026-12-09T02:49:31.8342666Z",
+  "body": "{\u0022id\u0022:\u002205b0ccbf-30be-48be-93ab-902b4ffadf67\u0022,\u0022tenantId\u0022:\u0022a0000001-0000-4000-8000-000000000001\u0022,\u0022requestType\u0022:0,\u0022status\u0022:0,\u0022subjectEmployeeId\u0022:\u0022a0000001-0000-4000-8000-000000000201\u0022,\u0022subjectCitizenApplicationId\u0022:null,\u0022subjectNationalIdHash\u0022:null,\u0022requestedAt\u0022:\u00222026-12-09T02:49:31.8280396Z\u0022,\u0022completedAt\u0022:null,\u0022notes\u0022:\u0022AC-27 acceptance\u0022,\u0022discoveryPackageJson\u0022:null,\u0022packageContentHash\u0022:null}"
 }

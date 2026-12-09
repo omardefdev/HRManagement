@@ -1,17 +1,17 @@
 {
   "step": "27e-27e-approve-2-a-management-approver",
   "method": "POST",
-  "url": "/ui/hr-core/OfferLetters/ApproveWorkflow/7c2a12fd-d677-43c0-b4f6-a5ba5f461b39",
+  "url": "/ui/hr-core/OfferLetters/ApproveWorkflow/1fe64096-bd26-47d4-9e6c-b2493ebe9cd6",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:46:57.7843455Z",
+  "capturedAtUtc": "2026-12-09T02:53:45.6549087Z",
   "body": {
     "fields": [
-      "OfferId=7c2a12fd-d677-43c0-b4f6-a5ba5f461b39",
+      "OfferId=1fe64096-bd26-47d4-9e6c-b2493ebe9cd6",
       "Comments=AC-HCM-27 27e-approve-2"
     ],
     "postStatus": 302,
-    "redirect": "/ui/hr-core/OfferLetters/Details/7c2a12fd-d677-43c0-b4f6-a5ba5f461b39",
-    "final": "/ui/hr-core/OfferLetters/Details/7c2a12fd-d677-43c0-b4f6-a5ba5f461b39",
+    "redirect": "/ui/hr-core/OfferLetters/Details/1fe64096-bd26-47d4-9e6c-b2493ebe9cd6",
+    "final": "/ui/hr-core/OfferLetters/Details/1fe64096-bd26-47d4-9e6c-b2493ebe9cd6",
     "alerts": [
       "\u003Ci class=\u0022fas fa-check-circle\u0022\u003E"
     ]

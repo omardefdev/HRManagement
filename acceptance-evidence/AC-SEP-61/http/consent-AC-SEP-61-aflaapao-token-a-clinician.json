@@ -1,0 +1,7 @@
+{
+  "step": "consent-AC-SEP-61-aflaapao-token-a-clinician",
+  "method": "GET",
+  "url": "/ui/hr-health/MedicalRecords/Details/0dfb29ea-a1ab-4b94-99de-af9481dd7b52",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-09T02:51:33.7195112Z"
+}

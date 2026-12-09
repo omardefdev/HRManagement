@@ -1,0 +1,26 @@
+{
+  "gatewaySetting": "ServiceAccountsOnly",
+  "metricsAnswered": true,
+  "counterBefore": {},
+  "counterAfter": {},
+  "centralA": {
+    "status": 200,
+    "listed": 50,
+    "ofAgencyA": 50,
+    "agencyBEmployeeById": 404
+  },
+  "noTenant": {
+    "status": 403,
+    "items": 0
+  },
+  "anonymous": {
+    "status": 302,
+    "location": "/realms/hrmanagement/protocol/openid-connect/auth",
+    "items": 0
+  },
+  "serviceAccount": {
+    "agencyA": 200,
+    "employeeNamed": true,
+    "agencyB": 404
+  }
+}

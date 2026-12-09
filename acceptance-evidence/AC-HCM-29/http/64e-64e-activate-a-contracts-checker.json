@@ -1,15 +1,15 @@
 {
   "step": "64e-64e-activate-a-contracts-checker",
   "method": "POST",
-  "url": "/ui/hr-contracts/Contracts/Activate/e2f8561e-964a-4a83-9f5c-ff7d8ba2423e",
+  "url": "/ui/hr-contracts/Contracts/Activate/ebde0b2b-c791-4db2-933a-67b8d49d56ce",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:49:30.0191573Z",
+  "capturedAtUtc": "2026-12-09T02:46:10.8251627Z",
   "body": {
     "fields": [
-      "id=e2f8561e-964a-4a83-9f5c-ff7d8ba2423e"
+      "id=ebde0b2b-c791-4db2-933a-67b8d49d56ce"
     ],
     "postStatus": 302,
-    "redirect": "/ui/hr-contracts/Contracts/Details/e2f8561e-964a-4a83-9f5c-ff7d8ba2423e",
-    "final": "/ui/hr-contracts/Contracts/Details/e2f8561e-964a-4a83-9f5c-ff7d8ba2423e"
+    "redirect": "/ui/hr-contracts/Contracts/Details/ebde0b2b-c791-4db2-933a-67b8d49d56ce",
+    "final": "/ui/hr-contracts/Contracts/Details/ebde0b2b-c791-4db2-933a-67b8d49d56ce"
   }
 }

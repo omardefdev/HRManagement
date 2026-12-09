@@ -1,7 +1,0 @@
-{
-  "step": "consent-AC-SEP-61-fheenkpk-token-a-clinician",
-  "method": "GET",
-  "url": "/ui/hr-health/MedicalRecords/Details/94031c3a-9b96-4f17-8d8f-a1272d5eac33",
-  "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:55:05.1241659Z"
-}

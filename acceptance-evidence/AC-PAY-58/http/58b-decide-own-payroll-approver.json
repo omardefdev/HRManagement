@@ -1,9 +1,9 @@
 {
   "step": "58b-decide-own-payroll-approver",
   "method": "POST",
-  "url": "/api/payroll/dual-control/e2e2821d-e5bc-4fb2-9419-1696cca2d96d/decide",
+  "url": "/api/payroll/dual-control/75aa70b6-27d1-4910-a939-352e249731b5/decide",
   "statusCode": 400,
-  "capturedAtUtc": "2026-12-07T21:49:19.7882290Z",
+  "capturedAtUtc": "2026-12-09T02:50:49.3674151Z",
   "body": {
     "error": "\u0644\u0627 \u064A\u0642\u0631\u0651\u0631 \u0627\u0644\u0637\u0627\u0644\u0628\u064F \u0637\u0644\u0628\u0647: \u064A\u0642\u0631\u0651\u0631\u0647 \u0634\u062E\u0635 \u0622\u062E\u0631 \u0645\u0646 \u062C\u0644\u0633\u062A\u0647."
   }

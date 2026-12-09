@@ -3,12 +3,12 @@
   "method": "POST",
   "url": "/careers/competitions/apply",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:45:44.8235012Z",
+  "capturedAtUtc": "2026-12-09T02:50:47.8607451Z",
   "body": {
     "fields": [
-      "CompetitionId=2c59fbb1-746c-445a-af75-fd37ec5c22de",
-      "PublicJobPostingId=2b7a54a0-2662-41f1-a916-05cbf990ddd1",
-      "Preferences[0]=8fe73901-0500-4256-b425-3fc88f968387",
+      "CompetitionId=12a8ca00-b6ae-48d8-8bb1-d0d58feeb884",
+      "PublicJobPostingId=8475e73e-46bd-4502-b3d1-aaafb97996e7",
+      "Preferences[0]=b51b7269-7826-4eb5-8222-836e07330a82",
       "FullName=(set)",
       "NationalId=***",
       "Email=(set)",

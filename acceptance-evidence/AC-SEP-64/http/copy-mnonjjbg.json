@@ -1,0 +1,18 @@
+{
+  "step": "copy-mnonjjbg",
+  "method": "FIXTURE",
+  "url": "/fixture/leaver-copy",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-09T02:47:31.1089447Z",
+  "body": {
+    "template": "a-leaver",
+    "employee": "a797ba4e-6821-40a3-9c02-87eb16962fbb",
+    "contract": "38f696b5-2b90-4a33-a17c-5014b9e4239b",
+    "unit": "daa47952-5d7b-ee49-8dfb-fb891683ceab",
+    "hireDate": "2026-10-01",
+    "regimeClassified": {
+      "records": 2,
+      "exceptions": 0
+    }
+  }
+}

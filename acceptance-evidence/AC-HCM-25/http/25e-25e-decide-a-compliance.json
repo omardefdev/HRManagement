@@ -3,15 +3,15 @@
   "method": "POST",
   "url": "/ui/hr-core/RecruitmentAppeals/Decide",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:48:51.2081497Z",
+  "capturedAtUtc": "2026-12-09T02:55:12.6489812Z",
   "body": {
     "fields": [
-      "id=c37b2cec-3324-414a-8371-de30f5127869",
+      "id=62b393b8-7be9-4682-b2cf-5a590cceff15",
       "outcome=Upheld",
       "rationale=\u062B\u0628\u062A \u0644\u0644\u0645\u0631\u0627\u062C\u0639 \u0627\u0644\u0645\u0633\u062A\u0642\u0644 \u0623\u0646 \u0642\u0631\u0627\u0631 \u0627\u0644\u0641\u0631\u0632 \u0644\u0645 \u064A\u0631\u0627\u0639\u0650 \u0627\u0644\u0645\u0624\u0647\u0644\u0627\u062A \u0627\u0644\u0645\u0631\u0641\u0642\u0629 \u0628\u0627\u0644\u0637\u0644\u0628 (PLAN-25)"
     ],
     "postStatus": 302,
-    "redirect": "/ui/hr-core/RecruitmentAppeals/Details/c37b2cec-3324-414a-8371-de30f5127869",
-    "final": "/ui/hr-core/RecruitmentAppeals/Details/c37b2cec-3324-414a-8371-de30f5127869"
+    "redirect": "/ui/hr-core/RecruitmentAppeals/Details/62b393b8-7be9-4682-b2cf-5a590cceff15",
+    "final": "/ui/hr-core/RecruitmentAppeals/Details/62b393b8-7be9-4682-b2cf-5a590cceff15"
   }
 }

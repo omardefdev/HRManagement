@@ -3,6 +3,6 @@
   "method": "GET",
   "url": "/ui/hr-contracts/HireWizard?employeeId=ff3f1a55-85c4-c04b-99ce-8c2c7652de40",
   "statusCode": 403,
-  "capturedAtUtc": "2026-12-07T21:51:09.1113196Z",
+  "capturedAtUtc": "2026-12-09T02:55:42.7784188Z",
   "body": ""
 }

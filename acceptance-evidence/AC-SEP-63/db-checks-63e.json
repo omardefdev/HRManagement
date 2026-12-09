@@ -1,16 +1,16 @@
 {
-  "copy": "AC-SEP-63-lanmpmma",
-  "record": "06dfaea8-30c9-4f06-881a-c0a77e8b3db9",
+  "copy": "AC-SEP-63-galikkam",
+  "record": "5341a85c-faf4-46ba-b18a-3761c3d1149a",
   "requests": {
-    "PendingLeave": "7fcfb831-a92c-4ab2-bd73-03b49049535c",
-    "ApprovedLeave": "7c681bc2-219e-407b-9686-807edb86a869",
-    "PendingAdvance": "c9e8a9a9-e017-4359-8222-5c239161be63",
+    "PendingLeave": "e4743e80-c8da-4c96-bea9-cd40b0a8c82f",
+    "ApprovedLeave": "fee350ac-20b9-492a-b8c5-c7cf386b33f4",
+    "PendingAdvance": "0cdc655e-0713-4df4-85fa-fac0c0518568",
     "ApprovedYear": 2026,
     "ApprovedDays": 2
   },
-  "pendingLeave": "Cancelled|06dfaea8-30c9-4f06-881a-c0a77e8b3db9|\u0625\u0646\u0647\u0627\u0621 \u062E\u062F\u0645\u0629",
-  "approvedLeave": "Cancelled|06dfaea8-30c9-4f06-881a-c0a77e8b3db9|\u0625\u0646\u0647\u0627\u0621 \u062E\u062F\u0645\u0629",
-  "advance": "Cancelled|06dfaea8-30c9-4f06-881a-c0a77e8b3db9|\u0625\u0646\u0647\u0627\u0621 \u062E\u062F\u0645\u0629",
+  "pendingLeave": "Cancelled|5341a85c-faf4-46ba-b18a-3761c3d1149a|\u0625\u0646\u0647\u0627\u0621 \u062E\u062F\u0645\u0629",
+  "approvedLeave": "Cancelled|5341a85c-faf4-46ba-b18a-3761c3d1149a|\u0625\u0646\u0647\u0627\u0621 \u062E\u062F\u0645\u0629",
+  "advance": "Cancelled|5341a85c-faf4-46ba-b18a-3761c3d1149a|\u0625\u0646\u0647\u0627\u0621 \u062E\u062F\u0645\u0629",
   "balanceUsed": {
     "before": 2,
     "after": 0

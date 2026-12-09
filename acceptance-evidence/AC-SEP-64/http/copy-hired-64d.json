@@ -3,13 +3,13 @@
   "method": "FIXTURE",
   "url": "/fixture/leaver-hired",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:50:09.5047894Z",
+  "capturedAtUtc": "2026-12-09T02:46:47.6570333Z",
   "body": {
     "tag": "64d",
-    "employee": "da031bf2-af18-48f2-a9e0-a19d6b9a7c7a",
-    "contract": "132aff9c-4b5a-4553-bdd0-3ad6a4e6cf56",
+    "employee": "9c1d39ee-1c26-4ea5-b745-ac0d0068145d",
+    "contract": "97e9d70f-baca-4c16-9056-ccdf296e9883",
     "unit": "a0000001-0000-4000-8000-000000000102",
-    "transaction": "7f0d4428-b798-4407-990f-d7ce6a01bc23",
+    "transaction": "0f620a6c-2948-4695-bafa-8391efbac05b",
     "start": "2026-08-01",
     "profileFrom": "2026-08-01"
   }

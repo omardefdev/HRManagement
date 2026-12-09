@@ -1,12 +1,12 @@
 {
-  "requisition": "8ed036f3-22d1-460f-addf-c5e3bb2cae22",
+  "requisition": "a4f8fb91-88ad-44f9-bb20-38ffe057a58f",
   "declined": {
-    "offer": "6a94ed9c-ea98-4eff-b2c6-300b96b2ffed",
-    "application": "7a364b3c-ef52-4e2e-b8ea-8d7be2f09fa1"
+    "offer": "c606e6db-5090-40f1-b138-7793d25618f4",
+    "application": "b49b9566-d989-433f-9805-9ee97f662a52"
   },
   "accepted": {
-    "offer": "e2ee30e3-07d2-488c-841f-ddcd2d21bce7",
-    "application": "38a91a25-f1f7-4541-b4b5-9c7afd294d18",
+    "offer": "34ad12db-f94c-41d8-8782-fff48f75532d",
+    "application": "ac649ff3-b4ee-4f5d-ae0d-4a657e919b9b",
     "autoDrafted": false
   }
 }

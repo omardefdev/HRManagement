@@ -3,9 +3,9 @@
   "method": "POST",
   "url": "/api/hr-core/api/attendance/periods/2025-07/close",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:50:55.5033857Z",
+  "capturedAtUtc": "2026-12-09T02:53:42.2089929Z",
   "body": {
-    "periodId": "d5c8a8cf-3208-4a10-b688-fd7997f4e23c",
+    "periodId": "7922288e-9eaa-492d-8e63-b1c0d1f978af",
     "status": "PartiallyClosed",
     "closedEmployees": 0,
     "skippedAlreadyClosed": 45

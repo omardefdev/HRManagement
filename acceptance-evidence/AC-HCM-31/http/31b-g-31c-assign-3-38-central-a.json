@@ -3,7 +3,7 @@
   "method": "POST",
   "url": "/ui/hr-core/Competitions/AssignMarker/a0000001-0000-4000-8000-000000000526",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:45:49.7048335Z",
+  "capturedAtUtc": "2026-12-09T02:50:51.1012895Z",
   "body": {
     "fields": [
       "sessionId=a0000001-0000-4000-8000-000000000538",

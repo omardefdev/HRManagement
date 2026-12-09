@@ -1,12 +1,12 @@
 {
   "step": "52a-key-position-delete-br1-mgr",
   "method": "POST",
-  "url": "/ui/hr-core/KeyPositions/Delete/649a321b-307b-41fb-b19b-0d05acd44c14",
+  "url": "/ui/hr-core/KeyPositions/Delete/10c916f6-0d4a-4fbc-a906-3df4776307bb",
   "statusCode": 404,
-  "capturedAtUtc": "2026-12-07T21:51:04.4396339Z",
+  "capturedAtUtc": "2026-12-09T02:55:37.2441689Z",
   "body": {
     "fields": [],
     "postStatus": 404,
-    "final": "/ui/hr-core/KeyPositions/Delete/649a321b-307b-41fb-b19b-0d05acd44c14"
+    "final": "/ui/hr-core/KeyPositions/Delete/10c916f6-0d4a-4fbc-a906-3df4776307bb"
   }
 }

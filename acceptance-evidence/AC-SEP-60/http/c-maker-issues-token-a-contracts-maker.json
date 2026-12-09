@@ -1,7 +1,7 @@
 {
   "step": "c-maker-issues-token-a-contracts-maker",
   "method": "GET",
-  "url": "/ui/hr-contracts/SeparationRecords/Details/6184ad8a-de5e-47c9-b165-e8e4e5e48609",
+  "url": "/ui/hr-contracts/SeparationRecords/Details/bffbb72f-a1d8-4d79-84dc-cf3a35fbaace",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:54:17.4534678Z"
+  "capturedAtUtc": "2026-12-09T03:01:39.3659141Z"
 }

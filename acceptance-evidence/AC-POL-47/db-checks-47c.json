@@ -1,9 +1,9 @@
 {
-  "draftB": "899fa5d5-f52d-46cb-bb8e-59a15a5475f9",
-  "effectiveAt": "2026-12-07T22:11:02.3434612Z",
-  "asOfNow": "effe0615-2030-497f-8ddf-4f008f0aff02",
-  "asOfLater": "899fa5d5-f52d-46cb-bb8e-59a15a5475f9",
-  "current": "effe0615-2030-497f-8ddf-4f008f0aff02",
+  "draftB": "24f57b56-d298-4093-9a72-2838b7677f86",
+  "effectiveAt": "2026-12-09T03:17:22.2130348Z",
+  "asOfNow": "8b179b86-7756-4c0f-925a-bd70ed62335b",
+  "asOfLater": "24f57b56-d298-4093-9a72-2838b7677f86",
+  "current": "8b179b86-7756-4c0f-925a-bd70ed62335b",
   "ledgerAsOf": 0,
   "retroactive": 400
 }

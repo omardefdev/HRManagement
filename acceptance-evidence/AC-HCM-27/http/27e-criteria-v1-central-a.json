@@ -3,10 +3,10 @@
   "method": "POST",
   "url": "/ui/hr-core/RecruitmentAssessmentCriteria/Create",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:46:57.1350664Z",
+  "capturedAtUtc": "2026-12-09T02:53:44.9407300Z",
   "body": {
     "fields": [
-      "RequisitionId=011a68fe-45d5-4b59-b64e-d30fd5c4eaec",
+      "RequisitionId=8cfb03e1-1bfe-4a94-8544-c132195d4e50",
       "Title=AC-HCM-27",
       "Items.Index=r0",
       "Items[r0].Key=interview",
@@ -31,8 +31,8 @@
       "Items[r2].IsMandatory=true"
     ],
     "postStatus": 302,
-    "redirect": "/ui/hr-core/RecruitmentRequisitions/Details/011a68fe-45d5-4b59-b64e-d30fd5c4eaec#assessment-criteria",
-    "final": "/ui/hr-core/RecruitmentRequisitions/Details/011a68fe-45d5-4b59-b64e-d30fd5c4eaec",
+    "redirect": "/ui/hr-core/RecruitmentRequisitions/Details/8cfb03e1-1bfe-4a94-8544-c132195d4e50#assessment-criteria",
+    "final": "/ui/hr-core/RecruitmentRequisitions/Details/8cfb03e1-1bfe-4a94-8544-c132195d4e50",
     "alerts": [
       "\u003Ci class=\u0022fas fa-check-circle\u0022\u003E",
       "\u003Ci class=\u0022fas fa-ban ms-1\u0022\u003E"

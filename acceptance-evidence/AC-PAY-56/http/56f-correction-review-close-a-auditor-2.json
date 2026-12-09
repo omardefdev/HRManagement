@@ -1,10 +1,10 @@
 {
   "step": "56f-correction-review-close-a-auditor-2",
   "method": "POST",
-  "url": "/api/payroll/audit-records/3129e40a-4f99-4e6a-921d-1d15d8b4a017/close",
+  "url": "/api/payroll/audit-records/e926db57-1182-42a3-8b6e-f6c8b40203ed/close",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:51:50.1308108Z",
+  "capturedAtUtc": "2026-12-09T02:58:44.6462900Z",
   "body": {
-    "id": "3129e40a-4f99-4e6a-921d-1d15d8b4a017"
+    "id": "e926db57-1182-42a3-8b6e-f6c8b40203ed"
   }
 }

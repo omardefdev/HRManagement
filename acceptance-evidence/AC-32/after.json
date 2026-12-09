@@ -2,14 +2,14 @@
   "stage": "after",
   "domainSnapshot": "none",
   "outcome": "Pass",
-  "correlationId": "a763f0b8-c81d-4f70-9e88-da67c83df5fb",
+  "correlationId": "424761c1-68cb-4bdd-a371-42a8729864e0",
   "httpObservationCount": 3,
   "lastHttpObservation": {
     "step": "central-details-allowed",
     "method": "GET",
     "url": "/ui/admin-logistics/Assets/Details/a0000001-0000-4000-8000-000000000601",
     "statusCode": 200,
-    "capturedAtUtc": "2026-12-07T21:49:58.3376332Z",
+    "capturedAtUtc": "2026-12-09T02:51:00.3571312Z",
     "body": {
       "status": "OK"
     }

@@ -3,7 +3,7 @@
   "method": "POST",
   "url": "/ui/hr-core/RecruitmentRequisitions/Create",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:39:37.7159040Z",
+  "capturedAtUtc": "2026-12-09T02:48:20.6900007Z",
   "body": {
     "fields": [
       "ScopeOrgUnitId=a0000001-0000-4000-8000-000000000102",
@@ -15,7 +15,7 @@
       "PublishingChannel=PublicOnly"
     ],
     "postStatus": 302,
-    "redirect": "/ui/hr-core/RecruitmentRequisitions/Details/e57fa077-5c64-46f5-b00a-d905e46cdbc2",
-    "final": "/ui/hr-core/RecruitmentRequisitions/Details/e57fa077-5c64-46f5-b00a-d905e46cdbc2"
+    "redirect": "/ui/hr-core/RecruitmentRequisitions/Details/fb938400-76d9-4066-a74a-542470833d5d",
+    "final": "/ui/hr-core/RecruitmentRequisitions/Details/fb938400-76d9-4066-a74a-542470833d5d"
   }
 }

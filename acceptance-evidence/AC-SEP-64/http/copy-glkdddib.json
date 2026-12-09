@@ -1,0 +1,18 @@
+{
+  "step": "copy-glkdddib",
+  "method": "FIXTURE",
+  "url": "/fixture/leaver-copy",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-09T02:46:15.3901858Z",
+  "body": {
+    "template": "a-leaver",
+    "employee": "7fa7f320-13de-4d22-be75-8f079f312ac1",
+    "contract": "619b9856-0e1f-4b98-b000-56b9b62e4b1e",
+    "unit": "daa47952-5d7b-ee49-8dfb-fb891683ceab",
+    "hireDate": "2026-10-01",
+    "regimeClassified": {
+      "records": 2,
+      "exceptions": 0
+    }
+  }
+}

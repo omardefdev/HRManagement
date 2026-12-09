@@ -1,8 +1,8 @@
 {
   "step": "refused-ACC-P49-VALUE",
   "method": "POST",
-  "url": "/api/hr-core/api/policies/versions/ae201341-e00e-4f32-80a4-18170a4eb9fe/rules",
+  "url": "/api/hr-core/api/policies/versions/cf2c13fb-3294-415b-9ba7-df78e4cbbe18/rules",
   "statusCode": 400,
-  "capturedAtUtc": "2026-12-07T21:49:00.9520539Z",
+  "capturedAtUtc": "2026-12-09T02:54:28.0780909Z",
   "body": "{\u0022error\u0022:\u0022$.then[0].params.field: \u0644\u0627 \u064A\u062C\u0648\u0632 \u0644\u0644\u0623\u062B\u0631 SetField \u0623\u0646 \u064A\u0643\u062A\u0628 \u0627\u0644\u062D\u0642\u0644 \\\u0022value\\\u0022 \u0641\u064A \u0627\u0644\u0645\u062C\u0627\u0644 Assets.Custody\u0022,\u0022issues\u0022:[{\u0022code\u0022:\u0022THEN_SETFIELD_NOT_ALLOWED\u0022,\u0022messageAr\u0022:\u0022\u0644\u0627 \u064A\u062C\u0648\u0632 \u0644\u0644\u0623\u062B\u0631 SetField \u0623\u0646 \u064A\u0643\u062A\u0628 \u0627\u0644\u062D\u0642\u0644 \\\u0022value\\\u0022 \u0641\u064A \u0627\u0644\u0645\u062C\u0627\u0644 Assets.Custody\u0022,\u0022jsonPath\u0022:\u0022$.then[0].params.field\u0022}]}"
 }

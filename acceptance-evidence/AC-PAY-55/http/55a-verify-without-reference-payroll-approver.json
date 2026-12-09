@@ -1,12 +1,12 @@
 {
   "step": "55a-verify-without-reference-payroll-approver",
   "method": "POST",
-  "url": "/api/payroll/employees/00d41fe8-6419-cc4e-b100-d3a7d2556d97/bank-accounts/96b5852c-2874-4ed6-b46b-f49c7f8a6a06/verify",
+  "url": "/api/payroll/employees/00d41fe8-6419-cc4e-b100-d3a7d2556d97/bank-accounts/baedc6d1-2d62-4c4a-a67c-8cc8c6539361/verify",
   "statusCode": 400,
-  "capturedAtUtc": "2026-12-07T21:49:44.0001777Z",
+  "capturedAtUtc": "2026-12-09T02:58:49.1469385Z",
   "body": {
     "error": "\u0645\u0631\u062C\u0639 \u062A\u0623\u0643\u064A\u062F \u0627\u0644\u0645\u0635\u0631\u0641 \u0625\u0644\u0632\u0627\u0645\u064A",
-    "accountId": "96b5852c-2874-4ed6-b46b-f49c7f8a6a06",
+    "accountId": "baedc6d1-2d62-4c4a-a67c-8cc8c6539361",
     "status": "PendingVerification"
   }
 }

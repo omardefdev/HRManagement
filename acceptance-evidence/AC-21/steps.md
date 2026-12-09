@@ -1,10 +1,10 @@
 # AC-21 payroll determinism (PAY-002 + PAY-003)
 
 - Persona: `payroll-processor`
-- Correlation ID: `1f876ca9-7b8b-402b-83ae-ffbd5b726dd5`
+- Correlation ID: `a96d395e-a4e0-42f2-8753-fd5b2fe1af6f`
 - HTTP observations: `2`
 
 ## Observed requests
 
 - `POST /api/payroll/runs` -> `201`
-- `POST /api/payroll/runs/81b1280a-9e39-417e-b85e-594c4091fd3e/cancel` -> `400`
+- `POST /api/payroll/runs/2d4985dd-5391-43b9-a78c-c7e512b77125/cancel` -> `400`

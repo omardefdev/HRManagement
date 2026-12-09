@@ -3,10 +3,10 @@
   "method": "POST",
   "url": "/ui/hr-contracts/HireWizard/CompleteMedicalStep",
   "statusCode": 404,
-  "capturedAtUtc": "2026-12-07T21:51:09.1020870Z",
+  "capturedAtUtc": "2026-12-09T02:55:42.7646408Z",
   "body": {
     "fields": [
-      "transactionId=8e10a18f-3941-4d7a-b69b-e2b400358fb9",
+      "transactionId=ee728900-09e1-41f4-81d3-7fc5edeecc68",
       "evidenceRef=AC-IAM-52"
     ],
     "postStatus": 404,

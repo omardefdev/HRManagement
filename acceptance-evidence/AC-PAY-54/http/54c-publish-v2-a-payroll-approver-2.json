@@ -1,11 +1,11 @@
 {
   "step": "54c-publish-v2-a-payroll-approver-2",
   "method": "POST",
-  "url": "/api/payroll/frameworks/d8a479bc-079f-4a6f-aee8-5a05093ad10e/publish",
+  "url": "/api/payroll/frameworks/8fa0a014-939c-42d0-bbbe-3ae492e48532/publish",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:56:12.5456193Z",
+  "capturedAtUtc": "2026-12-09T02:54:47.3274173Z",
   "body": {
-    "frameworkId": "d8a479bc-079f-4a6f-aee8-5a05093ad10e",
+    "frameworkId": "8fa0a014-939c-42d0-bbbe-3ae492e48532",
     "code": "LAW_50_2004_AC54",
     "versionNumber": 2,
     "status": "Published",

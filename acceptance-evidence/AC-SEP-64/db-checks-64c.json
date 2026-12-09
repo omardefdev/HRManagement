@@ -1,6 +1,6 @@
 {
-  "record": "cc7ae165-7924-4890-b090-cd16a7fb8e01",
-  "settlement": "f33d23c3-8467-4fb1-8753-a6fbc62fc609",
+  "record": "7cb995ab-1801-405e-b714-0a66dfd8efb6",
+  "settlement": "4e3d1fbd-5c40-447b-ba8d-58557d9aea44",
   "table": {
     "version": {
       "Code": "LAW_50_2004",
@@ -22,10 +22,10 @@
       "LegalSource": "LD-EOS-FORMULA"
     },
     "inputs": {
-      "employeeId": "4141df15-57a3-4507-b79b-4b0bf21af753",
-      "separationRecordId": "cc7ae165-7924-4890-b090-cd16a7fb8e01",
+      "employeeId": "beb1cfa1-1791-4d62-afeb-871e9787a07e",
+      "separationRecordId": "7cb995ab-1801-405e-b714-0a66dfd8efb6",
       "separationType": "Termination",
-      "effectiveDate": "2026-12-08",
+      "effectiveDate": "2026-12-09",
       "serviceRegimeCode": "law50",
       "payrollRegimeCode": "LAW_50_2004",
       "regimeNote": null,
@@ -33,99 +33,99 @@
       "serviceInterruptionDays": 0,
       "serviceRecordSummary": null,
       "leaveDaysBalance": 0,
-      "leaveBalanceBasis": "\u0631\u0635\u064A\u062F 2026: 0 \u00D7 342 \u00F7 365 \u2212 0 \u0645\u0633\u062A\u062E\u062F\u0645 = 0\u061B \u0644\u0627 \u0631\u0635\u064A\u062F \u0645\u0631\u062D\u0651\u0644 (\u062D\u062A\u0649 1 \u0633\u0646\u0629 \u0633\u0627\u0628\u0642\u0629)\u061B \u0627\u0644\u0645\u062C\u0645\u0648\u0639 0 \u064A\u0648\u0645\u0627\u064B \u062D\u062A\u0649 2026-12-08",
-      "payProfileId": "9843fa4f-2633-4ab6-bf91-d120a5652597",
+      "leaveBalanceBasis": "\u0631\u0635\u064A\u062F 2026: 0 \u00D7 343 \u00F7 365 \u2212 0 \u0645\u0633\u062A\u062E\u062F\u0645 = 0\u061B \u0644\u0627 \u0631\u0635\u064A\u062F \u0645\u0631\u062D\u0651\u0644 (\u062D\u062A\u0649 1 \u0633\u0646\u0629 \u0633\u0627\u0628\u0642\u0629)\u061B \u0627\u0644\u0645\u062C\u0645\u0648\u0639 0 \u064A\u0648\u0645\u0627\u064B \u062D\u062A\u0649 2026-12-09",
+      "payProfileId": "8b5cfbf6-64ba-4431-b5e4-7925ead03536",
       "payProfileReason": "\u0644\u0627 \u0645\u0644\u0641 \u0623\u062C\u0631 \u0646\u0634\u0637 \u2014 \u0623\u062D\u062F\u062B \u0645\u0644\u0641 \u0644\u0644\u0645\u0648\u0638\u0641",
       "baseSalary": 0.00,
       "fixedAllowances": [],
-      "unpaidFrom": "2026-12-08",
+      "unpaidFrom": "2026-12-09",
       "lastPaidPeriodEnd": null,
       "postedLinesPastEffective": [],
       "correctionRecoveries": [],
       "advanceInstallments": [
         {
-          "id": "52b35732-99ca-4448-92c9-57e1cd43d49e",
+          "id": "d21b3b6b-7f86-4fc2-9aad-a0c5e93b5340",
           "amount": 8333.33,
           "installmentNumber": 1,
-          "dueDate": "2026-12-07",
-          "reference": "AdvanceRequestId=a50abbf3-29b0-4269-9b33-7d7073cb443e"
+          "dueDate": "2026-12-09",
+          "reference": "AdvanceRequestId=3ac64a8d-6caa-4583-a9bf-0208c5bc6ed2"
         },
         {
-          "id": "73318d60-7cf6-45ff-a395-aae77bc72a5c",
+          "id": "feb34b07-c179-4f27-8160-5cb963b663b3",
           "amount": 8333.33,
           "installmentNumber": 2,
-          "dueDate": "2027-01-07",
-          "reference": "AdvanceRequestId=a50abbf3-29b0-4269-9b33-7d7073cb443e"
+          "dueDate": "2027-01-09",
+          "reference": "AdvanceRequestId=3ac64a8d-6caa-4583-a9bf-0208c5bc6ed2"
         },
         {
-          "id": "842b089f-c82d-4ca2-8aae-28c48d4b67d8",
+          "id": "bcb089b3-39ed-49c1-b659-b5776444d0de",
           "amount": 8333.33,
           "installmentNumber": 3,
-          "dueDate": "2027-02-07",
-          "reference": "AdvanceRequestId=a50abbf3-29b0-4269-9b33-7d7073cb443e"
+          "dueDate": "2027-02-09",
+          "reference": "AdvanceRequestId=3ac64a8d-6caa-4583-a9bf-0208c5bc6ed2"
         },
         {
-          "id": "a7ae8ca8-cf8d-41c4-a3b1-cb01b109fa6b",
+          "id": "f780b471-4770-47be-a654-be771ee3458c",
           "amount": 8333.33,
           "installmentNumber": 4,
-          "dueDate": "2027-03-07",
-          "reference": "AdvanceRequestId=a50abbf3-29b0-4269-9b33-7d7073cb443e"
+          "dueDate": "2027-03-09",
+          "reference": "AdvanceRequestId=3ac64a8d-6caa-4583-a9bf-0208c5bc6ed2"
         },
         {
-          "id": "56f03879-4570-4b27-9f1c-6344a690a552",
+          "id": "ccb3af15-3dc5-438c-bddf-7fcc05c7c1e2",
           "amount": 8333.33,
           "installmentNumber": 5,
-          "dueDate": "2027-04-07",
-          "reference": "AdvanceRequestId=a50abbf3-29b0-4269-9b33-7d7073cb443e"
+          "dueDate": "2027-04-09",
+          "reference": "AdvanceRequestId=3ac64a8d-6caa-4583-a9bf-0208c5bc6ed2"
         },
         {
-          "id": "c96f0966-f345-4653-953a-9f5ad736cfe4",
+          "id": "12091278-b2e9-46fb-8fe6-9a59a7f990c3",
           "amount": 8333.33,
           "installmentNumber": 6,
-          "dueDate": "2027-05-07",
-          "reference": "AdvanceRequestId=a50abbf3-29b0-4269-9b33-7d7073cb443e"
+          "dueDate": "2027-05-09",
+          "reference": "AdvanceRequestId=3ac64a8d-6caa-4583-a9bf-0208c5bc6ed2"
         },
         {
-          "id": "203e610a-d497-449d-81c3-db00e7d9659e",
+          "id": "8af7af62-5b48-4b69-9189-a03d251112a1",
           "amount": 8333.33,
           "installmentNumber": 7,
-          "dueDate": "2027-06-07",
-          "reference": "AdvanceRequestId=a50abbf3-29b0-4269-9b33-7d7073cb443e"
+          "dueDate": "2027-06-09",
+          "reference": "AdvanceRequestId=3ac64a8d-6caa-4583-a9bf-0208c5bc6ed2"
         },
         {
-          "id": "2633ce31-2222-42a8-a3be-496473d5eb98",
+          "id": "b15b1026-2f4d-4448-bfbb-72412fa22392",
           "amount": 8333.33,
           "installmentNumber": 8,
-          "dueDate": "2027-07-07",
-          "reference": "AdvanceRequestId=a50abbf3-29b0-4269-9b33-7d7073cb443e"
+          "dueDate": "2027-07-09",
+          "reference": "AdvanceRequestId=3ac64a8d-6caa-4583-a9bf-0208c5bc6ed2"
         },
         {
-          "id": "63592939-6b4a-4bcd-a912-da1e339b5f7c",
+          "id": "72b3f1d8-2806-4f92-96c6-a1641965e508",
           "amount": 8333.33,
           "installmentNumber": 9,
-          "dueDate": "2027-08-07",
-          "reference": "AdvanceRequestId=a50abbf3-29b0-4269-9b33-7d7073cb443e"
+          "dueDate": "2027-08-09",
+          "reference": "AdvanceRequestId=3ac64a8d-6caa-4583-a9bf-0208c5bc6ed2"
         },
         {
-          "id": "cd9920d0-6099-4ef2-b36f-7b5b307abea6",
+          "id": "95fc1393-9f5e-43f3-b9ae-aedf331a06cb",
           "amount": 8333.33,
           "installmentNumber": 10,
-          "dueDate": "2027-09-07",
-          "reference": "AdvanceRequestId=a50abbf3-29b0-4269-9b33-7d7073cb443e"
+          "dueDate": "2027-09-09",
+          "reference": "AdvanceRequestId=3ac64a8d-6caa-4583-a9bf-0208c5bc6ed2"
         },
         {
-          "id": "1341fa0e-0eb9-407a-babb-3d1183ac3e42",
+          "id": "92712b58-728a-4d61-876d-ec500d84bd87",
           "amount": 8333.33,
           "installmentNumber": 11,
-          "dueDate": "2027-10-07",
-          "reference": "AdvanceRequestId=a50abbf3-29b0-4269-9b33-7d7073cb443e"
+          "dueDate": "2027-10-09",
+          "reference": "AdvanceRequestId=3ac64a8d-6caa-4583-a9bf-0208c5bc6ed2"
         },
         {
-          "id": "f0e1c91a-cb60-4d33-a21b-10f8998a6469",
+          "id": "968c9c0d-c5d1-4584-9fee-5157a94c5bf8",
           "amount": 8333.37,
           "installmentNumber": 12,
-          "dueDate": "2027-11-07",
-          "reference": "AdvanceRequestId=a50abbf3-29b0-4269-9b33-7d7073cb443e"
+          "dueDate": "2027-11-09",
+          "reference": "AdvanceRequestId=3ac64a8d-6caa-4583-a9bf-0208c5bc6ed2"
         }
       ],
       "clearanceStatus": "NotStarted",
@@ -142,7 +142,7 @@
         "Kind": "FinalPay",
         "Quantity": 1,
         "Amount": 0.00,
-        "Basis": "2026-12-08..2026-12-08"
+        "Basis": "2026-12-09..2026-12-09"
       },
       {
         "Kind": "LeavePayout",
@@ -168,7 +168,7 @@
         "Kind": "FinalPay",
         "Quantity": 1.00,
         "Amount": 0.00,
-        "Basis": "2026-12-08..2026-12-08 (\u0623\u064A\u0627\u0645 \u0627\u0644\u0639\u0645\u0644)"
+        "Basis": "2026-12-09..2026-12-09 (\u0623\u064A\u0627\u0645 \u0627\u0644\u0639\u0645\u0644)"
       },
       {
         "Kind": "LeavePayout",
@@ -195,7 +195,7 @@
   },
   "receivables": [
     {
-      "id": "be45e543-d6c3-4c85-8dbd-6e18d24d95bb",
+      "id": "a02e822e-417a-4029-9158-e7e99098f6d3",
       "amount": 100000.00,
       "status": "Open",
       "reason": "\u062F\u064A\u0646 \u0627\u0644\u062A\u0633\u0648\u064A\u0629 \u064A\u062A\u062C\u0627\u0648\u0632 \u0627\u0644\u0627\u0633\u062A\u062D\u0642\u0627\u0642 \u2014 \u0630\u0645\u0629 \u0639\u0644\u0649 \u0627\u0644\u0645\u0648\u0638\u0641 (\u0644\u0627 \u064A\u064F\u0642\u0635\u0651 \u0627\u0644\u0635\u0627\u0641\u064A \u0625\u0644\u0649 \u0635\u0641\u0631)"

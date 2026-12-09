@@ -3,11 +3,11 @@
   "auditQuery": "explicit",
   "source": "hr_core_db.AuditLogs",
   "entityIds": [
-    "ba5ef6e4-817d-4a3b-be7a-c338ebd54b8b"
+    "bf0eaeb6-6109-4c34-acdf-3aa1f416134f"
   ],
   "rows": [
-    "AttendanceEmployeeSummary|ba5ef6e4-817d-4a3b-be7a-c338ebd54b8b|Created|f8074858-ca9a-f843-b006-2609de1492ec|2026-12-07T21:49:56",
-    "AttendanceEmployeeSummary|ba5ef6e4-817d-4a3b-be7a-c338ebd54b8b|Updated||2026-12-07T21:50:40",
-    "AttendanceEmployeeSummary|ba5ef6e4-817d-4a3b-be7a-c338ebd54b8b|Updated||2026-12-07T21:50:51"
+    "AttendanceEmployeeSummary|bf0eaeb6-6109-4c34-acdf-3aa1f416134f|Created|f8074858-ca9a-f843-b006-2609de1492ec|2026-12-09T02:52:38",
+    "AttendanceEmployeeSummary|bf0eaeb6-6109-4c34-acdf-3aa1f416134f|Updated||2026-12-09T02:53:27",
+    "AttendanceEmployeeSummary|bf0eaeb6-6109-4c34-acdf-3aa1f416134f|Updated||2026-12-09T02:53:37"
   ]
 }

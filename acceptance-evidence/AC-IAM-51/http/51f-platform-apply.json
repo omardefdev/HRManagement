@@ -3,5 +3,5 @@
   "method": "POST",
   "url": "/api/hr-core/api/onboarding/agencies/apply?dryRun=true",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:51:10.0647276Z"
+  "capturedAtUtc": "2026-12-09T03:02:10.2160659Z"
 }

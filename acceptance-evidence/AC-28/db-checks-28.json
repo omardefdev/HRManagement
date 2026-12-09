@@ -1,13 +1,13 @@
 {
   "source": "file_storage_db (Files.ScanStatus, FileScanResults)",
   "clean": {
-    "id": "c9ad4a0d-c160-4d45-b79a-e276ae0bd80e",
+    "id": "d760db85-5f67-4ab5-b7e4-b40c542d9b30",
     "api": "Clean",
     "db": "Clean|Clean||ClamAV",
     "download": 200
   },
   "eicar": {
-    "id": "10c4886b-c962-4584-98e7-276ebdf6196c",
+    "id": "ccfcb315-65a2-41a8-ad53-4eb45073acfa",
     "api": "Infected",
     "db": "Infected|Infected|Eicar-Test-Signature|EicarAware",
     "download": 409

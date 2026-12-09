@@ -1,10 +1,10 @@
 {
   "step": "58g-review-close-a-auditor-2",
   "method": "POST",
-  "url": "/api/payroll/audit-records/d5034972-9a35-455c-ac39-0704674e4ec2/close",
+  "url": "/api/payroll/audit-records/be9dd5ea-1fb5-48fd-a4a4-869bf9f4acbe/close",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:49:36.4569513Z",
+  "capturedAtUtc": "2026-12-09T02:51:07.3520174Z",
   "body": {
-    "id": "d5034972-9a35-455c-ac39-0704674e4ec2"
+    "id": "be9dd5ea-1fb5-48fd-a4a4-869bf9f4acbe"
   }
 }

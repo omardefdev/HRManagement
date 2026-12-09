@@ -3,11 +3,11 @@
   "method": "POST",
   "url": "/ui/hr-contracts/SeparationRecords/Create",
   "statusCode": 302,
-  "capturedAtUtc": "2026-12-07T21:50:21.4862184Z",
+  "capturedAtUtc": "2026-12-09T02:46:58.5019819Z",
   "body": {
     "fields": [
-      "EmployeeId=da031bf2-af18-48f2-a9e0-a19d6b9a7c7a",
-      "ContractId=132aff9c-4b5a-4553-bdd0-3ad6a4e6cf56",
+      "EmployeeId=9c1d39ee-1c26-4ea5-b745-ac0d0068145d",
+      "ContractId=97e9d70f-baca-4c16-9056-ccdf296e9883",
       "SeparationType=Resignation",
       "EffectiveDate=2026-08-20",
       "Reason=AC-SEP-64 AC-SEP-64-64d",

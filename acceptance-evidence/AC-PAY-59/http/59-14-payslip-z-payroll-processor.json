@@ -1,13 +1,13 @@
 {
   "step": "59-14-payslip-z-payroll-processor",
   "method": "GET",
-  "url": "/api/payroll/payslips/53687245-50ee-4d46-a972-2a1dbb0c9fb5",
+  "url": "/api/payroll/payslips/b84f9ed5-08c6-4147-8e6d-a782b63b0440",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:45:09.8924872Z",
+  "capturedAtUtc": "2026-12-09T02:53:30.4163741Z",
   "body": {
     "line": {
-      "id": "53687245-50ee-4d46-a972-2a1dbb0c9fb5",
-      "payrollRunId": "9570a101-70d6-4663-9e8d-35c48f25b9ca",
+      "id": "b84f9ed5-08c6-4147-8e6d-a782b63b0440",
+      "payrollRunId": "9ca2bb36-c1de-4b11-b5cf-2ba72185540a",
       "employeeId": "00d41fe8-6419-cc4e-b100-d3a7d2556d97",
       "grossPay": 639000.00,
       "totalDeductions": 261430.00,
@@ -20,70 +20,70 @@
     },
     "components": [
       {
-        "id": "2767beae-607a-439d-bd8f-34d4a2e0de8e",
+        "id": "2535e49e-1ea1-4bff-8e74-16e01586ca6a",
         "componentType": 1,
         "componentName": "\u0628\u062F\u0644 \u0645\u062E\u0627\u0637\u0631",
         "amount": 35000.00,
         "referenceId": "8540e3e6-ae0b-f047-993a-aa15dac76259"
       },
       {
-        "id": "f9a84f0f-22e4-42e9-ba98-508aecda4c53",
+        "id": "8d639e11-a0b5-443f-907e-d5873a2d905e",
         "componentType": 1,
         "componentName": "\u062A\u0639\u0648\u064A\u0636 \u0633\u0627\u0639\u0627\u062A \u0625\u0636\u0627\u0641\u064A\u0629",
         "amount": 77500.00,
         "referenceId": "b0a827fb-f9f8-4d45-9d5d-a8f4e66b6287"
       },
       {
-        "id": "6ea255fe-16a8-4193-8469-ea443f26804c",
+        "id": "31818cbf-5d45-4fef-b7d1-a72a4e4dd0bd",
         "componentType": 1,
         "componentName": "\u062A\u0639\u0648\u064A\u0636 \u0639\u0627\u0626\u0644\u064A",
         "amount": 87500.00,
         "referenceId": "9c313a3b-2c48-2141-a4a5-22ab3dcd56c1"
       },
       {
-        "id": "84fd389c-ddb0-4650-a4b1-4577e6d40ada",
+        "id": "d8c245ff-b146-4da8-90fc-676a90864266",
         "componentType": 0,
         "componentName": "\u0627\u0644\u0631\u0627\u062A\u0628 \u0627\u0644\u0623\u0633\u0627\u0633\u064A",
         "amount": 439000.00,
         "referenceId": null
       },
       {
-        "id": "80b29c3c-6680-4473-90b0-61dd9692af12",
+        "id": "ba4782af-88eb-4b91-8fda-06cdbdb66c45",
         "componentType": 2,
         "componentName": "AGENCY-A-DED-HEALTH",
         "amount": -30000.00,
         "referenceId": "46dd3114-5e71-5d4a-b788-ecc94f7c9eb6"
       },
       {
-        "id": "1bb8c854-854b-4e19-abaa-40e3b0a8e624",
+        "id": "71f4c802-59ea-42a6-a923-b81e0ef8827e",
         "componentType": 2,
         "componentName": "\u0627\u0634\u062A\u0631\u0627\u0643 \u062A\u0642\u0627\u0639\u062F",
         "amount": -19170.00,
         "referenceId": "bed43752-7564-7849-bf45-b890130f0d8a"
       },
       {
-        "id": "58b4d758-0b24-44d7-ba4b-6db298f5d4f6",
+        "id": "cf724d2b-485a-44dd-a412-75c314a319a5",
         "componentType": 2,
         "componentName": "\u062A\u0623\u0645\u064A\u0646 \u0635\u062D\u064A",
         "amount": -12780.00,
         "referenceId": "60646dc6-80a1-8e40-acb1-334828a84cdd"
       },
       {
-        "id": "05acdfa0-2de0-4beb-a460-6a5af9d5a776",
+        "id": "74c43e8d-7d96-4cbb-9019-597f3e6102d0",
         "componentType": 2,
         "componentName": "\u062A\u0623\u0645\u064A\u0646\u0627\u062A \u0627\u062C\u062A\u0645\u0627\u0639\u064A\u0629",
         "amount": -44730.00,
         "referenceId": "6720757d-d3ea-c342-9ef8-eba257759e86"
       },
       {
-        "id": "a71be18e-30dd-4a7c-83a3-ed6bfcce7bb3",
+        "id": "4331e3cb-e1f3-461b-b8ab-c5639d111cef",
         "componentType": 2,
         "componentName": "\u0636\u0631\u064A\u0628\u0629 \u0627\u0644\u062F\u062E\u0644",
         "amount": -31950.00,
         "referenceId": "9e095523-1e7f-9044-8245-ee5fd3bd5210"
       },
       {
-        "id": "f3c52504-ce7e-416f-a657-07d5fcaf9e56",
+        "id": "43e50108-21e4-410d-85ec-b722fb6848fd",
         "componentType": 4,
         "componentName": "\u0636\u0631\u064A\u0628\u0629 \u0627\u0644\u062F\u062E\u0644",
         "amount": -122800.00,

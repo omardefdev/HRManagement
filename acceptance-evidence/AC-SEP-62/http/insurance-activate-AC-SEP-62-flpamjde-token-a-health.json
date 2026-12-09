@@ -1,0 +1,7 @@
+{
+  "step": "insurance-activate-AC-SEP-62-flpamjde-token-a-health",
+  "method": "GET",
+  "url": "/ui/hr-health/InsuranceCards/Details/a965d254-10ac-4ebc-8075-293ec449676c",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-09T02:45:41.8032624Z"
+}

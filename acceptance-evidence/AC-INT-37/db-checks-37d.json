@@ -1,10 +1,10 @@
 {
   "positive": {
-    "leave": "6c9545d8-1a99-48d8-b99c-876647985e63",
+    "leave": "33b38475-04fb-4125-a143-a256c6a84233",
     "reference": "ARC-LEAVE-2026-00004"
   },
   "negative": {
-    "leave": "e9fe9a14-d626-4cb3-99f6-8af123399191",
+    "leave": "1c4fcefa-5b23-44c0-9578-84607409983c",
     "errorQueue": "records-archive-web-leave-approved_error",
     "deadLettered": 1,
     "replayed": 1,

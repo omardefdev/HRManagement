@@ -3,7 +3,7 @@
   "method": "GET",
   "url": "/ui/admin-logistics/Assets/Details/a0000001-0000-4000-8000-000000000601",
   "statusCode": 403,
-  "capturedAtUtc": "2026-12-07T21:50:36.1127420Z",
+  "capturedAtUtc": "2026-12-09T02:56:42.9127054Z",
   "body": {
     "length": 0
   }

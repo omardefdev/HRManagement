@@ -1,7 +1,0 @@
-{
-  "step": "copy-employee-kgbdofia-token-central-a",
-  "method": "GET",
-  "url": "/ui/hr-core/Employees/Create",
-  "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:48:11.7265047Z"
-}

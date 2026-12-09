@@ -2,14 +2,14 @@
   "stage": "after",
   "domainSnapshot": "none",
   "outcome": "Pass",
-  "correlationId": "9bece3c3-da44-49d3-a05d-0f15b3bcc8a9",
+  "correlationId": "4e78b069-2f7b-4be4-8f12-aea92e2fe7a1",
   "httpObservationCount": 1,
   "lastHttpObservation": {
     "step": "user-start-negative",
     "method": "POST",
     "url": "/api/hr-core/api/workflow-instances",
     "statusCode": 403,
-    "capturedAtUtc": "2026-12-07T21:48:37.8417726Z"
+    "capturedAtUtc": "2026-12-09T02:55:21.4742051Z"
   },
   "note": "Outcome is derived from the executed assertions and captured observations."
 }

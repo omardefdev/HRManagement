@@ -1,14 +1,14 @@
 {
   "step": "57c-57c-approve-by-branch-br1-mgr",
   "method": "POST",
-  "url": "/ui/hr-core/AttendanceCorrections/Approve/939a64c6-957f-40a8-90ee-b5c25fd64258",
+  "url": "/ui/hr-core/AttendanceCorrections/Approve/4c0a2f6c-a72a-4e07-982c-7d023d6d0126",
   "statusCode": 403,
-  "capturedAtUtc": "2026-12-07T21:50:05.5188827Z",
+  "capturedAtUtc": "2026-12-09T02:52:48.1580143Z",
   "body": {
     "fields": [
       "note=\u0623\u0639\u062A\u0645\u062F \u0637\u0644\u0628\u064A"
     ],
     "postStatus": 403,
-    "final": "/ui/hr-core/AttendanceCorrections/Approve/939a64c6-957f-40a8-90ee-b5c25fd64258"
+    "final": "/ui/hr-core/AttendanceCorrections/Approve/4c0a2f6c-a72a-4e07-982c-7d023d6d0126"
   }
 }

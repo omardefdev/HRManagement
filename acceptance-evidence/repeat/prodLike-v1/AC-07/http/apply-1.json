@@ -3,13 +3,13 @@
   "method": "POST",
   "url": "/api/hr-core/api/onboarding/agencies/apply",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:50:52.8999164Z",
+  "capturedAtUtc": "2026-12-09T02:54:32.2334309Z",
   "body": {
     "dryRun": false,
     "alreadyApplied": false,
-    "tenantId": "7cd795bd-6d86-42ae-8379-bb3239e105bc",
-    "agencyId": "agency-ac07-eacada",
-    "packId": "onb-ac07-eacada-v1",
+    "tenantId": "aa1f89d3-a7a8-468f-bfbf-613bfb926529",
+    "agencyId": "agency-ac07-dcdbdb",
+    "packId": "onb-ac07-dcdbdb-v1",
     "steps": [
       "EnsureNationalMandatory",
       "CreateTenant",

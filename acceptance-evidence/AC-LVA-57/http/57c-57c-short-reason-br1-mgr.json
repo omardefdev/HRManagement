@@ -3,7 +3,7 @@
   "method": "POST",
   "url": "/ui/hr-core/AttendanceCorrections/Create",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:50:05.2311822Z",
+  "capturedAtUtc": "2026-12-09T02:52:47.8113026Z",
   "body": {
     "fields": [
       "EmployeeId=a0000001-0000-4000-8000-000000000201",

@@ -3,19 +3,19 @@
   "method": "POST",
   "url": "/ui/hr-core/RecruitmentRequisitions/Create",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:50:57.5891377Z",
+  "capturedAtUtc": "2026-12-09T02:55:28.9923147Z",
   "body": {
     "fields": [
       "ScopeOrgUnitId=a0000001-0000-4000-8000-000000000104",
       "FundedPositionId=04d12ddc-c894-a249-9fd0-ae6f098fab89",
-      "JobTitle=AC52-ALEP-0404376f",
-      "JustificationNotes=AC52-ALEP-0404376f",
+      "JobTitle=AC52-ALEP-5eae1917",
+      "JustificationNotes=AC52-ALEP-5eae1917",
       "LegalSourceId=SYR-LAW-50-2004",
       "BudgetYear=2026",
       "PublishingChannel=PublicOnly"
     ],
     "postStatus": 302,
-    "redirect": "/ui/hr-core/RecruitmentRequisitions/Details/c4d0f684-a941-4f3f-b201-dd200b82c0cf",
-    "final": "/ui/hr-core/RecruitmentRequisitions/Details/c4d0f684-a941-4f3f-b201-dd200b82c0cf"
+    "redirect": "/ui/hr-core/RecruitmentRequisitions/Details/794e7299-db4c-488b-9dad-3f51a7f5f608",
+    "final": "/ui/hr-core/RecruitmentRequisitions/Details/794e7299-db4c-488b-9dad-3f51a7f5f608"
   }
 }

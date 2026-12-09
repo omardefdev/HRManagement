@@ -1,6 +1,6 @@
 {
-  "record": "447daf3f-c145-4209-a581-2d376d4462d6",
-  "settlement": "cded1807-1fb8-40b0-b22c-9952e27682d2",
+  "record": "2573ca2f-8de0-4875-9ed5-01d58add59de",
+  "settlement": "9d762fbd-753f-4ae7-b3b6-fa4832de03a1",
   "table": {
     "version": {
       "Code": "LAW_50_2004",
@@ -22,8 +22,8 @@
       "LegalSource": "LD-EOS-FORMULA"
     },
     "inputs": {
-      "employeeId": "864651b4-6912-4c50-9414-59ed5ca5e3c2",
-      "separationRecordId": "447daf3f-c145-4209-a581-2d376d4462d6",
+      "employeeId": "c55f1113-6efb-4f17-b491-078c687fa1ee",
+      "separationRecordId": "2573ca2f-8de0-4875-9ed5-01d58add59de",
       "separationType": "Resignation",
       "effectiveDate": "2026-09-15",
       "serviceRegimeCode": "law50",
@@ -34,7 +34,7 @@
       "serviceRecordSummary": null,
       "leaveDaysBalance": 51.21,
       "leaveBalanceBasis": "\u0631\u0635\u064A\u062F 2026: 30 \u00D7 258 \u00F7 365 \u2212 0 \u0645\u0633\u062A\u062E\u062F\u0645 = 21.21\u061B \u0627\u0644\u0645\u062A\u0628\u0642\u064A \u0645\u0646 2025: 30\u061B \u0627\u0644\u0645\u062C\u0645\u0648\u0639 51.21 \u064A\u0648\u0645\u0627\u064B \u062D\u062A\u0649 2026-09-15",
-      "payProfileId": "be1ef9ec-c58e-4db9-9079-be8c1b3c9f64",
+      "payProfileId": "7a07a347-6cf4-4433-afdf-c6bc6277ccb3",
       "payProfileReason": "\u0645\u0644\u0641 \u0627\u0644\u0623\u062C\u0631 \u0627\u0644\u0646\u0634\u0637 \u0639\u0646\u062F \u0627\u0644\u062A\u0646\u0641\u064A\u0630",
       "baseSalary": 400000.00,
       "fixedAllowances": [],
@@ -44,25 +44,25 @@
       "correctionRecoveries": [],
       "advanceInstallments": [
         {
-          "id": "3c255159-9c0a-4f95-badd-d0593539bfd3",
+          "id": "e540ba09-3127-41e9-809c-e99551ce6067",
           "amount": 5000.00,
           "installmentNumber": 4,
-          "dueDate": "2027-03-07",
-          "reference": "AdvanceRequestId=0bf70a18-e41d-41eb-b1e1-63613dc9218a"
+          "dueDate": "2027-03-09",
+          "reference": "AdvanceRequestId=7575d4bb-30da-46b8-8a23-9c9a0aea598c"
         },
         {
-          "id": "71a03b94-b482-4955-9b8e-08f9b7a1fb92",
+          "id": "58b60683-ea98-4fd4-8ce9-383490fa9b70",
           "amount": 5000.00,
           "installmentNumber": 5,
-          "dueDate": "2027-04-07",
-          "reference": "AdvanceRequestId=0bf70a18-e41d-41eb-b1e1-63613dc9218a"
+          "dueDate": "2027-04-09",
+          "reference": "AdvanceRequestId=7575d4bb-30da-46b8-8a23-9c9a0aea598c"
         },
         {
-          "id": "5e8e4437-88f1-4e3c-be1a-15aefeb1d538",
+          "id": "709cb45a-b88c-40d4-a9e3-aac324b6b857",
           "amount": 5000.00,
           "installmentNumber": 6,
-          "dueDate": "2027-05-07",
-          "reference": "AdvanceRequestId=0bf70a18-e41d-41eb-b1e1-63613dc9218a"
+          "dueDate": "2027-05-09",
+          "reference": "AdvanceRequestId=7575d4bb-30da-46b8-8a23-9c9a0aea598c"
         }
       ],
       "clearanceStatus": "NotStarted",
@@ -130,7 +130,7 @@
     "netPayable": 867800.00,
     "receivable": 0.00
   },
-  "installments": "1:5077d5e3-efe8-4256-a1be-c4b0ecbbb9bc:-,2:5077d5e3-efe8-4256-a1be-c4b0ecbbb9bc:-,3:5077d5e3-efe8-4256-a1be-c4b0ecbbb9bc:-,4:-:cded1807-1fb8-40b0-b22c-9952e27682d2,5:-:cded1807-1fb8-40b0-b22c-9952e27682d2,6:-:cded1807-1fb8-40b0-b22c-9952e27682d2",
+  "installments": "1:fc5ba4d1-e7dd-47fd-920d-04859c6135f6:-,2:fc5ba4d1-e7dd-47fd-920d-04859c6135f6:-,3:fc5ba4d1-e7dd-47fd-920d-04859c6135f6:-,4:-:9d762fbd-753f-4ae7-b3b6-fa4832de03a1,5:-:9d762fbd-753f-4ae7-b3b6-fa4832de03a1,6:-:9d762fbd-753f-4ae7-b3b6-fa4832de03a1",
   "profileFrom": "2026-08-01",
-  "evidence": "true|eos:cded1807-1fb8-40b0-b22c-9952e27682d2|"
+  "evidence": "true|eos:9d762fbd-753f-4ae7-b3b6-fa4832de03a1|"
 }

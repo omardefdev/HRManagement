@@ -1,13 +1,13 @@
 {
-  "1 requisition": "2026-12-07T21:47:14.0181060Z",
-  "2 approval and publication": "2026-12-07T21:47:15.7527832Z",
-  "3 public application": "2026-12-07T21:47:16.1423274Z",
-  "4 selection": "2026-12-07T21:47:17.0502873Z",
-  "5 offer": "2026-12-07T21:47:20.0838865Z",
-  "6 candidate acceptance": "2026-12-07T21:47:21.7561941Z",
-  "7 hire": "2026-12-07T21:47:22.5104726Z",
-  "8 contracts and correlation": "2026-12-07T21:47:24.9343379Z",
-  "done": "2026-12-07T21:47:25.5082722Z",
-  "finishedAtUtc": "2026-12-07T21:47:25.5112637Z",
+  "1 requisition": "2026-12-09T02:52:49.4770539Z",
+  "2 approval and publication": "2026-12-09T02:52:50.3449522Z",
+  "3 public application": "2026-12-09T02:52:50.7673259Z",
+  "4 selection": "2026-12-09T02:52:51.6574170Z",
+  "5 offer": "2026-12-09T02:52:54.6428558Z",
+  "6 candidate acceptance": "2026-12-09T02:52:56.4814817Z",
+  "7 hire": "2026-12-09T02:52:57.3459698Z",
+  "8 contracts and correlation": "2026-12-09T02:52:58.7895737Z",
+  "done": "2026-12-09T02:52:59.2401359Z",
+  "finishedAtUtc": "2026-12-09T02:52:59.2425078Z",
   "stageReached": "done"
 }

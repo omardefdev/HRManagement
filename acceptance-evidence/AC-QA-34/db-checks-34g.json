@@ -2,12 +2,12 @@
   "gateway": "http://localhost:5000",
   "scan": {
     "Clean": {
-      "FileId": "a6923152-9ef1-4517-82d6-8c9fb09a8ead",
+      "FileId": "e48eea67-a0bc-4ec1-aa74-ca4d5f7eea03",
       "Status": "Clean",
       "Download": 200
     },
     "Eicar": {
-      "FileId": "afe2e067-830d-49cd-a9e4-16d7cd67740b",
+      "FileId": "cb0229f5-8c37-4295-952c-f11e7ca5e608",
       "Status": "Infected",
       "Download": 409
     }

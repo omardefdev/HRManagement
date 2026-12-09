@@ -1,0 +1,18 @@
+{
+  "step": "copy-odelofpo",
+  "method": "FIXTURE",
+  "url": "/fixture/leaver-copy",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-09T03:01:41.3238305Z",
+  "body": {
+    "template": "a-leaver",
+    "employee": "a2e61a3b-d298-45e7-9a06-1dfdaf4e49ee",
+    "contract": "cc3329d4-3e32-4a84-bd15-ef3f3eb9393c",
+    "unit": "daa47952-5d7b-ee49-8dfb-fb891683ceab",
+    "hireDate": "2026-10-01",
+    "regimeClassified": {
+      "records": 1,
+      "exceptions": 0
+    }
+  }
+}

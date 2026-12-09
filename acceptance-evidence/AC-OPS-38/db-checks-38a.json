@@ -4,9 +4,9 @@
     {
       "Service": "hr-gateway",
       "Database": "gateway_audit_db",
-      "history": 8,
+      "history": 9,
       "owners": "gateway_audit_migrator",
-      "connectedAs": "gateway_audit_app",
+      "connectedAs": "",
       "healthy": true
     },
     {

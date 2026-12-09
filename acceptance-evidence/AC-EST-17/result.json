@@ -3,24 +3,24 @@
     "Migration_mode_applies_legacy_job_code": {
       "status": "Pass",
       "reason": null,
-      "correlationId": "62106c56-ec05-4c16-acd7-a722f1e8a8c3",
-      "recordedAtUtc": "2026-12-07T21:51:05.5561612Z",
+      "correlationId": "526dfab1-25f0-4ce5-aede-7e91295b36da",
+      "recordedAtUtc": "2026-12-09T02:54:32.9732098Z",
       "testClass": "AcEst17JobCatalogMigrationLegacyTests",
       "profile": "lab",
-      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+      "codeTree": "7f3bb1b28562dff1b8c5278e6fb5e8032ef66817e26f0e7aa0c90bee4a0809fc"
     },
     "Standard_mode_rejects_legacy_job_code_column": {
       "status": "Pass",
       "reason": null,
-      "correlationId": "73665d82-19de-470b-bdfb-92a7085390c3",
-      "recordedAtUtc": "2026-12-07T21:51:06.1205334Z",
+      "correlationId": "92960990-67a5-4dfd-a349-4d3a1493662c",
+      "recordedAtUtc": "2026-12-09T02:54:33.3715493Z",
       "testClass": "AcEst17JobCatalogMigrationLegacyTests",
       "profile": "lab",
-      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+      "codeTree": "7f3bb1b28562dff1b8c5278e6fb5e8032ef66817e26f0e7aa0c90bee4a0809fc"
     }
   },
   "status": "Pass",
   "reason": null,
-  "correlationId": "73665d82-19de-470b-bdfb-92a7085390c3",
-  "recordedAtUtc": "2026-12-07T21:51:06.1205334Z"
+  "correlationId": "92960990-67a5-4dfd-a349-4d3a1493662c",
+  "recordedAtUtc": "2026-12-09T02:54:33.3715493Z"
 }

@@ -3,6 +3,6 @@
   "method": "SQL",
   "url": "INSERT RecruitmentRequisitions",
   "statusCode": 1,
-  "capturedAtUtc": "2026-12-07T21:43:02.3046467Z",
+  "capturedAtUtc": "2026-12-09T02:49:48.5724309Z",
   "body": "ERROR:  duplicate key value violates unique constraint \u0022IX_RecruitmentRequisitions_Tenant_Position_Blocking\u0022\nDETAIL:  Key (\u0022TenantId\u0022, \u0022FundedPositionId\u0022)=(a0000001-0000-4000-8000-000000000001, a0000001-0000-4000-8000-000000000942) already exists.\n"
 }

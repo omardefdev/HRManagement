@@ -3,15 +3,15 @@
     "Establishment_details_shows_workflow_panel_for_pending_change": {
       "status": "Pass",
       "reason": null,
-      "correlationId": "7c21fa76-a6d6-4956-8af5-71ceb5d28bed",
-      "recordedAtUtc": "2026-12-07T21:51:04.0909502Z",
+      "correlationId": "63ec6283-ce55-4872-bc12-a455dfd69151",
+      "recordedAtUtc": "2026-12-09T02:54:35.0516787Z",
       "testClass": "AcEst24EstablishmentWorkflowUiTests",
       "profile": "lab",
-      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+      "codeTree": "7f3bb1b28562dff1b8c5278e6fb5e8032ef66817e26f0e7aa0c90bee4a0809fc"
     }
   },
   "status": "Pass",
   "reason": null,
-  "correlationId": "7c21fa76-a6d6-4956-8af5-71ceb5d28bed",
-  "recordedAtUtc": "2026-12-07T21:51:04.0909502Z"
+  "correlationId": "63ec6283-ce55-4872-bc12-a455dfd69151",
+  "recordedAtUtc": "2026-12-09T02:54:35.0516787Z"
 }

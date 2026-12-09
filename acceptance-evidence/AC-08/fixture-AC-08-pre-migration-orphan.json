@@ -1,0 +1,14 @@
+{
+  "fixture": "AC-08-pre-migration-orphan",
+  "file": "tests/acceptance/fixtures/AC-08-pre-migration-orphan.sql",
+  "sha256": "5780a0c56f62767b74764484e7a7a5e40821df2b84740958612ff1a484c1442f",
+  "database": "hr_core_db",
+  "role": "hrm_ci",
+  "variables": [
+    "employee_id",
+    "national_id",
+    "national_id_hash",
+    "tenant_id"
+  ],
+  "appliedAtUtc": "2026-12-09T02:56:46.5706412Z"
+}

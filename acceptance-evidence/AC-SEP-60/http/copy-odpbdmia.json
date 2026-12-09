@@ -1,0 +1,18 @@
+{
+  "step": "copy-odpbdmia",
+  "method": "FIXTURE",
+  "url": "/fixture/leaver-copy",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-09T03:10:10.6589101Z",
+  "body": {
+    "template": "a-leaver",
+    "employee": "50187ae9-3d43-493b-be79-3ff0620d68a1",
+    "contract": "0f86783b-b695-49d8-87f1-40953da5157f",
+    "unit": "daa47952-5d7b-ee49-8dfb-fb891683ceab",
+    "hireDate": "2026-10-01",
+    "regimeClassified": {
+      "records": 2,
+      "exceptions": 0
+    }
+  }
+}

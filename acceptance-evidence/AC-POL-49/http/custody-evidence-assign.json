@@ -1,8 +1,8 @@
 {
   "step": "custody-evidence-assign",
   "method": "POST",
-  "url": "/api/hr-core/api/policies/versions/ae201341-e00e-4f32-80a4-18170a4eb9fe/rules",
+  "url": "/api/hr-core/api/policies/versions/cf2c13fb-3294-415b-9ba7-df78e4cbbe18/rules",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:49:00.5855006Z",
-  "body": "{\u0022id\u0022:\u00224e43049c-66f4-4f6d-8bbc-9d16a1a31331\u0022}"
+  "capturedAtUtc": "2026-12-09T02:54:27.6805225Z",
+  "body": "{\u0022id\u0022:\u00226ed30d85-243d-4161-9f8b-7e132fcd2887\u0022}"
 }

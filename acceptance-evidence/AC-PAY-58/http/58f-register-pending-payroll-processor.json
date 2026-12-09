@@ -1,11 +1,11 @@
 {
   "step": "58f-register-pending-payroll-processor",
   "method": "POST",
-  "url": "/api/payroll/employees/fd885f1e-d9c8-9243-8561-4530531ea40f/bank-accounts",
+  "url": "/api/payroll/employees/fe7ac57d-803d-514d-a81e-04b8fcf67a67/bank-accounts",
   "statusCode": 201,
-  "capturedAtUtc": "2026-12-07T21:49:29.8056341Z",
+  "capturedAtUtc": "2026-12-09T02:51:00.3149407Z",
   "body": {
-    "accountId": "13758073-333a-4de9-a403-121292d6a19e",
+    "accountId": "0d0609b3-a4e4-4d53-afeb-e959524a975f",
     "status": "PendingVerification",
     "retiredAccountId": null,
     "holdsPlaced": 0

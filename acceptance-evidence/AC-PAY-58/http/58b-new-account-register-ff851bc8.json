@@ -1,0 +1,13 @@
+{
+  "step": "58b-new-account-register-ff851bc8",
+  "method": "POST",
+  "url": "/api/payroll/employees/ff851bc8-a7db-ba43-9993-af1d5940754f/bank-accounts",
+  "statusCode": 201,
+  "capturedAtUtc": "2026-12-09T02:50:49.8293010Z",
+  "body": {
+    "accountId": "3f399fae-12b9-441a-b10e-28aa76c3161c",
+    "status": "PendingVerification",
+    "retiredAccountId": null,
+    "holdsPlaced": 0
+  }
+}

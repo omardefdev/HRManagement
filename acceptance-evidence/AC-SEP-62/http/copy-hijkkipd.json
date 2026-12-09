@@ -1,0 +1,18 @@
+{
+  "step": "copy-hijkkipd",
+  "method": "FIXTURE",
+  "url": "/fixture/leaver-copy",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-09T02:49:33.0211825Z",
+  "body": {
+    "template": "a-leaver",
+    "employee": "5d5cf87e-9298-4cc0-961c-aa0fd2b8876d",
+    "contract": "a47b7f04-8082-4c7e-86cc-16ac3a749904",
+    "unit": "daa47952-5d7b-ee49-8dfb-fb891683ceab",
+    "hireDate": "2026-10-01",
+    "regimeClassified": {
+      "records": 2,
+      "exceptions": 0
+    }
+  }
+}

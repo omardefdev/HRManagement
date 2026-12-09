@@ -1,12 +1,12 @@
 {
   "step": "50a-50a-creator-role-refused-a-movements",
   "method": "POST",
-  "url": "/ui/hr-movements/TransferRequests/Approve/36718bef-73d4-4fb2-9f26-bb50e66d0d45",
+  "url": "/ui/hr-movements/TransferRequests/Approve/aef96bde-612e-4069-8a60-553dbfc7fb60",
   "statusCode": 403,
-  "capturedAtUtc": "2026-12-07T21:54:07.7779157Z",
+  "capturedAtUtc": "2026-12-09T02:58:12.9258983Z",
   "body": {
     "fields": [],
     "postStatus": 403,
-    "final": "/ui/hr-movements/TransferRequests/Approve/36718bef-73d4-4fb2-9f26-bb50e66d0d45"
+    "final": "/ui/hr-movements/TransferRequests/Approve/aef96bde-612e-4069-8a60-553dbfc7fb60"
   }
 }

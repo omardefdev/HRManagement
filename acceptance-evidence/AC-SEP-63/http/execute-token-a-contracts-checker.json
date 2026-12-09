@@ -1,7 +1,7 @@
 {
   "step": "execute-token-a-contracts-checker",
   "method": "GET",
-  "url": "/ui/hr-contracts/SeparationRecords/Details/04b91f1f-1d5c-4d6b-afd3-9f3a3f901f3d",
+  "url": "/ui/hr-contracts/SeparationRecords/Details/86bbc395-bb92-4c59-a1e6-cc204cc1d0a2",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:50:57.9464451Z"
+  "capturedAtUtc": "2026-12-09T02:57:42.4061551Z"
 }

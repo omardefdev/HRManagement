@@ -1,11 +1,11 @@
 {
   "step": "agency-a-search",
   "method": "GET",
-  "url": "/ui/admin-logistics/InventoryItems?q=AC31-aa7dc493165c4672b33f9de956fa69db\u0026page=1\u0026pageSize=20",
+  "url": "/ui/admin-logistics/InventoryItems?q=AC31-535d5745c8694c7ab6a0ca39d8c545cd\u0026page=1\u0026pageSize=20",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:49:58.9037435Z",
+  "capturedAtUtc": "2026-12-09T02:49:57.7342115Z",
   "body": {
     "length": 20307,
-    "probeName": "AC31-aa7dc493165c4672b33f9de956fa69db"
+    "probeName": "AC31-535d5745c8694c7ab6a0ca39d8c545cd"
   }
 }

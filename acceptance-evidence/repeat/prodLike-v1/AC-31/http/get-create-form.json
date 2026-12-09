@@ -3,7 +3,7 @@
   "method": "GET",
   "url": "/ui/admin-logistics/InventoryItems/Create",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:50:47.1562570Z",
+  "capturedAtUtc": "2026-12-09T02:54:38.9220021Z",
   "body": {
     "length": 18040
   }

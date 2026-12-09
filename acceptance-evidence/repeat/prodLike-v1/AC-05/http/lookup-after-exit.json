@@ -3,6 +3,6 @@
   "method": "GET",
   "url": "/api/hr-core/api/lookup/employees/a0000001-0000-4000-8000-000000000201",
   "statusCode": 404,
-  "capturedAtUtc": "2026-12-07T21:53:58.7230272Z",
-  "body": "{\u0022type\u0022:\u0022https://tools.ietf.org/html/rfc9110#section-15.5.5\u0022,\u0022title\u0022:\u0022Not Found\u0022,\u0022status\u0022:404,\u0022traceId\u0022:\u002200-dd85fc54fafd38c544086760dda164da-9c9e15e35d314ea2-00\u0022}"
+  "capturedAtUtc": "2026-12-09T02:54:36.4462385Z",
+  "body": "{\u0022type\u0022:\u0022https://tools.ietf.org/html/rfc9110#section-15.5.5\u0022,\u0022title\u0022:\u0022Not Found\u0022,\u0022status\u0022:404,\u0022traceId\u0022:\u002200-5f354fa12ad831896857bc4300851472-45da5cc559fbd7f0-00\u0022}"
 }

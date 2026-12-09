@@ -1,11 +1,11 @@
 {
   "step": "58d-approve-a-payroll-approver-2",
   "method": "POST",
-  "url": "/api/payroll/runs/1f2b0100-b6d9-492a-aad3-819c6ed250d5/approve",
+  "url": "/api/payroll/runs/de7bcc30-a202-4ab9-b6f5-19219472d98c/approve",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:49:27.0471499Z",
+  "capturedAtUtc": "2026-12-09T02:50:57.2993243Z",
   "body": {
-    "id": "1f2b0100-b6d9-492a-aad3-819c6ed250d5",
+    "id": "de7bcc30-a202-4ab9-b6f5-19219472d98c",
     "status": "Approved",
     "approvalsGiven": 2,
     "approvalsRequired": 2,

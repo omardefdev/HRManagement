@@ -3,12 +3,12 @@
   "method": "FIXTURE",
   "url": "/fixture/someone-else-allowance",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:48:16.2498201Z",
+  "capturedAtUtc": "2026-12-09T02:54:59.9032801Z",
   "body": {
     "position": "a0000001-0000-4000-8000-000000000944",
-    "someoneElse": "f48971b1-32fd-4be3-8ce6-421d7c06b585",
+    "someoneElse": "2d412187-f7c5-4d9d-a418-cc920fe9d895",
     "allowance": "SomeoneElseAllowanceAsync",
     "versionsClosed": "1",
-    "version": "16888b4e-dae8-4bc1-8b3a-edc33b6940df"
+    "version": "c910e2bb-cb0f-42d8-aa81-a703d3b67282"
   }
 }

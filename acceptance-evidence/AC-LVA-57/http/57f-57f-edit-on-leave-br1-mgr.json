@@ -1,15 +1,15 @@
 {
   "step": "57f-57f-edit-on-leave-br1-mgr",
   "method": "POST",
-  "url": "/ui/hr-core/DailyAttendanceRecords/Edit/de43b94d-0221-4b08-9bf9-0e7cdf7d0a05",
+  "url": "/ui/hr-core/DailyAttendanceRecords/Edit/1516beb9-2f5d-47ba-bbd4-a3a2f6a45b46",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:50:35.4000429Z",
+  "capturedAtUtc": "2026-12-09T02:53:21.6073776Z",
   "body": {
     "fields": [
-      "Id=de43b94d-0221-4b08-9bf9-0e7cdf7d0a05",
+      "Id=1516beb9-2f5d-47ba-bbd4-a3a2f6a45b46",
       "Status=OnLeave"
     ],
     "postStatus": 200,
-    "final": "/ui/hr-core/DailyAttendanceRecords/Edit/de43b94d-0221-4b08-9bf9-0e7cdf7d0a05"
+    "final": "/ui/hr-core/DailyAttendanceRecords/Edit/1516beb9-2f5d-47ba-bbd4-a3a2f6a45b46"
   }
 }

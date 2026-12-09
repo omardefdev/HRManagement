@@ -3,14 +3,14 @@
   "auditQuery": "explicit",
   "source": "hr_core_db.AuditLogs",
   "entityIds": [
-    "c47d5a5e-f182-468f-bc18-f38872c42deb",
-    "8f5894a8-6419-4f71-8ca0-002a0303e4c1"
+    "37c7a822-a0f3-4b20-b887-cd4a8ed0ace3",
+    "f7208553-8907-466f-bc38-37167f71257d"
   ],
   "rows": [
-    "OfferLetter|c47d5a5e-f182-468f-bc18-f38872c42deb|Created|775c2919-e97a-1446-ab7e-eeea07401beb|2026-12-07T21:39:39",
-    "OfferLetter|c47d5a5e-f182-468f-bc18-f38872c42deb|Updated|775c2919-e97a-1446-ab7e-eeea07401beb|2026-12-07T21:39:40",
-    "OfferLetter|8f5894a8-6419-4f71-8ca0-002a0303e4c1|Created|775c2919-e97a-1446-ab7e-eeea07401beb|2026-12-07T21:39:40",
-    "OfferLetter|8f5894a8-6419-4f71-8ca0-002a0303e4c1|PolicyWorkflowCodeRefused|775c2919-e97a-1446-ab7e-eeea07401beb|2026-12-07T21:39:40",
-    "OfferLetter|8f5894a8-6419-4f71-8ca0-002a0303e4c1|PolicyWorkflowCodeRefused|775c2919-e97a-1446-ab7e-eeea07401beb|2026-12-07T21:39:42"
+    "OfferLetter|37c7a822-a0f3-4b20-b887-cd4a8ed0ace3|Created|775c2919-e97a-1446-ab7e-eeea07401beb|2026-12-09T02:48:22",
+    "OfferLetter|37c7a822-a0f3-4b20-b887-cd4a8ed0ace3|Updated|775c2919-e97a-1446-ab7e-eeea07401beb|2026-12-09T02:48:23",
+    "OfferLetter|f7208553-8907-466f-bc38-37167f71257d|Created|775c2919-e97a-1446-ab7e-eeea07401beb|2026-12-09T02:48:23",
+    "OfferLetter|f7208553-8907-466f-bc38-37167f71257d|PolicyWorkflowCodeRefused|775c2919-e97a-1446-ab7e-eeea07401beb|2026-12-09T02:48:24",
+    "OfferLetter|f7208553-8907-466f-bc38-37167f71257d|PolicyWorkflowCodeRefused|775c2919-e97a-1446-ab7e-eeea07401beb|2026-12-09T02:48:25"
   ]
 }

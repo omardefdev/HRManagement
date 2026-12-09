@@ -1,13 +1,13 @@
 {
   "step": "1-submit-central-a",
   "method": "POST",
-  "url": "/ui/hr-core/RecruitmentRequisitions/Submit/3b71caa4-067d-41b0-b982-9bbfcb161c48",
+  "url": "/ui/hr-core/RecruitmentRequisitions/Submit/ef3e1054-4989-417d-a233-8443111862a8",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:46:04.3665210Z",
+  "capturedAtUtc": "2026-12-09T02:50:23.4052824Z",
   "body": {
     "fields": [],
     "files": null,
     "postStatus": 302,
-    "final": "/ui/hr-core/RecruitmentRequisitions/Details/3b71caa4-067d-41b0-b982-9bbfcb161c48"
+    "final": "/ui/hr-core/RecruitmentRequisitions/Details/ef3e1054-4989-417d-a233-8443111862a8"
   }
 }

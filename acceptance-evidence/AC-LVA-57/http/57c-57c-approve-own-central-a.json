@@ -1,15 +1,15 @@
 {
   "step": "57c-57c-approve-own-central-a",
   "method": "POST",
-  "url": "/ui/hr-core/AttendanceCorrections/Approve/69ac9a9f-2118-4c6a-8c1b-1542941e5272",
+  "url": "/ui/hr-core/AttendanceCorrections/Approve/431ab086-f8c0-440d-8a46-249a130c6fb6",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:50:06.0588463Z",
+  "capturedAtUtc": "2026-12-09T02:52:48.8464581Z",
   "body": {
     "fields": [
       "note=\u0623\u0639\u062A\u0645\u062F \u0637\u0644\u0628\u064A"
     ],
     "postStatus": 302,
-    "redirect": "/ui/hr-core/AttendanceCorrections/Details/69ac9a9f-2118-4c6a-8c1b-1542941e5272",
-    "final": "/ui/hr-core/AttendanceCorrections/Details/69ac9a9f-2118-4c6a-8c1b-1542941e5272"
+    "redirect": "/ui/hr-core/AttendanceCorrections/Details/431ab086-f8c0-440d-8a46-249a130c6fb6",
+    "final": "/ui/hr-core/AttendanceCorrections/Details/431ab086-f8c0-440d-8a46-249a130c6fb6"
   }
 }

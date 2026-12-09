@@ -2,17 +2,17 @@
   "stage": "after",
   "domainSnapshot": "none",
   "outcome": "Pass",
-  "correlationId": "1a10930c-ff1b-4d31-bb7b-c3c52c56577b",
+  "correlationId": "382d18d5-1701-4d13-af7d-90579a50ff68",
   "httpObservationCount": 1,
   "lastHttpObservation": {
     "step": "preview-job-catalog-code",
     "method": "POST",
     "url": "/api/hr-core/api/codes/preview",
     "statusCode": 200,
-    "capturedAtUtc": "2026-12-07T21:50:31.5796637Z",
+    "capturedAtUtc": "2026-12-09T02:50:19.6277395Z",
     "body": {
       "code": "GR-05-JC-ADM-001",
-      "policyVersionId": "50d4948e-f6f3-4bd3-8df5-ef4cbac9eaf7",
+      "policyVersionId": "0b1c748a-f3c0-44c7-bf26-fbd68947a71d",
       "sequenceScope": "a0000001000040008000000000000001|JobCatalogEntry|GR-05|JC-ADM",
       "isPreview": true
     }

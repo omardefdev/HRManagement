@@ -1,9 +1,9 @@
 {
   "step": "recalc-frozen-negative",
   "method": "POST",
-  "url": "/api/payroll/runs/532dc374-5caa-4503-882d-f5fbd042c0a6/calculate",
+  "url": "/api/payroll/runs/d9b2d460-09ce-4cc6-b342-b58be60866e8/calculate",
   "statusCode": 400,
-  "capturedAtUtc": "2026-12-07T21:51:54.6423821Z",
+  "capturedAtUtc": "2026-12-09T03:01:31.7526216Z",
   "body": {
     "error": "\u0644\u0627 \u064A\u0645\u0643\u0646 \u0625\u0639\u0627\u062F\u0629 \u0627\u0644\u062D\u0633\u0627\u0628 \u0628\u0639\u062F \u062A\u062C\u0645\u064A\u062F \u0627\u0644\u0646\u062A\u0627\u0626\u062C\u061B \u0627\u0633\u062A\u062E\u062F\u0645 \u062A\u0635\u062D\u064A\u062D\u0627\u064B \u0623\u0648 \u0639\u0643\u0633\u0627\u064B."
   }

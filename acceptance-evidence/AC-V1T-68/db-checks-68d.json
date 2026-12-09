@@ -1,0 +1,30 @@
+{
+  "scripts": 40,
+  "writesFound": 2,
+  "intoOwnTemporaryTables": 2,
+  "unlisted": [],
+  "openAllowances": 0,
+  "closedAllowances": 4,
+  "fixtures": [
+    {
+      "name": "AC-08-pre-migration-orphan",
+      "sha256": "5780a0c56f62767b74764484e7a7a5e40821df2b84740958612ff1a484c1442f",
+      "onDisk": "5780a0c56f62767b74764484e7a7a5e40821df2b84740958612ff1a484c1442f"
+    },
+    {
+      "name": "AC-19-read-model-drift",
+      "sha256": "937bbd831dfd0105bee8a65726dba6ba18f6b7893c4c797fa96e71732f026c4c",
+      "onDisk": "937bbd831dfd0105bee8a65726dba6ba18f6b7893c4c797fa96e71732f026c4c"
+    }
+  ],
+  "unlistedFixture": {
+    "exit": 1,
+    "refused": true
+  },
+  "plantedNamed": [
+    "scripts/acceptance-planted-sql-insert.ps1:10 INSERT: Invoke-Psql \u0022INSERT INTO \u0060\u0022Employees\u0060\u0022 (\u0060\u0022Id\u0060\u0022) VALUES (\u0027$EmployeeId\u0027);\u0022",
+    "scripts/acceptance-planted-sql-insert.ps1:14 INSERT: insert into acceptance_breakdown select \u0027x\u0027, \u0027y\u0027, 1;",
+    "scripts/acceptance-planted-sql-insert.ps1:20 INSERT: insert into public.acceptance_counts values (\u0027x\u0027);",
+    "scripts/acceptance-planted-sql-insert.ps1:25 DELETE: delete from acceptance_late;"
+  ]
+}

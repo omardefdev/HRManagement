@@ -1,0 +1,7 @@
+{
+  "step": "copy-employee-hjamaokn-token-central-a",
+  "method": "GET",
+  "url": "/ui/hr-core/Employees/Create",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-09T02:49:18.0875223Z"
+}

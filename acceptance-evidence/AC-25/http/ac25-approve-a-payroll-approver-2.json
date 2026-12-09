@@ -1,11 +1,11 @@
 {
   "step": "ac25-approve-a-payroll-approver-2",
   "method": "POST",
-  "url": "/api/payroll/runs/80d2060b-0a71-47dc-ba72-4ad50dd7e508/approve",
+  "url": "/api/payroll/runs/eafcbcea-c082-4c34-8c88-546a04d7533b/approve",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:50:24.7623753Z",
+  "capturedAtUtc": "2026-12-09T02:54:25.7136959Z",
   "body": {
-    "id": "80d2060b-0a71-47dc-ba72-4ad50dd7e508",
+    "id": "eafcbcea-c082-4c34-8c88-546a04d7533b",
     "status": "Approved",
     "approvalsGiven": 2,
     "approvalsRequired": 2,

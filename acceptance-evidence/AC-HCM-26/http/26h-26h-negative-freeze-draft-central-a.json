@@ -3,17 +3,17 @@
   "method": "POST",
   "url": "/ui/hr-core/FundedPositions/Freeze/a0000001-0000-4000-8000-000000000943",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:44:21.1977215Z",
+  "capturedAtUtc": "2026-12-09T02:51:07.5152576Z",
   "body": {
     "fields": [
       "FreezeReason=AC-HCM-26h \u0625\u0639\u0627\u062F\u0629 \u0647\u064A\u0643\u0644\u0629"
     ],
     "postStatus": 302,
-    "redirect": "/ui/hr-core/EstablishmentChanges/Details/2e1c0ccb-b5f7-4704-b996-1840acfcffb4",
+    "redirect": "/ui/hr-core/EstablishmentChanges/Details/d3cb8e51-ccbc-4856-a799-dfb43970a7b1",
     "setCookies": [
       ".AspNetCore.Mvc.CookieTempDataProvider"
     ],
-    "final": "/ui/hr-core/EstablishmentChanges/Details/2e1c0ccb-b5f7-4704-b996-1840acfcffb4",
+    "final": "/ui/hr-core/EstablishmentChanges/Details/d3cb8e51-ccbc-4856-a799-dfb43970a7b1",
     "alerts": [
       "\u003Ci class=\u0022fas fa-check-circle\u0022\u003E"
     ]

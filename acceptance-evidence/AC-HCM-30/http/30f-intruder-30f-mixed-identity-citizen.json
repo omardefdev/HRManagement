@@ -3,10 +3,10 @@
   "method": "POST",
   "url": "/careers/my/login",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:56:00.7748465Z",
+  "capturedAtUtc": "2026-12-09T02:50:16.2822676Z",
   "body": {
     "fields": [
-      "ReferenceNumber=CIT-2026-000010",
+      "ReferenceNumber=CIT-2026-000009",
       "NationalId=***"
     ],
     "postStatus": 200,

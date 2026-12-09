@@ -1,9 +1,9 @@
 {
   "step": "58h-settle-wrong-amount-a-payroll-poster",
   "method": "POST",
-  "url": "/api/payroll/payment-batches/fed95f80-3205-41f6-af3a-80e7fe8a369e/settlement-requests",
+  "url": "/api/payroll/payment-batches/3d7eb60f-4261-4d5b-9965-4dae100450a4/settlement-requests",
   "statusCode": 400,
-  "capturedAtUtc": "2026-12-07T21:49:41.9112539Z",
+  "capturedAtUtc": "2026-12-09T02:51:13.4333272Z",
   "body": {
     "error": "\u0627\u0644\u0645\u0628\u0644\u063A \u0627\u0644\u0645\u0633\u062F\u064E\u0651\u062F \u0644\u0627 \u064A\u0633\u0627\u0648\u064A \u0645\u062C\u0645\u0648\u0639 \u0627\u0644\u0623\u0648\u0627\u0645\u0631 \u0627\u0644\u0645\u064F\u0642\u0631\u0651\u0629 \u0641\u064A \u0627\u0644\u062F\u0641\u0639\u0629\u061B \u0631\u064F\u0641\u0636\u062A \u0627\u0644\u062A\u0633\u0648\u064A\u0629 \u0648\u0627\u0644\u062F\u0641\u0639\u0629 \u0643\u0645\u0627 \u0647\u064A. \u0627\u0644\u062A\u0633\u0648\u064A\u0629 \u0627\u0644\u062C\u0632\u0626\u064A\u0629 \u0644\u0643\u0644 \u0623\u0645\u0631 \u0641\u064A \u0627\u0644\u0645\u0648\u062C\u0629 \u0627\u0644\u062B\u0627\u0646\u064A\u0629."
   }

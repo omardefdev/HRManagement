@@ -1,0 +1,7 @@
+{
+  "step": "upload",
+  "method": "POST",
+  "url": "/api/files",
+  "statusCode": 201,
+  "capturedAtUtc": "2026-12-09T02:54:00.0997638Z"
+}

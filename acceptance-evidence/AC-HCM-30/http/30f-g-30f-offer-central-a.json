@@ -3,17 +3,17 @@
   "method": "POST",
   "url": "/ui/hr-core/RecruitmentApplications/CreateOffer",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:55:58.1749259Z",
+  "capturedAtUtc": "2026-12-09T02:50:14.4728956Z",
   "body": {
     "fields": [
-      "ApplicationId=38a91a25-f1f7-4541-b4b5-9c7afd294d18",
+      "ApplicationId=ac649ff3-b4ee-4f5d-ae0d-4a657e919b9b",
       "OfferedSalary=400000",
       "GradeCode=G5",
-      "ProposedStartDate=2027-01-06",
+      "ProposedStartDate=2027-01-08",
       "ValidityDays=14"
     ],
     "postStatus": 302,
-    "redirect": "/ui/hr-core/OfferLetters/Details/e2ee30e3-07d2-488c-841f-ddcd2d21bce7",
-    "final": "/ui/hr-core/OfferLetters/Details/e2ee30e3-07d2-488c-841f-ddcd2d21bce7"
+    "redirect": "/ui/hr-core/OfferLetters/Details/34ad12db-f94c-41d8-8782-fff48f75532d",
+    "final": "/ui/hr-core/OfferLetters/Details/34ad12db-f94c-41d8-8782-fff48f75532d"
   }
 }

@@ -3,9 +3,9 @@
   "method": "GET",
   "url": "/ui/hr-core/SelectionCommittees/Minutes/a0000001-0000-4000-8000-000000000511",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:49:51.3675025Z",
+  "capturedAtUtc": "2026-12-09T02:54:49.6314033Z",
   "body": {
     "contentType": "application/pdf",
-    "bytes": 46867
+    "bytes": 46993
   }
 }

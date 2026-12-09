@@ -1,0 +1,18 @@
+{
+  "step": "copy-gkdbhcal",
+  "method": "FIXTURE",
+  "url": "/fixture/leaver-copy",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-09T03:10:14.2995819Z",
+  "body": {
+    "template": "a-leaver",
+    "employee": "41bb4e31-3be9-421b-a5e0-91d1452e3a09",
+    "contract": "a86a4ce1-6058-4e7c-977d-009ab6b61669",
+    "unit": "daa47952-5d7b-ee49-8dfb-fb891683ceab",
+    "hireDate": "2026-10-01",
+    "regimeClassified": {
+      "records": 1,
+      "exceptions": 0
+    }
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "step": "create-Disciplinary-AC-SEP-63-kgakncbp-token-a-contracts-maker",
+  "method": "GET",
+  "url": "/ui/hr-contracts/SeparationRecords/Create",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-09T02:54:29.7592434Z"
+}

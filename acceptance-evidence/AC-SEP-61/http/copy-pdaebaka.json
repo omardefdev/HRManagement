@@ -1,0 +1,18 @@
+{
+  "step": "copy-pdaebaka",
+  "method": "FIXTURE",
+  "url": "/fixture/leaver-copy",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-09T02:52:33.7391238Z",
+  "body": {
+    "template": "a-leaver",
+    "employee": "9346c0cf-9492-4469-94a7-87236e4f75ba",
+    "contract": "c85787a4-05d8-4151-8e12-4ecc313ab839",
+    "unit": "daa47952-5d7b-ee49-8dfb-fb891683ceab",
+    "hireDate": "2026-10-01",
+    "regimeClassified": {
+      "records": 1,
+      "exceptions": 0
+    }
+  }
+}

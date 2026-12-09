@@ -2,14 +2,14 @@
   "stage": "after",
   "domainSnapshot": "none",
   "outcome": "Pass",
-  "correlationId": "a2b29a8e-1716-4cca-9742-854a132023d4",
+  "correlationId": "3cf31d1a-f53a-46bb-948d-fb3453162363",
   "httpObservationCount": 2,
   "lastHttpObservation": {
     "step": "approve-a-idcard-2",
     "method": "POST",
-    "url": "/ui/hr-core/WorkflowApprovals/ApproveWorkflow/0d5ddbb8-6646-41cb-a857-c06b1bf3c707",
+    "url": "/ui/hr-core/WorkflowApprovals/ApproveWorkflow/461dcebc-7852-48d0-b1c5-9c03512e0876",
     "statusCode": 200,
-    "capturedAtUtc": "2026-12-07T22:00:29.1944190Z"
+    "capturedAtUtc": "2026-12-09T03:06:47.1996254Z"
   },
   "note": "Outcome is derived from the executed assertions and captured observations."
 }

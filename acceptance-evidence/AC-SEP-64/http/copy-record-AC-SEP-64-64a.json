@@ -3,10 +3,10 @@
   "method": "FIXTURE",
   "url": "/fixture/leaver-employment-record",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:50:09.9409579Z",
+  "capturedAtUtc": "2026-12-09T02:46:48.0555734Z",
   "body": {
     "copy": "AC-SEP-64-64a",
-    "record": "e8e99d3a-bf10-481c-9c35-77773f0e34a3",
+    "record": "95ae2131-af50-4801-9791-4e5f154082e2",
     "start": "2006-03-01",
     "end": "2026-07-31"
   }

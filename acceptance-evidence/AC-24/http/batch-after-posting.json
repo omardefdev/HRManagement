@@ -1,16 +1,16 @@
 {
   "step": "batch-after-posting",
   "method": "GET",
-  "url": "/api/payroll/payment-batches/2ce4bd91-6762-4532-9f76-c113c0725c00",
+  "url": "/api/payroll/payment-batches/01aa07c2-317b-43ed-bc32-0318abbe5a41",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:45:06.4843875Z",
+  "capturedAtUtc": "2026-12-09T02:54:21.7269528Z",
   "body": {
-    "id": "2ce4bd91-6762-4532-9f76-c113c0725c00",
-    "payrollRunId": "789f0090-434b-46bf-9bc2-bfe6259398be",
+    "id": "01aa07c2-317b-43ed-bc32-0318abbe5a41",
+    "payrollRunId": "83097928-f9df-4db2-a671-1d1138a2f9eb",
     "endOfServiceSettlementId": null,
     "status": "Pending",
     "source": "PayrollRunPosted",
-    "totalAmount": 276124665.00,
+    "totalAmount": 276381665.00,
     "arrearsAmount": 0.00,
     "disbursedAmount": 0.00,
     "isPartial": false,
@@ -27,8 +27,8 @@
       },
       {
         "status": "Held",
-        "count": 1100,
-        "amount": 275785025.00
+        "count": 1101,
+        "amount": 276042025.00
       }
     ],
     "files": []

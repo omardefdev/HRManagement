@@ -1,5 +1,11 @@
 {
   "source": "hr_core_db (Employees, TenantQuarantineEntries)",
   "before": "00000000-0000-4000-8000-000000000001|open|",
-  "after": "a0000001-0000-4000-8000-000000000001|resolved|AssignTenant: AC-08 acceptance reconciliation|a0000001-0000-4000-8000-000000000001"
+  "after": "a0000001-0000-4000-8000-000000000001|resolved|AssignTenant: AC-08 acceptance reconciliation|a0000001-0000-4000-8000-000000000001",
+  "fixture": {
+    "name": "AC-08-pre-migration-orphan",
+    "file": "tests/acceptance/fixtures/AC-08-pre-migration-orphan.sql",
+    "sha256": "5780a0c56f62767b74764484e7a7a5e40821df2b84740958612ff1a484c1442f",
+    "role": "hrm_ci"
+  }
 }

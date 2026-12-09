@@ -2,12 +2,12 @@
   "mode": "Enforce",
   "weakRule": "1|[{\u0022effect\u0022:\u0022TriggerWorkflow\u0022,\u0022params\u0022:{\u0022workflowCode\u0022:\u0022RECRUITMENT-OFFER-APPROVAL\u0022}}]",
   "ordinary": {
-    "offer": "c47d5a5e-f182-468f-bc18-f38872c42deb",
+    "offer": "37c7a822-a0f3-4b20-b887-cd4a8ed0ace3",
     "status": "PendingApproval",
-    "instance": "b6e28679-2fe7-490b-a6d3-52a0133b102d",
+    "instance": "75dcb4e3-9260-4f81-8f2a-638ed9459db4",
     "ledger": {
       "Mode": "Enforce",
-      "Instance": "b6e28679-2fe7-490b-a6d3-52a0133b102d",
+      "Instance": "75dcb4e3-9260-4f81-8f2a-638ed9459db4",
       "matched": [
         "ACC-POL49-WEAK-OFFER",
         "R-OFF-ISSUE"
@@ -15,14 +15,14 @@
     }
   },
   "exception": {
-    "offer": "8f5894a8-6419-4f71-8ca0-002a0303e4c1",
+    "offer": "f7208553-8907-466f-bc38-37167f71257d",
     "status": "Draft",
     "linkedInstance": "",
     "instances": "Cancelled:RECRUITMENT-OFFER-APPROVAL,Cancelled:RECRUITMENT-OFFER-APPROVAL",
-    "firstCancelled": "0f821c2b-fefd-4acb-9bad-5c0fbb5502d8",
+    "firstCancelled": "fb7ded39-c0fa-425a-8a26-498bfac4a88e",
     "ledger": {
       "Mode": "Enforce",
-      "Instance": "0f821c2b-fefd-4acb-9bad-5c0fbb5502d8",
+      "Instance": "fb7ded39-c0fa-425a-8a26-498bfac4a88e",
       "workflow": "RECRUITMENT-OFFER-APPROVAL"
     },
     "audit": "PolicyWorkflowCodeRefused|OfferLetter|a0000001-0000-4000-8000-000000000001|775c2919-e97a-1446-ab7e-eeea07401beb",

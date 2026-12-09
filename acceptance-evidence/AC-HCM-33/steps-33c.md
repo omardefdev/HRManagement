@@ -19,14 +19,14 @@ Personas: central-a (HR, creator), br1-mgr (step 1, hr-core, RIF), a-management-
 
 ## Executed
 
-- 21:42:42 1 requisition
-  - after submit: PendingApproval|e7aac368-efd9-4aa9-b9c3-e3f75e902664
-- 21:42:43 2 approval and publication
-- 21:42:43 3 public application
-- 21:42:45 4 selection
+- 02:49:26 1 requisition
+  - after submit: PendingApproval|c543d068-bbd6-4490-9756-1882358e304a
+- 02:49:28 2 approval and publication
+- 02:49:28 3 public application
+- 02:49:30 4 selection
   - test-only SQL: interview slot moved one hour into the past (as AC-HCM-26)
-- 21:42:48 5 offer
-- 21:42:49 6 candidate acceptance
-- 21:42:50 7 hire
-- 21:42:52 8 contracts and correlation
-- 21:42:52 done
+- 02:49:33 5 offer
+- 02:49:35 6 candidate acceptance
+- 02:49:35 7 hire
+- 02:49:37 8 contracts and correlation
+- 02:49:38 done

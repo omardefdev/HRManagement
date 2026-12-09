@@ -2,7 +2,7 @@
   "rotate": [
     "[keycloak-reconcile] client directory-sync: service account holds its realm-management roles (manage-users view-users query-users)",
     "[keycloak-reconcile] user profile: every declared attribute present",
-    "[keycloak-reconcile] reconcile: 1 changes (11 s)"
+    "[keycloak-reconcile] reconcile: 1 changes (12 s)"
   ],
   "oldSecretStatus": 401,
   "secondRun": [

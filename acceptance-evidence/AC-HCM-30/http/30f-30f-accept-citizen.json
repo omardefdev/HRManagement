@@ -3,7 +3,7 @@
   "method": "POST",
   "url": "/careers/my/offer/accept",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:55:58.7710756Z",
+  "capturedAtUtc": "2026-12-09T02:50:14.9024102Z",
   "body": {
     "fields": [
       "Acknowledge=true",

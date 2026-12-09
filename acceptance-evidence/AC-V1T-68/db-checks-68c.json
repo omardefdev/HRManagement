@@ -1,0 +1,32 @@
+{
+  "fileId": "e0653d58-8d2f-4367-9a73-4e6c46e1b2f2",
+  "link": {
+    "status": 200,
+    "sameBytes": true
+  },
+  "auditPath": "/api/files/links/[redacted]",
+  "gatewayAuditDb": {
+    "unredactedLinkRows": 0,
+    "tokenInEntries": 0,
+    "tokenInSecurityEvents": 0
+  },
+  "fileStorageDb": {
+    "tokenInAccessLog": 0,
+    "linkUses": "1"
+  },
+  "logs": {
+    "gateway": {
+      "lines": 485,
+      "token": 0,
+      "redactedLinkLines": 6
+    },
+    "fileStorage": {
+      "lines": 454,
+      "token": 0
+    }
+  },
+  "metrics": {
+    "answered": true,
+    "token": 0
+  }
+}

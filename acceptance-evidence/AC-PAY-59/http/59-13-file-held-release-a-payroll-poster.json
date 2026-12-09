@@ -1,9 +1,9 @@
 {
   "step": "59-13-file-held-release-a-payroll-poster",
   "method": "GET",
-  "url": "/api/payroll/payment-batches/45a2cb9a-bb92-4add-b902-c1f23bb952ca/files/5dac5eb8-4b61-427a-8bab-4c3dd7dce15e",
+  "url": "/api/payroll/payment-batches/c286b8b7-4481-4b0c-85a8-ed122fa5276c/files/5a42adf8-ded0-48ef-95e4-f7452198c4d7",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:43:06.1803129Z",
+  "capturedAtUtc": "2026-12-09T02:51:26.2455230Z",
   "body": {
     "bytes": 461,
     "orderRows": 1,

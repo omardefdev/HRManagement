@@ -3,13 +3,13 @@
   "method": "POST",
   "url": "/api/hr-core/api/onboarding/agencies/apply",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:50:21.8762542Z",
+  "capturedAtUtc": "2026-12-09T02:49:55.5343119Z",
   "body": {
     "dryRun": false,
     "alreadyApplied": true,
-    "tenantId": "0ce3f131-9f34-480f-aedf-ac6f2a2f714e",
-    "agencyId": "agency-ac07-dbbbca",
-    "packId": "onb-ac07-dbbbca-v1",
+    "tenantId": "e8e25dc5-0076-48f3-bdd8-5bbc37678f72",
+    "agencyId": "agency-ac07-bcbeac",
+    "packId": "onb-ac07-bcbeac-v1",
     "steps": [
       "AlreadyApplied"
     ],

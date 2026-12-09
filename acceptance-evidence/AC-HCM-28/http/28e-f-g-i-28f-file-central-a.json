@@ -3,14 +3,14 @@
   "method": "POST",
   "url": "/ui/hr-core/RecruitmentApplications/FileAppeal",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:49:44.2958104Z",
+  "capturedAtUtc": "2026-12-09T02:54:45.1078565Z",
   "body": {
     "fields": [
-      "id=b7391771-a7c5-424e-ada8-44c82182fa33",
+      "id=0aee1c7d-3bef-4fdc-baeb-801eba043708",
       "reason=\u064A\u0639\u062A\u0631\u0636 \u0627\u0644\u0645\u0631\u0634\u062D \u0639\u0644\u0649 \u0627\u062D\u062A\u0633\u0627\u0628 \u062F\u0631\u062C\u0629 \u0627\u0644\u062E\u0628\u0631\u0629 \u0641\u064A \u0627\u0644\u062A\u0642\u064A\u064A\u0645 \u0627\u0644\u0646\u0647\u0627\u0626\u064A"
     ],
     "postStatus": 302,
-    "redirect": "/ui/hr-core/RecruitmentAppeals/Details/b1bb26ef-2cd1-41dd-8384-d5556c2780d1",
-    "final": "/ui/hr-core/RecruitmentAppeals/Details/b1bb26ef-2cd1-41dd-8384-d5556c2780d1"
+    "redirect": "/ui/hr-core/RecruitmentAppeals/Details/cc6aa70a-53a4-42e2-9278-c2ec9fdb6af1",
+    "final": "/ui/hr-core/RecruitmentAppeals/Details/cc6aa70a-53a4-42e2-9278-c2ec9fdb6af1"
   }
 }

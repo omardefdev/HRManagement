@@ -1,0 +1,18 @@
+{
+  "step": "copy-himaijck",
+  "method": "FIXTURE",
+  "url": "/fixture/leaver-copy",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-09T02:47:49.4105565Z",
+  "body": {
+    "template": "a-leaver",
+    "employee": "1853a3cd-b93a-49bb-a98e-b917c338d9b2",
+    "contract": "78dbe837-a38a-49fa-9403-9d5aa2b95036",
+    "unit": "daa47952-5d7b-ee49-8dfb-fb891683ceab",
+    "hireDate": "2026-10-01",
+    "regimeClassified": {
+      "records": 1,
+      "exceptions": 0
+    }
+  }
+}

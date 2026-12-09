@@ -2,16 +2,16 @@
   "stage": "after",
   "domainSnapshot": "none",
   "outcome": "Pass",
-  "correlationId": "32bd6aa0-5bd6-4bbb-90e6-71d9e79ffce7",
+  "correlationId": "f439e721-25a1-42be-8801-80bccd7def9a",
   "httpObservationCount": 4,
   "lastHttpObservation": {
     "step": "deactivate-g5",
     "method": "POST",
-    "url": "/ui/hr-core/ReferenceCatalog/Deactivate/c272db95-a5eb-4930-a20a-b4ca0feff8e9",
+    "url": "/ui/hr-core/ReferenceCatalog/Deactivate/bfb64f44-7ad2-4a8f-a13b-99b2fffbd86b",
     "statusCode": 302,
-    "capturedAtUtc": "2026-12-07T21:50:28.3745183Z",
+    "capturedAtUtc": "2026-12-09T02:50:17.8951619Z",
     "body": {
-      "location": "/ui/hr-core/ReferenceCatalog/Details/c272db95-a5eb-4930-a20a-b4ca0feff8e9"
+      "location": "/ui/hr-core/ReferenceCatalog/Details/bfb64f44-7ad2-4a8f-a13b-99b2fffbd86b"
     }
   },
   "note": "Outcome is derived from the executed assertions and captured observations."

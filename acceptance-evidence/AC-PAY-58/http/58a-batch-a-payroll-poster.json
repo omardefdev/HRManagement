@@ -1,51 +1,51 @@
 {
   "step": "58a-batch-a-payroll-poster",
   "method": "GET",
-  "url": "/api/payroll/payment-batches/a7801dae-87e2-4960-b35a-4fb2242d0266",
+  "url": "/api/payroll/payment-batches/03fb06b3-d827-4509-a71c-3b364e6e54b7",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:49:15.2799038Z",
+  "capturedAtUtc": "2026-12-09T02:50:44.0408348Z",
   "body": {
-    "id": "a7801dae-87e2-4960-b35a-4fb2242d0266",
-    "payrollRunId": "b734d59e-2f5b-4b73-aa7f-f455a30f5607",
+    "id": "03fb06b3-d827-4509-a71c-3b364e6e54b7",
+    "payrollRunId": "b748790c-d788-4daf-8823-d714114e9999",
     "endOfServiceSettlementId": null,
     "status": "Submitted",
     "source": "PayrollRunPosted",
-    "totalAmount": 286267295.00,
-    "arrearsAmount": 114506918.00,
-    "disbursedAmount": 171760377.00,
+    "totalAmount": 276124665.00,
+    "arrearsAmount": 110449866.00,
+    "disbursedAmount": 165674799.00,
     "isPartial": true,
-    "fundingDecisionId": "f72fc5dc-10c1-4d0e-890e-d934419428aa",
-    "submittedAt": "2026-12-07T21:49:15.13849Z",
+    "fundingDecisionId": "88f86657-cffe-4fb9-a58e-4fbf0426791f",
+    "submittedAt": "2026-12-09T02:50:43.830735Z",
     "ackedAt": null,
     "settledAt": null,
     "settlementReference": null,
     "orders": [
       {
         "status": "Cancelled",
-        "count": 444,
+        "count": 445,
         "amount": 0.00
       },
       {
         "status": "Held",
-        "count": 656,
-        "amount": 171354737.00
+        "count": 655,
+        "amount": 165335159.00
       },
       {
         "status": "Submitted",
         "count": 2,
-        "amount": 405640.00
+        "amount": 339640.00
       }
     ],
     "files": [
       {
-        "id": "adf75b28-eb14-4e2d-8d93-1870d9389e17",
+        "id": "9a34bfeb-df99-400d-b7a1-91864890ddf7",
         "sequence": 1,
         "kind": "Initial",
         "controlCount": 2,
-        "controlTotal": 405640.00,
-        "sha256": "6edca4eb9ff8de870a9c3534d59600eef96ae5910ce7b18611f566ec3213e5e0",
+        "controlTotal": 339640.00,
+        "sha256": "3d4a240559469bc851bfa946bc99e18a2a7a0bcd69e05a745a81aa809dbfdbb7",
         "generatedBy": "c2398f04-40a1-8648-9d6c-e3604739150f",
-        "generatedAt": "2026-12-07T21:49:15.204581Z",
+        "generatedAt": "2026-12-09T02:50:43.938079Z",
         "supersededById": null,
         "reissueReason": null,
         "reissueApprovedBy": null

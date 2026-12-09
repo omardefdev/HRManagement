@@ -3,10 +3,10 @@
   "method": "POST",
   "url": "/ui/hr-core/Approvals/Approve",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:59:54.0571026Z",
+  "capturedAtUtc": "2026-12-09T03:06:06.1880722Z",
   "body": {
     "fields": [
-      "id=f15234ef-e373-473d-865c-95b5b57556f4",
+      "id=d8cfb72d-bacf-4342-8839-7788b96ece09",
       "reviewComments=AC-WF-44d"
     ],
     "postStatus": 302,

@@ -34,10 +34,10 @@
 - attendance-periods: HTTP 200, 1 header(s), 1 policy, 0 report-only, 0 violation(s)
 - attendance-period-close: HTTP 200, 1 header(s), 1 policy, 0 report-only, 0 violation(s)
 - attendance-corrections: HTTP 200, 1 header(s), 1 policy, 0 report-only, 0 violation(s)
-- attendance-correction-form: no record of this kind on the stack (optional) — no link matching /AttendanceCorrections/Create\?employeeId=[0-9a-fA-F-]{36} on /ui/hr-core/DailyAttendanceRecords
-- attendance-correction-details: no record of this kind on the stack (optional) — no link matching /AttendanceCorrections/Details/[0-9a-fA-F-]{36} on /ui/hr-core/AttendanceCorrections
-- attendance-record-details: no record of this kind on the stack (optional) — no link matching /DailyAttendanceRecords/Details/[0-9a-fA-F-]{36} on /ui/hr-core/DailyAttendanceRecords
-- attendance-record-edit: no record of this kind on the stack (optional) — no link matching /DailyAttendanceRecords/Edit/[0-9a-fA-F-]{36} on /ui/hr-core/DailyAttendanceRecords
+- attendance-correction-form: HTTP 200, 1 header(s), 1 policy, 0 report-only, 0 violation(s)
+- attendance-correction-details: HTTP 200, 1 header(s), 1 policy, 0 report-only, 0 violation(s)
+- attendance-record-details: HTTP 200, 1 header(s), 1 policy, 0 report-only, 0 violation(s)
+- attendance-record-edit: HTTP 200, 1 header(s), 1 policy, 0 report-only, 0 violation(s)
 - asset-details: HTTP 200, 1 header(s), 1 policy, 0 report-only, 0 violation(s)
 - transfers: HTTP 200, 1 header(s), 1 policy, 0 report-only, 0 violation(s)
 - payroll-audit-records: HTTP 200, 1 header(s), 1 policy, 0 report-only, 0 violation(s)

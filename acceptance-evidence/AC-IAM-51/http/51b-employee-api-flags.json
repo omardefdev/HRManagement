@@ -1,7 +1,7 @@
 {
   "step": "51b-employee-api-flags",
   "method": "GET",
-  "url": "/api/hr-core/api/internal/employees/cc9fb53f-720f-b445-af88-199397c917c1/lifecycle-flags",
+  "url": "/api/hr-core/api/internal/employees/746402a5-841e-41c0-b956-37bafef442d0/lifecycle-flags",
   "statusCode": 403,
-  "capturedAtUtc": "2026-12-07T21:51:16.6434475Z"
+  "capturedAtUtc": "2026-12-09T03:02:16.9323038Z"
 }

@@ -1,13 +1,13 @@
 {
   "step": "63f-review-63f-review-submit-requisition-central-a",
   "method": "POST",
-  "url": "/ui/hr-core/RecruitmentRequisitions/Submit/cfa618de-2072-41c7-a50a-3b062fa36e1c",
+  "url": "/ui/hr-core/RecruitmentRequisitions/Submit/4983a8b7-755d-4032-adda-448c1271e56c",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:48:03.7167481Z",
+  "capturedAtUtc": "2026-12-09T02:54:45.4731615Z",
   "body": {
     "fields": [],
     "postStatus": 302,
-    "redirect": "/ui/hr-core/RecruitmentRequisitions/Details/cfa618de-2072-41c7-a50a-3b062fa36e1c",
-    "final": "/ui/hr-core/RecruitmentRequisitions/Details/cfa618de-2072-41c7-a50a-3b062fa36e1c"
+    "redirect": "/ui/hr-core/RecruitmentRequisitions/Details/4983a8b7-755d-4032-adda-448c1271e56c",
+    "final": "/ui/hr-core/RecruitmentRequisitions/Details/4983a8b7-755d-4032-adda-448c1271e56c"
   }
 }

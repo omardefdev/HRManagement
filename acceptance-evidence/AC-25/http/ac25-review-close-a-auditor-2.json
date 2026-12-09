@@ -1,10 +1,10 @@
 {
   "step": "ac25-review-close-a-auditor-2",
   "method": "POST",
-  "url": "/api/payroll/audit-records/6992c11c-7d2e-420f-889a-7d7df2f24c01/close",
+  "url": "/api/payroll/audit-records/4eb209c4-10f8-4151-ba05-58ed13c94cdc/close",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:50:25.3844971Z",
+  "capturedAtUtc": "2026-12-09T02:54:26.1258565Z",
   "body": {
-    "id": "6992c11c-7d2e-420f-889a-7d7df2f24c01"
+    "id": "4eb209c4-10f8-4151-ba05-58ed13c94cdc"
   }
 }

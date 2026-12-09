@@ -1,0 +1,7 @@
+{
+  "step": "insurance-activate-AC-SEP-63-mejlfeda-token-a-health",
+  "method": "GET",
+  "url": "/ui/hr-health/InsuranceCards/Details/fe7e600a-b13a-4f6b-a1f6-c0ad92581799",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-09T02:57:34.7347600Z"
+}

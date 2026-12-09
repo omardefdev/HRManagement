@@ -1,12 +1,12 @@
 {
   "step": "57f-57f-forged-edit-br1-mgr",
   "method": "POST",
-  "url": "/ui/hr-core/DailyAttendanceRecords/Edit/de43b94d-0221-4b08-9bf9-0e7cdf7d0a05",
+  "url": "/ui/hr-core/DailyAttendanceRecords/Edit/1516beb9-2f5d-47ba-bbd4-a3a2f6a45b46",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:50:35.2008467Z",
+  "capturedAtUtc": "2026-12-09T02:53:21.3434384Z",
   "body": {
     "fields": [
-      "Id=de43b94d-0221-4b08-9bf9-0e7cdf7d0a05",
+      "Id=1516beb9-2f5d-47ba-bbd4-a3a2f6a45b46",
       "EmployeeId=a0000001-0000-4000-8000-000000000201",
       "AttendanceDate=2025-07-21",
       "Status=Absent",

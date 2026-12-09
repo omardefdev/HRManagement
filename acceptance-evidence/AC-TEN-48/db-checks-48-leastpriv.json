@@ -1,6 +1,6 @@
 {
   "hrCoreApp": "false|false",
-  "hrCoreAppSessions": 2,
+  "hrCoreAppSessions": 5,
   "nationalSharedReadPolicies": 10,
   "policyTemplatesForced": "t",
   "rules": [

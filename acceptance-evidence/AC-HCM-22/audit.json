@@ -3,11 +3,11 @@
   "auditQuery": "explicit",
   "source": "hr_core_db.AuditLogs",
   "entityIds": [
-    "9a524610-03a0-4b87-b22e-984323d31df9"
+    "a3527300-a4e5-4d9f-82ed-19df47a14c25"
   ],
   "rows": [
-    "OfferLetter|9a524610-03a0-4b87-b22e-984323d31df9|Created|775c2919-e97a-1446-ab7e-eeea07401beb|2026-12-07T21:56:19",
-    "OfferLetter|9a524610-03a0-4b87-b22e-984323d31df9|Updated|775c2919-e97a-1446-ab7e-eeea07401beb|2026-12-07T21:56:19",
-    "OfferLetter|9a524610-03a0-4b87-b22e-984323d31df9|Updated|f8074858-ca9a-f843-b006-2609de1492ec|2026-12-07T21:56:19"
+    "OfferLetter|a3527300-a4e5-4d9f-82ed-19df47a14c25|Created|775c2919-e97a-1446-ab7e-eeea07401beb|2026-12-09T02:55:09",
+    "OfferLetter|a3527300-a4e5-4d9f-82ed-19df47a14c25|Updated|775c2919-e97a-1446-ab7e-eeea07401beb|2026-12-09T02:55:09",
+    "OfferLetter|a3527300-a4e5-4d9f-82ed-19df47a14c25|Updated|f8074858-ca9a-f843-b006-2609de1492ec|2026-12-09T02:55:09"
   ]
 }

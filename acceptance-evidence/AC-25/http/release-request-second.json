@@ -1,11 +1,11 @@
 {
   "step": "release-request-second",
   "method": "POST",
-  "url": "/api/payroll/payment-holds/1f57607d-fe25-4522-bd56-a73adafc6b4b/release",
+  "url": "/api/payroll/payment-holds/98deb164-2543-4720-8234-dd974d62fc5f/release",
   "statusCode": 202,
-  "capturedAtUtc": "2026-12-07T21:50:26.8375544Z",
+  "capturedAtUtc": "2026-12-09T02:54:26.8947134Z",
   "body": {
-    "requestId": "ea0103b0-7ce5-4b14-b851-7a9d6519acb1",
+    "requestId": "f40840a1-9553-4060-9fe2-ebd2d68fec5e",
     "status": "Pending"
   }
 }

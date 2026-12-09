@@ -1,7 +1,7 @@
 {
   "step": "submit-as-branch-manager",
   "method": "POST",
-  "url": "/api/hr-core/api/establishment/changes/5744249e-2c6e-445c-8e84-e6db9fbf6cfb/submit",
+  "url": "/api/hr-core/api/establishment/changes/1342ed4a-6a33-4383-b269-6388fd10317e/submit",
   "statusCode": 403,
-  "capturedAtUtc": "2026-12-07T21:49:04.4433682Z"
+  "capturedAtUtc": "2026-12-09T02:54:31.8721265Z"
 }

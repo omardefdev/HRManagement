@@ -3,15 +3,15 @@
   "method": "POST",
   "url": "/ui/hr-core/RecruitmentApplications/SetStatus",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:48:50.8031491Z",
+  "capturedAtUtc": "2026-12-09T02:55:12.1674452Z",
   "body": {
     "fields": [
-      "id=cab1af85-c82b-4b9c-b884-4b71b65fe8cb",
+      "id=645f51e8-d5b9-471a-848d-a6a7919cc12a",
       "status=Rejected",
       "rejectionNote=\u0644\u0627 \u064A\u0633\u062A\u0648\u0641\u064A \u0634\u0631\u0637 \u0627\u0644\u0645\u0624\u0647\u0644 (PLAN-25)"
     ],
     "postStatus": 302,
-    "redirect": "/ui/hr-core/RecruitmentApplications/Details/cab1af85-c82b-4b9c-b884-4b71b65fe8cb",
-    "final": "/ui/hr-core/RecruitmentApplications/Details/cab1af85-c82b-4b9c-b884-4b71b65fe8cb"
+    "redirect": "/ui/hr-core/RecruitmentApplications/Details/645f51e8-d5b9-471a-848d-a6a7919cc12a",
+    "final": "/ui/hr-core/RecruitmentApplications/Details/645f51e8-d5b9-471a-848d-a6a7919cc12a"
   }
 }

@@ -1,0 +1,18 @@
+{
+  "step": "create-Termination-AC-SEP-63-dfnfefdf-a-contracts-maker",
+  "method": "POST",
+  "url": "/ui/hr-contracts/SeparationRecords/Create",
+  "statusCode": 302,
+  "capturedAtUtc": "2026-12-09T02:54:56.0313296Z",
+  "body": {
+    "fields": [
+      "EmployeeId=d3d25757-fd52-4888-b89a-f4c59943b632",
+      "ContractId=e274065c-4b71-4765-93e1-4d140a6f151f",
+      "SeparationType=Termination",
+      "EffectiveDate=2026-12-09",
+      "Reason=AC-SEP-63 AC-SEP-63-dfnfefdf"
+    ],
+    "location": "/ui/hr-contracts/SeparationRecords",
+    "alerts": "\u062A\u0645 \u062A\u0633\u062C\u064A\u0644 \u0633\u062C\u0644 \u0627\u0644\u0641\u0635\u0644"
+  }
+}

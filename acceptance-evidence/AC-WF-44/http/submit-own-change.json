@@ -1,8 +1,8 @@
 {
   "step": "submit-own-change",
   "method": "POST",
-  "url": "/api/hr-core/api/establishment/changes/55e996c4-7e8c-46d8-aa08-728e25a606d8/submit",
+  "url": "/api/hr-core/api/establishment/changes/fca512cb-e6f1-4d78-9e7b-239afa215963/submit",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:59:51.7030729Z",
-  "body": "{\u0022id\u0022:\u002255e996c4-7e8c-46d8-aa08-728e25a606d8\u0022,\u0022status\u0022:1,\u0022resultEntityId\u0022:null}"
+  "capturedAtUtc": "2026-12-09T03:06:03.5671422Z",
+  "body": "{\u0022id\u0022:\u0022fca512cb-e6f1-4d78-9e7b-239afa215963\u0022,\u0022status\u0022:1,\u0022resultEntityId\u0022:null}"
 }

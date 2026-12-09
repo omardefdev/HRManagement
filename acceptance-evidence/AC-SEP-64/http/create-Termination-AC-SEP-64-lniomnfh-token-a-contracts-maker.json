@@ -1,7 +1,0 @@
-{
-  "step": "create-Termination-AC-SEP-64-lniomnfh-token-a-contracts-maker",
-  "method": "GET",
-  "url": "/ui/hr-contracts/SeparationRecords/Create",
-  "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:49:41.1782574Z"
-}

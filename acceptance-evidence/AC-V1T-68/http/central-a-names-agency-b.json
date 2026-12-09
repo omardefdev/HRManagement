@@ -1,0 +1,7 @@
+{
+  "step": "central-a-names-agency-b",
+  "method": "GET",
+  "url": "/api/hr-core/api/lookup/employees?page=1\u0026pageSize=50",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-09T02:53:46.8044610Z"
+}

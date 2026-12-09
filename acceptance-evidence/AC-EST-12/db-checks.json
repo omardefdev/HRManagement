@@ -1,7 +1,7 @@
 {
-  "batchId": "66184fb8-5827-48a8-94a1-f9d0fc015c08",
+  "batchId": "3515280e-3df7-4f47-a748-35bf288f30f0",
   "fiscalYear": 2026,
-  "query": "api/hr-core/api/establishment/finance/reconciliation?fiscalYear=2026\u0026batchId=66184fb8-5827-48a8-94a1-f9d0fc015c08\u0026orgUnitId=a0000001-0000-4000-8000-000000000102",
+  "query": "api/hr-core/api/establishment/finance/reconciliation?fiscalYear=2026\u0026batchId=3515280e-3df7-4f47-a748-35bf288f30f0\u0026orgUnitId=a0000001-0000-4000-8000-000000000102",
   "rowCount": 31,
   "hasVariance": true,
   "financeSource": "br1-budget-sample.csv (a file import, not a live ERP)"

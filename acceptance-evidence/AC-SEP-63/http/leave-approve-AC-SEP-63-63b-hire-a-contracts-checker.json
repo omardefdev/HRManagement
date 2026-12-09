@@ -1,9 +1,9 @@
 {
   "step": "leave-approve-AC-SEP-63-63b-hire-a-contracts-checker",
   "method": "POST",
-  "url": "/ui/hr-contracts/LeaveRequests/Approve/025bbfa8-bdf4-4449-b1c6-bfa8333e47df",
+  "url": "/ui/hr-contracts/LeaveRequests/Approve/e59a2493-b466-4424-8946-895cfe031eec",
   "statusCode": 302,
-  "capturedAtUtc": "2026-12-07T21:50:13.8775227Z",
+  "capturedAtUtc": "2026-12-09T02:57:00.0219268Z",
   "body": {
     "fields": [],
     "location": "/ui/hr-contracts/LeaveRequests",

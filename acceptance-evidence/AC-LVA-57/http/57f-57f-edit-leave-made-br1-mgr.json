@@ -1,15 +1,15 @@
 {
   "step": "57f-57f-edit-leave-made-br1-mgr",
   "method": "POST",
-  "url": "/ui/hr-core/DailyAttendanceRecords/Edit/9d911ebe-c919-4a28-8261-36f3ac9b449d",
+  "url": "/ui/hr-core/DailyAttendanceRecords/Edit/31fd2755-defa-4d38-b469-71fb6d0e2911",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:50:37.5756571Z",
+  "capturedAtUtc": "2026-12-09T02:53:23.8195088Z",
   "body": {
     "fields": [
-      "Id=9d911ebe-c919-4a28-8261-36f3ac9b449d",
+      "Id=31fd2755-defa-4d38-b469-71fb6d0e2911",
       "Status=Present"
     ],
     "postStatus": 200,
-    "final": "/ui/hr-core/DailyAttendanceRecords/Edit/9d911ebe-c919-4a28-8261-36f3ac9b449d"
+    "final": "/ui/hr-core/DailyAttendanceRecords/Edit/31fd2755-defa-4d38-b469-71fb6d0e2911"
   }
 }

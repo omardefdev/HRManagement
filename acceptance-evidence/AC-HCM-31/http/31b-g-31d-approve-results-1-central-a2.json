@@ -3,10 +3,10 @@
   "method": "POST",
   "url": "/ui/hr-core/Competitions/ApproveResultsWorkflow/a0000001-0000-4000-8000-000000000526",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:45:59.0565685Z",
+  "capturedAtUtc": "2026-12-09T02:50:56.9105341Z",
   "body": {
     "fields": [
-      "versionId=bfba98cc-696e-43c3-87e0-bf1553b1038a",
+      "versionId=d5cad8d5-f8d3-410f-8ecd-a6e3b80b8af9",
       "comments=AC-HCM-31d \u0644\u062C\u0646\u0629 \u0627\u0644\u0645\u0633\u0627\u0628\u0642\u0629"
     ],
     "postStatus": 302,

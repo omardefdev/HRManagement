@@ -1,11 +1,11 @@
 {
   "step": "55b-approve-b-payroll-approver",
   "method": "POST",
-  "url": "/api/payroll/pay-profile-changes/bd9fc4ea-2359-4f45-8d44-ed95b3c39c61/approve",
+  "url": "/api/payroll/pay-profile-changes/8886629a-9d3e-4762-8f78-cc6ab5498e1c/approve",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:49:45.6414388Z",
+  "capturedAtUtc": "2026-12-09T02:58:51.0042995Z",
   "body": {
-    "requestId": "bd9fc4ea-2359-4f45-8d44-ed95b3c39c61",
+    "requestId": "8886629a-9d3e-4762-8f78-cc6ab5498e1c",
     "state": "Applied",
     "warning": null
   }

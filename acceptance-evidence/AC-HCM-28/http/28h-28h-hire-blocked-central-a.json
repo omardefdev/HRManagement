@@ -3,22 +3,22 @@
   "method": "POST",
   "url": "/ui/hr-core/RecruitmentApplications/Hire",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:50:00.9682001Z",
+  "capturedAtUtc": "2026-12-09T02:54:55.8439480Z",
   "body": {
     "fields": [
-      "ApplicationId=f2920450-27a0-4f54-99a5-a1d0ada1c641",
+      "ApplicationId=9e8abbd7-663b-48fc-8e94-cb0097f2b50c",
       "Mode=CreateNew",
-      "NationalId=02631539521",
+      "NationalId=02667792947",
       "FirstName=\u0645\u0631\u0634\u062D",
       "LastName=\u0627\u0644\u0627\u0633\u062A\u0626\u0646\u0627\u0641",
-      "BirthDate=1998-12-07",
+      "BirthDate=1998-12-09",
       "Gender=Male",
       "PrimaryOrgUnitId=a0000001-0000-4000-8000-000000000102",
-      "ExpectedStartDate=2026-12-21",
+      "ExpectedStartDate=2026-12-23",
       "EmploymentCategory=PERMANENT"
     ],
     "postStatus": 302,
-    "redirect": "/ui/hr-core/RecruitmentApplications/Details/f2920450-27a0-4f54-99a5-a1d0ada1c641",
-    "final": "/ui/hr-core/RecruitmentApplications/Details/f2920450-27a0-4f54-99a5-a1d0ada1c641"
+    "redirect": "/ui/hr-core/RecruitmentApplications/Details/9e8abbd7-663b-48fc-8e94-cb0097f2b50c",
+    "final": "/ui/hr-core/RecruitmentApplications/Details/9e8abbd7-663b-48fc-8e94-cb0097f2b50c"
   }
 }

@@ -1,7 +1,7 @@
 # AC-05b a user of an agency cannot enter one
 
 - Persona: `br1-mgr`
-- Correlation ID: `36b6ba85-3a40-4105-a268-94a90700f0c4`
+- Correlation ID: `0e7095e8-8d2c-40cb-b25b-b0fc26b6e1c6`
 - HTTP observations: `1`
 
 ## Observed requests

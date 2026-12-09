@@ -3,10 +3,10 @@
   "method": "POST",
   "url": "/ui/admin-logistics/InventoryItems/Create",
   "statusCode": 403,
-  "capturedAtUtc": "2026-12-07T21:51:07.2117305Z",
+  "capturedAtUtc": "2026-12-09T02:55:40.6069001Z",
   "body": {
     "fields": [
-      "Name=AC52-X-d6cfdb6f",
+      "Name=AC52-X-8e1de4bf",
       "Quantity=1"
     ],
     "postStatus": 403,

@@ -1,13 +1,13 @@
 {
-  "copy": "AC-SEP-62-iojdigoa",
-  "record": "228aafb5-fbd7-49e5-a156-96c3ec8c6290",
+  "copy": "AC-SEP-62-flpamjde",
+  "record": "13e721ed-e725-4120-a083-b116f49a9a8f",
   "recordStatus": "Completed",
-  "card": "true|4|separation-saga:228aafb5fbd749e5a15696c3ec8c6290",
+  "card": "true|4|separation-saga:13e721ede7254120a083b116f49a9a8f",
   "insuranceClosed": "true|health:insurance-cancelled:1|",
   "saga": [
     "Completed",
     "",
-    "HR.Contracts,HR.Health,IDCard,HR.Core,IT.Infra,Admin.Logistics,Auth.Directory,Payroll,Records.Archive",
+    "HR.Contracts,HR.Health,HR.Core,IDCard,Admin.Logistics,IT.Infra,Records.Archive,Auth.Directory,Payroll",
     "",
     ""
   ]

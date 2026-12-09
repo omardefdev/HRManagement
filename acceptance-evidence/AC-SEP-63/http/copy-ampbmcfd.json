@@ -1,0 +1,18 @@
+{
+  "step": "copy-ampbmcfd",
+  "method": "FIXTURE",
+  "url": "/fixture/leaver-copy",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-09T02:54:23.1817506Z",
+  "body": {
+    "template": "a-leaver",
+    "employee": "ebec9245-95e6-4861-b0b5-fd4bcdb4bf9b",
+    "contract": "15bdf6f3-9b26-43af-a32c-c00f7c6a5b18",
+    "unit": "daa47952-5d7b-ee49-8dfb-fb891683ceab",
+    "hireDate": "2026-10-01",
+    "regimeClassified": {
+      "records": 1,
+      "exceptions": 0
+    }
+  }
+}

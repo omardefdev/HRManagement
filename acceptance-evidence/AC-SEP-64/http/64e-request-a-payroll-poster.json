@@ -1,12 +1,12 @@
 {
   "step": "64e-request-a-payroll-poster",
   "method": "POST",
-  "url": "/ui/payroll/EndOfService/RequestPayment/66bed0d6-b15f-4df3-ac22-105b5452d8fc",
+  "url": "/ui/payroll/EndOfService/RequestPayment/3ca648d8-d14f-40df-8897-0b954a675a71",
   "statusCode": 302,
-  "capturedAtUtc": "2026-12-07T21:49:47.0687169Z",
+  "capturedAtUtc": "2026-12-09T02:46:27.3335721Z",
   "body": {
     "fields": [],
-    "location": "/ui/payroll/EndOfService/Details/66bed0d6-b15f-4df3-ac22-105b5452d8fc",
-    "alerts": "\u0637\u064F\u0644\u0628 \u0635\u0631\u0641 \u0627\u0644\u062A\u0633\u0648\u064A\u0629: \u062F\u0641\u0639\u0629 \u0627\u0644\u0635\u0631\u0641 01ac4b49-9d8a-455b-ab01-d7b081ffac83 | \u0637\u064F\u0644\u0628 \u0635\u0631\u0641 \u0627\u0644\u062A\u0633\u0648\u064A\u0629: \u062F\u0641\u0639\u0629 \u0627\u0644\u0635\u0631\u0641 01ac4b49-9d8a-455b-ab01-d7b081ffac83"
+    "location": "/ui/payroll/EndOfService/Details/3ca648d8-d14f-40df-8897-0b954a675a71",
+    "alerts": "\u0637\u064F\u0644\u0628 \u0635\u0631\u0641 \u0627\u0644\u062A\u0633\u0648\u064A\u0629: \u062F\u0641\u0639\u0629 \u0627\u0644\u0635\u0631\u0641 70cf0b98-dede-4158-8837-0f0039a6edb4 | \u0637\u064F\u0644\u0628 \u0635\u0631\u0641 \u0627\u0644\u062A\u0633\u0648\u064A\u0629: \u062F\u0641\u0639\u0629 \u0627\u0644\u0635\u0631\u0641 70cf0b98-dede-4158-8837-0f0039a6edb4"
   }
 }

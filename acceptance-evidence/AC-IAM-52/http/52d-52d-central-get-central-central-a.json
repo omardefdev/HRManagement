@@ -1,8 +1,8 @@
 {
   "step": "52d-52d-central-get-central-central-a",
   "method": "GET",
-  "url": "/api/hr-core/api/workflow-instances/fe2f844f-267b-4dba-9008-307e83ec0ebf",
+  "url": "/api/hr-core/api/workflow-instances/6cf23687-e5e8-4998-91a4-d9be12f41846",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:50:57.8244809Z",
-  "body": "{\u0022definitionId\u0022:\u0022c6a4dc78-70b8-45b6-b14c-50f676ce3e50\u0022,\u0022definitionVersion\u0022:3,\u0022entityType\u0022:\u0022EstablishmentChangeRequest\u0022,\u0022entityId\u0022:\u00226ad993e9-4990-4248-a2ee-44a594b644f9\u0022,\u0022currentStepLevel\u0022:1,\u0022status\u0022:1,\u0022stepHistoryJson\u0022:\u0022[]\u0022,\u0022contextJson\u0022:\u0022{\\\u0022changeRequestId\\\u0022:\\\u00226ad993e9-4990-4248-a2ee-44a594b644f9\\\u0022,\\\u0022changeType\\\u0022:\\\u0022BulkCreateJobCatalog\\\u0022,\\\u0022targetEntityId\\\u0022:null}\u0022,\u0022initiatedBy\u0022:\u0022775c2919-e97a-1446-ab7e-eeea07401beb\u0022,\u0022initiatedByName\u0022:\u0022acc-central-a\u0022,\u0022startedAt\u0022:\u00222026-12-07T21:50:57.479267Z\u0022,\u0022completedAt\u0022:null,\u0022approvalRequestId\u0022:null,\u0022requestedByUserId\u0022:null,\u0022requestedByName\u0022:null,\u0022sourceClien"
+  "capturedAtUtc": "2026-12-09T02:55:29.3410051Z",
+  "body": "{\u0022definitionId\u0022:\u00222f5b37ef-ef3a-49d2-91d8-1fc6b39bd553\u0022,\u0022definitionVersion\u0022:3,\u0022entityType\u0022:\u0022EstablishmentChangeRequest\u0022,\u0022entityId\u0022:\u00225ffc0d1b-d09d-45ca-915e-53bb29478e99\u0022,\u0022currentStepLevel\u0022:1,\u0022status\u0022:1,\u0022stepHistoryJson\u0022:\u0022[]\u0022,\u0022contextJson\u0022:\u0022{\\\u0022changeRequestId\\\u0022:\\\u00225ffc0d1b-d09d-45ca-915e-53bb29478e99\\\u0022,\\\u0022changeType\\\u0022:\\\u0022BulkCreateJobCatalog\\\u0022,\\\u0022targetEntityId\\\u0022:null}\u0022,\u0022initiatedBy\u0022:\u0022775c2919-e97a-1446-ab7e-eeea07401beb\u0022,\u0022initiatedByName\u0022:\u0022acc-central-a\u0022,\u0022startedAt\u0022:\u00222026-12-09T02:55:28.876116Z\u0022,\u0022completedAt\u0022:null,\u0022approvalRequestId\u0022:null,\u0022requestedByUserId\u0022:null,\u0022requestedByName\u0022:null,\u0022sourceClien"
 }

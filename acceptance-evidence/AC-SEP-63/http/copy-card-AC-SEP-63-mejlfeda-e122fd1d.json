@@ -1,0 +1,13 @@
+{
+  "step": "copy-card-AC-SEP-63-mejlfeda-e122fd1d",
+  "method": "FIXTURE",
+  "url": "/fixture/leaver-card",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-09T02:57:34.0538044Z",
+  "body": {
+    "copy": "AC-SEP-63-mejlfeda",
+    "request": "a706b973-8556-4e72-9609-f1014be46c74",
+    "instance": "d0de7059-ae2b-4231-adcf-7a1cb0b63bc7",
+    "card": "e122fd1d-2cf5-4704-9087-6a23aac8315f"
+  }
+}

@@ -3,7 +3,7 @@
   "method": "GET",
   "url": "/careers/submitted",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:55:52.6141969Z",
+  "capturedAtUtc": "2026-12-09T02:50:10.8131312Z",
   "body": {
     "final": "/careers/submitted"
   }

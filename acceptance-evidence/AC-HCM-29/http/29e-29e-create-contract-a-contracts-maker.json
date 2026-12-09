@@ -3,14 +3,14 @@
   "method": "POST",
   "url": "/ui/hr-contracts/HireWizard/CreatePendingContract",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:45:19.4312013Z",
+  "capturedAtUtc": "2026-12-09T02:45:51.1961215Z",
   "body": {
     "fields": [
-      "transactionId=7d85bd17-77e0-4e96-b0f5-3f9939c5df43",
+      "transactionId=9a8ef8be-2b33-4907-a47f-0b5d0680a125",
       "contractTypeId=52619eab-fab2-4848-9960-5c20936bfe84"
     ],
     "postStatus": 302,
-    "redirect": "/ui/hr-contracts/HireWizard/Step2?transactionId=7d85bd17-77e0-4e96-b0f5-3f9939c5df43",
+    "redirect": "/ui/hr-contracts/HireWizard/Step2?transactionId=9a8ef8be-2b33-4907-a47f-0b5d0680a125",
     "final": "/ui/hr-contracts/HireWizard/Step2"
   }
 }

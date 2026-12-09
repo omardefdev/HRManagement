@@ -1,0 +1,7 @@
+{
+  "step": "svc-payroll-agency-a",
+  "method": "GET",
+  "url": "/api/internal/employees/a0000001-0000-4000-8000-000000000201/service-record",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-09T02:53:50.1017736Z"
+}

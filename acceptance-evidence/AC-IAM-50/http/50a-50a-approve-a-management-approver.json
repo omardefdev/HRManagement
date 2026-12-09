@@ -1,13 +1,13 @@
 {
   "step": "50a-50a-approve-a-management-approver",
   "method": "POST",
-  "url": "/ui/hr-movements/TransferRequests/Approve/3ba381e1-abdc-482c-ba99-e2a159f81f02",
+  "url": "/ui/hr-movements/TransferRequests/Approve/37e81f69-3806-49b3-ac46-a770423c22fe",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:54:07.2339961Z",
+  "capturedAtUtc": "2026-12-09T02:58:12.2270319Z",
   "body": {
     "fields": [],
     "postStatus": 302,
-    "redirect": "/ui/hr-movements/TransferRequests/Details/3ba381e1-abdc-482c-ba99-e2a159f81f02",
-    "final": "/ui/hr-movements/TransferRequests/Details/3ba381e1-abdc-482c-ba99-e2a159f81f02"
+    "redirect": "/ui/hr-movements/TransferRequests/Details/37e81f69-3806-49b3-ac46-a770423c22fe",
+    "final": "/ui/hr-movements/TransferRequests/Details/37e81f69-3806-49b3-ac46-a770423c22fe"
   }
 }

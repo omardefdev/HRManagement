@@ -1,12 +1,12 @@
 {
   "step": "insurance-activate-AC-SEP-63-63b-hire-a-health",
   "method": "POST",
-  "url": "/ui/hr-health/InsuranceCards/Activate/0a167640-4a23-4ead-b47a-efcd378df840",
+  "url": "/ui/hr-health/InsuranceCards/Activate/9df6247a-ef8e-4b8a-ac69-f7d697000edb",
   "statusCode": 302,
-  "capturedAtUtc": "2026-12-07T21:50:14.9047478Z",
+  "capturedAtUtc": "2026-12-09T02:57:01.0827773Z",
   "body": {
     "fields": [],
-    "location": "/ui/hr-health/InsuranceCards/Details/0a167640-4a23-4ead-b47a-efcd378df840",
+    "location": "/ui/hr-health/InsuranceCards/Details/9df6247a-ef8e-4b8a-ac69-f7d697000edb",
     "alerts": "\u062A\u0645 \u062A\u0641\u0639\u064A\u0644 \u0628\u0637\u0627\u0642\u0629 \u0627\u0644\u062A\u0623\u0645\u064A\u0646"
   }
 }

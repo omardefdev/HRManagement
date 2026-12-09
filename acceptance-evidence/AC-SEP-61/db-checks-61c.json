@@ -1,7 +1,7 @@
 {
   "boundary": {
-    "record": "979de905-7d43-4ede-90c6-f8861dd37517",
-    "effective": "2027-01-07",
+    "record": "d4d0a93b-ecdc-4f5d-9b43-a4e861129e67",
+    "effective": "2027-01-08",
     "workflowCode": "SEPARATION-APPROVAL"
   },
   "withoutReason": {
@@ -9,8 +9,8 @@
     "records": 0
   },
   "withReason": {
-    "record": "5287aa35-d850-4d4b-be53-bf8cbc1f4532",
-    "effective": "2026-12-13",
+    "record": "9db93684-f49a-445b-8a67-6eab37b816a0",
+    "effective": "2026-12-14",
     "workflowCode": "SEPARATION-APPROVAL-SENSITIVE",
     "steps": "hr-core,compliance,hr-management-approver"
   }

@@ -3,15 +3,15 @@
   "method": "POST",
   "url": "/ui/hr-core/Delegations/Create",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:52:01.2426921Z",
+  "capturedAtUtc": "2026-12-09T02:56:04.9814413Z",
   "body": {
     "fields": [
       "DelegateEmployeeId=3886768d-17d8-d749-9c6b-26b28c3354dd",
       "RoleScope=hr-management-approver",
       "EntityTypeScope=RecruitmentRequisition",
-      "ActiveFrom=2026-12-08T00:50",
-      "ActiveUntil=2026-12-15T00:50",
-      "Reason=AC-IAM-50 c64fc4b9b4"
+      "ActiveFrom=2026-12-09T05:54",
+      "ActiveUntil=2026-12-16T05:54",
+      "Reason=AC-IAM-50 52bd25bb75"
     ],
     "postStatus": 302,
     "redirect": "/ui/hr-core/Delegations",

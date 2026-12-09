@@ -3,7 +3,7 @@
   "method": "GET",
   "url": "/api/hr-core/api/establishment/gap-analysis?orgUnitId=a0000001-0000-4000-8000-000000000102\u0026fiscalYear=2026",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:50:30.9595136Z",
+  "capturedAtUtc": "2026-12-09T02:50:44.8902966Z",
   "body": {
     "orgUnitId": "a0000001-0000-4000-8000-000000000102",
     "fiscalYear": 2026,
@@ -15,8 +15,8 @@
       "actual": {
         "fundedCount": 333,
         "fundedFTE": 332.5,
-        "occupiedCount": 260,
-        "vacantCount": 73,
+        "occupiedCount": 259,
+        "vacantCount": 74,
         "frozenCount": 0
       },
       "deficitCount": 2,
@@ -31,8 +31,8 @@
           "plannedFTE": 335,
           "fundedCount": 333,
           "fundedFTE": 332.5,
-          "occupiedCount": 260,
-          "vacantCount": 73,
+          "occupiedCount": 259,
+          "vacantCount": 74,
           "frozenCount": 0,
           "deficitCount": 2,
           "surplusCount": 0,

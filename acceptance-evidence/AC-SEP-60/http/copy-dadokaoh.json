@@ -1,0 +1,18 @@
+{
+  "step": "copy-dadokaoh",
+  "method": "FIXTURE",
+  "url": "/fixture/leaver-copy",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-09T03:02:00.6442764Z",
+  "body": {
+    "template": "a-leaver",
+    "employee": "e0dcd2f7-c3b2-4b65-b335-918f7c6b2d7a",
+    "contract": "03b5d6f0-36b6-41e0-b316-754647f6902f",
+    "unit": "daa47952-5d7b-ee49-8dfb-fb891683ceab",
+    "hireDate": "2026-10-01",
+    "regimeClassified": {
+      "records": 1,
+      "exceptions": 0
+    }
+  }
+}
