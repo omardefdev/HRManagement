@@ -219,7 +219,7 @@ public partial class AcOps36VpsBootTests
     }
 
     [SkippableFact]
-    [VpsWrites(VpsWriteKind.Data, "a resignation whose reason starts PLAN-60 server check, approved then cancelled", "hr_contracts_db.SeparationRecords", "hr_contracts_db.SeparationChecklists", "hr_core_db.WorkflowInstances")]
+    [VpsWrites(VpsWriteKind.Data, "a resignation whose reason starts PLAN-60 server check, approved then cancelled", "hr_contracts_db.SeparationRecords", "hr_contracts_db.SeparationChecklists", "hr_core_db.WorkflowInstances", "hr_contracts_db.ServiceTransactionStateHistories")]
     public async Task AC_SEP_60_vps_a_resignation_reaches_Approved_through_HR_Cores_inbox_and_is_cancelled_with_its_reason()
     {
         var recorder = StartSep60("approved",

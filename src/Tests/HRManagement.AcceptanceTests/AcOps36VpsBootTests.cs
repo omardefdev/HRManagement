@@ -753,7 +753,7 @@ public partial class AcOps36VpsBootTests
     // ---------------------------------------------------------------- AC-OPS-36g
 
     [SkippableFact]
-    [VpsWrites(VpsWriteKind.Data, "one uploaded file ops36g.pdf, kept", "file_storage_db.StoredFiles", "file_storage_db.FileAccessAuditLogs")]
+    [VpsWrites(VpsWriteKind.Data, "one uploaded file ops36g.pdf, kept", "file_storage_db.Files", "file_storage_db.FileAccessAuditLogs", "file_storage_db.FileAccessGrants", "file_storage_db.FileScanResults", "file_storage_db.FileScanWorkItems")]
     public async Task AC_OPS_36g_File_upload_through_the_gateway_and_no_proof_403()
     {
         var recorder = Start("36g", "AC-OPS-36g upload through the gateway to /api/files 201; hr-core-web without the gateway proof 403");

@@ -112,7 +112,7 @@ public partial class AcOps36VpsBootTests
     }
 
     [SkippableFact]
-    [VpsWrites(VpsWriteKind.Data, "Contracts.Leave national: a copy and a rollback published, the rules as they began", "hr_core_db.PolicyTemplateVersions", "hr_core_db.PolicyRules", "hr_core_db.PolicyPublications", "hr_core_db.PolicyVersionEdits")]
+    [VpsWrites(VpsWriteKind.Data, "Contracts.Leave national: a copy and a rollback published, the rules as they began", "hr_core_db.PolicyTemplateVersions", "hr_core_db.PolicyRules", "hr_core_db.PolicyPublications", "hr_core_db.PolicyVersionEdits", "hr_core_db.PolicyTemplates")]
     public async Task AC_POL_47_vps_a_four_eyes_publication_and_a_rollback_that_leave_the_rules_as_they_were()
     {
         var recorder = StartPol47("vps-tour", "Demo server: the author copies Contracts.Leave, the approver publishes it, the author rolls back to the starting version, the approver publishes that");

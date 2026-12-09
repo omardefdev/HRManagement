@@ -67,7 +67,7 @@ public partial class AcOps36VpsBootTests
         Sql("keycloak_db", $"select u.id from user_entity u join realm r on r.id = u.realm_id where r.name = 'hrmanagement' and u.username = '{username}'").Single();
 
     [SkippableFact]
-    [VpsWrites(VpsWriteKind.Data, "a leave whose notes say PLAN-38 server check, approved then cancelled, in a year with a balance; a card request and an issued card for its employee", "hr_contracts_db.LeaveRequests", "hr_contracts_db.LeaveBalances", "hr_contracts_db.ServiceTransactions", "idcard_db.CardRequests", "idcard_db.IssuedCards")]
+    [VpsWrites(VpsWriteKind.Data, "a leave whose notes say PLAN-38 server check, approved then cancelled, in a year with a balance; a card request and an issued card for its employee", "hr_contracts_db.LeaveRequests", "hr_contracts_db.LeaveBalances", "hr_contracts_db.ServiceTransactions", "idcard_db.CardRequests", "idcard_db.IssuedCards", "hr_contracts_db.ServiceTransactionStateHistories", "hr_core_db.EmploymentStatusHistories", "analytics_db.AnalyticsEvents")]
     public async Task AC_OPS_38_vps_leave_approval_and_id_card_creation_work_on_the_demo_server()
     {
         var recorder = StartOps38("38-vps-p6", "PLAN-38 P6 on the demo server: a leave filed by e2e-maker-contracts is approved by hradmin (balance debited once, transaction completed) and cancelled again; hradmin issues an ID card");

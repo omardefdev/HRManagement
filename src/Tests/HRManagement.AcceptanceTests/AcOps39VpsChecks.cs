@@ -75,7 +75,7 @@ public partial class AcOps36VpsBootTests
     }
 
     [SkippableFact]
-    [VpsWrites(VpsWriteKind.Stack, "the whole stack recreated: the one-shots and every start-up seeding run again", "containers.all")]
+    [VpsWrites(VpsWriteKind.Stack, "the whole stack recreated: the one-shots and every start-up seeding run again", "containers.all", "hr_core_db.LegalRegimes", "hr_core_db.BenefitPlans")]
     public async Task AC_OPS_39_vps_f_A_protected_national_id_shows_after_recreating_every_service()
     {
         var recorder = StartOps39("vps-39f", "Demo server: an employee's national ID shows in the same session after docker compose up -d --force-recreate");
@@ -91,7 +91,14 @@ public partial class AcOps36VpsBootTests
 
         var sw = System.Diagnostics.Stopwatch.StartNew();
         var (upCode, upOutput) = Sh(Compose("up -d --force-recreate"), 1_200_000);
-        Assert.True(upCode == 0, $"up --force-recreate failed: {upOutput[^Math.Min(upOutput.Length, 2000)..]}");
+        // PLAN-68 (P8, 2026-12-08 21:55Z): a dependency slower than Compose's wait (RabbitMQ took a minute to be healthy) made the
+        // recreate fail with services created but never started, and the demo without its gateway for eleven minutes. The start is
+        // completed at once by one plain up (no recreate); every service must then be up, and the first answer stays in the evidence.
+        var firstUpFailed = upCode != 0;
+        var firstUpTail = firstUpFailed ? upOutput[^Math.Min(upOutput.Length, 600)..] : "";
+        if (firstUpFailed)
+            (upCode, upOutput) = Sh(Compose("up -d"), 1_200_000);
+        Assert.True(upCode == 0, $"up -d after a failed --force-recreate failed: {upOutput[^Math.Min(upOutput.Length, 2000)..]}");
         HttpResponseMessage? afterPage = null;
         for (var i = 0; i < 120; i++)
         {
@@ -123,7 +130,7 @@ public partial class AcOps36VpsBootTests
         var reconcile = Sh($"docker logs $(docker ps -aq --filter label=com.docker.compose.project={Project} --filter label=com.docker.compose.service=keycloak-reconcile | head -1) 2>&1 | tail -1").Output.Trim();
 
         recorder.WriteScenarioSteps("1. hradmin signs in through the edge; an employee with a protected national ID (CfDJ8... at rest) shows its 11-digit ID.\n" +
-                                    "2. docker compose up -d --force-recreate (every service of the chain).\n" +
+                                    "2. docker compose up -d --force-recreate (every service of the chain); if a slow dependency stops it, one plain up -d completes the start (recorded).\n" +
                                     "3. The same browser session opens the same employee: no new sign-in (gateway key ring kept), the same ID shown (HR.Core key ring kept); HR.Core's canary line after the recreate.");
         recorder.WriteScenarioDbChecks(new
         {
@@ -132,6 +139,8 @@ public partial class AcOps36VpsBootTests
             sameAfter = before == after,
             sessionKept,
             recreateSeconds,
+            recreateCompletedBySecondUp = firstUpFailed,
+            firstUpFailure = firstUpTail,
             canary = Regex.Replace(canary, @"^\S+\s+\S+\s+", ""),
             reconcile = Regex.Replace(reconcile, @"^\S+\s+", ""),
         });

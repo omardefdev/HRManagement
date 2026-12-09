@@ -335,7 +335,7 @@ public partial class AcOps36VpsBootTests
     }
 
     [SkippableFact]
-    [VpsWrites(VpsWriteKind.Data, "a leave whose notes say PLAN-49 server check and an establishment freeze with that reference, both cancelled", "hr_contracts_db.LeaveRequests", "hr_contracts_db.LeaveBalances", "hr_contracts_db.ServiceTransactions", "hr_core_db.EstablishmentChangeRequests", "hr_core_db.WorkflowInstances", "hr_core_db.PolicyEnforcementLedgers")]
+    [VpsWrites(VpsWriteKind.Data, "a leave whose notes say PLAN-49 server check and an establishment freeze with that reference, both cancelled", "hr_contracts_db.LeaveRequests", "hr_contracts_db.LeaveBalances", "hr_contracts_db.ServiceTransactions", "hr_core_db.EstablishmentChangeRequests", "hr_core_db.WorkflowInstances", "hr_core_db.PolicyEnforcementLedgers", "hr_contracts_db.ServiceTransactionStateHistories", "hr_core_db.EmploymentStatusHistories")]
     public async Task AC_POL_49_vps_a_leave_and_an_establishment_change_each_leave_a_Shadow_ledger_row()
     {
         var recorder = StartPol49("vps-actions", "Demo server: a leave (created, approved, cancelled) and an establishment change (submitted, cancelled) each leave Shadow ledger rows, and nothing they do is changed by the engine");

@@ -101,7 +101,7 @@ public partial class AcOps36VpsBootTests
     }
 
     [SkippableFact]
-    [VpsWrites(VpsWriteKind.Data, "a requisition whose notes say PLAN-44 server check, approved and kept", "hr_core_db.RecruitmentRequisitions", "hr_core_db.WorkflowInstances", "hr_core_db.SignatureRecords", "hr_core_db.CodeIssuances", "hr_core_db.CodeSequenceCounters", "hr_core_db.PolicyEnforcementLedgers")]
+    [VpsWrites(VpsWriteKind.Data, "a requisition whose notes say PLAN-44 server check, approved and kept", "hr_core_db.RecruitmentRequisitions", "hr_core_db.WorkflowInstances", "hr_core_db.SignatureRecords", "hr_core_db.CodeIssuances", "hr_core_db.CodeSequenceCounters", "hr_core_db.PolicyEnforcementLedgers", "hr_core_db.RecruitmentAssessmentCriteria")]
     public async Task AC_WF_44_vps_two_approvals_at_once_end_with_one_decision_and_one_conflict_message()
     {
         var recorder = StartWf44("vps-race", "Demo server: two sessions of e2e-checker-mgmt approve step 1 of one requisition at once");

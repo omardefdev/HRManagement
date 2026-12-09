@@ -69,7 +69,7 @@ public partial class AcOps36VpsBootTests
     }
 
     [SkippableFact]
-    [VpsWrites(VpsWriteKind.Data, "two card requests for a new random employee id, one issued, kept", "idcard_db.CardRequests", "idcard_db.IssuedCards", "hr_core_db.WorkflowInstances")]
+    [VpsWrites(VpsWriteKind.Data, "two card requests for a new random employee id, one issued, kept", "idcard_db.CardRequests", "idcard_db.IssuedCards", "hr_core_db.WorkflowInstances", "idcard_db.CardChecklists")]
     public async Task AC_WF_46_vps_a_card_through_the_card_office_and_a_withdrawal()
     {
         var recorder = StartWf46("vps-card", "Demo server: a card request submitted, approved by the second card officer from the inbox, processed; a withdrawal");

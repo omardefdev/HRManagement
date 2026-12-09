@@ -182,7 +182,7 @@ public partial class AcOps36VpsBootTests
     }
 
     [SkippableFact]
-    [VpsWrites(VpsWriteKind.Data, "a version of code LAW_50_2004_CHK54, kept by design", "payroll_db.PayrollConfigurations", "payroll_db.TaxBrackets", "payroll_db.StatutoryDeductionRules", "payroll_db.DisbursementPriorityRules", "payroll_db.FieldSources", "payroll_db.PayrollConfigurationEditors", "payroll_db.EosRules", "payroll_db.LegalAttestations")]
+    [VpsWrites(VpsWriteKind.Data, "a version of code LAW_50_2004_CHK54, kept by design", "payroll_db.PayrollConfigurations", "payroll_db.TaxBrackets", "payroll_db.StatutoryDeductionRules", "payroll_db.DisbursementPriorityRules", "payroll_db.FieldSources", "payroll_db.PayrollConfigurationEditors", "payroll_db.EosRules", "payroll_db.LegalAttestations", "payroll_db.OfficialHolidays", "payroll_db.PayrollConfigurationFieldSources")]
     public async Task AC_PAY_54_vps_three_people_take_a_version_to_attested_and_it_is_not_published_into_a_posted_month()
     {
         var recorder = StartPay54("cycle",

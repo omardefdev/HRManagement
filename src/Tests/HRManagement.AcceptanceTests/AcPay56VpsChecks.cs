@@ -270,7 +270,7 @@ public partial class AcOps36VpsBootTests
     // ---------------------------------------------------------------- 2–3. a rejection that reopens; a cancellation
 
     [SkippableFact]
-    [VpsWrites(VpsWriteKind.Data, "a regular run in the first free month from 2028-09, cancelled", "payroll_db.PayrollRuns", "payroll_db.PayrollRunJobs", "payroll_db.PayrollRunApprovals", "payroll_db.PayrollRunRevisions", "payroll_db.SalaryLines", "payroll_db.SalaryLineComponents", "payroll_db.PaymentHolds")]
+    [VpsWrites(VpsWriteKind.Data, "a regular run in the first free month from 2028-09, cancelled", "payroll_db.PayrollRuns", "payroll_db.PayrollRunJobs", "payroll_db.PayrollRunApprovals", "payroll_db.PayrollRunRevisions", "payroll_db.SalaryLines", "payroll_db.SalaryLineComponents", "payroll_db.PaymentHolds", "payroll_db.PayrollRunInputSnapshots", "payroll_db.PayrollRunPartitions", "payroll_db.PayrollAuditRecords")]
     public async Task AC_PAY_56_vps_a_run_of_the_checks_is_rejected_and_reopened_then_cancelled_and_its_inputs_are_free_again()
     {
         var recorder = StartPay56("lifecycle",

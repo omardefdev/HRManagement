@@ -247,7 +247,7 @@ public partial class AcOps36VpsBootTests
     // ------------------------------------------------------------------------------------------------ a resignation, drafted and cancelled
 
     [SkippableFact]
-    [VpsWrites(VpsWriteKind.Data, "a resignation draft whose reason starts PLAN-61 server check, cancelled", "hr_contracts_db.SeparationRecords", "hr_contracts_db.SeparationChecklists")]
+    [VpsWrites(VpsWriteKind.Data, "a resignation draft whose reason starts PLAN-61 server check, cancelled", "hr_contracts_db.SeparationRecords", "hr_contracts_db.SeparationChecklists", "hr_contracts_db.ServiceTransactionStateHistories")]
     public async Task AC_SEP_61_vps_a_resignation_is_drafted_with_its_notice_and_letter_then_cancelled_with_its_reason()
     {
         var recorder = StartSep61("draft",

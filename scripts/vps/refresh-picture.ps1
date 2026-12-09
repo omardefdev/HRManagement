@@ -44,6 +44,10 @@ $system = @(
     @{ Pattern = '^keycloak_db\.(?!(user_entity|user_attribute|credential|user_role_mapping|user_group_membership|user_required_action|federated_identity|user_consent|user_consent_client_scope|keycloak_role|composite_role|keycloak_group|group_role_mapping|group_attribute|realm|realm_attribute|client|client_attributes|client_scope|client_scope_client|protocol_mapper|protocol_mapper_config|component|component_config|required_action_provider|authentication_flow|authentication_execution|authenticator_config|authenticator_config_entry|identity_provider)$)'; Reason = "every sign-in writes Keycloak sessions and events" },
     @{ Pattern = '\.(OutboxMessage|OutboxState|InboxState|[A-Za-z]*Outbox[A-Za-z]*|[A-Za-z]*Inbox[A-Za-z]*|ProcessedMessages)$'; Reason = "the message bus's outbox and inbox" },
     @{ Pattern = '\.DataProtectionKeys$'; Reason = "ASP.NET Core data protection keys" },
+    # PLAN-68 (P8): the trail of a declared write, never data of its own: each service's entity audit rows and the receipts of the
+    # integration messages its consumers take in (a check that wrote undeclared data still shows that data's table as undeclared).
+    @{ Pattern = '\.AuditLogs$'; Reason = "the entity audit trail every declared write leaves" },
+    @{ Pattern = '\.IntegrationMessageReceipts$'; Reason = "the inbox receipts of the messages a declared write publishes" },
     @{ Pattern = '\.(JobRuns|JobLocks|ScheduledJobRuns|HostedJobRuns|JobExecutions)$'; Reason = "hosted jobs record their runs" }
 )
 

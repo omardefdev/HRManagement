@@ -233,7 +233,9 @@ public partial class AcOps36VpsBootTests
         var recorder = StartWf45("vps-job", "Demo server: the job's cycle in the log, and both metrics");
         var container = ContainerOf("admin-logistics-web");
 
-        var (logCode, log) = Sh($"docker logs --tail 2000 {container} 2>&1 | grep -a 'Asset approval start: ' | tail -1");
+        // PLAN-68 (P8): the job runs every two minutes, and the service logs about 700 lines a minute under a check's load, so a fixed
+        // tail of 2000 lines could miss the last cycle; the last five minutes of the log always hold one.
+        var (logCode, log) = Sh($"docker logs --since 5m {container} 2>&1 | grep -a 'Asset approval start: ' | tail -1");
         Assert.True(logCode == 0 && log.Contains("tenant(s)", StringComparison.Ordinal), $"No cycle of the job in the log: {log}");
 
         var (metricCode, metrics) = Sh($"docker exec {container} sh -c {Q("curl -s http://localhost:8080/metrics | grep '^asset_approval_' || true")}");
