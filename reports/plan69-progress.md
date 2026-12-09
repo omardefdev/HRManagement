@@ -57,3 +57,15 @@ Finished (UTC): 2026-12-09T13:46:34Z (P0)
   transaction interceptor. Tests: Ops069TenantSessionTests (unit, 16 cases) and Ops069TenantPerCommandPostgresTests (5/5 as the
   fixture's NOSUPERUSER NOBYPASSRLS role owning nothing; the tables owned by the fixture's administrator, hardened by TEN-002C).
 - Next: the helper at the raw access sites, the trial-run stack, the first image build, the trial run.
+- P1 commit 5aa3626b (interceptor, helper, stack shape). P2 work in progress is in `git stash` "plan69-p2-wip" while the trial's
+  images build (an image build copies the working tree): pop it after the service images are built.
+- Image build 1 (trial): migrator started 14:02Z (artifacts/plan69/build1-migrator.log, compose BuildKit), then the 16 services one at
+  a time (artifacts/plan69/build-images.ps1). Disk before: 12 GB free after removing this repo's old images and unshared cache.
+- 2026-12-09 14:23Z: disk at 1.6 GB free after the migrator image; this run's migrator cache pruned by id (5.2 GB). Owner approved
+  (in this session, answer at ~16:38Z) deleting the four old CI clones of PLAN-62/64/65/68 (~17 GB): done, 22 GB free.
+- Image build 1: migrator 1224 s (14:02–14:23Z); services started 14:36Z (artifacts/plan69/build1-services.log).
+- STAND-STILL: 14:24Z -> ~16:38Z (about 2 h 14 min) waiting for the owner's answer to the disk question (the service images finished
+  at 14:45Z meanwhile). Cause: the permission classifier refused deleting the old CI clones; the owner approved it.
+- Trial run (P-3 0.4), 16:42Z -> 16:49Z: prod-like stack from images 5aa3626b, hrm-bootstrap + *_app roles + mq_* users, Seed=Acceptance,
+  ThrowOnMissingTenant=false (working-tree edit for the trial only, reverted). Result in reports/plan69-baseline.md «Trial run».
+Finished (UTC): 2026-12-09T16:49:52Z (P1, with the trial run)

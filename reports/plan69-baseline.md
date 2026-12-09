@@ -52,9 +52,28 @@ in `X-Tenant-ID` (explicitly or by `ForwardTenantHandler`). The exception is the
 claim (403). File.Storage's working direct callers: `CandidateDocumentUpload` (`Integration:FileStorageBaseUrl`) and
 `DsarFileStorage`. File.Storage reads `X-Tenant-ID` from service callers (`AcceptHeaderFrom=Services`).
 
-## 0.4 The trial run under RLS
+## 0.4 The trial run under RLS (2026-12-09, 16:42–16:49Z)
 
-After P1's change and its image build: see the section «Trial run» below (written in P1).
+- **Stack:** the production-like stack (`acceptance-up.ps1 -Profile ProdLike -NoBuild`) from images built on `5aa3626b` (P1: the agency
+  on every command), with PLAN-69's stack shape: `hrm-bootstrap` (databases, roles, migrations as each `*_migrator`, TEN-002C and
+  TEN-048 as the owner, `mq_*` users), every application on its `*_app` role and `mq_*` user, the guard enforced,
+  `Seed__Profile=Acceptance`, and `Database:Rls:ThrowOnMissingTenant=false` for the trial only (a working-tree edit, reverted).
+- **Bootstrap:** green (16 databases, 30 roles, every migration as the migrator, hardening verified, broker users).
+- **Result: no application with an acceptance seed starts.** Thirteen services (HR.Core, HR.Contracts, Payroll, HR.Health, HR.Movements,
+  HR.Training, IDCard, Records.Archive, Admin.Logistics, IT.Infra, Dev.Analytics, Compliance, Auth.Directory, File.Storage) stop at
+  start-up with `42501: permission denied for schema public`: `AcceptanceSeedReceiptStore.EnsureTableAsync` runs
+  `CREATE TABLE IF NOT EXISTS "SeedPackReceipts"` at run time, which an application role (no CREATE on `public`) is refused — and
+  PostgreSQL refuses it even when the table exists (the schema's right is checked first). A diagnostic step of the trial created the
+  table as each `*_migrator` and hardened it (recorded in `artifacts/plan69/trial/notes.txt`): the same refusal, so the seeds never
+  reached a row-level-security check. Only the gateway started (connections seen: `gateway_audit_app`, `hr_core_app`, `keycloak`).
+- **The groups** (`journey`, `main`, `isolated`, `identity`, `compensation`, `v1`, the lab's `main`) **could not run**: no application
+  but the gateway was up. The counter had no service to read.
+- **The work list** is therefore the reading inventory (`reports/plan69-bypass-inventory.md`, every line ending with its phase) plus:
+  1. the seed receipt table created at run time by the application → P3 (a table created by each service's migration; the store
+     never runs DDL);
+  2. the gateway's audit refused under RLS (no agency in its session) → P2 (seen in the inventory; the trial stack's gateway ran as
+     `gateway_audit_app`).
+  Every later stack of this plan (P6) is the first run past the seeds, and its failures are fixed there.
 
 ## 0.5 The demo's readiness (read-only, `scripts/ops069-rls-readiness.ps1 -Target hrm-vps`)
 
