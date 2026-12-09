@@ -261,7 +261,7 @@ public static class MassTransitExtensions
             context.Headers.Set(CorrelationIdMiddleware.HeaderName, id);
     }
 
-    private static void ApplyOutboundTenantId(SendContext context)
+    internal static void ApplyOutboundTenantId(SendContext context)
     {
         var tenantId = TenantIdFlow.Get();
         if (!tenantId.HasValue)

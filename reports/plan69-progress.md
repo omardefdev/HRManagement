@@ -139,3 +139,35 @@ Started (UTC): 2026-12-09T17:26Z (inventory by a read-only subagent, 17:24Z -> 1
   fixed test user (P2 made the resolution validate one). The 3 Payroll consumer tests are P4's (the inbox refuses the empty agency).
 - Results: unit 8037 + the 6 fixed (12/12 rerun); integration Ops069Seeds 13/13, touched hosts 122 + quarantine 2/2.
 Finished (UTC): 2026-12-09T18:28:24Z (P3)
+
+## P4 — /careers, messages, file references (in progress)
+Started (UTC): 2026-12-09T18:33Z (careers inventory by a read-only subagent, 17:24Z -> 17:32Z)
+- careers_public_read (TenantRlsMigrationHelper.PublicCareersReadPolicies; HR.Core migration OPS069_PublicCareersRead; the same SQL
+  in scripts/sql/ops069-public-careers-read.sql, applied and verified by the bootstrap and run-migrations.sh after TEN-048, and on the
+  self-migration path): PERMISSIVE FOR SELECT on RecruitmentCompetitions (announced, not cancelled, public channel),
+  CompetitionLines and OrgUnits (of a visible competition's line), CompetitionResultVersions (published and current) and their
+  CompetitionResults, RecruitmentRequisitions (published, public channel or a visible line), PublicJobPostings (the product's own
+  page rule: published, or intake closed / past its closing date, with its requisition visible). No cycle (postings -> requisitions
+  -> lines -> competitions; results -> versions -> competitions). Today = UTC date, as the code.
+- Portal: PublicCareersPortal leaves the enum. The listing, a posting's and a competition's lookup and the published results run in
+  TenantIdFlow.EnterPublicScope() through TenantFilterBypass.ForPublicCareers (lifts EF's filter only inside the public scope); the
+  page's own data, apply and competition apply run inside the posting's / competition's agency; the citizen reference (one
+  national sequence) is numbered inside the national tenant; the candidate session's work (28 sites) runs inside the session's
+  agency with no bypass; the one-time code and Track find a reference agency by agency (CitizenReferenceLookup over Tenants) and
+  then work inside the row's agency (Track's status read had no agency before). HR staff's results document reads its own agency
+  only (the bypass let any id through). PublicCareersController.ShownOnItsPage is the product's page rule (Details uses it).
+- Known edge (recorded, not changed): a competition posting whose intake was closed early (before its closing date) is no longer
+  reachable by its old posting link (the competition page itself stays public).
+- Messages: Ops069ConsumeFilterTests (unit, 6), Ops069ConsumerTenantBindingTests (every consumer of src/ in exactly one list:
+  tests/architecture/ops069-agency-bound-consumers.json = 112, PlatformConsumers = 3; planted consumer caught; the careers SQL file
+  equals the migration's), Ops069PublisherGuardTests (one shared bus that stamps publications and sends; a planted own bus caught;
+  a job inside the agency loop publishes with each agency), Ops069InboxReceiptTests (integration as the app role: receipt under the
+  message's agency, second delivery skipped, other agency separate, no agency -> fails by name and no receipt, unique violation vs
+  a row refused by WITH CHECK). The 3 Payroll consumer unit tests consume inside the message's agency.
+- File references: FileReferenceClient calls File.Storage directly (Integration:FileStorageBaseUrl, as the service's other File
+  callers) with the service token and X-Tenant-ID; wiring matrix, compose files and 7 k8s patches carry the key; 7 services'
+  appsettings.Development.json and 15 integration test hosts set it.
+- Tests: integration Ops069PublicCareersPolicyTests 2/2 (A and B published only; candidates, applications, exam records never;
+  insert refused 42501, update/delete reach nothing; policy = ShownOnItsPage; EF's public read with ThrowOnMissingTenant=true),
+  Ops069InboxReceiptTests 2/2; unit Ops069 42/42.
+Finished (UTC): 2026-12-09T19:24:04Z (P4)

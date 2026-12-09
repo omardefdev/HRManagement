@@ -43,7 +43,8 @@ public class Est004EstablishmentPlanningIntegrationTests : IClassFixture<WebAppl
                     ["ConnectionStrings:HRCoreDb"] = $"Data Source={_dbPath}",
                     ["HrAuth:BehindGateway"] = "true",
                     ["Keycloak:Authority"] = "http://localhost:8080/realms/hrmanagement",
-                    ["HrGateway:InternalBaseUrl"] = "http://localhost:5200"
+                    ["HrGateway:InternalBaseUrl"] = "http://localhost:5200",
+                    ["Integration:FileStorageBaseUrl"] = "http://localhost:56129"
                 });
             });
             builder.ConfigureTestServices(services =>

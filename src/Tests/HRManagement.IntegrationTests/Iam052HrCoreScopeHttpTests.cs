@@ -64,6 +64,7 @@ public sealed class Iam052HrCoreScopeHost : IIam052ScopeHost, IAsyncLifetime
                 ["HrAuth:BehindGateway"] = "true",
                 ["Keycloak:Authority"] = "http://localhost:8080/realms/hrmanagement",
                 ["HrGateway:InternalBaseUrl"] = "http://localhost:5200",
+                ["Integration:FileStorageBaseUrl"] = "http://localhost:56129",
                 ["NationalScope:IsLabScale"] = "false"
             }));
             builder.ConfigureTestServices(services =>

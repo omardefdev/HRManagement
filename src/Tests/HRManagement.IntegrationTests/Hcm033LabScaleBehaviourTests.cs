@@ -255,6 +255,7 @@ public sealed class Hcm033LabScaleBehaviourTests : IClassFixture<WebApplicationF
                     ["HrAuth:BehindGateway"] = "true",
                     ["Keycloak:Authority"] = "http://localhost:8080/realms/hrmanagement",
                     ["HrGateway:InternalBaseUrl"] = "http://localhost:5200",
+                    ["Integration:FileStorageBaseUrl"] = "http://localhost:56129",
                     // G-02: the two switches under test.
                     ["PolicyEngine:DefaultMode"] = "Off",
                     ["PolicyEngine:Core.Recruitment"] = "Off",

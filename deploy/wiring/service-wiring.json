@@ -94,7 +94,7 @@
       "serverPolicies": ["ServicePolicies.PayrollGradeLookup"], "scope": "payroll.grades.read"
     },
     "file-storage.references": {
-      "target": "file-storage-web", "via": "hr-gateway", "method": "POST", "path": "/api/files/{fileId}/references",
+      "target": "file-storage-web", "method": "POST", "path": "/api/files/{fileId}/references",
       "controller": "src/Services/FileStorage/File.Storage.Web/Controllers/FilesApiController.cs",
       "serverPolicies": ["HrManagementPolicies.ModuleFileStorage", "ServicePolicies.FileStorageReferences"], "scope": "file-storage.references"
     },
@@ -123,7 +123,7 @@
     "AddHrCoreServiceRegimeClient": { "definedIn": "src/Shared/HRManagement.ServiceDefaults/Integration/HrCoreServiceRegimeClient.cs", "urlKeys": ["Integration__HrCoreBaseUrl"] },
     "AddHrDsarDeletion": { "definedIn": "src/Shared/HRManagement.ServiceDefaults/Privacy/DsarDeletionOrchestrator.cs", "urlKeys": ["Integration__HrCoreBaseUrl"] },
     "AddHrCoreAgencyDirectory": { "definedIn": "src/Shared/HRManagement.ServiceDefaults/Tenancy/KnownTenants.cs", "urlKeys": ["Integration__HrCoreBaseUrl"] },
-    "AddHrFileReferenceClient": { "definedIn": "src/Shared/HRManagement.ServiceDefaults/FileReferenceClient.cs", "urlKeys": ["HrGateway__InternalBaseUrl"] },
+    "AddHrFileReferenceClient": { "definedIn": "src/Shared/HRManagement.ServiceDefaults/FileReferenceClient.cs", "urlKeys": ["Integration__FileStorageBaseUrl"] },
     "AddPayrollGradeLookup": { "definedIn": "src/Services/HRCore/HR.Core.Infrastructure/Integration/PayrollGradeLookup.cs", "urlKeys": ["Integration__PayrollBaseUrl"] },
     "AddCandidateDocumentUploadClient": { "definedIn": "src/Services/HRCore/HR.Core.Web/Services/CandidateDocumentUploadClient.cs", "urlKeys": ["Integration__FileStorageBaseUrl"] },
     "AddComplianceDsarCollector": { "definedIn": "src/Services/Compliance/Compliance.Infrastructure/Privacy/HttpDsarSubjectSources.cs", "urlKeys": ["Integration__HrCoreBaseUrl", "Integration__PayrollBaseUrl", "Integration__FileStorageBaseUrl"] },
@@ -178,7 +178,6 @@
       "clientId": "svc-hr-core",
       "secretEnv": "SVC_HR_CORE_CLIENT_SECRET",
       "urls": {
-        "HrGateway__InternalBaseUrl": "http://hr-gateway:8080",
         "Integration__PayrollBaseUrl": "http://payroll-web:8080",
         "Integration__FileStorageBaseUrl": "http://file-storage-web:8080"
       },
@@ -201,7 +200,7 @@
       "secretEnv": "SVC_HR_CONTRACTS_CLIENT_SECRET",
       "urls": {
         "Integration__HrCoreBaseUrl": "http://hr-core-web:8080",
-        "HrGateway__InternalBaseUrl": "http://hr-gateway:8080"
+        "Integration__FileStorageBaseUrl": "http://file-storage-web:8080"
       },
       "scopes": ["hr-core.workflow", "hr-core.lookup", "file-storage.references"],
       "registrations": ["AddHrCodeGeneration", "AddHrFileReferenceClient", "AddHrCoreLookupClient", "AddHrCoreActiveRegimeClient", "AddHrPolicyEnforceClient", "AddEmployeeLifecycleGate", "AddHrCoreServiceRecordClient", "AddWorkflowApprovalClient", "AddHrCoreAgencyDirectory"],
@@ -267,7 +266,7 @@
       "secretEnv": "SVC_IDCARD_CLIENT_SECRET",
       "urls": {
         "Integration__HrCoreBaseUrl": "http://hr-core-web:8080",
-        "HrGateway__InternalBaseUrl": "http://hr-gateway:8080"
+        "Integration__FileStorageBaseUrl": "http://file-storage-web:8080"
       },
       "scopes": ["hr-core.workflow", "file-storage.references"],
       "registrations": ["AddHrPolicyEnforceClient", "AddHrCodeGeneration", "AddHrFileReferenceClient", "AddWorkflowApprovalClient"],
@@ -291,7 +290,7 @@
       "secretEnv": "SVC_RECORDS_ARCHIVE_CLIENT_SECRET",
       "urls": {
         "Integration__HrCoreBaseUrl": "http://hr-core-web:8080",
-        "HrGateway__InternalBaseUrl": "http://hr-gateway:8080"
+        "Integration__FileStorageBaseUrl": "http://file-storage-web:8080"
       },
       "scopes": ["hr-core.workflow", "file-storage.references"],
       "registrations": ["AddHrCodeGeneration", "AddHrFileReferenceClient"],
@@ -311,7 +310,7 @@
       "secretEnv": "SVC_ADMIN_LOGISTICS_CLIENT_SECRET",
       "urls": {
         "Integration__HrCoreBaseUrl": "http://hr-core-web:8080",
-        "HrGateway__InternalBaseUrl": "http://hr-gateway:8080"
+        "Integration__FileStorageBaseUrl": "http://file-storage-web:8080"
       },
       "scopes": ["hr-core.lookup", "hr-core.workflow", "file-storage.references"],
       "registrations": ["AddHrFileReferenceClient", "AddHrCodeGeneration", "AddHrPolicyEnforceClient", "AddHrCoreLookupClient", "AddHrCoreWorkflowClient", "AddHrCoreAgencyDirectory"],
@@ -357,8 +356,7 @@
       "urls": {
         "Integration__HrCoreBaseUrl": "http://hr-core-web:8080",
         "Integration__PayrollBaseUrl": "http://payroll-web:8080",
-        "Integration__FileStorageBaseUrl": "http://file-storage-web:8080",
-        "HrGateway__InternalBaseUrl": "http://hr-gateway:8080"
+        "Integration__FileStorageBaseUrl": "http://file-storage-web:8080"
       },
       "scopes": ["hr-core.lookup", "hr-core.workflow", "dsar.subject.read", "dsar.subject.erase", "file-storage.references"],
       "registrations": ["AddHrDsarDeletion", "AddComplianceDsarCollector", "AddHrFileReferenceClient", "AddHrCodeGeneration", "AddHrCoreLookupClient", "AddWorkflowApprovalClient", "AddHrCoreAgencyDirectory"],
@@ -417,7 +415,7 @@
       "clientId": "svc-hr-training",
       "secretEnv": "SVC_HR_TRAINING_CLIENT_SECRET",
       "urls": {
-        "HrGateway__InternalBaseUrl": "http://hr-gateway:8080"
+        "Integration__FileStorageBaseUrl": "http://file-storage-web:8080"
       },
       "scopes": ["file-storage.references"],
       "registrations": ["AddHrFileReferenceClient"],

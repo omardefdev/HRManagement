@@ -65,14 +65,16 @@ public sealed class HttpFileReferenceClient(IHttpClientFactory httpClientFactory
 public static class FileReferenceClientExtensions
 {
     /// <summary>
-    /// Registers File.Storage reference client authenticated with a service JWT (IAM-004).
+    /// Registers File.Storage reference client authenticated with a service JWT (IAM-004), calling File.Storage directly (PLAN-69).
     /// Optionally forwards X-Acting-User for audit when an interactive user is present.
     /// </summary>
     public static IServiceCollection AddHrFileReferenceClient(
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        var baseUrl = HrGatewayConfigurationExtensions.RequireInternalBaseUrl(configuration);
+        // PLAN-69 (P-8): File.Storage directly, with the service's token (audience api-file-storage) and the agency in X-Tenant-ID,
+        // as HR.Core's candidate-document upload and Compliance's DSAR collector reach it.
+        var baseUrl = HrGatewayConfigurationExtensions.RequireFileStorageBaseUrl(configuration);
 
         services.AddHttpContextAccessor();
         services.AddServiceAuthenticatedClient(

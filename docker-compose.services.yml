@@ -138,7 +138,7 @@ services:
       HrAuth__BehindGateway: "true"
       # PLAN-37: service wiring from deploy/wiring/service-wiring.json, written once for every chain
       # (ProductionWiringMatrixTests); the production file adds only the mandatory secret.
-      HrGateway__InternalBaseUrl: http://hr-gateway:8080
+      Integration__FileStorageBaseUrl: http://file-storage-web:8080
       ServiceIdentity__ClientId: svc-hr-training
       ServiceIdentity__ClientSecret: ${SVC_HR_TRAINING_CLIENT_SECRET:-dev-svc-secret-local-only}
       ServiceIdentity__Scope: file-storage.references
@@ -215,7 +215,7 @@ services:
       # PLAN-37: service wiring from deploy/wiring/service-wiring.json, written once for every chain
       # (ProductionWiringMatrixTests); the production file adds only the mandatory secret.
       Integration__HrCoreBaseUrl: http://hr-core-web:8080
-      HrGateway__InternalBaseUrl: http://hr-gateway:8080
+      Integration__FileStorageBaseUrl: http://file-storage-web:8080
       ServiceIdentity__ClientId: svc-idcard
       ServiceIdentity__ClientSecret: ${SVC_IDCARD_CLIENT_SECRET:-dev-svc-secret-local-only}
       ServiceIdentity__Scope: hr-core.workflow file-storage.references
@@ -254,7 +254,7 @@ services:
       # PLAN-37: service wiring from deploy/wiring/service-wiring.json, written once for every chain
       # (ProductionWiringMatrixTests); the production file adds only the mandatory secret.
       Integration__HrCoreBaseUrl: http://hr-core-web:8080
-      HrGateway__InternalBaseUrl: http://hr-gateway:8080
+      Integration__FileStorageBaseUrl: http://file-storage-web:8080
       ServiceIdentity__ClientId: svc-records-archive
       ServiceIdentity__ClientSecret: ${SVC_RECORDS_ARCHIVE_CLIENT_SECRET:-dev-svc-secret-local-only}
       ServiceIdentity__Scope: hr-core.workflow file-storage.references
@@ -293,7 +293,7 @@ services:
       # PLAN-37: service wiring from deploy/wiring/service-wiring.json, written once for every chain
       # (ProductionWiringMatrixTests); the production file adds only the mandatory secret.
       Integration__HrCoreBaseUrl: http://hr-core-web:8080
-      HrGateway__InternalBaseUrl: http://hr-gateway:8080
+      Integration__FileStorageBaseUrl: http://file-storage-web:8080
       ServiceIdentity__ClientId: svc-admin-logistics
       ServiceIdentity__ClientSecret: ${SVC_ADMIN_LOGISTICS_CLIENT_SECRET:-dev-svc-secret-local-only}
       ServiceIdentity__Scope: hr-core.lookup hr-core.workflow file-storage.references
@@ -417,7 +417,6 @@ services:
       Integration__HrCoreBaseUrl: http://hr-core-web:8080
       Integration__PayrollBaseUrl: http://payroll-web:8080
       Integration__FileStorageBaseUrl: http://file-storage-web:8080
-      HrGateway__InternalBaseUrl: http://hr-gateway:8080
       ServiceIdentity__ClientId: svc-compliance
       ServiceIdentity__ClientSecret: ${SVC_COMPLIANCE_CLIENT_SECRET:-dev-svc-secret-local-only}
       ServiceIdentity__Scope: hr-core.lookup hr-core.workflow dsar.subject.read dsar.subject.erase file-storage.references

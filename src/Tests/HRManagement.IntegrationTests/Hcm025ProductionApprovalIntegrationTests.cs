@@ -211,6 +211,7 @@ public sealed class Hcm025ProductionApprovalIntegrationTests(
                     ["HrAuth:BehindGateway"] = "true",
                     ["Keycloak:Authority"] = "http://localhost:8080/realms/hrmanagement",
                     ["HrGateway:InternalBaseUrl"] = "http://localhost:5200",
+                    ["Integration:FileStorageBaseUrl"] = "http://localhost:56129",
                     // Production values (appsettings.Production.json, PLAN-25 decision 10).
                     ["NationalScope:IsLabScale"] = "false",
                     ["PolicyEngine:DefaultMode"] = null,
