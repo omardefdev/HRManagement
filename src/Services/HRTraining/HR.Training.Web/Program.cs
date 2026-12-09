@@ -1,3 +1,4 @@
+using HRManagement.SharedKernel.Tenancy;
 using HRManagement.ServiceDefaults.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using HRManagement.ServiceDefaults;
@@ -65,6 +66,8 @@ if (seedProfile != SeedProfile.None)
     {
         await seeds.RunOptionalAsync("demo", async () =>
         {
+            // PLAN-69 (P-6): the demo profile's seeds write the national tenant's rows (AcceptanceSeedExecution.TenantId) inside it.
+            using var national = TenantIdFlow.Enter(TenantDefaults.DefaultTenantId);
             await ELearningSeeder.SeedAsync(trainingDb);
             await DemoTrainingSeeder.SeedAsync(trainingDb);
         });

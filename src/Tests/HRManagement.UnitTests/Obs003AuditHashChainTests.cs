@@ -10,7 +10,8 @@ namespace HRManagement.UnitTests;
 
 public class Obs003AuditHashChainTests
 {
-    private static GatewayAuditEntry Sample(long seq, string path = "/api/x", string decision = "allowed") => new()
+    // PLAN-69 (P-5): a row as the gateway's writer stores it (no agency -> the platform tenant, marked WithoutAgency), sealed after.
+    private static GatewayAuditEntry Sample(long seq, string path = "/api/x", string decision = "allowed") => HRManagement.TestSupport.GatewayAudit.GatewayAuditTestHost.Row(new()
     {
         OccurredAtUtc = DateTimeOffset.Parse("2026-07-28T12:00:00Z"),
         SequenceNumber = seq,
@@ -22,7 +23,7 @@ public class Obs003AuditHashChainTests
         ElapsedMs = 1,
         Decision = decision,
         ChainKey = AuditHashChain.DefaultChainKey
-    };
+    });
 
     private static ServiceProvider CreateProvider(string dbName)
     {
@@ -30,6 +31,8 @@ public class Obs003AuditHashChainTests
         var services = new ServiceCollection();
         services.AddDbContext<GatewayAuditDbContext>(o =>
             o.UseInMemoryDatabase(dbName, root));
+        // PLAN-69 (P-5): the verifier reads each agency the gateway knows; these rows have none (the platform tenant).
+        HRManagement.TestSupport.GatewayAudit.GatewayAuditTestHost.AddKnownAgencies(services, HRManagement.SharedKernel.Tenancy.NationalTenant.Id);
         return services.BuildServiceProvider();
     }
 

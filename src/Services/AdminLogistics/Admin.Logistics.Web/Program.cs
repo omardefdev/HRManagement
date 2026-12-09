@@ -1,3 +1,4 @@
+using HRManagement.SharedKernel.Tenancy;
 using HRManagement.ServiceDefaults.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using HRManagement.ServiceDefaults;
@@ -74,15 +75,21 @@ try
     if (seedProfile == SeedProfile.Acceptance)
         await AcceptanceLogisticsSeeder.SeedAsync(logisticsDb);
     else if (seedProfile == SeedProfile.Demo)
+    {
+        // PLAN-69 (P-6): the demo profile's seeds write the national tenant's rows (AcceptanceSeedExecution.TenantId) inside it.
+        using var national = TenantIdFlow.Enter(TenantDefaults.DefaultTenantId);
         await DemoLogisticsSeeder.SeedAsync(logisticsDb);
+    }
 
     if (app.Environment.IsDevelopment())
     {
         var reclassifyOnStartup = app.Configuration.GetValue("Assets:ReclassifyOnStartup", true);
         if (reclassifyOnStartup)
         {
-            var classifier = scope.ServiceProvider.GetRequiredService<IAssetClassifier>();
-            var count = await classifier.ReclassifyAllAsync();
+            // PLAN-69 (P-5): the development reclassification runs inside each known agency (one scope each).
+            var count = 0;
+            await TenantScope.RunForEachAsync(app.Services, "asset-reclassify-on-startup", async (services, _, ct) =>
+                count += await services.GetRequiredService<IAssetClassifier>().ReclassifyAllAsync(ct), CancellationToken.None, app.Logger);
             app.Logger.LogInformation("Asset policy reclassification applied to {Count} assets.", count);
         }
     }

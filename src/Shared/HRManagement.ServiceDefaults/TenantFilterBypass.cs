@@ -5,11 +5,11 @@ namespace HRManagement.ServiceDefaults;
 
 /// <summary>
 /// PLAN-69 (P-10): the purposes left. Background work, maintenance and provisioning run inside each agency (TenantScope) and lost theirs
-/// (with the two that no code used); a purpose this plan empties is removed, not kept for later.
+/// (with the two that no code used); the seeds write each agency inside it (P-6) and lost SeedInitialization; a purpose this plan
+/// empties is removed, not kept for later.
 /// </summary>
 public enum SystemTenantBypassPurpose
 {
-    SeedInitialization,
     PublicCareersPortal,
 
     /// <summary>

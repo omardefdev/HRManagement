@@ -22,8 +22,8 @@ public static class NationalSeedOrchestrator
         CancellationToken ct = default)
     {
         var tenantId = TenantDefaults.DefaultTenantId;
-        var previousTenantId = TenantIdFlow.Get();
-        TenantIdFlow.Set(tenantId);
+        // PLAN-69 (P-6): the national pack is written and checked inside the national tenant (a frame, restored on the way out).
+        var nationalFrame = TenantIdFlow.Enter(tenantId);
 
         try
         {
@@ -82,7 +82,7 @@ public static class NationalSeedOrchestrator
         }
         finally
         {
-            TenantIdFlow.Set(previousTenantId);
+            nationalFrame.Dispose();
         }
     }
 
@@ -113,7 +113,6 @@ public static class NationalSeedOrchestrator
         string digest,
         CancellationToken ct) =>
         db.SeedPackApplications
-            .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.SeedInitialization)
             .AnyAsync(
             p => p.TenantId == tenantId && p.PackId == packId && p.ReleaseDigest == digest, ct);
 }

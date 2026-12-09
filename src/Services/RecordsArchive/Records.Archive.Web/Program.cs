@@ -1,3 +1,4 @@
+using HRManagement.SharedKernel.Tenancy;
 using HRManagement.ServiceDefaults.Tenancy;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
@@ -65,7 +66,11 @@ try
         if (seedProfile == SeedProfile.Acceptance)
             await AcceptanceArchiveSeeder.SeedAsync(archiveDb);
         else
+        {
+            // PLAN-69 (P-6): the demo profile's seeds write the national tenant's rows (AcceptanceSeedExecution.TenantId) inside it.
+            using var national = TenantIdFlow.Enter(TenantDefaults.DefaultTenantId);
             await DemoArchiveSeeder.SeedAsync(archiveDb);
+        }
     }
 }
 catch (Exception ex) when (seedProfile != SeedProfile.Acceptance)

@@ -165,8 +165,8 @@ public class NationalSharedArchitectureTests
     }
 
     [Theory]
-    [InlineData("var x = db.WorkflowDefinitions\n    .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.SeedInitialization)", true)]
-    [InlineData("context.Set<PolicyTemplateVersion>().IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.SeedInitialization)", true)]
+    [InlineData("var x = db.WorkflowDefinitions\n    .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.NationalSharedRead)", true)]
+    [InlineData("context.Set<PolicyTemplateVersion>().IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.NationalSharedRead)", true)]
     [InlineData("db.ReferenceCatalogEntries.AsNoTracking().IgnoreTenantFilter(tenantContext)", true)]
     [InlineData("db.Employees.IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.BackgroundQueueProcessing)", false)]
     public void The_scan_finds_a_bypass_on_a_national_table(string code, bool national)

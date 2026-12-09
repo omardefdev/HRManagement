@@ -27,6 +27,13 @@ internal static class GatewayAuditTestHost
         return new GatewayAuditQueryService(db, services.BuildServiceProvider().GetRequiredService<IServiceScopeFactory>());
     }
 
+    /// <summary>The agencies a test's gateway knows (the registry the per-agency readers loop over).</summary>
+    public static IServiceCollection AddKnownAgencies(this IServiceCollection services, params Guid[] agencies)
+    {
+        services.AddSingleton<IKnownTenantSource>(new FixedSource(agencies));
+        return services;
+    }
+
     /// <summary>What the gateway's writer stores since PLAN-69 for a request with or without an agency.</summary>
     public static HRManagement.Gateway.Models.GatewayAuditEntry Row(HRManagement.Gateway.Models.GatewayAuditEntry entry)
     {

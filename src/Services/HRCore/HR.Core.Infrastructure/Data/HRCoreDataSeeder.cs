@@ -22,13 +22,14 @@ public static class HRCoreDataSeeder
         IServiceProvider? serviceProvider,
         CancellationToken ct = default)
     {
+        // PLAN-69 (P-6): the national defaults are written inside the national tenant, and each "already seeded?" check reads the
+        // scope it writes in (the national rows), under row-level security as under EF's filter.
+        using var national = TenantIdFlow.Enter(TenantDefaults.DefaultTenantId);
         await SeedDefaultTenantAsync(db, serviceProvider, ct);
         await SeedShiftsAsync(db, ct);
         await SeedPublicJobPostingsAsync(db, serviceProvider, ct);
 
-        if (await db.OrgUnits
-            .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.SeedInitialization)
-            .AnyAsync(ct))
+        if (await db.OrgUnits.AnyAsync(ct))
             return;
 
         var root = new OrgUnit
@@ -62,14 +63,11 @@ public static class HRCoreDataSeeder
         IServiceProvider? serviceProvider,
         CancellationToken ct)
     {
-        if (await db.Tenants
-            .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.SeedInitialization)
-            .AnyAsync(t => t.Id == TenantDefaults.DefaultTenantId, ct))
+        // Tenants is global (no TenantId, no filter, excluded from row-level security).
+        if (await db.Tenants.AnyAsync(t => t.Id == TenantDefaults.DefaultTenantId, ct))
             return;
 
-        var nextCount = await db.Tenants
-            .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.SeedInitialization)
-            .LongCountAsync(ct) + 1;
+        var nextCount = await db.Tenants.LongCountAsync(ct) + 1;
         var guard = serviceProvider?.GetService<INationalScopeGuard>();
         var err = guard?.CheckTenantCount(nextCount);
         if (err is not null)
@@ -92,9 +90,7 @@ public static class HRCoreDataSeeder
 
     private static async Task SeedShiftsAsync(HRCoreDbContext db, CancellationToken ct)
     {
-        if (await db.Shifts
-            .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.SeedInitialization)
-            .AnyAsync(ct))
+        if (await db.Shifts.AnyAsync(ct))
             return;
 
         db.Shifts.AddRange(
@@ -114,9 +110,7 @@ public static class HRCoreDataSeeder
         if (config?.GetValue("Seed:IncludeSamplePosting", false) != true)
             return;
 
-        if (await db.PublicJobPostings
-            .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.SeedInitialization)
-            .AnyAsync(ct))
+        if (await db.PublicJobPostings.AnyAsync(ct))
             return;
 
         db.PublicJobPostings.Add(new PublicJobPosting

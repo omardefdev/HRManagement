@@ -112,3 +112,30 @@ Finished (UTC): 2026-12-09T16:49:52Z (P1, with the trial run)
 - Results: unit filter 1255/1255; integration filter 101 + 15 green; architecture 447/447; wiring matrix 77/77 and
   int037-wiring-check PASS (docs/SERVICE_WIRING_MATRIX.md re-rendered).
 Finished (UTC): 2026-12-09T17:25:33Z (P2)
+
+## P3 — the seeds under RLS (in progress)
+Started (UTC): 2026-12-09T17:26Z (inventory by a read-only subagent, 17:24Z -> 17:37Z; careers inventory for P4 in parallel)
+- Receipts: `SeedPackReceipts` is created by each service's migration (13 OPS069_KnownTenants + HR.Core's OPS069_SeedPackReceipts),
+  so the bootstrap's TEN-002C puts it under RLS and no application role runs DDL; `EnsureTableAsync` creates it only where missing
+  (development databases). Every raw receipt command applies the receipt's agency (TenantSession.ApplyAsync); the runner checks
+  an agency's receipt inside that agency (it was checked with no agency before Push).
+- SeedInitialization removed from the enum: HRCoreDataSeeder, NationalSeedOrchestrator, BenefitPlanSeeder, CodePolicyUpgrades
+  (national frame, checks read the national rows they write); AcceptanceDataSeeder (pack guard reads each agency inside it, the
+  "already applied" check inside the agency frame); AcceptanceAuthSeeder (personas and roles read per tenant inside the tenant —
+  the national read made the first Acceptance start fail at `roles.Single`); AcceptanceFileStorageSeeder; the six HR.Core patches
+  (Reports and States checked their fixed ids outside agency A — a second start re-inserted them; MDM check moved inside the
+  agency). Demo profile: IT.Infra, Records.Archive, HR.Training, Admin.Logistics enter the national tenant around their demo
+  seeds (their Program.cs set no agency); Admin's development reclassification loops over the agencies (TenantScope).
+- Idempotence fixed (pre-existing, found by the test): BenefitPlanSeeder rewrote UpdatedAt at every start; the planning patch moved
+  its sample cost centres onto the positions a later patch adds (a second start rewrote 3 rows). Both now write only once.
+- File-reference client (P4 work in the tree): `Integration:FileStorageBaseUrl` added to the 7 services' appsettings.Development.json
+  and to 15 integration test hosts that set HrGateway:InternalBaseUrl (the client now calls File.Storage directly).
+- Test: integration Ops069SeedsPostgresTests (13): 12 services' acceptance seeders and HR.Core's real start-up (test host, national +
+  acceptance packs + patches + reports + maintenance), each twice as a NOSUPERUSER NOBYPASSRLS role under TEN-002C with
+  ThrowOnMissingTenant=true: three agencies written, no empty agency, second run writes nothing (counts of every tenant table by
+  agency). File.Storage's seed (object store) is proved by the stacks' start (AC-OPS-69g). 13/13 green.
+- Follow-ups of P2 found by the full unit run (8037/8043 before the fixes): Obs003 and AC-37's gateway tests now name the agencies the
+  gateway knows (rows stored as the writer stores them); the quarantine resolve integration test fetches the antiforgery token with a
+  fixed test user (P2 made the resolution validate one). The 3 Payroll consumer tests are P4's (the inbox refuses the empty agency).
+- Results: unit 8037 + the 6 fixed (12/12 rerun); integration Ops069Seeds 13/13, touched hosts 122 + quarantine 2/2.
+Finished (UTC): 2026-12-09T18:28:24Z (P3)
