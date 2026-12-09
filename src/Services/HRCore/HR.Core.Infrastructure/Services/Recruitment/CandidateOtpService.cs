@@ -56,7 +56,7 @@ public sealed record CandidateOtpVerifyResult(
 /// HCM-030 (PLAN-30 H2, D-4): one-time codes that open <c>/careers/my</c>.
 /// <list type="bullet">
 /// <item><see cref="RequestAsync"/> always answers <see cref="NeutralMessage"/>. It finds the citizen row by reference
-/// number + national id (the <c>PublicCareersPortal</c> bypass; the tenant comes from the row), refuses silently when the
+/// number + national id (inside each agency in turn, PLAN-69's CitizenReferenceLookup; the tenant comes from the row), refuses silently when the
 /// portal is locked, no contact can be used, or a code was sent less than <c>Recruitment:Portal:OtpResendSeconds</c> ago;
 /// otherwise it expires the active challenge, creates a new one (6 digits, HMAC only, <c>OtpValidityMinutes</c>) and sends
 /// it at once through the session-2 channel senders (preferred channel, else the other one). The linked recruitment
@@ -106,10 +106,9 @@ public sealed class CandidateOtpService(
                 return Neutral(CandidateOtpRequestOutcome.NotFound);
 
             var hash = PiiMask.Sha256Hex(nid);
-            var application = await db.CitizenApplications
-                .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.PublicCareersPortal)
-                .AsNoTracking()
-                .FirstOrDefaultAsync(a => a.ReferenceNumber == reference && (a.NationalIdHash == hash || a.NationalId == nid), ct);
+            // PLAN-69 (P-7): the reference carries no agency; it is looked for inside each agency in turn (CitizenReferenceLookup).
+            var application = await CitizenReferenceLookup.FindAsync(
+                db, a => a.ReferenceNumber == reference && (a.NationalIdHash == hash || a.NationalId == nid), ct);
             if (application is null)
                 return Neutral(CandidateOtpRequestOutcome.NotFound);
 
@@ -230,10 +229,7 @@ public sealed class CandidateOtpService(
             CitizenApplication? application = null;
             if (!string.IsNullOrEmpty(reference) && normalizedCode is not null)
             {
-                application = await db.CitizenApplications
-                    .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.PublicCareersPortal)
-                    .AsNoTracking()
-                    .FirstOrDefaultAsync(a => a.ReferenceNumber == reference, ct);
+                application = await CitizenReferenceLookup.FindAsync(db, a => a.ReferenceNumber == reference, ct);
             }
 
             if (application is null)
@@ -368,12 +364,10 @@ public sealed class CandidateOtpService(
 
     private IQueryable<CandidateOtpChallenge> Challenges(CitizenApplication application) =>
         db.CandidateOtpChallenges
-            .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.PublicCareersPortal)
             .Where(c => c.TenantId == application.TenantId && c.CitizenApplicationId == application.Id);
 
     private IQueryable<CitizenApplication> Applications(CitizenApplication application) =>
         db.CitizenApplications
-            .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.PublicCareersPortal)
             .Where(a => a.TenantId == application.TenantId && a.Id == application.Id);
 
     /// <summary>

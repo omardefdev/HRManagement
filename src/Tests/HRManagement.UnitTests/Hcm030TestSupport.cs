@@ -33,6 +33,8 @@ internal static class Hcm030TestSupport
     {
         public int Count { get; private set; }
 
+        public void Reset() => Count = 0;
+
         public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
         {
             Count++;
@@ -58,6 +60,11 @@ internal static class Hcm030TestSupport
             .Options;
         var db = new HRCoreDbContext(options);
         db.Database.EnsureCreated();
+        // PLAN-69 (P-7): the agency is in HR.Core's registry of agencies (Tenants), as on a server: the portal's anonymous lookups of
+        // a reference number look agency by agency through it.
+        db.Tenants.Add(new HRManagement.SharedKernel.Tenancy.Tenant { Id = TenantA, Code = "H30A", NameAr = "جهة اختبار", IsActive = true });
+        db.SaveChanges();
+        saves.Reset();
         return (db, saves);
     }
 

@@ -21,7 +21,8 @@ public class Hcm031AcceptanceSeedIntegrationTests(Hcm026PostgresFixture fixture)
 
         for (var pass = 0; pass < 2; pass++)
         {
-            await using var db = fixture.CreateContext(AcceptanceSeedIds.AgencyAId);
+            // PLAN-69 (P-6): as HR.Core's start-up runs it, the seed's context follows the agency each step enters (TenantIdFlow).
+            await using var db = fixture.CreateFlowContext();
             await AcceptanceDataSeeder.SeedAsync(db, NullLogger.Instance);
             await AcceptanceCandidateExperiencePatch.ApplyAsync(db, NullLogger.Instance);
             await AcceptanceCompetitionPatch.ApplyAsync(db, NullLogger.Instance);

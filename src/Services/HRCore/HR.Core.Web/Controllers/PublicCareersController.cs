@@ -40,9 +40,11 @@ public class PublicCareersController(
     public async Task<IActionResult> Index()
     {
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        // PLAN-69 (P-7): the listing spans the agencies: the declared public scope, row-level security admitting only what
+        // careers_public_read publishes (the funded position, which the page never showed, is no longer loaded).
+        using var publicScope = TenantIdFlow.EnterPublicScope();
         var postings = await PublicPostings()
             .Include(p => p.Requisition)
-                .ThenInclude(r => r!.FundedPosition)
             .Where(p => p.IsPublished && (p.ClosingDate == null || p.ClosingDate >= today))
             .Where(p => p.RequisitionId == null || (p.Requisition!.Status == RequisitionStatus.Published))
             .OrderByDescending(p => p.CreatedAt)
@@ -56,17 +58,21 @@ public class PublicCareersController(
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> Details(Guid id)
     {
-        var posting = await PublicPostings()
-            .Include(p => p.Requisition)
-                .ThenInclude(r => r!.FundedPosition)
-                    .ThenInclude(p => p!.OrgUnit)
-            .AsNoTracking()
-            .FirstOrDefaultAsync(p => p.Id == id);
+        // PLAN-69 (P-7): the posting is found in the public scope; its page is built inside the posting's agency.
+        PublicJobPosting? posting;
+        using (TenantIdFlow.EnterPublicScope())
+        {
+            posting = await PublicPostings()
+                .Include(p => p.Requisition)
+                .AsNoTracking()
+                .FirstOrDefaultAsync(p => p.Id == id);
+        }
         // HCM-026: a posting whose intake was closed by the job stays viewable (with a notice) while selection continues.
         var intakeClosed = posting?.Requisition?.IntakeClosedAt is not null
             || posting?.ClosingDate < DateOnly.FromDateTime(DateTime.UtcNow);
-        if (posting is null || (!posting.IsPublished && !intakeClosed) || !IsCareersVisible(posting))
+        if (posting is null || !ShownOnItsPage(posting, DateOnly.FromDateTime(DateTime.UtcNow)))
             return NotFound();
+        using var inAgency = InAgencyOf(posting.TenantId);
 
         // HCM-031: a competition is announced by one posting; its page carries the lines and the preference form.
         if (posting.RequisitionId is null && await competitionIntake.CompetitionIdForPostingAsync(posting.Id) is Guid competitionId)
@@ -87,15 +93,20 @@ public class PublicCareersController(
             return RedirectToAction(nameof(Index));
         }
 
-        var posting = await PublicPostings()
-            .Include(p => p.Requisition)
-                .ThenInclude(r => r!.FundedPosition)
-            .FirstOrDefaultAsync(p => p.Id == vm.PublicJobPostingId);
+        // PLAN-69 (P-7): the posting is found in the public scope; the application is checked and written inside its agency.
+        PublicJobPosting? posting;
+        using (TenantIdFlow.EnterPublicScope())
+        {
+            posting = await PublicPostings()
+                .Include(p => p.Requisition)
+                .FirstOrDefaultAsync(p => p.Id == vm.PublicJobPostingId);
+        }
         if (posting is null || !posting.IsPublished || !IsCareersVisible(posting))
         {
             TempData["Error"] = "الإعلان غير متاح للتقديم";
             return RedirectToAction(nameof(Index));
         }
+        using var inAgency = InAgencyOf(posting.TenantId);
 
         // HCM-031: a competition posting is applied to with line preferences on its own page, never as a legacy posting.
         if (posting.RequisitionId is null && await competitionIntake.CompetitionIdForPostingAsync(posting.Id) is Guid postedCompetitionId)
@@ -186,7 +197,7 @@ public class PublicCareersController(
             GraduationYear = vm.GraduationYear,
             YearsOfExperience = vm.YearsOfExperience,
             BirthDate = vm.BirthDate,
-            ReferenceNumber = (await codeGenerator.GenerateAsync(CodeGenerationRequests.CitizenReference())).Code,
+            ReferenceNumber = await CitizenReferenceAsync(),
             Status = CitizenApplicationStatus.Received,
             SubmittedAt = DateTime.UtcNow
         };
@@ -212,9 +223,14 @@ public class PublicCareersController(
     [HttpGet("competitions/{id:guid}")]
     public async Task<IActionResult> Competition(Guid id)
     {
-        var view = await competitionIntake.GetPublicAsync(id);
+        // PLAN-69 (P-7): the competition and its lines in the public scope (careers_public_read); the form's own data (document
+        // types, qualifications) inside the competition's agency.
+        HR.Core.Infrastructure.Services.Recruitment.Competitions.PublicCompetitionView? view;
+        using (TenantIdFlow.EnterPublicScope())
+            view = await competitionIntake.GetPublicAsync(id);
         if (view is null)
             return NotFound();
+        using var inAgency = InAgencyOf(view.Competition.TenantId);
         await PopulateCompetitionAsync(view, new CompetitionApplyViewModel { CompetitionId = id });
         return View(view);
     }
@@ -235,7 +251,11 @@ public class PublicCareersController(
             return RedirectToAction(nameof(Index));
         }
 
-        var view = await competitionIntake.GetPublicAsync(vm.CompetitionId);
+        // PLAN-69 (P-7): the competition is found in the public scope; the application is checked and written inside its agency.
+        HR.Core.Infrastructure.Services.Recruitment.Competitions.PublicCompetitionView? view;
+        using (TenantIdFlow.EnterPublicScope())
+            view = await competitionIntake.GetPublicAsync(vm.CompetitionId);
+        using var inAgency = view is null ? null : InAgencyOf(view.Competition.TenantId);
         var competition = view is null ? null : await competitionIntake.LoadForIntakeAsync(vm.CompetitionId, forPublicPortal: true);
         if (view is null || competition is null)
         {
@@ -314,7 +334,7 @@ public class PublicCareersController(
             GraduationYear = vm.GraduationYear,
             YearsOfExperience = vm.YearsOfExperience,
             BirthDate = vm.BirthDate,
-            ReferenceNumber = (await codeGenerator.GenerateAsync(CodeGenerationRequests.CitizenReference())).Code,
+            ReferenceNumber = await CitizenReferenceAsync(),
             Status = CitizenApplicationStatus.Received,
             SubmittedAt = DateTime.UtcNow
         };
@@ -343,6 +363,8 @@ public class PublicCareersController(
     [HttpGet("competitions/{id:guid}/results")]
     public async Task<IActionResult> CompetitionResults(Guid id, int page = 1)
     {
+        // PLAN-69 (P-7): the published results in the public scope (careers_public_read).
+        using var publicScope = TenantIdFlow.EnterPublicScope();
         var view = await competitionResults.GetPublicAsync(id, page, publicChannelOnly: true);
         return view is null ? NotFound() : View(view);
     }
@@ -350,6 +372,7 @@ public class PublicCareersController(
     [HttpGet("competitions/{id:guid}/results.pdf")]
     public async Task<IActionResult> CompetitionResultsPdf(Guid id)
     {
+        using var publicScope = TenantIdFlow.EnterPublicScope();
         var view = await competitionResults.GetPublicAsync(id, 1, publicChannelOnly: true);
         if (view is null)
             return NotFound();
@@ -389,18 +412,20 @@ public class PublicCareersController(
         }
 
         var hash = PiiMask.Sha256Hex(nationalId.Trim());
-        var application = await db.CitizenApplications
-            .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.PublicCareersPortal)
-            .AsNoTracking()
-            .FirstOrDefaultAsync(a =>
-                a.ReferenceNumber == referenceNumber
-                && (a.NationalIdHash == hash || a.NationalId == nationalId.Trim()));
+        var nid = nationalId.Trim();
+        // PLAN-69 (P-7): the reference carries no agency; it is looked for inside each agency in turn, and the status is read inside
+        // the agency of the row found.
+        var application = await HR.Core.Infrastructure.Services.Recruitment.CitizenReferenceLookup.FindAsync(db, a =>
+            a.ReferenceNumber == referenceNumber
+            && (a.NationalIdHash == hash || a.NationalId == nid));
 
         if (application is null)
         {
             ViewBag.NotFound = true;
             return View();
         }
+
+        using var inAgency = InAgencyOf(application.TenantId);
 
         // HCM-030 (B3): a linked application shows its real public status; legacy rows keep the citizen status.
         // HCM-030 (PLAN-30 I): this lookup needs no one-time code, so it shows the public status label only; the timeline,
@@ -511,9 +536,35 @@ public class PublicCareersController(
         }
     }
 
+    /// <summary>
+    /// PLAN-69 (P-7): the row's agency, entered for the rest of the request. Under row-level security every row has one (WITH CHECK
+    /// refuses the empty agency); a row without one exists only where no policy applies (an unstamped test database), and then
+    /// there is nothing to enter.
+    /// </summary>
+    private static IDisposable? InAgencyOf(Guid tenantId) => tenantId == Guid.Empty ? null : TenantIdFlow.Enter(tenantId);
+
+    /// <summary>
+    /// The candidate's reference: one national sequence for every agency (CodeGenerationRequests.CitizenReference), so it is
+    /// numbered inside the national tenant (PLAN-69: its counter is a national row), then the apply goes on in the posting's agency.
+    /// </summary>
+    private async Task<string> CitizenReferenceAsync()
+    {
+        using var national = TenantIdFlow.Enter(HRManagement.SharedKernel.Tenancy.NationalTenant.Id);
+        return (await codeGenerator.GenerateAsync(CodeGenerationRequests.CitizenReference())).Code;
+    }
+
     private IQueryable<PublicJobPosting> PublicPostings() =>
         db.PublicJobPostings
-            .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.PublicCareersPortal);
+            .ForPublicCareers();
+
+    /// <summary>
+    /// The product's definition of a posting published to the public: what its page shows — published, or its intake closed (by the
+    /// job or by its closing date) while selection continues — and, when it has a requisition, that requisition published.
+    /// PLAN-69 (P-7): careers_public_read admits exactly these rows; Ops069PublicCareersPolicyTests compares the two.
+    /// </summary>
+    public static bool ShownOnItsPage(PublicJobPosting posting, DateOnly today) =>
+        (posting.IsPublished || posting.Requisition?.IntakeClosedAt is not null || posting.ClosingDate < today)
+        && IsCareersVisible(posting);
 
     private static bool IsCareersVisible(PublicJobPosting posting)
     {

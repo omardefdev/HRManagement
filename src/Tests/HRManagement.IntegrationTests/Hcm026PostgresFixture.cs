@@ -41,6 +41,14 @@ public sealed class Hcm026PostgresFixture : IAsyncLifetime
             await _postgres.DisposeAsync();
     }
 
+    /// <summary>PLAN-69: a context whose agency follows TenantIdFlow, as the services' TenantContext does at start-up and in a job.</summary>
+    public HRCoreDbContext CreateFlowContext() =>
+        new(new DbContextOptionsBuilder<HRCoreDbContext>()
+                .UseNpgsql(_postgres!.GetConnectionString(), npgsql =>
+                    npgsql.MigrationsAssembly(typeof(HRCoreDbContext).Assembly.GetName().Name))
+                .Options,
+            HRManagement.ServiceDefaults.Tenancy.FlowTenantContext.Instance);
+
     public HRCoreDbContext CreateContext(Guid tenantId) =>
         new(new DbContextOptionsBuilder<HRCoreDbContext>()
                 .UseNpgsql(_postgres!.GetConnectionString(), npgsql =>

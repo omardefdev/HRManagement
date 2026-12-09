@@ -43,6 +43,25 @@ public static class TenantRlsMigrationHelper
         }
     }
 
+    /// <summary>
+    /// PLAN-69 (P-6): <see cref="EnableRls"/> for a table this migration may not own — a table created with IF NOT EXISTS that an
+    /// older database already had from another role. Hardened here when the migrating role owns it; otherwise the bootstrap's TEN-002C
+    /// (run as the owner) hardens it and verifies every tenant table.
+    /// </summary>
+    public static void EnableRlsIfOwned(MigrationBuilder migrationBuilder, string table) =>
+        migrationBuilder.Sql(
+            $$"""
+            DO $$
+            BEGIN
+                IF (SELECT pg_catalog.pg_get_userbyid(c.relowner) FROM pg_class c WHERE c.oid = to_regclass('public."{{table}}"')) = current_user THEN
+                    ALTER TABLE "{{table}}" ENABLE ROW LEVEL SECURITY;
+                    ALTER TABLE "{{table}}" FORCE ROW LEVEL SECURITY;
+                    DROP POLICY IF EXISTS tenant_isolation ON "{{table}}";
+                    CREATE POLICY tenant_isolation ON "{{table}}" USING ({{TenantPredicate}}) WITH CHECK ({{TenantPredicate}});
+                END IF;
+            END $$;
+            """);
+
     public static void DisableRls(MigrationBuilder migrationBuilder, params string[] tables)
     {
         foreach (var table in tables)
@@ -214,6 +233,88 @@ public static class TenantRlsMigrationHelper
             JOIN pg_namespace n ON n.oid = c.relnamespace
             WHERE p.polname = '{{NationalSharedReadPolicyName}}'
               AND NOT (n.nspname = 'public' AND c.relname = ANY ({{NationalTablesArray}}))
+        ) problems
+        ORDER BY problem;
+        """;
+
+    /// <summary>
+    /// PLAN-69 (P-7, D-69-2): the SELECT-only policy through which the careers portal's public scope (no agency in the session)
+    /// reads what <c>/careers</c> publishes, and nothing else. PostgreSQL ORs it with <c>tenant_isolation</c> for reads only;
+    /// INSERT, UPDATE and DELETE keep <c>tenant_isolation</c> alone, so no write passes through it.
+    /// </summary>
+    public const string PublicCareersReadPolicyName = "careers_public_read";
+
+    /// <summary>
+    /// The published-to-the-public predicate of each table, read from the code that shows it today (PublicCareersController,
+    /// CompetitionIntakeService, CompetitionResultsService). The order has no cycle: a posting looks at its requisition; a
+    /// requisition at its competition line; a line, a result version and an org unit at their competition or line; a competition
+    /// at its own columns only. A child row is admitted only when its parent is (the sub-select is itself under row security).
+    /// "Today" is the UTC date, as the code computes it.
+    /// </summary>
+    public static readonly IReadOnlyList<(string Table, string Predicate)> PublicCareersReadPolicies =
+    [
+        ("RecruitmentCompetitions",
+            Q("`AnnouncedAt` IS NOT NULL AND `Status` <> 'Cancelled' AND `PublishingChannel` IN ('PublicOnly', 'Both')")),
+        ("CompetitionLines",
+            Q("EXISTS (SELECT 1 FROM `RecruitmentCompetitions` c WHERE c.`Id` = `CompetitionLines`.`CompetitionId`)")),
+        ("CompetitionResultVersions",
+            Q("`Status` = 'Published' AND EXISTS (SELECT 1 FROM `RecruitmentCompetitions` c WHERE c.`Id` = `CompetitionResultVersions`.`CompetitionId` " +
+              "AND c.`CurrentResultVersionId` = `CompetitionResultVersions`.`Id`)")),
+        ("CompetitionResults",
+            Q("EXISTS (SELECT 1 FROM `CompetitionResultVersions` v WHERE v.`Id` = `CompetitionResults`.`ResultVersionId`)")),
+        ("OrgUnits",
+            Q("EXISTS (SELECT 1 FROM `CompetitionLines` l WHERE l.`OrgUnitId` = `OrgUnits`.`Id`)")),
+        ("RecruitmentRequisitions",
+            Q("`Status` = 'Published' AND (`PublishingChannel` IN ('PublicOnly', 'Both') " +
+              "OR EXISTS (SELECT 1 FROM `CompetitionLines` l WHERE l.`Id` = `RecruitmentRequisitions`.`CompetitionLineId`))")),
+        ("PublicJobPostings",
+            Q("(`RequisitionId` IS NULL OR EXISTS (SELECT 1 FROM `RecruitmentRequisitions` r WHERE r.`Id` = `PublicJobPostings`.`RequisitionId`)) " +
+              "AND (`IsPublished` OR `ClosingDate` < (now() AT TIME ZONE 'UTC')::date " +
+              "OR EXISTS (SELECT 1 FROM `RecruitmentRequisitions` r WHERE r.`Id` = `PublicJobPostings`.`RequisitionId` AND r.`IntakeClosedAt` IS NOT NULL))"))
+    ];
+
+    /// <summary>The predicates are written with ` for PostgreSQL's quoted identifiers.</summary>
+    private static string Q(string predicate) => predicate.Replace('`', '"');
+
+    private static string PublicCareersTablesArray =>
+        "ARRAY[" + string.Join(", ", PublicCareersReadPolicies.Select(p => $"'{p.Table}'")) + "]::text[]";
+
+    /// <summary>
+    /// PLAN-69 (P-7): the <c>careers_public_read</c> policies on the tables of <see cref="PublicCareersReadPolicies"/> this role owns.
+    /// The same as <c>scripts/sql/ops069-public-careers-read.sql</c> (a unit test compares them). Idempotent.
+    /// </summary>
+    public static string PublicCareersReadSql =>
+        "DO $$\nBEGIN\n" + string.Concat(PublicCareersReadPolicies.Select(p =>
+            $$"""
+                IF to_regclass('public."{{p.Table}}"') IS NOT NULL
+                   AND (SELECT pg_catalog.pg_get_userbyid(c.relowner) FROM pg_class c WHERE c.oid = to_regclass('public."{{p.Table}}"')) = current_user THEN
+                    EXECUTE 'DROP POLICY IF EXISTS {{PublicCareersReadPolicyName}} ON "{{p.Table}}"';
+                    EXECUTE $p$CREATE POLICY {{PublicCareersReadPolicyName}} ON "{{p.Table}}" AS PERMISSIVE FOR SELECT USING ({{p.Predicate}})$p$;
+                END IF;
+
+            """)) + "END $$;\n";
+
+    /// <summary>One row per problem: a listed table without the policy (or missing), or the policy on any other table, or not SELECT-only.</summary>
+    public static string VerifyPublicCareersReadSql =>
+        $$"""
+        SELECT problem FROM (
+            SELECT format('%s(missing)', t) AS problem
+            FROM unnest({{PublicCareersTablesArray}}) AS t
+            WHERE to_regclass(format('public.%I', t)) IS NULL
+               OR NOT EXISTS (
+                   SELECT 1 FROM pg_policy p
+                   WHERE p.polrelid = to_regclass(format('public.%I', t))
+                     AND p.polname = '{{PublicCareersReadPolicyName}}'
+                     AND p.polcmd = 'r'
+                     AND p.polpermissive
+                     AND p.polwithcheck IS NULL)
+            UNION ALL
+            SELECT format('%s(unexpected)', c.relname)
+            FROM pg_policy p
+            JOIN pg_class c ON c.oid = p.polrelid
+            JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE p.polname = '{{PublicCareersReadPolicyName}}'
+              AND NOT (n.nspname = 'public' AND c.relname = ANY ({{PublicCareersTablesArray}}))
         ) problems
         ORDER BY problem;
         """;

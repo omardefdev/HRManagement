@@ -137,7 +137,6 @@ public sealed class CandidatePortalSessionFilter(CandidatePortalSession sessions
             {
                 TenantIdFlow.Set(payload.TenantId);
                 var application = await db.CitizenApplications
-                    .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.PublicCareersPortal)
                     .AsNoTracking()
                     .Where(a => a.Id == payload.CitizenApplicationId && a.TenantId == payload.TenantId && a.AnonymizedAt == null)
                     .Select(a => new { a.PromotedRecruitmentApplicationId, a.ReferenceNumber })

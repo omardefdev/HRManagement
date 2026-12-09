@@ -1,3 +1,4 @@
+using HRManagement.ServiceDefaults;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -27,6 +28,8 @@ namespace HR.Core.Infrastructure.Migrations
                     PRIMARY KEY ("TenantId", "ServiceName", "PackId")
                 );
                 """);
+            // PLAN-69 (P-6): under row-level security like every tenant table (TEN-002C hardens it again on the server).
+            TenantRlsMigrationHelper.EnableRlsIfOwned(migrationBuilder, "SeedPackReceipts");
         }
 
         /// <inheritdoc />

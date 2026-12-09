@@ -1,3 +1,4 @@
+using HRManagement.ServiceDefaults;
 using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
@@ -48,6 +49,8 @@ namespace HR.Contracts.Infrastructure.Migrations
                     PRIMARY KEY ("TenantId", "ServiceName", "PackId")
                 );
                 """);
+            // PLAN-69 (P-6): under row-level security like every tenant table (TEN-002C hardens it again on the server).
+            TenantRlsMigrationHelper.EnableRlsIfOwned(migrationBuilder, "SeedPackReceipts");
         }
 
         /// <inheritdoc />
