@@ -294,11 +294,111 @@ Finished (UTC) P6: 2026-12-08T17:34:54Z
   - Not run: "Verify Docker builds" (--skip): every image was built from this tree in P6 and the migrator too; CI runs it.
 - 2026-12-08T18:47:10Z: release/plan-68 from main, the feature branch merged --no-ff, reports/plan68-pr.md, then plan035-prepush.
 
+- 19:54:39Z: pushed once (83e98666, after the local CI steps on that very commit: 93 passed, Verify Docker builds not run, 63 min;
+  the pre-push check: gitleaks, actionlint, cilocal, forbidden, nonprod, signatures PASS). PR #71, bound in the app, Auto-fix on.
+  (The first local run was on 3f89e7d6; the pre-push asks for HEAD, and two report commits came after it, so it ran again on HEAD.)
+
+## P8 - the demo server (started 2026-12-08T19:55Z)
+
+Server changes, each with its undo, as made:
+- 19:55:36Z backup /opt/hrm/backups/pre-plan68-20261208T195536Z (700; files 600): pg_dumpall.sql 124,917,727 bytes, 17 CREATE
+  DATABASE, the dump's completion line, env.backup (from /opt/hrm/shared/.env), SHA256SUMS verified. Undo: delete the folder.
+- 19:56:45Z GHCR build of release/plan-68, run 48148000215: 17 jobs green (images Trivy-clean and signed), 14 min 12 s.
+Read-only, before the deploy: running 59015cd07ac0 (on origin/main); server disk 36 GB free; the realm's users without tenant_id:
+the 15 service accounts only (no human); gateway_audit_db 80,159 rows, 0 with a link path, 0 security events with one.
+- The baseline picture (refresh-picture.ps1 -Baseline -DeployTag 83e986664713): 40 values, 481 tables, in 415 s. Two tries failed
+  first: the picture step's sign-in was refused because the script did not pass VPS_TARGET_IP (the client then dials 127.0.0.1);
+  fixed (34fd0d04, on the release branch, pushed with the server phase's other fixes).
+- 20:21:19Z-20:32:12Z deploy of 83e986664713 (scripts/vps/deploy.ps1 -Tag): 653 s; pull 263 s, up 221 s, bootstrap 95 s (gateway:
+  1 migration applied, TEN-002C verified), keycloak-reconcile 38 s, all healthy 32 s after up; smoke 51 pass, 0 fail. Undo:
+  scripts/vps/deploy.ps1 -Rollback (59015cd07ac0 from GHCR; the scrub stays, harmless).
+- The release: tag 83e986664713; 21 containers, 20 with a health check all healthy; the gateway runs Production with no override, so
+  ServiceAccountsOnly from its appsettings (the guard let it start); the scrub migration last in gateway_audit_db, 0 rows to scrub
+  (0 link rows before); the edge's access log JSON with remote_ip (the new filter loaded).
+- The after-deploy reading (refresh-picture.ps1 -Label after-deploy, 271 s) against the baseline: the deploy itself moved
+  file_storage_db audit rows (the deploy's smoke upload), hr_core_db.LegalRegimes and BenefitPlans and two AuditLogs rows (start-up
+  seeding re-asserts them at every boot: UpdatedAt 20:29:35Z), the gateway's migration history, Keycloak sessions.
+- 34fd0d04 pushed 20:47:19Z after the unit suite (5583/5585: two Hcm025PanelServerParityTests cases red under the full-suite load,
+  117/117 alone, green in both CI-local runs: a flake, recorded) and the format check (clean).
+- Pass 1 of the server checks from 20:52:23Z: 116 checks (PLAN-65's 100, 13 newer, this plan's 3), each alone; AC_OPS_36j left out
+  (it needs a deploy followed by a rollback, which this plan does not do).
+- 20:56:29Z the demo's Keycloak restarted once (no shutdown line in its log: an abrupt end at about 850 MiB of its 1 GiB), back in
+  44 s; the check then running (AC_IAM_50 delegate, passed) was not disturbed. Recorded for the owner (Keycloak's memory limit).
+- Pass 1, checks 1-39: all passed (the realm check through the sibling kcadm in 58 s, AC-OPS-39e's kcadm the same way, IAM-53's
+  screens 222 s).
+- **Downtime, 21:54Z-22:05:41Z:** check 40, AC_OPS_39_vps_f, recreates every service; RabbitMQ took a minute to be healthy, Compose
+  gave up on the dependency and left hrm-hr-gateway and hrm-admin-logistics-web created but not started: the edge answered 502.
+  Checks 41-54 then failed in seconds. Pass 1 stopped by its PID; the two containers started (docker start, in order) - 21
+  containers, 20 healthy, the edge back at 22:05:41Z. About 11 minutes without the gateway.
+  Fix in the check (not a looser assertion): after a failed up --force-recreate, one plain up -d completes the start; every service
+  must then be up; the first failure is kept in the evidence (recreateCompletedBySecondUp, firstUpFailure).
+- Pass 1 resumed from check 41 at 22:07:15Z (pass1b: 41-116, then 39f last).
+- Pass 1 ended 23:49:57Z: of 116, 107 passed (39f too, 421 s, this time with a clean recreate), 9 failed:
+  - 3 from this machine or a check: AC_SEP_60 release (a container "starting" at that moment; passes alone, 19 s - it ran beside
+    pass 1's current check for those seconds, read-only); AC_UX_67 destructive form (a 10 s browser wait; it flickered in PLAN-65
+    too; passes alone); AC_WF_45 job (the cycle line not in the last 2000 lines under load; check fixed to --since 5m; passes alone).
+  - 6 picture checks (LVA-57, PAY-54, PAY-58, PAY-59, SEP-60 backfill, SEP-60 nothing else moved): they compare with the state before
+    the deploy, and pass 1's own writing checks had moved those tables in their declared scopes before them (e.g. PAY-54's decisions
+    138 -> 143, LVA-57's attendance checksum). Their claim - the deploy moved nothing they compare - is proven another way: the
+    baseline reading and the after-deploy reading (taken before any check, by the checks' own expressions) are identical, 40 of 40.
+    Run once after a deploy, as PLAN-60/61 did; left out of pass 2 by name.
+- The comparisons (AC-V1T-68h): pass 1 moved 89 tables; 34 at first outside every declaration - side effects of declared writes the
+  declarations did not list, found by the rows' timestamps against each check's window (state histories, checklists, recruitment
+  criteria, payroll partitions and snapshots, an upload's files, the start-up seeding of the full recreate) and each service's audit
+  rows and inbox receipts (now the trail of a declared write); AC-OPS-36g named a non-existent table. After the declarations:
+  after-deploy -> pass2-start 89 moved, 0 undeclared; pass1 -> pass2-start 4 moved, 0 undeclared.
+- The server checks had written their evidence into the committed acceptance-evidence/ (PLAN-65's runner sets no evidence folder):
+  40 files moved to artifacts/plan68/vps/evidence-pass1/, the committed files restored, the runner now writes under artifacts/.
+- 1001e312 (the three check fixes, the declarations, the trail classes) pushed 00:13:52Z after the unit suite (8007/8007) and the
+  format check. Pass 2 from 00:13:59Z: 110 checks, 39f last.
+- Pass 2 ended 02:09:20Z (1 h 55 min): 106 passed; 39f passed (355 s; its recreate clean); 4 failed:
+  - AC_OPS_39_vps_e: kcadm's sign-in came back empty while the demo's Keycloak sat at 1019 MiB of its 1 GiB; alone after the recreate
+    (866 MiB) it passed in 62 s. For the owner: Keycloak's memory limit.
+  - AC_UX_67 destructive form, AC_WF_43 and AC_WF_44: Blocked by their gate, "No vacant funded position without a requisition": the
+    checks that make a requisition keep it by design (WF-43, WF-44, IAM-50 step two), so each pass uses up the demo's vacant funded
+    positions. Not run again (they would stay blocked); for the owner (a position to free, or the checks to cancel what they make).
+- The third reading (pass2, 222 s) against pass2-start: 94 tables moved, 0 outside every declared scope.
+- scripts/vps/smoke.ps1 -RequireIntegrationWiring: 51 pass, 0 fail (99 s).
+- The older checks write their evidence into acceptance-evidence/<AC>/vps by a fixed path whatever the environment says: pass 2's 40
+  files moved to artifacts/plan68/vps/evidence-pass2/, the committed files restored, as after pass 1.
+- The table (class, each pass, time): artifacts/plan68/vps/table.md, summarised in the final report.
+- The demo at the end: 83e986664713, 21 containers, 20 healthy, the edge answering; downtime 21:54Z-22:05:41Z (AC-OPS-39f's failed
+  recreate), and each full recreate's own minutes.
+
+Finished (UTC) P8: 2026-12-09T02:16:42Z
+
+
+## P9 - the merge, main's full run, the evidence PR
+
+- PR #71: 19/19 green on 1001e312 (main unmoved, 04e6a4c3); merged by `gh pr merge 71 --merge` 2026-12-09T02:17:11Z, merge commit
+  4f4bf961. The push run 48211831074 reused the PR's run (7 jobs skipped).
+- main's full run 48211888199 (workflow_dispatch on refs/heads/main, no inputs, 4f4bf961) from 02:17:41Z. Attempt 1 (to 03:20Z):
+  every stage green but meta; the CI job red on one unit test, Sep063RehireRulesTests.A_rehire_enables_only_the_login_a_separation_
+  disabled_with_the_default_role_only (a race in the test: it waits for the fake Keycloak user, then reads the login row the consumer
+  saves after that call; unchanged since PLAN-63, green in every other run); meta red because AC-QA-34a/d/e/f and 35a read the CI
+  job's results; the Acceptance merge red because of meta. Rerun the same day (P-16): the CI job (attempt 2, 03:21-04:0xZ) green;
+  meta and the merge, rerun with it in attempt 2, read the CI job while it ran and failed again; meta rerun alone after the green CI
+  job (attempt 3, from 04:04Z). The race is recorded as a test defect for SEP.
+- CodeQL: the gate on PR #71 lists 36 baseline entries that match no finding (CQ-log-forging-001 and -002 among them) - the same 36 as
+  on PR #70's run, so none was made stale by this plan; the baseline is left as it is (marking them Fixed is the security owner's).
+- main's full run 48211888199: green, 19/19 in its last attempt (attempt 3 ended 04:14:08Z); 104 rows: 90 Pass, 8 NotRun, 6 Stale,
+  no Fail or Blocked; AC-V1T-68 Pass 8/8 (fresh, 4f4bf961); every folder of the sixteen cards Pass. Artifact acceptance-evidence
+  (40.7 MB, 4742 files) downloaded in 92 s.
+- release/plan-68-evidence from main 4f4bf961: 4c2a65ce the evidence (screenshots and logs left out, the older vps/ folders kept;
+  395 old per-run files gone, 400 new; acceptance-baseline-validate.ps1 -Committed PASS online; 16 link paths, all [redacted], 0 raw);
+  cbb3f452 the sixteen cards' «الحالة» clause and «تشغيل CI» line point to 48211888199, still Blocked (no signature); the thesis
+  sync with -Apply updates no row; v1-doc-truth-validate.ps1 PASS.
+- The signature's dry run: a throwaway worktree artifacts/plan68/sig-dryrun from cbb3f452; the sixteen cards Done with a test line;
+  v1-doc-truth-validate with history and run lookup PASS; IAM-001's folder back to PR #70's evidence -> refused (commit 7a43823c not
+  in origin/main's history; the evidence of run 47919454105). Worktree removed; git status and git worktree list clean of it.
+- reports/plan68-final-report.md written (Actions: 2,039 job-minutes before the evidence PR).
+- 2026-12-09T04:21:00Z: the report and this file committed on the evidence branch; gitleaks; push; the evidence PR.
+
 ## Status
 
-P0-P6 committed. P7 next. No server change.
+PR #71 merged (4f4bf961); main's full run 48211888199 green; the evidence PR next. The demo runs 83e986664713.
 
 ## Next step
 
-P7: merge origin/main if it moved; the local gates (Release build -warnaserror, the local CI steps in a fresh clone with the build
-servers off, plan035-prepush); release/plan-68 (--no-ff), reports/plan68-pr.md, push, PR, wait on its checks.
+The evidence PR's checks green -> gh pr merge --merge; main = origin/main; both validators on main; the merge note on the local
+branch docs/plan-68-merge-note; the keep-awake process stopped by its PID.
