@@ -1,3 +1,4 @@
+using HRManagement.ServiceDefaults.Tenancy;
 using HR.Health.Domain.Entities;
 using HRManagement.ServiceDefaults;
 using HRManagement.SharedKernel.Entities;
@@ -31,6 +32,8 @@ public class HealthDbContext : TenantAwareDbContext
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.ConfigureIntegrationMessageReceipts();
+        // PLAN-69 (P-5): the agencies this service knows (a global table), the registry its system work loops over.
+        modelBuilder.ConfigureKnownTenants();
 
         modelBuilder.Entity<MedicalRecord>(entity =>
         {

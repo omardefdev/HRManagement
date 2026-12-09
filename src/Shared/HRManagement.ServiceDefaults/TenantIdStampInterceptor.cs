@@ -48,22 +48,28 @@ public sealed class TenantIdStampInterceptor(ITenantContext tenantContext) : Sav
     public override InterceptionResult<int> SavingChanges(
         DbContextEventData eventData, InterceptionResult<int> result)
     {
-        StampAndValidate(eventData.Context);
+        var written = StampAndValidate(eventData.Context);
+        // PLAN-69 (P-5): the first save of an agency's rows registers the agency in the service's KnownTenants.
+        if (eventData.Context is { } context && written.Count > 0)
+            HRManagement.ServiceDefaults.Tenancy.KnownTenantWrites.RegisterWritten(context, written);
         return base.SavingChanges(eventData, result);
     }
 
-    public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+    public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
         DbContextEventData eventData, InterceptionResult<int> result,
         CancellationToken cancellationToken = default)
     {
-        StampAndValidate(eventData.Context);
-        return base.SavingChangesAsync(eventData, result, cancellationToken);
+        var written = StampAndValidate(eventData.Context);
+        if (eventData.Context is { } context && written.Count > 0)
+            await HRManagement.ServiceDefaults.Tenancy.KnownTenantWrites.RegisterWrittenAsync(context, written, cancellationToken);
+        return await base.SavingChangesAsync(eventData, result, cancellationToken);
     }
 
-    private void StampAndValidate(DbContext? context)
+    private HashSet<Guid> StampAndValidate(DbContext? context)
     {
+        var written = new HashSet<Guid>();
         if (context is null)
-            return;
+            return written;
 
         var ambientTenantId = tenantContext.TenantId;
         var mayChooseTenant = tenantContext.IsPlatformOperator || TenantStampScope.IsExplicitAllowed;
@@ -79,6 +85,7 @@ public sealed class TenantIdStampInterceptor(ITenantContext tenantContext) : Sav
                 case EntityState.Added:
                     entry.Entity.TenantId = ResolveTenantForInsert(
                         entry.Entity.TenantId, ambientTenantId, mayChooseTenant, typeName);
+                    written.Add(entry.Entity.TenantId);
                     break;
                 case EntityState.Modified:
                     RejectTenantReassignment(entry, typeName, mayChooseTenant);
@@ -93,12 +100,15 @@ public sealed class TenantIdStampInterceptor(ITenantContext tenantContext) : Sav
                 case EntityState.Added:
                     entry.Entity.TenantId = ResolveTenantForInsert(
                         entry.Entity.TenantId, ambientTenantId, mayChooseTenant, nameof(OrgUnitSnapshot));
+                    written.Add(entry.Entity.TenantId);
                     break;
                 case EntityState.Modified:
                     RejectTenantReassignment(entry, nameof(OrgUnitSnapshot), mayChooseTenant);
                     break;
             }
         }
+
+        return written;
     }
 
     private static Guid ResolveTenantForInsert(

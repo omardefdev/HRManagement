@@ -1,3 +1,4 @@
+using HRManagement.ServiceDefaults.Tenancy;
 using HR.Core.Domain.Entities;
 using HRManagement.ServiceDefaults;
 using Microsoft.Extensions.DependencyInjection;
@@ -108,7 +109,24 @@ public sealed class CandidateRetentionJob(
         var acquired = await AdvisoryLeaderElection.TryRunAsLeaderAsync(
             db,
             AdvisoryLockKey,
-            async ct => runs = await service.RunAsync(request, ct),
+            async ct =>
+            {
+                if (request.TenantId is Guid one)
+                {
+                    // The screen: its admin's own agency.
+                    using (TenantIdFlow.Enter(one))
+                        runs = await service.RunAsync(request, ct);
+                    return;
+                }
+
+                // PLAN-69 (P-5): the job: every known agency, each inside itself and a scope of its own (the leader lock is taken once).
+                var all = new List<CandidateRetentionRun>();
+                await TenantScope.RunForEachAsync(scopeFactory, "candidate-retention",
+                    async (sp, tenant, c) => all.AddRange(
+                        await sp.GetRequiredService<CandidateRetentionService>().RunAsync(request with { TenantId = tenant }, c)),
+                    ct);
+                runs = all;
+            },
             cancellationToken);
         return acquired ? runs : null;
     }

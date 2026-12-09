@@ -1,3 +1,4 @@
+using HRManagement.ServiceDefaults.Tenancy;
 using File.Storage.Domain.Entities;
 using File.Storage.Domain.Enums;
 using HRManagement.ServiceDefaults;
@@ -109,6 +110,8 @@ public class FileStorageDbContext : TenantAwareDbContext
 
         modelBuilder.ConfigureFileReferenceOutbox();
         modelBuilder.ConfigureIntegrationMessageReceipts();
+        // PLAN-69 (P-5): the agencies this service knows (a global table), the registry its system work loops over.
+        modelBuilder.ConfigureKnownTenants();
         modelBuilder.ConfigureUtcDateTimeProperties();
         modelBuilder.ConfigureIdempotencyRecords();
         modelBuilder.ConfigureTenantQueryFilters(this);

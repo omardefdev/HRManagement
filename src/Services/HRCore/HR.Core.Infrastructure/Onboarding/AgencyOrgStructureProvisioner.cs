@@ -22,8 +22,8 @@ public sealed class AgencyOrgStructureProvisioner(
         if (orgStructure.Units.Count == 0)
             return Array.Empty<string>();
 
-        TenantIdFlow.Set(tenantId);
-        try
+        // PLAN-69 (P-5): inside the new agency (entered by AgencyProvisioningService for everything after its id exists).
+        using (TenantIdFlow.Enter(tenantId))
         {
             var ordered = TopologicalSort(orgStructure.Units);
             var idByCode = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
@@ -76,10 +76,6 @@ public sealed class AgencyOrgStructureProvisioner(
             await integration.PublishAllOrgUnitsAsync(ct);
 
             return ordered.Select(u => u.Code.Trim()).ToList();
-        }
-        finally
-        {
-            TenantIdFlow.Set(null);
         }
     }
 

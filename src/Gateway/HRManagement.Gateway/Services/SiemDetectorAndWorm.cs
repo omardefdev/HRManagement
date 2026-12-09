@@ -59,8 +59,12 @@ public sealed class SiemDetectorService(
         foreach (var rule in rules)
         {
             var since = DateTimeOffset.UtcNow.AddMinutes(-Math.Max(1, rule.WindowMinutes));
-            var count = await db.SecurityAuditEvents.AsNoTracking()
-                .CountAsync(e => e.EventType == rule.EventType && e.OccurredAtUtc >= since, ct);
+            // PLAN-69 (P-5): the events of every agency, each counted inside its agency.
+            var scopes = scope.ServiceProvider.GetRequiredService<IServiceScopeFactory>();
+            var count = (await GatewayAuditAgencies.ReadAllAsync<int>(scopes, "gateway-siem-detector",
+                    async (adb, agency, c) => [await adb.SecurityAuditEvents.AsNoTracking()
+                        .CountAsync(e => e.TenantId == agency && e.EventType == rule.EventType && e.OccurredAtUtc >= since, c)], ct, logger))
+                .Sum();
 
             if (count < rule.Threshold)
                 continue;
@@ -233,14 +237,18 @@ public sealed class AuditWormExporter(
         var auditDir = Path.Combine(root, "audit");
         Directory.CreateDirectory(auditDir);
 
-        var db = scope.ServiceProvider.GetRequiredService<GatewayAuditDbContext>();
-
+        // PLAN-69 (P-5): the rows of every agency, each read inside its agency, in the chain's order.
         var since = DateTimeOffset.UtcNow.AddDays(-1);
-        var rows = await db.AuditEntries.AsNoTracking()
-            .Where(x => x.OccurredAtUtc >= since && x.EventHash != "")
+        var rows = (await GatewayAuditAgencies.ReadAllAsync<GatewayAuditEntry>(scope.ServiceProvider.GetRequiredService<IServiceScopeFactory>(),
+                "gateway-audit-worm-export",
+                async (db, agency, c) => await db.AuditEntries.AsNoTracking()
+                    .Where(x => x.TenantId == agency && x.OccurredAtUtc >= since && x.EventHash != "")
+                    .OrderBy(x => x.Id)
+                    .Take(50_000)
+                    .ToListAsync(c), ct, logger))
             .OrderBy(x => x.Id)
             .Take(50_000)
-            .ToListAsync(ct);
+            .ToList();
 
         if (rows.Count == 0)
             return 0;

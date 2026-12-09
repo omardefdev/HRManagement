@@ -1,3 +1,4 @@
+using HRManagement.ServiceDefaults.Tenancy;
 using HR.Core.Infrastructure.Data;
 using HRManagement.ServiceDefaults;
 using HRManagement.ServiceDefaults.Messaging;
@@ -154,6 +155,8 @@ builder.Services.AddDbContext<HRCoreDbContext>((sp, options) =>
                sp.GetRequiredService<EmployeePiiMaterializationInterceptor>()));
 
 builder.Services.AddRepositories<HRCoreDbContext>();
+// PLAN-69 (P-5): HR.Core's registry of agencies is its Tenants table (a platform table); its system work loops over it.
+builder.Services.AddTenantsTableAsKnownTenants<HRCoreDbContext>();
 builder.Services.AddScoped<HR.Core.Infrastructure.Integration.EmployeeIntegrationService>();
 builder.Services.AddScoped<HR.Core.Web.Services.IEmployeeDetailsViewBuilder, HR.Core.Web.Services.EmployeeDetailsViewBuilder>();
 builder.Services.AddHrFileReferenceClient(builder.Configuration);
@@ -348,11 +351,17 @@ using (var scope = app.Services.CreateScope())
         await seeds.RunOptionalAsync("workflow-definition-health", () =>
             HR.Core.Infrastructure.Services.Workflow.WorkflowDefinitionHealthReport.RunAsync(coreDb, app.Logger));
         // Derived data (org-unit paths) and the org-unit publication, not seeds: a failure is a warning as before.
+        // PLAN-69 (P-5): every agency's units, each inside its agency and a scope of its own (no organization-maintenance bypass).
         await seeds.RunOptionalAsync("org-unit-paths", async () =>
         {
-            await scope.ServiceProvider.GetRequiredService<HR.Core.Infrastructure.OrgUnitPathService>().RecomputeAllAsync();
-            await scope.ServiceProvider.GetRequiredService<HR.Core.Infrastructure.Integration.OrgUnitIntegrationService>().PublishAllTenantsOrgUnitsAsync();
-            await OutboxScope.EnsureFlushedAsync(scope.ServiceProvider.GetRequiredService<HRCoreDbContext>());
+            var run = await HRManagement.ServiceDefaults.Tenancy.TenantScope.RunForEachAsync(app.Services, "org-unit-maintenance", async (sp, _, c) =>
+            {
+                await sp.GetRequiredService<HR.Core.Infrastructure.OrgUnitPathService>().RecomputeAllAsync(c);
+                await sp.GetRequiredService<HR.Core.Infrastructure.Integration.OrgUnitIntegrationService>().PublishAllTenantsOrgUnitsAsync(c);
+                await OutboxScope.EnsureFlushedAsync(sp.GetRequiredService<HRCoreDbContext>());
+            }, CancellationToken.None, app.Logger);
+            if (run.Failed.Count > 0)
+                throw new InvalidOperationException($"org-unit maintenance failed in {run.Failed.Count} agency(ies)");
         });
     }
     finally

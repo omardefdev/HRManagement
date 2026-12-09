@@ -1,5 +1,7 @@
 using HRManagement.Gateway.Data;
 using HRManagement.Gateway.Models;
+using HRManagement.ServiceDefaults;
+using Microsoft.Extensions.DependencyInjection;
 using HRManagement.SharedKernel.ViewModels;
 using Microsoft.EntityFrameworkCore;
 
@@ -38,8 +40,10 @@ public interface IGatewayAuditQueryService
     Task<GatewayAuditSearchResponse> SearchAsync(GatewayAuditSearchRequest request, GatewayAuditScope scope, CancellationToken cancellationToken);
 }
 
-public sealed class GatewayAuditQueryService(GatewayAuditDbContext db) : IGatewayAuditQueryService
+public sealed class GatewayAuditQueryService(GatewayAuditDbContext db, IServiceScopeFactory scopes) : IGatewayAuditQueryService
 {
+    private sealed record AgencySlice(int Total, int C401, int C403, int C502, List<GatewayAuditRowViewModel> Rows);
+
     public async Task<GatewayAuditSearchResponse> SearchAsync(GatewayAuditSearchRequest request, GatewayAuditScope scope, CancellationToken cancellationToken)
     {
         var pageSize = SearchFilterBase.ClampPageSize(request.PageSize, SearchFilterBase.GatewayAuditMaxPageSize);
@@ -74,14 +78,73 @@ public sealed class GatewayAuditQueryService(GatewayAuditDbContext db) : IGatewa
             };
         }
 
-        var query = db.AuditEntries.AsNoTracking().Where(x => x.OccurredAtUtc >= since);
-        // PLAN-51 (P-5): one agency's rows; the rows with no agency only for the platform.
-        if (!scope.AllTenants)
+        var hasCursor = !string.IsNullOrWhiteSpace(request.Cursor)
+            && KeysetCursor.TryDecodeLong(request.Cursor, out _, out _);
+        // Every agency's slice holds the rows a page could take from it; the page is cut from their union.
+        var perAgencyLimit = hasCursor ? pageSize + 1 : page * pageSize + 1;
+
+        List<AgencySlice> slices;
+        if (scope.AllTenants)
         {
+            // PLAN-51 (P-5): the platform sees every agency and the rows with no agency. PLAN-69: under row-level security each agency's
+            // rows are read inside it (the rows with no agency live under the platform tenant, marked).
+            slices = await GatewayAuditAgencies.ReadAllAsync<AgencySlice>(scopes, "gateway-audit-search",
+                async (adb, agency, c) => [await SliceAsync(adb.AuditEntries.AsNoTracking().Where(x => x.TenantId == agency),
+                    request, since, perAgencyLimit, hasCursor, c)],
+                cancellationToken);
+        }
+        else
+        {
+            // PLAN-51 (P-5): one agency's rows; never the rows that had no agency (PLAN-69 keeps them under the platform tenant).
             var tenantId = scope.TenantId!.Value;
-            query = query.Where(x => x.TenantId == tenantId);
+            using (TenantIdFlow.Enter(tenantId))
+            {
+                var own = db.AuditEntries.AsNoTracking().Where(x => x.TenantId == tenantId && !x.WithoutAgency);
+                slices = [await SliceAsync(own, request, since, perAgencyLimit, hasCursor, cancellationToken)];
+            }
         }
 
+        var merged = slices.SelectMany(s => s.Rows)
+            .OrderByDescending(x => x.OccurredAtUtc)
+            .ThenByDescending(x => x.Id);
+        var rows = (hasCursor ? merged : merged.Skip((page - 1) * pageSize))
+            .Take(pageSize + 1)
+            .ToList();
+
+        var hasMore = rows.Count > pageSize;
+        if (hasMore)
+            rows = rows.Take(pageSize).ToList();
+
+        string? nextCursor = null;
+        if (hasMore && rows.Count > 0)
+        {
+            var last = rows[^1];
+            nextCursor = KeysetCursor.Encode(last.OccurredAtUtc, last.Id);
+        }
+
+        return new GatewayAuditSearchResponse
+        {
+            Items = rows,
+            TotalCount = slices.Sum(s => s.Total),
+            Page = page,
+            PageSize = pageSize,
+            Count401 = slices.Sum(s => s.C401),
+            Count403 = slices.Sum(s => s.C403),
+            Count502 = slices.Sum(s => s.C502),
+            NextCursor = nextCursor,
+            HasMore = hasMore
+        };
+    }
+
+    private static async Task<AgencySlice> SliceAsync(
+        IQueryable<GatewayAuditEntry> source,
+        GatewayAuditSearchRequest request,
+        DateTimeOffset since,
+        int limit,
+        bool hasCursor,
+        CancellationToken cancellationToken)
+    {
+        var query = source.Where(x => x.OccurredAtUtc >= since);
         if (request.StatusCode is int code)
             query = query.Where(x => x.StatusCode == code);
         if (!string.IsNullOrWhiteSpace(request.CorrelationId))
@@ -103,21 +166,15 @@ public sealed class GatewayAuditQueryService(GatewayAuditDbContext db) : IGatewa
         IQueryable<GatewayAuditEntry> pageQuery = query
             .OrderByDescending(x => x.OccurredAtUtc)
             .ThenByDescending(x => x.Id);
-
-        if (!string.IsNullOrWhiteSpace(request.Cursor)
-            && KeysetCursor.TryDecodeLong(request.Cursor, out var cursorAt, out var cursorId))
+        if (hasCursor && KeysetCursor.TryDecodeLong(request.Cursor!, out var cursorAt, out var cursorId))
         {
             pageQuery = pageQuery.Where(x =>
                 x.OccurredAtUtc < cursorAt
                 || (x.OccurredAtUtc == cursorAt && x.Id < cursorId));
         }
-        else
-        {
-            pageQuery = pageQuery.Skip((page - 1) * pageSize);
-        }
 
         var rows = await pageQuery
-            .Take(pageSize + 1)
+            .Take(limit)
             .Select(x => new GatewayAuditRowViewModel
             {
                 Id = x.Id,
@@ -131,30 +188,7 @@ public sealed class GatewayAuditQueryService(GatewayAuditDbContext db) : IGatewa
                 ElapsedMs = x.ElapsedMs
             })
             .ToListAsync(cancellationToken);
-
-        var hasMore = rows.Count > pageSize;
-        if (hasMore)
-            rows = rows.Take(pageSize).ToList();
-
-        string? nextCursor = null;
-        if (hasMore && rows.Count > 0)
-        {
-            var last = rows[^1];
-            nextCursor = KeysetCursor.Encode(last.OccurredAtUtc, last.Id);
-        }
-
-        return new GatewayAuditSearchResponse
-        {
-            Items = rows,
-            TotalCount = totalCount,
-            Page = page,
-            PageSize = pageSize,
-            Count401 = counts?.C401 ?? 0,
-            Count403 = counts?.C403 ?? 0,
-            Count502 = counts?.C502 ?? 0,
-            NextCursor = nextCursor,
-            HasMore = hasMore
-        };
+        return new AgencySlice(totalCount, counts?.C401 ?? 0, counts?.C403 ?? 0, counts?.C502 ?? 0, rows);
     }
 
     /// <summary>PERF-002: default 24h; reject unbounded "all".</summary>

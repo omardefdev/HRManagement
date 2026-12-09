@@ -1,3 +1,4 @@
+using HRManagement.ServiceDefaults.Tenancy;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
 using HRManagement.ServiceDefaults;
@@ -46,6 +47,9 @@ builder.Services.AddHrFileReferenceClient(builder.Configuration);
 builder.Services.AddModuleAuthentication(builder.Configuration, builder.Environment);
 builder.Services.AddHrManagementAuthorizationPolicies();
 builder.Services.AddHrServiceHealthChecks<ArchiveDbContext>(builder.Configuration);
+
+// PLAN-69 (P-5): the agencies this service knows (KnownTenants), the registry its system work loops over.
+builder.Services.AddKnownTenants<ArchiveDbContext>();
 
 var app = builder.Build();
 app.UseHrProductionMiddleware(app.Configuration);

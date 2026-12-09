@@ -3,14 +3,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HRManagement.ServiceDefaults;
 
+/// <summary>
+/// PLAN-69 (P-10): the purposes left. Background work, maintenance and provisioning run inside each agency (TenantScope) and lost theirs
+/// (with the two that no code used); a purpose this plan empties is removed, not kept for later.
+/// </summary>
 public enum SystemTenantBypassPurpose
 {
     SeedInitialization,
-    BackgroundQueueProcessing,
-    TenantProvisioning,
-    OrganizationMaintenance,
-    PolicyResolution,
-    NationalReferenceLookup,
     PublicCareersPortal,
 
     /// <summary>
@@ -41,25 +40,6 @@ public static class TenantFilterBypass
         {
             throw new UnauthorizedAccessException(
                 "Tenant filter bypass requires an active platform enter-tenant session.");
-        }
-
-        return query.IgnoreQueryFilters();
-    }
-
-    /// <summary>
-    /// Reads a quarantined record for a platform-admin reconciliation operation. Quarantine
-    /// resolution is a platform concern, so it may need to locate the orphan before assigning
-    /// its tenant; the endpoint remains protected by the platform reconciliation policy.
-    /// </summary>
-    public static IQueryable<T> IgnoreTenantFilterForPlatformReconciliation<T>(
-        this IQueryable<T> query,
-        ITenantContext tenantContext)
-        where T : class
-    {
-        if (!tenantContext.IsPlatformOperator)
-        {
-            throw new UnauthorizedAccessException(
-                "Cross-tenant quarantine reconciliation requires the platform-admin role.");
         }
 
         return query.IgnoreQueryFilters();

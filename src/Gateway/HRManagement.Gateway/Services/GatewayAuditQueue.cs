@@ -1,3 +1,4 @@
+using HRManagement.ServiceDefaults.Tenancy;
 using System.Text.Json;
 using System.Threading.Channels;
 using HRManagement.Gateway.Data;
@@ -303,6 +304,16 @@ public sealed class GatewayAuditQueue : BackgroundService, IGatewayAuditQueue
         if (batch.Count == 0)
             return;
 
+        // PLAN-69 (P-5): every row lives in an agency; a request without one is kept under the platform tenant, marked, so none is lost.
+        foreach (var entry in batch)
+        {
+            if (GatewayAuditAgencies.IsWithout(entry.TenantId))
+            {
+                entry.TenantId = GatewayAuditAgencies.Of(null);
+                entry.WithoutAgency = true;
+            }
+        }
+
         var chainKey = AuditHashChain.DefaultChainKey;
 
         if (db.Database.IsRelational())
@@ -315,50 +326,48 @@ public sealed class GatewayAuditQueue : BackgroundService, IGatewayAuditQueue
                     ct);
             }
 
-            await AssignSequencesCoreAsync(db, batch, chainKey, ct);
-            await SealHashChainAsync(db, batch, ct);
-            await db.AuditEntries.AddRangeAsync(batch, ct);
+            var state = await AssignSequencesCoreAsync(db, batch, chainKey, ct);
+            await SealHashChainAsync(db, state, batch, ct);
+            await KnownTenantWrites.RegisterWrittenAsync(db, batch.Select(e => e.TenantId!.Value), ct);
+            // The chain's state is global; each agency's rows are inserted inside that agency (one command never mixes two).
             await db.SaveChangesAsync(ct);
+            foreach (var group in batch.GroupBy(e => e.TenantId!.Value))
+            {
+                using (TenantIdFlow.Enter(group.Key))
+                {
+                    await db.AuditEntries.AddRangeAsync(group, ct);
+                    await db.SaveChangesAsync(ct);
+                }
+            }
+
             await tx.CommitAsync(ct);
             return;
         }
 
-        await AssignSequencesCoreAsync(db, batch, chainKey, ct);
-        await SealHashChainAsync(db, batch, ct);
+        var memoryState = await AssignSequencesCoreAsync(db, batch, chainKey, ct);
+        await SealHashChainAsync(db, memoryState, batch, ct);
         await db.AuditEntries.AddRangeAsync(batch, ct);
         await db.SaveChangesAsync(ct);
     }
 
+    /// <summary>The next sequence number of the chain, from its state (a global table: no agency needed; PLAN-69).</summary>
     private static long ReadNextSequenceFromDb(GatewayAuditDbContext db)
     {
-        var chainKey = AuditHashChain.DefaultChainKey;
-        var state = db.AuditChainStates.Find(chainKey);
-        if (state is not null)
-            return state.LastSequence + 1;
-
-        var maxExisting = db.AuditEntries.AsNoTracking()
-            .Where(x => x.ChainKey == chainKey)
-            .Select(x => (long?)x.SequenceNumber)
-            .Max();
-        return (maxExisting ?? 0) + 1;
+        var state = db.AuditChainStates.Find(AuditHashChain.DefaultChainKey);
+        return (state?.LastSequence ?? 0) + 1;
     }
 
-    private static async Task AssignSequencesCoreAsync(
+    private static async Task<GatewayAuditChainState> AssignSequencesCoreAsync(
         GatewayAuditDbContext db,
         List<GatewayAuditEntry> batch,
         string chainKey,
         CancellationToken ct)
     {
-        if (batch.Count == 0)
-            return;
-
         var state = await db.AuditChainStates.FindAsync([chainKey], ct);
         if (state is null)
         {
-            var maxExisting = await db.AuditEntries.AsNoTracking()
-                .Where(x => x.ChainKey == chainKey)
-                .MaxAsync(x => (long?)x.SequenceNumber, ct) ?? 0;
-            state = new GatewayAuditChainState { ChainKey = chainKey, LastSequence = maxExisting };
+            // PLAN-69: the chain's head is its state (a global table); a chain without one starts at the genesis.
+            state = new GatewayAuditChainState { ChainKey = chainKey, LastSequence = 0 };
             db.AuditChainStates.Add(state);
         }
 
@@ -371,30 +380,53 @@ public sealed class GatewayAuditQueue : BackgroundService, IGatewayAuditQueue
 
         batch.Clear();
         batch.AddRange(ordered);
+        return state;
     }
 
     private static async Task SealHashChainAsync(
         GatewayAuditDbContext db,
+        GatewayAuditChainState state,
         List<GatewayAuditEntry> batch,
         CancellationToken ct)
     {
         var ordered = batch.OrderBy(x => x.SequenceNumber).ToList();
-        var last = await db.AuditEntries.AsNoTracking()
-            .Where(x => x.ChainKey == AuditHashChain.DefaultChainKey)
-            .OrderByDescending(x => x.Id)
-            .FirstOrDefaultAsync(ct);
-
-        var prev = last is not null && !string.IsNullOrEmpty(last.EventHash)
-            ? last.EventHash
-            : AuditHashChain.GenesisPrevHash;
+        var first = ordered[0].SequenceNumber;
+        var prev = state.LastEventHash;
+        if (string.IsNullOrEmpty(prev) && first > 1)
+            prev = await LastHashOfAnyAgencyAsync(db, state.ChainKey, first - 1, ct);
+        prev = string.IsNullOrEmpty(prev) ? AuditHashChain.GenesisPrevHash : prev;
         foreach (var entry in ordered)
         {
             AuditHashChain.Seal(entry, prev);
             prev = entry.EventHash;
         }
 
+        state.LastEventHash = prev;
         batch.Clear();
         batch.AddRange(ordered);
+    }
+
+    /// <summary>
+    /// The hash of the chain's entry <paramref name="sequence"/> when the state does not hold it yet (a chain sealed before PLAN-69):
+    /// looked up inside each known agency, as row-level security allows. A row with no agency cannot be found this way.
+    /// </summary>
+    private static async Task<string?> LastHashOfAnyAgencyAsync(GatewayAuditDbContext db, string chainKey, long sequence, CancellationToken ct)
+    {
+        var agencies = await db.Set<KnownTenant>().AsNoTracking().Select(t => t.Id).ToListAsync(ct);
+        foreach (var agency in agencies)
+        {
+            using (TenantIdFlow.Enter(agency))
+            {
+                var hash = await db.AuditEntries.AsNoTracking()
+                    .Where(x => x.ChainKey == chainKey && x.SequenceNumber == sequence)
+                    .Select(x => x.EventHash)
+                    .FirstOrDefaultAsync(ct);
+                if (!string.IsNullOrEmpty(hash))
+                    return hash;
+            }
+        }
+
+        return null;
     }
 
     private static GatewayAuditEntry CloneEntry(GatewayAuditEntry e) => new()
@@ -414,6 +446,7 @@ public sealed class GatewayAuditQueue : BackgroundService, IGatewayAuditQueue
         // PLAN-51 (§3): the agency and the AC-03 denial fields were dropped here, so no persisted row had a TenantId and the audit's tenant
         // filter could show an agency nothing. The hash chain already covers them (AuditHashChain), computed on this clone.
         TenantId = e.TenantId,
+        WithoutAgency = e.WithoutAgency,
         ScopeOrgUnitId = e.ScopeOrgUnitId,
         Reason = e.Reason,
         ResourceType = e.ResourceType,

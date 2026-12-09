@@ -69,3 +69,46 @@ Finished (UTC): 2026-12-09T13:46:34Z (P0)
 - Trial run (P-3 0.4), 16:42Z -> 16:49Z: prod-like stack from images 5aa3626b, hrm-bootstrap + *_app roles + mq_* users, Seed=Acceptance,
   ThrowOnMissingTenant=false (working-tree edit for the trial only, reverted). Result in reports/plan69-baseline.md «Trial run».
 Finished (UTC): 2026-12-09T16:49:52Z (P1, with the trial run)
+
+## P2 — system work, agency by agency (done)
+- Registry: `KnownTenants` (ServiceDefaults/Tenancy/KnownTenants.cs; global table, no TenantId column) in the 13 service databases
+  and gateway_audit_db (migrations OPS069_KnownTenants x13, OPS069_GatewayAuditAgencies); HR.Core uses its `Tenants` table
+  (AddTenantsTableAsKnownTenants). Filled by: the national tenant at start; the agencies the service's global AuditLogs name, at
+  start; the first save of an agency's rows (TenantIdStampInterceptor -> KnownTenantWrites, so a seeder that creates an agency
+  registers it at once); the shared consumer of IAgencyOnboarded (every service with consumers); and HR.Core's
+  `GET api/internal/agencies` (policy Service.HrCoreAgencyDirectory, scope hr-core.lookup) at start and daily, called by the six
+  services whose service account already holds hr-core.lookup (HR.Contracts, HR.Movements, Payroll, Admin.Logistics, Compliance,
+  Auth.Directory). Decision D-P2-1: no new scope or client in the realm for the other services (that would change the production
+  realm and wiring); they learn agencies by the four other paths. The gateway: national + its writers register (no bus, no S2S).
+- TenantScope.RunForEachAsync / RunForTenantsAsync (ServiceDefaults/Tenancy/TenantScope.cs): one agency per pass inside
+  TenantIdFlow.Enter and its own DI scope, failures isolated and logged by agency, a log line with the time per agency, and the
+  counter tenant_scope_runs_total{job,tenant,outcome}.
+- Jobs converted (bypass removed, leader lock once around the loop): file-reference outbox, inbox retention, outbox metrics, offer
+  expiry, intake close (+ competition lifecycle sites), reserve expiry, candidate notifications (17 sites), candidate retention
+  (agencies no longer read across), leave-schedule reconciler, workflow outcome reconciliation, hire commencement watch, file scan,
+  file GC (AllTenants gate kept: off = nothing tenant-owned is touched, as before). The four jobs that already found their agencies
+  in the global AuditLogs (approval sweep x3, pay-profile activation, asset retry, leaver reconciliation) keep that source and now
+  run through TenantScope.RunForTenantsAsync (D-P2-2: their tests prove that source under RLS).
+- HR.Core start-up org-unit maintenance loops over the agencies; provisioning runs inside the new agency; the quarantine
+  reconciliation moves an orphan by delete (inside the orphan's agency) + insert (inside the assigned one) in one transaction,
+  refused when other rows depend on it (a single UPDATE cannot cross agencies under WITH CHECK); its resolve now validates an
+  antiforgery token (GET api/tenant-quarantine/antiforgery; AC-08 fetches it).
+- The gateway's audit: each row inside its agency; a request without an agency -> the platform (national) tenant with
+  WithoutAgency=true (hashed only when set; an agency's auditor never sees it, the platform does); the chain's head kept in
+  gateway_audit_chain_state.LastEventHash; every cross-agency reader (platform search, chain verify, SIEM, WORM, retention,
+  journey) loops over KnownTenants with an explicit agency predicate (correct also under a superuser session); the context's agency
+  comes from TenantIdFlow only (FlowTenantContext).
+- Purposes removed from SystemTenantBypassPurpose: BackgroundQueueProcessing, TenantProvisioning, OrganizationMaintenance,
+  PolicyResolution, NationalReferenceLookup; IgnoreTenantFilterForPlatformReconciliation removed (no call site).
+- Messaging prerequisites done here: TenantIdConsumeFilter refuses an agency-bound message without the header
+  (missing-tenant-header, counted) and runs the platform messages (IAgencyOnboarded, IPolicyPublished, IReferenceDataChanged)
+  inside the national tenant (ConsumerTenantBinding); sends carry X-Tenant-ID like publications (saga timeouts).
+- Tests: unit Ops069TenantScopeTests (5); integration Ops069SystemWorkPostgresTests (4: file references for two agencies + a pass
+  outside the loop refused by name; org-unit paths for two agencies; the gateway's audit keeps every row incl. no-agency ones and
+  verifies; the gateway migration as a NOSUPERUSER owner moves the chain head and registers agencies, FORCE restored). Adapted
+  (meaning kept): GatewayAuditQueryServiceTests, Iam051 scope tests (rows as the writer stores them), FileGarbageCollection,
+  FileReferenceOutboxTenantDelivery, Hcm030 retention (one run per agency), FileReferenceTenantPipeline, Fs030 upload,
+  GatewayAuditPathScrub migration test (reads only the planted schema's columns), Hcm030 notification concurrency.
+- Results: unit filter 1255/1255; integration filter 101 + 15 green; architecture 447/447; wiring matrix 77/77 and
+  int037-wiring-check PASS (docs/SERVICE_WIRING_MATRIX.md re-rendered).
+Finished (UTC): 2026-12-09T17:25:33Z (P2)

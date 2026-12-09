@@ -122,7 +122,6 @@ public sealed class ReserveListService(
     public async Task<int> ExpireReserveAsync(DateOnly todayUtc, CancellationToken ct = default)
     {
         var due = await db.RecruitmentApplications
-            .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.BackgroundQueueProcessing)
             .Where(a => a.Status == RecruitmentApplicationStatus.ReserveListed
                         && a.ReserveUntil != null
                         && a.ReserveUntil < todayUtc

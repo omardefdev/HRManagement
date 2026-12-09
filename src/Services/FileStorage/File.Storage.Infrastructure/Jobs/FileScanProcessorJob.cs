@@ -1,3 +1,4 @@
+using HRManagement.ServiceDefaults.Tenancy;
 using File.Storage.Infrastructure.Services;
 using HRManagement.ServiceDefaults;
 using Microsoft.Extensions.DependencyInjection;
@@ -33,8 +34,12 @@ public sealed class FileScanProcessorJob(
                     AdvisoryLockKeys.FileScanProcessor,
                     async ct =>
                     {
-                        var platform = scope.ServiceProvider.GetRequiredService<FilePlatformService>();
-                        var completed = await platform.ProcessScanQueueAsync(ct);
+                        // PLAN-69 (P-5): the leader lock once; each known agency's queue inside that agency and a scope of its own
+                        // (before, the queue was read through a bypass that row-level security makes empty: no upload was scanned).
+                        var completed = 0;
+                        await TenantScope.RunForEachAsync(scopeFactory, "file-scan",
+                            async (sp, _, c) => completed += await sp.GetRequiredService<FilePlatformService>().ProcessScanQueueAsync(c),
+                            ct, logger);
                         activity?.SetTag("files.scanned", completed);
                         JobActivitySource.Cycles.Add(1, new KeyValuePair<string, object?>("job", "file-scan"));
                         if (completed > 0)

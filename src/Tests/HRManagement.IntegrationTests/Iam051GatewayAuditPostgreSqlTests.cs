@@ -17,7 +17,7 @@ public sealed class Iam051GatewayAuditPostgreSqlTests(PostgreSqlFixture fixture)
     private static readonly Guid AgencyB = Guid.Parse("b1000000-0000-0000-0000-00000000000b");
     private static readonly Guid AgencyC = Guid.Parse("c1000000-0000-0000-0000-00000000000c");
 
-    private static GatewayAuditEntry Row(Guid? tenantId, string corr, int status = 200) => new()
+    private static GatewayAuditEntry Row(Guid? tenantId, string corr, int status = 200) => HRManagement.TestSupport.GatewayAudit.GatewayAuditTestHost.Row(new()
     {
         OccurredAtUtc = DateTimeOffset.UtcNow.AddMinutes(-2),
         CorrelationId = corr,
@@ -28,7 +28,7 @@ public sealed class Iam051GatewayAuditPostgreSqlTests(PostgreSqlFixture fixture)
         ElapsedMs = 4,
         Decision = status == 403 ? "forbidden" : "allowed",
         TenantId = tenantId,
-    };
+    });
 
     private async Task<GatewayAuditDbContext> CreateAsync()
     {
@@ -48,7 +48,7 @@ public sealed class Iam051GatewayAuditPostgreSqlTests(PostgreSqlFixture fixture)
 
     private static async Task<(IReadOnlyList<string> Ids, int Count403)> SearchAsync(GatewayAuditDbContext db, GatewayAuditScope scope)
     {
-        var result = await new GatewayAuditQueryService(db).SearchAsync(new GatewayAuditSearchRequest { TimeRange = "1h" }, scope, CancellationToken.None);
+        var result = await HRManagement.TestSupport.GatewayAudit.GatewayAuditTestHost.QueryService(db).SearchAsync(new GatewayAuditSearchRequest { TimeRange = "1h" }, scope, CancellationToken.None);
         Assert.Equal(result.Items.Count, result.TotalCount);
         return (result.Items.Select(i => i.CorrelationId).Order(StringComparer.Ordinal).ToList(), result.Count403);
     }

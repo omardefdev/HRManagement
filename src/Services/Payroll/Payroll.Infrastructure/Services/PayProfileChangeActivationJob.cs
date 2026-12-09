@@ -1,3 +1,4 @@
+using HRManagement.ServiceDefaults.Tenancy;
 using HRManagement.ServiceDefaults;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -72,31 +73,16 @@ public sealed class PayProfileChangeActivationJob(
     {
         var tenants = await FindTenantsAsync(db, ct);
         var (applied, blocked) = (0, 0);
-        foreach (var tenantId in tenants)
+        // PLAN-69 (P-5): each agency inside itself and a scope of its own (the query filter and row security), through TenantScope; one
+        // agency must not hide the others.
+        await TenantScope.RunForTenantsAsync(scopeFactory, "pay-profile-change-activation", tenants, async (sp, tenantId, c) =>
         {
-            var previous = TenantIdFlow.Get();
-            TenantIdFlow.Set(tenantId);
-            try
-            {
-                // Its own scope: the agency's requests are read and written under its tenant only (the query filter and row security).
-                using var tenantScope = scopeFactory.CreateScope();
-                var activator = tenantScope.ServiceProvider.GetRequiredService<PayProfileChangeActivator>();
-                var summary = await activator.ActivateDueAsync(ct);
-                PayProfileChangeMetrics.SetBlocked(tenantId, summary.BlockedTotal);
-                summaries[tenantId] = summary;
-                applied += summary.Applied;
-                blocked += summary.BlockedTotal;
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                // One agency must not hide the others.
-                logger.LogError(ex, "Salary change activation failed for tenant {TenantId}.", tenantId);
-            }
-            finally
-            {
-                TenantIdFlow.Set(previous);
-            }
-        }
+            var summary = await sp.GetRequiredService<PayProfileChangeActivator>().ActivateDueAsync(c);
+            PayProfileChangeMetrics.SetBlocked(tenantId, summary.BlockedTotal);
+            summaries[tenantId] = summary;
+            applied += summary.Applied;
+            blocked += summary.BlockedTotal;
+        }, ct, logger);
 
         logger.LogInformation(
             "Salary change activation: {Tenants} tenant(s), {Applied} applied, {Blocked} scheduled and blocked.", tenants.Count, applied, blocked);

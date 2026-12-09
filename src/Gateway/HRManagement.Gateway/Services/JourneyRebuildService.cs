@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using HRManagement.Gateway.Data;
@@ -7,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 namespace HRManagement.Gateway.Services;
 
 public sealed class JourneyRebuildService(
-    GatewayAuditDbContext db,
+    IServiceScopeFactory scopes,
     IHttpClientFactory httpClientFactory,
     ILogger<JourneyRebuildService> logger) : IJourneyRebuildService
 {
@@ -19,9 +20,18 @@ public sealed class JourneyRebuildService(
         CancellationToken ct = default)
     {
         var corr = correlationId.Trim();
-        var httpEvents = await db.AuditEntries.AsNoTracking()
-            .Where(e => e.CorrelationId == corr)
-            .OrderBy(e => e.OccurredAtUtc).ThenBy(e => e.Id)
+        // PLAN-69 (P-5): a correlation's rows are read inside every agency the gateway knows (the endpoint is the platform's), each
+        // agency in its own context, then put back in time order.
+        var perAgency = await GatewayAuditAgencies.ReadAllAsync<(List<GatewayAuditEntry> Http, List<SecurityAuditEvent> Security)>(
+            scopes, "gateway-journey-rebuild",
+            async (db, agency, c) =>
+            [
+                (await db.AuditEntries.AsNoTracking().Where(e => e.TenantId == agency && e.CorrelationId == corr).ToListAsync(c),
+                 await db.SecurityAuditEvents.AsNoTracking().Where(e => e.TenantId == agency && e.CorrelationId == corr).ToListAsync(c))
+            ],
+            ct, logger);
+        var entries = perAgency.SelectMany(p => p.Http).OrderBy(e => e.OccurredAtUtc).ThenBy(e => e.Id).ToList();
+        var httpEvents = entries
             .Select(e => new JourneyHttpEventDto
             {
                 Id = e.Id,
@@ -32,10 +42,9 @@ public sealed class JourneyRebuildService(
                 Decision = e.Decision,
                 Reason = e.Reason
             })
-            .ToListAsync(ct);
+            .ToList();
 
-        var securityEvents = await db.SecurityAuditEvents.AsNoTracking()
-            .Where(e => e.CorrelationId == corr)
+        var securityEvents = perAgency.SelectMany(p => p.Security)
             .OrderBy(e => e.OccurredAtUtc)
             .Select(e => new JourneySecurityEventDto
             {
@@ -44,24 +53,16 @@ public sealed class JourneyRebuildService(
                 Resource = e.Resource,
                 OccurredAtUtc = e.OccurredAtUtc
             })
-            .ToListAsync(ct);
+            .ToList();
 
         var policyEvents = await FetchPolicyEventsAsync(corr, authorizationHeader, ct);
 
         var firstHttp = httpEvents.FirstOrDefault();
-        var tenantId = await db.AuditEntries.AsNoTracking()
-            .Where(e => e.CorrelationId == corr && e.TenantId != null)
-            .Select(e => e.TenantId)
-            .FirstOrDefaultAsync(ct);
-        var scopeId = await db.AuditEntries.AsNoTracking()
-            .Where(e => e.CorrelationId == corr && e.ScopeOrgUnitId != null)
-            .Select(e => e.ScopeOrgUnitId)
-            .FirstOrDefaultAsync(ct);
-
-        var user = await db.AuditEntries.AsNoTracking()
-            .Where(e => e.CorrelationId == corr && e.UserName != null)
-            .Select(e => e.UserName)
-            .FirstOrDefaultAsync(ct);
+        // The agency, the scope and the user of the journey, as before: the first row that names each (a row kept under the platform
+        // tenant because it had no agency names none).
+        var tenantId = entries.Where(e => e.TenantId != null && !e.WithoutAgency).Select(e => e.TenantId).FirstOrDefault();
+        var scopeId = entries.Where(e => e.ScopeOrgUnitId != null).Select(e => e.ScopeOrgUnitId).FirstOrDefault();
+        var user = entries.Where(e => e.UserName != null).Select(e => e.UserName).FirstOrDefault();
 
         var decisions = BuildDecisions(httpEvents, policyEvents, securityEvents);
         var gaps = DetectGaps(corr, httpEvents, policyEvents, securityEvents);

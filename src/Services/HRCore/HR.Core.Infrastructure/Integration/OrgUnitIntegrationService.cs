@@ -49,30 +49,16 @@ public class OrgUnitIntegrationService(HRCoreDbContext db, IPublishEndpoint publ
     }
 
     /// <summary>
-    /// The re-sync of HR.Core start-up, which has no tenant of its own: every tenant's units, each message under its
-    /// tenant (the consumers' inboxes need the header), in one save. PLAN-40 (AC-MSG-40h).
+    /// The re-sync of HR.Core start-up: the units of the agency the caller entered (PLAN-69: the start-up loops over the agencies with
+    /// TenantScope, so each message carries its agency in its header from TenantIdFlow, and no bypass is needed), in one save.
+    /// PLAN-40 (AC-MSG-40h).
     /// </summary>
     /// <returns>The number of units published.</returns>
     public async Task<int> PublishAllTenantsOrgUnitsAsync(CancellationToken ct = default)
     {
-        var units = await db.OrgUnits
-            .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.OrganizationMaintenance)
-            .AsNoTracking()
-            .ToListAsync(ct);
-
-        var scopeTenant = TenantIdFlow.Get();
-        try
-        {
-            foreach (var unit in units)
-            {
-                TenantIdFlow.Set(unit.TenantId);
-                await PublishOrgUnitChangedAsync(unit, false, ct);
-            }
-        }
-        finally
-        {
-            TenantIdFlow.Set(scopeTenant);
-        }
+        var units = await db.OrgUnits.AsNoTracking().ToListAsync(ct);
+        foreach (var unit in units)
+            await PublishOrgUnitChangedAsync(unit, false, ct);
 
         await db.SaveChangesAsync(ct);
         return units.Count;

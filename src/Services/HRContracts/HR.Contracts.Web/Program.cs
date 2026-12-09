@@ -1,3 +1,4 @@
+using HRManagement.ServiceDefaults.Tenancy;
 using MassTransit;
 using HR.Contracts.Application;
 using HR.Contracts.Infrastructure;
@@ -101,6 +102,11 @@ builder.Services.AddHrManagementAuthorizationPolicies();
 builder.Services.AddHrServiceHealthChecks<ContractsDbContext>(builder.Configuration);
 // PLAN-37 (§6): the SYR-003 legal pack: readiness fails without it, one start-up fingerprint line.
 builder.Services.AddServiceRegimePackCheck(builder.Configuration, builder.Environment);
+
+// PLAN-69 (P-5): the agencies this service knows (KnownTenants), the registry its system work loops over.
+builder.Services.AddKnownTenants<ContractsDbContext>();
+// PLAN-69 (P-5): HR.Core's list of agencies at start and once a day (its service account already holds an HR.Core scope).
+builder.Services.AddHrCoreAgencyDirectory(builder.Configuration);
 
 var app = builder.Build();
 app.UseHrProductionMiddleware(app.Configuration);

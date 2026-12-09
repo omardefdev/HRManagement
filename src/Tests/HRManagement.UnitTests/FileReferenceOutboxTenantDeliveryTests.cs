@@ -10,7 +10,8 @@ using Moq;
 namespace HRManagement.UnitTests;
 
 /// <summary>
-/// File-reference outbox across tenants: the dispatcher runs in a background scope with no tenant
+/// File-reference outbox across tenants (PLAN-69, P-5: the job runs the batch inside each known agency with TenantScope; before, it read
+/// every tenant's rows through a bypass that row-level security makes empty): the dispatcher runs in a background scope with no tenant
 /// (EffectiveTenantId = Guid.Empty), so it must read every tenant's due rows through the sanctioned bypass and send
 /// each row with its own TenantId as X-Tenant-ID. Before the fix it read under the tenant filter (no rows) and sent no
 /// tenant header.
@@ -21,7 +22,7 @@ public class FileReferenceOutboxTenantDeliveryTests
     private static readonly Guid TenantB = Guid.Parse("f1e00000-0000-4000-8000-00000000000b");
 
     [Fact]
-    public async Task Background_dispatch_delivers_every_tenants_rows_with_each_rows_tenant()
+    public async Task Each_agencys_dispatch_delivers_its_rows_with_each_rows_tenant()
     {
         await using var connection = Open();
         var fileA = Guid.NewGuid();
@@ -36,13 +37,19 @@ public class FileReferenceOutboxTenantDeliveryTests
         var delivery = new RecordingDelivery();
         await using (var background = BackgroundContext(connection))
         {
+            // A pass with no agency sees no agency's rows.
             Assert.Equal(Guid.Empty, background.EffectiveTenantId);
             Assert.Equal(0, await background.FileReferenceOutbox.CountAsync());
-
-            var processed = await FileReferenceOutboxDispatcherJob<HRCoreDbContext>.ProcessBatchAsync(
-                background, delivery, CancellationToken.None);
-            Assert.Equal(3, processed);
         }
+
+        var processed = 0;
+        foreach (var tenant in new[] { TenantA, TenantB })
+        {
+            await using var inside = TenantScoped(connection, tenant);
+            processed += await FileReferenceOutboxDispatcherJob<HRCoreDbContext>.ProcessBatchAsync(inside, delivery, CancellationToken.None);
+        }
+
+        Assert.Equal(3, processed);
 
         Assert.Equal(
             new List<(Guid TenantId, string Operation, Guid FileId)>
@@ -74,10 +81,10 @@ public class FileReferenceOutboxTenantDeliveryTests
         var file = Guid.NewGuid();
         await EnqueueAsync(connection, TenantB, o => o.EnqueueRegister(file, "hr-core:CandidateDocument:c:FileId"));
 
-        await using (var background = BackgroundContext(connection))
+        await using (var inside = TenantScoped(connection, TenantB))
         {
             var processed = await FileReferenceOutboxDispatcherJob<HRCoreDbContext>.ProcessBatchAsync(
-                background, new RecordingDelivery { Fail = true }, CancellationToken.None);
+                inside, new RecordingDelivery { Fail = true }, CancellationToken.None);
             Assert.Equal(0, processed);
         }
 
@@ -114,9 +121,9 @@ public class FileReferenceOutboxTenantDeliveryTests
         }
 
         Assert.Empty(delivery.Calls);
-        await using var check = BackgroundContext(connection);
+        // Read through a context with no tenant filter (design time), never a bypass.
+        await using var check = new HRCoreDbContext(new DbContextOptionsBuilder<HRCoreDbContext>().UseSqlite(connection).Options);
         var row = await check.FileReferenceOutbox
-            .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.BackgroundQueueProcessing)
             .AsNoTracking()
             .SingleAsync();
         Assert.Equal(FileReferenceOutboxStatus.Dead, row.Status);
@@ -168,14 +175,12 @@ public class FileReferenceOutboxTenantDeliveryTests
     }
 
     [Fact]
-    public void Dispatcher_reads_through_the_sanctioned_background_bypass()
+    public void Dispatcher_runs_inside_each_agency_with_no_bypass()
     {
         var source = System.IO.File.ReadAllText(Path.Combine(
             RepoRoot(), "src", "Shared", "HRManagement.ServiceDefaults", "FileReferenceOutboxDispatcher.cs"));
-        Assert.Contains(
-            ".IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.BackgroundQueueProcessing)",
-            source,
-            StringComparison.Ordinal);
+        Assert.Contains("TenantScope.RunForEachAsync", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("IgnoreTenantFilterForSystem", source, StringComparison.Ordinal);
         Assert.DoesNotContain("IgnoreQueryFilters", source, StringComparison.Ordinal);
     }
 

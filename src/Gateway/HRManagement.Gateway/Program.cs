@@ -1,4 +1,5 @@
 using HRManagement.ServiceDefaults;
+using HRManagement.ServiceDefaults.Tenancy;
 using HRManagement.ServiceDefaults.Localization;
 using HRManagement.ServiceDefaults.NationalScope;
 using HRManagement.ServiceDefaults.LegalControl;
@@ -144,8 +145,18 @@ builder.Services.AddDbContext<GatewayAuditDbContext>((sp, options) =>
     options.UseHrDatabaseProvider(
         builder.Configuration.GetConnectionString("GatewayAuditDb"),
         typeof(GatewayAuditDbContext).Assembly.FullName!);
-    options.AddInterceptors(sp.GetRequiredService<EvidenceImmutabilityInterceptor>());
+    options.AddInterceptors(
+        sp.GetRequiredService<EvidenceImmutabilityInterceptor>(),
+        // PLAN-69 (P-5): the audit's agency on every command, from TenantIdFlow only (FlowTenantContext): the code that reads or writes an
+        // agency's rows enters it; rows without an agency live under the platform tenant (GatewayAuditAgencies).
+        sp.GetRequiredService<GatewayAuditTenantSession>().Interceptor);
 });
+builder.Services.AddSingleton(sp => new GatewayAuditTenantSession(new NpgsqlTenantSessionInterceptor(
+    HRManagement.ServiceDefaults.Tenancy.FlowTenantContext.Instance,
+    HRManagement.ServiceDefaults.Tenancy.TenantSession.ThrowOnMissingTenant(sp.GetRequiredService<IConfiguration>()),
+    sp.GetService<ILogger<NpgsqlTenantSessionInterceptor>>())));
+// PLAN-69 (P-5): the agencies the audit holds rows of (KnownTenants in gateway_audit_db), registered by the writers before they write.
+builder.Services.AddKnownTenants<GatewayAuditDbContext>();
 builder.Services.Configure<EvidenceRepositoryOptions>(
     builder.Configuration.GetSection(EvidenceRepositoryOptions.SectionName));
 // PLAN-51 (§1, D-51-1): the self-service controllers per segment; /ui/ess exposes nothing else.

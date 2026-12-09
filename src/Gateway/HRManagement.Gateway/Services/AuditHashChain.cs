@@ -33,6 +33,10 @@ public static class AuditHashChain
             e.Reason ?? "",
             e.ResourceType ?? "",
             e.ResourceId ?? "");
+        // PLAN-69 (P-5): a row kept under the platform tenant because its request had no agency says so in its hash; rows without
+        // the mark hash as before, so every sealed row still verifies.
+        if (e.WithoutAgency)
+            payload += "|no-agency";
 
         var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(payload));
         return Convert.ToHexString(bytes).ToLowerInvariant();

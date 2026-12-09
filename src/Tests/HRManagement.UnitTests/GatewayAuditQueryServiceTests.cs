@@ -14,7 +14,7 @@ public class GatewayAuditQueryServiceTests
         await using var db = CreateDb();
         for (var i = 0; i < 150; i++)
         {
-            db.AuditEntries.Add(new GatewayAuditEntry
+            db.AuditEntries.Add(HRManagement.TestSupport.GatewayAudit.GatewayAuditTestHost.Row(new GatewayAuditEntry
             {
                 OccurredAtUtc = DateTimeOffset.UtcNow.AddMinutes(-i),
                 CorrelationId = $"corr-{i}",
@@ -24,11 +24,11 @@ public class GatewayAuditQueryServiceTests
                 StatusCode = 200,
                 ElapsedMs = 10,
                 Decision = "allowed"
-            });
+            }));
         }
         await db.SaveChangesAsync();
 
-        var svc = new GatewayAuditQueryService(db);
+        var svc = HRManagement.TestSupport.GatewayAudit.GatewayAuditTestHost.QueryService(db);
         var result = await svc.SearchAsync(new GatewayAuditSearchRequest(), GatewayAuditScope.Platform, CancellationToken.None);
 
         Assert.Null(result.Error);
@@ -42,7 +42,7 @@ public class GatewayAuditQueryServiceTests
     public async Task Rejects_unbounded_all_time_range()
     {
         await using var db = CreateDb();
-        var svc = new GatewayAuditQueryService(db);
+        var svc = HRManagement.TestSupport.GatewayAudit.GatewayAuditTestHost.QueryService(db);
         var result = await svc.SearchAsync(new GatewayAuditSearchRequest { TimeRange = "all" }, GatewayAuditScope.Platform, CancellationToken.None);
 
         Assert.NotNull(result.Error);
@@ -60,7 +60,7 @@ public class GatewayAuditQueryServiceTests
         }
         await db.SaveChangesAsync();
 
-        var svc = new GatewayAuditQueryService(db);
+        var svc = HRManagement.TestSupport.GatewayAudit.GatewayAuditTestHost.QueryService(db);
         var first = await svc.SearchAsync(new GatewayAuditSearchRequest { PageSize = 10 }, GatewayAuditScope.Platform, CancellationToken.None);
         Assert.Equal(10, first.Items.Count);
         Assert.NotNull(first.NextCursor);
@@ -84,7 +84,7 @@ public class GatewayAuditQueryServiceTests
             db.AuditEntries.Add(CreateEntry($"p-{i}", 200, DateTimeOffset.UtcNow.AddSeconds(-i)));
         await db.SaveChangesAsync();
 
-        var svc = new GatewayAuditQueryService(db);
+        var svc = HRManagement.TestSupport.GatewayAudit.GatewayAuditTestHost.QueryService(db);
         var result = await svc.SearchAsync(new GatewayAuditSearchRequest { PageSize = 9999 }, GatewayAuditScope.Platform, CancellationToken.None);
 
         Assert.Equal(SearchFilterBase.GatewayAuditMaxPageSize, result.PageSize);
@@ -101,7 +101,7 @@ public class GatewayAuditQueryServiceTests
             CreateEntry("c", 401));
         await db.SaveChangesAsync();
 
-        var svc = new GatewayAuditQueryService(db);
+        var svc = HRManagement.TestSupport.GatewayAudit.GatewayAuditTestHost.QueryService(db);
         var result = await svc.SearchAsync(new GatewayAuditSearchRequest { StatusCode = 403 }, GatewayAuditScope.Platform, CancellationToken.None);
 
         Assert.Equal(2, result.TotalCount);
@@ -118,14 +118,14 @@ public class GatewayAuditQueryServiceTests
             CreateEntry("corr-other", 401));
         await db.SaveChangesAsync();
 
-        var svc = new GatewayAuditQueryService(db);
+        var svc = HRManagement.TestSupport.GatewayAudit.GatewayAuditTestHost.QueryService(db);
         var result = await svc.SearchAsync(new GatewayAuditSearchRequest { CorrelationId = "target" }, GatewayAuditScope.Platform, CancellationToken.None);
 
         Assert.Equal(2, result.TotalCount);
         Assert.All(result.Items, x => Assert.Contains("target", x.CorrelationId, StringComparison.OrdinalIgnoreCase));
     }
 
-    private static GatewayAuditEntry CreateEntry(string corr, int code, DateTimeOffset? at = null) => new()
+    private static GatewayAuditEntry CreateEntry(string corr, int code, DateTimeOffset? at = null) => HRManagement.TestSupport.GatewayAudit.GatewayAuditTestHost.Row(new()
     {
         OccurredAtUtc = at ?? DateTimeOffset.UtcNow,
         CorrelationId = corr,
@@ -135,7 +135,7 @@ public class GatewayAuditQueryServiceTests
         StatusCode = code,
         ElapsedMs = 12,
         Decision = code == 403 ? "forbidden" : code == 401 ? "challenge" : "allowed"
-    };
+    });
 
     private static GatewayAuditDbContext CreateDb()
     {

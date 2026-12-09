@@ -1,3 +1,4 @@
+using HRManagement.ServiceDefaults.Tenancy;
 using HR.Contracts.Domain.Entities;
 using HR.Contracts.Domain.Enums;
 using HR.Contracts.Infrastructure.Sagas;
@@ -370,6 +371,8 @@ public class ContractsDbContext : TenantAwareDbContext
         modelBuilder.ConfigureMassTransitOutbox();
         modelBuilder.ConfigureIdempotencyRecords();
         modelBuilder.ConfigureIntegrationMessageReceipts();
+        // PLAN-69 (P-5): the agencies this service knows (a global table), the registry its system work loops over.
+        modelBuilder.ConfigureKnownTenants();
         modelBuilder.ConfigureProcessInterventions();
         modelBuilder.Entity<HR.Contracts.Infrastructure.Sagas.SeparationSagaState>(e =>
         {

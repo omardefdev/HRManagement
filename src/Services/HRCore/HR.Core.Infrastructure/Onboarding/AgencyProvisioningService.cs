@@ -60,12 +60,15 @@ public sealed class AgencyProvisioningService
         var existingTenant = await _db.Tenants.FirstOrDefaultAsync(t => t.Code == tenantCode, ct);
         if (existingTenant is not null && !dryRun)
         {
-            var alreadyApplied = await _db.SeedPackApplications
-                .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.TenantProvisioning)
-                .AnyAsync(
-                p => p.TenantId == existingTenant.Id
-                     && p.PackId == manifest.PackId
-                     && p.ReleaseDigest == manifest.ReleaseDigest, ct);
+            // PLAN-69 (P-5): read inside the existing agency (its rows are under row-level security); no bypass.
+            bool alreadyApplied;
+            using (TenantIdFlow.Enter(existingTenant.Id))
+            {
+                alreadyApplied = await _db.SeedPackApplications.AnyAsync(
+                    p => p.TenantId == existingTenant.Id
+                         && p.PackId == manifest.PackId
+                         && p.ReleaseDigest == manifest.ReleaseDigest, ct);
+            }
             if (alreadyApplied)
             {
                 _logger.LogInformation(
@@ -130,6 +133,11 @@ public sealed class AgencyProvisioningService
             steps.Add("ReuseExistingTenant");
             warnings.Add($"Tenant code {tenantCode} already exists");
         }
+
+        // PLAN-69 (P-5): everything after the agency's id exists (its units, reference subset, packs, the recorded application and the
+        // messages they publish) is written inside the new agency, so row-level security admits each row and each message carries it.
+        // The Tenants row above is global. A platform admin inside another agency's session is refused by the policy (fails closed).
+        using var insideAgency = TenantIdFlow.Enter(tenantId);
 
         IReadOnlyList<string> orgUnitCodes = Array.Empty<string>();
         if (manifest.OrgStructure.Units.Count > 0)

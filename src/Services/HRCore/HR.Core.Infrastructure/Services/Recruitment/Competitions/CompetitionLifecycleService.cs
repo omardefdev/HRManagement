@@ -450,9 +450,9 @@ public sealed class CompetitionLifecycleService(
     internal static async Task StageIntakeCloseAsync(HRCoreDbContext db, RecruitmentCompetition competition, DateTime nowUtc, CancellationToken ct)
     {
         await CloseChannelsAsync(db, competition, ct);
-        var lineIds = await db.CompetitionLines.IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.BackgroundQueueProcessing)
+        var lineIds = await db.CompetitionLines
             .Where(l => l.TenantId == competition.TenantId && l.CompetitionId == competition.Id).Select(l => l.Id).ToListAsync(ct);
-        var requisitions = await db.RecruitmentRequisitions.IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.BackgroundQueueProcessing)
+        var requisitions = await db.RecruitmentRequisitions
             .Where(r => r.TenantId == competition.TenantId && r.CompetitionLineId != null && lineIds.Contains(r.CompetitionLineId.Value) && r.IntakeClosedAt == null)
             .ToListAsync(ct);
         foreach (var requisition in requisitions)
@@ -544,14 +544,14 @@ public sealed class CompetitionLifecycleService(
     {
         if (competition.PublicJobPostingId is Guid postingId)
         {
-            var posting = await db.PublicJobPostings.IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.BackgroundQueueProcessing)
+            var posting = await db.PublicJobPostings
                 .FirstOrDefaultAsync(p => p.TenantId == competition.TenantId && p.Id == postingId, ct);
             if (posting is not null)
                 posting.IsPublished = false;
         }
         if (competition.InternalVacancyId is Guid vacancyId)
         {
-            var vacancy = await db.InternalVacancies.IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.BackgroundQueueProcessing)
+            var vacancy = await db.InternalVacancies
                 .FirstOrDefaultAsync(v => v.TenantId == competition.TenantId && v.Id == vacancyId, ct);
             if (vacancy is not null)
                 vacancy.IsOpen = false;

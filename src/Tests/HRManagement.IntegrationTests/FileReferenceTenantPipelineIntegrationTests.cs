@@ -18,12 +18,16 @@ namespace HRManagement.IntegrationTests;
 public class FileReferenceTenantPipelineIntegrationTests(FileReferenceTenantPipelineFixture fixture)
     : IClassFixture<FileReferenceTenantPipelineFixture>
 {
+    /// <summary>The agencies of the running test (xUnit makes an instance per test).</summary>
+    private readonly List<Guid> _tenants = [];
+
     [SkippableFact]
     public async Task Background_dispatcher_registers_and_releases_each_tenants_files_in_their_own_tenant()
     {
         Skip.IfNot(fixture.Available, fixture.UnavailableReason);
         var tenantA = Guid.NewGuid();
         var tenantB = Guid.NewGuid();
+        _tenants.AddRange([tenantA, tenantB]);
         var fileA = await fixture.ServiceUploadAsync(tenantA);
         var fileB = await fixture.ServiceUploadAsync(tenantB);
         var holderA = $"hr-core:CandidateDocument:{Guid.NewGuid():N}:FileId";
@@ -59,7 +63,6 @@ public class FileReferenceTenantPipelineIntegrationTests(FileReferenceTenantPipe
         await using (var files = fixture.CreateFileStorageContext(tenantB))
         {
             var record = await files.Files.AsNoTracking()
-                .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.BackgroundQueueProcessing)
                 .SingleAsync(f => f.Id == fileB);
             Assert.Equal(0, record.ReferenceCount);
             Assert.Equal(FileRecordStatus.PendingPurge, record.Status);
@@ -77,6 +80,7 @@ public class FileReferenceTenantPipelineIntegrationTests(FileReferenceTenantPipe
         Skip.IfNot(fixture.Available, fixture.UnavailableReason);
         var tenantA = Guid.NewGuid();
         var tenantB = Guid.NewGuid();
+        _tenants.AddRange([tenantA, tenantB]);
         var orphanA = await fixture.ServiceUploadAsync(tenantA, "orphan-a.pdf");
         var freshA = await fixture.ServiceUploadAsync(tenantA, "fresh-a.pdf");
         var orphanB = await fixture.ServiceUploadAsync(tenantB, "orphan-b.pdf");
@@ -100,17 +104,18 @@ public class FileReferenceTenantPipelineIntegrationTests(FileReferenceTenantPipe
         await using (var scope = fixture.FileStorage.Services.CreateAsyncScope())
         {
             var platform = scope.ServiceProvider.GetRequiredService<FilePlatformService>();
-            await platform.CollectGarbageAsync(allTenants: false);
+            await platform.CollectGarbageAsync();
             await AssertFileStatusAsync(tenantA, orphanA, FileRecordStatus.Pending);
             await AssertFileStatusAsync(tenantB, orphanB, FileRecordStatus.Pending);
 
-            await platform.CollectGarbageAsync(allTenants: true);
+            // PLAN-69 (P-5): the job with AllTenants runs the pass inside each agency, a scope of its own each (TenantScope).
+            await EachTenantAsync(fixture.FileStorage.Services, [tenantA, tenantB], p => p.CollectGarbageAsync());
             await AssertFileStatusAsync(tenantA, orphanA, FileRecordStatus.PendingPurge);
             await AssertFileStatusAsync(tenantB, orphanB, FileRecordStatus.PendingPurge);
             await AssertFileStatusAsync(tenantA, freshA, FileRecordStatus.Pending);
             await AssertFileStatusAsync(tenantB, usedB, FileRecordStatus.Active);
 
-            await platform.ProcessPurgeQueueAsync(allTenants: true);
+            await EachTenantAsync(fixture.FileStorage.Services, [tenantA, tenantB], p => p.ProcessPurgeQueueAsync());
         }
 
         await AssertFileStatusAsync(tenantA, orphanA, FileRecordStatus.Deleted);
@@ -147,16 +152,31 @@ public class FileReferenceTenantPipelineIntegrationTests(FileReferenceTenantPipe
     }
 
     /// <summary>One dispatcher cycle exactly as the hosted job runs it: background scope, advisory lock, HTTP delivery.</summary>
+    /// <summary>
+    /// The dispatcher job's pass: the leader lock once, then each agency's rows inside that agency (PLAN-69, TenantScope's loop over
+    /// the known agencies; here the test's two).
+    /// </summary>
     private async Task<int> DispatchAsync(ServiceProvider services)
     {
-        await using var scope = services.CreateAsyncScope();
-        await using var db = fixture.CreateHrCoreContext(null);
+        await using var leader = fixture.CreateHrCoreContext(null);
         var processed = -1;
         var acquired = await AdvisoryLeaderElection.TryRunAsLeaderAsync(
-            db,
+            leader,
             AdvisoryLockKeys.FileReferenceOutbox,
-            async ct => processed = await FileReferenceOutboxDispatcherJob<HRCoreDbContext>.ProcessBatchAsync(
-                db, scope.ServiceProvider.GetRequiredService<HttpFileReferenceClient>(), ct));
+            async ct =>
+            {
+                processed = 0;
+                foreach (var tenant in _tenants)
+                {
+                    using (TenantIdFlow.Enter(tenant))
+                    {
+                        await using var scope = services.CreateAsyncScope();
+                        await using var db = fixture.CreateHrCoreContext(tenant);
+                        processed += await FileReferenceOutboxDispatcherJob<HRCoreDbContext>.ProcessBatchAsync(
+                            db, scope.ServiceProvider.GetRequiredService<HttpFileReferenceClient>(), ct);
+                    }
+                }
+            });
         Assert.True(acquired);
         return processed;
     }
@@ -187,5 +207,17 @@ public class FileReferenceTenantPipelineIntegrationTests(FileReferenceTenantPipe
         public Guid? TenantId { get; } = tenantId;
         public bool IsPlatformOperator => false;
         public Guid RequireTenantId() => tenantId;
+    }
+
+    private static async Task EachTenantAsync(IServiceProvider services, Guid[] tenants, Func<FilePlatformService, Task<int>> pass)
+    {
+        foreach (var tenant in tenants)
+        {
+            using (HRManagement.ServiceDefaults.TenantIdFlow.Enter(tenant))
+            {
+                await using var scope = services.CreateAsyncScope();
+                await pass(scope.ServiceProvider.GetRequiredService<FilePlatformService>());
+            }
+        }
     }
 }

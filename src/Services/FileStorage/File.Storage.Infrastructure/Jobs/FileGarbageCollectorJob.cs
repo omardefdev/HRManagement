@@ -1,3 +1,4 @@
+using HRManagement.ServiceDefaults.Tenancy;
 using File.Storage.Infrastructure.Services;
 using HRManagement.ServiceDefaults;
 using Microsoft.Extensions.Configuration;
@@ -59,9 +60,18 @@ public sealed class FileGarbageCollectorJob(
                     AdvisoryLockKeys.FileGarbageCollector,
                     async ct =>
                     {
-                        var platform = scope.ServiceProvider.GetRequiredService<FilePlatformService>();
-                        var marked = await platform.CollectGarbageAsync(allTenants, ct);
-                        var purged = await platform.ProcessPurgeQueueAsync(allTenants, ct);
+                        // PLAN-69 (P-5): with AllTenants on, each known agency inside itself and a scope of its own; off, tenant-owned
+                        // files are neither collected nor purged (as before: the job had no tenant).
+                        var (marked, purged) = (0, 0);
+                        if (allTenants)
+                        {
+                            await TenantScope.RunForEachAsync(scopeFactory, "file-gc", async (sp, _, c) =>
+                            {
+                                var platform = sp.GetRequiredService<FilePlatformService>();
+                                marked += await platform.CollectGarbageAsync(c);
+                                purged += await platform.ProcessPurgeQueueAsync(c);
+                            }, ct, logger);
+                        }
                         activity?.SetTag("files.marked", marked);
                         activity?.SetTag("files.purged", purged);
                         activity?.SetTag("files.all_tenants", allTenants);

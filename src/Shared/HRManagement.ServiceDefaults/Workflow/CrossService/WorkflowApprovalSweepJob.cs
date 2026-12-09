@@ -102,34 +102,25 @@ public sealed class WorkflowApprovalSweepJob<TStore>(
     private async Task SweepAllTenantsAsync(TStore leaderStore, CancellationToken ct)
     {
         WorkflowOutcomeGuard.TouchMetric(leaderStore.EntityType);
-        var tenants = await leaderStore.ListTenantsAsync(ct);
         var (stale, applied) = (0, 0);
 
-        foreach (var tenantId in tenants)
-        {
-            var previous = TenantIdFlow.Get();
-            TenantIdFlow.Set(tenantId);
-            try
+        // PLAN-69 (P-5): the agencies that ever saved such a record (a source outside row security), each inside itself and a scope of
+        // its own (TenantScope); one agency's failure does not hide the others.
+        var run = await HRManagement.ServiceDefaults.Tenancy.TenantScope.RunForTenantsAsync(scopeFactory,
+            "workflow-approval-sweep:" + leaderStore.EntityType,
+            await leaderStore.ListTenantsAsync(ct),
+            async (_, tenantId, c) =>
             {
-                var (tenantStale, tenantApplied) = await SweepTenantAsync(tenantId, ct);
+                var (tenantStale, tenantApplied) = await SweepTenantAsync(tenantId, c);
                 stale += tenantStale;
                 applied += tenantApplied;
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                // One tenant's failure must not hide the others.
-                logger.LogError(ex, "Workflow approval sweep failed for tenant {TenantId}.", tenantId);
-            }
-            finally
-            {
-                TenantIdFlow.Set(previous);
-            }
-        }
+            },
+            ct, logger);
 
         WorkflowMetrics.ApprovalSweepApplied.Add(applied, new KeyValuePair<string, object?>("entity_type", leaderStore.EntityType));
         logger.LogInformation(
             "Workflow approval sweep of {EntityType}: {Tenants} tenant(s), {Stale} waiting, {Applied} applied.",
-            leaderStore.EntityType, tenants.Count, stale, applied);
+            leaderStore.EntityType, run.Processed.Count + run.Failed.Count, stale, applied);
     }
 
     private async Task<(int Stale, int Applied)> SweepTenantAsync(Guid tenantId, CancellationToken ct)

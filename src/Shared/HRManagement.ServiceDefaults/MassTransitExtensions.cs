@@ -63,6 +63,10 @@ public static class MassTransitExtensions
                 }
             }
 
+            // PLAN-69 (P-5): every service with consumers registers the agencies HR.Core onboards in its KnownTenants.
+            if (consumerAssembly is not null)
+                x.AddConsumer<HRManagement.ServiceDefaults.Tenancy.AgencyOnboardedKnownTenantConsumer>();
+
             configureConsumers?.Invoke(x);
             configureOutbox?.Invoke(x);
 
@@ -111,6 +115,9 @@ public static class MassTransitExtensions
                     ApplyOutboundCorrelation(ctx);
                     ApplyOutboundTenantId(ctx);
                 }));
+                // PLAN-69 (P-8): a send (a saga's scheduled timeout, a command) carries the agency too, as a publication does; before,
+                // only publications did, and a timeout arrived without its agency and was refused.
+                cfg.ConfigureSend(send => send.UseExecute(ApplyOutboundTenantId));
 
                 cfg.ConfigureEndpoints(context);
             });
@@ -254,7 +261,7 @@ public static class MassTransitExtensions
             context.Headers.Set(CorrelationIdMiddleware.HeaderName, id);
     }
 
-    private static void ApplyOutboundTenantId(PublishContext context)
+    private static void ApplyOutboundTenantId(SendContext context)
     {
         var tenantId = TenantIdFlow.Get();
         if (!tenantId.HasValue)
@@ -298,10 +305,16 @@ public sealed class InboxRetentionHostedService(
                         AdvisoryLockKeys.InboxRetention,
                         async ct =>
                         {
+                            // PLAN-69 (P-5): each known agency's old receipts, deleted inside that agency (receipts are under row-level
+                            // security). Receipts written with no agency before PLAN-69 are visible to none and stay (P-14).
                             var cutoff = DateTime.UtcNow.AddDays(-opts.RetentionDays);
-                            var deleted = await db.Set<HRManagement.SharedKernel.Entities.IntegrationMessageReceipt>()
-                                .Where(r => r.ReceivedAt < cutoff)
-                                .ExecuteDeleteAsync(ct);
+                            var deleted = 0;
+                            await HRManagement.ServiceDefaults.Tenancy.TenantScope.RunForEachAsync(scopeFactory, "inbox-retention",
+                                async (sp, _, c) => deleted += await sp.GetRequiredService<DbContext>()
+                                    .Set<HRManagement.SharedKernel.Entities.IntegrationMessageReceipt>()
+                                    .Where(r => r.ReceivedAt < cutoff)
+                                    .ExecuteDeleteAsync(c),
+                                ct, logger);
                             if (deleted > 0)
                                 logger.LogInformation(
                                     "Inbox retention deleted {Count} receipts older than {Cutoff:u}", deleted, cutoff);

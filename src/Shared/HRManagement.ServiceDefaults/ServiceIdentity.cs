@@ -75,4 +75,7 @@ public static class ServicePolicies
     public const string PolicyEnforceS2S = "Service.PolicyEnforce";
     /// <summary>PLAN-50 (P-5): the active approval delegations of a user, for the services whose approvals honour them; no user passes.</summary>
     public const string ApprovalDelegationRead = "Service.ApprovalDelegationRead";
+
+    /// <summary>PLAN-69 (P-5): HR.Core's list of agencies and their states (<c>GET api/internal/agencies</c>), for each service's registry.</summary>
+    public const string HrCoreAgencyDirectory = "Service.HrCoreAgencyDirectory";
 }

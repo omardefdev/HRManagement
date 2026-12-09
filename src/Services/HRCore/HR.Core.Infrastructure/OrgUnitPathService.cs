@@ -10,12 +10,14 @@ public class OrgUnitPathService(HRCoreDbContext db)
 {
     public const int MaxDepth = 32;
 
-    /// <summary>Full-table repair only (startup/admin). Prefer AssignPathOnCreate / MoveSubtreeAsync on hot paths.</summary>
+    /// <summary>
+    /// Full repair of one agency's units (startup/admin). Prefer AssignPathOnCreate / MoveSubtreeAsync on hot paths. PLAN-69 (P-5):
+    /// inside the agency the caller entered (HR.Core's start-up loops over the agencies with TenantScope; provisioning runs inside
+    /// the new agency): the session and EF's filter carry it, so no bypass is needed.
+    /// </summary>
     public async Task RecomputeAllAsync(CancellationToken ct = default)
     {
-        var units = await db.OrgUnits
-            .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.OrganizationMaintenance)
-            .ToListAsync(ct);
+        var units = await db.OrgUnits.ToListAsync(ct);
         var byId = units.ToDictionary(u => u.Id);
 
         foreach (var unit in units)

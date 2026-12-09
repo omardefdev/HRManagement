@@ -62,10 +62,16 @@ public sealed class OutboxMetricsHostedService(
                     var fileOutbox = db.Model.FindEntityType(typeof(FileReferenceOutboxMessage));
                     if (fileOutbox is not null)
                     {
-                        var q = db.Set<FileReferenceOutboxMessage>()
-                            .Where(x => x.Status == FileReferenceOutboxStatus.Pending);
-                        pending += await q.LongCountAsync(stoppingToken);
-                        oldest = await q.Select(x => (DateTime?)x.NextAttemptAt).MinAsync(stoppingToken);
+                        // PLAN-69 (P-5): the outbox is under row-level security: each known agency's pending rows, counted inside it.
+                        await HRManagement.ServiceDefaults.Tenancy.TenantScope.RunForEachAsync(scopeFactory, "outbox-metrics", async (sp, _, c) =>
+                        {
+                            var q = sp.GetRequiredService<DbContext>().Set<FileReferenceOutboxMessage>()
+                                .Where(x => x.Status == FileReferenceOutboxStatus.Pending);
+                            pending += await q.LongCountAsync(c);
+                            var agencyOldest = await q.Select(x => (DateTime?)x.NextAttemptAt).MinAsync(c);
+                            if (agencyOldest is not null && (oldest is null || agencyOldest < oldest))
+                                oldest = agencyOldest;
+                        }, stoppingToken);
                     }
 
                     metrics.Update(

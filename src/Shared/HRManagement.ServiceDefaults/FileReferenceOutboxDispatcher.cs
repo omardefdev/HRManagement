@@ -79,8 +79,12 @@ public sealed class FileReferenceOutboxDispatcherJob<TContext>(
                     AdvisoryLockKeys.FileReferenceOutbox,
                     async ct =>
                     {
-                        var http = scope.ServiceProvider.GetRequiredService<HttpFileReferenceClient>();
-                        var processed = await ProcessBatchAsync(db, http, ct);
+                        // PLAN-69 (P-5): the leader lock once; inside it, each known agency's rows in that agency and a scope of its own.
+                        var processed = 0;
+                        await HRManagement.ServiceDefaults.Tenancy.TenantScope.RunForEachAsync(scopeFactory, "file-reference-outbox",
+                            async (sp, _, c) => processed += await ProcessBatchAsync(
+                                sp.GetRequiredService<TContext>(), sp.GetRequiredService<HttpFileReferenceClient>(), c),
+                            ct, logger);
                         activity?.SetTag("outbox.processed", processed);
                         JobActivitySource.Cycles.Add(1, new KeyValuePair<string, object?>("job", "file-ref-outbox"));
                         if (processed > 0)
@@ -103,8 +107,8 @@ public sealed class FileReferenceOutboxDispatcherJob<TContext>(
     public const string MissingTenantError = "Outbox row has no TenantId; it is not delivered without a tenant.";
 
     /// <summary>
-    /// Delivers due rows of every tenant. The job runs without a request tenant (EffectiveTenantId = Guid.Empty), so it
-    /// reads through the sanctioned background bypass and sends each row with its own TenantId as X-Tenant-ID.
+    /// Delivers the due rows of the agency the caller entered (PLAN-69: the job loops over the known agencies with TenantScope; the
+    /// session and EF's filter carry the agency, so no bypass is needed) and sends each row with its own TenantId as X-Tenant-ID.
     /// </summary>
     public static async Task<int> ProcessBatchAsync(
         DbContext db,
@@ -114,7 +118,6 @@ public sealed class FileReferenceOutboxDispatcherJob<TContext>(
     {
         var now = DateTime.UtcNow;
         var items = await db.Set<FileReferenceOutboxMessage>()
-            .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.BackgroundQueueProcessing)
             .Where(x => x.Status == FileReferenceOutboxStatus.Pending && x.NextAttemptAt <= now)
             .OrderBy(x => x.NextAttemptAt)
             .Take(batchSize)
