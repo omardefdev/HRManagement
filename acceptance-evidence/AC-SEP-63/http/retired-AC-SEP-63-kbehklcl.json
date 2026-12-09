@@ -1,0 +1,12 @@
+{
+  "step": "retired-AC-SEP-63-kbehklcl",
+  "method": "FIXTURE",
+  "url": "/fixture/retired-allowance",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-09T02:54:12.0288545Z",
+  "body": {
+    "copy": "AC-SEP-63-kbehklcl",
+    "allowance": "RetiredAllowanceAsync",
+    "written": "1"
+  }
+}

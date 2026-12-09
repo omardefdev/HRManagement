@@ -2,14 +2,14 @@
   "stage": "after",
   "domainSnapshot": "none",
   "outcome": "Pass",
-  "correlationId": "cfbba11c-79ab-4f9e-b6b7-abe5824e146d",
+  "correlationId": "7a90b33f-96da-4325-8fbb-3a0e08e55a9f",
   "httpObservationCount": 2,
   "lastHttpObservation": {
     "step": "anonymize-erase-scope",
     "method": "POST",
     "url": "/api/internal/dsar-subjects/candidates/{id}/anonymize",
     "statusCode": 200,
-    "capturedAtUtc": "2026-12-07T22:09:05.0534583Z"
+    "capturedAtUtc": "2026-12-09T03:15:59.6462137Z"
   },
   "note": "Outcome is derived from the executed assertions and captured observations."
 }

@@ -3,14 +3,14 @@
   "method": "POST",
   "url": "/ui/admin-logistics/Assets/ReturnAssignment",
   "statusCode": 302,
-  "capturedAtUtc": "2026-12-07T21:42:52.4345147Z",
+  "capturedAtUtc": "2026-12-09T02:49:28.1721534Z",
   "body": {
     "fields": [
-      "assignmentId=854891f8-d61d-4052-9897-e33c1bb62143",
-      "assetId=3e9d9882-f923-41f0-9ee2-9e2a0f224ad3",
-      "evidenceRef=AC-SEP-62-RETURN-AC-SEP-62-lefpjfhn"
+      "assignmentId=a36938c2-4a96-4476-94b7-481c96e8c9c3",
+      "assetId=3b567984-5679-4587-a2f5-f7288220c2d0",
+      "evidenceRef=AC-SEP-62-RETURN-AC-SEP-62-hjamaokn"
     ],
-    "location": "/ui/admin-logistics/Assets/Details/3e9d9882-f923-41f0-9ee2-9e2a0f224ad3",
+    "location": "/ui/admin-logistics/Assets/Details/3b567984-5679-4587-a2f5-f7288220c2d0",
     "alerts": "\u062A\u0645 \u0627\u0633\u062A\u0631\u062F\u0627\u062F \u0627\u0644\u0639\u0647\u062F\u0629"
   }
 }

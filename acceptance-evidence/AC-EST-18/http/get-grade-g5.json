@@ -3,9 +3,9 @@
   "method": "GET",
   "url": "/api/hr-core/api/reference-data/by-code?kind=Grade\u0026code=G5",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:50:28.2063216Z",
+  "capturedAtUtc": "2026-12-09T02:50:17.7809963Z",
   "body": {
-    "id": "c272db95-a5eb-4930-a20a-b4ca0feff8e9",
+    "id": "bfb64f44-7ad2-4a8f-a13b-99b2fffbd86b",
     "catalogKind": "Grade",
     "code": "G5",
     "nameAr": "\u062F\u0631\u062C\u0629 \u0642\u0628\u0648\u0644 G5",

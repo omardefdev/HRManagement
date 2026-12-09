@@ -1,7 +1,7 @@
 {
   "step": "approve-a-compliance",
   "method": "POST",
-  "url": "/ui/hr-core/WorkflowApprovals/ApproveWorkflow/60d86d3f-9adc-4a9d-8148-83ef73d397cb",
+  "url": "/ui/hr-core/WorkflowApprovals/ApproveWorkflow/4d69fa0c-d535-42cd-acaa-58ccaea9f06d",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:47:48.8702823Z"
+  "capturedAtUtc": "2026-12-09T02:54:30.5415283Z"
 }

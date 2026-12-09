@@ -1,0 +1,12 @@
+{
+  "step": "insurance-activate-AC-SEP-63-mejlfeda-a-health",
+  "method": "POST",
+  "url": "/ui/hr-health/InsuranceCards/Activate/fe7e600a-b13a-4f6b-a1f6-c0ad92581799",
+  "statusCode": 302,
+  "capturedAtUtc": "2026-12-09T02:57:34.7685969Z",
+  "body": {
+    "fields": [],
+    "location": "/ui/hr-health/InsuranceCards/Details/fe7e600a-b13a-4f6b-a1f6-c0ad92581799",
+    "alerts": "\u062A\u0645 \u062A\u0641\u0639\u064A\u0644 \u0628\u0637\u0627\u0642\u0629 \u0627\u0644\u062A\u0623\u0645\u064A\u0646"
+  }
+}

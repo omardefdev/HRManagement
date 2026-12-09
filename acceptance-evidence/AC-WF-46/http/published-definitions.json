@@ -3,5 +3,5 @@
   "method": "GET",
   "url": "/api/hr-core/api/workflow-definitions?publishedOnly=true",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T22:10:19.1347725Z"
+  "capturedAtUtc": "2026-12-09T03:17:22.0351007Z"
 }

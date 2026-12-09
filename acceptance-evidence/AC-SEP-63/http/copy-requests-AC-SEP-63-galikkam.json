@@ -1,0 +1,19 @@
+{
+  "step": "copy-requests-AC-SEP-63-galikkam",
+  "method": "FIXTURE",
+  "url": "/fixture/leaver-requests",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-09T02:55:10.4797421Z",
+  "body": {
+    "copy": "AC-SEP-63-galikkam",
+    "requests": {
+      "PendingLeave": "e4743e80-c8da-4c96-bea9-cd40b0a8c82f",
+      "ApprovedLeave": "fee350ac-20b9-492a-b8c5-c7cf386b33f4",
+      "PendingAdvance": "0cdc655e-0713-4df4-85fa-fac0c0518568",
+      "ApprovedYear": 2026,
+      "ApprovedDays": 2
+    },
+    "approvedStart": "2026-12-27",
+    "pendingStart": "2027-01-03"
+  }
+}

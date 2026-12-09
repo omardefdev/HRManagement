@@ -1,0 +1,7 @@
+{
+  "step": "create-Retirement-AC-SEP-64-eabnknlm-token-a-contracts-maker",
+  "method": "GET",
+  "url": "/ui/hr-contracts/SeparationRecords/Create",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-09T02:47:04.8109539Z"
+}

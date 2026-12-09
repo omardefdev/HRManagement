@@ -1,7 +1,7 @@
 {
   "step": "other-agency-negative",
   "method": "GET",
-  "url": "/ui/hr-core/WorkflowApprovals/Details/29158bd4-0f38-4ec6-b9da-44a6ee076b8b",
+  "url": "/ui/hr-core/WorkflowApprovals/Details/7b25f5f6-c51c-47ca-9cf0-4603dee52cfd",
   "statusCode": 404,
-  "capturedAtUtc": "2026-12-07T22:00:26.5682381Z"
+  "capturedAtUtc": "2026-12-09T03:06:44.3013160Z"
 }

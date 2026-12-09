@@ -1,0 +1,18 @@
+{
+  "step": "copy-mejlfeda",
+  "method": "FIXTURE",
+  "url": "/fixture/leaver-copy",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-09T02:57:33.2486875Z",
+  "body": {
+    "template": "a-leaver",
+    "employee": "2f4383e8-ed7c-4481-8e00-4240332f7721",
+    "contract": "04292c5c-2544-4bac-9c92-454417fffda4",
+    "unit": "daa47952-5d7b-ee49-8dfb-fb891683ceab",
+    "hireDate": "2026-10-01",
+    "regimeClassified": {
+      "records": 2,
+      "exceptions": 0
+    }
+  }
+}

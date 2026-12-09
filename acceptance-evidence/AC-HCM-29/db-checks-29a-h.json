@@ -1,11 +1,11 @@
 {
-  "requisition": "9b8304c9-6a97-46a6-950d-a20ead8aa66a",
-  "offer": "2b8b17cf-5e12-4471-a7a5-4752fc7005fc",
-  "hash": "9a9f9fa8f1d27f7d283202c08dc0ece367b2f2a356047d194946cb1d54194a8a",
-  "applicationId": "9575a292-c81d-4234-ab3e-0f5b3d06fe35",
-  "employeeId": "35da4283-4a25-47b2-b350-636379fb62b0",
-  "contract": "22125af1-c29d-4389-9b25-000571b864e7|AGENCY-A-ACC-LAW50-PERM|G5|400000.00|law50|Permanent|2b8b17cf-5e12-4471-a7a5-4752fc7005fc|Pending",
-  "transaction": "3942e1cf-b1ac-4f70-a2f4-1d60e8dd3ba9|9575a292-c81d-4234-ab3e-0f5b3d06fe35|9b8304c9-6a97-46a6-950d-a20ead8aa66a|2b8b17cf-5e12-4471-a7a5-4752fc7005fc|2026-12-21",
+  "requisition": "74904f5e-5166-4772-8506-dbfec5e9a2fc",
+  "offer": "b2bf8103-815e-4b29-983b-93d33b435e67",
+  "hash": "bef7d797e5f190dc75478cf157f00e52ab92498a8ed1cccf2b3d54fd430ab86f",
+  "applicationId": "1101cacd-1362-4fc1-912c-aa2040706d7e",
+  "employeeId": "67d5bee1-7dc7-4c7a-9c3b-3f5fc6a2c683",
+  "contract": "df89896f-1959-4863-9254-5c259b713293|AGENCY-A-ACC-LAW50-PERM|G5|400000.00|law50|Permanent|b2bf8103-815e-4b29-983b-93d33b435e67|Pending",
+  "transaction": "ef497687-77a6-428d-8056-a5b9c4b7dc9e|1101cacd-1362-4fc1-912c-aa2040706d7e|74904f5e-5166-4772-8506-dbfec5e9a2fc|b2bf8103-815e-4b29-983b-93d33b435e67|2026-12-23",
   "profile": "400000.00|G5|true",
   "decision": "DEC-APPT-2026-00001|قرار تعيين: مرشح الخطة29 — تجريبي — دائم وفق القانون 50 الدرجة G5|1"
 }

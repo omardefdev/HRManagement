@@ -1,8 +1,8 @@
 {
   "lastScenario": "21d",
   "checks": {
-    "requisitionId": "4b124488-9265-4dc8-91ae-ad7ed140b468",
-    "workflowInstanceId": "95987668-f4c0-46a0-b6b1-b53c74758cc4",
+    "requisitionId": "50ffe7af-0ab4-4f23-8574-8f64d2cacfad",
+    "workflowInstanceId": "35ff19bd-1dd5-4c3f-be4c-dcd477f8540c",
     "nonLab": "Hcm033LabScaleBehaviourTests (integration)"
   }
 }

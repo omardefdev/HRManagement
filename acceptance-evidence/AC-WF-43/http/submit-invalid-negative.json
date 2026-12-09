@@ -1,8 +1,8 @@
 {
   "step": "submit-invalid-negative",
   "method": "POST",
-  "url": "/api/hr-core/api/workflow-definitions/dae452e2-2282-4e24-992a-710407e028e1/submit",
+  "url": "/api/hr-core/api/workflow-definitions/4b03a621-a5fa-48e5-a3a2-8bb595522c93/submit",
   "statusCode": 400,
-  "capturedAtUtc": "2026-12-07T21:48:39.3295064Z",
+  "capturedAtUtc": "2026-12-09T02:55:22.9027368Z",
   "body": "{\u0022errors\u0022:[\u0022\u0627\u0644\u062E\u0637\u0648\u0629 1 \u0628\u0644\u0627 \u062F\u0648\u0631.\u0022,\u0022\u0647\u0630\u0627 \u0627\u0644\u0646\u0648\u0639 \u064A\u062A\u0637\u0644\u0628 2 \u062E\u0637\u0648\u0627\u062A \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u0644.\u0022,\u0022\u0627\u0644\u062E\u0637\u0648\u0629 \u0627\u0644\u0623\u062E\u064A\u0631\u0629 \u0644\u0647\u0630\u0627 \u0627\u0644\u0646\u0648\u0639 \u064A\u062C\u0628 \u0623\u0646 \u062A\u0643\u0648\u0646 \u0628\u062F\u0648\u0631 \u00ABhr-management-approver\u00BB.\u0022]}"
 }

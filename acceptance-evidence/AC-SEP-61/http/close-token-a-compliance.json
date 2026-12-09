@@ -1,7 +1,7 @@
 {
   "step": "close-token-a-compliance",
   "method": "GET",
-  "url": "/ui/compliance/LegalCases/Details/9259ccee-02b0-4ff5-a756-7c03c44a83f1",
+  "url": "/ui/compliance/LegalCases/Details/d24aafb3-19d1-4d94-8103-66e0726edf0d",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:55:23.0520918Z"
+  "capturedAtUtc": "2026-12-09T02:51:52.6001215Z"
 }

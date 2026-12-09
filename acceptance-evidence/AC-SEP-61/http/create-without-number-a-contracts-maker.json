@@ -3,15 +3,15 @@
   "method": "POST",
   "url": "/ui/hr-contracts/SeparationRecords/Create",
   "statusCode": 302,
-  "capturedAtUtc": "2026-12-07T21:55:59.7525763Z",
+  "capturedAtUtc": "2026-12-09T02:52:30.1641950Z",
   "body": {
     "fields": [
-      "EmployeeId=affe0bcd-4960-4168-af36-973bbdb56423",
-      "ContractId=e300277f-3b5f-4e46-9346-e59a816265ec",
+      "EmployeeId=1d8bc7e3-9d08-40c3-8c4f-4c2a50e1ceef",
+      "ContractId=3f1e88a3-6210-4f9d-a8f9-e123a5d130ea",
       "SeparationType=Death",
-      "EffectiveDate=2026-12-08",
-      "Reason=AC-SEP-61 AC-SEP-61-celhmjfh",
-      "EvidenceDate=2026-12-08"
+      "EffectiveDate=2026-12-09",
+      "Reason=AC-SEP-61 AC-SEP-61-ajdiaehm",
+      "EvidenceDate=2026-12-09"
     ],
     "location": "/ui/hr-contracts/SeparationRecords",
     "alerts": "\u062A\u0645 \u062A\u0633\u062C\u064A\u0644 \u0633\u062C\u0644 \u0627\u0644\u0641\u0635\u0644"

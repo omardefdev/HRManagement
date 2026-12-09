@@ -3,14 +3,14 @@
   "method": "POST",
   "url": "/ui/hr-core/RecruitmentApplications/SetStatus",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:47:18.2800056Z",
+  "capturedAtUtc": "2026-12-09T02:52:53.1049923Z",
   "body": {
     "fields": [
-      "id=6c1ebf4d-504d-4fa4-9f66-c08240a4a7c6",
+      "id=dcc50825-d6b9-4521-ace4-8c8df717e128",
       "status=Shortlisted"
     ],
     "files": null,
     "postStatus": 302,
-    "final": "/ui/hr-core/RecruitmentApplications/Details/6c1ebf4d-504d-4fa4-9f66-c08240a4a7c6"
+    "final": "/ui/hr-core/RecruitmentApplications/Details/dcc50825-d6b9-4521-ace4-8c8df717e128"
   }
 }

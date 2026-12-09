@@ -1,0 +1,7 @@
+{
+  "step": "insurance-AC-SEP-63-mejlfeda-token-a-health",
+  "method": "GET",
+  "url": "/ui/hr-health/InsuranceCards/Create",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-09T02:57:34.5731148Z"
+}

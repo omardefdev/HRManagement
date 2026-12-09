@@ -3,7 +3,7 @@
   "method": "POST",
   "url": "/ui/payroll/EmployeePayProfiles/Create",
   "statusCode": 400,
-  "capturedAtUtc": "2026-12-07T21:46:26.7093961Z",
+  "capturedAtUtc": "2026-12-09T02:55:50.5514761Z",
   "body": {
     "fields": [
       "EmployeeId=ff29711f-342e-154e-b13b-236e11023029",

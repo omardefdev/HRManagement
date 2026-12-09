@@ -1,15 +1,15 @@
 {
   "step": "22c-22c-submit-central-a",
   "method": "POST",
-  "url": "/ui/hr-core/SelectionCommittees/Submit/e91f4708-e2fe-4e44-8dcd-49f8bf28d84d",
+  "url": "/ui/hr-core/SelectionCommittees/Submit/95ea56c2-d252-4925-8a95-bc4cc07ff22c",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:56:12.3231806Z",
+  "capturedAtUtc": "2026-12-09T02:55:04.2274731Z",
   "body": {
     "fields": [
-      "id=e91f4708-e2fe-4e44-8dcd-49f8bf28d84d"
+      "id=95ea56c2-d252-4925-8a95-bc4cc07ff22c"
     ],
     "postStatus": 302,
-    "redirect": "/ui/hr-core/SelectionCommittees/Details/e91f4708-e2fe-4e44-8dcd-49f8bf28d84d",
-    "final": "/ui/hr-core/SelectionCommittees/Details/e91f4708-e2fe-4e44-8dcd-49f8bf28d84d"
+    "redirect": "/ui/hr-core/SelectionCommittees/Details/95ea56c2-d252-4925-8a95-bc4cc07ff22c",
+    "final": "/ui/hr-core/SelectionCommittees/Details/95ea56c2-d252-4925-8a95-bc4cc07ff22c"
   }
 }

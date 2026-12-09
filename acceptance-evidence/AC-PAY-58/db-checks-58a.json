@@ -1,6 +1,6 @@
 {
-  "run": "b734d59e-2f5b-4b73-aa7f-f455a30f5607",
-  "batch": "a7801dae-87e2-4960-b35a-4fb2242d0266",
+  "run": "b748790c-d788-4daf-8823-d714114e9999",
+  "batch": "03fb06b3-d827-4509-a71c-3b364e6e54b7",
   "approvals": {
     "approvalsGiven": 2,
     "approvalsRequired": 2,
@@ -8,7 +8,7 @@
   },
   "review": {
     "review": {
-      "recordId": "6531a9ce-e2da-4efa-9195-4dd494583878",
+      "recordId": "f196ee69-ecc5-4536-b06e-98653b99ea78",
       "openedBy": "auditor",
       "closedBy": "a-auditor-2",
       "opened": 200,
@@ -28,11 +28,11 @@
   "fundingBeforeThePostingError": "\u0642\u0631\u0627\u0631 \u0627\u0644\u062A\u0645\u0648\u064A\u0644 \u064A\u064F\u062A\u062E\u0630 \u0628\u0639\u062F \u0627\u0644\u062A\u0631\u062D\u064A\u0644 \u0641\u0642\u0637\u060C \u0639\u0644\u0649 \u062F\u0641\u0639\u0629 \u0627\u0644\u0635\u0631\u0641 \u00AB\u0642\u064A\u062F \u0627\u0644\u0627\u0646\u062A\u0638\u0627\u0631\u00BB: \u0647\u0630\u0627 \u0627\u0644\u062A\u0634\u063A\u064A\u0644 \u0644\u0645 \u064A\u064F\u0631\u062D\u064E\u0651\u0644 \u0628\u0639\u062F.",
   "partialDisburse": 404,
   "processByProcessor": 403,
-  "total": 286267295.00,
-  "fundedSum": 171760377.00,
-  "arrears": 114506918.00,
-  "submittedSum": 405640.00,
-  "controlTotal": 405640.00,
+  "total": 276124665.00,
+  "fundedSum": 165674799.00,
+  "arrears": 110449866.00,
+  "submittedSum": 339640.00,
+  "controlTotal": 339640.00,
   "controlCount": 2,
   "kind": "Initial",
   "leftovers": "2|1|0|0|0|0"

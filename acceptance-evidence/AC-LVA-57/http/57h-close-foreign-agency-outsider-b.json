@@ -3,7 +3,7 @@
   "method": "POST",
   "url": "/api/hr-core/api/attendance/periods/2025-07/close",
   "statusCode": 404,
-  "capturedAtUtc": "2026-12-07T21:50:55.1399400Z",
+  "capturedAtUtc": "2026-12-09T02:53:41.8255677Z",
   "body": {
     "error": "\u0627\u0644\u0648\u062D\u062F\u0629 \u0627\u0644\u062A\u0646\u0638\u064A\u0645\u064A\u0629 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F\u0629."
   }

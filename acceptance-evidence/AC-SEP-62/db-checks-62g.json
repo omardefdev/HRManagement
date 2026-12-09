@@ -1,7 +1,7 @@
 {
   "first": {
-    "copy": "AC-SEP-62-eakegkai",
-    "record": "62fe4365-9bff-4ce9-86d6-97acf4d9ee83",
+    "copy": "AC-SEP-62-kdkjeafk",
+    "record": "67d43863-3ae4-4307-a405-fc4690e739f6",
     "rolesBefore": [
       "default-roles-hrmanagement",
       "hr-employee"
@@ -13,7 +13,7 @@
     "cut": [
       "false",
       "true",
-      "62fe4365-9bff-4ce9-86d6-97acf4d9ee83",
+      "67d43863-3ae4-4307-a405-fc4690e739f6",
       "[\u0022hr-employee\u0022]"
     ],
     "restored": [
@@ -25,8 +25,8 @@
     "employeeIdClaim": true
   },
   "second": {
-    "copy": "AC-SEP-62-nofmbjia",
-    "record": "6e4f088d-4e4b-44ad-b272-7e7ddf68da56",
+    "copy": "AC-SEP-62-himaijck",
+    "record": "489ff174-e4cc-4dba-9612-243a880e0caf",
     "roles": [
       "default-roles-hrmanagement",
       "hr-employee"
@@ -46,22 +46,22 @@
     "stillDisabled": true
   },
   "interventions": {
-    "62fe4365-9bff-4ce9-86d6-97acf4d9ee83": "e0825d59-2816-4b4a-9492-634d35d7c751",
-    "6e4f088d-4e4b-44ad-b272-7e7ddf68da56": "40fc3a03-78ac-40a9-b073-4de0cf889539"
+    "67d43863-3ae4-4307-a405-fc4690e739f6": "e5417aa7-c032-431c-8a0c-2981fd112f93",
+    "489ff174-e4cc-4dba-9612-243a880e0caf": "b57b355f-5643-4153-8cb4-7450e92042b1"
   },
   "healthHeldCommand": {
     "before": {
       "first": [
         "Cancelled",
         "",
-        "Records.Archive,IT.Infra,Admin.Logistics,IDCard,Auth.Directory,HR.Core,HR.Contracts,Payroll",
+        "Records.Archive,Admin.Logistics,IT.Infra,IDCard,HR.Contracts,HR.Core,Auth.Directory,Payroll",
         "HR.Health",
         "\u0627\u0646\u062A\u0647\u062A \u0645\u0647\u0644\u0629 \u0627\u0646\u062A\u0638\u0627\u0631 \u0625\u0642\u0631\u0627\u0631 \u0627\u0644\u0637\u0631\u0641"
       ],
       "second": [
         "Cancelled",
         "",
-        "Records.Archive,IT.Infra,Admin.Logistics,Auth.Directory,Payroll,HR.Contracts,IDCard,HR.Core",
+        "Records.Archive,Admin.Logistics,Auth.Directory,IT.Infra,IDCard,HR.Core,HR.Contracts,Payroll",
         "HR.Health",
         "\u0627\u0646\u062A\u0647\u062A \u0645\u0647\u0644\u0629 \u0627\u0646\u062A\u0638\u0627\u0631 \u0625\u0642\u0631\u0627\u0631 \u0627\u0644\u0637\u0631\u0641"
       ]
@@ -70,21 +70,21 @@
       "first": [
         "Cancelled",
         "",
-        "Records.Archive,IT.Infra,Admin.Logistics,IDCard,Auth.Directory,HR.Core,HR.Contracts,Payroll",
+        "Records.Archive,Admin.Logistics,IT.Infra,IDCard,HR.Contracts,HR.Core,Auth.Directory,Payroll",
         "HR.Health",
         "\u0627\u0646\u062A\u0647\u062A \u0645\u0647\u0644\u0629 \u0627\u0646\u062A\u0638\u0627\u0631 \u0625\u0642\u0631\u0627\u0631 \u0627\u0644\u0637\u0631\u0641"
       ],
       "second": [
         "Cancelled",
         "",
-        "Records.Archive,IT.Infra,Admin.Logistics,Auth.Directory,Payroll,HR.Contracts,IDCard,HR.Core",
+        "Records.Archive,Admin.Logistics,Auth.Directory,IT.Infra,IDCard,HR.Core,HR.Contracts,Payroll",
         "HR.Health",
         "\u0627\u0646\u062A\u0647\u062A \u0645\u0647\u0644\u0629 \u0627\u0646\u062A\u0638\u0627\u0631 \u0625\u0642\u0631\u0627\u0631 \u0627\u0644\u0637\u0631\u0641"
       ],
       "firstRecordStatus": "Cancelled",
       "firstInsuranceClosed": "false||",
-      "healthReceipts": 174,
-      "healthReceiptsBefore": 138
+      "healthReceipts": 175,
+      "healthReceiptsBefore": 139
     }
   }
 }

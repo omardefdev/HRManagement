@@ -1,9 +1,9 @@
 {
   "step": "details-g5",
   "method": "GET",
-  "url": "/ui/hr-core/ReferenceCatalog/Details/c272db95-a5eb-4930-a20a-b4ca0feff8e9",
+  "url": "/ui/hr-core/ReferenceCatalog/Details/bfb64f44-7ad2-4a8f-a13b-99b2fffbd86b",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:50:28.3242486Z",
+  "capturedAtUtc": "2026-12-09T02:50:17.8638777Z",
   "body": {
     "length": 23166
   }

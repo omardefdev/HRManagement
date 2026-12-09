@@ -1,8 +1,8 @@
 {
   "step": "29a-h-payroll-grade-hint-central-a",
   "method": "GET",
-  "url": "/ui/hr-core/RecruitmentApplications/Details/9575a292-c81d-4234-ab3e-0f5b3d06fe35",
+  "url": "/ui/hr-core/RecruitmentApplications/Details/1101cacd-1362-4fc1-912c-aa2040706d7e",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:45:30.1597151Z",
-  "body": "\u003C!DOCTYPE html\u003E\n\n\u003Chtml dir=\u0022rtl\u0022 lang=\u0022ar\u0022\u003E\n\n\u003Chead\u003E\n\n    \u003Cmeta charset=\u0022utf-8\u0022 /\u003E\n\n    \u003Cmeta name=\u0022viewport\u0022 content=\u0022width=device-width, initial-scale=1.0\u0022 /\u003E\n\n    \u003Ctitle\u003E\u0026#x62A;\u0026#x641;\u0026#x627;\u0026#x635;\u0026#x64A;\u0026#x644; \u0026#x637;\u0026#x644;\u0026#x628; \u0026#x627;\u0026#x644;\u0026#x62A;\u0026#x648;\u0026#x638;\u0026#x64A;\u0026#x641; - \u0026#x646;\u0026#x638;\u0026#x627;\u0026#x645; \u0026#x625;\u0026#x62F;\u0026#x627;\u0026#x631;\u0026#x629; \u0026#x627;\u0026#x644;\u0026#x645;\u0026#x648;\u0026#x627;\u0026#x631;\u0026#x62F; \u0026#x627;\u0026#x644;\u0026#x628;\u0026#x634;\u0026#x631;\u0026#x64A;\u0026#x629;\u003C/title\u003E\n\n    \u003Cstyle nonce=\u0022sdQSPGV9p51nQxyw2zX0QA==\u0022\u003E\n    :root {\n        --sy-primary: #6b1f2a;\n    }\n\u003C/style\u003E\n\u003Cscript nonce=\u0022sdQSPGV9p51nQxyw2zX"
+  "capturedAtUtc": "2026-12-09T02:45:59.9635641Z",
+  "body": "\u003C!DOCTYPE html\u003E\n\n\u003Chtml dir=\u0022rtl\u0022 lang=\u0022ar\u0022\u003E\n\n\u003Chead\u003E\n\n    \u003Cmeta charset=\u0022utf-8\u0022 /\u003E\n\n    \u003Cmeta name=\u0022viewport\u0022 content=\u0022width=device-width, initial-scale=1.0\u0022 /\u003E\n\n    \u003Ctitle\u003E\u0026#x62A;\u0026#x641;\u0026#x627;\u0026#x635;\u0026#x64A;\u0026#x644; \u0026#x637;\u0026#x644;\u0026#x628; \u0026#x627;\u0026#x644;\u0026#x62A;\u0026#x648;\u0026#x638;\u0026#x64A;\u0026#x641; - \u0026#x646;\u0026#x638;\u0026#x627;\u0026#x645; \u0026#x625;\u0026#x62F;\u0026#x627;\u0026#x631;\u0026#x629; \u0026#x627;\u0026#x644;\u0026#x645;\u0026#x648;\u0026#x627;\u0026#x631;\u0026#x62F; \u0026#x627;\u0026#x644;\u0026#x628;\u0026#x634;\u0026#x631;\u0026#x64A;\u0026#x629;\u003C/title\u003E\n\n    \u003Cstyle nonce=\u0022K2Qm65HBfEmf1sJXv\u0026#x2B;Sypw==\u0022\u003E\n    :root {\n        --sy-primary: #6b1f2a;\n    }\n\u003C/style\u003E\n\u003Cscript nonce=\u0022K2Qm65HBfEmf1s"
 }

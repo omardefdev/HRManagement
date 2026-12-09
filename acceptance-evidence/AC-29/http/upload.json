@@ -3,6 +3,6 @@
   "method": "POST",
   "url": "/api/files",
   "statusCode": 201,
-  "capturedAtUtc": "2026-12-07T21:47:30.9287155Z",
-  "body": "{\u0022fileId\u0022:\u0022889adcbc-afa6-4aef-9481-5713ccfac5ae\u0022,\u0022originalName\u0022:\u0022ac29-private.pdf\u0022,\u0022size\u0022:46,\u0022mimeType\u0022:\u0022application/pdf\u0022}"
+  "capturedAtUtc": "2026-12-09T02:51:00.9950483Z",
+  "body": "{\u0022fileId\u0022:\u00228810b16c-1e64-4a89-8abc-7c7fbd130a65\u0022,\u0022originalName\u0022:\u0022ac29-private.pdf\u0022,\u0022size\u0022:46,\u0022mimeType\u0022:\u0022application/pdf\u0022}"
 }

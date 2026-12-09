@@ -1,10 +1,10 @@
 {
   "step": "56b-reject-payroll-approver",
   "method": "POST",
-  "url": "/api/payroll/runs/d22d72ae-53ad-4b29-bb66-063c7c626150/reject",
+  "url": "/api/payroll/runs/f1b88e10-fdef-4661-a44e-90a83a874f37/reject",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:51:29.1491235Z",
+  "capturedAtUtc": "2026-12-09T02:58:21.5015522Z",
   "body": {
-    "id": "d22d72ae-53ad-4b29-bb66-063c7c626150"
+    "id": "f1b88e10-fdef-4661-a44e-90a83a874f37"
   }
 }

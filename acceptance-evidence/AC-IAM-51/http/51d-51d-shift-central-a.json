@@ -3,10 +3,10 @@
   "method": "POST",
   "url": "/ui/hr-core/Shifts/Create",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:51:11.0944442Z",
+  "capturedAtUtc": "2026-12-09T03:02:11.2811302Z",
   "body": {
     "fields": [
-      "Code=I51496CAD8",
+      "Code=I51CCAA8ED",
       "NameAr=\u0648\u0631\u062F\u064A\u0629 \u0627\u062E\u062A\u0628\u0627\u0631 AC-IAM-51",
       "ShiftType=0",
       "StartTime=08:00",

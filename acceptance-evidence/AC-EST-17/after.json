@@ -2,18 +2,18 @@
   "stage": "after",
   "domainSnapshot": "none",
   "outcome": "Pass",
-  "correlationId": "62106c56-ec05-4c16-acd7-a722f1e8a8c3",
+  "correlationId": "526dfab1-25f0-4ce5-aede-7e91295b36da",
   "httpObservationCount": 5,
   "lastHttpObservation": {
     "step": "lookup-legacy-code",
     "method": "GET",
     "url": "/api/hr-core/api/lookup/job-catalog?q=LEG-001\u0026page=1\u0026pageSize=5",
     "statusCode": 200,
-    "capturedAtUtc": "2026-12-07T21:51:05.5536386Z",
+    "capturedAtUtc": "2026-12-09T02:54:32.9713960Z",
     "body": {
       "items": [
         {
-          "id": "edf3c4e3-5282-4e98-8083-39012a394ec0",
+          "id": "5e43e4b7-961d-4317-98b1-7d51320b3475",
           "label": "\u0645\u062F\u064A\u0631 \u0642\u062F\u064A\u0645",
           "sublabel": "LEG-001"
         }

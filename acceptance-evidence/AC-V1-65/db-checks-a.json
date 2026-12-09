@@ -1,6 +1,6 @@
 {
   "Source": "ci",
-  "SourceSha": "7a43823cddcd5652e676d7884a21652008607a61",
+  "SourceSha": "4f4bf96182e6c3dc0f8fa268c4d4e1b492622a78",
   "visible": [
     "lab:isolated",
     "lab:journey",
@@ -16,7 +16,7 @@
     "prodLike:v1",
     "prodLike:v1-quarantine"
   ],
-  "requiredCheckedHere": 90,
+  "requiredCheckedHere": 91,
   "notPassed": [],
   "checkedByTheGuardOnly": [
     "AcQa34PushableBaselineTests (lab:meta)",
@@ -27,12 +27,12 @@
     "AcTen48LeastPrivilegeTests (prodLike:leastpriv)"
   ],
   "totals": {
-    "total": 98,
-    "proven": 79,
+    "total": 99,
+    "proven": 81,
     "passedNotProving": 4,
     "stale": 0,
     "incomplete": 1,
-    "notRun": 14,
+    "notRun": 13,
     "fail": 0,
     "blocked": 0
   },

@@ -1,0 +1,7 @@
+{
+  "step": "create-Termination-AC-SEP-64-glkdddib-token-a-contracts-maker",
+  "method": "GET",
+  "url": "/ui/hr-contracts/SeparationRecords/Create",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-09T02:46:21.8237618Z"
+}

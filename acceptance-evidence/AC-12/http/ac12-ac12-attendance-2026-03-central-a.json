@@ -3,7 +3,7 @@
   "method": "GET",
   "url": "/api/hr-core/api/attendance/periods/2026-03",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:48:33.8753500Z",
+  "capturedAtUtc": "2026-12-09T02:54:21.4285168Z",
   "body": {
     "periodId": null,
     "periodStart": "2026-03-01",

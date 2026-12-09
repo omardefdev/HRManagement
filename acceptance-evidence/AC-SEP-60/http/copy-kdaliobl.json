@@ -1,0 +1,18 @@
+{
+  "step": "copy-kdaliobl",
+  "method": "FIXTURE",
+  "url": "/fixture/leaver-copy",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-09T03:02:03.3260659Z",
+  "body": {
+    "template": "a-leaver",
+    "employee": "4f8b7abe-c303-4190-9c08-22ba5437c1fb",
+    "contract": "13aa35f8-ed49-4ea6-a6a9-a1a418697354",
+    "unit": "daa47952-5d7b-ee49-8dfb-fb891683ceab",
+    "hireDate": "2026-10-01",
+    "regimeClassified": {
+      "records": 1,
+      "exceptions": 0
+    }
+  }
+}

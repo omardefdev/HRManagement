@@ -1,7 +1,7 @@
 {
   "step": "approve-a-management-approver",
   "method": "POST",
-  "url": "/ui/hr-core/WorkflowApprovals/ApproveWorkflow/c084c1cb-2a55-4557-a256-2ddd3442d780",
+  "url": "/ui/hr-core/WorkflowApprovals/ApproveWorkflow/f25e1600-68ed-4584-978a-d331643fc4a7",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:47:24.9634545Z"
+  "capturedAtUtc": "2026-12-09T02:53:59.9342878Z"
 }

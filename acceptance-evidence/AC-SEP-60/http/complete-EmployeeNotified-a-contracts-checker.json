@@ -1,16 +1,16 @@
 {
   "step": "complete-EmployeeNotified-a-contracts-checker",
   "method": "POST",
-  "url": "/ui/hr-contracts/SeparationRecords/CompleteManualStep/a51512b7-920b-4921-b5bc-c631df58e95b",
+  "url": "/ui/hr-contracts/SeparationRecords/CompleteManualStep/270e7eaa-a4da-4685-9f11-22e48af236c0",
   "statusCode": 302,
-  "capturedAtUtc": "2026-12-07T21:54:44.8888726Z",
+  "capturedAtUtc": "2026-12-09T03:02:08.5307152Z",
   "body": {
     "fields": [
       "step=EmployeeNotified",
-      "evidenceRef=AC-SEP-60-NOTICE-AC-SEP-60-alhnnadl",
+      "evidenceRef=AC-SEP-60-NOTICE-AC-SEP-60-fgjfhgfh",
       "notes=AC-SEP-60"
     ],
-    "location": "/ui/hr-contracts/SeparationRecords/Details/a51512b7-920b-4921-b5bc-c631df58e95b",
+    "location": "/ui/hr-contracts/SeparationRecords/Details/270e7eaa-a4da-4685-9f11-22e48af236c0",
     "alerts": "\u0623\u064F\u0643\u0645\u0644 \u0627\u0644\u0628\u0646\u062F \u0628\u062F\u0644\u064A\u0644\u0647. | \u0623\u064F\u0643\u0645\u0644 \u0627\u0644\u0628\u0646\u062F \u0628\u062F\u0644\u064A\u0644\u0647."
   }
 }

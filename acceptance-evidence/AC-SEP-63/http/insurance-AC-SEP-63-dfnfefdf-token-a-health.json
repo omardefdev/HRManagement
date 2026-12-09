@@ -1,0 +1,7 @@
+{
+  "step": "insurance-AC-SEP-63-dfnfefdf-token-a-health",
+  "method": "GET",
+  "url": "/ui/hr-health/InsuranceCards/Create",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-09T02:54:55.0967299Z"
+}

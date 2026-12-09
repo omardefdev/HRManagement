@@ -1,0 +1,10 @@
+{
+  "repository": {
+    "exit": 0,
+    "line": "pol049-validate: PASS (governed 5, out of scope 15, enforce client in [AdminLogistics, HRContracts, IDCard])"
+  },
+  "planted": {
+    "exit": 1,
+    "named": true
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "step": "advance-approve-AC-SEP-64-eabnknlm-token-a-contracts-checker",
+  "method": "GET",
+  "url": "/ui/hr-contracts/AdvanceRequests/Index",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-09T02:47:03.7623981Z"
+}

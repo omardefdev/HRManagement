@@ -3,10 +3,10 @@
   "method": "POST",
   "url": "/api/hr-core/api/establishment/job-catalog/import?mode=Standard",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:50:53.0980318Z",
+  "capturedAtUtc": "2026-12-09T02:50:20.2118261Z",
   "body": {
-    "batchId": "a423795b-36d6-4508-a510-dd3f0ec941bc",
-    "changeRequestId": "3bfd6b25-e472-4363-bd02-86ac77538aad",
+    "batchId": "14ccae35-6633-48af-a736-afdcd8e5d056",
+    "changeRequestId": "6024c7b3-97fd-4f2d-9249-0caa0a8cd2be",
     "changeRequestNumber": "EST-2026-00001",
     "rowCount": 3,
     "importMode": "Standard"

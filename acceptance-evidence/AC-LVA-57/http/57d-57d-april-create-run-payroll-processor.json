@@ -3,8 +3,8 @@
   "method": "POST",
   "url": "/api/payroll/runs",
   "statusCode": 201,
-  "capturedAtUtc": "2026-12-07T21:50:11.9629228Z",
+  "capturedAtUtc": "2026-12-09T02:52:55.5383975Z",
   "body": {
-    "id": "ff71bb86-ae3e-4028-a59f-cc4295d885df"
+    "id": "592eefa9-57bb-4efa-ac62-df6d16e1d764"
   }
 }

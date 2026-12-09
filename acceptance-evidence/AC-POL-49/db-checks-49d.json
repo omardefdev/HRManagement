@@ -1,8 +1,8 @@
 {
   "handover": {
-    "asset": "bd400adf-bbad-4c44-b4ca-a3c353af3c0e",
-    "assignment": "ff762aca-3936-4fe2-a924-152f82b2cb95",
-    "instance": "08e24711-d5ac-44c3-90c7-0722ede6aabd",
+    "asset": "7f96ad1f-7866-4967-a0a3-718a2eba04b0",
+    "assignment": "a2752e1d-bf11-4326-9cd0-370eca4efa61",
+    "instance": "01e24882-b56a-431b-a62f-05246dff0e35",
     "status": "PendingApproval",
     "ledger": {
       "Mode": "Shadow",
@@ -22,7 +22,7 @@
     }
   },
   "creation": {
-    "asset": "aaacddc8-55b9-4ccd-9185-ada036b6d75e|true|6000",
+    "asset": "0d9151fa-7d15-4d47-a971-b101a9193d8e|true|6000",
     "classify": {
       "Mode": "Shadow",
       "Caller": "svc-admin-logistics",
@@ -51,14 +51,14 @@
   },
   "shadowCallMilliseconds": {
     "calls": 4,
-    "minMs": 4,
-    "maxMs": 7,
-    "averageMs": 5.2,
+    "minMs": 5,
+    "maxMs": 123,
+    "averageMs": 35,
     "all": [
-      5,
-      5,
-      7,
-      4
+      123,
+      6,
+      6,
+      5
     ]
   }
 }

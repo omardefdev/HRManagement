@@ -1,8 +1,8 @@
 {
   "scenario": "62h",
   "checks": {
-    "copy": "AC-SEP-62-ipbiacap",
-    "record": "70006e41-fd88-4470-a16c-59f2fd53a1bc",
+    "copy": "AC-SEP-62-hkdjnjje",
+    "record": "424fb300-7c97-4009-83dc-662f0e4692f4",
     "counter": {
       "before": 0,
       "after": 1

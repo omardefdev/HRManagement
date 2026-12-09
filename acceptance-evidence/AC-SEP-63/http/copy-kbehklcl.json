@@ -1,0 +1,18 @@
+{
+  "step": "copy-kbehklcl",
+  "method": "FIXTURE",
+  "url": "/fixture/leaver-copy",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-09T02:54:10.4104701Z",
+  "body": {
+    "template": "a-leaver",
+    "employee": "c662ada9-8bd7-45d9-8c3f-8233570416ae",
+    "contract": "4f2518d2-9833-45dc-bb1b-86753de030aa",
+    "unit": "daa47952-5d7b-ee49-8dfb-fb891683ceab",
+    "hireDate": "2026-10-01",
+    "regimeClassified": {
+      "records": 2,
+      "exceptions": 0
+    }
+  }
+}

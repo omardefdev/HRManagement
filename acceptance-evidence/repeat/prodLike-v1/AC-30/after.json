@@ -2,14 +2,14 @@
   "stage": "after",
   "domainSnapshot": "none",
   "outcome": "Pass",
-  "correlationId": "d13805c7-3f4c-408d-85ac-1a5f31d1ef1d",
+  "correlationId": "c56e2cab-c92c-4080-ae4f-0de8220e4ff9",
   "httpObservationCount": 3,
   "lastHttpObservation": {
     "step": "reference-without-the-scope",
     "method": "POST",
-    "url": "/api/files/ee245c4c-10b3-4b39-8375-c87ea8eaf8a2/references",
+    "url": "/api/files/6b31d3de-3fa0-4eef-add3-281fc7009a46/references",
     "statusCode": 401,
-    "capturedAtUtc": "2026-12-07T21:52:12.7534783Z",
+    "capturedAtUtc": "2026-12-09T02:54:42.3474244Z",
     "body": ""
   },
   "note": "Outcome is derived from the executed assertions and captured observations."

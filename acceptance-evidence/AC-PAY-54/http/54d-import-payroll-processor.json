@@ -3,9 +3,9 @@
   "method": "POST",
   "url": "/api/payroll/frameworks/import",
   "statusCode": 201,
-  "capturedAtUtc": "2026-12-07T21:56:17.3576843Z",
+  "capturedAtUtc": "2026-12-09T02:54:52.4896996Z",
   "body": {
-    "frameworkId": "bbaef738-a691-414b-a2ff-6390ec68043b",
+    "frameworkId": "881dea5c-c5ff-4439-95de-50c3847f9d6f",
     "code": "LAW_50_2004_AC54D",
     "versionNumber": 1,
     "status": "Draft",

@@ -1,7 +1,0 @@
-{
-  "step": "copy-contract-nofmbjia-token-a-contracts-maker",
-  "method": "GET",
-  "url": "/ui/hr-contracts/Contracts/Create",
-  "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:41:13.9184296Z"
-}

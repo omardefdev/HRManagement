@@ -3,9 +3,9 @@
   "method": "AMQP",
   "url": "ICandidateAccepted",
   "statusCode": 0,
-  "capturedAtUtc": "2026-12-07T21:45:24.1127199Z",
+  "capturedAtUtc": "2026-12-09T02:45:55.1863169Z",
   "body": {
-    "employeeId": "82d2041a-6e6f-4f14-b73a-b4b3a77b7238",
+    "employeeId": "2d2b882f-b5d9-49f4-8f86-0929e93464b3",
     "internalMobility": false
   }
 }

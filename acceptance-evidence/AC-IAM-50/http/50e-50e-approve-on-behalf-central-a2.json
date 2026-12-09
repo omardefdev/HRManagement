@@ -1,13 +1,13 @@
 {
   "step": "50e-50e-approve-on-behalf-central-a2",
   "method": "POST",
-  "url": "/ui/hr-movements/TransferRequests/Approve/cfc12f59-0cc5-4005-af0a-8b34614ca0fe",
+  "url": "/ui/hr-movements/TransferRequests/Approve/189c9f34-cc0d-4242-a540-3bd2120a9747",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:53:05.3609660Z",
+  "capturedAtUtc": "2026-12-09T02:57:10.1074178Z",
   "body": {
     "fields": [],
     "postStatus": 302,
-    "redirect": "/ui/hr-movements/TransferRequests/Details/cfc12f59-0cc5-4005-af0a-8b34614ca0fe",
-    "final": "/ui/hr-movements/TransferRequests/Details/cfc12f59-0cc5-4005-af0a-8b34614ca0fe"
+    "redirect": "/ui/hr-movements/TransferRequests/Details/189c9f34-cc0d-4242-a540-3bd2120a9747",
+    "final": "/ui/hr-movements/TransferRequests/Details/189c9f34-cc0d-4242-a540-3bd2120a9747"
   }
 }

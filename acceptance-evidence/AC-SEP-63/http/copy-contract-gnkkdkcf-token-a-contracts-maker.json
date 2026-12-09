@@ -1,0 +1,7 @@
+{
+  "step": "copy-contract-gnkkdkcf-token-a-contracts-maker",
+  "method": "GET",
+  "url": "/ui/hr-contracts/Contracts/Create",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-09T02:56:39.2640859Z"
+}

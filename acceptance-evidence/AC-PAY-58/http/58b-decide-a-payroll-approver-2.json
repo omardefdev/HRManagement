@@ -1,10 +1,10 @@
 {
   "step": "58b-decide-a-payroll-approver-2",
   "method": "POST",
-  "url": "/api/payroll/dual-control/e2e2821d-e5bc-4fb2-9419-1696cca2d96d/decide",
+  "url": "/api/payroll/dual-control/75aa70b6-27d1-4910-a939-352e249731b5/decide",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:49:19.8036910Z",
+  "capturedAtUtc": "2026-12-09T02:50:49.3895199Z",
   "body": {
-    "id": "e2e2821d-e5bc-4fb2-9419-1696cca2d96d"
+    "id": "75aa70b6-27d1-4910-a939-352e249731b5"
   }
 }

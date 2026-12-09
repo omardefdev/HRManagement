@@ -3,10 +3,10 @@
   "method": "POST",
   "url": "/ui/hr-core/EmploymentRecords/Create",
   "statusCode": 302,
-  "capturedAtUtc": "2026-12-07T21:50:09.8771810Z",
+  "capturedAtUtc": "2026-12-09T02:46:48.0020407Z",
   "body": {
     "fields": [
-      "EmployeeId=864651b4-6912-4c50-9414-59ed5ca5e3c2",
+      "EmployeeId=c55f1113-6efb-4f17-b491-078c687fa1ee",
       "PositionTitle=\u0648\u0638\u064A\u0641\u0629 \u0633\u0627\u0628\u0642\u0629 \u0644\u0646\u0633\u062E\u0629 \u0627\u0644\u0645\u063A\u0627\u062F\u0631",
       "StartDate=2006-03-01",
       "EndDate=2026-07-31",
@@ -14,7 +14,7 @@
       "Status=active",
       "Notes=AC-SEP-64: \u0633\u062C\u0644 \u062E\u062F\u0645\u0629 \u0633\u0627\u0628\u0642"
     ],
-    "location": "/ui/hr-core/EmploymentRecords?employeeId=864651b4-6912-4c50-9414-59ed5ca5e3c2",
+    "location": "/ui/hr-core/EmploymentRecords?employeeId=c55f1113-6efb-4f17-b491-078c687fa1ee",
     "alerts": "\u062A\u0645 \u0625\u0636\u0627\u0641\u0629 \u0627\u0644\u0633\u062C\u0644 \u0627\u0644\u0648\u0638\u064A\u0641\u064A"
   }
 }

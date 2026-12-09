@@ -1,0 +1,7 @@
+{
+  "step": "consent-AC-SEP-61-mkbofmfd-token-a-clinician",
+  "method": "GET",
+  "url": "/ui/hr-health/MedicalRecords/Details/3eab84ef-18bf-4e02-97b3-dbeeb4b51e55",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-09T02:51:34.0844413Z"
+}

@@ -3,17 +3,17 @@
   "method": "POST",
   "url": "/ui/hr-core/RecruitmentApplications/Hire",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:47:57.8789022Z",
+  "capturedAtUtc": "2026-12-09T02:54:39.6101078Z",
   "body": {
     "fields": [
-      "ApplicationId=56a837e4-6768-4402-958b-0f596d54a5bc",
+      "ApplicationId=377dcc7b-dbbb-41ab-90a1-3f48642a1724",
       "Mode=LinkExisting",
-      "ExistingEmployeeId=571dd532-72a1-4f2c-a9d9-a996322283b8",
-      "ExpectedStartDate=2026-12-21",
+      "ExistingEmployeeId=ebec9245-95e6-4861-b0b5-fd4bcdb4bf9b",
+      "ExpectedStartDate=2026-12-23",
       "EmploymentCategory=Permanent"
     ],
     "postStatus": 302,
-    "redirect": "http://localhost:6200/ui/hr-contracts/HireWizard/Continue?employeeId=571dd532-72a1-4f2c-a9d9-a996322283b8",
+    "redirect": "http://localhost:6200/ui/hr-contracts/HireWizard/Continue?employeeId=ebec9245-95e6-4861-b0b5-fd4bcdb4bf9b",
     "final": "/ui/hr-contracts/HireWizard"
   }
 }

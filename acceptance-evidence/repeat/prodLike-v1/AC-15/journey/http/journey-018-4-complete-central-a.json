@@ -3,16 +3,16 @@
   "method": "POST",
   "url": "/ui/hr-core/RecruitmentApplications/CompleteInterview",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:50:39.7983786Z",
+  "capturedAtUtc": "2026-12-09T02:53:24.0303287Z",
   "body": {
     "fields": [
-      "applicationId=636f8771-4448-4fdb-8e88-768d3632df81",
-      "slotId=d094b0fa-ed73-4341-8213-5426beb9391d",
+      "applicationId=9606ee0e-b12f-4a5a-8c66-04fae6f81108",
+      "slotId=113bbda2-8637-4631-a8db-ebdbc0ad1302",
       "outcome=Attended",
       "notes=\u062D\u0636\u0631 \u0627\u0644\u0645\u0631\u0634\u062D"
     ],
     "files": null,
     "postStatus": 302,
-    "final": "/ui/hr-core/RecruitmentApplications/Details/636f8771-4448-4fdb-8e88-768d3632df81"
+    "final": "/ui/hr-core/RecruitmentApplications/Details/9606ee0e-b12f-4a5a-8c66-04fae6f81108"
   }
 }

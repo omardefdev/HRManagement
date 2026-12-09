@@ -3,7 +3,7 @@
   "method": "GET",
   "url": "/api/payroll/frameworks?code=LAW_50_2004",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:39:30.8401026Z",
+  "capturedAtUtc": "2026-12-09T02:47:46.5309101Z",
   "body": [
     {
       "id": "eceb0812-838f-a749-8a7f-21584af9da7b",

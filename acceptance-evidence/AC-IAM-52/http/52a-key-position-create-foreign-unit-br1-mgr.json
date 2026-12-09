@@ -3,10 +3,10 @@
   "method": "POST",
   "url": "/ui/hr-core/KeyPositions/Create",
   "statusCode": 404,
-  "capturedAtUtc": "2026-12-07T21:51:04.4457778Z",
+  "capturedAtUtc": "2026-12-09T02:55:37.2572202Z",
   "body": {
     "fields": [
-      "Title=AC52-X-42b53362",
+      "Title=AC52-X-b6d6ac0f",
       "OrgUnitId=a0000001-0000-4000-8000-000000000104",
       "Criticality=3"
     ],

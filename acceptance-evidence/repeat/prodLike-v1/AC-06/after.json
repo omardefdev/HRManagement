@@ -1,17 +1,17 @@
 {
   "scenario": "06",
   "checks": {
-    "employee": "f76ea259-a511-9045-adde-84b136c71f1e",
-    "transfer": "87f58976-ac5b-45c9-8885-ce09ed6bb7ed",
+    "employee": "9ac11fc9-54aa-eb48-9a3e-e3f0339aa90e",
+    "transfer": "f85f970e-fcde-46a8-9b0b-1b51e0a07393",
     "request": {
       "status": "4",
       "executed": true,
-      "updatedAt": "2026-12-07 21:50:48.783403\u002B00",
+      "updatedAt": "2026-12-09 02:54:44.935139\u002B00",
       "approvedBy": "3050520d-0648-324b-988f-875c4d6ccca9",
       "requestedBy": "7b4faf1a-ab82-ad4e-a442-7764ecccbb37"
     },
-    "saga": "Completed|Auth.Directory,Admin.Logistics,Payroll,HR.Core|",
-    "unitBefore": "690bff61-089a-d549-afaa-ebaae539bcc7",
+    "saga": "Completed|Payroll,HR.Core,Auth.Directory,Admin.Logistics|",
+    "unitBefore": "cd9ce964-f58d-1a4c-9375-6f1c6bd03858",
     "unitAfter": "a0000001-0000-4000-8000-000000000104",
     "employmentRecordsBefore": "1|1",
     "employmentRecordsAfter": "2|1|a0000001-0000-4000-8000-000000000104",

@@ -3,7 +3,7 @@
   "method": "POST",
   "url": "/ui/payroll/AllowanceRecords/Create",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:56:18.6392187Z",
+  "capturedAtUtc": "2026-12-09T02:54:53.9011137Z",
   "body": {
     "fields": [
       "EmployeeId=ff851bc8-a7db-ba43-9993-af1d5940754f",

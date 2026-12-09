@@ -3,6 +3,6 @@
   "method": "DOCKER",
   "url": "restart hrm-acceptance-hr-core-web-1",
   "statusCode": 0,
-  "capturedAtUtc": "2026-12-07T21:44:36.0881623Z",
+  "capturedAtUtc": "2026-12-09T02:51:23.6740078Z",
   "body": "hrm-acceptance-hr-core-web-1\n"
 }

@@ -1,7 +1,7 @@
 {
   "step": "62e-record-a-contracts-checker",
   "method": "GET",
-  "url": "/ui/hr-contracts/SeparationRecords/Details/dba0d881-c007-4179-b300-dc8dad3c5942",
+  "url": "/ui/hr-contracts/SeparationRecords/Details/0af57e2d-39aa-4c07-969c-5a47c5505c65",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:42:51.9773241Z"
+  "capturedAtUtc": "2026-12-09T02:49:27.6821878Z"
 }

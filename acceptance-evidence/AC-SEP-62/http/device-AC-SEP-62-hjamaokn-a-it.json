@@ -1,0 +1,18 @@
+{
+  "step": "device-AC-SEP-62-hjamaokn-a-it",
+  "method": "POST",
+  "url": "/ui/it-infra/UserDevices/Create",
+  "statusCode": 302,
+  "capturedAtUtc": "2026-12-09T02:49:22.0799571Z",
+  "body": {
+    "fields": [
+      "AssignedTo=06a01a04-24a0-4d32-9b2f-48993a6774b6",
+      "DeviceType=Laptop",
+      "SerialNumber=AC62-cc1d39bbc9ef47b",
+      "AssetTag=PENDING",
+      "Status=InUse"
+    ],
+    "location": "/ui/it-infra",
+    "alerts": "\u062A\u0645 \u062A\u0633\u062C\u064A\u0644 \u0627\u0644\u062C\u0647\u0627\u0632"
+  }
+}

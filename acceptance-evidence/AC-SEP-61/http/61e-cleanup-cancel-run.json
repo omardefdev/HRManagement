@@ -1,10 +1,10 @@
 {
   "step": "61e-cleanup-cancel-run",
   "method": "POST",
-  "url": "/api/payroll/runs/537519f6-db83-4882-bf89-b74fe0480ddc/cancel",
+  "url": "/api/payroll/runs/1b4c82f9-bc09-4766-b4c8-70769bddcb1c/cancel",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:54:56.8637928Z",
+  "capturedAtUtc": "2026-12-09T02:51:22.6724233Z",
   "body": {
-    "id": "537519f6-db83-4882-bf89-b74fe0480ddc"
+    "id": "1b4c82f9-bc09-4766-b4c8-70769bddcb1c"
   }
 }

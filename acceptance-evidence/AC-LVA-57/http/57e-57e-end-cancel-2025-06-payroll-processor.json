@@ -1,10 +1,10 @@
 {
   "step": "57e-57e-end-cancel-2025-06-payroll-processor",
   "method": "POST",
-  "url": "/api/payroll/runs/c6e01e55-9771-4f46-913b-9b1c21408112/cancel",
+  "url": "/api/payroll/runs/e8d88d89-ca22-425d-95be-b3caebba47d0/cancel",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:50:33.9956039Z",
+  "capturedAtUtc": "2026-12-09T02:53:19.9596006Z",
   "body": {
-    "id": "c6e01e55-9771-4f46-913b-9b1c21408112"
+    "id": "e8d88d89-ca22-425d-95be-b3caebba47d0"
   }
 }

@@ -3,6 +3,6 @@
   "method": "POST",
   "url": "/api/platform/exit-tenant",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:49:42.9518705Z",
+  "capturedAtUtc": "2026-12-09T02:49:23.6056942Z",
   "body": "{\u0022exited\u0022:true}"
 }

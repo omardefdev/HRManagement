@@ -1,8 +1,8 @@
 {
-  "copy": "AC-SEP-62-hmkogopd",
-  "record": "ef756f59-458e-4d04-b415-9b490437af8c",
-  "executedAt": "2026-12-07T21:43:16.2991915Z",
-  "cutOffSecondsAfterTheExecution": 0.6686989,
+  "copy": "AC-SEP-62-afepmnjj",
+  "record": "a876a6b7-e7dd-45df-95e2-45e83df0b0bb",
+  "executedAt": "2026-12-09T02:49:51.8943641Z",
+  "cutOffSecondsAfterTheExecution": 2.2721942,
   "keycloak": {
     "enabled": false,
     "rolesBefore": [
@@ -19,7 +19,7 @@
   "login": {
     "isActive": "false",
     "idpDisabledAt": "true",
-    "idpDisabledBySeparation": "ef756f59-458e-4d04-b415-9b490437af8c",
+    "idpDisabledBySeparation": "a876a6b7-e7dd-45df-95e2-45e83df0b0bb",
     "snapshot": "[\u0022hr-employee\u0022]"
   },
   "accountDisabled": "true|auth:idp-disabled:1|",
@@ -34,8 +34,8 @@
     },
     "cookieSession": {
       "refused": true,
-      "secondsAfterTheCutOff": 242.7350306,
-      "polledFor": 240.3829233
+      "secondsAfterTheCutOff": 240.5285019,
+      "polledFor": 240.378836
     }
   },
   "recordStatus": "Completed",

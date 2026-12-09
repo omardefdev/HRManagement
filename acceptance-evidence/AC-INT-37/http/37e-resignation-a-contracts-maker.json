@@ -3,18 +3,18 @@
   "method": "POST",
   "url": "/ui/hr-contracts/SeparationWizard/Step1",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:56:32.2450326Z",
+  "capturedAtUtc": "2026-12-09T03:02:30.4289178Z",
   "body": {
     "fields": [
       "EmployeeId=a0000001-0000-4000-8000-000000000201",
       "ContractId=",
       "SeparationType=Resignation",
-      "EffectiveDate=2027-02-05",
+      "EffectiveDate=2027-02-07",
       "Reason=AC-INT-37e",
       "EvidenceReference=AC-INT-37e: \u0643\u062A\u0627\u0628 \u0627\u0644\u0627\u0633\u062A\u0642\u0627\u0644\u0629"
     ],
     "postStatus": 302,
-    "redirect": "/ui/hr-contracts/SeparationWizard/Step2/83a96a35-d6e1-40ea-9a9c-390f420c9691",
-    "final": "/ui/hr-contracts/SeparationWizard/Step2/83a96a35-d6e1-40ea-9a9c-390f420c9691"
+    "redirect": "/ui/hr-contracts/SeparationWizard/Step2/f9918981-2ec9-4ccd-885c-b66e05e2ab29",
+    "final": "/ui/hr-contracts/SeparationWizard/Step2/f9918981-2ec9-4ccd-885c-b66e05e2ab29"
   }
 }

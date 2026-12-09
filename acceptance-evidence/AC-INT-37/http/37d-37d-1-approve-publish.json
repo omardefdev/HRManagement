@@ -3,9 +3,9 @@
   "method": "AMQP",
   "url": "ILeaveApproved",
   "statusCode": 0,
-  "capturedAtUtc": "2026-12-07T21:56:49.1686218Z",
+  "capturedAtUtc": "2026-12-09T03:02:47.7775928Z",
   "body": {
-    "leaveId": "6c9545d8-1a99-48d8-b99c-876647985e63",
+    "leaveId": "33b38475-04fb-4125-a143-a256c6a84233",
     "employee": "00473c33-2438-d141-b2ab-3e6caf82b84a"
   }
 }

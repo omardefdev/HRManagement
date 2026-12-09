@@ -1,5 +1,5 @@
 {
-  "fileId": "889adcbc-afa6-4aef-9481-5713ccfac5ae",
+  "fileId": "8810b16c-1e64-4a89-8abc-7c7fbd130a65",
   "lifetimeSeconds": 60,
   "owner": 200,
   "outsider": 404,
@@ -8,5 +8,5 @@
     "sameBytes": true
   },
   "linkAfterItsExpiry": 403,
-  "accessLog": "upload:true,metadata:true,metadata:true,metadata:true,metadata:true,metadata:true,metadata:true,metadata:true,metadata:true,metadata:true,metadata:true,metadata:true,metadata:true,presigned-url:true,access-denied:false,presigned-link:true,presigned-link-expired:false"
+  "accessLog": "upload:true,metadata:true,metadata:true,metadata:true,metadata:true,metadata:true,metadata:true,metadata:true,metadata:true,metadata:true,metadata:true,metadata:true,metadata:true,metadata:true,metadata:true,metadata:true,metadata:true,metadata:true,metadata:true,metadata:true,metadata:true,metadata:true,metadata:true,metadata:true,metadata:true,metadata:true,metadata:true,metadata:true,presigned-url:true,access-denied:false,presigned-link:true,presigned-link-expired:false"
 }

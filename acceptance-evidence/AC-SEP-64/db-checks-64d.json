@@ -1,6 +1,6 @@
 {
-  "record": "dad641c0-6c69-40b2-a35d-433a5cab1b91",
-  "settlement": "7b0c7c5f-8873-475c-a281-426eb5c7016e",
+  "record": "c1d4e18d-81e4-47d0-af27-6c910f444c8b",
+  "settlement": "b5a478a1-6820-46d7-94b4-7366e2325800",
   "table": {
     "version": {
       "Code": "LAW_50_2004",
@@ -22,8 +22,8 @@
       "LegalSource": "LD-EOS-FORMULA"
     },
     "inputs": {
-      "employeeId": "da031bf2-af18-48f2-a9e0-a19d6b9a7c7a",
-      "separationRecordId": "dad641c0-6c69-40b2-a35d-433a5cab1b91",
+      "employeeId": "9c1d39ee-1c26-4ea5-b745-ac0d0068145d",
+      "separationRecordId": "c1d4e18d-81e4-47d0-af27-6c910f444c8b",
       "separationType": "Resignation",
       "effectiveDate": "2026-08-20",
       "serviceRegimeCode": "law50",
@@ -34,7 +34,7 @@
       "serviceRecordSummary": null,
       "leaveDaysBalance": 0,
       "leaveBalanceBasis": "\u0631\u0635\u064A\u062F 2026: 0 \u00D7 232 \u00F7 365 \u2212 0 \u0645\u0633\u062A\u062E\u062F\u0645 = 0\u061B \u0644\u0627 \u0631\u0635\u064A\u062F \u0645\u0631\u062D\u0651\u0644 (\u062D\u062A\u0649 1 \u0633\u0646\u0629 \u0633\u0627\u0628\u0642\u0629)\u061B \u0627\u0644\u0645\u062C\u0645\u0648\u0639 0 \u064A\u0648\u0645\u0627\u064B \u062D\u062A\u0649 2026-08-20",
-      "payProfileId": "99dbaf66-86d0-4b90-8f2c-7cf92100d8d4",
+      "payProfileId": "1cb5008c-f4af-4d51-bfca-903c7f65fc48",
       "payProfileReason": "\u0645\u0644\u0641 \u0627\u0644\u0623\u062C\u0631 \u0627\u0644\u0646\u0634\u0637 \u0639\u0646\u062F \u0627\u0644\u062A\u0646\u0641\u064A\u0630",
       "baseSalary": 400000.00,
       "fixedAllowances": [],
@@ -42,8 +42,8 @@
       "lastPaidPeriodEnd": "2026-08-31",
       "postedLinesPastEffective": [
         {
-          "lineId": "796d43ce-d9d5-4d28-997e-012d9d145e33",
-          "runId": "5077d5e3-efe8-4256-a1be-c4b0ecbbb9bc",
+          "lineId": "c1a051e0-8edd-413e-abaf-680416c89a82",
+          "runId": "fc5ba4d1-e7dd-47fd-920d-04859c6135f6",
           "periodStart": "2026-08-01",
           "periodEnd": "2026-08-31",
           "grossPay": 400000.00
@@ -117,5 +117,5 @@
     "receivable": 127272.73
   },
   "postedGross": 400000.00,
-  "run": "5077d5e3-efe8-4256-a1be-c4b0ecbbb9bc"
+  "run": "fc5ba4d1-e7dd-47fd-920d-04859c6135f6"
 }

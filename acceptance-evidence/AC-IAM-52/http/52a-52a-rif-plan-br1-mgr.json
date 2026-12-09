@@ -3,15 +3,15 @@
   "method": "POST",
   "url": "/ui/hr-core/SuccessionPlans/Create",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:51:02.4701967Z",
+  "capturedAtUtc": "2026-12-09T02:55:34.6934308Z",
   "body": {
     "fields": [
-      "KeyPositionId=5911e4d5-e4f0-4eb0-8dc2-38702df0a8ea",
+      "KeyPositionId=b8f7f25b-bcd6-49b1-b637-8dc58522ce44",
       "Year=2026",
-      "Notes=AC52-RIF-42b53362"
+      "Notes=AC52-RIF-b6d6ac0f"
     ],
     "postStatus": 302,
-    "redirect": "/ui/hr-core/SuccessionPlans/Details/b593c917-1e1b-4360-a621-ecbe7194787b",
-    "final": "/ui/hr-core/SuccessionPlans/Details/b593c917-1e1b-4360-a621-ecbe7194787b"
+    "redirect": "/ui/hr-core/SuccessionPlans/Details/106f4595-35b9-4b05-bf5a-cbb22e1c0674",
+    "final": "/ui/hr-core/SuccessionPlans/Details/106f4595-35b9-4b05-bf5a-cbb22e1c0674"
   }
 }

@@ -1,7 +1,7 @@
 # AC-19 analytics read-model reconciliation
 
 - Persona: `a-analytics`
-- Correlation ID: `ff84b0c5-9927-4853-9e99-4a917ef5bfb4`
+- Correlation ID: `920c6d96-21de-41b1-ae90-1dfb7fa9bff7`
 - HTTP observations: `3`
 
 ## Observed requests

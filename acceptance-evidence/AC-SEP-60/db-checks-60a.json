@@ -1,10 +1,10 @@
 {
-  "copy": "AC-SEP-60-dmephaji",
-  "record": "bb4821b5-a022-41ad-93a0-ef8c6581dc9a",
-  "instance": "c6a8804c-236d-48a8-9a26-006eccc840db",
+  "copy": "AC-SEP-60-odelofpo",
+  "record": "c59106de-db61-4025-979b-37e1ec0b35b1",
+  "instance": "2759c5ad-77d7-41b1-94fe-96b9ec55f645",
   "workflowCode": "SEPARATION-APPROVAL",
   "status": "Approved",
-  "approvedWithinMs": 70,
+  "approvedWithinMs": 82,
   "submittedBy": "eec3ae84-a4f0-7247-85b5-8240c55dc027",
   "decidedBy": "3050520d-0648-324b-988f-875c4d6ccca9",
   "instanceStatus": "Completed"

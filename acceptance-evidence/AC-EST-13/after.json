@@ -2,14 +2,14 @@
   "stage": "after",
   "domainSnapshot": "none",
   "outcome": "Pass",
-  "correlationId": "13d44638-103f-4716-bca6-5e9ce7a6c08f",
+  "correlationId": "130d7264-eea4-4800-86cc-bc1a2afa1012",
   "httpObservationCount": 1,
   "lastHttpObservation": {
     "step": "lookup-grades",
     "method": "GET",
     "url": "/api/hr-core/api/lookup/reference-data?kind=Grade\u0026q=GR\u0026page=1\u0026pageSize=20",
     "statusCode": 200,
-    "capturedAtUtc": "2026-12-07T21:50:32.1497476Z",
+    "capturedAtUtc": "2026-12-09T02:54:03.0701991Z",
     "body": {
       "items": [
         {

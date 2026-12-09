@@ -1,0 +1,7 @@
+{
+  "step": "device-AC-SEP-62-hjamaokn-token-a-it",
+  "method": "GET",
+  "url": "/ui/it-infra/UserDevices/Create",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-09T02:49:21.9836105Z"
+}

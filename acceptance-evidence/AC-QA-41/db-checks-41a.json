@@ -7,7 +7,7 @@
   "sources": [
     "ci"
   ],
-  "CiRunId": "47919454105",
-  "CiEvent": "pull_request",
+  "CiRunId": "48211888199",
+  "CiEvent": "workflow_dispatch",
   "requireAll": true
 }

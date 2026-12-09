@@ -1,12 +1,12 @@
 {
   "step": "finance-reconciliation",
   "method": "GET",
-  "url": "/api/hr-core/api/establishment/finance/reconciliation?fiscalYear=2026\u0026batchId=66184fb8-5827-48a8-94a1-f9d0fc015c08\u0026orgUnitId=a0000001-0000-4000-8000-000000000102",
+  "url": "/api/hr-core/api/establishment/finance/reconciliation?fiscalYear=2026\u0026batchId=3515280e-3df7-4f47-a748-35bf288f30f0\u0026orgUnitId=a0000001-0000-4000-8000-000000000102",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:50:02.6234378Z",
+  "capturedAtUtc": "2026-12-09T02:54:40.8682916Z",
   "body": {
     "fiscalYear": 2026,
-    "batchId": "66184fb8-5827-48a8-94a1-f9d0fc015c08",
+    "batchId": "3515280e-3df7-4f47-a748-35bf288f30f0",
     "rows": [
       {
         "costCenter": "CC-AC31",

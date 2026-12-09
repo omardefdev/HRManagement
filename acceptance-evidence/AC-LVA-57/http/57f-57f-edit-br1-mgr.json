@@ -1,12 +1,12 @@
 {
   "step": "57f-57f-edit-br1-mgr",
   "method": "POST",
-  "url": "/ui/hr-core/DailyAttendanceRecords/Edit/de43b94d-0221-4b08-9bf9-0e7cdf7d0a05",
+  "url": "/ui/hr-core/DailyAttendanceRecords/Edit/1516beb9-2f5d-47ba-bbd4-a3a2f6a45b46",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:50:35.0539631Z",
+  "capturedAtUtc": "2026-12-09T02:53:21.1506519Z",
   "body": {
     "fields": [
-      "Id=de43b94d-0221-4b08-9bf9-0e7cdf7d0a05",
+      "Id=1516beb9-2f5d-47ba-bbd4-a3a2f6a45b46",
       "Status=Remote",
       "Notes=\u0639\u0645\u0644 \u0639\u0646 \u0628\u064F\u0639\u062F \u0628\u0645\u0648\u0627\u0641\u0642\u0629 \u0627\u0644\u0645\u062F\u064A\u0631"
     ],

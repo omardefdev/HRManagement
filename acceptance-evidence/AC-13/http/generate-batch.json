@@ -3,7 +3,7 @@
   "method": "POST",
   "url": "/api/internal/codes/generate",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:50:28.7419880Z",
+  "capturedAtUtc": "2026-12-09T02:52:47.6995814Z",
   "body": {
     "requested": 120,
     "succeeded": 120,

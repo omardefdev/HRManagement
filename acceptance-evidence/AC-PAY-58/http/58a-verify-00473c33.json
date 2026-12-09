@@ -1,11 +1,11 @@
 {
   "step": "58a-verify-00473c33",
   "method": "POST",
-  "url": "/api/payroll/employees/00473c33-2438-d141-b2ab-3e6caf82b84a/bank-accounts/d02229d9-9d4e-402b-af88-90423f94d781/verify",
+  "url": "/api/payroll/employees/00473c33-2438-d141-b2ab-3e6caf82b84a/bank-accounts/7db410b3-a1c2-4b6c-b9d6-bd82c667542d/verify",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:49:12.0739101Z",
+  "capturedAtUtc": "2026-12-09T02:50:38.9278351Z",
   "body": {
-    "accountId": "d02229d9-9d4e-402b-af88-90423f94d781",
+    "accountId": "7db410b3-a1c2-4b6c-b9d6-bd82c667542d",
     "status": "Active",
     "retiredAccountId": null,
     "holdsPlaced": 0

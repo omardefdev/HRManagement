@@ -1,8 +1,8 @@
 {
   "step": "52c-order-edit-get-br1-mgr",
   "method": "GET",
-  "url": "/ui/admin-logistics/SupplyOrders/Edit/ebc43ad1-a075-4761-b74d-4e1602f8065a",
+  "url": "/ui/admin-logistics/SupplyOrders/Edit/17693796-3881-4765-8f1b-8f9b5a77351b",
   "statusCode": 404,
-  "capturedAtUtc": "2026-12-07T21:51:07.0841132Z",
+  "capturedAtUtc": "2026-12-09T02:55:40.4329163Z",
   "body": ""
 }

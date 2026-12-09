@@ -1,5 +1,5 @@
 1. Read artifacts/ci-local/head/summary.json written by run-steps.sh inside the ci-local container.
-2. Rule: gitSha == `git rev-parse HEAD` (7a43823cddcd5652e676d7884a21652008607a61), dirtyTracked empty, only a global.json rollForward override, every
+2. Rule: gitSha == `git rev-parse HEAD` (4f4bf96182e6c3dc0f8fa268c4d4e1b492622a78), dirtyTracked empty, only a global.json rollForward override, every
    step of scripts/ci/steps.json passed, complete = true.
 3. Negative: the rule rejects the same summary with another gitSha and with one failed step.
 4. Rule P-3: on Docker Desktop, Testcontainers inside the ci-local container times out intermittently through the

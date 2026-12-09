@@ -1,8 +1,8 @@
 {
   "step": "presign-outsider",
   "method": "GET",
-  "url": "/api/files/889adcbc-afa6-4aef-9481-5713ccfac5ae/presigned-url",
+  "url": "/api/files/8810b16c-1e64-4a89-8abc-7c7fbd130a65/presigned-url",
   "statusCode": 404,
-  "capturedAtUtc": "2026-12-07T21:47:42.2389239Z",
-  "body": "{\u0022type\u0022:\u0022https://tools.ietf.org/html/rfc9110#section-15.5.5\u0022,\u0022title\u0022:\u0022Not Found\u0022,\u0022status\u0022:404,\u0022traceId\u0022:\u002200-9c0b6704e1353f7702b0e2e4ba6f63c0-7277a194f080dba8-00\u0022}"
+  "capturedAtUtc": "2026-12-09T02:51:27.4616634Z",
+  "body": "{\u0022type\u0022:\u0022https://tools.ietf.org/html/rfc9110#section-15.5.5\u0022,\u0022title\u0022:\u0022Not Found\u0022,\u0022status\u0022:404,\u0022traceId\u0022:\u002200-568e4a13260160251019bb54a7c41f0c-baf1516688ed97db-00\u0022}"
 }

@@ -1,0 +1,13 @@
+{
+  "step": "copy-card-AC-SEP-63-63b-hire-deba7497",
+  "method": "FIXTURE",
+  "url": "/fixture/leaver-card",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-09T02:56:55.6993194Z",
+  "body": {
+    "copy": "AC-SEP-63-63b-hire",
+    "request": "e4a2ccf9-7096-4df4-be36-2081d5a1ed40",
+    "instance": "6b1a735d-a613-43e0-a8b2-9548eef8dca3",
+    "card": "deba7497-2996-4192-992c-45eb8aab5516"
+  }
+}

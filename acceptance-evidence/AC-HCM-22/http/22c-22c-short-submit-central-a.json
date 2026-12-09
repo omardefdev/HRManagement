@@ -3,7 +3,7 @@
   "method": "POST",
   "url": "/ui/hr-core/SelectionCommittees/Submit/a0000001-0000-4000-8000-000000000925",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:56:10.6781396Z",
+  "capturedAtUtc": "2026-12-09T02:55:03.1317213Z",
   "body": {
     "fields": [
       "id=a0000001-0000-4000-8000-000000000925"

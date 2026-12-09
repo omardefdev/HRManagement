@@ -1,8 +1,8 @@
 {
   "scenario": "22e",
   "checks": {
-    "offerId": "9a524610-03a0-4b87-b22e-984323d31df9",
-    "workflowInstanceId": "ad5ff36b-5a5c-436d-bad5-5019c40840f1",
+    "offerId": "a3527300-a4e5-4d9f-82ed-19df47a14c25",
+    "workflowInstanceId": "929929e3-83bb-4747-8521-51aed97a2abf",
     "nonLab": "Hcm033LabScaleBehaviourTests (integration)"
   }
 }

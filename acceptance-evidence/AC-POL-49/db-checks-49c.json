@@ -1,6 +1,6 @@
 {
-  "request": "567f6b13-db18-477d-b7d4-b6e2c02d1884",
-  "approvalInstance": "652eb6b4-7a24-4eb3-87cd-0153d00b976d",
+  "request": "6d87fd45-423c-46f2-b6c2-4dd79b978f0c",
+  "approvalInstance": "e3bce212-80f7-434a-a73a-f256b8b0a9dd",
   "ledger": {
     "Action": "Process",
     "Mode": "Shadow",
@@ -14,17 +14,17 @@
   },
   "cardInstancesBefore": 1,
   "cardInstancesAfter": 1,
-  "instancesBefore": 24,
+  "instancesBefore": 13,
   "effectiveCardRules": [],
   "requestStatusAfterProcess": 1,
   "alerts": "\u062A\u0645\u062A \u0645\u0639\u0627\u0644\u062C\u0629 \u0627\u0644\u0637\u0644\u0628 \u0648\u0625\u0635\u062F\u0627\u0631 \u0627\u0644\u0628\u0637\u0627\u0642\u0629",
   "shadowCallMilliseconds": {
     "calls": 1,
-    "minMs": 33,
-    "maxMs": 33,
-    "averageMs": 33,
+    "minMs": 32,
+    "maxMs": 32,
+    "averageMs": 32,
     "all": [
-      33
+      32
     ]
   }
 }

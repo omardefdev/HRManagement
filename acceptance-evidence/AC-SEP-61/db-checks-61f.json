@@ -1,11 +1,11 @@
 {
   "committee": {
-    "report": "448f98f3-db75-40c0-9f67-bf9314c74391",
-    "record": "b88ec691-bfe0-4d92-a15e-dff8341a64a8",
+    "report": "cd7af336-5166-4fed-92f0-9c686e854ebe",
+    "record": "511e04c6-b33a-4d28-ba94-bf6debea15fc",
     "type": "Medical",
     "status": "Draft",
     "sourceKind": "Health",
-    "draftWithinMs": 79,
+    "draftWithinMs": 100,
     "employeeStatus": "Active"
   },
   "negatives": {

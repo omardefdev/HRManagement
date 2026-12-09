@@ -1,13 +1,13 @@
 {
   "step": "64d-64d-settlement-payroll-processor",
   "method": "GET",
-  "url": "/api/payroll/end-of-service/settlements/7b0c7c5f-8873-475c-a281-426eb5c7016e",
+  "url": "/api/payroll/end-of-service/settlements/b5a478a1-6820-46d7-94b4-7366e2325800",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:50:25.0305068Z",
+  "capturedAtUtc": "2026-12-09T02:47:01.6116490Z",
   "body": {
-    "id": "7b0c7c5f-8873-475c-a281-426eb5c7016e",
-    "employeeId": "da031bf2-af18-48f2-a9e0-a19d6b9a7c7a",
-    "separationRecordId": "dad641c0-6c69-40b2-a35d-433a5cab1b91",
+    "id": "b5a478a1-6820-46d7-94b4-7366e2325800",
+    "employeeId": "9c1d39ee-1c26-4ea5-b745-ac0d0068145d",
+    "separationRecordId": "c1d4e18d-81e4-47d0-af27-6c910f444c8b",
     "separationType": "Resignation",
     "effectiveDate": "2026-08-20",
     "status": "Draft",
@@ -20,7 +20,7 @@
     "netSettlement": -127272.73,
     "netPayable": 0.00,
     "receivableAmount": 127272.73,
-    "inputsHash": "03ad129b74b7e9b4734e74f8a6eca21a357d0bd11a7616f094673ba8a97e78a5",
+    "inputsHash": "2cb184d348e016b022a4816dd03185acb4156f4c48658f3ae1acf078181b26f5",
     "isLegacy": false,
     "paymentBatchId": null,
     "paidAt": null,
@@ -63,12 +63,12 @@
         "amount": -127272.73,
         "explanationAr": "\u0627\u0633\u062A\u0631\u062F\u0627\u062F \u0645\u0627 \u062F\u064F\u0641\u0639 \u0628\u0639\u062F \u0627\u0644\u0646\u0641\u0627\u0630: \u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A 400000.00 \u00D7 7 \u064A\u0648\u0645 \u0639\u0645\u0644 \u0628\u0639\u062F 2026-08-20 \u00F7 22 \u064A\u0648\u0645 \u0639\u0645\u0644 \u0644\u0644\u0641\u062A\u0631\u0629",
         "legalSourceId": "LD-EOS-FORMULA",
-        "sourceReference": "salary-line:796d43ce-d9d5-4d28-997e-012d9d145e33"
+        "sourceReference": "salary-line:c1a051e0-8edd-413e-abaf-680416c89a82"
       }
     ],
     "receivables": [
       {
-        "id": "3250ceaf-ca26-4798-8d55-c325f81358f7",
+        "id": "037db4a9-81c3-4c1c-a416-7852b4d384fe",
         "amount": 127272.73,
         "status": "Open",
         "reason": "\u062F\u064A\u0646 \u0627\u0644\u062A\u0633\u0648\u064A\u0629 \u064A\u062A\u062C\u0627\u0648\u0632 \u0627\u0644\u0627\u0633\u062A\u062D\u0642\u0627\u0642 \u2014 \u0630\u0645\u0629 \u0639\u0644\u0649 \u0627\u0644\u0645\u0648\u0638\u0641 (\u0644\u0627 \u064A\u064F\u0642\u0635\u0651 \u0627\u0644\u0635\u0627\u0641\u064A \u0625\u0644\u0649 \u0635\u0641\u0631)"

@@ -1,15 +1,15 @@
 {
   "step": "2-publish-central-a",
   "method": "POST",
-  "url": "/ui/hr-core/RecruitmentRequisitions/Publish/9cff3e5b-7e96-430c-aacf-1b4600461060",
+  "url": "/ui/hr-core/RecruitmentRequisitions/Publish/c47f8966-d18b-494f-bd5e-ae83d0866d6e",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:47:16.0725839Z",
+  "capturedAtUtc": "2026-12-09T02:52:50.7016828Z",
   "body": {
     "fields": [
-      "applicationClosingDate=2026-12-17"
+      "applicationClosingDate=2026-12-19"
     ],
     "files": null,
     "postStatus": 302,
-    "final": "/ui/hr-core/RecruitmentRequisitions/Details/9cff3e5b-7e96-430c-aacf-1b4600461060"
+    "final": "/ui/hr-core/RecruitmentRequisitions/Details/c47f8966-d18b-494f-bd5e-ae83d0866d6e"
   }
 }

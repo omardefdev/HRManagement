@@ -1,6 +1,6 @@
 {
-  "record": "6ec0e6e3-fef0-4692-a6ee-fafee7851919",
-  "settlement": "66bed0d6-b15f-4df3-ac22-105b5452d8fc",
+  "record": "9cd97161-3080-414a-a539-04506dd44b9b",
+  "settlement": "3ca648d8-d14f-40df-8897-0b954a675a71",
   "table": {
     "version": {
       "Code": "LAW_50_2004",
@@ -22,10 +22,10 @@
       "LegalSource": "LD-EOS-FORMULA"
     },
     "inputs": {
-      "employeeId": "942f405c-b33a-4d9a-b5e3-984da29e84f3",
-      "separationRecordId": "6ec0e6e3-fef0-4692-a6ee-fafee7851919",
+      "employeeId": "16bb194f-90fb-4c81-9667-2f79d863a957",
+      "separationRecordId": "9cd97161-3080-414a-a539-04506dd44b9b",
       "separationType": "Termination",
-      "effectiveDate": "2026-12-08",
+      "effectiveDate": "2026-12-09",
       "serviceRegimeCode": "law50",
       "payrollRegimeCode": "LAW_50_2004",
       "regimeNote": null,
@@ -33,8 +33,8 @@
       "serviceInterruptionDays": 0,
       "serviceRecordSummary": null,
       "leaveDaysBalance": 0,
-      "leaveBalanceBasis": "\u0631\u0635\u064A\u062F 2026: 0 \u00D7 342 \u00F7 365 \u2212 0 \u0645\u0633\u062A\u062E\u062F\u0645 = 0\u061B \u0644\u0627 \u0631\u0635\u064A\u062F \u0645\u0631\u062D\u0651\u0644 (\u062D\u062A\u0649 1 \u0633\u0646\u0629 \u0633\u0627\u0628\u0642\u0629)\u061B \u0627\u0644\u0645\u062C\u0645\u0648\u0639 0 \u064A\u0648\u0645\u0627\u064B \u062D\u062A\u0649 2026-12-08",
-      "payProfileId": "a0a93cdb-589d-483e-9f38-e2b85da024be",
+      "leaveBalanceBasis": "\u0631\u0635\u064A\u062F 2026: 0 \u00D7 343 \u00F7 365 \u2212 0 \u0645\u0633\u062A\u062E\u062F\u0645 = 0\u061B \u0644\u0627 \u0631\u0635\u064A\u062F \u0645\u0631\u062D\u0651\u0644 (\u062D\u062A\u0649 1 \u0633\u0646\u0629 \u0633\u0627\u0628\u0642\u0629)\u061B \u0627\u0644\u0645\u062C\u0645\u0648\u0639 0 \u064A\u0648\u0645\u0627\u064B \u062D\u062A\u0649 2026-12-09",
+      "payProfileId": "8b50d1fd-27e9-4631-9f24-d9e3061e51fd",
       "payProfileReason": "\u0645\u0644\u0641 \u0627\u0644\u0623\u062C\u0631 \u0627\u0644\u0646\u0634\u0637 \u0639\u0646\u062F \u0627\u0644\u062A\u0646\u0641\u064A\u0630",
       "baseSalary": 400000.00,
       "fixedAllowances": [],
@@ -61,9 +61,9 @@
       },
       {
         "Kind": "FinalPay",
-        "Quantity": 6,
-        "Amount": 104347.83,
-        "Basis": "2026-12-01..2026-12-08"
+        "Quantity": 7,
+        "Amount": 121739.13,
+        "Basis": "2026-12-01..2026-12-09"
       },
       {
         "Kind": "LeavePayout",
@@ -73,7 +73,7 @@
       },
       {
         "Kind": "Gratuity",
-        "Quantity": 0.10,
+        "Quantity": 0.11,
         "Amount": 0,
         "Basis": "no gratuity"
       }
@@ -87,9 +87,9 @@
       },
       {
         "Kind": "FinalPay",
-        "Quantity": 6.00,
-        "Amount": 104347.83,
-        "Basis": "2026-12-01..2026-12-08 (\u0623\u064A\u0627\u0645 \u0627\u0644\u0639\u0645\u0644)"
+        "Quantity": 7.00,
+        "Amount": 121739.13,
+        "Basis": "2026-12-01..2026-12-09 (\u0623\u064A\u0627\u0645 \u0627\u0644\u0639\u0645\u0644)"
       },
       {
         "Kind": "LeavePayout",
@@ -99,28 +99,28 @@
       },
       {
         "Kind": "Gratuity",
-        "Quantity": 0.10,
+        "Quantity": 0.11,
         "Amount": 0.00,
-        "Basis": "0.1 \u0633\u0646\u0629 \u062E\u062F\u0645\u0629"
+        "Basis": "0.11 \u0633\u0646\u0629 \u062E\u062F\u0645\u0629"
       }
     ],
-    "net": 504347.83,
-    "netPayable": 504347.83,
+    "net": 521739.13,
+    "netPayable": 521739.13,
     "receivable": 0.00
   },
-  "batch": "01ac4b49-9d8a-455b-ab01-d7b081ffac83",
+  "batch": "70cf0b98-dede-4158-8837-0f0039a6edb4",
   "order": [
     "1",
-    "504347.83",
-    "66bed0d6-b15f-4df3-ac22-105b5452d8fc",
+    "521739.13",
+    "3ca648d8-d14f-40df-8897-0b954a675a71",
     "true",
     ""
   ],
   "refused": "\u0628\u0627\u0646\u062A\u0638\u0627\u0631 \u0628\u0631\u0627\u0621\u0629 \u0627\u0644\u0630\u0645\u0629 | \u0628\u0627\u0646\u062A\u0638\u0627\u0631 \u0628\u0631\u0627\u0621\u0629 \u0627\u0644\u0630\u0645\u0629 | \u0645\u062D\u062C\u0648\u0632\u0629: \u0628\u0627\u0646\u062A\u0638\u0627\u0631 \u0628\u0631\u0627\u0621\u0629 \u0627\u0644\u0630\u0645\u0629 \u2014 \u0627\u0644\u0645\u0631\u062D\u0644\u0629 \u0627\u0644\u0645\u062D\u062C\u0648\u0632\u0629: \u0645\u0639\u062A\u0645\u062F",
-  "requested": "\u0637\u064F\u0644\u0628 \u0635\u0631\u0641 \u0627\u0644\u062A\u0633\u0648\u064A\u0629: \u062F\u0641\u0639\u0629 \u0627\u0644\u0635\u0631\u0641 01ac4b49-9d8a-455b-ab01-d7b081ffac83 | \u0637\u064F\u0644\u0628 \u0635\u0631\u0641 \u0627\u0644\u062A\u0633\u0648\u064A\u0629: \u062F\u0641\u0639\u0629 \u0627\u0644\u0635\u0631\u0641 01ac4b49-9d8a-455b-ab01-d7b081ffac83",
+  "requested": "\u0637\u064F\u0644\u0628 \u0635\u0631\u0641 \u0627\u0644\u062A\u0633\u0648\u064A\u0629: \u062F\u0641\u0639\u0629 \u0627\u0644\u0635\u0631\u0641 70cf0b98-dede-4158-8837-0f0039a6edb4 | \u0637\u064F\u0644\u0628 \u0635\u0631\u0641 \u0627\u0644\u062A\u0633\u0648\u064A\u0629: \u062F\u0641\u0639\u0629 \u0627\u0644\u0635\u0631\u0641 70cf0b98-dede-4158-8837-0f0039a6edb4",
   "second": {
-    "secondRecord": "1c66b3cc-e1ed-44d3-b715-45b32e346a43",
-    "secondSettlement": "c018d66c-a512-4093-80f3-8e145e17566c",
+    "secondRecord": "0a98e287-8494-4c13-bab8-386e4c471389",
+    "secondSettlement": "9dbf0429-9135-4001-afae-b94a174510f1",
     "approve": 403,
     "request": 403
   }

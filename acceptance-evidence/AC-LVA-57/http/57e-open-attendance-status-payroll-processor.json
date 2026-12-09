@@ -1,9 +1,9 @@
 {
   "step": "57e-open-attendance-status-payroll-processor",
   "method": "GET",
-  "url": "/api/payroll/runs/d9ac2347-4528-4a34-8882-1a4ceafd9d16/attendance-status",
+  "url": "/api/payroll/runs/af53501f-3d68-4cf4-afdc-471a56ad9561/attendance-status",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:50:23.6487068Z",
+  "capturedAtUtc": "2026-12-09T02:53:07.3118802Z",
   "body": {
     "bytes": 43153
   }

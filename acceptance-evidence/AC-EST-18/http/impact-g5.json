@@ -1,9 +1,9 @@
 {
   "step": "impact-g5",
   "method": "GET",
-  "url": "/api/hr-core/api/reference-data/c272db95-a5eb-4930-a20a-b4ca0feff8e9/impact",
+  "url": "/api/hr-core/api/reference-data/bfb64f44-7ad2-4a8f-a13b-99b2fffbd86b/impact",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:50:28.2531923Z",
+  "capturedAtUtc": "2026-12-09T02:50:17.8110194Z",
   "body": [
     {
       "entity": "JobCatalogEntry",

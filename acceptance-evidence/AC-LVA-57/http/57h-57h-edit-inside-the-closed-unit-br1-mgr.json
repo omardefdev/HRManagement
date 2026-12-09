@@ -1,15 +1,15 @@
 {
   "step": "57h-57h-edit-inside-the-closed-unit-br1-mgr",
   "method": "POST",
-  "url": "/ui/hr-core/DailyAttendanceRecords/Edit/e5819de7-2fe0-44f8-afc6-3aeffe885241",
+  "url": "/ui/hr-core/DailyAttendanceRecords/Edit/b2269c3a-6485-4faa-a5e7-ec7e21f59804",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:50:55.9020111Z",
+  "capturedAtUtc": "2026-12-09T02:53:42.6645447Z",
   "body": {
     "fields": [
       "Status=Remote",
       "Notes=\u0645\u062D\u0627\u0648\u0644\u0629 \u0639\u0644\u0649 \u064A\u0648\u0645 \u0645\u0642\u0641\u0644"
     ],
     "postStatus": 200,
-    "final": "/ui/hr-core/DailyAttendanceRecords/Edit/e5819de7-2fe0-44f8-afc6-3aeffe885241"
+    "final": "/ui/hr-core/DailyAttendanceRecords/Edit/b2269c3a-6485-4faa-a5e7-ec7e21f59804"
   }
 }

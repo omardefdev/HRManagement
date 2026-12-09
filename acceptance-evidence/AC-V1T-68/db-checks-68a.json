@@ -1,0 +1,18 @@
+{
+  "manualOnMain": 0,
+  "nightlyOnMain": 0,
+  "thisRun": {
+    "ownEvent": "workflow_dispatch",
+    "ownRef": "refs/heads/main",
+    "narrowed": false,
+    "exitCode": 0,
+    "accepted": true
+  },
+  "narrowedRefused": true,
+  "simulatedRefused": true,
+  "otherBranchRefused": true,
+  "testMergeCard": {
+    "ExitCode": 1,
+    "refusedByHistory": true
+  }
+}

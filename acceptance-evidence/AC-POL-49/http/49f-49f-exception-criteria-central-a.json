@@ -3,10 +3,10 @@
   "method": "POST",
   "url": "/ui/hr-core/RecruitmentAssessmentCriteria/Create",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:39:38.1103844Z",
+  "capturedAtUtc": "2026-12-09T02:48:21.1638037Z",
   "body": {
     "fields": [
-      "RequisitionId=e57fa077-5c64-46f5-b00a-d905e46cdbc2",
+      "RequisitionId=fb938400-76d9-4066-a74a-542470833d5d",
       "Title=PLAN-33",
       "Items.Index=r0",
       "Items[r0].Key=interview",
@@ -31,7 +31,7 @@
       "Items[r2].IsMandatory=true"
     ],
     "postStatus": 302,
-    "redirect": "/ui/hr-core/RecruitmentRequisitions/Details/e57fa077-5c64-46f5-b00a-d905e46cdbc2#assessment-criteria",
-    "final": "/ui/hr-core/RecruitmentRequisitions/Details/e57fa077-5c64-46f5-b00a-d905e46cdbc2"
+    "redirect": "/ui/hr-core/RecruitmentRequisitions/Details/fb938400-76d9-4066-a74a-542470833d5d#assessment-criteria",
+    "final": "/ui/hr-core/RecruitmentRequisitions/Details/fb938400-76d9-4066-a74a-542470833d5d"
   }
 }

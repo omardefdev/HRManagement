@@ -3,13 +3,13 @@
   "method": "POST",
   "url": "/ui/hr-core/DailyAttendanceRecords/Create",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:51:00.9884570Z",
+  "capturedAtUtc": "2026-12-09T02:55:32.8168150Z",
   "body": {
     "fields": [
       "EmployeeId=a0000001-0000-4000-8000-000000000203",
-      "AttendanceDate=2025-05-09",
+      "AttendanceDate=2026-09-18",
       "Status=Present",
-      "Notes=AC52-ALEP-42b53362"
+      "Notes=AC52-ALEP-b6d6ac0f"
     ],
     "postStatus": 302,
     "redirect": "/ui/hr-core/DailyAttendanceRecords",

@@ -1,16 +1,16 @@
 {
   "step": "30f-g-30f-approve-offer-1-br1-mgr",
   "method": "POST",
-  "url": "/ui/hr-core/OfferLetters/ApproveWorkflow/e2ee30e3-07d2-488c-841f-ddcd2d21bce7",
+  "url": "/ui/hr-core/OfferLetters/ApproveWorkflow/34ad12db-f94c-41d8-8782-fff48f75532d",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:55:58.3865488Z",
+  "capturedAtUtc": "2026-12-09T02:50:14.6182531Z",
   "body": {
     "fields": [
-      "OfferId=e2ee30e3-07d2-488c-841f-ddcd2d21bce7",
+      "OfferId=34ad12db-f94c-41d8-8782-fff48f75532d",
       "Comments=AC-HCM-30 step 1"
     ],
     "postStatus": 302,
-    "redirect": "/ui/hr-core/OfferLetters/Details/e2ee30e3-07d2-488c-841f-ddcd2d21bce7",
-    "final": "/ui/hr-core/OfferLetters/Details/e2ee30e3-07d2-488c-841f-ddcd2d21bce7"
+    "redirect": "/ui/hr-core/OfferLetters/Details/34ad12db-f94c-41d8-8782-fff48f75532d",
+    "final": "/ui/hr-core/OfferLetters/Details/34ad12db-f94c-41d8-8782-fff48f75532d"
   }
 }

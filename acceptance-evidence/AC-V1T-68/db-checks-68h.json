@@ -1,0 +1,10 @@
+{
+  "files": 33,
+  "checks": 118,
+  "declared": 53,
+  "problems": [],
+  "planted": [
+    "AcPlantedVpsChecks.cs:6 AC_PLANTED_vps_posts_and_declares_nothing writes (PostFormAsync) and declares nothing: add [VpsWrites(...)]",
+    "AcPlantedVpsChecks.cs:14 AC_PLANTED_vps_writes_a_table_it_did_not_declare writes the table IssuedCards, which its declaration does not name"
+  ]
+}

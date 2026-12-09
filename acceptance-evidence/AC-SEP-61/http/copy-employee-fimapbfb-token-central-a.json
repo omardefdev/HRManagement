@@ -1,0 +1,7 @@
+{
+  "step": "copy-employee-fimapbfb-token-central-a",
+  "method": "GET",
+  "url": "/ui/hr-core/Employees/Create",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-09T02:52:32.3826107Z"
+}

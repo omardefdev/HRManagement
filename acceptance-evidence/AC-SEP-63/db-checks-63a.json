@@ -1,13 +1,13 @@
 {
-  "copy": "AC-SEP-63-ajcpcijg",
-  "record": "0aabee88-1ac7-4274-87ed-180dbd568b5c",
-  "executedAt": "2026-12-07T21:49:56.6152317Z",
+  "copy": "AC-SEP-63-gnkkdkcf",
+  "record": "84726bf3-e0eb-4ba0-8c18-6dec3f01aea4",
+  "executedAt": "2026-12-09T02:56:42.7238895Z",
   "decision": "DEC-SEP-2026-00016",
   "position": {
     "id": "a0000001-0000-4000-8000-000000000944",
     "before": [
       "Occupied",
-      "bf019896-1d4e-4893-bf05-c24eece8c53f",
+      "b2411e73-07f7-4968-a1f5-77c805be9493",
       "Occupied",
       ""
     ],
@@ -21,15 +21,15 @@
   "hrCoreUpdated": "true|hrcore:vacated:a0000001-0000-4000-8000-000000000944|",
   "employee": {
     "status": "2",
-    "lastSeparation": "0aabee88-1ac7-4274-87ed-180dbd568b5c",
+    "lastSeparation": "84726bf3-e0eb-4ba0-8c18-6dec3f01aea4",
     "eligibility": "RequiresReview"
   },
-  "requisition": "8693a56c-de93-4b24-b5a1-c00ff5f583d4",
+  "requisition": "8ccb2ac6-57e9-4826-9963-69c461eaf7bf",
   "saga": [
     "Completed",
     "false",
     "",
-    "Payroll,HR.Core,HR.Contracts,IDCard,Admin.Logistics,Auth.Directory,IT.Infra,Records.Archive,HR.Health",
+    "HR.Core,Payroll,IDCard,HR.Contracts,Auth.Directory,Admin.Logistics,IT.Infra,Records.Archive,HR.Health",
     "",
     ""
   ]

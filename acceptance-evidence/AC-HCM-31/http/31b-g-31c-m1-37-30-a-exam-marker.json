@@ -1,9 +1,9 @@
 {
   "step": "31b-g-31c-m1-37-30-a-exam-marker",
   "method": "POST",
-  "url": "/ui/hr-core/ExamMarking/Submit/06a34f1d-0fa5-49a6-94d1-aeddfaed9df8",
+  "url": "/ui/hr-core/ExamMarking/Submit/dd269f2c-fb0c-45a2-9aeb-fdc02bef93d4",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:45:52.2584005Z",
+  "capturedAtUtc": "2026-12-09T02:50:52.6381588Z",
   "body": {
     "fields": [
       "score=70",

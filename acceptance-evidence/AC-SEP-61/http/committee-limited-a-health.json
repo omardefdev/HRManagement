@@ -3,11 +3,11 @@
   "method": "POST",
   "url": "/ui/hr-health/MedicalCommitteeReports/Create",
   "statusCode": 302,
-  "capturedAtUtc": "2026-12-07T21:55:06.5700680Z",
+  "capturedAtUtc": "2026-12-09T02:51:35.9815981Z",
   "body": {
     "fields": [
-      "MedicalRecordId=94031c3a-9b96-4f17-8d8f-a1272d5eac33",
-      "CommitteeDate=2026-12-08",
+      "MedicalRecordId=3eab84ef-18bf-4e02-97b3-dbeeb4b51e55",
+      "CommitteeDate=2026-12-09",
       "Findings=AC-SEP-61f: \u0645\u0647\u0627\u0645 \u0645\u062D\u062F\u0648\u062F\u0629",
       "Recommendation=LimitedDuties"
     ],

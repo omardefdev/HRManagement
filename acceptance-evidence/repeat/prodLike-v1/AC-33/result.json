@@ -3,15 +3,15 @@
     "A_privileged_loss_is_approved_in_two_steps_and_the_asset_ends_lost_with_its_settlement": {
       "status": "Pass",
       "reason": null,
-      "correlationId": "c2e8e69f-1081-45a8-b5e8-235b9d783d65",
-      "recordedAtUtc": "2026-12-07T21:52:14.6180147Z",
+      "correlationId": "58c1d68b-3739-425a-a0cb-b105e1162ed7",
+      "recordedAtUtc": "2026-12-09T02:55:12.7518380Z",
       "testClass": "Ac33AssetLossLiveTests",
       "profile": "prodlike",
-      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+      "codeTree": "7f3bb1b28562dff1b8c5278e6fb5e8032ef66817e26f0e7aa0c90bee4a0809fc"
     }
   },
   "status": "Pass",
   "reason": null,
-  "correlationId": "c2e8e69f-1081-45a8-b5e8-235b9d783d65",
-  "recordedAtUtc": "2026-12-07T21:52:14.6180147Z"
+  "correlationId": "58c1d68b-3739-425a-a0cb-b105e1162ed7",
+  "recordedAtUtc": "2026-12-09T02:55:12.7518380Z"
 }

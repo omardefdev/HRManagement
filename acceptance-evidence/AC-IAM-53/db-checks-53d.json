@@ -1,18 +1,18 @@
 {
   "month": "2026-12-01",
-  "run": "3a223055-621c-4a24-ab78-b9fef4ffd58d",
-  "scheduled": "dbd02560-71c7-4e82-b5fe-e6aff45cb81d",
+  "run": "e7e3ffb2-36a9-47ed-bbc8-e1130ffe55c7",
+  "scheduled": "62e45d71-d1f3-40ca-9957-edc02c89a816",
   "approveNextMonth": 200,
   "approveNextMonthState": "Scheduled",
   "scheduledState": 1,
   "futureProfilesUnchanged": true,
-  "blocked": "2b21a101-2833-469b-8804-541b0d448724",
+  "blocked": "c8c26106-19f0-42e6-b1d3-edc4286f75b6",
   "approveFrozenMonth": 409,
   "refusal": "\u0644\u0627 \u064A\u064F\u0637\u0628\u064E\u0651\u0642 \u0627\u0644\u062A\u063A\u064A\u064A\u0631 \u0641\u064A \u0634\u0647\u0631 2026/12: \u0644\u0647\u0630\u0627 \u0627\u0644\u0634\u0647\u0631 \u062A\u0634\u063A\u064A\u0644 \u0631\u0648\u0627\u062A\u0628 \u0645\u062C\u0645\u0651\u062F \u0623\u0648 \u0645\u0639\u062A\u0645\u062F \u0623\u0648 \u0645\u0631\u062D\u0651\u0644 \u0623\u0648 \u0642\u064A\u062F \u0627\u0644\u062D\u0633\u0627\u0628 \u064A\u0634\u0645\u0644 \u0627\u0644\u0645\u0648\u0638\u0641",
   "refusalState": "PendingApproval",
   "blockedState": 0,
   "blockedApplied": "",
   "frozenProfilesUnchanged": true,
-  "runBefore": "1:accf7bad18712a4f4afd3e6d5d5300d4 / 1:f4c13889b8bebd40917b4145336821fa / 1:true:276125295.00",
-  "runAfter": "1:accf7bad18712a4f4afd3e6d5d5300d4 / 1:f4c13889b8bebd40917b4145336821fa / 1:true:276125295.00"
+  "runBefore": "1:36f0a1b310c98ffe17ea0113cf78fbcb / 1:74991f64639853b6f581d3c767f6b3ad / 1:true:286267295.00",
+  "runAfter": "1:36f0a1b310c98ffe17ea0113cf78fbcb / 1:74991f64639853b6f581d3c767f6b3ad / 1:true:286267295.00"
 }

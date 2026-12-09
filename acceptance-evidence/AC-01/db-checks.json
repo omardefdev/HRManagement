@@ -5,8 +5,8 @@
     "br2": "a0000001-0000-4000-8000-000000000001",
     "foreign": "a0000002-0000-4000-8000-000000000001"
   },
-  "agencyAEmployees": 1211,
-  "exportedRows": 1211,
+  "agencyAEmployees": 1210,
+  "exportedRows": 1210,
   "missingFromExport": [],
   "foreignTenantRowsInExport": []
 }

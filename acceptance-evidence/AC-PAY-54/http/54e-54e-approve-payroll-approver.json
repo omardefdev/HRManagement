@@ -1,9 +1,9 @@
 {
   "step": "54e-54e-approve-payroll-approver",
   "method": "POST",
-  "url": "/ui/payroll/AllowanceRecords/Approve/4a7173f8-c243-4197-989c-db4e3d714667",
+  "url": "/ui/payroll/AllowanceRecords/Approve/343a90f5-85a2-413d-bfda-0c6ded18e47a",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:56:20.5078975Z",
+  "capturedAtUtc": "2026-12-09T02:54:56.4093672Z",
   "body": {
     "fields": [],
     "postStatus": 302,

@@ -86,9 +86,9 @@
 
 ## IAM-001 — تصحيح JWT وKeycloak وTLS في الإنتاج
 
-- **الحالة:** Blocked — بانتظار توقيع مالك المنتج (D-V1-3): دليلها الحي `AC-OPS-39` Pass يثبت ادعاءه في تشغيل CI 47919454105 (PLAN-65: التشغيل الأخضر الكامل لـ PR #70، على شجرة `main` `add3eba1` مع إدخالات gitleaks الثلاثة للدليل؛ وتشغيل `main` 47877645784 بالنتيجة نفسها)؛ لا تصير Done إلا بسطر توقيعه. الحالة السابقة: Done (JWT validation hardened, realm rebuild checklist, production config template, fail-closed guards documented and tested)
+- **الحالة:** Blocked — بانتظار توقيع مالك المنتج (D-V1-3): دليلها الحي `AC-OPS-39` Pass يثبت ادعاءه في تشغيل CI 48211888199 (PLAN-68: التشغيل اليدوي الكامل على `main` `4f4bf961`، أخضر في كل مهامه، ومهمتان منه أُعيد تشغيلهما في اليوم نفسه)؛ لا تصير Done إلا بسطر توقيعه. الحالة السابقة: Done (JWT validation hardened, realm rebuild checklist, production config template, fail-closed guards documented and tested)
 - **الدليل الحي:** acceptance-evidence/AC-OPS-39
-- **تشغيل CI:** 47919454105
+- **تشغيل CI:** 48211888199
 - **الأولوية/الحجم/المسؤول:** P0 / L / Identity + Platform
 - **السبب:** audience غير متحقق منه، وإعدادات authority/HTTPS الداخلية والعامة متناقضة.
 - **النطاق:** audience وissuer وazp validation؛ Authority داخلي وPublicAuthority صحيحان؛ TLS end-to-end أو شبكة موثوقة موثقة مع re-encryption؛ منع start-dev؛ ضبط clock skew؛ إدارة signing keys وتدويرها؛ realm export/IaC؛ cookies `Secure/HttpOnly/SameSite`.
@@ -116,9 +116,9 @@
   - [x] الاختبارات السلبية أكثر من أو تساوي الحالات الإيجابية لكل مورد حساس.
 - **التحقق:** authorization integration suite عبر HRCore/Movements/Contracts/Payroll/Files.
 - **الاعتماديات:** IAM-001.
-- **الحالة:** Blocked — بانتظار توقيع مالك المنتج (D-V1-3): دليلها الحي `AC-01`، `AC-02`، `AC-03`، `AC-04`، `AC-05` و`AC-06` Pass يثبت ادعاءه في تشغيل CI 47919454105 (PLAN-65: التشغيل الأخضر الكامل لـ PR #70، على شجرة `main` `add3eba1` مع إدخالات gitleaks الثلاثة للدليل؛ وتشغيل `main` 47877645784 بالنتيجة نفسها)؛ لا تصير Done إلا بسطر توقيعه. الحالة السابقة: Done
+- **الحالة:** Blocked — بانتظار توقيع مالك المنتج (D-V1-3): دليلها الحي `AC-01`، `AC-02`، `AC-03`، `AC-04`، `AC-05` و`AC-06` Pass يثبت ادعاءه في تشغيل CI 48211888199 (PLAN-68: التشغيل اليدوي الكامل على `main` `4f4bf961`، أخضر في كل مهامه، ومهمتان منه أُعيد تشغيلهما في اليوم نفسه)؛ لا تصير Done إلا بسطر توقيعه. الحالة السابقة: Done
 - **الدليل الحي:** acceptance-evidence/AC-01، acceptance-evidence/AC-02، acceptance-evidence/AC-03، acceptance-evidence/AC-04، acceptance-evidence/AC-05، acceptance-evidence/AC-06
-- **تشغيل CI:** 47919454105
+- **تشغيل CI:** 48211888199
 - **أدلة الإغلاق:**
   - [docs/IAM_002_ORG_SCOPE.md](../IAM_002_ORG_SCOPE.md)
   - `[OrgScoped(...)]` على الإجراءات (60 استعمالاً في الخدمات) و`src/Shared/HRManagement.ServiceDefaults/OrgScope/OrgScopeActionFilter.cs` و`OrgScopeResolver.cs` (PLAN-52). (`OrgScopeAuthorizationHandler`/`OrgScopeRequirement` حُذفا في PLAN-52 فلا يُذكران دليلاً.)
@@ -140,9 +140,9 @@
   - [x] لا يمكن تعديل سجل الإخلاء بعد الفصل إلا بإجراء تصحيحي مؤرخ.
 - **التحقق:** domain state-transition tests، integration flow مع الأصول والحساب والبطاقة والرواتب، واختبار انقطاع وإعادة.
 - **الاعتماديات:** QA-001.
-- **الحالة:** Blocked — بانتظار توقيع مالك المنتج (D-V1-3): دليلها الحي `AC-SEP-60` و`AC-SEP-63` Pass يثبت ادعاءه في تشغيل CI 47919454105 (PLAN-65: التشغيل الأخضر الكامل لـ PR #70، على شجرة `main` `add3eba1` مع إدخالات gitleaks الثلاثة للدليل؛ وتشغيل `main` 47877645784 بالنتيجة نفسها)؛ لا تصير Done إلا بسطر توقيعه. الحالة السابقة: Done
+- **الحالة:** Blocked — بانتظار توقيع مالك المنتج (D-V1-3): دليلها الحي `AC-SEP-60` و`AC-SEP-63` Pass يثبت ادعاءه في تشغيل CI 48211888199 (PLAN-68: التشغيل اليدوي الكامل على `main` `4f4bf961`، أخضر في كل مهامه، ومهمتان منه أُعيد تشغيلهما في اليوم نفسه)؛ لا تصير Done إلا بسطر توقيعه. الحالة السابقة: Done
 - **الدليل الحي:** acceptance-evidence/AC-SEP-60، acceptance-evidence/AC-SEP-63
-- **تشغيل CI:** 47919454105
+- **تشغيل CI:** 48211888199
 - **أدلة الإغلاق:** إزالة auto-complete لـ`ContractTerminated`؛ الإكمال عبر `CompleteSeparationChecklistStep` مع Evidence/CompletedBy؛ `DOM001_Publish_DoesNotAutoComplete_ContractTerminated`؛ INT-003 saga تنسّق الأطراف بعد القائمة.
 
 ## PAY-001 — إغلاق مسارات تجاوز اعتماد الرواتب
@@ -157,9 +157,9 @@
   - [x] نفس المستخدم لا يستطيع إنشاء واعتماد وترحيل التشغيل وفق السياسة المؤقتة حتى IAM-003. (`AC-PAY-59`: شخص لكل دور؛ `AC-PAY-58`: صاحب الأدوار المتعددة يُرفض كل فعل مالي)
 - **التحقق:** API tampering tests، state transition tests، واختبارات maker/checker سلبية.
 - **الاعتماديات:** IAM-002.
-- **الحالة:** Blocked — بانتظار توقيع مالك المنتج (D-V1-3): دليلها الحي `AC-PAY-56`، `AC-PAY-58` و`AC-PAY-59` Pass يثبت ادعاءه في تشغيل CI 47919454105 (PLAN-65: التشغيل الأخضر الكامل لـ PR #70، على شجرة `main` `add3eba1` مع إدخالات gitleaks الثلاثة للدليل؛ وتشغيل `main` 47877645784 بالنتيجة نفسها)؛ لا تصير Done إلا بسطر توقيعه. الحالة السابقة: Done
+- **الحالة:** Blocked — بانتظار توقيع مالك المنتج (D-V1-3): دليلها الحي `AC-PAY-56`، `AC-PAY-58` و`AC-PAY-59` Pass يثبت ادعاءه في تشغيل CI 48211888199 (PLAN-68: التشغيل اليدوي الكامل على `main` `4f4bf961`، أخضر في كل مهامه، ومهمتان منه أُعيد تشغيلهما في اليوم نفسه)؛ لا تصير Done إلا بسطر توقيعه. الحالة السابقة: Done
 - **الدليل الحي:** acceptance-evidence/AC-PAY-56، acceptance-evidence/AC-PAY-58، acceptance-evidence/AC-PAY-59
-- **تشغيل CI:** 47919454105
+- **تشغيل CI:** 48211888199
 - **أدلة الإغلاق:**
   - [docs/PAY_001_APPROVAL_BYPASS.md](../PAY_001_APPROVAL_BYPASS.md) — state machine documentation, bypass prevention controls
   - PaymentBatch created only in `PostPayrollRunHandler` after approval + audit gate
@@ -181,9 +181,9 @@
   - [x] لا يعتمد الاختبار على Spy publisher فقط (`OutboxAtomicityIntegrationTests` + inventory).
 - **التحقق:** PostgreSQL + RabbitMQ integration tests مع kill/restart ونشر متكرر.
 - **الاعتماديات:** QA-001.
-- **الحالة:** Blocked — بانتظار توقيع مالك المنتج (D-V1-3): دليلها الحي `AC-MSG-40` و`AC-16` Pass يثبت ادعاءه في تشغيل CI 47919454105 (PLAN-65: التشغيل الأخضر الكامل لـ PR #70، على شجرة `main` `add3eba1` مع إدخالات gitleaks الثلاثة للدليل؛ وتشغيل `main` 47877645784 بالنتيجة نفسها)؛ لا تصير Done إلا بسطر توقيعه. الحالة السابقة: Done
+- **الحالة:** Blocked — بانتظار توقيع مالك المنتج (D-V1-3): دليلها الحي `AC-MSG-40` و`AC-16` Pass يثبت ادعاءه في تشغيل CI 48211888199 (PLAN-68: التشغيل اليدوي الكامل على `main` `4f4bf961`، أخضر في كل مهامه، ومهمتان منه أُعيد تشغيلهما في اليوم نفسه)؛ لا تصير Done إلا بسطر توقيعه. الحالة السابقة: Done
 - **الدليل الحي:** acceptance-evidence/AC-MSG-40، acceptance-evidence/AC-16
-- **تشغيل CI:** 47919454105
+- **تشغيل CI:** 48211888199
 - **أدلة الإغلاق:**
   - `AddPostgresOutbox` على الخدمات الحرجة؛ [EVENT_PUBLISHER_INVENTORY.md](../EVENT_PUBLISHER_INVENTORY.md)
   - `OutboxAtomicityIntegrationTests` + `INT001_Outbox_KillRestart_NoLoss`

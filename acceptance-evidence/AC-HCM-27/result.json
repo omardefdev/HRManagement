@@ -3,42 +3,42 @@
     "27b": {
       "status": "Pass",
       "reason": null,
-      "correlationId": "0188f97a-ce89-4a9a-b0c1-e0ed550b89cf",
-      "recordedAtUtc": "2026-12-07T21:44:30.3334713Z",
+      "correlationId": "47ad2ec6-252f-421a-b770-0f899a84981c",
+      "recordedAtUtc": "2026-12-09T02:51:17.4426429Z",
       "testClass": "AcHcm27OfferMeritTests",
       "profile": "lab",
-      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+      "codeTree": "7f3bb1b28562dff1b8c5278e6fb5e8032ef66817e26f0e7aa0c90bee4a0809fc"
     },
     "27f-g": {
       "status": "Pass",
       "reason": null,
-      "correlationId": "5bd76556-eefe-4ae1-af4e-36529a1e5d7f",
-      "recordedAtUtc": "2026-12-07T21:46:47.5879624Z",
+      "correlationId": "03650786-86fe-4ac8-ab5a-bad0b6c25b75",
+      "recordedAtUtc": "2026-12-09T02:53:35.1906956Z",
       "testClass": "AcHcm27OfferMeritTests",
       "profile": "lab",
-      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+      "codeTree": "7f3bb1b28562dff1b8c5278e6fb5e8032ef66817e26f0e7aa0c90bee4a0809fc"
     },
     "27a-c-d-h": {
       "status": "Pass",
       "reason": null,
-      "correlationId": "f4e16b63-500b-4ccc-8fb3-4ca53e3dd3b4",
-      "recordedAtUtc": "2026-12-07T21:46:54.8529404Z",
+      "correlationId": "2e03e1f5-3526-4aeb-b3e2-4ffc59fcfb0f",
+      "recordedAtUtc": "2026-12-09T02:53:42.7203726Z",
       "testClass": "AcHcm27OfferMeritTests",
       "profile": "lab",
-      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+      "codeTree": "7f3bb1b28562dff1b8c5278e6fb5e8032ef66817e26f0e7aa0c90bee4a0809fc"
     },
     "27e": {
       "status": "Pass",
       "reason": null,
-      "correlationId": "ee553f24-8e03-4928-9d6f-e22ce951c8a8",
-      "recordedAtUtc": "2026-12-07T21:48:09.6733620Z",
+      "correlationId": "4a991ed3-59b5-462f-9d11-89e583e4d2b4",
+      "recordedAtUtc": "2026-12-09T02:54:57.4808721Z",
       "testClass": "AcHcm27OfferMeritTests",
       "profile": "lab",
-      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+      "codeTree": "7f3bb1b28562dff1b8c5278e6fb5e8032ef66817e26f0e7aa0c90bee4a0809fc"
     }
   },
   "status": "Pass",
   "reason": null,
-  "correlationId": "ee553f24-8e03-4928-9d6f-e22ce951c8a8",
-  "recordedAtUtc": "2026-12-07T21:48:09.6733620Z"
+  "correlationId": "4a991ed3-59b5-462f-9d11-89e583e4d2b4",
+  "recordedAtUtc": "2026-12-09T02:54:57.4808721Z"
 }

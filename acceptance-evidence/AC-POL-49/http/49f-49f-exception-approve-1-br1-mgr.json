@@ -1,16 +1,16 @@
 {
   "step": "49f-49f-exception-approve-1-br1-mgr",
   "method": "POST",
-  "url": "/ui/hr-core/RecruitmentRequisitions/ApproveWorkflow/e57fa077-5c64-46f5-b00a-d905e46cdbc2",
+  "url": "/ui/hr-core/RecruitmentRequisitions/ApproveWorkflow/fb938400-76d9-4066-a74a-542470833d5d",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:39:37.9315051Z",
+  "capturedAtUtc": "2026-12-09T02:48:20.9164240Z",
   "body": {
     "fields": [
-      "RequisitionId=e57fa077-5c64-46f5-b00a-d905e46cdbc2",
+      "RequisitionId=fb938400-76d9-4066-a74a-542470833d5d",
       "Comments=PLAN-33 49f-exception-approve-1"
     ],
     "postStatus": 302,
-    "redirect": "/ui/hr-core/RecruitmentRequisitions/Details/e57fa077-5c64-46f5-b00a-d905e46cdbc2",
-    "final": "/ui/hr-core/RecruitmentRequisitions/Details/e57fa077-5c64-46f5-b00a-d905e46cdbc2"
+    "redirect": "/ui/hr-core/RecruitmentRequisitions/Details/fb938400-76d9-4066-a74a-542470833d5d",
+    "final": "/ui/hr-core/RecruitmentRequisitions/Details/fb938400-76d9-4066-a74a-542470833d5d"
   }
 }

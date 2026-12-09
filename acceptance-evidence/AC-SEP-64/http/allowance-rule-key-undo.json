@@ -3,7 +3,7 @@
   "method": "SQL",
   "url": "/allowance/rule-key-undo",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:50:53.4382660Z",
+  "capturedAtUtc": "2026-12-09T02:47:27.9967507Z",
   "body": {
     "rules": [
       "173241d7-4d94-5f43-9667-0ca2a31057c3"

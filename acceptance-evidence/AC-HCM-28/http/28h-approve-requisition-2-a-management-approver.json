@@ -1,16 +1,16 @@
 {
   "step": "28h-approve-requisition-2-a-management-approver",
   "method": "POST",
-  "url": "/ui/hr-core/RecruitmentRequisitions/ApproveWorkflow/7ee0c4ed-92e9-4377-804e-7e63f5320a1e",
+  "url": "/ui/hr-core/RecruitmentRequisitions/ApproveWorkflow/435efc5d-a49e-41ef-89a4-7cbbb6ea830f",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:49:59.1291193Z",
+  "capturedAtUtc": "2026-12-09T02:54:54.6728067Z",
   "body": {
     "fields": [
-      "RequisitionId=7ee0c4ed-92e9-4377-804e-7e63f5320a1e",
+      "RequisitionId=435efc5d-a49e-41ef-89a4-7cbbb6ea830f",
       "Comments=AC-HCM-28 step 2"
     ],
     "postStatus": 302,
-    "redirect": "/ui/hr-core/RecruitmentRequisitions/Details/7ee0c4ed-92e9-4377-804e-7e63f5320a1e",
-    "final": "/ui/hr-core/RecruitmentRequisitions/Details/7ee0c4ed-92e9-4377-804e-7e63f5320a1e"
+    "redirect": "/ui/hr-core/RecruitmentRequisitions/Details/435efc5d-a49e-41ef-89a4-7cbbb6ea830f",
+    "final": "/ui/hr-core/RecruitmentRequisitions/Details/435efc5d-a49e-41ef-89a4-7cbbb6ea830f"
   }
 }

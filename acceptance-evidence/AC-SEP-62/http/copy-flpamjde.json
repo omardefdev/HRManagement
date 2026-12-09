@@ -1,0 +1,18 @@
+{
+  "step": "copy-flpamjde",
+  "method": "FIXTURE",
+  "url": "/fixture/leaver-copy",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-09T02:45:40.9569552Z",
+  "body": {
+    "template": "a-leaver",
+    "employee": "de3bb8f2-b6f6-450e-870b-914bcb500d79",
+    "contract": "425b9ebf-1fea-44a8-a6ee-bdf65b3c0678",
+    "unit": "daa47952-5d7b-ee49-8dfb-fb891683ceab",
+    "hireDate": "2026-10-01",
+    "regimeClassified": {
+      "records": 1,
+      "exceptions": 0
+    }
+  }
+}

@@ -2,14 +2,14 @@
   "stage": "after",
   "domainSnapshot": "none",
   "outcome": "Pass",
-  "correlationId": "3c74fcb2-6979-450f-b609-1460cb1c7c88",
+  "correlationId": "8601c865-d02a-434a-afb2-1b18a0494a3f",
   "httpObservationCount": 1,
   "lastHttpObservation": {
     "step": "tenant-user-enter",
     "method": "POST",
     "url": "/api/platform/enter-tenant",
     "statusCode": 403,
-    "capturedAtUtc": "2026-12-07T21:53:58.3423128Z",
+    "capturedAtUtc": "2026-12-09T02:54:35.8759353Z",
     "body": ""
   },
   "note": "Outcome is derived from the executed assertions and captured observations."

@@ -1,8 +1,8 @@
 {
   "step": "54b-editor-attests-a-directory-checker",
   "method": "POST",
-  "url": "/api/payroll/frameworks/3bc51704-c865-45fe-858e-a3025c787a99/legal-attest",
+  "url": "/api/payroll/frameworks/c264edf8-5ff7-46c7-917e-104585bbbd3e/legal-attest",
   "statusCode": 403,
-  "capturedAtUtc": "2026-12-07T21:56:10.4393177Z",
+  "capturedAtUtc": "2026-12-09T02:54:45.1409347Z",
   "body": ""
 }

@@ -1,16 +1,16 @@
 {
   "negative": {
-    "record": "4d21c3f7-3698-4c52-b869-0853c545cbf6",
+    "record": "559a4990-4035-4cf8-b3ea-cbc9419c941c",
     "status": "Draft",
     "alert": "\u0631\u0642\u0645 \u0634\u0647\u0627\u062F\u0629 \u0627\u0644\u0648\u0641\u0627\u0629 \u0648\u062A\u0627\u0631\u064A\u062E\u0647\u0627 \u0645\u0637\u0644\u0648\u0628\u0627\u0646 \u0639\u0646\u062F \u0627\u0644\u062A\u0642\u062F\u064A\u0645. | \u0631\u0642\u0645 \u0634\u0647\u0627\u062F\u0629 \u0627\u0644\u0648\u0641\u0627\u0629 \u0648\u062A\u0627\u0631\u064A\u062E\u0647\u0627 \u0645\u0637\u0644\u0648\u0628\u0627\u0646 \u0639\u0646\u062F \u0627\u0644\u062A\u0642\u062F\u064A\u0645."
   },
   "death": {
-    "record": "4f58bd27-4bea-4bc1-86a3-98db7dece6f8",
+    "record": "97c3d425-4aea-4d45-865b-11adece49345",
     "type": "Death",
     "evidenceReference": "\u0634\u0647\u0627\u062F\u0629 \u0648\u0641\u0627\u0629 \u0631\u0642\u0645 \u0633-2026-\u062E\u0645\u0633\u0629",
-    "evidenceDate": "2026-12-08",
+    "evidenceDate": "2026-12-09",
     "legalRuleStatus": "ApprovedInterim"
   },
-  "instance": "2495be42-8252-4720-9464-70a0c104e5b9",
+  "instance": "1396036f-ab92-4873-8520-d0ddfcf40770",
   "workflowCode": "SEPARATION-APPROVAL"
 }

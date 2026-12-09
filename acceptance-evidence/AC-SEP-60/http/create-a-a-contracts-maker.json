@@ -3,14 +3,14 @@
   "method": "POST",
   "url": "/ui/hr-contracts/SeparationRecords/Create",
   "statusCode": 302,
-  "capturedAtUtc": "2026-12-07T22:03:32.4911202Z",
+  "capturedAtUtc": "2026-12-09T03:10:15.1087353Z",
   "body": {
     "fields": [
-      "EmployeeId=9ff7d8a1-6bd1-4fd5-94a1-a9afbc6006e0",
-      "ContractId=c0a2689f-2c29-425b-9117-3f9cba0112e9",
+      "EmployeeId=50187ae9-3d43-493b-be79-3ff0620d68a1",
+      "ContractId=0f86783b-b695-49d8-87f1-40953da5157f",
       "SeparationType=Resignation",
-      "EffectiveDate=2027-01-08",
-      "Reason=AC-SEP-60 AC-SEP-60-kfegbjcd",
+      "EffectiveDate=2027-01-09",
+      "Reason=AC-SEP-60 AC-SEP-60-odpbdmia",
       "EvidenceReference=\u0643\u062A\u0627\u0628 \u0627\u0644\u0627\u0633\u062A\u0642\u0627\u0644\u0629 \u0627\u0644\u0645\u0633\u062C\u0644 \u0641\u064A \u0627\u0644\u062F\u064A\u0648\u0627\u0646"
     ],
     "location": "/ui/hr-contracts/SeparationRecords",

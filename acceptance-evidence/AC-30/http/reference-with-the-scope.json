@@ -1,8 +1,8 @@
 {
   "step": "reference-with-the-scope",
   "method": "POST",
-  "url": "/api/files/3d30601e-6df1-40ae-adbb-c9b9fc29fc79/references",
+  "url": "/api/files/399986ff-c7df-40a0-8efd-9f1bcc70501d/references",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:47:09.1368913Z",
+  "capturedAtUtc": "2026-12-09T02:52:46.4513787Z",
   "body": "{\u0022referenceCount\u0022:1}"
 }

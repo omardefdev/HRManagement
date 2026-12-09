@@ -3,10 +3,10 @@
   "method": "POST",
   "url": "/ui/hr-core/RecruitmentAssessmentCriteria/Create",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:43:01.9467993Z",
+  "capturedAtUtc": "2026-12-09T02:49:48.1184837Z",
   "body": {
     "fields": [
-      "RequisitionId=884604c3-1fed-40fc-9f99-65fd20612ec5",
+      "RequisitionId=5222d5af-c3fd-4c3f-82c3-c7d0187a41e1",
       "Title=AC-HCM-26",
       "Items.Index=r0",
       "Items[r0].Key=interview",
@@ -31,11 +31,11 @@
       "Items[r2].IsMandatory=true"
     ],
     "postStatus": 302,
-    "redirect": "/ui/hr-core/RecruitmentRequisitions/Details/884604c3-1fed-40fc-9f99-65fd20612ec5#assessment-criteria",
+    "redirect": "/ui/hr-core/RecruitmentRequisitions/Details/5222d5af-c3fd-4c3f-82c3-c7d0187a41e1#assessment-criteria",
     "setCookies": [
       ".AspNetCore.Mvc.CookieTempDataProvider"
     ],
-    "final": "/ui/hr-core/RecruitmentRequisitions/Details/884604c3-1fed-40fc-9f99-65fd20612ec5",
+    "final": "/ui/hr-core/RecruitmentRequisitions/Details/5222d5af-c3fd-4c3f-82c3-c7d0187a41e1",
     "alerts": [
       "\u003Ci class=\u0022fas fa-check-circle\u0022\u003E",
       "\u003Ci class=\u0022fas fa-ban ms-1\u0022\u003E"

@@ -1,0 +1,14 @@
+{
+  "step": "copy-custody-AC-SEP-62-hjamaokn",
+  "method": "FIXTURE",
+  "url": "/fixture/leaver-custody",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-09T02:49:21.4484850Z",
+  "body": {
+    "copy": "AC-SEP-62-hjamaokn",
+    "asset": "3b567984-5679-4587-a2f5-f7288220c2d0",
+    "assignment": "a36938c2-4a96-4476-94b7-481c96e8c9c3",
+    "instance": "2235df2c-2931-4c75-b0cd-a5a004b0210c",
+    "privileged": true
+  }
+}

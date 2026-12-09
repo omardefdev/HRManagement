@@ -3,15 +3,15 @@
   "method": "FIXTURE",
   "url": "/fixture/leaver-history",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:50:12.9037881Z",
+  "capturedAtUtc": "2026-12-09T02:56:59.0409999Z",
   "body": {
     "copy": "AC-SEP-63-63b-hire",
     "history": {
-      "LostCard": "cba085c4-47e8-4f66-a1dd-a6dbc9f36fa1",
-      "ActiveCard": "197ffd7d-9773-4059-ace6-481bf58edc5c",
-      "CustodyAsset": "f9bf311f-397c-4521-9b8a-b960988fe3e5",
-      "ReturnedAssignment": "71b5c0b7-5400-4d05-92e2-4c6036e5f72c",
-      "RevokedPermission": "b292bb18-1b20-4771-b7f4-5e9e26a2f92f"
+      "LostCard": "deba7497-2996-4192-992c-45eb8aab5516",
+      "ActiveCard": "ab294e1f-8502-467f-8864-eb3720536f75",
+      "CustodyAsset": "2175f0a0-941f-421c-84a7-defb7620c796",
+      "ReturnedAssignment": "f72702d5-b4f5-4a3b-b87e-5f7ea26a1b92",
+      "RevokedPermission": "1a056e3a-8820-491f-93a1-36b72155778c"
     }
   }
 }

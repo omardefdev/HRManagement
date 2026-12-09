@@ -1,28 +1,28 @@
 {
-  "head": "7a43823cddcd5652e676d7884a21652008607a61",
-  "summaryGitSha": "7a43823cddcd5652e676d7884a21652008607a61",
+  "head": "4f4bf96182e6c3dc0f8fa268c4d4e1b492622a78",
+  "summaryGitSha": "4f4bf96182e6c3dc0f8fa268c4d4e1b492622a78",
   "source": "checkout",
   "counts": {
-    "passed": 93,
+    "passed": 94,
     "failed": 0,
     "skipped": 0,
     "not-run": 0,
     "not-recorded": 0
   },
   "knownLocalOverrides": [],
-  "totalSeconds": 2373.8999999999996,
+  "totalSeconds": 2460.7999999999997,
   "trx": [
     {
       "file": "TestResults/architecture/architecture-results.trx",
-      "total": 444,
-      "passed": 444,
+      "total": 447,
+      "passed": 447,
       "failed": 0,
       "skipped": 0
     },
     {
       "file": "TestResults/integration-tc/integration-tc-results.trx",
-      "total": 370,
-      "passed": 369,
+      "total": 371,
+      "passed": 370,
       "failed": 0,
       "skipped": 0
     },
@@ -35,8 +35,8 @@
     },
     {
       "file": "TestResults/unit/unit-results.trx",
-      "total": 7917,
-      "passed": 7917,
+      "total": 8007,
+      "passed": 8007,
       "failed": 0,
       "skipped": 0
     }

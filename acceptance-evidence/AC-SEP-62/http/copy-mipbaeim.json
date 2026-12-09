@@ -1,0 +1,18 @@
+{
+  "step": "copy-mipbaeim",
+  "method": "FIXTURE",
+  "url": "/fixture/leaver-copy",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-09T02:46:54.4884143Z",
+  "body": {
+    "template": "a-leaver",
+    "employee": "1fd62dbe-adbb-44c5-b3f3-c4f9f71dfbb6",
+    "contract": "6cbea5c2-5d8d-42c5-be4b-93f981d0b44d",
+    "unit": "daa47952-5d7b-ee49-8dfb-fb891683ceab",
+    "hireDate": "2026-10-01",
+    "regimeClassified": {
+      "records": 2,
+      "exceptions": 0
+    }
+  }
+}

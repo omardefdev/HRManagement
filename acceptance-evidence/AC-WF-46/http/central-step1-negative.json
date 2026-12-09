@@ -1,8 +1,8 @@
 {
   "step": "central-step1-negative",
   "method": "POST",
-  "url": "/api/hr-core/api/workflow-instances/05ca77d9-36c8-4e03-96cb-eaf6939fa944/approve",
+  "url": "/api/hr-core/api/workflow-instances/1da54226-45d9-4b07-88a9-306e89f46502/approve",
   "statusCode": 400,
-  "capturedAtUtc": "2026-12-07T22:00:38.1447524Z",
+  "capturedAtUtc": "2026-12-09T03:06:56.4904825Z",
   "body": "\u0647\u0630\u0647 \u0627\u0644\u062E\u0637\u0648\u0629 \u062A\u062A\u0637\u0644\u0628 \u062F\u0648\u0631 \u00ABcompliance\u00BB."
 }

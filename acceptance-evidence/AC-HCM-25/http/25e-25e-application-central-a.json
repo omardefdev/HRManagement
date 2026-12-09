@@ -3,10 +3,10 @@
   "method": "POST",
   "url": "/ui/hr-core/RecruitmentApplications/Create",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:48:50.0317243Z",
+  "capturedAtUtc": "2026-12-09T02:55:11.3388804Z",
   "body": {
     "fields": [
-      "ApplicantFullName=AC33 25e 0424b69d7ee942a",
+      "ApplicantFullName=AC33 25e 381deb9837f9493",
       "RequisitionId=a0000001-0000-4000-8000-000000000905",
       "Notes=PLAN-33"
     ],

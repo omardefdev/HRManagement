@@ -1,0 +1,18 @@
+{
+  "step": "copy-eabnknlm",
+  "method": "FIXTURE",
+  "url": "/fixture/leaver-copy",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-09T02:47:03.2691106Z",
+  "body": {
+    "template": "a-leaver",
+    "employee": "6645b30a-84cc-4b65-afc2-080da47619ab",
+    "contract": "0542d3dd-c11d-4e18-8fdd-36e55c4d68b8",
+    "unit": "daa47952-5d7b-ee49-8dfb-fb891683ceab",
+    "hireDate": "2026-10-01",
+    "regimeClassified": {
+      "records": 3,
+      "exceptions": 0
+    }
+  }
+}

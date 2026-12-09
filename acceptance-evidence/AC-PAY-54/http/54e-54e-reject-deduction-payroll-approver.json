@@ -1,9 +1,9 @@
 {
   "step": "54e-54e-reject-deduction-payroll-approver",
   "method": "POST",
-  "url": "/ui/payroll/DeductionRecords/Reject/1b5f50a2-f01b-45d9-a58e-516887096485",
+  "url": "/ui/payroll/DeductionRecords/Reject/bc343223-cceb-43cc-add6-9ef78d8c0fbe",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:56:20.4254587Z",
+  "capturedAtUtc": "2026-12-09T02:54:56.2922959Z",
   "body": {
     "fields": [
       "note=\u0644\u0627 \u0633\u0646\u062F \u0644\u0644\u0627\u0633\u062A\u0631\u062F\u0627\u062F"

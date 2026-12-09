@@ -3,11 +3,11 @@
   "auditQuery": "explicit",
   "source": "payroll_db.AuditLogs",
   "entityIds": [
-    "63f96361-7c3c-45f8-8528-85b675dcbb6e"
+    "af8c9d17-5316-44c0-a642-d48d525bc105"
   ],
   "rows": [
-    "PayrollConfiguration|63f96361-7c3c-45f8-8528-85b675dcbb6e|Created|c5155b69-314b-2f4a-9da5-0228d2c92b00|2026-12-07T21:56:23",
-    "PayrollConfiguration|63f96361-7c3c-45f8-8528-85b675dcbb6e|Updated|40d8e0fc-efc7-2442-8297-032165d95565|2026-12-07T21:56:23",
-    "PayrollConfiguration|63f96361-7c3c-45f8-8528-85b675dcbb6e|Updated|db7a7586-d037-ca4e-8610-f1f7d26d65d3|2026-12-07T21:56:23"
+    "PayrollConfiguration|af8c9d17-5316-44c0-a642-d48d525bc105|Created|c5155b69-314b-2f4a-9da5-0228d2c92b00|2026-12-09T02:54:59",
+    "PayrollConfiguration|af8c9d17-5316-44c0-a642-d48d525bc105|Updated|40d8e0fc-efc7-2442-8297-032165d95565|2026-12-09T02:54:59",
+    "PayrollConfiguration|af8c9d17-5316-44c0-a642-d48d525bc105|Updated|db7a7586-d037-ca4e-8610-f1f7d26d65d3|2026-12-09T02:54:59"
   ]
 }

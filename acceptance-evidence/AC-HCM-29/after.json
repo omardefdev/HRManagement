@@ -2,17 +2,17 @@
   "stage": "after",
   "domainSnapshot": "none",
   "outcome": "Pass",
-  "correlationId": "3e03c439-bd86-4c2e-a040-71cc60357e38",
+  "correlationId": "42f78c3d-93db-4115-9fc5-f56bc08581f9",
   "httpObservationCount": 18,
   "lastHttpObservation": {
     "step": "64e-64e-complete-a-contracts-checker",
     "method": "POST",
     "url": "/ui/hr-contracts/HireWizard/Step4Complete",
     "statusCode": 200,
-    "capturedAtUtc": "2026-12-07T21:49:30.6414470Z",
+    "capturedAtUtc": "2026-12-09T02:46:11.3021917Z",
     "body": {
       "fields": [
-        "transactionId=b64c4536-d234-4556-82e2-5c200513548a"
+        "transactionId=56dca8b3-393b-4504-bb09-e28b19679948"
       ],
       "postStatus": 302,
       "redirect": "/ui/hr-contracts/HireWizard",

@@ -3,6 +3,6 @@
   "method": "GET",
   "url": "/api/payroll/disciplinary-deactivations",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:55:01.9606360Z",
+  "capturedAtUtc": "2026-12-09T02:51:30.1492642Z",
   "body": "[]"
 }

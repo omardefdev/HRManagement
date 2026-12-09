@@ -3,12 +3,12 @@
   "method": "POST",
   "url": "/ui/hr-core/FieldInspectionVisits/Create",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:51:01.9944196Z",
+  "capturedAtUtc": "2026-12-09T02:55:34.0677804Z",
   "body": {
     "fields": [
-      "Title=AC52-RIF-42b53362",
+      "Title=AC52-RIF-b6d6ac0f",
       "Location=AC-IAM-52",
-      "VisitDate=2026-12-07",
+      "VisitDate=2026-12-09",
       "OrgUnitId=a0000001-0000-4000-8000-000000000102",
       "Summary=AC-IAM-52"
     ],

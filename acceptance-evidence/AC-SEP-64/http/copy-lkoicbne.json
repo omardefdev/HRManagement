@@ -1,0 +1,14 @@
+{
+  "step": "copy-lkoicbne",
+  "method": "FIXTURE",
+  "url": "/fixture/leaver-copy",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-09T02:47:35.9976866Z",
+  "body": {
+    "template": "a-leaver-53",
+    "employee": "f1b78c97-0457-4f10-96a7-63af0adaa805",
+    "unit": "7b96f4b6-b6be-e448-9263-902cfe5690e5",
+    "hireDate": "2026-10-01",
+    "regime": "law53"
+  }
+}

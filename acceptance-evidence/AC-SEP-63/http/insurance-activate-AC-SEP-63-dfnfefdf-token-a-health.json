@@ -1,0 +1,7 @@
+{
+  "step": "insurance-activate-AC-SEP-63-dfnfefdf-token-a-health",
+  "method": "GET",
+  "url": "/ui/hr-health/InsuranceCards/Details/4e52172e-40e2-45d6-9ebe-20507835e7f6",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-09T02:54:55.2821103Z"
+}

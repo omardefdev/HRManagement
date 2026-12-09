@@ -3,10 +3,10 @@
   "method": "POST",
   "url": "/ui/hr-contracts/HireWizard/Step4Complete",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:45:37.3741822Z",
+  "capturedAtUtc": "2026-12-09T02:46:05.8923638Z",
   "body": {
     "fields": [
-      "transactionId=3942e1cf-b1ac-4f70-a2f4-1d60e8dd3ba9"
+      "transactionId=ef497687-77a6-428d-8056-a5b9c4b7dc9e"
     ],
     "postStatus": 302,
     "redirect": "/ui/hr-contracts/HireWizard",

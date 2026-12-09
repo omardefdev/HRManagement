@@ -1,11 +1,11 @@
 {
   "step": "ac12-freeze-status-payroll-processor",
   "method": "GET",
-  "url": "/api/payroll/runs/bb401b2a-5d7e-4f46-b71f-266c6f88a9d2/freeze-status",
+  "url": "/api/payroll/runs/ba0db766-09aa-4613-a2c5-9ba5a0451acc/freeze-status",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:48:35.5515812Z",
+  "capturedAtUtc": "2026-12-09T02:54:23.2546541Z",
   "body": {
-    "payrollRunId": "bb401b2a-5d7e-4f46-b71f-266c6f88a9d2",
+    "payrollRunId": "ba0db766-09aa-4613-a2c5-9ba5a0451acc",
     "resultsFrozen": true,
     "validatedAtCalculate": true,
     "configContentHash": "9d0288237dcc9dceee8d735b9dccd560c4e787d4ce0b99a6646c6d1ad0f8de45"

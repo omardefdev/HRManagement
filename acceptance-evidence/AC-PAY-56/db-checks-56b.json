@@ -1,5 +1,5 @@
 {
-  "run": "d22d72ae-53ad-4b29-bb66-063c7c626150",
+  "run": "f1b88e10-fdef-4661-a44e-90a83a874f37",
   "underReview": "3|1|true|true|286267295.00",
   "runFormat": "status|revision|frozen|validated|total",
   "linesUnderReview": 1102,
@@ -13,7 +13,7 @@
   "revision": "1|1102|286267295.00|64|\u0628\u062F\u0644 \u0627\u0644\u0646\u0642\u0644 \u0644\u0645 \u064A\u064F\u062D\u062A\u0633\u0628 \u0644\u0623\u062D\u062F \u0627\u0644\u0645\u0648\u0638\u0641\u064A\u0646\u061B \u064A\u064F\u0635\u062D\u064E\u0651\u062D \u062B\u0645 \u064A\u064F\u0639\u0627\u062F \u0627\u0644\u0625\u0631\u0633\u0627\u0644.",
   "revisionFormat": "revision|lines|total|fingerprint length|note",
   "decision": "Rejected|\u0628\u062F\u0644 \u0627\u0644\u0646\u0642\u0644 \u0644\u0645 \u064A\u064F\u062D\u062A\u0633\u0628 \u0644\u0623\u062D\u062F \u0627\u0644\u0645\u0648\u0638\u0641\u064A\u0646\u061B \u064A\u064F\u0635\u062D\u064E\u0651\u062D \u062B\u0645 \u064A\u064F\u0639\u0627\u062F \u0627\u0644\u0625\u0631\u0633\u0627\u0644.",
-  "correction": "676fe4d4-a4b7-4d98-8ae7-78528e8862d5",
+  "correction": "c6833272-c3eb-4168-9b83-df62f22ddeff",
   "recalculation": 200,
   "recalculatedError": "",
   "afterRecalculation": "1|2|true|true|286274795.00",

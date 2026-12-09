@@ -1,10 +1,10 @@
 {
   "step": "56e-request-may-a-payroll-reverser",
   "method": "POST",
-  "url": "/api/payroll/runs/91dda04c-c001-40e1-9104-0e30d7608bd2/reversal-requests",
+  "url": "/api/payroll/runs/75428b4f-bbb0-4af5-8b42-93ad84250258/reversal-requests",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:51:47.0156700Z",
+  "capturedAtUtc": "2026-12-09T02:58:41.2317116Z",
   "body": {
-    "id": "b066cb2d-8dd7-4a57-a105-44dc5f17281f"
+    "id": "5ca78711-bd4d-44a2-ba65-1a9ea4471f48"
   }
 }

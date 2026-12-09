@@ -1,9 +1,9 @@
 {
   "step": "54c-export-payroll-processor",
   "method": "GET",
-  "url": "/api/payroll/frameworks/c43f47c4-7a15-45dc-b314-82fa020a08b4/export",
+  "url": "/api/payroll/frameworks/adcc192d-6a42-4c6f-bed8-2baed4d86bee/export",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:56:12.4946424Z",
+  "capturedAtUtc": "2026-12-09T02:54:47.2635564Z",
   "body": {
     "exportedBytes": 17423
   }

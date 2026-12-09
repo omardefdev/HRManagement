@@ -1,0 +1,14 @@
+{
+  "step": "copy-position-AC-SEP-63-dfnfefdf",
+  "method": "FIXTURE",
+  "url": "/fixture/leaver-position",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-09T02:54:54.5990653Z",
+  "body": {
+    "copy": "AC-SEP-63-dfnfefdf",
+    "position": "a0000001-0000-4000-8000-000000000944",
+    "allowance": "OccupyPositionAllowanceAsync",
+    "versionsClosed": "0",
+    "version": "3ad5eb8a-2e0e-4a46-8e26-8044db34f1fe"
+  }
+}

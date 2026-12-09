@@ -11,5 +11,11 @@
     "tenantId": "a0000001-0000-4000-8000-000000000001"
   },
   "driftInjected": true,
-  "capturedAtUtc": "2026-12-07T21:47:12.5588026Z"
+  "fixture": {
+    "name": "AC-19-read-model-drift",
+    "file": "tests/acceptance/fixtures/AC-19-read-model-drift.sql",
+    "sha256": "937bbd831dfd0105bee8a65726dba6ba18f6b7893c4c797fa96e71732f026c4c",
+    "role": "hrm_ci"
+  },
+  "capturedAtUtc": "2026-12-09T02:49:21.3782936Z"
 }

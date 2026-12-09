@@ -1,7 +1,0 @@
-{
-  "step": "copy-contract-iojdigoa-token-a-contracts-maker",
-  "method": "GET",
-  "url": "/ui/hr-contracts/Contracts/Create",
-  "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:38:58.4441731Z"
-}

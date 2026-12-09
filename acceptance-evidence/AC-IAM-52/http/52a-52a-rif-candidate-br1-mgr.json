@@ -3,17 +3,17 @@
   "method": "POST",
   "url": "/ui/hr-core/SuccessionPlans/AddCandidate",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:51:02.5400477Z",
+  "capturedAtUtc": "2026-12-09T02:55:34.7857345Z",
   "body": {
     "fields": [
-      "successionPlanId=b593c917-1e1b-4360-a621-ecbe7194787b",
+      "successionPlanId=106f4595-35b9-4b05-bf5a-cbb22e1c0674",
       "employeeId=a0000001-0000-4000-8000-000000000201",
       "latestEvaluationScore=80",
       "yearsInService=5",
       "meetsQualification=true"
     ],
     "postStatus": 302,
-    "redirect": "/ui/hr-core/SuccessionPlans/Details/b593c917-1e1b-4360-a621-ecbe7194787b",
-    "final": "/ui/hr-core/SuccessionPlans/Details/b593c917-1e1b-4360-a621-ecbe7194787b"
+    "redirect": "/ui/hr-core/SuccessionPlans/Details/106f4595-35b9-4b05-bf5a-cbb22e1c0674",
+    "final": "/ui/hr-core/SuccessionPlans/Details/106f4595-35b9-4b05-bf5a-cbb22e1c0674"
   }
 }

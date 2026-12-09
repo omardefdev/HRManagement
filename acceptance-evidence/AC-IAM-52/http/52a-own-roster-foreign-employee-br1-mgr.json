@@ -3,13 +3,13 @@
   "method": "POST",
   "url": "/ui/hr-core/Rosters/AddAssignment",
   "statusCode": 404,
-  "capturedAtUtc": "2026-12-07T21:51:04.4041725Z",
+  "capturedAtUtc": "2026-12-09T02:55:37.1814884Z",
   "body": {
     "fields": [
-      "rosterId=aaa7045f-b56d-4de3-b28a-2ba8c2c2dba3",
-      "shiftId=2f18b215-3bdc-4eb5-a411-004513e181a0",
+      "rosterId=316a0345-4e58-42e1-a1dc-d08823fae6c8",
+      "shiftId=52c2b85a-5b93-4764-a107-cac7b669e983",
       "employeeId=a0000001-0000-4000-8000-000000000203",
-      "workDate=2026-12-09",
+      "workDate=2026-12-11",
       "overtimeHours=0"
     ],
     "postStatus": 404,

@@ -3,13 +3,13 @@
   "method": "POST",
   "url": "/ui/hr-core/RecruitmentApplications/DeclareCoi",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:50:39.2257044Z",
+  "capturedAtUtc": "2026-12-09T02:53:23.4709522Z",
   "body": {
     "fields": [
-      "id=636f8771-4448-4fdb-8e88-768d3632df81"
+      "id=9606ee0e-b12f-4a5a-8c66-04fae6f81108"
     ],
     "files": null,
     "postStatus": 302,
-    "final": "/ui/hr-core/RecruitmentApplications/Details/636f8771-4448-4fdb-8e88-768d3632df81"
+    "final": "/ui/hr-core/RecruitmentApplications/Details/9606ee0e-b12f-4a5a-8c66-04fae6f81108"
   }
 }

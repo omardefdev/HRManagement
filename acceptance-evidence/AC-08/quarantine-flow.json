@@ -1,7 +1,13 @@
 {
-  "GeneratedAt": "2026-12-07T21:54:28.1672147Z",
-  "EmployeeId": "10bbdc15-899f-4691-b411-f6a26ab98405",
-  "QuarantineEntryId": "d8ec3e7e-a856-4201-96f4-cd95f7823678",
+  "GeneratedAt": "2026-12-09T02:57:16.7331077Z",
+  "EmployeeId": "d13c2889-ddec-4053-8496-cab641c0fe82",
+  "QuarantineEntryId": "4ba79c7a-335b-4fb4-b73a-299bcaa94e9a",
   "OpenQuarantineCount": 44,
+  "Fixture": {
+    "name": "AC-08-pre-migration-orphan",
+    "file": "tests/acceptance/fixtures/AC-08-pre-migration-orphan.sql",
+    "sha256": "5780a0c56f62767b74764484e7a7a5e40821df2b84740958612ff1a484c1442f",
+    "role": "hrm_ci"
+  },
   "ReconcileBefore": "/home/runner/work/HRManagement/HRManagement/artifacts/acceptance/stages/prodlike-v1/acceptance-evidence/AC-08/reconcile-before.json"
 }

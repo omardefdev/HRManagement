@@ -1,9 +1,9 @@
 {
   "step": "50e-50e-revoke-a-management-approver",
   "method": "POST",
-  "url": "/ui/hr-core/Delegations/Revoke/35095ea3-6af9-4a22-968e-9fed65480f48",
+  "url": "/ui/hr-core/Delegations/Revoke/0a9819ec-f08f-4b7c-8a03-757013346631",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:53:05.4748478Z",
+  "capturedAtUtc": "2026-12-09T02:57:10.2549174Z",
   "body": {
     "fields": [
       "reason=AC-IAM-50 revoke"

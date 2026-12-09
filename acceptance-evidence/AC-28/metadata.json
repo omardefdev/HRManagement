@@ -1,35 +1,40 @@
 {
   "scenario": "AC-28 file scan: clean downloads, EICAR is Infected and refused (FILE-002)",
   "personaId": "a-file-custodian",
-  "correlationId": "3cd854e2-e1ec-44ab-a410-90a45cf25e24",
-  "capturedAtUtc": "2026-12-07T21:48:59.6830572Z",
+  "correlationId": "4c849d02-1663-4035-a544-b02b211834cb",
+  "capturedAtUtc": "2026-12-09T02:50:03.7209703Z",
   "environment": {
     "gateway": "http://localhost:6200",
     "keycloak": "http://localhost:6388",
     "runAcceptance": true
   },
-  "gitSha": "7a43823cddcd5652e676d7884a21652008607a61",
+  "gitSha": "4f4bf96182e6c3dc0f8fa268c4d4e1b492622a78",
   "profile": "prodlike",
-  "sourceSha": "7a43823cddcd5652e676d7884a21652008607a61",
-  "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2",
+  "sourceSha": "4f4bf96182e6c3dc0f8fa268c4d4e1b492622a78",
+  "codeTree": "7f3bb1b28562dff1b8c5278e6fb5e8032ef66817e26f0e7aa0c90bee4a0809fc",
   "imageRevisions": {
-    "admin-logistics-web": "7a43823cddcd5652e676d7884a21652008607a61",
-    "auth-directory-web": "7a43823cddcd5652e676d7884a21652008607a61",
-    "compliance-web": "7a43823cddcd5652e676d7884a21652008607a61",
-    "dev-analytics-web": "7a43823cddcd5652e676d7884a21652008607a61",
-    "file-storage-web": "7a43823cddcd5652e676d7884a21652008607a61",
-    "hr-contracts-web": "7a43823cddcd5652e676d7884a21652008607a61",
-    "hr-core-web": "7a43823cddcd5652e676d7884a21652008607a61",
-    "hr-gateway": "7a43823cddcd5652e676d7884a21652008607a61",
-    "hr-health-web": "7a43823cddcd5652e676d7884a21652008607a61",
-    "hr-movements-web": "7a43823cddcd5652e676d7884a21652008607a61",
-    "hr-training-web": "7a43823cddcd5652e676d7884a21652008607a61",
-    "idcard-web": "7a43823cddcd5652e676d7884a21652008607a61",
-    "it-infra-web": "7a43823cddcd5652e676d7884a21652008607a61",
-    "payroll-web": "7a43823cddcd5652e676d7884a21652008607a61",
-    "records-archive-web": "7a43823cddcd5652e676d7884a21652008607a61"
+    "admin-logistics-web": "4f4bf96182e6c3dc0f8fa268c4d4e1b492622a78",
+    "auth-directory-web": "4f4bf96182e6c3dc0f8fa268c4d4e1b492622a78",
+    "compliance-web": "4f4bf96182e6c3dc0f8fa268c4d4e1b492622a78",
+    "dev-analytics-web": "4f4bf96182e6c3dc0f8fa268c4d4e1b492622a78",
+    "file-storage-web": "4f4bf96182e6c3dc0f8fa268c4d4e1b492622a78",
+    "hr-contracts-web": "4f4bf96182e6c3dc0f8fa268c4d4e1b492622a78",
+    "hr-core-web": "4f4bf96182e6c3dc0f8fa268c4d4e1b492622a78",
+    "hr-gateway": "4f4bf96182e6c3dc0f8fa268c4d4e1b492622a78",
+    "hr-health-web": "4f4bf96182e6c3dc0f8fa268c4d4e1b492622a78",
+    "hr-movements-web": "4f4bf96182e6c3dc0f8fa268c4d4e1b492622a78",
+    "hr-training-web": "4f4bf96182e6c3dc0f8fa268c4d4e1b492622a78",
+    "idcard-web": "4f4bf96182e6c3dc0f8fa268c4d4e1b492622a78",
+    "it-infra-web": "4f4bf96182e6c3dc0f8fa268c4d4e1b492622a78",
+    "payroll-web": "4f4bf96182e6c3dc0f8fa268c4d4e1b492622a78",
+    "records-archive-web": "4f4bf96182e6c3dc0f8fa268c4d4e1b492622a78"
   },
   "source": "ci",
-  "ciRunId": "47919454105",
-  "ciEvent": "pull_request"
+  "ciRunId": "48211888199",
+  "ciEvent": "workflow_dispatch",
+  "ciRef": "refs/heads/main",
+  "ciInputs": {
+    "classes": "",
+    "simulate_missing": ""
+  }
 }

@@ -1,8 +1,8 @@
 {
   "scenario": "64b",
   "checks": {
-    "record": "c68a4d97-9720-40ec-95c1-9093ffbaad48",
-    "settlement": "75315b63-7a94-4070-b057-1d7e23e7d9e9",
+    "record": "84857b0d-daa9-45a3-874f-b8eafeb9200e",
+    "settlement": "00807952-8879-4f34-9fe9-ce0dcd136caf",
     "table": {
       "version": {
         "Code": "LAW_53_2021",
@@ -24,10 +24,10 @@
         "LegalSource": "LD-EOS-FORMULA"
       },
       "inputs": {
-        "employeeId": "ea2b525e-a16c-4003-905f-826ec2d8a351",
-        "separationRecordId": "c68a4d97-9720-40ec-95c1-9093ffbaad48",
+        "employeeId": "f1b78c97-0457-4f10-96a7-63af0adaa805",
+        "separationRecordId": "84857b0d-daa9-45a3-874f-b8eafeb9200e",
         "separationType": "EndOfContract",
-        "effectiveDate": "2026-12-08",
+        "effectiveDate": "2026-12-09",
         "serviceRegimeCode": "law53",
         "payrollRegimeCode": "LAW_53_2021",
         "regimeNote": null,
@@ -35,12 +35,12 @@
         "serviceInterruptionDays": 0,
         "serviceRecordSummary": null,
         "leaveDaysBalance": 0,
-        "leaveBalanceBasis": "\u0631\u0635\u064A\u062F 2026: 0 \u00D7 342 \u00F7 365 \u2212 0 \u0645\u0633\u062A\u062E\u062F\u0645 = 0\u061B \u0644\u0627 \u0631\u0635\u064A\u062F \u0645\u0631\u062D\u0651\u0644 (\u062D\u062A\u0649 1 \u0633\u0646\u0629 \u0633\u0627\u0628\u0642\u0629)\u061B \u0627\u0644\u0645\u062C\u0645\u0648\u0639 0 \u064A\u0648\u0645\u0627\u064B \u062D\u062A\u0649 2026-12-08",
-        "payProfileId": "e0a29ade-9754-4b5b-a41b-caee74eea35d",
+        "leaveBalanceBasis": "\u0631\u0635\u064A\u062F 2026: 0 \u00D7 343 \u00F7 365 \u2212 0 \u0645\u0633\u062A\u062E\u062F\u0645 = 0\u061B \u0644\u0627 \u0631\u0635\u064A\u062F \u0645\u0631\u062D\u0651\u0644 (\u062D\u062A\u0649 1 \u0633\u0646\u0629 \u0633\u0627\u0628\u0642\u0629)\u061B \u0627\u0644\u0645\u062C\u0645\u0648\u0639 0 \u064A\u0648\u0645\u0627\u064B \u062D\u062A\u0649 2026-12-09",
+        "payProfileId": "2fe46991-e3c3-48f9-9af3-1afd79227e7c",
         "payProfileReason": "\u0644\u0627 \u0645\u0644\u0641 \u0623\u062C\u0631 \u0646\u0634\u0637 \u2014 \u0623\u062D\u062F\u062B \u0645\u0644\u0641 \u0644\u0644\u0645\u0648\u0638\u0641",
         "baseSalary": 0.00,
         "fixedAllowances": [],
-        "unpaidFrom": "2026-12-08",
+        "unpaidFrom": "2026-12-09",
         "lastPaidPeriodEnd": null,
         "postedLinesPastEffective": [],
         "correctionRecoveries": [],
@@ -59,7 +59,7 @@
           "Kind": "FinalPay",
           "Quantity": 1,
           "Amount": 0.00,
-          "Basis": "2026-12-08..2026-12-08"
+          "Basis": "2026-12-09..2026-12-09"
         },
         {
           "Kind": "LeavePayout",
@@ -85,7 +85,7 @@
           "Kind": "FinalPay",
           "Quantity": 1.00,
           "Amount": 0.00,
-          "Basis": "2026-12-08..2026-12-08 (\u0623\u064A\u0627\u0645 \u0627\u0644\u0639\u0645\u0644)"
+          "Basis": "2026-12-09..2026-12-09 (\u0623\u064A\u0627\u0645 \u0627\u0644\u0639\u0645\u0644)"
         },
         {
           "Kind": "LeavePayout",

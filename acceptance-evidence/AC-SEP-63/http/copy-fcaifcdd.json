@@ -1,0 +1,18 @@
+{
+  "step": "copy-fcaifcdd",
+  "method": "FIXTURE",
+  "url": "/fixture/leaver-copy",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-09T02:54:25.0549103Z",
+  "body": {
+    "template": "a-leaver",
+    "employee": "d028be8d-4627-4fc2-a5b3-f5ec87413709",
+    "contract": "4c8f4a98-57ec-44af-bb17-e12ff4a23adf",
+    "unit": "daa47952-5d7b-ee49-8dfb-fb891683ceab",
+    "hireDate": "2026-10-01",
+    "regimeClassified": {
+      "records": 1,
+      "exceptions": 0
+    }
+  }
+}

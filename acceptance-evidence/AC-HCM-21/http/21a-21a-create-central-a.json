@@ -3,11 +3,11 @@
   "method": "POST",
   "url": "/ui/hr-core/RecruitmentRequisitions/Create",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:44:53.9059708Z",
+  "capturedAtUtc": "2026-12-09T02:54:38.5882747Z",
   "body": {
     "fields": [
       "ScopeOrgUnitId=a0000001-0000-4000-8000-000000000102",
-      "FundedPositionId=a0000001-0000-4000-8000-000000000940",
+      "FundedPositionId=a0000001-0000-4000-8000-000000000943",
       "JobTitle=\u0648\u0638\u064A\u0641\u0629 PLAN-33 21a",
       "JustificationNotes=PLAN-33 acceptance 21a",
       "LegalSourceId=SYR-LAW-50-2004",
@@ -15,7 +15,7 @@
       "PublishingChannel=PublicOnly"
     ],
     "postStatus": 302,
-    "redirect": "/ui/hr-core/RecruitmentRequisitions/Details/b6f7b8e1-9e5c-4403-9315-3e2e6959bc9c",
-    "final": "/ui/hr-core/RecruitmentRequisitions/Details/b6f7b8e1-9e5c-4403-9315-3e2e6959bc9c"
+    "redirect": "/ui/hr-core/RecruitmentRequisitions/Details/ae11a8dd-1a7e-4a0b-addf-797a88c61148",
+    "final": "/ui/hr-core/RecruitmentRequisitions/Details/ae11a8dd-1a7e-4a0b-addf-797a88c61148"
   }
 }

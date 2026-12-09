@@ -1,9 +1,9 @@
 {
   "agencyOverride": {
     "domain": "Contracts.Leave",
-    "leaveVersion": "568c5f6a-f626-45ef-a825-b1646e6a97ed",
+    "leaveVersion": "d25bd55f-42db-4b2c-8298-77bd303ed3a3",
     "leaveScope": "a0000001-0000-4000-8000-000000000001|TenantOverride",
-    "leaveKey": "ACC-T48-DENY-D8722A",
+    "leaveKey": "ACC-T48-DENY-17D015",
     "sandboxDenied": true,
     "ordinaryLeaveAllowed": true,
     "ownLeaveStillDeniedByTheNationalRule": true

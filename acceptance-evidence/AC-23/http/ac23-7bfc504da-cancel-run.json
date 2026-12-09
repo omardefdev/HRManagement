@@ -1,0 +1,10 @@
+{
+  "step": "ac23-7bfc504da-cancel-run",
+  "method": "POST",
+  "url": "/api/payroll/runs/7bfc504d-a6cb-4c1d-a033-5be63fa67b99/cancel",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-09T03:01:33.3246823Z",
+  "body": {
+    "id": "7bfc504d-a6cb-4c1d-a033-5be63fa67b99"
+  }
+}

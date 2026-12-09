@@ -3,42 +3,42 @@
     "Deactivate_grade_used_in_job_catalog_rejected": {
       "status": "Pass",
       "reason": null,
-      "correlationId": "32bd6aa0-5bd6-4bbb-90e6-71d9e79ffce7",
-      "recordedAtUtc": "2026-12-07T21:50:28.3907043Z",
+      "correlationId": "f439e721-25a1-42be-8801-80bccd7def9a",
+      "recordedAtUtc": "2026-12-09T02:50:17.9058527Z",
       "testClass": "AcEst18ReferenceCatalogAdminTests",
       "profile": "lab",
-      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+      "codeTree": "7f3bb1b28562dff1b8c5278e6fb5e8032ef66817e26f0e7aa0c90bee4a0809fc"
     },
     "Branch_manager_forbidden_on_mvc_create": {
       "status": "Pass",
       "reason": null,
-      "correlationId": "8b0c047d-9edc-48e5-aafc-e805abc7fb92",
-      "recordedAtUtc": "2026-12-07T21:50:29.0672102Z",
+      "correlationId": "4556d110-d09a-4e44-b5f1-ee1157bcfa30",
+      "recordedAtUtc": "2026-12-09T02:50:18.3413737Z",
       "testClass": "AcEst18ReferenceCatalogAdminTests",
       "profile": "lab",
-      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+      "codeTree": "7f3bb1b28562dff1b8c5278e6fb5e8032ef66817e26f0e7aa0c90bee4a0809fc"
     },
     "Central_creates_GR16_visible_in_grade_lookup": {
       "status": "Pass",
       "reason": null,
-      "correlationId": "daca2816-578d-4292-931f-3ab3b11e3fc3",
-      "recordedAtUtc": "2026-12-07T21:50:29.7057288Z",
+      "correlationId": "e0ddd529-8b0d-482f-8c8b-8ee9bfefacaf",
+      "recordedAtUtc": "2026-12-09T02:50:18.7961845Z",
       "testClass": "AcEst18ReferenceCatalogAdminTests",
       "profile": "lab",
-      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+      "codeTree": "7f3bb1b28562dff1b8c5278e6fb5e8032ef66817e26f0e7aa0c90bee4a0809fc"
     },
     "Central_creates_JcHr_visible_in_classification_lookup": {
       "status": "Pass",
       "reason": null,
-      "correlationId": "aa31a1e7-2917-405a-9465-d5c968ca9cc0",
-      "recordedAtUtc": "2026-12-07T21:50:30.3161297Z",
+      "correlationId": "4cde49dc-59be-4e24-b53a-91f2eb4c2ae6",
+      "recordedAtUtc": "2026-12-09T02:50:19.2093376Z",
       "testClass": "AcEst18ReferenceCatalogAdminTests",
       "profile": "lab",
-      "codeTree": "56083b672f0e2cbe25d2345718b77fe3e7f42236345e5d3782e7b1ab3c5696f2"
+      "codeTree": "7f3bb1b28562dff1b8c5278e6fb5e8032ef66817e26f0e7aa0c90bee4a0809fc"
     }
   },
   "status": "Pass",
   "reason": null,
-  "correlationId": "aa31a1e7-2917-405a-9465-d5c968ca9cc0",
-  "recordedAtUtc": "2026-12-07T21:50:30.3161297Z"
+  "correlationId": "4cde49dc-59be-4e24-b53a-91f2eb4c2ae6",
+  "recordedAtUtc": "2026-12-09T02:50:19.2093376Z"
 }

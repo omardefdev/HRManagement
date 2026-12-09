@@ -1,0 +1,7 @@
+{
+  "step": "create-Death-AC-SEP-63-fcaifcdd-token-a-contracts-maker",
+  "method": "GET",
+  "url": "/ui/hr-contracts/SeparationRecords/Create",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-09T02:54:33.0116263Z"
+}

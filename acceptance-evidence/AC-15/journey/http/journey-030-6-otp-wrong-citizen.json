@@ -3,7 +3,7 @@
   "method": "POST",
   "url": "/careers/my/verify",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:47:22.0343862Z",
+  "capturedAtUtc": "2026-12-09T02:52:56.7811754Z",
   "body": {
     "fields": [
       "ReferenceNumber=CIT-2026-000001",

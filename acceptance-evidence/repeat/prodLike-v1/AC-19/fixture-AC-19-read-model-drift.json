@@ -1,0 +1,12 @@
+{
+  "fixture": "AC-19-read-model-drift",
+  "file": "tests/acceptance/fixtures/AC-19-read-model-drift.sql",
+  "sha256": "937bbd831dfd0105bee8a65726dba6ba18f6b7893c4c797fa96e71732f026c4c",
+  "database": "analytics_db",
+  "role": "hrm_ci",
+  "variables": [
+    "read_model_id",
+    "tenant_id"
+  ],
+  "appliedAtUtc": "2026-12-09T02:54:40.1018606Z"
+}

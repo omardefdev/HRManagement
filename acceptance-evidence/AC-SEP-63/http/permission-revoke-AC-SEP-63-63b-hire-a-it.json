@@ -1,12 +1,12 @@
 {
   "step": "permission-revoke-AC-SEP-63-63b-hire-a-it",
   "method": "POST",
-  "url": "/ui/it-infra/SystemPermissionRecords/Revoke/b292bb18-1b20-4771-b7f4-5e9e26a2f92f",
+  "url": "/ui/it-infra/SystemPermissionRecords/Revoke/1a056e3a-8820-491f-93a1-36b72155778c",
   "statusCode": 302,
-  "capturedAtUtc": "2026-12-07T21:50:12.8523899Z",
+  "capturedAtUtc": "2026-12-09T02:56:58.9878845Z",
   "body": {
     "fields": [],
-    "location": "/ui/it-infra/SystemPermissionRecords/Details/b292bb18-1b20-4771-b7f4-5e9e26a2f92f",
+    "location": "/ui/it-infra/SystemPermissionRecords/Details/1a056e3a-8820-491f-93a1-36b72155778c",
     "alerts": "\u062A\u0645 \u0633\u062D\u0628 \u0627\u0644\u0635\u0644\u0627\u062D\u064A\u0629"
   }
 }

@@ -1,11 +1,11 @@
 {
-  "head": "7a43823cddcd5652e676d7884a21652008607a61",
+  "head": "4f4bf96182e6c3dc0f8fa268c4d4e1b492622a78",
   "fast": {
     "exit": 0,
     "lines": [
       "[PASS] gitleaks",
-      "history: no leaks (748 commits scanned.)",
-      "range: no leaks (2 commits scanned.)",
+      "history: no leaks (765 commits scanned.)",
+      "range: no leaks (0 commits scanned.)",
       "[PASS] actionlint",
       "[PASS] forbidden",
       "[PASS] nonprod",
@@ -13,7 +13,7 @@
     ]
   },
   "cilocal": {
-    "summarySha": "7a43823cddcd5652e676d7884a21652008607a61",
+    "summarySha": "4f4bf96182e6c3dc0f8fa268c4d4e1b492622a78",
     "exit": 0,
     "summaryIsAncestor": true
   },

@@ -1,19 +1,19 @@
 {
   "step": "26a-e-26a-publish-without-criteria-central-a",
   "method": "POST",
-  "url": "/ui/hr-core/RecruitmentRequisitions/Publish/33eaef0f-177a-4dc3-8732-466f16d03ed0",
+  "url": "/ui/hr-core/RecruitmentRequisitions/Publish/8b1d90f7-ede6-4d51-85fc-c34ad7a70b86",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:42:57.9373622Z",
+  "capturedAtUtc": "2026-12-09T02:49:43.7272152Z",
   "body": {
     "fields": [
-      "applicationClosingDate=2026-12-17"
+      "applicationClosingDate=2026-12-19"
     ],
     "postStatus": 302,
-    "redirect": "/ui/hr-core/RecruitmentRequisitions/Details/33eaef0f-177a-4dc3-8732-466f16d03ed0",
+    "redirect": "/ui/hr-core/RecruitmentRequisitions/Details/8b1d90f7-ede6-4d51-85fc-c34ad7a70b86",
     "setCookies": [
       ".AspNetCore.Mvc.CookieTempDataProvider"
     ],
-    "final": "/ui/hr-core/RecruitmentRequisitions/Details/33eaef0f-177a-4dc3-8732-466f16d03ed0",
+    "final": "/ui/hr-core/RecruitmentRequisitions/Details/8b1d90f7-ede6-4d51-85fc-c34ad7a70b86",
     "alerts": [
       "\u003Ci class=\u0022fas fa-exclamation-circle\u0022\u003E",
       "\u003Ci class=\u0022fas fa-exclamation-triangle ms-1\u0022\u003E",

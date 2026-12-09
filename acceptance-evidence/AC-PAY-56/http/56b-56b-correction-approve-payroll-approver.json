@@ -1,9 +1,9 @@
 {
   "step": "56b-56b-correction-approve-payroll-approver",
   "method": "POST",
-  "url": "/ui/payroll/PayrollAdjustments/Approve/676fe4d4-a4b7-4d98-8ae7-78528e8862d5",
+  "url": "/ui/payroll/PayrollAdjustments/Approve/c6833272-c3eb-4168-9b83-df62f22ddeff",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:51:29.4046660Z",
+  "capturedAtUtc": "2026-12-09T02:58:21.8486093Z",
   "body": {
     "fields": [],
     "postStatus": 302,

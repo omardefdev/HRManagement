@@ -3,12 +3,12 @@
   "method": "FIXTURE",
   "url": "/fixture/leaver-custody",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:49:37.5531273Z",
+  "capturedAtUtc": "2026-12-09T02:46:18.0919422Z",
   "body": {
     "copy": "AC-SEP-64-64e",
-    "asset": "ad5fdfd1-c23a-4608-83b7-cfaf33ed3160",
-    "assignment": "72bdb0e3-b9a6-4f23-b5a7-8f9c34cade73",
-    "instance": "e429d143-3942-4a2e-a915-5b0be070ab8d",
+    "asset": "b3c87dd0-ea73-4cfd-8d3f-2c5e28830061",
+    "assignment": "5293b2ff-571d-49e3-a13c-b7665d56c224",
+    "instance": "5b1c113e-8f0f-4fff-bca7-2ac77d3df691",
     "privileged": true
   }
 }

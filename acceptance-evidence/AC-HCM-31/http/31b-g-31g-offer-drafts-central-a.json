@@ -3,10 +3,10 @@
   "method": "POST",
   "url": "/ui/hr-core/Competitions/CreateOfferDrafts/a0000001-0000-4000-8000-000000000526",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:49:34.6073577Z",
+  "capturedAtUtc": "2026-12-09T02:53:57.7574373Z",
   "body": {
     "fields": [
-      "proposedStartDate=2027-01-06",
+      "proposedStartDate=2027-01-08",
       "validityDays=14"
     ],
     "postStatus": 302,

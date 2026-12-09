@@ -1,10 +1,10 @@
 {
   "step": "59-15-ack-a-payroll-poster",
   "method": "POST",
-  "url": "/api/payroll/payment-batches/45a2cb9a-bb92-4add-b902-c1f23bb952ca/ack",
+  "url": "/api/payroll/payment-batches/c286b8b7-4481-4b0c-85a8-ed122fa5276c/ack",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:45:10.0534549Z",
+  "capturedAtUtc": "2026-12-09T02:53:30.5794254Z",
   "body": {
-    "id": "45a2cb9a-bb92-4add-b902-c1f23bb952ca"
+    "id": "c286b8b7-4481-4b0c-85a8-ed122fa5276c"
   }
 }

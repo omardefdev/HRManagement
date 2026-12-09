@@ -1,12 +1,12 @@
 {
   "step": "29a-h-29f-offer-pdf-central-a",
   "method": "GET",
-  "url": "/ui/hr-core/OfferLetters/Document/2b8b17cf-5e12-4471-a7a5-4752fc7005fc",
+  "url": "/ui/hr-core/OfferLetters/Document/b2bf8103-815e-4b29-983b-93d33b435e67",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:45:31.2444829Z",
+  "capturedAtUtc": "2026-12-09T02:46:00.6189348Z",
   "body": {
     "contentType": "application/pdf",
-    "length": 47849,
+    "length": 49583,
     "head": "%PDF"
   }
 }

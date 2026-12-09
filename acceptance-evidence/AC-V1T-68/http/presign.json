@@ -1,0 +1,7 @@
+{
+  "step": "presign",
+  "method": "GET",
+  "url": "/api/files/e0653d58-8d2f-4367-9a73-4e6c46e1b2f2/presigned-url?expiryMinutes=1",
+  "statusCode": 200,
+  "capturedAtUtc": "2026-12-09T02:54:13.2873656Z"
+}

@@ -1,13 +1,13 @@
 {
   "step": "59-14-payslip-first-payroll-processor",
   "method": "GET",
-  "url": "/api/payroll/payslips/f65793d2-5829-43e5-a7e0-685b74109273",
+  "url": "/api/payroll/payslips/471cfcd6-7767-498b-9597-32fb31059eec",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:43:06.2083419Z",
+  "capturedAtUtc": "2026-12-09T02:51:26.2777296Z",
   "body": {
     "line": {
-      "id": "f65793d2-5829-43e5-a7e0-685b74109273",
-      "payrollRunId": "9570a101-70d6-4663-9e8d-35c48f25b9ca",
+      "id": "471cfcd6-7767-498b-9597-32fb31059eec",
+      "payrollRunId": "9ca2bb36-c1de-4b11-b5cf-2ba72185540a",
       "employeeId": "00473c33-2438-d141-b2ab-3e6caf82b84a",
       "grossPay": 443000.00,
       "totalDeductions": 233182.73,
@@ -20,63 +20,63 @@
     },
     "components": [
       {
-        "id": "f22ce5ee-33b3-4042-9910-6e3373331254",
+        "id": "037b02f9-2ec2-41bf-8ee1-3390b329fdc7",
         "componentType": 3,
         "componentName": "AC-PAY-59 2026-08: \u062A\u0633\u0648\u064A\u0629 \u064A\u062F\u0648\u064A\u0629 \u0644\u0644\u0645\u0648\u0638\u0641",
         "amount": 25000.00,
-        "referenceId": "6451b8c2-3239-4663-ab11-c4ff050372df"
+        "referenceId": "8e55a1a7-8c22-4978-965a-8f31a9487aea"
       },
       {
-        "id": "73fc61e5-a75f-4891-941d-14d43529dcfe",
+        "id": "3c200b9d-dc7c-4ca4-901e-332ed4094f33",
         "componentType": 0,
         "componentName": "\u0627\u0644\u0631\u0627\u062A\u0628 \u0627\u0644\u0623\u0633\u0627\u0633\u064A",
         "amount": 443000.00,
         "referenceId": null
       },
       {
-        "id": "1df06130-2b0c-4b35-8591-2483880e9fc8",
+        "id": "368d8473-61aa-42fc-bf69-8e375a27b61a",
         "componentType": 2,
         "componentName": "AGENCY-A-DED-UNION",
         "amount": -34000.00,
         "referenceId": "c5ccf4ed-7d7c-0e4f-b0f6-b8ef7cf5af84"
       },
       {
-        "id": "c8c25e00-ede5-482d-97e5-4855d2774636",
+        "id": "85bd8793-ab8e-4fde-b331-a965a74cad19",
         "componentType": 2,
         "componentName": "\u0627\u0634\u062A\u0631\u0627\u0643 \u062A\u0642\u0627\u0639\u062F",
         "amount": -13290.00,
         "referenceId": "bed43752-7564-7849-bf45-b890130f0d8a"
       },
       {
-        "id": "10dfd855-14c7-4073-b1cc-741b58881470",
+        "id": "172fcea0-9808-4958-bef6-6ad7660b12a9",
         "componentType": 2,
         "componentName": "\u062A\u0623\u0645\u064A\u0646 \u0635\u062D\u064A",
         "amount": -8860.00,
         "referenceId": "60646dc6-80a1-8e40-acb1-334828a84cdd"
       },
       {
-        "id": "aa8b98b9-8626-497e-8a1f-4b989e9c7f84",
+        "id": "b2980dc3-c0a0-4d07-ac8f-afbe11091d1a",
         "componentType": 2,
         "componentName": "\u062A\u0623\u0645\u064A\u0646\u0627\u062A \u0627\u062C\u062A\u0645\u0627\u0639\u064A\u0629",
         "amount": -31010.00,
         "referenceId": "6720757d-d3ea-c342-9ef8-eba257759e86"
       },
       {
-        "id": "0405a85d-6898-4004-a65a-471cc3d3ff41",
+        "id": "a30c3eb1-9908-4341-9abc-b109ff3709a4",
         "componentType": 2,
         "componentName": "\u062E\u0635\u0645 \u063A\u064A\u0627\u0628 \u2014 \u0641\u062A\u0631\u0629 \u0627\u0644\u062D\u0636\u0648\u0631 2026-08",
         "amount": -40272.73,
-        "referenceId": "64f96fe4-3dc8-428b-8fd1-190db6e758da"
+        "referenceId": "905f5e9c-dd52-48c7-932f-30dc55b46982"
       },
       {
-        "id": "a7b4ad0b-c58e-452b-b46e-540a476d1c8b",
+        "id": "12204a13-1905-4ed7-9bee-0d03714492ba",
         "componentType": 2,
         "componentName": "\u0636\u0631\u064A\u0628\u0629 \u0627\u0644\u062F\u062E\u0644",
         "amount": -22150.00,
         "referenceId": "9e095523-1e7f-9044-8245-ee5fd3bd5210"
       },
       {
-        "id": "2906245f-042f-4376-84d2-eac5054dc6be",
+        "id": "75c90597-4309-4ad6-9870-be920cd1139b",
         "componentType": 4,
         "componentName": "\u0636\u0631\u064A\u0628\u0629 \u0627\u0644\u062F\u062E\u0644",
         "amount": -83600.00,

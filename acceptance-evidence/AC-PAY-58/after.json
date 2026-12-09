@@ -1,8 +1,8 @@
 {
   "scenario": "58h",
   "checks": {
-    "run": "812800cb-f180-41db-9552-50c2f9d895db",
-    "batch": "fed95f80-3205-41f6-af3a-80e7fe8a369e",
+    "run": "f856583e-9b8b-415e-9ae5-2a6481030840",
+    "batch": "3d7eb60f-4261-4d5b-9965-4dae100450a4",
     "cycle": {
       "approvals": {
         "approvalsGiven": 2,
@@ -11,7 +11,7 @@
       },
       "review": {
         "review": {
-          "recordId": "146fb317-e97e-491b-979c-34590d4c0cde",
+          "recordId": "62611f71-816a-4ad9-86c8-fa606794e9b5",
           "openedBy": "auditor",
           "closedBy": "a-auditor-2",
           "opened": 200,
@@ -20,10 +20,10 @@
       }
     },
     "paid": [
-      "fcc2a226-af53-e746-807f-f1e3e051ecd3",
-      "fc3c6f24-eee5-374e-ad37-ebf0151bc0f1"
+      "fdcd91b5-c236-cc4f-b746-15a2d767c5cb",
+      "fd885f1e-d9c8-9243-8561-4530531ea40f"
     ],
-    "sentSum": 3130580.00,
+    "sentSum": 3249335.00,
     "afterAck": "Acked",
     "wrongAmount": 400,
     "wrongAmountError": "\u0627\u0644\u0645\u0628\u0644\u063A \u0627\u0644\u0645\u0633\u062F\u064E\u0651\u062F \u0644\u0627 \u064A\u0633\u0627\u0648\u064A \u0645\u062C\u0645\u0648\u0639 \u0627\u0644\u0623\u0648\u0627\u0645\u0631 \u0627\u0644\u0645\u064F\u0642\u0631\u0651\u0629 \u0641\u064A \u0627\u0644\u062F\u0641\u0639\u0629\u061B \u0631\u064F\u0641\u0636\u062A \u0627\u0644\u062A\u0633\u0648\u064A\u0629 \u0648\u0627\u0644\u062F\u0641\u0639\u0629 \u0643\u0645\u0627 \u0647\u064A. \u0627\u0644\u062A\u0633\u0648\u064A\u0629 \u0627\u0644\u062C\u0632\u0626\u064A\u0629 \u0644\u0643\u0644 \u0623\u0645\u0631 \u0641\u064A \u0627\u0644\u0645\u0648\u062C\u0629 \u0627\u0644\u062B\u0627\u0646\u064A\u0629.",

@@ -3,9 +3,9 @@
   "method": "POST",
   "url": "/api/payroll/employees/ff851bc8-a7db-ba43-9993-af1d5940754f/bank-accounts",
   "statusCode": 201,
-  "capturedAtUtc": "2026-12-07T21:50:21.0620804Z",
+  "capturedAtUtc": "2026-12-09T02:54:23.6511441Z",
   "body": {
-    "accountId": "7360268a-bf1c-47dc-ba59-1f90e3cc0d68",
+    "accountId": "e7fdfed0-cb9f-47db-b891-3fca0fb3d891",
     "status": "PendingVerification",
     "retiredAccountId": null,
     "holdsPlaced": 0

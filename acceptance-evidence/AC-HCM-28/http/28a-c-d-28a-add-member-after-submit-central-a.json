@@ -3,7 +3,7 @@
   "method": "POST",
   "url": "/ui/hr-core/SelectionCommittees/AddMember",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:49:50.7614686Z",
+  "capturedAtUtc": "2026-12-09T02:54:49.2466839Z",
   "body": {
     "fields": [
       "sessionId=a0000001-0000-4000-8000-000000000511",

@@ -1,7 +1,0 @@
-{
-  "step": "copy-employee-fcojhidn-token-central-a",
-  "method": "GET",
-  "url": "/ui/hr-core/Employees/Create",
-  "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T22:03:28.5347532Z"
-}

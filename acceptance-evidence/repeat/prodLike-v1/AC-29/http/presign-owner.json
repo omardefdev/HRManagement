@@ -1,8 +1,8 @@
 {
   "step": "presign-owner",
   "method": "GET",
-  "url": "/api/files/cfbb7459-fbcc-440a-863d-de536e8423a0/presigned-url?expiryMinutes=1",
+  "url": "/api/files/db3c7bee-8e26-43a6-8c96-7f853a7ba6c3/presigned-url?expiryMinutes=1",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:52:42.5681848Z",
-  "body": "{\u0022url\u0022:\u0022/api/files/links/Y2ZiYjc0NTlmYmNjNDQwYTg2M2RkZTUzNmU4NDIzYTAuMTc5NjY4MDQyMg.TfcA8AecfirRgb79Gtyz1DVZMLXlWadeMqjyWWZZ6gQ\u0022,\u0022expiresAt\u0022:\u00222026-12-07T21:53:42.5673245Z\u0022}"
+  "capturedAtUtc": "2026-12-09T02:55:27.3435863Z",
+  "body": "{\u0022url\u0022:\u0022/api/files/links/[redacted]\u0022,\u0022expiresAt\u0022:\u00222026-12-09T02:56:27.3430741Z\u0022}"
 }

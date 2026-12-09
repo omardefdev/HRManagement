@@ -3,10 +3,10 @@
   "method": "SUMMARY",
   "url": "/cleanup",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:56:03.5812766Z",
+  "capturedAtUtc": "2026-12-09T02:52:34.7778788Z",
   "body": {
     "cancelled": [
-      "f61e400c-6a3b-4497-bf2e-7e1332a4cac7"
+      "10b85a34-65c6-4154-89de-bf31c29fcca7"
     ],
     "problems": []
   }

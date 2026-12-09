@@ -1,16 +1,16 @@
 {
   "step": "31a-31a-attach-3-central-a",
   "method": "POST",
-  "url": "/ui/hr-core/Competitions/AttachRequisition/2c59fbb1-746c-445a-af75-fd37ec5c22de",
+  "url": "/ui/hr-core/Competitions/AttachRequisition/12a8ca00-b6ae-48d8-8bb1-d0d58feeb884",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:45:42.7609035Z",
+  "capturedAtUtc": "2026-12-09T02:50:46.6805677Z",
   "body": {
     "fields": [
-      "lineId=febf05df-1e0a-4c60-bee9-a40e2fab0898",
+      "lineId=268c74ca-ac65-414b-84dd-0f54ea61ce58",
       "requisitionId=a0000001-0000-4000-8000-000000000525"
     ],
     "postStatus": 302,
-    "redirect": "/ui/hr-core/Competitions/Details/2c59fbb1-746c-445a-af75-fd37ec5c22de",
-    "final": "/ui/hr-core/Competitions/Details/2c59fbb1-746c-445a-af75-fd37ec5c22de"
+    "redirect": "/ui/hr-core/Competitions/Details/12a8ca00-b6ae-48d8-8bb1-d0d58feeb884",
+    "final": "/ui/hr-core/Competitions/Details/12a8ca00-b6ae-48d8-8bb1-d0d58feeb884"
   }
 }

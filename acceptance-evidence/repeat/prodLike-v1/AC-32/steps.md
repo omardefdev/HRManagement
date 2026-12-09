@@ -1,7 +1,7 @@
 # AC-32 logistics custody org scope
 
 - Persona: `br2-mgr`
-- Correlation ID: `d246254f-e85d-4bf8-ad5b-daf8135377e1`
+- Correlation ID: `ff52fa20-b28f-4a0f-9c96-8c7a513f0f30`
 - HTTP observations: `3`
 
 ## Observed requests

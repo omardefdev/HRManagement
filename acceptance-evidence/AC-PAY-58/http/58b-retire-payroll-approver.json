@@ -1,13 +1,13 @@
 {
   "step": "58b-retire-payroll-approver",
   "method": "POST",
-  "url": "/api/payroll/employees/fe7ac57d-803d-514d-a81e-04b8fcf67a67/bank-accounts/d130adc1-ddc9-4541-b530-e8ee340c9c6b/retire",
+  "url": "/api/payroll/employees/ff851bc8-a7db-ba43-9993-af1d5940754f/bank-accounts/669cbcf2-18c7-49fb-8500-39f5cbd378ee/retire",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:49:19.4209408Z",
+  "capturedAtUtc": "2026-12-09T02:50:48.9014562Z",
   "body": {
-    "accountId": "d130adc1-ddc9-4541-b530-e8ee340c9c6b",
+    "accountId": "669cbcf2-18c7-49fb-8500-39f5cbd378ee",
     "status": "Retired",
     "retiredAccountId": null,
-    "holdsPlaced": 2
+    "holdsPlaced": 1
   }
 }

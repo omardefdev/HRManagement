@@ -3,15 +3,15 @@
   "method": "POST",
   "url": "/ui/hr-core/RecruitmentAppeals/Decide",
   "statusCode": 200,
-  "capturedAtUtc": "2026-12-07T21:49:45.6726218Z",
+  "capturedAtUtc": "2026-12-09T02:54:45.9595274Z",
   "body": {
     "fields": [
-      "id=b1bb26ef-2cd1-41dd-8384-d5556c2780d1",
+      "id=cc6aa70a-53a4-42e2-9278-c2ec9fdb6af1",
       "outcome=Dismissed",
       "rationale=\u062B\u0628\u062A \u0644\u0644\u0645\u0631\u0627\u062C\u0639 \u0627\u0644\u0645\u0633\u062A\u0642\u0644 \u062E\u0637\u0623 \u0641\u064A \u0627\u062D\u062A\u0633\u0627\u0628 \u062F\u0631\u062C\u0629 \u0627\u0644\u062E\u0628\u0631\u0629 \u0648\u0641\u0642 \u0627\u0644\u0645\u0639\u0627\u064A\u064A\u0631 \u0627\u0644\u0645\u0639\u062A\u0645\u062F\u0629"
     ],
     "postStatus": 302,
-    "redirect": "/ui/hr-core/RecruitmentAppeals/Details/b1bb26ef-2cd1-41dd-8384-d5556c2780d1",
-    "final": "/ui/hr-core/RecruitmentAppeals/Details/b1bb26ef-2cd1-41dd-8384-d5556c2780d1"
+    "redirect": "/ui/hr-core/RecruitmentAppeals/Details/cc6aa70a-53a4-42e2-9278-c2ec9fdb6af1",
+    "final": "/ui/hr-core/RecruitmentAppeals/Details/cc6aa70a-53a4-42e2-9278-c2ec9fdb6af1"
   }
 }
