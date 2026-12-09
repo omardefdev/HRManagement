@@ -112,7 +112,7 @@ function Invoke-Psql {
     $arguments = @(
         "exec", $postgresContainer,
         "psql", "-X", "-v", "ON_ERROR_STOP=1",
-        "-U", "hrm_ci", "-d", $Database,
+        "-U", "hrm_backup", "-d", $Database,
         "-At", "-F", $delimiter, "-c", $Sql
     )
     $output = & docker @arguments 2>&1

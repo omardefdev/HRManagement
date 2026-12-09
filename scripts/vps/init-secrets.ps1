@@ -20,7 +20,7 @@ param(
     [Parameter(Mandatory = $true)][string]$EnvFile,
     [string]$Example = 'deploy/vps/.env.vps.example',
     [string[]]$ComposeFile = @('docker-compose.yml', 'docker-compose.services.yml', 'docker-compose.images.yml',
-        'docker-compose.production.yml', 'docker-compose.vps.yml', 'docker-compose.vps-demo.yml'),
+        'docker-compose.production.yml', 'docker-compose.vps.yml', 'docker-compose.vps-demo.yml', 'docker-compose.posture-db-demo.yml'),
     [string[]]$Set = @(),
     [switch]$Check
 )

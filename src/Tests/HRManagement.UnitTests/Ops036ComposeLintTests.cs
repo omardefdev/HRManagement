@@ -254,9 +254,14 @@ public class Ops036ComposeLintTests
         var demo = Read("docker-compose.vps-demo.yml");
         Assert.Contains("Deployment__Mode: demo", demo);
         Assert.Contains("Seed__Profile: Demo", demo);
-        // PLAN-38: hrm-bootstrap migrates as <svc>_migrator in both postures; the demo file keeps only the administrator connections.
+        // PLAN-38: hrm-bootstrap migrates as <svc>_migrator in both postures. PLAN-69 (P-15): the administrator connections left the
+        // demo file for the database's way back, added by remote-deploy.sh only with HRM_DB_POSTURE=demo.
         Assert.DoesNotContain("RunMigrationsAtStartup", demo);
-        Assert.Equal(15, Regex.Matches(demo, @"ConnectionStrings__\w+: Host=postgresql").Count);
+        Assert.Equal(0, Regex.Matches(demo, @"ConnectionStrings__\w+: Host=postgresql").Count);
+        var posture = Read("docker-compose.posture-db-demo.yml");
+        Assert.Equal(15, Regex.Matches(posture, @"ConnectionStrings__\w+: Host=postgresql").Count);
+        Assert.Contains("Deployment__DbPosture: demo", posture);
+        Assert.Contains("docker-compose.posture-db-demo.yml", Read("deploy/vps/remote-deploy.sh"));
         Assert.Contains("CADDY_SITE_TLS: tls internal", Read("docker-compose.vps-local.yml"));
         Assert.Contains("_DeploymentBanner", Read("src/Shared/HRManagement.Web.Shared/Views/Shared/_HrSharedLayout.cshtml"));
         Assert.Contains("_DeploymentBanner", Read("src/Gateway/HRManagement.Gateway/Views/Shared/_Layout.cshtml"));

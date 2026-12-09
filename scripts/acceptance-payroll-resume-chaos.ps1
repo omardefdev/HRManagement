@@ -65,7 +65,7 @@ function Invoke-PayrollApi {
 }
 
 function Invoke-PsqlJson([string]$Sql) {
-    $raw = docker exec $PostgresContainer psql -X -v ON_ERROR_STOP=1 -U hrm_ci -d $PayrollDb -t -A -c $Sql 2>$null
+    $raw = docker exec $PostgresContainer psql -X -v ON_ERROR_STOP=1 -U hrm_backup -d $PayrollDb -t -A -c $Sql 2>$null
     if ($LASTEXITCODE -ne 0) { return $null }
     return $raw.Trim()
 }

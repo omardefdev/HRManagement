@@ -171,3 +171,37 @@ Started (UTC): 2026-12-09T18:33Z (careers inventory by a read-only subagent, 17:
   insert refused 42501, update/delete reach nothing; policy = ShownOnItsPage; EF's public read with ThrowOnMissingTenant=true),
   Ops069InboxReceiptTests 2/2; unit Ops069 42/42.
 Finished (UTC): 2026-12-09T19:24:04Z (P4)
+
+## P5 — stacks, tests' database access, guards, AC-OPS-69 (in progress)
+Started (UTC): 2026-12-09T19:58Z
+- Stacks: both acceptance stacks already run hrm-bootstrap + *_app roles + mq_* users, migrations off, both postures
+  least-privilege, ThrowOnMissingTenant=true (P1); passwords generated per stack by Write-AcceptanceStackEnvFile/init-secrets.
+  E2E (docker-compose.ci-e2e.yml): ThrowOnMissingTenant=true on every application; the stack itself stays the developer stack
+  (administrator connections, migrations at start, demo seed) — moving it to the bootstrap changes the suite's design:
+  recorded for QA-H (D-P5-2). Stage limits: measured again after the stack runs (P6).
+- Tests' and scripts' database access (D-P5-1): reads as hrm_backup over the container's socket (AcceptanceMessagingHelper,
+  AcV1Evidence's role reads as the role itself, 12 acceptance scripts). FOUND (the prompt said they already went through
+  fixtures): the C# acceptance classes arrange states by SQL — about 100 statements in 27 classes. They now write as the
+  database's <svc>_migrator with FORCE lifted for the written tables inside the statement's one transaction, as the fixture
+  runner's lesson says (AcceptanceSqlWrites + RunAcceptancePsqlAsync); converting them to indexed fixtures is listed for QA-H.
+  Fixtures apply as the migrator (AC-08 hr_core_migrator, AC-19 analytics_migrator). AC-08's operator tools
+  (assign-tenants.ps1, reconcile-tenants.ps1) gained a -PostgresContainer mode: reads hrm_backup, writes the database's migrator
+  with FORCE lifted per statement. AC-OPS-38/AC-TEN-48 read/write through the same helper on their stack. AC-OPS-39g's clone and
+  AC-34's restore drill run on a throwaway PostgreSQL container of the test (dumped by hrm_backup), never the stack's
+  administrator. Ops069AdministratorAccessArchitectureTests: no hrm_ci / POSTGRES_USER in the acceptance project (server checks
+  *Vps* excepted, P-13) nor in scripts/acceptance-*.ps1.
+- Guards (P-10): Ops069SystemBypassArchitectureTests (named sites of IgnoreTenantFilterForSystem, IgnoreQueryFilters,
+  IgnoreTenantFilter, ForPublicCareers; the enum = NationalSharedRead; every hosted service in
+  tests/architecture/ops069-hosted-services.json: 20 agency loops, 52 global with reasons; planted negatives);
+  ten002c-harden-tenant-rls.sql now also refuses BYPASSRLS on any role but hrm_backup, an application role owning objects, and an
+  unnamed SECURITY DEFINER function; Ops069PolicyInventoryPostgresTests (15 databases: FORCE + both clauses, only named policies,
+  planted extra policy found).
+- AC-OPS-69: AcOps69ProductionRolesRlsTests (a..h, prodLike isolated, required) with scripts/acceptance-ops069-readiness-probe.ps1
+  and the indexed fixtures AC-OPS-69-unknown-agency-row(-remove) (it_infra_migrator); readiness script -User hrm_backup.
+  69b agency B uploads through svc-hr-core's service upload (no agency-B persona has the file module). AcOps69VpsChecks (4,
+  read-only). ac-ownership: AC-20 provesClaim true, AC-OPS-69 row.
+- Demo files (P-15): docker-compose.posture-db-demo.yml holds the administrator connections (added by remote-deploy.sh only in
+  demo mode with HRM_DB_POSTURE=demo/empty); vps-demo lost its connection strings and DbPosture; remote-deploy.sh accepts
+  least-privilege in demo mode; lint-compose covers both postures (3 chains PASS); bundle and init-secrets list the file;
+  OPS_VPS_SINGLE_HOST.md section.
+- Results: unit filters 477/477; integration Ops069PolicyInventory 1/1.

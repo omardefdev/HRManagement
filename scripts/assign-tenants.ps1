@@ -18,7 +18,12 @@ param(
     [string]$PostgresPassword = $env:PGPASSWORD,
     [string]$HrCoreDatabase = "hr_core_db",
     [string]$ReportPath = ".\reports\tenant-assignment-$(Get-Date -Format 'yyyyMMdd-HHmmss').json",
-    [switch]$DryRun
+    [switch]$DryRun,
+    # PLAN-69 (P-9): on a stack whose databases are under forced row-level security, run inside its PostgreSQL container with the
+    # stack's own roles instead of an administrator connection: reads as hrm_backup (read-only, it reads across agencies), each write
+    # as that database's migrator (the tables' owner) with FORCE ROW LEVEL SECURITY lifted for the tables it writes, inside the
+    # statement's one transaction — a data migration as the migrator (PLAN-43's lesson).
+    [string]$PostgresContainer = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -47,7 +52,26 @@ function New-PgConnection([string]$Database) {
     return $cs
 }
 
+function Get-MigratorOf([string]$Database) {
+    $conf = Join-Path (Split-Path -Parent $PSScriptRoot) "deploy/bootstrap/postgres-roles.conf"
+    foreach ($line in [System.IO.File]::ReadAllLines($conf)) {
+        if ($line.StartsWith("#") -or [string]::IsNullOrWhiteSpace($line)) { continue }
+        $parts = $line.Split("|")
+        if ($parts.Count -ge 3 -and $parts[2].Trim() -eq $Database) { return $parts[1].Trim() + "_migrator" }
+    }
+    throw "$Database has no migrator in deploy/bootstrap/postgres-roles.conf"
+}
+
+function Invoke-InContainer([string]$Database, [string]$Role, [string[]]$Commands) {
+    $psqlArgs = @("exec", $PostgresContainer, "psql", "-X", "-v", "ON_ERROR_STOP=1", "-U", $Role, "-d", $Database, "-t", "-A", "-1")
+    foreach ($c in $Commands) { $psqlArgs += @("-c", $c) }
+    $out = & docker @psqlArgs 2>&1
+    if ($LASTEXITCODE -ne 0) { throw "psql failed on $Database as $Role : $out" }
+    return ($out | Out-String).Trim()
+}
+
 function Invoke-PgScalar([string]$Database, [string]$Sql) {
+    if ($PostgresContainer) { return Invoke-InContainer $Database "hrm_backup" @($Sql) }
     $env:PGPASSWORD = $PostgresPassword
     $out = & psql -h $PostgresHost -p $PostgresPort -U $PostgresUser -d $Database -t -A -c $Sql 2>&1
     if ($LASTEXITCODE -ne 0) { throw "psql failed on $Database : $out" }
@@ -58,6 +82,27 @@ function Invoke-PgNonQuery([string]$Database, [string]$Sql) {
     if ($DryRun) {
         Write-Host "  [DRY-RUN] $Sql" -ForegroundColor Yellow
         return 0
+    }
+    if ($PostgresContainer) {
+        # The forced tables this statement names: FORCE is lifted for them inside the statement's transaction, then restored.
+        $named = @([regex]::Matches($Sql, '"([A-Za-z_][A-Za-z0-9_]*)"') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+        $forced = @()
+        if ($named.Count -gt 0) {
+            $list = ($named | ForEach-Object { "'" + $_ + "'" }) -join ","
+            $forced = @((Invoke-InContainer $Database "hrm_backup" @("SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relforcerowsecurity AND c.relname IN ($list) ORDER BY 1")) -split "`n" | Where-Object { $_ })
+        }
+        $commands = @()
+        if ($forced.Count -gt 0) {
+            $commands += '\set QUIET on'
+            $commands += @($forced | ForEach-Object { "ALTER TABLE public.`"$_`" NO FORCE ROW LEVEL SECURITY" })
+            $commands += '\set QUIET off'
+        }
+        $commands += $Sql
+        if ($forced.Count -gt 0) {
+            $commands += '\set QUIET on'
+            $commands += @($forced | ForEach-Object { "ALTER TABLE public.`"$_`" FORCE ROW LEVEL SECURITY" })
+        }
+        return Invoke-InContainer $Database (Get-MigratorOf $Database) $commands
     }
     $env:PGPASSWORD = $PostgresPassword
     $out = & psql -h $PostgresHost -p $PostgresPort -U $PostgresUser -d $Database -t -A -c $Sql 2>&1

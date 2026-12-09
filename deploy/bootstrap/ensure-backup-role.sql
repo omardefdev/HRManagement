@@ -3,7 +3,7 @@
 -- pg_read_all_data (PostgreSQL 14+) gives SELECT on every table, view and sequence and USAGE on every schema of every
 -- database, present and future, so no per-database default privileges are needed (stronger than "SELECT on all tables"
 -- plus ALTER DEFAULT PRIVILEGES per migrator, and it covers keycloak_db, whose tables the administrator owns).
--- BYPASSRLS: pg_dump refuses tables with row level security without it. TEN-002C rejects BYPASSRLS on *_app only.
+-- BYPASSRLS: pg_dump refuses tables with row level security without it. TEN-002C rejects BYPASSRLS on every other role (PLAN-69).
 \set ON_ERROR_STOP on
 \set QUIET on
 \getenv backup_pwd HRM_BACKUP_PASSWORD

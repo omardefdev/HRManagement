@@ -208,7 +208,7 @@ if (-not $SkipComposeUp) {
     if ($LASTEXITCODE -ne 0) { throw "Could not start the Acceptance PostgreSQL." }
     $postgresReady = $false
     for ($i = 1; $i -le 90; $i++) {
-        docker compose -p $projectName @composeArgs --profile full-stack exec -T postgresql sh -c 'pg_isready -h 127.0.0.1 -U $POSTGRES_USER -d postgres' | Out-Null
+        docker compose -p $projectName @composeArgs --profile full-stack exec -T postgresql sh -c 'pg_isready -h 127.0.0.1 -d postgres' | Out-Null
         if ($LASTEXITCODE -eq 0) { $postgresReady = $true; break }
         Start-Sleep -Seconds 2
     }

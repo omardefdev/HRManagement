@@ -343,9 +343,9 @@ public class AcPol47RuleLifecycleTests
         var publishedRule = (await Sql($"""SELECT "Id" FROM "PolicyRules" WHERE "PolicyTemplateVersionId" = '{V2:D}' ORDER BY "RuleKey" LIMIT 1;""")).Trim();
         var (apiAdd, _) = await SendAsync(author, HttpMethod.Post, $"api/hr-core/api/policies/versions/{V2:D}/rules", Rule("ACC-P47-LATE", CategoryWhen));
         Assert.Equal(HttpStatusCode.Conflict, apiAdd);
-        var postgres = await AcceptanceMessagingHelper.ResolveAcceptanceContainerAsync("postgresql");
-        var (sqlExit, sqlError) = await AcceptanceMessagingHelper.RunProcessAsync(
-            "docker", "exec", postgres, "psql", "-X", "-v", "ON_ERROR_STOP=1", "-U", "hrm_ci", "-d", "hr_core_db", "-t", "-A", "-c",
+        // PLAN-69 (P-9): the probe goes through hr_core_db's migrator (the tables' owner), never the administrator; the trigger
+        // refuses it all the same.
+        var (sqlExit, sqlError) = await AcceptanceMessagingHelper.RunAcceptancePsqlAsync("hr_core_db",
             $"""UPDATE "PolicyRules" SET "WhenJson" = '{"{}"}' WHERE "Id" = '{publishedRule}';""");
         Assert.NotEqual(0, sqlExit);
         Assert.Contains("PLAN-47 policy immutability", sqlError);

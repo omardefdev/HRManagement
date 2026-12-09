@@ -23,7 +23,8 @@
   Targets:
     -Target hrm-vps          over SSH (the server's PostgreSQL container, default hrm-postgresql), as the administrator the
                              container's POSTGRES_USER names (the operator's read);
-    -ComposeProject <name>   a local stack (its postgresql service);
+    -ComposeProject <name>   a local stack (its postgresql service); with -User hrm_backup, the stack's read-only role reads it
+                             (an acceptance test never reads as the administrator, PLAN-69 P-9);
     -Container <name>        a local container by name;
     -RecordedInput <file>    the raw lines of an earlier read (unit tests).
 
@@ -35,6 +36,9 @@ param(
     [string]$Container = "",
     [string]$ComposeProject = "",
     [string]$RecordedInput = "",
+    # The role that reads (default: the container's POSTGRES_USER, the operator's read). hrm_backup reads every database
+    # (pg_read_all_data, BYPASSRLS) and writes nothing.
+    [ValidatePattern('^$|^[a-z_][a-z0-9_]*$')][string]$User = "",
     [string]$OutFile = "",
     [string]$RawOutFile = ""
 )
@@ -134,7 +138,7 @@ WHERE p.prosecdef AND n.nspname NOT IN ('pg_catalog', 'information_schema') AND 
 
 function Invoke-ReadOnlySql([string]$Sql) {
     # The SQL reaches psql on stdin; the administrator's name is the container's own POSTGRES_USER (never printed here).
-    $psql = 'psql -X -q -At -v ON_ERROR_STOP=0 -U "$POSTGRES_USER" -d postgres'
+    $psql = if ([string]::IsNullOrWhiteSpace($User)) { 'psql -X -q -At -v ON_ERROR_STOP=0 -U "$POSTGRES_USER" -d postgres' } else { "psql -X -q -At -v ON_ERROR_STOP=0 -U $User -d postgres" }
     if (-not [string]::IsNullOrWhiteSpace($Target)) {
         $remoteContainer = if ([string]::IsNullOrWhiteSpace($Container)) { "hrm-postgresql" } else { $Container }
         $output = $Sql | & ssh -o BatchMode=yes $Target "docker exec -i $remoteContainer sh -c '$psql'"

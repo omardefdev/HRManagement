@@ -21,7 +21,7 @@ namespace HRManagement.AcceptanceTests;
 public class AcTen48LeastPrivilegeTests
 {
     /// <summary>psql as the administrator in the hrm-leastpriv stack's postgres (the acceptance helper looks in hrm-acceptance).</summary>
-    private static Task<string> Sql(string sql) => AcOps38FirstBootTests.AdminSqlAsync("hr_core_db", sql);
+    private static Task<string> Sql(string sql) => AcOps38FirstBootTests.StackSqlAsync("hr_core_db", sql);
 
     private static async Task<HttpClient> ClientAsync(string personaId)
     {

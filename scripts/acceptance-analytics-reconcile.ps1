@@ -7,7 +7,9 @@
 #>
 param(
     [string]$PostgresContainer = "",
-    [string]$PostgresUser = "hrm_ci",
+    # PLAN-69 (P-9): reads as hrm_backup (read-only), the fixture as analytics_db's migrator; never the administrator.
+    [string]$PostgresUser = "hrm_backup",
+    [string]$FixtureRole = "analytics_migrator",
     [string]$AnalyticsDatabase = "analytics_db",
     [string]$TenantId = "a0000001-0000-4000-8000-000000000001",
     [string]$OutputPath = ""
@@ -72,7 +74,7 @@ SELECT json_build_object(
 # that migrates analytics_db on this stack, every value a psql variable; its name and hash go into AC-19's evidence.
 $fixtureRunner = Join-Path $PSScriptRoot "acceptance-apply-fixture.ps1"
 $fixtureRecord = & $fixtureRunner -Fixture "AC-19-read-model-drift" -Database $AnalyticsDatabase `
-    -PostgresContainer $PostgresContainer -PostgresUser $PostgresUser -EvidenceDir (Split-Path -Parent $OutputPath) `
+    -PostgresContainer $PostgresContainer -PostgresUser $FixtureRole -EvidenceDir (Split-Path -Parent $OutputPath) `
     -Variables @{ read_model_id = $readModelId; tenant_id = $TenantId }
 if ($LASTEXITCODE -ne 0) { throw "The fixture AC-19-read-model-drift was not applied (see the runner's line above)." }
 $fixture = ($fixtureRecord | Select-Object -Last 1) | ConvertFrom-Json

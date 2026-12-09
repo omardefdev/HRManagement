@@ -6,7 +6,8 @@
 .DESCRIPTION
   Chains (all with --profile full-stack):
     production   docker-compose.yml + services + images + production
-    single-host  production + docker-compose.vps.yml + docker-compose.vps-demo.yml
+    single-host  production + docker-compose.vps.yml + docker-compose.vps-demo.yml + docker-compose.posture-db-demo.yml
+    single-host-least-privilege  the same without the database posture file (PLAN-69: the *_app roles in demo mode)
   Rules:
     - PLAN-38: every connection string sets Maximum Pool Size, Keycloak sets KC_DB_POOL_MAX_SIZE, and the total plus a
       reserve stays below 90 % of max_connections (-SelfTest checks the rule itself without docker);

@@ -13,7 +13,10 @@ function Get-HrmProductionChains {
     $production = @('docker-compose.yml', 'docker-compose.services.yml', 'docker-compose.images.yml', 'docker-compose.production.yml')
     return @(
         @{ Name = 'production'; Files = $production; SingleHost = $false },
-        @{ Name = 'single-host'; Files = $production + @('docker-compose.vps.yml', 'docker-compose.vps-demo.yml'); SingleHost = $true }
+        # PLAN-69 (P-15): the single host in its two database postures: the administrator's way back (HRM_DB_POSTURE=demo adds
+        # docker-compose.posture-db-demo.yml) and the *_app roles of the production file (HRM_DB_POSTURE=least-privilege).
+        @{ Name = 'single-host'; Files = $production + @('docker-compose.vps.yml', 'docker-compose.vps-demo.yml', 'docker-compose.posture-db-demo.yml'); SingleHost = $true },
+        @{ Name = 'single-host-least-privilege'; Files = $production + @('docker-compose.vps.yml', 'docker-compose.vps-demo.yml'); SingleHost = $true }
     )
 }
 

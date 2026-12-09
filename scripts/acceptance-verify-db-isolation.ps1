@@ -53,7 +53,7 @@ foreach ($role in $roles.Keys) {
     foreach ($database in $databases) {
         $checkedPairs++
         $sql = "select has_database_privilege('$role', '$database', 'CONNECT');"
-        $actual = (& docker exec $container psql -X -U hrm_ci -d postgres -Atc $sql | Out-String).Trim()
+        $actual = (& docker exec $container psql -X -U hrm_backup -d postgres -Atc $sql | Out-String).Trim()
         if ($LASTEXITCODE -ne 0) { throw "Unable to inspect $role on $database." }
         $expected = $roles[$role] -eq $database
         if (($actual -eq "t") -ne $expected) {

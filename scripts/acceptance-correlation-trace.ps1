@@ -53,7 +53,7 @@ function Test-DockerLogHop([string]$Container, [string]$Needle) {
 }
 
 function Invoke-PsqlCount([string]$Database, [string]$Sql) {
-    $raw = $Sql | docker exec -i $postgres psql -X -v ON_ERROR_STOP=1 -U hrm_ci -d $Database -t -A 2>&1
+    $raw = $Sql | docker exec -i $postgres psql -X -v ON_ERROR_STOP=1 -U hrm_backup -d $Database -t -A 2>&1
     if ($LASTEXITCODE -ne 0) {
         throw "PostgreSQL correlation verification failed on $Database`: $($raw | Out-String)"
     }

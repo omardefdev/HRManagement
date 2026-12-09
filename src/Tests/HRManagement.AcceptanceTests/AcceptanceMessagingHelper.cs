@@ -317,13 +317,87 @@ public static class AcceptanceMessagingHelper
 
     public static async Task<string> QueryAcceptancePostgresTextAsync(string database, string sql)
     {
-        var postgres = await ResolveAcceptanceContainerAsync("postgresql");
-        var (exitCode, output) = await RunProcessAsync(
-            "docker", "exec", postgres,
-            "psql", "-X", "-v", "ON_ERROR_STOP=1", "-U", "hrm_ci", "-d", database,
-            "-t", "-A", "-c", sql);
-        Assert.Equal(0, exitCode);
+        var (exitCode, output) = await RunAcceptancePsqlAsync(database, sql);
+        Assert.True(exitCode == 0, $"psql on {database} failed: {output}");
         return output.Trim();
+    }
+
+    /// <summary>
+    /// PLAN-69 (P-9): the tests' own database access, never as the administrator. A read goes through <see cref="ReaderRole"/>
+    /// (<c>hrm_backup</c>: read-only on every database, and it reads across agencies). A test's arrangement write — a state no
+    /// interface makes on purpose, as the C# scenarios have always written it — goes through the database's <c>&lt;svc&gt;_migrator</c>
+    /// (the owner of its tables) with <c>FORCE ROW LEVEL SECURITY</c> lifted for the tables it writes, inside the one transaction of
+    /// the statement and restored before it commits, as scripts/acceptance-apply-fixture.ps1 applies a fixture. psql runs inside the
+    /// stack's PostgreSQL container over its local socket. Returns the exit code and the output; the caller asserts.
+    /// </summary>
+    public static async Task<(int ExitCode, string Output)> RunAcceptancePsqlAsync(string database, string sql) =>
+        await RunStackPsqlAsync(await ResolveAcceptanceContainerAsync("postgresql"), database, sql);
+
+    /// <summary>
+    /// <see cref="RunAcceptancePsqlAsync"/> on a given stack's PostgreSQL container (the least-privilege stack's, AC-OPS-38). A grant,
+    /// a revoke or an ALTER of a table goes through the migrator too (the owner).
+    /// </summary>
+    public static async Task<(int ExitCode, string Output)> RunStackPsqlAsync(string postgres, string database, string sql)
+    {
+        var written = AcceptanceSqlWrites.TablesWrittenBy(sql);
+        if (written.Count == 0 && !AcceptanceSqlWrites.NeedsOwner(sql))
+        {
+            return await RunProcessAsync(
+                "docker", "exec", postgres,
+                "psql", "-X", "-v", "ON_ERROR_STOP=1", "-U", ReaderRole, "-d", database,
+                "-t", "-A", "-c", sql);
+        }
+
+        var forced = await ForcedTablesAsync(postgres, database, written);
+        var args = new List<string>
+        {
+            "exec", postgres, "psql", "-X", "-v", "ON_ERROR_STOP=1", "-U", MigratorOf(database), "-d", database, "-t", "-A", "-1"
+        };
+        if (forced.Count > 0)
+        {
+            args.AddRange(["-c", @"\set QUIET on"]);
+            foreach (var table in forced)
+                args.AddRange(["-c", $"ALTER TABLE public.\"{table}\" NO FORCE ROW LEVEL SECURITY"]);
+            args.AddRange(["-c", @"\set QUIET off"]);
+        }
+
+        args.AddRange(["-c", sql]);
+        if (forced.Count > 0)
+        {
+            args.AddRange(["-c", @"\set QUIET on"]);
+            foreach (var table in forced)
+                args.AddRange(["-c", $"ALTER TABLE public.\"{table}\" FORCE ROW LEVEL SECURITY"]);
+        }
+
+        return await RunProcessAsync("docker", [.. args]);
+    }
+
+    /// <summary>PLAN-69 (P-9): the role the tests and the reading scripts read with (no write right; BYPASSRLS for its reads, PLAN-38).</summary>
+    public const string ReaderRole = "hrm_backup";
+
+    /// <summary>The database's migrator, from deploy/bootstrap/postgres-roles.conf (bundle|roleBase|database|passwordPrefix).</summary>
+    public static string MigratorOf(string database)
+    {
+        foreach (var line in File.ReadAllLines(Path.Combine(AcceptanceHarness.RepoRoot, "deploy", "bootstrap", "postgres-roles.conf")))
+        {
+            if (line.StartsWith('#') || string.IsNullOrWhiteSpace(line))
+                continue;
+            var parts = line.Split('|');
+            if (parts.Length >= 3 && parts[2].Trim() == database)
+                return parts[1].Trim() + "_migrator";
+        }
+
+        throw new InvalidOperationException($"{database} has no migrator in deploy/bootstrap/postgres-roles.conf");
+    }
+
+    private static async Task<List<string>> ForcedTablesAsync(string postgres, string database, IReadOnlyCollection<string> tables)
+    {
+        var names = string.Join(",", tables.Select(t => "'" + t.Replace("'", "''", StringComparison.Ordinal) + "'"));
+        var (exit, output) = await RunProcessAsync(
+            "docker", "exec", postgres, "psql", "-X", "-v", "ON_ERROR_STOP=1", "-U", ReaderRole, "-d", database, "-t", "-A", "-c",
+            $"SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relforcerowsecurity AND c.relname IN ({names}) ORDER BY 1");
+        Assert.True(exit == 0, $"reading the forced tables of {database} failed: {output}");
+        return output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
     }
 
     public static JsonDocument? TryParseJson(string text)

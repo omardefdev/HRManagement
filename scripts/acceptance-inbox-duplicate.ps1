@@ -37,7 +37,7 @@ if ([string]::IsNullOrWhiteSpace($PostgresContainer)) {
 }
 
 function Invoke-PsqlCount([string]$Sql) {
-    $raw = $Sql | docker exec -i $PostgresContainer psql -X -v ON_ERROR_STOP=1 -U hrm_ci -d $AuthDb -t -A 2>&1
+    $raw = $Sql | docker exec -i $PostgresContainer psql -X -v ON_ERROR_STOP=1 -U hrm_backup -d $AuthDb -t -A 2>&1
     if ($LASTEXITCODE -ne 0) {
         throw "PostgreSQL verification query failed: $($raw | Out-String)"
     }

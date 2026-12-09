@@ -130,12 +130,12 @@ public class AcOps39KeycloakDataProtectionTests
         return output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
     }
 
-    private static async Task<string> AdminSqlAsync(string database, string sql)
+    /// <summary>PLAN-69 (P-9): the stack's database read as hrm_backup (never the administrator), as AcceptanceMessagingHelper reads.</summary>
+    private static async Task<string> StackSqlAsync(string database, string sql)
     {
         var pg = await ContainerAsync("postgresql");
-        var (exit, output) = await RunAsync("docker", null, null, "exec", pg, "psql", "-X", "-v", "ON_ERROR_STOP=1",
-            "-U", DotEnv()["POSTGRES_USER"], "-d", database, "-At", "-c", sql);
-        Assert.True(exit == 0, $"admin psql on {database} failed: {output}");
+        var (exit, output) = await AcceptanceMessagingHelper.RunStackPsqlAsync(pg, database, sql);
+        Assert.True(exit == 0, $"psql on {database} failed: {output}");
         return output.Trim();
     }
 
@@ -573,12 +573,12 @@ public class AcOps39KeycloakDataProtectionTests
         var r = Recorder("39e", "pg_stat_activity: Keycloak as keycloak; keycloak cannot connect to hr_core_db");
         await RequireStackAsync(r);
 
-        var users = await AdminSqlAsync("postgres",
+        var users = await StackSqlAsync("postgres",
             "SELECT COALESCE(string_agg(DISTINCT usename, ','), '') FROM pg_stat_activity WHERE datname = 'keycloak_db' AND backend_type = 'client backend' AND application_name <> 'psql'");
         Assert.Equal("keycloak", users);
-        var owner = await AdminSqlAsync("postgres", "SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname = 'keycloak_db'");
+        var owner = await StackSqlAsync("postgres", "SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname = 'keycloak_db'");
         Assert.Equal("keycloak", owner);
-        var foreign = await AdminSqlAsync("keycloak_db",
+        var foreign = await StackSqlAsync("keycloak_db",
             "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND pg_get_userbyid(c.relowner) <> 'keycloak'");
         Assert.Equal("0", foreign);
 
@@ -607,7 +607,7 @@ public class AcOps39KeycloakDataProtectionTests
         Assert.True(created.IsSuccessStatusCode && createdUrl.Contains("/Employees/Details/", StringComparison.Ordinal),
             $"employee not created ({(int)created.StatusCode} {createdUrl})");
         var employeeId = Regex.Match(createdUrl, "/Employees/Details/(?<id>[0-9a-fA-F-]{36})").Groups["id"].Value;
-        var stored = await AdminSqlAsync("hr_core_db", $"SELECT left(\"NationalId\", 5) FROM \"Employees\" WHERE \"Id\" = '{employeeId}'");
+        var stored = await StackSqlAsync("hr_core_db", $"SELECT left(\"NationalId\", 5) FROM \"Employees\" WHERE \"Id\" = '{employeeId}'");
         Assert.Equal("CfDJ8", stored);   // protected at rest
         var sessionKept = false;
         // A form rendered before the recreate (its antiforgery token protected with HR.Core's key ring).
@@ -657,16 +657,36 @@ public class AcOps39KeycloakDataProtectionTests
         var hrCore = await ContainerAsync("hr-core-web");
         var (_, hrEnv) = await RunAsync("docker", null, null, "inspect", "-f", "{{range .Config.Env}}{{println .}}{{end}}", hrCore);
         var connection = hrEnv.Split('\n').Select(l => l.Trim()).First(l => l.StartsWith("ConnectionStrings__HRCoreDb=", StringComparison.Ordinal))["ConnectionStrings__HRCoreDb=".Length..];
-        var cloneConnection = Regex.Replace(connection, "Database=[^;]+", "Database=" + clone);
+        // PLAN-69 (P-9): the clone lives on a throwaway PostgreSQL of the test's own (trust on the stack's network, removed at the
+        // end), restored from hrm_backup's dump of hr_core_db; HR.Core connects to it as hr_core_app under the dump's row-level
+        // security. The stack's administrator is never used, and nothing of the stack's database changes.
+        var throwaway = "ops039-pg-" + Guid.NewGuid().ToString("N")[..8];
+        var (_, networks) = await RunAsync("docker", null, null, "inspect", "-f", "{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}", hrCore);
+        var network = networks.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).First();
+        var cloneConnection = Regex.Replace(Regex.Replace(connection, "Host=[^;]+", "Host=" + throwaway), "Database=[^;]+", "Database=" + clone);
         string refusal = "", resetLine = "", ringKeysAfterRefusal = "";
         try
         {
-            await AdminSqlAsync("postgres", $"DROP DATABASE IF EXISTS {clone}");
-            await AdminSqlAsync("postgres", $"CREATE DATABASE {clone}");
-            var (dump, dumpOut) = await RunAsync("docker", null, TimeSpan.FromMinutes(10), "exec", pg, "sh", "-c",
-                $"pg_dump -U \"$POSTGRES_USER\" hr_core_db | psql -q -U \"$POSTGRES_USER\" -d {clone} > /dev/null");
+            var (run, runOut) = await RunAsync("docker", null, null, "run", "-d", "--name", throwaway, "--network", network,
+                "-e", "POSTGRES_HOST_AUTH_METHOD=trust", "postgres:16-alpine");
+            Assert.True(run == 0, runOut);
+            Assert.True(await WaitUntilAsync(TimeSpan.FromMinutes(1), async () =>
+                (await RunAsync("docker", null, null, "exec", throwaway, "pg_isready", "-U", "postgres")).ExitCode == 0), "the throwaway PostgreSQL is not ready");
+            async Task<string> CloneSqlAsync(string database, string sql)
+            {
+                var (exit, output) = await RunAsync("docker", null, null, "exec", throwaway, "psql", "-X", "-v", "ON_ERROR_STOP=1",
+                    "-U", "postgres", "-d", database, "-At", "-c", sql);
+                Assert.True(exit == 0, $"throwaway psql on {database} failed: {output}");
+                return output.Trim();
+            }
+
+            await CloneSqlAsync("postgres", "CREATE ROLE hr_core_app LOGIN NOSUPERUSER NOBYPASSRLS");
+            await CloneSqlAsync("postgres", $"CREATE DATABASE {clone}");
+            var (dump, dumpOut) = await RunAsync("sh", null, TimeSpan.FromMinutes(10), "-c",
+                $"docker exec {pg} pg_dump -U {AcceptanceMessagingHelper.ReaderRole} --no-owner --no-privileges hr_core_db | docker exec -i {throwaway} psql -q -X -U postgres -d {clone} > /dev/null");
             Assert.True(dump == 0, dumpOut);
-            Assert.Equal("CfDJ8", await AdminSqlAsync(clone, "SELECT left(\"NationalId\", 5) FROM \"Employees\" WHERE \"NationalId\" LIKE 'CfDJ8%' LIMIT 1"));
+            await CloneSqlAsync(clone, "GRANT USAGE ON SCHEMA public TO hr_core_app; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO hr_core_app; GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO hr_core_app");
+            Assert.Equal("CfDJ8", await CloneSqlAsync(clone, "SELECT left(\"NationalId\", 5) FROM \"Employees\" WHERE \"NationalId\" LIKE 'CfDJ8%' LIMIT 1"));
             await RunAsync("docker", null, null, "volume", "create", ring);
             await RunAsync("docker", null, null, "run", "--rm", "-v", $"{ring}:/v", "alpine:3.20.3", "chown", "1654:1654", "/v");
 
@@ -710,7 +730,7 @@ public class AcOps39KeycloakDataProtectionTests
         finally
         {
             await RunAsync("docker", null, null, "volume", "rm", "-f", ring);
-            await AdminSqlAsync("postgres", $"DROP DATABASE IF EXISTS {clone} WITH (FORCE)");
+            await RunAsync("docker", null, null, "rm", "-f", throwaway);
         }
 
         // The stack itself is untouched: the real HR.Core is ready and its own canary passes. The line appears only at a start
