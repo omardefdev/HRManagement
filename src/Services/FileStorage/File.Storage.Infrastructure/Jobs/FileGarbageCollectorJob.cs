@@ -70,7 +70,7 @@ public sealed class FileGarbageCollectorJob(
                                 var platform = sp.GetRequiredService<FilePlatformService>();
                                 marked += await platform.CollectGarbageAsync(c);
                                 purged += await platform.ProcessPurgeQueueAsync(c);
-                            }, ct, logger);
+                            }, ct, logger, includeInactive: true);
                         }
                         activity?.SetTag("files.marked", marked);
                         activity?.SetTag("files.purged", purged);

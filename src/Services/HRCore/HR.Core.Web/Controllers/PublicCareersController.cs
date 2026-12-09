@@ -67,16 +67,26 @@ public class PublicCareersController(
                 .AsNoTracking()
                 .FirstOrDefaultAsync(p => p.Id == id);
         }
-        // HCM-026: a posting whose intake was closed by the job stays viewable (with a notice) while selection continues.
-        var intakeClosed = posting?.Requisition?.IntakeClosedAt is not null
-            || posting?.ClosingDate < DateOnly.FromDateTime(DateTime.UtcNow);
-        if (posting is null || !ShownOnItsPage(posting, DateOnly.FromDateTime(DateTime.UtcNow)))
+        if (posting is null)
             return NotFound();
-        using var inAgency = InAgencyOf(posting.TenantId);
 
-        // HCM-031: a competition is announced by one posting; its page carries the lines and the preference form.
-        if (posting.RequisitionId is null && await competitionIntake.CompetitionIdForPostingAsync(posting.Id) is Guid competitionId)
-            return RedirectToAction(nameof(Competition), new { id = competitionId });
+        // HCM-031: a competition is announced by one posting; its page carries the lines and the preference form (also once its
+        // intake closed and the posting was unpublished: the competition page stays public).
+        if (posting.RequisitionId is null)
+        {
+            Guid? competitionId;
+            using (TenantIdFlow.EnterPublicScope())
+                competitionId = await competitionIntake.CompetitionIdForPostingAsync(posting.Id);
+            if (competitionId is Guid announced)
+                return RedirectToAction(nameof(Competition), new { id = announced });
+        }
+
+        // HCM-026: a posting whose intake was closed by the job stays viewable (with a notice) while selection continues.
+        var intakeClosed = posting.Requisition?.IntakeClosedAt is not null
+            || posting.ClosingDate < DateOnly.FromDateTime(DateTime.UtcNow);
+        if (!ShownOnItsPage(posting, DateOnly.FromDateTime(DateTime.UtcNow)))
+            return NotFound();
+        using var inAgency = TenantIdFlow.EnterAgencyOf(posting.TenantId);
 
         await PopulateDetailsAsync(posting, new CitizenApplicationApplyViewModel { PublicJobPostingId = id }, intakeClosed);
         return View(posting);
@@ -106,7 +116,7 @@ public class PublicCareersController(
             TempData["Error"] = "الإعلان غير متاح للتقديم";
             return RedirectToAction(nameof(Index));
         }
-        using var inAgency = InAgencyOf(posting.TenantId);
+        using var inAgency = TenantIdFlow.EnterAgencyOf(posting.TenantId);
 
         // HCM-031: a competition posting is applied to with line preferences on its own page, never as a legacy posting.
         if (posting.RequisitionId is null && await competitionIntake.CompetitionIdForPostingAsync(posting.Id) is Guid postedCompetitionId)
@@ -230,7 +240,7 @@ public class PublicCareersController(
             view = await competitionIntake.GetPublicAsync(id);
         if (view is null)
             return NotFound();
-        using var inAgency = InAgencyOf(view.Competition.TenantId);
+        using var inAgency = TenantIdFlow.EnterAgencyOf(view.Competition.TenantId);
         await PopulateCompetitionAsync(view, new CompetitionApplyViewModel { CompetitionId = id });
         return View(view);
     }
@@ -255,7 +265,7 @@ public class PublicCareersController(
         HR.Core.Infrastructure.Services.Recruitment.Competitions.PublicCompetitionView? view;
         using (TenantIdFlow.EnterPublicScope())
             view = await competitionIntake.GetPublicAsync(vm.CompetitionId);
-        using var inAgency = view is null ? null : InAgencyOf(view.Competition.TenantId);
+        using var inAgency = view is null ? null : TenantIdFlow.EnterAgencyOf(view.Competition.TenantId);
         var competition = view is null ? null : await competitionIntake.LoadForIntakeAsync(vm.CompetitionId, forPublicPortal: true);
         if (view is null || competition is null)
         {
@@ -425,7 +435,7 @@ public class PublicCareersController(
             return View();
         }
 
-        using var inAgency = InAgencyOf(application.TenantId);
+        using var inAgency = TenantIdFlow.EnterAgencyOf(application.TenantId);
 
         // HCM-030 (B3): a linked application shows its real public status; legacy rows keep the citizen status.
         // HCM-030 (PLAN-30 I): this lookup needs no one-time code, so it shows the public status label only; the timeline,
@@ -537,13 +547,6 @@ public class PublicCareersController(
     }
 
     /// <summary>
-    /// PLAN-69 (P-7): the row's agency, entered for the rest of the request. Under row-level security every row has one (WITH CHECK
-    /// refuses the empty agency); a row without one exists only where no policy applies (an unstamped test database), and then
-    /// there is nothing to enter.
-    /// </summary>
-    private static IDisposable? InAgencyOf(Guid tenantId) => tenantId == Guid.Empty ? null : TenantIdFlow.Enter(tenantId);
-
-    /// <summary>
     /// The candidate's reference: one national sequence for every agency (CodeGenerationRequests.CitizenReference), so it is
     /// numbered inside the national tenant (PLAN-69: its counter is a national row), then the apply goes on in the posting's agency.
     /// </summary>
@@ -558,13 +561,17 @@ public class PublicCareersController(
             .ForPublicCareers();
 
     /// <summary>
-    /// The product's definition of a posting published to the public: what its page shows — published, or its intake closed (by the
-    /// job or by its closing date) while selection continues — and, when it has a requisition, that requisition published.
-    /// PLAN-69 (P-7): careers_public_read admits exactly these rows; Ops069PublicCareersPolicyTests compares the two.
+    /// The product's definition of a posting published to the public: what its page shows. A posting without a requisition while it
+    /// is published (its competition's page is the other way in, see <see cref="Details"/>); a posting with one while that
+    /// requisition is published and the posting is published or its intake closed (by the job or by its closing date) while
+    /// selection continues. Never a posting that was not published (PLAN-69 review: a draft past its closing date was shown).
+    /// careers_public_read admits exactly these rows and the postings of announced competitions; Ops069PublicCareersPolicyTests
+    /// compares the two.
     /// </summary>
     public static bool ShownOnItsPage(PublicJobPosting posting, DateOnly today) =>
-        (posting.IsPublished || posting.Requisition?.IntakeClosedAt is not null || posting.ClosingDate < today)
-        && IsCareersVisible(posting);
+        posting.RequisitionId is null
+            ? posting.IsPublished
+            : (posting.IsPublished || posting.Requisition?.IntakeClosedAt is not null || posting.ClosingDate < today) && IsCareersVisible(posting);
 
     private static bool IsCareersVisible(PublicJobPosting posting)
     {

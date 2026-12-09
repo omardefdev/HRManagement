@@ -314,7 +314,7 @@ public sealed class InboxRetentionHostedService(
                                     .Set<HRManagement.SharedKernel.Entities.IntegrationMessageReceipt>()
                                     .Where(r => r.ReceivedAt < cutoff)
                                     .ExecuteDeleteAsync(c),
-                                ct, logger);
+                                ct, logger, includeInactive: true);
                             if (deleted > 0)
                                 logger.LogInformation(
                                     "Inbox retention deleted {Count} receipts older than {Cutoff:u}", deleted, cutoff);

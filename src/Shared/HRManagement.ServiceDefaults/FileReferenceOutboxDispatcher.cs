@@ -84,7 +84,7 @@ public sealed class FileReferenceOutboxDispatcherJob<TContext>(
                         await HRManagement.ServiceDefaults.Tenancy.TenantScope.RunForEachAsync(scopeFactory, "file-reference-outbox",
                             async (sp, _, c) => processed += await ProcessBatchAsync(
                                 sp.GetRequiredService<TContext>(), sp.GetRequiredService<HttpFileReferenceClient>(), c),
-                            ct, logger);
+                            ct, logger, includeInactive: true);
                         activity?.SetTag("outbox.processed", processed);
                         JobActivitySource.Cycles.Add(1, new KeyValuePair<string, object?>("job", "file-ref-outbox"));
                         if (processed > 0)

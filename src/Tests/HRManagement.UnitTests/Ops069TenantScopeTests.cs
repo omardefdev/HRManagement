@@ -138,6 +138,31 @@ public sealed class Ops069TenantScopeTests
         Assert.Equal([A, B], agencies);
     }
 
+    private sealed class ActiveAndInactiveSource(Guid active, Guid inactive) : IKnownTenantSource
+    {
+        public Task<IReadOnlyList<Guid>> ActiveTenantIdsAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<Guid>>([active]);
+
+        public Task<IReadOnlyList<Guid>> AllTenantIdsAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<Guid>>([active, inactive]);
+    }
+
+    [Fact]
+    public async Task A_data_lifecycle_job_reaches_an_inactive_agency_and_a_business_job_does_not()
+    {
+        // PLAN-69 (review): retention, deliveries owed, scans and purges run for an agency that stopped too.
+        var services = new ServiceCollection();
+        services.AddScoped<IKnownTenantSource>(_ => new ActiveAndInactiveSource(A, B));
+        await using var provider = services.BuildServiceProvider();
+
+        var business = await TenantScope.RunForEachAsync(provider, "ops069-business", (_, _, _) => Task.CompletedTask, CancellationToken.None);
+        var lifecycle = await TenantScope.RunForEachAsync(provider, "ops069-lifecycle", (_, _, _) => Task.CompletedTask, CancellationToken.None,
+            includeInactive: true);
+
+        Assert.Equal([A], business.Processed);
+        Assert.Equal([A, B], lifecycle.Processed);
+    }
+
     [Fact]
     public async Task No_agency_known_means_no_work_and_no_error()
     {

@@ -552,7 +552,7 @@ public sealed class CandidatePortalService(
     /// </summary>
     internal static async Task<T> InSessionTenantAsync<T>(CandidatePortalContext session, Func<Task<T>> action)
     {
-        var previous = TenantIdFlow.Get();
+        var previous = TenantIdFlow.Capture();
         TenantIdFlow.Set(session.TenantId);
         try
         {
@@ -560,7 +560,7 @@ public sealed class CandidatePortalService(
         }
         finally
         {
-            TenantIdFlow.Set(previous);
+            previous.Dispose();
         }
     }
 

@@ -205,3 +205,41 @@ Started (UTC): 2026-12-09T19:58Z
   least-privilege in demo mode; lint-compose covers both postures (3 chains PASS); bundle and init-secrets list the file;
   OPS_VPS_SINGLE_HOST.md section.
 - Results: unit filters 477/477; integration Ops069PolicyInventory 1/1.
+Finished (UTC): 2026-12-09T19:40Z (P5 code; AC-OPS-69's first run is P6's)
+
+## P6 — the local stacks and the independent review (in progress)
+Started (UTC): 2026-12-09T19:41Z
+- Image build 2 started 19:41Z on 8e586470 and was CANCELLED at 20:05Z (migrator still compiling): the independent review's findings
+  reach the images (careers policy, jobs, HR.Core). It counts as no build; the next one is build 2 of 3.
+- Reference check of AC-OPS-69 (read-only subagent, 19:42Z -> 19:58Z): every name, route, persona, client and log format exists;
+  six gaps fixed (69c's posting selection: closed requisition, vacant position, public channel, closing-date fallback, and the
+  success redirect asserted; 69c's unpublished pick excludes intake-closed requisitions; 69f reads Auth.Directory's own _error
+  queue, 500 deep; 69h's exact count; the VPS careers query's channel; the readiness script names the administrator as the
+  cluster's bootstrap role (oid 10), so a read as hrm_backup can be READY).
+- Independent review (subagent, prompt + plan + diff, 19:46Z -> 20:05Z), 9 findings, dispositions:
+  1. major, careers_public_read reached every session and whole rows: ACCEPTED — every clause now applies only in the public scope
+     (no agency in the session), so an agency's session never reads another agency's published rows; the public scope is entered
+     only by PublicCareersController (new guard) and its results query projects exam number and outcome. Residual, recorded: a
+     public-scope query could select a result row's score columns; a projection table is a possible hardening (no plan part
+     deferred: the plan asks for the policy on the published results).
+  2. major, a posting never published was admitted after its closing date: ACCEPTED — the policy and ShownOnItsPage admit a posting
+     without a requisition only while published (or when its competition is announced: the page redirects there), and one with a
+     requisition only when published, past its closing date or its intake closed with the requisition published.
+  3. inactive agencies skipped by the loops: ACCEPTED — IKnownTenantSource.AllTenantIdsAsync and includeInactive for the
+     data-lifecycle jobs (candidate retention, workflow outcome reconciliation, file scan, file GC, file-reference outbox, outbox
+     metrics, inbox retention, the gateway's audit readers).
+  4. the reference lookup stopped at the first agency: ACCEPTED — every agency is read every time.
+  5. the readiness verdict could fail open: ACCEPTED — psql's errors are read (stderr) and each is a problem; a live read must reach
+     the end of every database; tenant_isolation's predicate is checked against TEN-002C's; the two reads only on their named
+     tables of hr_core_db and SELECT-only. Three new recorded negatives.
+  6. guard holes and Get/Set restores: ACCEPTED — named sites for EnterPublicScope and TenantSession.ApplyAsync; a controller enters
+     an agency only in PublicCareersController and TenantQuarantineController; TenantIdFlow.Capture restores a whole frame (the
+     portal's three save/restore pairs use it); the guard ignores text inside string literals.
+  7. Enter vs the claim (no call site): RECORDED — the controllers' guard keeps a request from entering another agency.
+  8. the public competition page counted only still-published requisitions: ACCEPTED — built inside the competition's agency after
+     the public lookup (TenantIdFlow.EnterAgencyOf). The results of a cancelled competition are no longer public: DECIDED (a
+     cancelled competition is not published to the public).
+  9. tests writing the loop by hand: RECORDED — AC-OPS-69e reads the real jobs' records on the stack; Ops069TenantScopeTests gains
+     the inactive-agency case; D-P5-2 stays an open gap for QA-H.
+- Results after the fixes: solution build -warnaserror green; unit Ops069 60/60 and the careers/portal groups 1190 + the redaction
+  test's known timing flake under load; integration careers/jobs 25/25.

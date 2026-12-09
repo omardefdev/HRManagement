@@ -124,7 +124,7 @@ public sealed class CandidateRetentionJob(
                 await TenantScope.RunForEachAsync(scopeFactory, "candidate-retention",
                     async (sp, tenant, c) => all.AddRange(
                         await sp.GetRequiredService<CandidateRetentionService>().RunAsync(request with { TenantId = tenant }, c)),
-                    ct);
+                    ct, includeInactive: true);
                 runs = all;
             },
             cancellationToken);

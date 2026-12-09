@@ -33,8 +33,42 @@ public class Ops069SystemBypassArchitectureTests
             "src/Services/HRCore/HR.Core.Web/Controllers/PublicCareersController.cs",
             "src/Services/HRCore/HR.Core.Infrastructure/Services/Recruitment/Competitions/CompetitionIntakeService.cs",
             "src/Services/HRCore/HR.Core.Infrastructure/Services/Recruitment/Competitions/CompetitionResultsService.cs"
+        ],
+        // PLAN-69 (review): the declared public scope is entered only by the careers portal's public pages.
+        [@"\bTenantIdFlow\.EnterPublicScope\s*\("] = ["src/Services/HRCore/HR.Core.Web/Controllers/PublicCareersController.cs"],
+        // The raw-connection helper points a session at any agency: only the raw commands that own their agency use it.
+        [@"\bTenantSession\.ApplyAsync\s*\("] =
+        [
+            "src/Shared/HRManagement.ServiceDefaults/Seeding/AcceptanceSeedReceiptStore.cs",
+            "src/Services/HRCore/HR.Core.Infrastructure/Services/CodeGeneration/CodeCounterReseeder.cs",
+            "src/Services/HRCore/HR.Core.Infrastructure/Services/CodeGeneration/CodeGeneratorService.cs"
         ]
     };
+
+    /// <summary>
+    /// PLAN-69 (review): a controller enters an agency only where the agency comes from a row it read (the careers portal) or from a
+    /// platform administrator's quarantine decision — never from a route, a form or a header.
+    /// </summary>
+    private static readonly string[] ControllersEnteringAnAgency =
+    [
+        "src/Services/HRCore/HR.Core.Web/Controllers/PublicCareersController.cs",
+        "src/Services/HRCore/HR.Core.Web/Controllers/TenantQuarantineController.cs"
+    ];
+
+    private const string EnterAnAgency = @"\bTenantIdFlow\.(?:Enter|Set|EnterAgencyOf)\s*\(";
+
+    [Fact]
+    public void A_controller_enters_an_agency_only_at_the_named_sites()
+    {
+        var found = ProductSources()
+            .Where(s => s.Relative.Contains("/Controllers/", StringComparison.Ordinal))
+            .SelectMany(s => CallsOutside(EnterAnAgency, ControllersEnteringAnAgency, s.Relative, s.Text))
+            .ToList();
+        Assert.True(found.Count == 0, "A controller enters an agency outside the named sites (PLAN-69):\n" + string.Join('\n', found));
+        Assert.Equal(["src/Services/Planted/Controllers/PlantedController.cs:2"],
+            CallsOutside(EnterAnAgency, ControllersEnteringAnAgency, "src/Services/Planted/Controllers/PlantedController.cs",
+                "class C {\nusing var x = TenantIdFlow.Enter(routeId);\n}").ToList());
+    }
 
     private static IEnumerable<(string Relative, string Text)> ProductSources()
     {
@@ -56,6 +90,9 @@ public class Ops069SystemBypassArchitectureTests
             var lineStart = text.LastIndexOf('\n', Math.Max(0, m.Index - 1)) + 1;
             var line = text[lineStart..m.Index].TrimStart();
             if (line.StartsWith("//", StringComparison.Ordinal) || line.StartsWith("*", StringComparison.Ordinal))
+                continue;
+            // Text inside a string literal (an error message naming the API) is not a call: an odd number of quotes before it.
+            if (line.Count(c => c == '"') % 2 == 1)
                 continue;
             yield return $"{relative}:{text[..m.Index].Count(c => c == '\n') + 1}";
         }
@@ -82,9 +119,12 @@ public class Ops069SystemBypassArchitectureTests
     [InlineData("var x = await db.Files\n    .IgnoreQueryFilters()\n    .ToListAsync();", @"\.IgnoreQueryFilters\s*\(")]
     [InlineData("var x = db.Employees.IgnoreTenantFilter(tenantContext);", @"\.IgnoreTenantFilter\s*[<(]")]
     [InlineData("var x = db.Employees.ForPublicCareers();", @"\.ForPublicCareers\s*\(")]
+    [InlineData("using var s = TenantIdFlow.EnterPublicScope();", @"\bTenantIdFlow\.EnterPublicScope\s*\(")]
+    [InlineData("await TenantSession.ApplyAsync(connection, routeTenant, null, ct);", @"\bTenantSession\.ApplyAsync\s*\(")]
     public void A_planted_bypass_is_reported_by_file_and_line(string planted, string pattern)
     {
-        var text = "namespace Planted;\n// .IgnoreQueryFilters() in a comment is not a call\nclass C {\n" + planted + "\n}";
+        var text = "namespace Planted;\n// .IgnoreQueryFilters() in a comment is not a call\nclass C {\n" + planted +
+                   "\nvar m = \"use TenantIdFlow.EnterPublicScope() or .IgnoreQueryFilters() at a named site\";\n}";
         var found = CallsOutside(pattern, AllowedSites[pattern], "src/Services/Planted/Planted.cs", text).ToList();
         var line = 4 + planted[..Regex.Match(planted, pattern).Index].Count(c => c == '\n');
         Assert.Equal([$"src/Services/Planted/Planted.cs:{line}"], found);

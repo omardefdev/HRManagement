@@ -71,7 +71,7 @@ public sealed class OutboxMetricsHostedService(
                             var agencyOldest = await q.Select(x => (DateTime?)x.NextAttemptAt).MinAsync(c);
                             if (agencyOldest is not null && (oldest is null || agencyOldest < oldest))
                                 oldest = agencyOldest;
-                        }, stoppingToken);
+                        }, stoppingToken, includeInactive: true);
                     }
 
                     metrics.Update(

@@ -16,7 +16,7 @@ namespace HRManagement.IntegrationTests;
 /// row security, with HR.Core's migration OPS069_PublicCareersRead: with no agency in the session (the careers portal's public scope)
 /// the role reads the published postings, competitions, lines, unit names and results of agencies A and B, and nothing else — not
 /// an unpublished or a closed posting, not a draft requisition, not a candidate, an application or an exam record; a write is
-/// refused. The policy admits exactly the postings the product's own rule shows on their page
+/// refused. Inside an agency the role reads its own rows only: the public read applies only in the public scope. The policy admits exactly the postings the product's own rule shows on their page
 /// (<see cref="PublicCareersController.ShownOnItsPage"/>). EF's public reads (<c>ForPublicCareers</c> inside the public scope) see the
 /// same.
 /// </summary>
@@ -134,9 +134,9 @@ public sealed class Ops069PublicCareersPolicyTests(PostgreSqlFixture fixture)
         var (admin, app, a, b) = await PrepareAsync("o69car");
         Assert.Empty(await ScalarProblemsAsync(admin));
 
-        // The published posting of each agency (and the legacy one past its closing date, which its page shows with a notice).
-        Assert.Equal(new HashSet<Guid> { a.PublishedPosting, a.PastClosingPosting, b.PublishedPosting, b.PastClosingPosting },
-            await IdsAsync(app, "PublicJobPostings"));
+        // The published posting of each agency; never one that was not published (the legacy one past its closing date that was
+        // never published stays hidden: PLAN-69 review).
+        Assert.Equal(new HashSet<Guid> { a.PublishedPosting, b.PublishedPosting }, await IdsAsync(app, "PublicJobPostings"));
         Assert.Equal(new HashSet<Guid> { a.PublishedRequisition, b.PublishedRequisition }, await IdsAsync(app, "RecruitmentRequisitions"));
         Assert.Equal(new HashSet<Guid> { a.Competition, b.Competition }, await IdsAsync(app, "RecruitmentCompetitions"));
         Assert.Equal(new HashSet<Guid> { a.Line, b.Line }, await IdsAsync(app, "CompetitionLines"));
@@ -156,8 +156,13 @@ public sealed class Ops069PublicCareersPolicyTests(PostgreSqlFixture fixture)
         Assert.Equal(0L, await AffectedAsync(app, $"""DELETE FROM "CompetitionResults" WHERE "Id" = '{b.Result}'"""));
         Assert.Equal("منشور", await Pol047Pg.ScalarAsync<string>(admin, $"""SELECT "Title" FROM "PublicJobPostings" WHERE "Id" = '{a.PublishedPosting}'"""));
 
-        // Inside agency A the role sees A's own rows (tenant_isolation) as before, and still no candidate row of B.
-        Assert.Contains(a.UnpublishedPosting, await IdsInAgencyAsync(app, AgencyA, "PublicJobPostings"));
+        // Inside agency A the role sees A's own rows (tenant_isolation) as before, no candidate row of B, and none of B's published
+        // rows either: the public read applies only in the public scope (no agency in the session).
+        var postingsInA = await IdsInAgencyAsync(app, AgencyA, "PublicJobPostings");
+        Assert.Contains(a.UnpublishedPosting, postingsInA);
+        Assert.DoesNotContain(b.PublishedPosting, postingsInA);
+        Assert.DoesNotContain(b.Competition, await IdsInAgencyAsync(app, AgencyA, "RecruitmentCompetitions"));
+        Assert.DoesNotContain(b.Result, await IdsInAgencyAsync(app, AgencyA, "CompetitionResults"));
         Assert.DoesNotContain(b.Citizen, await IdsInAgencyAsync(app, AgencyA, "CitizenApplications"));
         NpgsqlConnection.ClearAllPools();
     }

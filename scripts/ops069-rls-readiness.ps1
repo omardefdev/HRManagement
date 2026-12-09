@@ -51,8 +51,12 @@ $root = Split-Path -Parent $here
 $excludedTables = @("Tenants", "TenantAssignmentRules", "TenantQuarantineEntries", "SodRules", "ConflictingRolePairs",
     "AuditLogs", "EntityAuditLogs")
 $excludedPrefixes = @("InboxState", "OutboxState", "OutboxMessage")
-# The named policies; any other is an unnamed policy.
+# The named policies; any other is an unnamed policy. The two SELECT-only reads belong to named tables of hr_core_db.
 $namedPolicies = @("tenant_isolation", "national_shared_read", "careers_public_read")
+$nationalTables = @("PolicyTemplates", "PolicyTemplateVersions", "PolicyRules", "PolicyFactsSchemas", "PolicyWorkflowBindings",
+    "WorkflowDefinitions", "CodePolicyTemplates", "CodePolicyVersions", "CodePolicyRules", "ReferenceCatalogEntries")
+$careersTables = @("RecruitmentCompetitions", "CompetitionLines", "CompetitionResultVersions", "CompetitionResults", "OrgUnits",
+    "RecruitmentRequisitions", "PublicJobPostings")
 # The named SECURITY DEFINER functions (D-69-1: none without the owner's recorded approval).
 $namedSecurityDefiner = @()
 # The named technical exception (P-14): receipts written with the empty agency before PLAN-69.
@@ -83,7 +87,7 @@ $allApplicationDatabases = @($applicationDatabases) + $keycloakDatabase
 # ---- the SQL of the two passes -------------------------------------------------------------------------------------------
 $clusterSql = @"
 \pset footer off
-SELECT 'admin|' || current_user;
+SELECT 'admin|' || rolname FROM pg_roles WHERE oid = 10;
 SELECT 'database|' || datname FROM pg_database WHERE NOT datistemplate ORDER BY datname;
 SELECT 'role|' || rolname || '|' || rolsuper::text || '|' || rolbypassrls::text || '|' || rolcanlogin::text
 FROM pg_roles WHERE rolname !~ '^pg_' ORDER BY rolname;
@@ -122,6 +126,10 @@ WHERE n.nspname = 'public' AND c.relkind = 'r' AND a.attname = 'TenantId' AND a.
 ORDER BY c.relname
 \gexec
 SELECT 'policy|' || current_database() || '|' || c.relname || '|' || p.polname || '|' || p.polpermissive::text || '|' || p.polcmd::text
+       || '|' || (p.polwithcheck IS NOT NULL)::text
+       || '|' || (pg_get_expr(p.polqual, p.polrelid) LIKE '%"TenantId"%'
+                  AND pg_get_expr(p.polqual, p.polrelid) LIKE '%current_setting(''app.current_tenant''%'
+                  AND coalesce(pg_get_expr(p.polwithcheck, p.polrelid), '') = pg_get_expr(p.polqual, p.polrelid))::text
 FROM pg_policy p JOIN pg_class c ON c.oid = p.polrelid
 ORDER BY c.relname, p.polname;
 SELECT 'owner|' || current_database() || '|' || pg_catalog.pg_get_userbyid(c.relowner) || '|' || count(*)::text
@@ -131,6 +139,7 @@ GROUP BY pg_catalog.pg_get_userbyid(c.relowner);
 SELECT 'secdef|' || current_database() || '|' || n.nspname || '.' || p.proname
 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
 WHERE p.prosecdef AND n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname NOT LIKE 'pg\_toast%';
+SELECT 'done|' || current_database();
 '@)
     }
     return $builder.ToString()
@@ -139,18 +148,21 @@ WHERE p.prosecdef AND n.nspname NOT IN ('pg_catalog', 'information_schema') AND 
 function Invoke-ReadOnlySql([string]$Sql) {
     # The SQL reaches psql on stdin; the administrator's name is the container's own POSTGRES_USER (never printed here).
     $psql = if ([string]::IsNullOrWhiteSpace($User)) { 'psql -X -q -At -v ON_ERROR_STOP=0 -U "$POSTGRES_USER" -d postgres' } else { "psql -X -q -At -v ON_ERROR_STOP=0 -U $User -d postgres" }
+    # PLAN-69 (review): stderr is read too; any psql error (a failed \connect, a failed count) is a problem, never silence.
     if (-not [string]::IsNullOrWhiteSpace($Target)) {
         $remoteContainer = if ([string]::IsNullOrWhiteSpace($Container)) { "hrm-postgresql" } else { $Container }
-        $output = $Sql | & ssh -o BatchMode=yes $Target "docker exec -i $remoteContainer sh -c '$psql'"
+        $output = $Sql | & ssh -o BatchMode=yes $Target "docker exec -i $remoteContainer sh -c '$psql' 2>&1"
     }
     else {
-        $output = $Sql | & docker exec -i $script:localContainer sh -c $psql
+        $output = $Sql | & docker exec -i $script:localContainer sh -c "$psql 2>&1"
     }
     if ($LASTEXITCODE -ne 0) { throw "psql through $(if ($Target) { $Target } else { $script:localContainer }) failed with exit code $LASTEXITCODE" }
-    return @($output)
+    return @($output | ForEach-Object { [string]$_ })
 }
 
 # ---- read ----------------------------------------------------------------------------------------------------------------
+$script:readErrors = New-Object System.Collections.Generic.List[string]
+$toRead = @()
 $lines = @()
 $targetName = ""
 if (-not [string]::IsNullOrWhiteSpace($RecordedInput)) {
@@ -190,6 +202,7 @@ $tables = [ordered]@{}
 $policies = New-Object System.Collections.Generic.List[object]
 $owners = New-Object System.Collections.Generic.List[object]
 $secdef = New-Object System.Collections.Generic.List[string]
+$databasesRead = New-Object System.Collections.Generic.List[string]
 
 function Get-TableEntry([string]$Db, [string]$Table) {
     $key = "$Db/$Table"
@@ -203,6 +216,7 @@ function Get-TableEntry([string]$Db, [string]$Table) {
 foreach ($raw in $lines) {
     $line = ([string]$raw).Trim()
     if ($line -eq "") { continue }
+    if ($line -match '(^|:\s*)(ERROR|FATAL):') { $script:readErrors.Add($line); continue }
     $f = $line.Split("|")
     switch ($f[0]) {
         "admin" { $admin = $f[1] }
@@ -222,7 +236,12 @@ foreach ($raw in $lines) {
             $t.rowsByAgency[$label] = $count
             $t.totalRows += $count
         }
-        "policy" { $policies.Add([ordered]@{ database = $f[1]; table = $f[2]; name = $f[3]; permissive = ($f[4] -eq "true"); command = $f[5] }) }
+        "policy" {
+            $policies.Add([ordered]@{ database = $f[1]; table = $f[2]; name = $f[3]; permissive = ($f[4] -eq "true"); command = $f[5]
+                withCheck = $(if ($f.Count -gt 6) { $f[6] -eq "true" } else { $null })
+                predicateOk = $(if ($f.Count -gt 7) { $f[7] -eq "true" } else { $null }) })
+        }
+        "done" { $databasesRead.Add($f[1]) }
         "owner" { $owners.Add([ordered]@{ database = $f[1]; owner = $f[2]; objects = [int64]$f[3] }) }
         "secdef" { $secdef.Add("$($f[1]):$($f[2])") }
     }
@@ -262,8 +281,28 @@ foreach ($key in @($tables.Keys)) {
     if ($t.unknownRows -gt 0) { Add-Problem "unknown-agency-rows" $where "rows whose agency is not in hr_core_db.Tenants" $t.unknownRows }
 }
 
+foreach ($e in $script:readErrors) { Add-Problem "read-error" $targetName $e 0 }
+# A live read must have reached the end of every application database it read (a database read only in part proves nothing).
+if ([string]::IsNullOrWhiteSpace($RecordedInput)) {
+    foreach ($db in $toRead) {
+        if (-not $databasesRead.Contains($db)) { Add-Problem "read-incomplete" $db "the read did not reach the end of this database" 0 }
+    }
+}
+
 foreach ($p in $policies) {
-    if ($namedPolicies -notcontains $p.name) { Add-Problem "unnamed-policy" "$($p.database).$($p.table)" "policy $($p.name)" 0 }
+    $where = "$($p.database).$($p.table)"
+    if ($namedPolicies -notcontains $p.name) { Add-Problem "unnamed-policy" $where "policy $($p.name)" 0; continue }
+    if ($p.name -eq "tenant_isolation") {
+        if ($p.predicateOk -eq $false) { Add-Problem "weak-policy" $where "tenant_isolation's USING and WITH CHECK are not TEN-002C's agency predicate" 0 }
+        continue
+    }
+    $allowed = if ($p.name -eq "national_shared_read") { $nationalTables } else { $careersTables }
+    if ($p.database -ne "hr_core_db" -or $allowed -notcontains $p.table) {
+        Add-Problem "misplaced-policy" $where "$($p.name) on a table it does not belong to" 0
+    }
+    if (-not $p.permissive -or $p.command -ne "r" -or $p.withCheck -eq $true) {
+        Add-Problem "misplaced-policy" $where "$($p.name) is not a PERMISSIVE SELECT-only policy (cmd=$($p.command))" 0
+    }
 }
 foreach ($o in $owners) {
     if ($o.owner -like "*_app") { Add-Problem "app-owns-objects" $o.database "$($o.owner) owns objects" $o.objects }

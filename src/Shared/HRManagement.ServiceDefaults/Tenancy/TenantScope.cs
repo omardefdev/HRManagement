@@ -36,14 +36,18 @@ public static class TenantScope
         RunsCounterName,
         description: "PLAN-69: system work done inside one agency (TenantScope.RunForEachAsync), by job, agency and outcome (processed, failed).");
 
-    /// <summary>Runs <paramref name="work"/> once per known active agency, each inside that agency and a scope of its own.</summary>
+    /// <summary>
+    /// Runs <paramref name="work"/> once per known active agency (<paramref name="includeInactive"/>: every known agency — the
+    /// data-lifecycle jobs), each inside that agency and a scope of its own.
+    /// </summary>
     public static Task<TenantScopeRun> RunForEachAsync(
         IServiceProvider services,
         string job,
         Func<IServiceProvider, Guid, CancellationToken, Task> work,
         CancellationToken cancellationToken,
-        ILogger? logger = null) =>
-        RunForEachAsync(services.GetRequiredService<IServiceScopeFactory>(), job, work, cancellationToken, logger);
+        ILogger? logger = null,
+        bool includeInactive = false) =>
+        RunForEachAsync(services.GetRequiredService<IServiceScopeFactory>(), job, work, cancellationToken, logger, includeInactive);
 
     /// <inheritdoc cref="RunForEachAsync(IServiceProvider, string, Func{IServiceProvider, Guid, CancellationToken, Task}, CancellationToken, ILogger?)"/>
     public static async Task<TenantScopeRun> RunForEachAsync(
@@ -51,14 +55,20 @@ public static class TenantScope
         string job,
         Func<IServiceProvider, Guid, CancellationToken, Task> work,
         CancellationToken cancellationToken,
-        ILogger? logger = null)
+        ILogger? logger = null,
+        bool includeInactive = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(job);
         logger ??= NullLogger.Instance;
 
         IReadOnlyList<Guid> tenants;
         await using (var registryScope = scopeFactory.CreateAsyncScope())
-            tenants = await registryScope.ServiceProvider.GetRequiredService<IKnownTenantSource>().ActiveTenantIdsAsync(cancellationToken);
+        {
+            var source = registryScope.ServiceProvider.GetRequiredService<IKnownTenantSource>();
+            tenants = includeInactive
+                ? await source.AllTenantIdsAsync(cancellationToken)
+                : await source.ActiveTenantIdsAsync(cancellationToken);
+        }
 
         return await RunForTenantsAsync(scopeFactory, job, tenants, work, cancellationToken, logger);
     }

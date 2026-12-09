@@ -211,14 +211,17 @@ public class AcOps69ProductionRolesRlsTests
         var r = Recorder("69c", "/careers lists agency A's published posting; an application is saved under agency A; nothing unpublished or of a candidate is public");
         var posting = await Read("hr_core_db",
             "SELECT p.\"Id\"::text || '|' || p.\"Title\" FROM \"PublicJobPostings\" p JOIN \"RecruitmentRequisitions\" q ON q.\"Id\" = p.\"RequisitionId\" " +
+            "JOIN \"FundedPositions\" f ON f.\"Id\" = q.\"FundedPositionId\" " +
             $"WHERE p.\"TenantId\" = '{AgencyA:D}' AND p.\"IsPublished\" AND q.\"Status\" = 'Published' AND q.\"IntakeClosedAt\" IS NULL " +
-            "AND q.\"CompetitionLineId\" IS NULL AND (p.\"ClosingDate\" IS NULL OR p.\"ClosingDate\" >= (now() AT TIME ZONE 'UTC')::date) " +
+            "AND q.\"ClosedDate\" IS NULL AND f.\"Status\" = 'Vacant' AND q.\"PublishingChannel\" IN ('PublicOnly', 'Both') " +
+            "AND q.\"CompetitionLineId\" IS NULL AND COALESCE(p.\"ClosingDate\", q.\"ApplicationClosingDate\") >= (now() AT TIME ZONE 'UTC')::date " +
             "AND COALESCE(q.\"RequiredDocumentTypes\", '') = '' ORDER BY p.\"CreatedAt\" DESC LIMIT 1");
         AcceptanceGate.RequireData(r, posting.Contains('|'), "لا إعلان منشور للجهة أ", "No published posting of agency A without required documents.");
         var postingId = posting.Split('|')[0];
         var title = posting[(postingId.Length + 1)..];
         var unpublished = await Read("hr_core_db",
-            $"SELECT COALESCE(min(\"Id\"::text), '') FROM \"PublicJobPostings\" WHERE NOT \"IsPublished\" AND \"ClosingDate\" >= (now() AT TIME ZONE 'UTC')::date AND \"TenantId\" = '{AgencyB:D}'");
+            "SELECT COALESCE(min(p.\"Id\"::text), '') FROM \"PublicJobPostings\" p LEFT JOIN \"RecruitmentRequisitions\" q ON q.\"Id\" = p.\"RequisitionId\" " +
+            $"WHERE NOT p.\"IsPublished\" AND p.\"ClosingDate\" >= (now() AT TIME ZONE 'UTC')::date AND p.\"TenantId\" = '{AgencyB:D}' AND q.\"IntakeClosedAt\" IS NULL");
 
         var cookies = new CookieContainer();
         using var visitor = new HttpClient(new HttpClientHandler { CookieContainer = cookies, AllowAutoRedirect = false }) { BaseAddress = new Uri(Gateway + "/") };
@@ -250,6 +253,8 @@ public class AcOps69ProductionRolesRlsTests
             "SELECT (SELECT count(*) FROM \"CitizenApplications\") + (SELECT count(*) FROM \"RecruitmentApplications\") + (SELECT count(*) FROM \"ExamCandidates\")");
         r.WriteScenarioDbChecks(new { postingId, applyStatus = (int)apply.StatusCode, applyLocation = apply.Headers.Location?.ToString(), savedUnder = saved, unpublishedStatus = (int)hidden, publicPostings, publicCandidates });
         Assert.True(apply.StatusCode is HttpStatusCode.Redirect or HttpStatusCode.Found or HttpStatusCode.SeeOther, $"apply: {(int)apply.StatusCode}");
+        // Every refusal redirects too (to the listing or the posting); success lands on the confirmation page.
+        Assert.EndsWith("/careers/submitted", apply.Headers.Location?.OriginalString ?? "", StringComparison.OrdinalIgnoreCase);
         Assert.Equal(AgencyA.ToString("D"), saved);
         Assert.True(long.Parse(publicPostings, System.Globalization.CultureInfo.InvariantCulture) > 0);
         Assert.Equal("0", publicCandidates);
@@ -373,10 +378,11 @@ public class AcOps69ProductionRolesRlsTests
             foreach (var q in queues.RootElement.EnumerateArray())
             {
                 var name = q.GetProperty("name").GetString()!;
-                if (!name.EndsWith("_error", StringComparison.Ordinal) || !name.Contains("employee-created", StringComparison.OrdinalIgnoreCase))
+                // Auth.Directory's consumer of IEmployeeCreated (the receipt above is its): auth-directory-web-employee-created_error.
+                if (!string.Equals(name, "auth-directory-web-employee-created_error", StringComparison.Ordinal))
                     continue;
                 var peek = await http.PostAsJsonAsync($"api/queues/%2F/{Uri.EscapeDataString(name)}/get",
-                    new { count = 50, ackmode = "ack_requeue_true", encoding = "auto", truncate = 50000 });
+                    new { count = 500, ackmode = "ack_requeue_true", encoding = "auto", truncate = 50000 });
                 var body = await peek.Content.ReadAsStringAsync();
                 if (body.Contains(without.ToString("D"), StringComparison.OrdinalIgnoreCase) && body.Contains("missing-tenant-header", StringComparison.Ordinal))
                 {
@@ -389,7 +395,7 @@ public class AcOps69ProductionRolesRlsTests
         });
         var noReceipt = await Read("auth_directory_db", $"SELECT count(*) FROM \"IntegrationMessageReceipts\" WHERE \"MessageId\" = '{without:D}'");
         r.WriteScenarioDbChecks(new { withAgency, receiptAgency = receipt, without, errorQueue = faulted, receiptsWithoutAgency = noReceipt });
-        Assert.True(errored, "the event without its agency header is not in an employee-created _error queue with missing-tenant-header");
+        Assert.True(errored, "the event without its agency header is not in auth-directory-web-employee-created_error with missing-tenant-header");
         Assert.Equal("0", noReceipt);
         r.WriteScenarioSteps(
             "1. IEmployeeCreated with X-Tenant-ID agency A -> auth_directory_db.IntegrationMessageReceipts: one receipt under agency A.\n" +
@@ -442,7 +448,7 @@ public class AcOps69ProductionRolesRlsTests
         var after = report.RootElement.GetProperty("afterRemoval");
         r.WriteScenarioDbChecks(new { withRowExit = withRow.GetProperty("exitCode").GetInt32(), lines, afterRemovalExit = after.GetProperty("exitCode").GetInt32() });
         Assert.Equal(1, withRow.GetProperty("exitCode").GetInt32());
-        Assert.Contains(lines, l => l.Contains("NOT READY", StringComparison.Ordinal) && l.Contains("unknown-agency-rows", StringComparison.Ordinal) && l.Contains("count=1", StringComparison.Ordinal));
+        Assert.Contains(lines, l => l.Contains("NOT READY", StringComparison.Ordinal) && l.Contains("unknown-agency-rows", StringComparison.Ordinal) && Regex.IsMatch(l, @"count=1\s*$"));
         r.WriteScenarioSteps(
             "1. The indexed fixture AC-OPS-69-unknown-agency-row (as it_infra_migrator) plants one SeedPackReceipts row of a new agency in it_infra_db.\n" +
             "2. scripts/ops069-rls-readiness.ps1 -ComposeProject hrm-acceptance -User hrm_backup -> NOT READY, exit 1, naming it_infra_db.SeedPackReceipts and 1.\n" +

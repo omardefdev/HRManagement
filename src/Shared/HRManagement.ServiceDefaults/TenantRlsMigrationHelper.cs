@@ -246,7 +246,7 @@ public static class TenantRlsMigrationHelper
 
     /// <summary>
     /// The published-to-the-public predicate of each table, read from the code that shows it today (PublicCareersController,
-    /// CompetitionIntakeService, CompetitionResultsService). The order has no cycle: a posting looks at its requisition; a
+    /// CompetitionIntakeService, CompetitionResultsService), admitted only in the public scope (no agency in the session). The order has no cycle: a posting looks at its requisition; a
     /// requisition at its competition line; a line, a result version and an org unit at their competition or line; a competition
     /// at its own columns only. A child row is admitted only when its parent is (the sub-select is itself under row security).
     /// "Today" is the UTC date, as the code computes it.
@@ -254,24 +254,36 @@ public static class TenantRlsMigrationHelper
     public static readonly IReadOnlyList<(string Table, string Predicate)> PublicCareersReadPolicies =
     [
         ("RecruitmentCompetitions",
-            Q("`AnnouncedAt` IS NOT NULL AND `Status` <> 'Cancelled' AND `PublishingChannel` IN ('PublicOnly', 'Both')")),
+            Public("`AnnouncedAt` IS NOT NULL AND `Status` <> 'Cancelled' AND `PublishingChannel` IN ('PublicOnly', 'Both')")),
         ("CompetitionLines",
-            Q("EXISTS (SELECT 1 FROM `RecruitmentCompetitions` c WHERE c.`Id` = `CompetitionLines`.`CompetitionId`)")),
+            Public("EXISTS (SELECT 1 FROM `RecruitmentCompetitions` c WHERE c.`Id` = `CompetitionLines`.`CompetitionId`)")),
         ("CompetitionResultVersions",
-            Q("`Status` = 'Published' AND EXISTS (SELECT 1 FROM `RecruitmentCompetitions` c WHERE c.`Id` = `CompetitionResultVersions`.`CompetitionId` " +
-              "AND c.`CurrentResultVersionId` = `CompetitionResultVersions`.`Id`)")),
+            Public("`Status` = 'Published' AND EXISTS (SELECT 1 FROM `RecruitmentCompetitions` c WHERE c.`Id` = `CompetitionResultVersions`.`CompetitionId` " +
+                   "AND c.`CurrentResultVersionId` = `CompetitionResultVersions`.`Id`)")),
         ("CompetitionResults",
-            Q("EXISTS (SELECT 1 FROM `CompetitionResultVersions` v WHERE v.`Id` = `CompetitionResults`.`ResultVersionId`)")),
+            Public("EXISTS (SELECT 1 FROM `CompetitionResultVersions` v WHERE v.`Id` = `CompetitionResults`.`ResultVersionId`)")),
         ("OrgUnits",
-            Q("EXISTS (SELECT 1 FROM `CompetitionLines` l WHERE l.`OrgUnitId` = `OrgUnits`.`Id`)")),
+            Public("EXISTS (SELECT 1 FROM `CompetitionLines` l WHERE l.`OrgUnitId` = `OrgUnits`.`Id`)")),
         ("RecruitmentRequisitions",
-            Q("`Status` = 'Published' AND (`PublishingChannel` IN ('PublicOnly', 'Both') " +
-              "OR EXISTS (SELECT 1 FROM `CompetitionLines` l WHERE l.`Id` = `RecruitmentRequisitions`.`CompetitionLineId`))")),
+            Public("`Status` = 'Published' AND (`PublishingChannel` IN ('PublicOnly', 'Both') " +
+                   "OR EXISTS (SELECT 1 FROM `CompetitionLines` l WHERE l.`Id` = `RecruitmentRequisitions`.`CompetitionLineId`))")),
+        // A posting without a requisition is public while published, or while its announced competition is; a posting with one, while its
+        // requisition is published and it is published, past its closing date (UTC) or its intake closed (selection goes on): never a
+        // posting that was not published.
         ("PublicJobPostings",
-            Q("(`RequisitionId` IS NULL OR EXISTS (SELECT 1 FROM `RecruitmentRequisitions` r WHERE r.`Id` = `PublicJobPostings`.`RequisitionId`)) " +
-              "AND (`IsPublished` OR `ClosingDate` < (now() AT TIME ZONE 'UTC')::date " +
-              "OR EXISTS (SELECT 1 FROM `RecruitmentRequisitions` r WHERE r.`Id` = `PublicJobPostings`.`RequisitionId` AND r.`IntakeClosedAt` IS NOT NULL))"))
+            Public("(`RequisitionId` IS NULL AND (`IsPublished` " +
+                   "OR EXISTS (SELECT 1 FROM `RecruitmentCompetitions` c WHERE c.`PublicJobPostingId` = `PublicJobPostings`.`Id`))) " +
+                   "OR (`RequisitionId` IS NOT NULL AND EXISTS (SELECT 1 FROM `RecruitmentRequisitions` r WHERE r.`Id` = `PublicJobPostings`.`RequisitionId`) " +
+                   "AND (`IsPublished` OR `ClosingDate` < (now() AT TIME ZONE 'UTC')::date " +
+                   "OR EXISTS (SELECT 1 FROM `RecruitmentRequisitions` r WHERE r.`Id` = `PublicJobPostings`.`RequisitionId` AND r.`IntakeClosedAt` IS NOT NULL)))"))
     ];
+
+    /// <summary>
+    /// The policy admits a published row only to a session in the declared public scope — no agency set — so an agency's session
+    /// (staff, a candidate's portal session, a job) reads its own rows through <c>tenant_isolation</c> and never another agency's
+    /// published rows.
+    /// </summary>
+    private static string Public(string predicate) => Q("NULLIF(current_setting('app.current_tenant', true), '') IS NULL AND (" + predicate + ")");
 
     /// <summary>The predicates are written with ` for PostgreSQL's quoted identifiers.</summary>
     private static string Q(string predicate) => predicate.Replace('`', '"');

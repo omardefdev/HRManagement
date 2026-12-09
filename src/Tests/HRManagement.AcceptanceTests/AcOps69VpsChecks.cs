@@ -82,7 +82,8 @@ public partial class AcOps36VpsBootTests
         var published = Sql("hr_core_db",
             "select p.\"Id\"::text from \"PublicJobPostings\" p left join \"RecruitmentRequisitions\" q on q.\"Id\" = p.\"RequisitionId\" " +
             "where p.\"IsPublished\" and (p.\"ClosingDate\" is null or p.\"ClosingDate\" >= (now() at time zone 'UTC')::date) " +
-            "and (p.\"RequisitionId\" is null or q.\"Status\" = 'Published') order by p.\"CreatedAt\" desc limit 20");
+            "and (p.\"RequisitionId\" is null or (q.\"Status\" = 'Published' and q.\"PublishingChannel\" in ('PublicOnly', 'Both'))) " +
+            "order by p.\"CreatedAt\" desc limit 20");
         using var client = NewClient(new CookieContainer());
         using var page = await client.GetAsync($"https://{AppDomain}/careers");
         var html = await page.Content.ReadAsStringAsync();

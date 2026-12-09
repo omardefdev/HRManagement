@@ -19,6 +19,10 @@ public sealed class Ops069RlsReadinessScriptTests
     [InlineData("empty-agency", 1, "NOT READY: empty-agency-rows hr_core_db.Employees rows with an empty agency count=2")]
     [InlineData("unprotected", 1, "NOT READY: unprotected-table payroll_db.PayrollRuns")]
     [InlineData("privileged-role", 1, "NOT READY: privileged-role payroll_app")]
+    // PLAN-69 (review): tenant_isolation's predicate, a named read on a table it does not belong to, and a psql error each stop it.
+    [InlineData("weak-policy", 1, "NOT READY: weak-policy payroll_db.PayrollRuns")]
+    [InlineData("misplaced-policy", 1, "NOT READY: misplaced-policy payroll_db.PayrollRuns careers_public_read on a table it does not belong to")]
+    [InlineData("read-error", 1, "NOT READY: read-error recorded:read-error.txt psql:<stdin>:12: ERROR:  permission denied for table Employees")]
     public void The_verdict_names_each_problem_with_its_table_and_count(string input, int expectedExit, string? expectedLine)
     {
         var outFile = Path.Combine(Path.GetTempPath(), $"ops069-readiness-{input}-{Guid.NewGuid():N}.json");

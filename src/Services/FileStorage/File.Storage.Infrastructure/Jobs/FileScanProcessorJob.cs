@@ -39,7 +39,7 @@ public sealed class FileScanProcessorJob(
                         var completed = 0;
                         await TenantScope.RunForEachAsync(scopeFactory, "file-scan",
                             async (sp, _, c) => completed += await sp.GetRequiredService<FilePlatformService>().ProcessScanQueueAsync(c),
-                            ct, logger);
+                            ct, logger, includeInactive: true);
                         activity?.SetTag("files.scanned", completed);
                         JobActivitySource.Cycles.Add(1, new KeyValuePair<string, object?>("job", "file-scan"));
                         if (completed > 0)

@@ -102,7 +102,7 @@ public sealed class WorkflowOutcomeReconciliationJob(
                     "Workflow reconciliation: {EntityType} {EntityId}, instance {WorkflowInstanceId}: {Result}",
                     item.EntityType, item.EntityId, item.WorkflowInstanceId, item.Result);
             }
-        }, ct, logger);
+        }, ct, logger, includeInactive: true);
 
         logger.LogInformation(
             "Workflow reconciliation: {Tenants} tenant(s), {Found} item(s), auto-apply {AutoApply}.",

@@ -129,7 +129,7 @@ public sealed class CandidatePortalSessionFilter(CandidatePortalSession sessions
     {
         var http = context.HttpContext;
         var payload = sessions.Read(http);
-        var previousTenant = TenantIdFlow.Get();
+        var previousTenant = TenantIdFlow.Capture();
         try
         {
             CandidatePortalContext? portal = null;
@@ -160,7 +160,7 @@ public sealed class CandidatePortalSessionFilter(CandidatePortalSession sessions
         }
         finally
         {
-            TenantIdFlow.Set(previousTenant);
+            previousTenant.Dispose();
         }
     }
 }

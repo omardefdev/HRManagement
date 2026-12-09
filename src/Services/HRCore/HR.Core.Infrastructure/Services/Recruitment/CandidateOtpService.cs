@@ -97,7 +97,7 @@ public sealed class CandidateOtpService(
     public async Task<CandidateOtpRequestResult> RequestAsync(
         string? referenceNumber, string? nationalId, string? clientIp, CancellationToken ct = default)
     {
-        var previousTenant = TenantIdFlow.Get();
+        var previousTenant = TenantIdFlow.Capture();
         try
         {
             var reference = referenceNumber?.Trim();
@@ -214,14 +214,14 @@ public sealed class CandidateOtpService(
         }
         finally
         {
-            TenantIdFlow.Set(previousTenant);
+            previousTenant.Dispose();
         }
     }
 
     public async Task<CandidateOtpVerifyResult> VerifyAsync(
         string? referenceNumber, string? code, string? clientIp, CancellationToken ct = default)
     {
-        var previousTenant = TenantIdFlow.Get();
+        var previousTenant = TenantIdFlow.Capture();
         try
         {
             var reference = referenceNumber?.Trim();
@@ -330,7 +330,7 @@ public sealed class CandidateOtpService(
         }
         finally
         {
-            TenantIdFlow.Set(previousTenant);
+            previousTenant.Dispose();
         }
     }
 

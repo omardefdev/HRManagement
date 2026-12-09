@@ -53,6 +53,9 @@ public sealed class CompetitionIntakeService(
             || competition.Status == RecruitmentCompetitionStatus.Cancelled
             || !RequisitionWorkflowRules.AllowsPublicChannel(competition.PublishingChannel))
             return null;
+        // PLAN-69 (review): the competition is public; its page (lines, their units, the number of posts and the documents asked) is
+        // read inside its agency, so the requisitions hires closed still count, as before.
+        using var inAgency = TenantIdFlow.EnterAgencyOf(competition.TenantId);
         return await BuildViewAsync(competition, ct);
     }
 

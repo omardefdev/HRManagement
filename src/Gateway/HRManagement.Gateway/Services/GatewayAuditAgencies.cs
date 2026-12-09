@@ -38,7 +38,7 @@ public static class GatewayAuditAgencies
         {
             var rows = await read(sp.GetRequiredService<GatewayAuditDbContext>(), tenantId, ct);
             all.AddRange(rows);
-        }, cancellationToken, logger);
+        }, cancellationToken, logger, includeInactive: true);
         if (run.Failed.Count > 0)
             throw new InvalidOperationException($"{job}: {run.Failed.Count} agency(ies) could not be read.");
         return all;

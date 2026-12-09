@@ -2,7 +2,8 @@
 --
 -- For each table a public careers page shows, a PERMISSIVE policy FOR SELECT that admits only the rows published to the public
 -- (the product's own definition, from the code that lists them: PublicCareersController, CompetitionIntakeService,
--- CompetitionResultsService). PostgreSQL ORs it with tenant_isolation for reads only: INSERT, UPDATE and DELETE keep
+-- CompetitionResultsService), and only to a session in the declared public scope (no agency set): an agency's session reads its own
+-- rows through tenant_isolation, never another agency's published rows. PostgreSQL ORs it with tenant_isolation for reads only: INSERT, UPDATE and DELETE keep
 -- tenant_isolation alone, so no write passes through it. The careers portal's public scope (no agency in the session) reads
 -- through it; everything about a candidate runs inside the agency of the portal's session.
 --
@@ -20,43 +21,43 @@ BEGIN
     IF to_regclass('public."RecruitmentCompetitions"') IS NOT NULL
        AND (SELECT pg_catalog.pg_get_userbyid(c.relowner) FROM pg_class c WHERE c.oid = to_regclass('public."RecruitmentCompetitions"')) = current_user THEN
         EXECUTE 'DROP POLICY IF EXISTS careers_public_read ON "RecruitmentCompetitions"';
-        EXECUTE $p$CREATE POLICY careers_public_read ON "RecruitmentCompetitions" AS PERMISSIVE FOR SELECT USING ("AnnouncedAt" IS NOT NULL AND "Status" <> 'Cancelled' AND "PublishingChannel" IN ('PublicOnly', 'Both'))$p$;
+        EXECUTE $p$CREATE POLICY careers_public_read ON "RecruitmentCompetitions" AS PERMISSIVE FOR SELECT USING (NULLIF(current_setting('app.current_tenant', true), '') IS NULL AND ("AnnouncedAt" IS NOT NULL AND "Status" <> 'Cancelled' AND "PublishingChannel" IN ('PublicOnly', 'Both')))$p$;
     END IF;
 
     IF to_regclass('public."CompetitionLines"') IS NOT NULL
        AND (SELECT pg_catalog.pg_get_userbyid(c.relowner) FROM pg_class c WHERE c.oid = to_regclass('public."CompetitionLines"')) = current_user THEN
         EXECUTE 'DROP POLICY IF EXISTS careers_public_read ON "CompetitionLines"';
-        EXECUTE $p$CREATE POLICY careers_public_read ON "CompetitionLines" AS PERMISSIVE FOR SELECT USING (EXISTS (SELECT 1 FROM "RecruitmentCompetitions" c WHERE c."Id" = "CompetitionLines"."CompetitionId"))$p$;
+        EXECUTE $p$CREATE POLICY careers_public_read ON "CompetitionLines" AS PERMISSIVE FOR SELECT USING (NULLIF(current_setting('app.current_tenant', true), '') IS NULL AND (EXISTS (SELECT 1 FROM "RecruitmentCompetitions" c WHERE c."Id" = "CompetitionLines"."CompetitionId")))$p$;
     END IF;
 
     IF to_regclass('public."CompetitionResultVersions"') IS NOT NULL
        AND (SELECT pg_catalog.pg_get_userbyid(c.relowner) FROM pg_class c WHERE c.oid = to_regclass('public."CompetitionResultVersions"')) = current_user THEN
         EXECUTE 'DROP POLICY IF EXISTS careers_public_read ON "CompetitionResultVersions"';
-        EXECUTE $p$CREATE POLICY careers_public_read ON "CompetitionResultVersions" AS PERMISSIVE FOR SELECT USING ("Status" = 'Published' AND EXISTS (SELECT 1 FROM "RecruitmentCompetitions" c WHERE c."Id" = "CompetitionResultVersions"."CompetitionId" AND c."CurrentResultVersionId" = "CompetitionResultVersions"."Id"))$p$;
+        EXECUTE $p$CREATE POLICY careers_public_read ON "CompetitionResultVersions" AS PERMISSIVE FOR SELECT USING (NULLIF(current_setting('app.current_tenant', true), '') IS NULL AND ("Status" = 'Published' AND EXISTS (SELECT 1 FROM "RecruitmentCompetitions" c WHERE c."Id" = "CompetitionResultVersions"."CompetitionId" AND c."CurrentResultVersionId" = "CompetitionResultVersions"."Id")))$p$;
     END IF;
 
     IF to_regclass('public."CompetitionResults"') IS NOT NULL
        AND (SELECT pg_catalog.pg_get_userbyid(c.relowner) FROM pg_class c WHERE c.oid = to_regclass('public."CompetitionResults"')) = current_user THEN
         EXECUTE 'DROP POLICY IF EXISTS careers_public_read ON "CompetitionResults"';
-        EXECUTE $p$CREATE POLICY careers_public_read ON "CompetitionResults" AS PERMISSIVE FOR SELECT USING (EXISTS (SELECT 1 FROM "CompetitionResultVersions" v WHERE v."Id" = "CompetitionResults"."ResultVersionId"))$p$;
+        EXECUTE $p$CREATE POLICY careers_public_read ON "CompetitionResults" AS PERMISSIVE FOR SELECT USING (NULLIF(current_setting('app.current_tenant', true), '') IS NULL AND (EXISTS (SELECT 1 FROM "CompetitionResultVersions" v WHERE v."Id" = "CompetitionResults"."ResultVersionId")))$p$;
     END IF;
 
     IF to_regclass('public."OrgUnits"') IS NOT NULL
        AND (SELECT pg_catalog.pg_get_userbyid(c.relowner) FROM pg_class c WHERE c.oid = to_regclass('public."OrgUnits"')) = current_user THEN
         EXECUTE 'DROP POLICY IF EXISTS careers_public_read ON "OrgUnits"';
-        EXECUTE $p$CREATE POLICY careers_public_read ON "OrgUnits" AS PERMISSIVE FOR SELECT USING (EXISTS (SELECT 1 FROM "CompetitionLines" l WHERE l."OrgUnitId" = "OrgUnits"."Id"))$p$;
+        EXECUTE $p$CREATE POLICY careers_public_read ON "OrgUnits" AS PERMISSIVE FOR SELECT USING (NULLIF(current_setting('app.current_tenant', true), '') IS NULL AND (EXISTS (SELECT 1 FROM "CompetitionLines" l WHERE l."OrgUnitId" = "OrgUnits"."Id")))$p$;
     END IF;
 
     IF to_regclass('public."RecruitmentRequisitions"') IS NOT NULL
        AND (SELECT pg_catalog.pg_get_userbyid(c.relowner) FROM pg_class c WHERE c.oid = to_regclass('public."RecruitmentRequisitions"')) = current_user THEN
         EXECUTE 'DROP POLICY IF EXISTS careers_public_read ON "RecruitmentRequisitions"';
-        EXECUTE $p$CREATE POLICY careers_public_read ON "RecruitmentRequisitions" AS PERMISSIVE FOR SELECT USING ("Status" = 'Published' AND ("PublishingChannel" IN ('PublicOnly', 'Both') OR EXISTS (SELECT 1 FROM "CompetitionLines" l WHERE l."Id" = "RecruitmentRequisitions"."CompetitionLineId")))$p$;
+        EXECUTE $p$CREATE POLICY careers_public_read ON "RecruitmentRequisitions" AS PERMISSIVE FOR SELECT USING (NULLIF(current_setting('app.current_tenant', true), '') IS NULL AND ("Status" = 'Published' AND ("PublishingChannel" IN ('PublicOnly', 'Both') OR EXISTS (SELECT 1 FROM "CompetitionLines" l WHERE l."Id" = "RecruitmentRequisitions"."CompetitionLineId"))))$p$;
     END IF;
 
     IF to_regclass('public."PublicJobPostings"') IS NOT NULL
        AND (SELECT pg_catalog.pg_get_userbyid(c.relowner) FROM pg_class c WHERE c.oid = to_regclass('public."PublicJobPostings"')) = current_user THEN
         EXECUTE 'DROP POLICY IF EXISTS careers_public_read ON "PublicJobPostings"';
-        EXECUTE $p$CREATE POLICY careers_public_read ON "PublicJobPostings" AS PERMISSIVE FOR SELECT USING (("RequisitionId" IS NULL OR EXISTS (SELECT 1 FROM "RecruitmentRequisitions" r WHERE r."Id" = "PublicJobPostings"."RequisitionId")) AND ("IsPublished" OR "ClosingDate" < (now() AT TIME ZONE 'UTC')::date OR EXISTS (SELECT 1 FROM "RecruitmentRequisitions" r WHERE r."Id" = "PublicJobPostings"."RequisitionId" AND r."IntakeClosedAt" IS NOT NULL)))$p$;
+        EXECUTE $p$CREATE POLICY careers_public_read ON "PublicJobPostings" AS PERMISSIVE FOR SELECT USING (NULLIF(current_setting('app.current_tenant', true), '') IS NULL AND (("RequisitionId" IS NULL AND ("IsPublished" OR EXISTS (SELECT 1 FROM "RecruitmentCompetitions" c WHERE c."PublicJobPostingId" = "PublicJobPostings"."Id"))) OR ("RequisitionId" IS NOT NULL AND EXISTS (SELECT 1 FROM "RecruitmentRequisitions" r WHERE r."Id" = "PublicJobPostings"."RequisitionId") AND ("IsPublished" OR "ClosingDate" < (now() AT TIME ZONE 'UTC')::date OR EXISTS (SELECT 1 FROM "RecruitmentRequisitions" r WHERE r."Id" = "PublicJobPostings"."RequisitionId" AND r."IntakeClosedAt" IS NOT NULL)))))$p$;
     END IF;
 
 END $$;

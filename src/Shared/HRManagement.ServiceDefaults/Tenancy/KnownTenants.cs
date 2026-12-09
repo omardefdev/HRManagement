@@ -75,6 +75,12 @@ public static class KnownTenantModel
 public interface IKnownTenantSource
 {
     Task<IReadOnlyList<Guid>> ActiveTenantIdsAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// PLAN-69 (review): every known agency, active or not — for the data-lifecycle jobs (retention, deliveries owed, scans and purges,
+    /// receipts' retention), which owe their work to an agency that stopped as much as to one that runs.
+    /// </summary>
+    Task<IReadOnlyList<Guid>> AllTenantIdsAsync(CancellationToken cancellationToken) => ActiveTenantIdsAsync(cancellationToken);
 }
 
 /// <summary>Registers an agency in the service's <c>KnownTenants</c> (idempotent; a state only changes with <paramref name="isActive"/>).</summary>
@@ -94,6 +100,12 @@ public sealed class DbKnownTenantRegistry<TContext>(TContext db) : IKnownTenantS
             .Select(t => t.Id)
             .ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<Guid>> AllTenantIdsAsync(CancellationToken cancellationToken) =>
+        await db.Set<KnownTenant>().AsNoTracking()
+            .OrderBy(t => t.Id)
+            .Select(t => t.Id)
+            .ToListAsync(cancellationToken);
+
     public Task RegisterAsync(Guid tenantId, string source, bool? isActive = null, CancellationToken cancellationToken = default) =>
         KnownTenantWrites.UpsertAsync(db, tenantId, source, isActive, cancellationToken);
 }
@@ -105,6 +117,12 @@ public sealed class TenantsTableKnownTenantSource<TContext>(TContext db) : IKnow
     public async Task<IReadOnlyList<Guid>> ActiveTenantIdsAsync(CancellationToken cancellationToken) =>
         await db.Set<Tenant>().AsNoTracking()
             .Where(t => t.IsActive)
+            .OrderBy(t => t.Id)
+            .Select(t => t.Id)
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<Guid>> AllTenantIdsAsync(CancellationToken cancellationToken) =>
+        await db.Set<Tenant>().AsNoTracking()
             .OrderBy(t => t.Id)
             .Select(t => t.Id)
             .ToListAsync(cancellationToken);

@@ -29,11 +29,24 @@ public static class TenantIdFlow
     }
 
     /// <summary>
+    /// PLAN-69: the agency of a row read from the database, entered for the work that follows (an anonymous request that found a
+    /// published row). Under row-level security every row has one (WITH CHECK refuses the empty agency); a row without one exists only
+    /// where no policy applies (an unstamped test database), and then there is nothing to enter.
+    /// </summary>
+    public static IDisposable? EnterAgencyOf(Guid tenantId) => tenantId == Guid.Empty ? null : Enter(tenantId);
+
+    /// <summary>
     /// The declared public scope (P-4): no agency in the database session, not counted as a missing agency. Only the careers
     /// portal's public reads and the national shared reads without a caller agency use it; it never writes (the permissive policies
     /// are SELECT only, so a write in it is refused by <c>tenant_isolation</c>).
     /// </summary>
     public static IDisposable EnterPublicScope() => Push(new Frame(null, true));
+
+    /// <summary>
+    /// PLAN-69 (review): the whole current frame (its agency and whether it is the public scope), restored on dispose — for code that
+    /// moves the flow with <see cref="Set"/> and must give back exactly what it found (a Get/Set pair loses the public scope).
+    /// </summary>
+    public static IDisposable Capture() => new Restore(Current.Value);
 
     private static IDisposable Push(Frame frame)
     {
