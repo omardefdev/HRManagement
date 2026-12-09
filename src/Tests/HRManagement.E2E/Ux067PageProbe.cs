@@ -134,8 +134,26 @@ public static class Ux067PageProbe
             DeviceScaleFactor = 1,
             StorageStatePath = storageStatePath
         });
-        await context.AddInitScriptAsync(ViolationInitScript);
+        context.SetDefaultTimeout((float)StepLimit.TotalMilliseconds);
+        context.SetDefaultNavigationTimeout(60_000);
+        await context.AddInitScriptAsync(ViolationInitScript).WaitAsync(StepLimit);
         return context;
+    }
+
+    /// <summary>PLAN-68 (P-9): the limit of one step of the probe (an evaluation, a header read, a context's close).</summary>
+    public static readonly TimeSpan StepLimit = TimeSpan.FromSeconds(30);
+
+    /// <summary>Closes a context within <see cref="StepLimit"/>; a close that hangs is left behind, the tour goes on.</summary>
+    public static async Task CloseQuietlyAsync(IBrowserContext context)
+    {
+        try
+        {
+            await context.CloseAsync().WaitAsync(StepLimit);
+        }
+        catch (Exception ex) when (ex is TimeoutException or PlaywrightException)
+        {
+            // Nothing to keep from a context that would not close.
+        }
     }
 
     /// <summary>The number of policies in the CSP headers of a response: one per header, more when a header joins policies with commas.</summary>
@@ -161,7 +179,8 @@ public static class Ux067PageProbe
 
     public static async Task<IReadOnlyList<Ux067Violation>> ReadViolationsAsync(IPage page)
     {
-        var json = await page.EvaluateAsync<string>($"() => JSON.stringify(window.{ViolationsGlobal} || [])");
+        // PLAN-68 (P-9): every wait of the probe has a limit; a page that never answers fails its attempt, it does not hang the tour.
+        var json = await page.EvaluateAsync<string>($"() => JSON.stringify(window.{ViolationsGlobal} || [])").WaitAsync(StepLimit);
         using var doc = JsonDocument.Parse(json);
         return doc.RootElement.EnumerateArray()
             .Select(e => new Ux067Violation(
@@ -185,7 +204,7 @@ public static class Ux067PageProbe
             // A page that keeps a connection open (live notifications) never goes idle; its load event is enough.
         }
 
-        var headers = response is null ? [] : (await response.HeadersArrayAsync()).Select(h => new KeyValuePair<string, string>(h.Name, h.Value));
+        var headers = response is null ? [] : (await response.HeadersArrayAsync().WaitAsync(StepLimit)).Select(h => new KeyValuePair<string, string>(h.Name, h.Value));
         var (count, policies, reportOnly) = CountPolicies(headers);
         return (response?.Status ?? 0, count, policies, reportOnly, await ReadViolationsAsync(page));
     }
@@ -193,7 +212,7 @@ public static class Ux067PageProbe
     /// <summary>The first href on the current page matching the pattern, made absolute against the page.</summary>
     public static async Task<string?> FindLinkAsync(IPage page, string pattern)
     {
-        var hrefs = await page.EvalOnSelectorAllAsync<string[]>("a[href]", "els => els.map(e => e.href)");
+        var hrefs = await page.EvalOnSelectorAllAsync<string[]>("a[href]", "els => els.map(e => e.href)").WaitAsync(StepLimit);
         var regex = new Regex(pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         return hrefs.FirstOrDefault(h => regex.IsMatch(new Uri(h).PathAndQuery) || regex.IsMatch(h));
     }
@@ -213,7 +232,7 @@ public static class Ux067PageProbe
         if (key.DetailsPattern is null)
             return (null, $"no link matching {key.LinkPattern} on {key.Path}");
 
-        var hrefs = await page.EvalOnSelectorAllAsync<string[]>("a[href]", "els => els.map(e => e.href)");
+        var hrefs = await page.EvalOnSelectorAllAsync<string[]>("a[href]", "els => els.map(e => e.href)").WaitAsync(StepLimit);
         var details = new Regex(key.DetailsPattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         foreach (var candidate in hrefs.Where(h => details.IsMatch(h)).Distinct().Take(15))
         {
@@ -249,39 +268,46 @@ public static class Ux067PageProbe
             string? note = null;
             foreach (var (width, height) in sizes)
             {
-                await using var context = await NewContextAsync(browser, baseUrl, width, height, key.Anonymous ? null : signedInStatePath);
-                var page = await context.NewPageAsync();
-                if (!resolved.TryGetValue(key.Name, out var target))
-                {
-                    target = await ResolveAsync(page, key);
-                    resolved[key.Name] = target;
-                }
-
-                if (target.Url is null)
-                {
-                    note = target.Note;
-                    break;
-                }
-
-                var opened = await OpenAsync(page, target.Url);
-                status = opened.Status;
-                headers = Math.Max(headers, opened.Headers);
-                policies = Math.Max(policies, opened.Policies);
-                reportOnly = Math.Max(reportOnly, opened.ReportOnly);
-                finalUrl = page.Url;
-                foreach (var v in opened.Violations)
-                    if (!violations.Contains(v))
-                        violations.Add(v);
-
-                var file = Path.Combine(screenshotDir, $"{key.Name}-{width}x{height}.png");
+                var context = await NewContextAsync(browser, baseUrl, width, height, key.Anonymous ? null : signedInStatePath).WaitAsync(StepLimit);
                 try
                 {
-                    await page.ScreenshotAsync(new() { Path = file, FullPage = true }).WaitAsync(TimeSpan.FromSeconds(20));
-                    shots.Add(file);
+                    var page = await context.NewPageAsync().WaitAsync(StepLimit);
+                    if (!resolved.TryGetValue(key.Name, out var target))
+                    {
+                        target = await ResolveAsync(page, key);
+                        resolved[key.Name] = target;
+                    }
+
+                    if (target.Url is null)
+                    {
+                        note = target.Note;
+                        break;
+                    }
+
+                    var opened = await OpenAsync(page, target.Url);
+                    status = opened.Status;
+                    headers = Math.Max(headers, opened.Headers);
+                    policies = Math.Max(policies, opened.Policies);
+                    reportOnly = Math.Max(reportOnly, opened.ReportOnly);
+                    finalUrl = page.Url;
+                    foreach (var v in opened.Violations)
+                        if (!violations.Contains(v))
+                            violations.Add(v);
+
+                    var file = Path.Combine(screenshotDir, $"{key.Name}-{width}x{height}.png");
+                    try
+                    {
+                        await page.ScreenshotAsync(new() { Path = file, FullPage = true }).WaitAsync(TimeSpan.FromSeconds(20));
+                        shots.Add(file);
+                    }
+                    catch (Exception ex) when (ex is PlaywrightException or TimeoutException)
+                    {
+                        note = $"screenshot failed at {width}x{height}: {ex.Message.Split('\n')[0]}";
+                    }
                 }
-                catch (Exception ex) when (ex is PlaywrightException or TimeoutException)
+                finally
                 {
-                    note = $"screenshot failed at {width}x{height}: {ex.Message.Split('\n')[0]}";
+                    await CloseQuietlyAsync(context);
                 }
             }
 
@@ -315,29 +341,49 @@ public static class Ux067PageProbe
         IEnumerable<Ux067KeyPage> pages,
         IReadOnlyList<(int Width, int Height)> sizes,
         string screenshotDir,
-        int attemptsPerPage = 10)
+        int attemptsPerPage = 10,
+        TimeSpan? budget = null)
     {
+        // PLAN-68 (P-9): one attempt has a limit (a page that never answers is cut and probed again), and the tour has a budget (15
+        // minutes by default, under the 20-minute hang limit of the server checks): a page past it is reported not probed, a failure,
+        // so the check ends with its clean-up instead of being killed without it.
+        var deadline = DateTime.UtcNow + (budget ?? TimeSpan.FromMinutes(15));
         var results = new List<Ux067PageResult>();
         var repeats = new List<string>();
         foreach (var page in pages)
         {
+            if (DateTime.UtcNow >= deadline)
+            {
+                results.Add(new Ux067PageResult(page.Name, page.Path, "", 0, 0, 0, 0, [], [], "not probed: the tour's time budget ran out"));
+                continue;
+            }
+
             for (var attempt = 1; ; attempt++)
             {
                 try
                 {
-                    results.AddRange(await ProbeAsync(browser, baseUrl, signedInStatePath, [page], sizes, screenshotDir));
+                    results.AddRange(await ProbeAsync(browser, baseUrl, signedInStatePath, [page], sizes, screenshotDir).WaitAsync(AttemptLimit));
                     break;
                 }
-                catch (Exception ex) when (attempt < attemptsPerPage && IsClientNetworkCut(ex))
+                catch (Exception ex) when (attempt < attemptsPerPage && IsClientNetworkCut(ex) && DateTime.UtcNow < deadline)
                 {
                     repeats.Add($"{page.Name}: {ex.Message.Split('\n')[0]}");
                     await Task.Delay(TimeSpan.FromSeconds(3 + ((attempt * 7) % 23)));
+                }
+                catch (Exception ex) when (IsClientNetworkCut(ex))
+                {
+                    results.Add(new Ux067PageResult(page.Name, page.Path, "", 0, 0, 0, 0, [], [],
+                        $"not probed after {attempt} attempt(s): {ex.Message.Split('\n')[0]}"));
+                    break;
                 }
             }
         }
 
         return (results, repeats);
     }
+
+    /// <summary>PLAN-68 (P-9): the limit of one attempt at one page (two sizes).</summary>
+    public static readonly TimeSpan AttemptLimit = TimeSpan.FromMinutes(3);
 
     /// <summary>Signs in once through Keycloak in a context and saves its storage state for the probe's contexts.</summary>
     public static async Task<string> SignInAndSaveStateAsync(IBrowser browser, string baseUrl, string username, string password, string statePath)

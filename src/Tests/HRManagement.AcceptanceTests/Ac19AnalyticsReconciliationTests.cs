@@ -34,6 +34,8 @@ public class Ac19AnalyticsReconciliationTests
         using var discovery = JsonDocument.Parse(await File.ReadAllTextAsync(discoveryPath));
         var readModelId = discovery.RootElement.GetProperty("readModelId").GetGuid();
         Assert.True(discovery.RootElement.GetProperty("driftInjected").GetBoolean());
+        // PLAN-68 (D-68-4): the drift is written by the named fixture, whose name and hash are in the evidence.
+        var fixture = AcceptanceFixtureEvidence.Expect(discovery.RootElement.GetProperty("fixture"), "AC-19-read-model-drift");
         recorder.WriteBefore(discovery.RootElement.GetProperty("before").Clone());
         var fingerprintSql = $"SELECT COALESCE(\"LastFingerprint\", '') || '|' || COALESCE(\"Schema\", '') FROM \"ReadModels\" WHERE \"Id\"='{readModelId:D}';";
         var drifted = await V1Evidence.TextAsync("analytics_db", fingerprintSql);
@@ -84,7 +86,8 @@ public class Ac19AnalyticsReconciliationTests
             readModelId,
             afterTheInjectedDrift = drifted,
             afterTheLiveReconciliation = reconciled,
-            afterTheSecondRun = afterSecond
+            afterTheSecondRun = afterSecond,
+            fixture
         });
 
         Assert.StartsWith("DEADBEEF|", drifted, StringComparison.Ordinal);

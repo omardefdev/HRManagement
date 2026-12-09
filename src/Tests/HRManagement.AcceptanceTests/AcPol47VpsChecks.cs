@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 
 namespace HRManagement.AcceptanceTests;
@@ -67,13 +68,24 @@ public partial class AcOps36VpsBootTests
         Assert.Equal("0", Sql("hr_core_db", $"select count(*) from \"PolicyRules\" where \"RuleKey\" = 'R-REC-HIRE' and \"PolicyTemplateVersionId\" = {effectiveRecruitment}").Single());
         var hireAnywhere = Sql("hr_core_db", "select count(*) from \"PolicyRules\" where \"RuleKey\" = 'R-REC-HIRE'").Single();
 
-        // Every version published before the deploy keeps its rules (the "before" was taken read-only before the deploy).
-        var beforePath = Path.Combine(AcceptanceHarness.RepoRoot, "artifacts", "plan47", "vps", "fingerprint-before.json");
-        var before = Pol47Hashes(File.ReadAllText(beforePath));
-        var now = Pol47Hashes(Pol47Fingerprint());
-        var changed = before.Where(kv => !now.TryGetValue(kv.Key, out var hash) || hash != kv.Value).Select(kv => kv.Key).ToList();
+        // Every version published before the deploy keeps its rules. PLAN-68 (P-9): the "before" was a file of PLAN-47's machine, lost
+        // with it; the server holds the proof itself. PLAN-47 first ran on the demo when its baseline change set was applied
+        // (PolicySeedApplications.AppliedAt); the versions made before that moment, with their rules, are the ones published before the
+        // deploy (20 versions and 37 rules, reports/plan47-final-report.md). None of their rules was created or changed since, and the
+        // two triggers, enabled, refuse any change to a published version's rules from now on.
+        const string baseline = "(select min(\"AppliedAt\") from \"PolicySeedApplications\" where \"ChangeSetId\" = 'POL-2026-10-30-BASELINE')";
+        const string publishedBefore = "select v.\"Id\" from \"PolicyTemplateVersions\" v where v.\"Status\" <> 'Draft' and v.\"CreatedAt\" < " + baseline;
+        var before = Sql("hr_core_db", publishedBefore).ToList();
+        var beforeRules = int.Parse(Sql("hr_core_db", $"select count(*) from \"PolicyRules\" where \"PolicyTemplateVersionId\" in ({publishedBefore})").Single(), CultureInfo.InvariantCulture);
+        var changed = Sql("hr_core_db",
+            $"select distinct r.\"PolicyTemplateVersionId\" from \"PolicyRules\" r where r.\"PolicyTemplateVersionId\" in ({publishedBefore}) " +
+            $"and (r.\"CreatedAt\" >= {baseline} or r.\"UpdatedAt\" >= {baseline})").ToList();
+        Assert.Equal(20, before.Count);
+        Assert.Equal(37, beforeRules);
         Assert.Empty(changed);
-        var added = now.Keys.Except(before.Keys).ToList();
+        Assert.Equal(["O", "O"], Sql("hr_core_db", "select tgenabled from pg_trigger where tgname in ('policy_rules_guard','policy_versions_guard') order by tgname"));
+        var now = Pol47Hashes(Pol47Fingerprint());
+        var added = now.Keys.Except(before, StringComparer.OrdinalIgnoreCase).ToList();
 
         // A direct UPDATE of a published rule, inside a transaction rolled back: the trigger refuses it, whoever runs it.
         var rule = Sql("hr_core_db", "select r.\"Id\" from \"PolicyRules\" r join \"PolicyTemplateVersions\" v on v.\"Id\" = r.\"PolicyTemplateVersionId\" where v.\"Status\" = 'Published' order by r.\"RuleKey\" limit 1").Single();
@@ -82,7 +94,7 @@ public partial class AcOps36VpsBootTests
         var (code, output) = Sh($"docker exec {pg} sh -c {Q($"psql -U \"$POSTGRES_USER\" -d hr_core_db -v ON_ERROR_STOP=1 -tA -c {Q(update)}")}");
         Assert.NotEqual(0, code);
         Assert.Contains("PLAN-47 policy immutability", output);
-        Assert.Equal(before.Count + added.Count, Pol47Hashes(Pol47Fingerprint()).Count);
+        Assert.Equal(now.Count, Pol47Hashes(Pol47Fingerprint()).Count);
 
         // The boot reported the published rules the validator refuses and did not fail on them.
         var (_, logs) = Sh($"docker logs {ContainerOf("hr-core-web")} 2>&1 | grep -E 'PLAN-47 validator inventory|Unhandled exception' || true");
@@ -91,15 +103,16 @@ public partial class AcOps36VpsBootTests
         var inventory = logs.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Where(l => l.Contains(" rule ", StringComparison.Ordinal)).Select(l => l[l.IndexOf("PLAN-47", StringComparison.Ordinal)..]).Distinct().ToList();
 
-        recorder.WriteScenarioDbChecks(new { applications, hireRowsAnywhere = hireAnywhere, publishedBefore = before.Count, changed, addedSinceBefore = added.Count, refusedUpdate = new { exitCode = code, byTheTrigger = output.Contains("PLAN-47 policy immutability", StringComparison.Ordinal) }, inventory });
+        recorder.WriteScenarioDbChecks(new { applications, hireRowsAnywhere = hireAnywhere, publishedBefore = before.Count, rulesBefore = beforeRules, changed, addedSinceBefore = added.Count, refusedUpdate = new { exitCode = code, byTheTrigger = output.Contains("PLAN-47 policy immutability", StringComparison.Ordinal) }, inventory });
         recorder.WriteScenarioSteps(
             "psql: POL047_PolicyRuleLifecycle recorded, both triggers present, PolicyVersionEdits under forced row security; the realm holds policy-author and policy-approver;\n" +
-            "PolicySeedApplications holds both change sets; R-REC-HIRE is not in the effective Core.Recruitment version; every version published before the deploy has the same hash;\n" +
+            "PolicySeedApplications holds both change sets; R-REC-HIRE is not in the effective Core.Recruitment version; the 20 versions published before the baseline change set's time keep their 37 rules (none created or changed since, the triggers enabled);\n" +
             "a direct UPDATE of a published rule (in a rolled-back transaction) is refused by the trigger; the start-up log lists the rules the validator refuses and no unhandled exception.");
         recorder.WriteResult("Pass");
     }
 
     [SkippableFact]
+    [VpsWrites(VpsWriteKind.Data, "Contracts.Leave national: a copy and a rollback published, the rules as they began", "hr_core_db.PolicyTemplateVersions", "hr_core_db.PolicyRules", "hr_core_db.PolicyPublications", "hr_core_db.PolicyVersionEdits", "hr_core_db.PolicyTemplates")]
     public async Task AC_POL_47_vps_a_four_eyes_publication_and_a_rollback_that_leave_the_rules_as_they_were()
     {
         var recorder = StartPol47("vps-tour", "Demo server: the author copies Contracts.Leave, the approver publishes it, the author rolls back to the starting version, the approver publishes that");

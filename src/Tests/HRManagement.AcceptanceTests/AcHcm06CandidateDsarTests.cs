@@ -31,7 +31,7 @@ public class AcHcm06CandidateDsarTests
             http,
             new { requestType = DsarRequestType.Access, subjectNationalId = "AC-1-000001", notes = "HCM-006 candidate DSAR" },
             "مصدر بيانات المرشح في خدمة HR.Core لطلبات الوصول غير متاح في بيئة القبول", "HR.Core candidate DSAR source unavailable in acceptance stack.");
-        File.WriteAllText(Path.Combine(recorder.Folder, "candidate-package.json"), outcome.PackageJson);
+        recorder.WriteText("candidate-package.json", outcome.PackageJson);
 
         recorder.WriteScenarioDbChecks(new
         {

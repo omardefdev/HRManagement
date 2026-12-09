@@ -138,6 +138,7 @@ public partial class AcOps36VpsBootTests
     }
 
     [SkippableFact]
+    [VpsWrites(VpsWriteKind.Data, "three assets whose reason says PLAN-45 server check, their assignments and a loss report, kept by design", "admin_db.Assets", "admin_db.AssetAssignments", "admin_db.AssetLossReports", "admin_db.IdempotencyRecords", "hr_core_db.WorkflowInstances", "hr_core_db.PolicyEnforcementLedgers")]
     public async Task AC_WF_45_vps_custody_loss_and_withdrawal_through_the_chain()
     {
         var recorder = StartWf45("vps-journey", "Demo server: a handover and a loss through both steps from the inbox, a withdrawal, and the refusals");
@@ -232,7 +233,9 @@ public partial class AcOps36VpsBootTests
         var recorder = StartWf45("vps-job", "Demo server: the job's cycle in the log, and both metrics");
         var container = ContainerOf("admin-logistics-web");
 
-        var (logCode, log) = Sh($"docker logs --tail 2000 {container} 2>&1 | grep -a 'Asset approval start: ' | tail -1");
+        // PLAN-68 (P8): the job runs every two minutes, and the service logs about 700 lines a minute under a check's load, so a fixed
+        // tail of 2000 lines could miss the last cycle; the last five minutes of the log always hold one.
+        var (logCode, log) = Sh($"docker logs --since 5m {container} 2>&1 | grep -a 'Asset approval start: ' | tail -1");
         Assert.True(logCode == 0 && log.Contains("tenant(s)", StringComparison.Ordinal), $"No cycle of the job in the log: {log}");
 
         var (metricCode, metrics) = Sh($"docker exec {container} sh -c {Q("curl -s http://localhost:8080/metrics | grep '^asset_approval_' || true")}");

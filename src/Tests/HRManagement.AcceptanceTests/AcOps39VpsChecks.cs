@@ -26,11 +26,14 @@ public partial class AcOps36VpsBootTests
         return recorder;
     }
 
-    /// <summary>kcadm in the keycloak container; the admin password reaches its prompt on stdin there.</summary>
+    /// <summary>
+    /// kcadm in a one-off container of Keycloak's image on Keycloak's network (PLAN-68 review: never inside the Keycloak container);
+    /// the admin password reaches its prompt on stdin there.
+    /// </summary>
     private static string Kcadm(string args)
     {
         var kc = ContainerOf("keycloak");
-        var (code, output) = Sh($"docker exec -i {kc} sh -c {Q("{ printf '%s\\n' \"$KEYCLOAK_ADMIN_PASSWORD\"; sleep 2; } | timeout 60 /opt/keycloak/bin/kcadm.sh config credentials --server http://localhost:8080 --realm master --user \"$KEYCLOAK_ADMIN\" > /dev/null 2>&1 && /opt/keycloak/bin/kcadm.sh " + args)} < /dev/null");
+        var (code, output) = Sh($"kc={Q(kc)}\n" + VpsKeycloakAdmin.Script(args));
         Assert.True(code == 0, $"kcadm {args.Split(' ')[0]} failed: {output}");
         return output.Trim();
     }
@@ -49,10 +52,10 @@ public partial class AcOps36VpsBootTests
         Assert.StartsWith("keycloak=", owners[0], StringComparison.Ordinal);
         Assert.Equal("keycloak", Sql("postgres", "SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname = 'keycloak_db'").Single());
 
-        // Negative: keycloak's own password (read from Keycloak's environment on the server, never printed) on hr_core_db.
+        // Negative: keycloak's own password (read from Keycloak's container configuration with docker inspect, never printed) on hr_core_db.
         var kc = ContainerOf("keycloak");
         var pg = ContainerOf("postgresql");
-        var (deniedCode, denied) = Sh($"docker exec {kc} printenv KC_DB_PASSWORD | docker exec -i {pg} sh -c {Q("PGPASSWORD=\"$(cat)\" psql -X -h postgresql -U keycloak -d hr_core_db -Atc 'SELECT 1'")}");
+        var (deniedCode, denied) = Sh($"docker inspect -f '{{{{range .Config.Env}}}}{{{{println .}}}}{{{{end}}}}' {kc} | sed -n 's/^KC_DB_PASSWORD=//p' | docker exec -i {pg} sh -c {Q("PGPASSWORD=\"$(cat)\" psql -X -h postgresql -U keycloak -d hr_core_db -Atc 'SELECT 1'")}");
         Assert.NotEqual(0, deniedCode);
         Assert.Contains("permission denied for database", denied);
 
@@ -72,6 +75,7 @@ public partial class AcOps36VpsBootTests
     }
 
     [SkippableFact]
+    [VpsWrites(VpsWriteKind.Stack, "the whole stack recreated: the one-shots and every start-up seeding run again", "containers.all", "hr_core_db.LegalRegimes", "hr_core_db.BenefitPlans")]
     public async Task AC_OPS_39_vps_f_A_protected_national_id_shows_after_recreating_every_service()
     {
         var recorder = StartOps39("vps-39f", "Demo server: an employee's national ID shows in the same session after docker compose up -d --force-recreate");
@@ -87,7 +91,14 @@ public partial class AcOps36VpsBootTests
 
         var sw = System.Diagnostics.Stopwatch.StartNew();
         var (upCode, upOutput) = Sh(Compose("up -d --force-recreate"), 1_200_000);
-        Assert.True(upCode == 0, $"up --force-recreate failed: {upOutput[^Math.Min(upOutput.Length, 2000)..]}");
+        // PLAN-68 (P8, 2026-12-08 21:55Z): a dependency slower than Compose's wait (RabbitMQ took a minute to be healthy) made the
+        // recreate fail with services created but never started, and the demo without its gateway for eleven minutes. The start is
+        // completed at once by one plain up (no recreate); every service must then be up, and the first answer stays in the evidence.
+        var firstUpFailed = upCode != 0;
+        var firstUpTail = firstUpFailed ? upOutput[^Math.Min(upOutput.Length, 600)..] : "";
+        if (firstUpFailed)
+            (upCode, upOutput) = Sh(Compose("up -d"), 1_200_000);
+        Assert.True(upCode == 0, $"up -d after a failed --force-recreate failed: {upOutput[^Math.Min(upOutput.Length, 2000)..]}");
         HttpResponseMessage? afterPage = null;
         for (var i = 0; i < 120; i++)
         {
@@ -119,7 +130,7 @@ public partial class AcOps36VpsBootTests
         var reconcile = Sh($"docker logs $(docker ps -aq --filter label=com.docker.compose.project={Project} --filter label=com.docker.compose.service=keycloak-reconcile | head -1) 2>&1 | tail -1").Output.Trim();
 
         recorder.WriteScenarioSteps("1. hradmin signs in through the edge; an employee with a protected national ID (CfDJ8... at rest) shows its 11-digit ID.\n" +
-                                    "2. docker compose up -d --force-recreate (every service of the chain).\n" +
+                                    "2. docker compose up -d --force-recreate (every service of the chain); if a slow dependency stops it, one plain up -d completes the start (recorded).\n" +
                                     "3. The same browser session opens the same employee: no new sign-in (gateway key ring kept), the same ID shown (HR.Core key ring kept); HR.Core's canary line after the recreate.");
         recorder.WriteScenarioDbChecks(new
         {
@@ -128,6 +139,8 @@ public partial class AcOps36VpsBootTests
             sameAfter = before == after,
             sessionKept,
             recreateSeconds,
+            recreateCompletedBySecondUp = firstUpFailed,
+            firstUpFailure = firstUpTail,
             canary = Regex.Replace(canary, @"^\S+\s+\S+\s+", ""),
             reconcile = Regex.Replace(reconcile, @"^\S+\s+", ""),
         });

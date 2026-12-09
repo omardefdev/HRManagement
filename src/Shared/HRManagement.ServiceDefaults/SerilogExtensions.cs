@@ -25,6 +25,8 @@ public static class SerilogExtensions
                 .Enrich.WithEnvironmentName()
                 .Enrich.WithProperty("Application", context.HostingEnvironment.ApplicationName)
                 .Enrich.With<ActivityTraceEnricher>()
+                // PLAN-68 (§3): last, so the request scope's RequestPath is there to redact; every sink receives the redacted value.
+                .Enrich.With(new RedactedPathLogEnricher(PathSegmentRedactor.FromConfiguration(context.Configuration)))
                 .WriteTo.Console(outputTemplate: ConsoleTemplate);
 
             var filePath = context.Configuration["Serilog:FilePath"];

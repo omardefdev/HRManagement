@@ -134,6 +134,169 @@ public class AcceptanceEvidenceSummaryTests : IClassFixture<EvidenceFixture>
         }
     }
 
+    // ------------------------------------------------------------------------- PLAN-68 (D-68-1, P-7, AC-V1T-68a): the run of record
+
+    private const string RunOfRecord = "4242";
+
+    /// <summary>A committed summary of one folder from <see cref="RunOfRecord"/>, run as the event, ref and inputs say; then validated.</summary>
+    private static (int ExitCode, string Output) ValidateRun(
+        string ciEvent, string ciRef, string? classes = null, string? simulateMissing = null, object? record = null,
+        Action<string>? editFolder = null)
+    {
+        var root = EvidenceFixture.NewRoot();
+        var recordPath = Path.Combine(Path.GetTempPath(), $"plan68-run-{Guid.NewGuid():N}.json");
+        try
+        {
+            EvidenceFixture.WriteOwnership(root);
+            EvidenceFixture.WriteFolder(root, "AC-T-FRESH", ciRunId: RunOfRecord);
+            editFolder?.Invoke(Path.Combine(root, "AC-T-FRESH", "metadata.json"));
+            EvidenceFixture.Summarize(root, RunOfRecord, ciEvent, ciRef, classes, simulateMissing);
+            var extra = "-Committed -Repository plan68/fixture";
+            if (record is null)
+                extra += " -SkipRunLookup";
+            else
+            {
+                File.WriteAllText(recordPath, JsonSerializer.Serialize(record));
+                extra += $" -RunRecord \"{recordPath}\"";
+            }
+            return EvidenceFixture.Validate(root, extra);
+        }
+        finally
+        {
+            EvidenceFixture.Remove(root);
+            File.Delete(recordPath);
+        }
+    }
+
+    /// <summary>GitHub's answers for a run: every stage job of the scope with the given conclusion (one may differ).</summary>
+    private static object Record(
+        string ev, string branch = "main", string conclusion = "success", bool onMain = true, string? odd = null,
+        string oddConclusion = "skipped", string[]? annotations = null, bool acceptanceJob = true, bool annotationsReadable = true)
+    {
+        using var scope = JsonDocument.Parse(File.ReadAllText(Path.Combine(RepoPaths.Root, "tests", "acceptance", "ci-scope.json")));
+        var jobs = scope.RootElement.GetProperty("stageJobs").EnumerateArray()
+            .Select(j => j.GetProperty("name").GetString()!)
+            .Select(n => new { name = $"Acceptance stage ({n})", conclusion = n == odd ? oddConclusion : "success" })
+            .ToList();
+        if (acceptanceJob)
+            jobs.Add(new { name = "Acceptance", conclusion = "success" });
+        var run = new { repository = new { full_name = "plan68/fixture" }, conclusion, @event = ev, head_branch = branch, head_sha = "0123abcd", run_attempt = 2 };
+        return annotationsReadable
+            ? new { run, jobs, onMain, annotations = annotations ?? [] }
+            : (object)new { run, jobs, onMain, annotations = annotations ?? [], annotationsError = "HTTP 502" };
+    }
+
+    [Fact]
+    public void A_run_whose_acceptance_job_is_missing_or_whose_annotations_cannot_be_read_is_refused_online()
+    {
+        // PLAN-68 review: an unread annotation list hid a narrowed run; now the scope must be readable to be accepted.
+        var unread = ValidateRun("workflow_dispatch", "refs/heads/main", record: Record("workflow_dispatch", annotationsReadable: false));
+        Assert.Equal(1, unread.ExitCode);
+        Assert.Contains("annotations could not be read", unread.Output, StringComparison.Ordinal);
+        var missing = ValidateRun("schedule", "refs/heads/main", record: Record("schedule", acceptanceJob: false));
+        Assert.Equal(1, missing.ExitCode);
+        Assert.Contains("no Acceptance job", missing.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_committed_summary_that_names_no_event_is_refused_offline()
+    {
+        var result = ValidateRun("", "refs/heads/main");
+        Assert.Equal(1, result.ExitCode);
+        Assert.Contains("names no CI event", result.Output, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("workflow_dispatch")]
+    [InlineData("schedule")]
+    public void A_full_green_manual_or_nightly_run_on_main_is_evidence_of_record_offline_and_online(string ev)
+    {
+        var offline = ValidateRun(ev, "refs/heads/main");
+        Assert.True(offline.ExitCode == 0, offline.Output);
+        // Online, with a rerun inside the run (run_attempt 2): the last attempt of every stage job succeeded.
+        var online = ValidateRun(ev, "refs/heads/main", record: Record(ev));
+        Assert.True(online.ExitCode == 0, online.Output);
+    }
+
+    [Fact]
+    public void A_narrowed_manual_run_is_refused_by_name()
+    {
+        var classes = ValidateRun("workflow_dispatch", "refs/heads/main", classes: "Ac01CentralHrAccessTests");
+        Assert.Equal(1, classes.ExitCode);
+        Assert.Contains("a narrowed manual run (classes 'Ac01CentralHrAccessTests'", classes.Output, StringComparison.Ordinal);
+
+        var simulated = ValidateRun("workflow_dispatch", "refs/heads/main", simulateMissing: "Ac01CentralHrAccessTests.Some_scenario");
+        Assert.Equal(1, simulated.ExitCode);
+        Assert.Contains("a narrowed manual run", simulated.Output, StringComparison.Ordinal);
+        Assert.Contains("simulate_missing 'Ac01CentralHrAccessTests.Some_scenario'", simulated.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_manual_run_on_another_branch_is_refused_by_name()
+    {
+        var (exitCode, output) = ValidateRun("workflow_dispatch", "refs/heads/release/plan-68");
+        Assert.Equal(1, exitCode);
+        Assert.Contains("a manual run on refs/heads/release/plan-68, not on main", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_red_run_is_refused()
+    {
+        var (exitCode, output) = ValidateRun("workflow_dispatch", "refs/heads/main", record: Record("workflow_dispatch", conclusion: "failure"));
+        Assert.Equal(1, exitCode);
+        Assert.Contains("concluded 'failure'", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_summary_that_says_main_for_a_run_that_was_not_is_refused_online()
+    {
+        var (exitCode, output) = ValidateRun("workflow_dispatch", "refs/heads/main", record: Record("workflow_dispatch", branch: "release/plan-68"));
+        Assert.Equal(1, exitCode);
+        Assert.Contains("a manual run on release/plan-68, not on main", output, StringComparison.Ordinal);
+
+        var offMain = ValidateRun("schedule", "refs/heads/main", record: Record("schedule", onMain: false));
+        Assert.Equal(1, offMain.ExitCode);
+        Assert.Contains("is not in main's history", offMain.Output, StringComparison.Ordinal);
+
+        var otherEvent = ValidateRun("workflow_dispatch", "refs/heads/main", record: Record("schedule"));
+        Assert.Equal(1, otherEvent.ExitCode);
+        Assert.Contains("the summary says 'workflow_dispatch', the run is a 'schedule' run", otherEvent.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_run_whose_stage_job_did_not_succeed_or_whose_merge_saw_a_narrowed_scope_is_refused_online()
+    {
+        var skipped = ValidateRun("workflow_dispatch", "refs/heads/main", record: Record("workflow_dispatch", odd: "prodlike-settlement"));
+        Assert.Equal(1, skipped.ExitCode);
+        Assert.Contains("stage job prodlike-settlement did not succeed (skipped)", skipped.Output, StringComparison.Ordinal);
+
+        var narrowed = ValidateRun("workflow_dispatch", "refs/heads/main",
+            record: Record("workflow_dispatch", annotations: ["Narrowed run: only Ac01CentralHrAccessTests (both). It says nothing about the other required classes."]));
+        Assert.Equal(1, narrowed.ExitCode);
+        Assert.Contains("a narrowed manual run (the Acceptance job says", narrowed.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_folder_of_the_run_that_contradicts_its_summary_is_refused()
+    {
+        var (exitCode, output) = ValidateRun("workflow_dispatch", "refs/heads/main", editFolder: metadata =>
+        {
+            var meta = JsonNode.Parse(File.ReadAllText(metadata))!.AsObject();
+            meta["ciRef"] = "refs/heads/main";
+            meta["ciInputs"] = new JsonObject { ["classes"] = "Ac01CentralHrAccessTests", ["simulate_missing"] = "" };
+            File.WriteAllText(metadata, meta.ToJsonString());
+        });
+        Assert.Equal(1, exitCode);
+        Assert.Contains("a narrowed manual run (classes 'Ac01CentralHrAccessTests', simulate_missing '') (the folder AC-T-FRESH)", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_pull_request_run_stays_evidence_of_record_as_before()
+    {
+        var (exitCode, output) = ValidateRun("pull_request", "refs/pull/70/merge", record: Record("pull_request", branch: "release/plan-65-evidence"));
+        Assert.True(exitCode == 0, output);
+    }
+
     [Fact]
     public void Validator_refuses_evidence_without_an_owner()
     {
@@ -357,11 +520,25 @@ public sealed class EvidenceFixture : IDisposable
         }.ToJsonString());
     }
 
-    /// <summary>Runs the script as a run of that CI id, or as a local run: the runner's own variables never leak in.</summary>
-    public static void Summarize(string root, string? ciRunId = null)
+    /// <summary>
+    /// Runs the script as a run of that CI id, or as a local run: the runner's own variables never leak in. PLAN-68: a CI run is a pull
+    /// request's unless the event, the ref and the inputs say otherwise.
+    /// </summary>
+    public static void Summarize(
+        string root, string? ciRunId = null, string ciEvent = "pull_request", string ciRef = "refs/pull/1/merge",
+        string? classes = null, string? simulateMissing = null)
     {
-        var saved = Environment.GetEnvironmentVariable("GITHUB_RUN_ID");
-        Environment.SetEnvironmentVariable("GITHUB_RUN_ID", ciRunId);
+        var values = new Dictionary<string, string?>
+        {
+            ["GITHUB_RUN_ID"] = ciRunId,
+            ["GITHUB_EVENT_NAME"] = ciRunId is null ? null : ciEvent,
+            ["GITHUB_REF"] = ciRunId is null ? null : ciRef,
+            ["ACCEPTANCE_CLASSES"] = classes,
+            ["ACCEPTANCE_SIMULATE_MISSING"] = simulateMissing
+        };
+        var saved = values.Keys.ToDictionary(k => k, Environment.GetEnvironmentVariable);
+        foreach (var (name, value) in values)
+            Environment.SetEnvironmentVariable(name, value);
         try
         {
             var script = Path.Combine(RepoPaths.Root, "scripts", "acceptance-evidence-summarize.ps1");
@@ -371,7 +548,8 @@ public sealed class EvidenceFixture : IDisposable
         }
         finally
         {
-            Environment.SetEnvironmentVariable("GITHUB_RUN_ID", saved);
+            foreach (var (name, value) in saved)
+                Environment.SetEnvironmentVariable(name, value);
         }
     }
 

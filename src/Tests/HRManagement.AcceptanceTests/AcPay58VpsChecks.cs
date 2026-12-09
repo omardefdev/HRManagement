@@ -55,7 +55,7 @@ public partial class AcOps36VpsBootTests
     /// <summary>The picture's values from the environment (taken from the backup just before the deploy); empty when not given.</summary>
     private static Dictionary<string, string> Pay58Expected() =>
         new[] { "RUNS", "LINES", "BATCHES", "ORDERS", "ARREARS" }
-            .Select(k => (k, v: Environment.GetEnvironmentVariable($"PAY058_VPS_{k}") ?? ""))
+            .Select(k => (k, v: VpsPicture.Value($"PAY058_VPS_{k}") ?? ""))
             .Where(x => x.v.Length > 0)
             .ToDictionary(x => x.k, x => x.v, StringComparer.Ordinal);
 
@@ -97,6 +97,7 @@ public partial class AcOps36VpsBootTests
     }
 
     [SkippableFact]
+    [VpsWrites(VpsWriteKind.AuditOnly, "removed routes answer 404", "gateway_audit_db.gateway_audit_entries")]
     public async Task AC_PAY_58_vps_the_partial_disbursement_and_the_treasury_exports_are_gone()
     {
         var recorder = StartPay58("removed", "Demo server: partial-disburse, the treasury file and its bundle answer 404 (one payment path)");
@@ -118,6 +119,7 @@ public partial class AcOps36VpsBootTests
     }
 
     [SkippableFact]
+    [VpsWrites(VpsWriteKind.AuditOnly, "three financial acts refused (403) with the conflict audited", "gateway_audit_db.gateway_audit_entries", "gateway_audit_db.security_audit_events")]
     public async Task AC_PAY_58_vps_hradmin_is_refused_every_financial_act_with_the_conflict_named_and_audited_and_nothing_changes()
     {
         var recorder = StartPay58("conflict", "Demo server: hradmin (every payroll policy in demo mode) approves, posts or processes → 403 naming the pair, a RoleConflict line in the security audit, nothing changed");
@@ -162,6 +164,7 @@ public partial class AcOps36VpsBootTests
     }
 
     [SkippableFact]
+    [VpsWrites(VpsWriteKind.Data, "a dual-control request for the oldest arrears entry, rejected", "payroll_db.PayrollDualControlRequests")]
     public async Task AC_PAY_58_vps_an_arrears_adjustment_is_a_request_the_approver_rejects_and_the_entry_is_as_it_was()
     {
         var recorder = StartPay58("four-eyes", "Demo server: the processor asks for an arrears adjustment; the inbox shows it to the approver, not to the requester; the requester cannot decide it; the approver rejects it with a note; the entry is as it was");

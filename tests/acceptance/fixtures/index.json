@@ -1,0 +1,39 @@
+{
+  "card": "PLAN-68",
+  "description": "PLAN-68 (D-68-4, AC-V1T-68d): the only states an acceptance scenario writes in SQL, each as a named fixture applied by scripts/acceptance-apply-fixture.ps1 (as the role that migrates the database on the stack, every value a psql variable, its name and SHA-256 written into the scenario's evidence). A fixture exists only where no interface makes the state on purpose, or where the write is the scenario itself. AcceptanceScriptSqlWriteTests fails on a .sql file of this folder the index does not list, on a hash that differs, and on any SQL write or .sql file in an acceptance script other than this runner. README.md says the same for people.",
+  "runner": "scripts/acceptance-apply-fixture.ps1",
+  "fixtures": [
+    {
+      "name": "AC-08-pre-migration-orphan",
+      "file": "tests/acceptance/fixtures/AC-08-pre-migration-orphan.sql",
+      "sha256": "5780a0c56f62767b74764484e7a7a5e40821df2b84740958612ff1a484c1442f",
+      "scenario": "AC-08",
+      "database": "hr_core_db",
+      "variables": [
+        "employee_id",
+        "national_id",
+        "national_id_hash",
+        "tenant_id"
+      ],
+      "appliedBy": "scripts/acceptance-quarantine-flow.ps1",
+      "reason": "The employee record from before the tenant migration (on the PLATFORM tenant, with no org unit) that assign-tenants.ps1 must quarantine. No interface creates such a record on purpose: the API stamps every new employee with a tenant and a unit.",
+      "owner": "PLAN-65 (AC-08); the fixture since PLAN-68",
+      "replaces": "SQLW-AC08-ORPHAN-INSERT"
+    },
+    {
+      "name": "AC-19-read-model-drift",
+      "file": "tests/acceptance/fixtures/AC-19-read-model-drift.sql",
+      "sha256": "937bbd831dfd0105bee8a65726dba6ba18f6b7893c4c797fa96e71732f026c4c",
+      "scenario": "AC-19",
+      "database": "analytics_db",
+      "variables": [
+        "read_model_id",
+        "tenant_id"
+      ],
+      "appliedBy": "scripts/acceptance-analytics-reconcile.ps1",
+      "reason": "The drift is the scenario: the reconciliation must find a read model whose fingerprint and schema no longer match its source. No interface writes a wrong fingerprint on purpose.",
+      "owner": "PLAN-65 (AC-19); the fixture since PLAN-68",
+      "replaces": "SQLW-AC19-DRIFT-UPDATE"
+    }
+  ]
+}

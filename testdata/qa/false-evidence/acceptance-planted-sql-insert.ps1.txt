@@ -1,0 +1,27 @@
+# PLAN-68 (AC-V1T-68d negative): a planted scenario script, never run. It seeds its state with an INSERT outside the fixtures
+# folder and writes into temporary tables it does not own. AcceptanceScriptSqlWriteTests must be red on each write and name its line.
+param([string]$EmployeeId = "a0000001-0000-4000-8000-000000000998")
+
+function Invoke-Psql([string]$Sql) {
+    & psql -h localhost -p 6433 -U hrm_ci -d hr_core_db -t -A -c $Sql
+}
+
+# The forbidden pattern: a state seeded with SQL instead of a named fixture.
+Invoke-Psql "INSERT INTO `"Employees`" (`"Id`") VALUES ('$EmployeeId');"
+
+# A temporary table this text never creates (it was created by another script): a write into the system as far as the guard knows.
+Invoke-Psql @'
+insert into acceptance_breakdown select 'x', 'y', 1;
+'@
+
+# A permanent table of the same name as a temporary one: schema-qualified, so it is the system's table.
+Invoke-Psql @'
+create temp table acceptance_counts(value text);
+insert into public.acceptance_counts values ('x');
+'@
+
+# The write before the table exists in this text.
+Invoke-Psql @'
+delete from acceptance_late;
+create temporary table acceptance_late(value text);
+'@

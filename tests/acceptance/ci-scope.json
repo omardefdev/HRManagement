@@ -145,6 +145,7 @@
     { "class": "AcPay59FullCycleTests", "required": true, "group": "cycle" },
     { "class": "AcSep64FinalSettlementTests", "required": true, "group": "settlement" },
     { "class": "AcUx67ReadableInterfaceTests", "required": true, "group": "main", "browser": true },
+    { "class": "AcV1T68WaveOneTailTests", "required": true, "group": "main" },
     { "class": "AcInt37ProductionWiringTests", "required": true, "group": "isolated" },
     { "class": "AcMsg40AtomicPublishingTests", "required": true, "group": "isolated" },
     { "class": "AcWf44InstanceIntegrityTests", "required": true, "group": "isolated" },

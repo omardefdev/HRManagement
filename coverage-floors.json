@@ -12,7 +12,7 @@
   ],
   "floors": {
     "Payroll.Domain": 75,
-    "Payroll.Application": 73,
+    "Payroll.Application": 75,
     "Payroll.Infrastructure": 60,
     "HR.Core.Domain": 70,
     "HR.Core.Infrastructure": 70,
@@ -29,7 +29,15 @@
       "measured": 73.6,
       "measuredOn": "2026-10-30",
       "reviewBy": "2026-12-29",
-      "status": "Temporary",
+      "status": "Restored",
+      "restored": {
+        "on": "2026-12-08",
+        "floor": 75,
+        "measured": 90.6,
+        "measuredOn": "2026-12-07",
+        "run": "47877645784 (ci.yml on main, add3eba1, the coverage gate of job 146883061661: gate Payroll.Application 90.6% (2131/2353)); the same 90.6% in PR #70's run 47919454105",
+        "by": "PLAN-68 (P-4): the measured value is above ratchetTo, so the floor returns to 75 with no new test; the date is unchanged"
+      },
       "decision": "D-QA-13 (PLAN-34): first measurement of the gate (it had never run); floor = measured value rounded down, back to 75 by reviewBy",
       "owner": "payroll (PLAN-56..59)",
       "adr": "docs/ADR-QA-002-risk-based-coverage.md"

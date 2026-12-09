@@ -175,6 +175,14 @@ public partial class AcOps36VpsBootTests
 
     // ---------------------------------------------------------------- 1. the migrations
 
+    /// <summary>The demo's runs (month:status:revision:posted:cancelled), PLAN-68: shared with the picture tool.</summary>
+    internal static string Pay56DemoRuns() => Pay56One(
+        "select string_agg(to_char(\"PeriodStart\", 'YYYY-MM') || ':' || \"Status\" || ':' || \"Revision\" || ':' || (\"PostedBy\" is null)::text || ':' || (\"CancelledBy\" is null)::text, ',' order by \"PeriodStart\") " +
+        $"from \"PayrollRuns\" where {Pay56Demo}");
+
+    /// <summary>The runs as PAY056_VPS_RUNS keeps them: month:status.</summary>
+    internal static string Pay56RunsPicture(string runs) => string.Join(",", runs.Split(',').Select(r => string.Join(":", r.Split(':').Take(2))));
+
     [SkippableFact]
     public void AC_PAY_56_vps_the_migrations_ran_every_line_has_its_adjustments_and_no_amount_changed()
     {
@@ -204,9 +212,7 @@ public partial class AcOps36VpsBootTests
             "count(*) filter (where abs(l.\"NetPay\" - greatest(0, l.\"GrossPay\" - l.\"TotalDeductions\" + l.\"TotalAdjustments\")) > 0.01) n " +
             $"from \"SalaryLines\" l join \"PayrollRuns\" r on r.\"Id\" = l.\"PayrollRunId\" where r.{Pay56Demo} group by 1) t");
         var lines = Pay56One("select " + Pay56DemoLinesSql());
-        var runs = Pay56One(
-            "select string_agg(to_char(\"PeriodStart\", 'YYYY-MM') || ':' || \"Status\" || ':' || \"Revision\" || ':' || (\"PostedBy\" is null)::text || ':' || (\"CancelledBy\" is null)::text, ',' order by \"PeriodStart\") " +
-            $"from \"PayrollRuns\" where {Pay56Demo}");
+        var runs = Pay56DemoRuns();
         var seededRuns = Pay56One(
             "select string_agg(to_char(\"PeriodStart\", 'YYYY-MM') || ':' || \"Status\" || ':' || \"Revision\" || ':' || (\"PostedBy\" is null)::text || ':' || (\"CancelledBy\" is null)::text, ',' order by \"PeriodStart\") " +
             $"from \"PayrollRuns\" where {Pay56Seeded}");
@@ -216,8 +222,8 @@ public partial class AcOps36VpsBootTests
         var notThePresenters = Pay56One(
             $"select count(*) from \"PayrollRuns\" where {Pay56Demo} and \"CreatedBy\" is not null and (\"RunType\" <> 'Regular' or \"CreatedBy\"::text <> '{processorId}' " +
             $"or md5(coalesce(\"CancellationReason\", '')) = '{DemoPayData.Md5(Pay56CancellationReason)}')");
-        var pictureLines = Environment.GetEnvironmentVariable("PAY056_VPS_LINES_MD5");
-        var pictureRuns = Environment.GetEnvironmentVariable("PAY056_VPS_RUNS");
+        var pictureLines = VpsPicture.Value("PAY056_VPS_LINES_MD5");
+        var pictureRuns = VpsPicture.Value("PAY056_VPS_RUNS");
 
         recorder.WriteScenarioDbChecks(new
         {
@@ -257,13 +263,14 @@ public partial class AcOps36VpsBootTests
         Assert.Matches("^[0-9a-f-]{36}$", processorId);
         Assert.Equal("0", notThePresenters);
         if (pictureLines is not null) Assert.Equal(pictureLines, lines.Split(':')[1]);
-        if (pictureRuns is not null) Assert.Equal(pictureRuns, string.Join(",", runs.Split(',').Select(r => string.Join(":", r.Split(':').Take(2)))));
+        if (pictureRuns is not null) Assert.Equal(pictureRuns, Pay56RunsPicture(runs));
         recorder.WriteResult("Pass");
     }
 
     // ---------------------------------------------------------------- 2–3. a rejection that reopens; a cancellation
 
     [SkippableFact]
+    [VpsWrites(VpsWriteKind.Data, "a regular run in the first free month from 2028-09, cancelled", "payroll_db.PayrollRuns", "payroll_db.PayrollRunJobs", "payroll_db.PayrollRunApprovals", "payroll_db.PayrollRunRevisions", "payroll_db.SalaryLines", "payroll_db.SalaryLineComponents", "payroll_db.PaymentHolds", "payroll_db.PayrollRunInputSnapshots", "payroll_db.PayrollRunPartitions", "payroll_db.PayrollAuditRecords")]
     public async Task AC_PAY_56_vps_a_run_of_the_checks_is_rejected_and_reopened_then_cancelled_and_its_inputs_are_free_again()
     {
         var recorder = StartPay56("lifecycle",
@@ -398,6 +405,7 @@ public partial class AcOps36VpsBootTests
     // ---------------------------------------------------------------- 4. the guards
 
     [SkippableFact]
+    [VpsWrites(VpsWriteKind.AuditOnly, "a validation refused (400)", "gateway_audit_db.gateway_audit_entries")]
     public async Task AC_PAY_56_vps_a_validation_does_not_bring_the_demos_approved_run_back()
     {
         var recorder = StartPay56("guard",
@@ -426,6 +434,7 @@ public partial class AcOps36VpsBootTests
     // ---------------------------------------------------------------- 5. a reversal request, refused
 
     [SkippableFact]
+    [VpsWrites(VpsWriteKind.Data, "in demo mode refused (403); elsewhere a reversal request, rejected", "payroll_db.PayrollReversalRequests")]
     public async Task AC_PAY_56_vps_a_reversal_request_on_a_posted_run_is_not_decided_by_its_requester_and_the_approver_rejects_it()
     {
         var recorder = StartPay56("reversal-request",
@@ -549,6 +558,7 @@ public partial class AcOps36VpsBootTests
     // ---------------------------------------------------------------- 6. the screens
 
     [SkippableFact]
+    [VpsWrites(VpsWriteKind.Data, "a draft run from 2028-09, cancelled", "payroll_db.PayrollRuns", "payroll_db.PayrollRunJobs")]
     public async Task AC_PAY_56_vps_the_runs_screens_open_in_arabic_under_the_enforced_policy_with_names_and_the_payslip_shows_the_adjustments()
     {
         var recorder = StartPay56("screens",

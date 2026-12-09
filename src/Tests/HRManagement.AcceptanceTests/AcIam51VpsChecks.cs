@@ -60,6 +60,7 @@ public partial class AcOps36VpsBootTests
     }
 
     [SkippableFact]
+    [VpsWrites(VpsWriteKind.AuditOnly, "self-service writes refused (404)", "gateway_audit_db.gateway_audit_entries", "gateway_audit_db.security_audit_events")]
     public async Task AC_IAM_51_vps_self_service_is_closed_to_everything_but_its_own_controllers()
     {
         var recorder = StartIam51("ess", "Demo server: POST /ui/ess/Shifts/Create and GET /ui/ess/api/internal/.../lifecycle-flags answer 404 with Denied:EssNotExposed; /ui/ess/EssPortal reaches the self-service policy (403 for a user without hr-employee)");
@@ -91,6 +92,7 @@ public partial class AcOps36VpsBootTests
     }
 
     [SkippableFact]
+    [VpsWrites(VpsWriteKind.AuditOnly, "audit searches refused or read", "gateway_audit_db.gateway_audit_entries", "gateway_audit_db.security_audit_events")]
     public async Task AC_IAM_51_vps_the_audit_is_for_its_owners_with_their_own_agencys_rows()
     {
         var recorder = StartIam51("audit", "Demo server: e2e-hr-admin is refused on /Home/Audit (403, or 302 to the access-denied page); e2e-compliance gets 200 and only rows of its own agency, its own request among them");
@@ -142,6 +144,7 @@ public partial class AcOps36VpsBootTests
     }
 
     [SkippableFact]
+    [VpsWrites(VpsWriteKind.AuditOnly, "onboarding dry run refused (403) and a removed route (404)", "gateway_audit_db.gateway_audit_entries", "gateway_audit_db.security_audit_events")]
     public async Task AC_IAM_51_vps_onboarding_is_the_platforms_and_apply_file_is_gone()
     {
         var recorder = StartIam51("onboarding", "Demo server: hradmin gets 403 on api/onboarding/agencies/apply?dryRun=true, and apply-file answers 404");

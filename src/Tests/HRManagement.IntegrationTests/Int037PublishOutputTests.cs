@@ -26,19 +26,32 @@ public class Int037PublishOutputTests
         try
         {
             // A configuration of its own keeps obj/bin of this publish apart from the solution build the tests run from.
+            // PLAN-68 (P-8): no build server and no reused MSBuild node. One left behind by the publish inherited its output pipe, so
+            // reading the output to its end waited for a server that never exits, past the 5-minute blame limit (nightly 47807852623).
             var psi = new ProcessStartInfo("dotnet",
-                $"publish \"{Path.Combine(RepoPaths.Root, project)}\" -c Int037Publish -o \"{outDir}\" --nologo -v q -p:UseAppHost=false")
+                $"publish \"{Path.Combine(RepoPaths.Root, project)}\" -c Int037Publish -o \"{outDir}\" --nologo -v q -p:UseAppHost=false " +
+                "--disable-build-servers -nodeReuse:false -p:UseSharedCompilation=false -p:UseRazorBuildServer=false")
             {
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
                 UseShellExecute = false,
                 WorkingDirectory = RepoPaths.Root
             };
+            psi.Environment["MSBUILDDISABLENODEREUSE"] = "1";
+            psi.Environment["DOTNET_CLI_USE_MSBUILD_SERVER"] = "0";
             using var process = Process.Start(psi)!;
             var stdout = process.StandardOutput.ReadToEndAsync();
             var stderr = process.StandardError.ReadToEndAsync();
-            Assert.True(process.WaitForExit(TimeSpan.FromMinutes(8)), "dotnet publish timed out");
-            Assert.True(process.ExitCode == 0, stdout.Result + stderr.Result);
+            // Every wait stays under the blame limit: a stuck publish fails here with its output instead of taking the host down.
+            if (!process.WaitForExit(TimeSpan.FromMinutes(4)))
+            {
+                process.Kill(entireProcessTree: true);
+                Assert.Fail("dotnet publish did not end within 4 minutes");
+            }
+            var output = Task.WhenAll(stdout, stderr).Wait(TimeSpan.FromSeconds(30))
+                ? stdout.Result + stderr.Result
+                : "(the publish ended, and something it started still holds its output)";
+            Assert.True(process.ExitCode == 0, output);
 
             var shipped = Path.Combine(outDir, "seed-packs", "syr003-service-regimes-v1", "regimes.json");
             Assert.True(System.IO.File.Exists(shipped), $"{project}: {shipped} missing from the publish output");

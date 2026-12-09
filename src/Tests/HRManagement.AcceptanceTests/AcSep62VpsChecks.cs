@@ -36,7 +36,7 @@ public partial class AcOps36VpsBootTests
         return recorder;
     }
 
-    private static string Sep62Env(string name) => Environment.GetEnvironmentVariable($"SEP062_VPS_{name}") ?? "";
+    private static string Sep62Env(string name) => VpsPicture.Value($"SEP062_VPS_{name}") ?? "";
 
     /// <summary>
     /// The last migration of a DbContext in the tree (the newest file name, Designer and snapshot excluded). PLAN-64: a migration's id
@@ -156,6 +156,7 @@ public partial class AcOps36VpsBootTests
     // ------------------------------------------------------------------------------------------------ the reconciliation
 
     [SkippableFact]
+    [VpsWrites(VpsWriteKind.Data, "one reconciliation run; it writes only for a leaver found enabled (asserted none)", "auth_directory_db.AuthUsers", "auth_directory_db.AuthAuditLogs")]
     public async Task AC_SEP_62_vps_the_reconciliation_runs_once_disables_nothing_and_the_drift_is_read()
     {
         var recorder = StartSep62("reconcile",

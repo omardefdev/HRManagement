@@ -18,7 +18,7 @@ public static class AuditHashChain
             e.ChainKey ?? DefaultChainKey,
             prevHash,
             e.SequenceNumber.ToString(CultureInfo.InvariantCulture),
-            e.OccurredAtUtc.UtcDateTime.ToString("O", CultureInfo.InvariantCulture),
+            ToMicroseconds(e.OccurredAtUtc).UtcDateTime.ToString("O", CultureInfo.InvariantCulture),
             e.CorrelationId ?? "",
             e.UserSub ?? "",
             e.Method ?? "",
@@ -38,8 +38,17 @@ public static class AuditHashChain
         return Convert.ToHexString(bytes).ToLowerInvariant();
     }
 
+    /// <summary>
+    /// PLAN-68 (§3): the time as PostgreSQL keeps it (timestamptz has microseconds; Npgsql drops the last digit of the ticks). Hashed
+    /// at the ticks of <see cref="DateTimeOffset.UtcNow"/>, a row read back could never verify; and the scrub migration re-seals rows
+    /// from what the table holds.
+    /// </summary>
+    public static DateTimeOffset ToMicroseconds(DateTimeOffset value) =>
+        new(value.UtcTicks - value.UtcTicks % 10, TimeSpan.Zero);
+
     public static void Seal(GatewayAuditEntry e, string prevHash)
     {
+        e.OccurredAtUtc = ToMicroseconds(e.OccurredAtUtc);
         e.ChainKey ??= DefaultChainKey;
         e.PrevHash = prevHash;
         e.EventHash = ComputeEventHash(e, prevHash);

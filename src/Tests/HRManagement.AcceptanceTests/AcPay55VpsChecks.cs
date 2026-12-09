@@ -251,8 +251,8 @@ public partial class AcOps36VpsBootTests
         var pinnedAll = Sql("payroll_db",
             "select (select count(\"BankAccountId\") from \"SalaryLines\") || '|' || (select count(\"BankAccountId\") from \"PayrollRunInputSnapshots\")").Single();
         var profiles = Pay55Profiles().Split('~');
-        var pictureProfiles = Environment.GetEnvironmentVariable("PAY055_VPS_PROFILES_MD5");
-        var pictureAmounts = Environment.GetEnvironmentVariable("PAY055_VPS_PROFILES_AMOUNTS_MD5");
+        var pictureProfiles = VpsPicture.Value("PAY055_VPS_PROFILES_MD5");
+        var pictureAmounts = VpsPicture.Value("PAY055_VPS_PROFILES_AMOUNTS_MD5");
 
         recorder.WriteScenarioDbChecks(new
         {
@@ -284,14 +284,15 @@ public partial class AcOps36VpsBootTests
         Assert.Equal("0", Pay55Count($"\"Status\" in (0, 1) and {Pay55Mine}"));        // and no account of the checks was left so
         Assert.Equal("0", notTheChecks);                                               // every account is the checks' or the preparation's
         Assert.Equal("0|0", pinned);                                                   // and no line or snapshot pins any other
-        // The salary and the grade of every active profile, as in the picture; the whole row too, but for what the repair filled
-        // (PAY055_VPS_PROFILES_MD5 is given only when the repair's report says it filled nothing).
+        // The salary and the grade of every active profile, as in the picture; the whole row too. PLAN-68: the picture is the baseline
+        // taken before the deploy (refresh-picture.ps1 -Baseline); PLAN-55's repair has long run, so the whole row is compared too.
         if (pictureAmounts is not null) Assert.Equal(pictureAmounts, profiles[2]);
         if (pictureProfiles is not null) Assert.Equal(pictureProfiles, profiles[1]);
         recorder.WriteResult("Pass");
     }
 
     [SkippableFact]
+    [VpsWrites(VpsWriteKind.Data, "a CHK55 account (BBAN marker) registered, verified and retired; the employee's DPAY account restored", "payroll_db.EmployeeBankAccounts")]
     public async Task AC_PAY_55_vps_an_account_is_registered_by_one_person_verified_by_another_and_then_retired()
     {
         var recorder = StartPay55("account",
@@ -416,6 +417,7 @@ public partial class AcOps36VpsBootTests
     }
 
     [SkippableFact]
+    [VpsWrites(VpsWriteKind.Data, "a CHK55 account (variant 02), rejected", "payroll_db.EmployeeBankAccounts")]
     public async Task AC_PAY_55_vps_a_second_account_is_not_verified_by_its_registrar_and_the_approver_rejects_it()
     {
         var recorder = StartPay55("second-account",
@@ -580,6 +582,7 @@ public partial class AcOps36VpsBootTests
     }
 
     [SkippableFact]
+    [VpsWrites(VpsWriteKind.Data, "a CHK55 account (variant 04), rejected", "payroll_db.EmployeeBankAccounts")]
     public async Task AC_PAY_55_vps_the_bank_account_screens_open_in_arabic_under_one_policy_with_the_number_masked()
     {
         var recorder = StartPay55("screens",

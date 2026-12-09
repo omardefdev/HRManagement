@@ -40,7 +40,11 @@ public sealed class IdentityProvisioningService(
         if (IsInactiveOrCutOff(login))
             throw new IdentityLifecycleException($"{IdentityLifecycleMessages.ProvisionPrefix}: {InactiveOrCutOffMessage}");
 
-        var tenantId = login.TenantId == Guid.Empty ? (Guid?)null : login.TenantId;
+        // PLAN-68 (P-5, D-68-2): no Keycloak user without a tenant. Such a user's token carries no tenant_id, and since the gateway no
+        // longer takes the tenant from a header he sent, he would reach nothing; better refused here, by name, than created half-made.
+        if (login.TenantId == Guid.Empty)
+            throw new IdentityLifecycleException($"{IdentityLifecycleMessages.ProvisionPrefix}: {WithoutTenantMessage}");
+        Guid? tenantId = login.TenantId;
         var userId = await ResolveOrCreateAsync(login, employeeId, tenantId, displayName, ct);
 
         var roles = DirectorySyncSettings.DefaultRealmRoles(configuration);
@@ -89,6 +93,8 @@ public sealed class IdentityProvisioningService(
         logger.LogInformation("Keycloak user provisioned and read back for local login {LoginId}", login.Id);
         return true;
     }
+
+    public const string WithoutTenantMessage = "الحساب بلا جهة (tenant_id): لا يُنشأ مستخدم Keycloak لموظف بلا جهة";
 
     public const string InactiveOrCutOffMessage = "الحساب غير نشط أو قُطع وصوله: لا يُزوَّد، ويعود بتعويض الفصل أو بانتهاء الحالة أو بإعادة التعيين";
 

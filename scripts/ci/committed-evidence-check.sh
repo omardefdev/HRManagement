@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # PLAN-41 (P-4): when a pull request or a push changes acceptance-evidence/**, the committed summary must come from a CI run
 # of this repository and be fresh against the code of the commit. Nothing changed, or not a GitHub event: nothing to check.
+# PLAN-68 (D-68-1): which runs are evidence of record (a pull request, a push, or a full green manual or nightly run on main)
+# is the validator's rule alone, checked online and offline; this script only decides when to run it.
 set -euo pipefail
 
 case "${GITHUB_EVENT_NAME:-}" in

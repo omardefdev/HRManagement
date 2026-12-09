@@ -98,6 +98,7 @@ public partial class AcOps36VpsBootTests
     }
 
     [SkippableFact]
+    [VpsWrites(VpsWriteKind.AuditOnly, "four replay dry runs; no replay run is written", "gateway_audit_db.gateway_audit_entries")]
     public async Task AC_MSG_40_vps_replay_dry_run_changes_nothing_and_reports_counts()
     {
         var recorder = StartMsg40("vps-replay", "Demo server: replay dry run through the gateway as hradmin; counts recorded, nothing applied (D-40-4)");

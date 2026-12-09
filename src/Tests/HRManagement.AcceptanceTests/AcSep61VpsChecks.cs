@@ -40,7 +40,7 @@ public partial class AcOps36VpsBootTests
         return recorder;
     }
 
-    private static string Sep61Env(string name) => Environment.GetEnvironmentVariable($"SEP061_VPS_{name}") ?? "";
+    private static string Sep61Env(string name) => VpsPicture.Value($"SEP061_VPS_{name}") ?? "";
 
     /// <summary>Damascus's today (UTC+3 all year), as the separation clock reads it.</summary>
     private static DateOnly Sep61Today() => DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3));
@@ -58,6 +58,10 @@ public partial class AcOps36VpsBootTests
         $"select count(*) from \"SeparationRecords\" where \"EmployeeId\" = '{employee}'");
 
     // ------------------------------------------------------------------------------------------------ the release
+
+    /// <summary>The records with an empty employee PLAN-61 cancelled; PLAN-68: shared with the picture tool.</summary>
+    internal static string Sep61CancelledEmpty() => Sep60One(Sep60Contracts,
+        "select count(*) from \"SeparationRecords\" where \"CancellationReason\" = 'PLAN-61: حكم بلا موظف'");
 
     [SkippableFact]
     public void AC_SEP_61_vps_the_release_runs_both_SEP061_migrations_are_applied_and_the_v2_pack_is_loaded()
@@ -100,8 +104,7 @@ public partial class AcOps36VpsBootTests
             "Demo server: no record with an empty employee left open, as many cancelled by PLAN-61 as the picture predicted; the new columns, the source index, FORCE on the three tables");
         var emptyOpen = Sep60One(Sep60Contracts,
             "select count(*) from \"SeparationRecords\" where \"EmployeeId\" = '00000000-0000-0000-0000-000000000000' and \"Status\" <> 'Cancelled'");
-        var cancelled = Sep60One(Sep60Contracts,
-            "select count(*) from \"SeparationRecords\" where \"CancellationReason\" = 'PLAN-61: حكم بلا موظف'");
+        var cancelled = Sep61CancelledEmpty();
         var columns = Sql(Sep60Contracts,
             "select column_name from information_schema.columns where table_name = 'SeparationRecords' and column_name in " +
             "('SourceKind','SourceEntityId','SourceReference','EvidenceReference','EvidenceDate','EvidenceFileId','NoticeExceptionReason'," +
@@ -140,6 +143,7 @@ public partial class AcOps36VpsBootTests
     }
 
     [SkippableFact]
+    [VpsWrites(VpsWriteKind.AuditOnly, "two creates and an edit refused, nothing created", "gateway_audit_db.gateway_audit_entries")]
     public async Task AC_SEP_61_vps_the_catalog_answers_and_a_wrong_type_a_short_notice_and_a_terminal_edit_are_refused_with_nothing_created()
     {
         var recorder = StartSep61("catalog",
@@ -243,6 +247,7 @@ public partial class AcOps36VpsBootTests
     // ------------------------------------------------------------------------------------------------ a resignation, drafted and cancelled
 
     [SkippableFact]
+    [VpsWrites(VpsWriteKind.Data, "a resignation draft whose reason starts PLAN-61 server check, cancelled", "hr_contracts_db.SeparationRecords", "hr_contracts_db.SeparationChecklists", "hr_contracts_db.ServiceTransactionStateHistories")]
     public async Task AC_SEP_61_vps_a_resignation_is_drafted_with_its_notice_and_letter_then_cancelled_with_its_reason()
     {
         var recorder = StartSep61("draft",

@@ -74,22 +74,11 @@ regexTarget = "match"
 regexes = ['''ItemKey\s*=\s*"PLAN50\.ApprovalDelegation"''']
 
 [[allowlists]]
-description = "PLAN-65 acceptance evidence (owner's decision, 2026-12-08): AC-IAM-52's records name a succession key position by its id (KeyPosition, KeyPositionId=), a GUID of the CI stack's lab data, not a secret; 'Key' trips generic-api-key. Only that line shape, only in AC-IAM-52's db-checks and http records."
+description = "PLAN-68 (P-8), in place of PLAN-65's three entries (the owner's decision of 2026-12-08 for AC-IAM-52, AC-SEP-62, AC-SEP-63 and AC-TEN-48): acceptance evidence names lab records by fields whose name holds 'key' (keycloakUserId, KeyPosition, KeyPositionId, leaveKey, key), and generic-api-key reads the name. One rule for the whole evidence: a whole line whose field is one of that closed list and whose value is a GUID or an ACC- lab code, nothing else. Any other value in the evidence, or any other field, still fires."
 condition = "AND"
-paths = ['''^acceptance-evidence/AC-IAM-52/(db-checks-52[a-z]?|http/52[a-z]?-[a-z0-9-]+)\.json$''']
+paths = ['''^acceptance-evidence/''']
 regexTarget = "line"
-regexes = ['''^\s*"KeyPosition":\s*"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",?\s*$''', '''^\s*"KeyPositionId=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",?\s*$''']
-
-[[allowlists]]
-description = "PLAN-65 acceptance evidence (owner's decision, 2026-12-08): AC-SEP-62's and AC-SEP-63's copy-account records name the Keycloak user of a lab account by its id (keycloakUserId), a GUID of the CI stack's throwaway realm, not a secret; 'key' trips generic-api-key. Only that line shape, only in those two ACs' db-checks and copy-account records."
-condition = "AND"
-paths = ['''^acceptance-evidence/AC-SEP-6[23]/(db-checks-6[23][a-z]?|http/copy-account-AC-SEP-6[23]-[a-z0-9-]+)\.json$''']
-regexTarget = "line"
-regexes = ['''^\s*"keycloakUserId":\s*"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",?\s*$''']
-
-[[allowlists]]
-description = "PLAN-65 acceptance evidence (owner's decision, 2026-12-08): AC-TEN-48's db-checks name the lab leave types the test creates by their code (key, leaveKey = ACC-T48-...), not a secret; 'key' trips generic-api-key. Only that line shape, only in AC-TEN-48's db-checks."
-condition = "AND"
-paths = ['''^acceptance-evidence/AC-TEN-48/db-checks-48[a-z]?\.json$''']
-regexTarget = "line"
-regexes = ['''^\s*"(key|leaveKey)":\s*"ACC-T48-[A-Z0-9-]+",?\s*$''']
+regexes = [
+  '''^\s*"(keycloakUserId|KeyPosition|KeyPositionId|leaveKey|key)":\s*"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|ACC-[A-Z0-9][A-Z0-9-]*)",?\s*$''',
+  '''^\s*"KeyPositionId=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",?\s*$''',
+]
