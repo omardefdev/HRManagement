@@ -394,9 +394,9 @@
 
 ## PROD-001 — منصة سياسات وسير عمل ونماذج مؤرخة
 
-- **الحالة:** Blocked — بانتظار توقيع مالك المنتج (D-V1-3): دليلها الحي `AC-POL-47`، `AC-POL-49` و`AC-10` Pass يثبت ادعاءه في تشغيل CI 47919454105 (PLAN-65: التشغيل الأخضر الكامل لـ PR #70، على شجرة `main` `add3eba1` مع إدخالات gitleaks الثلاثة للدليل؛ وتشغيل `main` 47877645784 بالنتيجة نفسها)؛ لا تصير Done إلا بسطر توقيعه. الحالة السابقة: Done (production policy-platform binding)
+- **الحالة:** Blocked — بانتظار توقيع مالك المنتج (D-V1-3): دليلها الحي `AC-POL-47`، `AC-POL-49` و`AC-10` Pass يثبت ادعاءه في تشغيل CI 48211888199 (PLAN-68: التشغيل اليدوي الكامل على `main` `4f4bf961`، أخضر في كل مهامه، ومهمتان منه أُعيد تشغيلهما في اليوم نفسه)؛ لا تصير Done إلا بسطر توقيعه. الحالة السابقة: Done (production policy-platform binding)
 - **الدليل الحي:** acceptance-evidence/AC-POL-47، acceptance-evidence/AC-POL-49، acceptance-evidence/AC-10
-- **تشغيل CI:** 47919454105
+- **تشغيل CI:** 48211888199
 - **الأولوية/الحجم/المسؤول:** P1-National / XL / Product Platform + Legal
 - **النطاق:** policy/rule/workflow/form templates كبيانات versioned؛ effective dates؛ four-eyes publication؛ simulation؛ rollback؛ tenant inheritance/override؛ no arbitrary code؛ audit/diff؛ ربط تشغيلي عند الإقلاع/CI.
 - **معايير القبول:** تغيير قانون/مسار معتمد دون deploy أو fork؛ الماضي يستخدم نسخته؛ simulation على بيانات اصطناعية؛ invalid policy لا تنشر؛ override لا يتجاوز national mandatory controls.
