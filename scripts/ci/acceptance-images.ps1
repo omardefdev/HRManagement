@@ -115,6 +115,8 @@ switch ($Action) {
                 if ([string]::IsNullOrWhiteSpace($image)) { [void]$services.Add("hrm-acceptance-$($service.Name):latest") }
                 else { [void]$local.Add($image) }
             }
+            # PLAN-69 (P-9): hrm-bootstrap runs the migrator image this script builds above (no build key in the chain): not pulled.
+            elseif ($image -eq $migrateImage) { continue }
             elseif ($image) { [void]$thirdParty.Add($image) }
         }
         foreach ($service in @(Get-ComposeServices -Files $baseFiles -Project "hrmanagement")) {

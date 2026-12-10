@@ -421,3 +421,6 @@ the national tenant's id (D-TEN-1). So step 1 only; the switch waits for the own
     LegalDecisionRecords). Fixed: commands EF marks as CommandSource.Migrations are the owner's work and are not checked. New
     Testcontainers test: every one of the 15 contexts migrates a fresh database through the interceptor with the throw on and no
     agency (43 s); an ordinary query on a tenant table with no agency is still refused; without the fix it fails on WorkforcePlans.
+- The PR's run 48519700375 (a8ec66ce): "Acceptance images" passed the config step and then tried to pull hr-migrate:local — since P5
+  the chain holds hrm-bootstrap, whose image this script builds (no build key in the chain) and which it classed as a third-party
+  image. Fixed: the migrator image is not pulled (it is already in the manifest's built images, which Save, Load and Verify use).
