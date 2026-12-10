@@ -24,7 +24,9 @@ RUN --mount=type=cache,id=hrmanagement-nuget,sharing=locked,target=/root/.nuget/
 FROM ${RUNTIME_BASE_IMAGE} AS runtime
 USER root
 # psql 16 (Ubuntu 24.04's postgresql-client) for the idempotent SQL and TEN-002C, curl and jq for the RabbitMQ API.
+# PLAN-69 (P8): the base OS's published security updates applied at build time (CVE-2026-136270 failed the GHCR build's Trivy gate).
 RUN apt-get -o Acquire::Retries=5 update \
+    && apt-get -o Acquire::Retries=5 upgrade -y --no-install-recommends \
     && apt-get -o Acquire::Retries=5 install -y --no-install-recommends postgresql-client curl jq ca-certificates \
     && rm -rf /var/lib/apt/lists/* \
     && psql --version

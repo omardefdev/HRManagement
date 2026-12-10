@@ -351,3 +351,44 @@ Started (UTC): 2026-12-10T06:03Z
   syr003, wf043 not named; all rc=0; pol049 as CI runs it (-SkipTests) PASS (without the switch it runs its tests, which overran a
   300 s timeout under the CI load; they are in the unit suite); int037-wiring-check rc=0; v1-doc-truth rc=0; lint-compose PASS on
   production (22 services), single-host (24) and single-host-least-privilege (24). testdata outputs they rewrote restored.
+- release/plan-69 from origin/main (04c7aff8: the feature merged --no-ff, then reports/plan69-pr.md); never pushed.
+- Local CI run 1, fresh clone of 04c7aff8 (run-steps.sh --all --continue-on-error, compiler servers and node reuse off, 4061 s):
+  90 passed, 3 failed, 1 not run ("Verify Docker builds", --skip: every image was built from this tree in P6; CI runs it).
+  - "Check formatting": my Ops069PublicCareersPolicyTests.cs (object initializers on one line) — formatted.
+  - "Security scan (known vulnerabilities)": Microsoft.Bcl.Cryptography 10.0.2 (GHSA-jhxf-6qff-p2jg, CVE-2026-128145, High,
+    published 2026-12-10T01:42Z, fixed in 10.0.16), brought by Microsoft.IdentityModel.Tokens 8.19.2 into ServiceDefaults and the
+    38 projects on it — not PLAN-69's, but it reds every branch and the GHCR build's Trivy gate. Lifted to 10.0.16 through a
+    direct reference in ServiceDefaults, as COM-030 lifted System.Security.Cryptography.Pkcs; lock files updated; no exception row.
+    Scan and format verified green locally. No image build 4: the acceptance stage builds its own images from the PR.
+  - "Unit tests": 8073/8074 — GatewayAuditPathRedactionTests.The_prefixes_come_from_the_setting... (PLAN-68's compiled regex with a
+    250 ms match timeout fails closed while the CPU is saturated; unchanged by PLAN-69; 3/3 alone). My light P-18 runs overlapped
+    that step; run 2 has nothing beside it.
+  - Architecture 447/447; integration non-container 719 (+3 skipped); Testcontainers 399 (+1 skipped).
+- release/plan-69 rebuilt (unpushed) on 46d6cfef: c9e1370a. Local CI run 2 started on it.
+- 2026-12-10T08:30Z pre-push (plan035-prepush, -AllowNotRun "Verify Docker builds"): gitleaks, actionlint, cilocal (run 2 on
+  c9e1370a15fb: 93 passed, 1 not run), forbidden, nonprod, signatures PASS. Push refused at first: gh's active account on this
+  machine is now omar2def (no push right); pushed with the owner account's token per command (artifacts/plan69/as-owner.sh, not
+  committed; gh's active account left as it was). PR #73 (https://github.com/omardefdev/HRManagement/pull/73), bound in the app,
+  Auto-fix on.
+Finished (UTC): 2026-12-10T08:40Z (P7, the PR's checks running)
+
+## P8 — the demo server
+Started (UTC): 2026-12-10T08:41Z
+Server changes, each with its undo, as made:
+- 08:41:56Z GHCR build of release/plan-69 started: run 48507074308 (c9e1370a15fb).
+- 08:42:16Z backup /opt/hrm/backups/pre-plan69-20261210T084216Z (700; files 600): pg_dumpall.sql 137,202,396 bytes, 17 CREATE
+  DATABASE, the completion line, env.backup (from /opt/hrm/shared/.env), SHA256SUMS verified. Undo: delete the folder.
+Read-only: running 83e986664713 (on origin/main), 21 containers, disk 30 GB free. Readiness (08:45Z): NOT READY — 2 problems,
+unchanged since P0: gateway_audit_db.gateway_audit_entries 10,095 rows with an empty agency (78,804 under the national tenant),
+security_audit_events 428; 336 tenant tables, 332 policies, no SECURITY DEFINER function, no technical exception; the one agency is
+the national tenant's id (D-TEN-1). So step 1 only; the switch waits for the owner (D-69-4).
+- 08:50Z the picture tool read nothing: its step is an acceptance test gated on RUN_ACCEPTANCE, which the script never set (PLAN-68's
+  shell had it), so the step was skipped and the script reported PLAN-68's files of 2026-12-08 under the same label as a fresh
+  baseline ("running tag 59015cd07ac0"). Fixed in scripts/vps/refresh-picture.ps1: the tool enables its own step and refuses any of
+  picture.env, tables.json, declared.json that this run did not write. Negative: with an empty SSH host the step skips and the tool
+  now fails ("not written by this run"). Then the real baseline: running 83e986664713, 40 values, 481 tables (09:03Z).
+- 08:43Z the GHCR build (run 48507074308) failed: all 15 service images at the Trivy gate (HIGH: libc6/libc-bin CVE-2026-136270,
+  installed 2.39-0ubuntu8.12, fixed 8.13, in mcr aspnet:10.0 as pulled today); hr-rabbitmq passed. CI has no Trivy gate (the PR's
+  checks unaffected). Fixed: both runtime stages apply the base OS's published security updates (apt upgrade) — DotnetService and
+  Migrator Dockerfiles; BLD-002 OK, the three unit classes that read the Dockerfiles 98/98. No image build 4 here: the GHCR build
+  is the proof.

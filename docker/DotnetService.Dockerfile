@@ -34,12 +34,15 @@ ENV APP_DLL=${ASSEMBLY_NAME}
 WORKDIR /app
 
 USER root
+# PLAN-69 (P8): the base OS's published security updates are applied at build time (apt upgrade), so a fix Ubuntu has published reaches
+# the image before Microsoft rebuilds aspnet:10.0 (CVE-2026-136270, libc6 2.39-0ubuntu8.13, failed the GHCR build's Trivy gate).
 RUN if [ "$REUSE_LOCAL_RUNTIME_BASE" = "true" ]; then \
         rm -rf /app/*; \
     else \
         packages="curl" \
         && if [ "$NEEDS_KRB5" = "true" ]; then packages="$packages libgssapi-krb5-2"; fi \
         && apt-get -o Acquire::Retries=5 update \
+        && apt-get -o Acquire::Retries=5 upgrade -y --no-install-recommends \
         && apt-get -o Acquire::Retries=5 install -y --no-install-recommends $packages \
         && rm -rf /var/lib/apt/lists/*; \
     fi \
