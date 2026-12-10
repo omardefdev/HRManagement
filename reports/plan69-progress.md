@@ -331,3 +331,19 @@ Started (UTC): 2026-12-09T19:41Z
   8/8 + compensation 8/8, v1 23/24 x2 (AC-05a) + AC-08 x2, cycle 1/1, settlement 9/9, policy 2/2 + 1/1, lab main 145/145, lab rest
   10/10, leastpriv 9/9. Classes left for after build 3: AC-05, AC-OPS-69 (69a/69f), AC-OPS-39e, AC-WF-46j, with AC-08 and AC-MSG-40
   as the fixes' neighbours.
+- Rule P-2 kept and broken, recorded: twice a heavy run went beside a stack (the non-container integration step beside the identity
+  stack's start; the unit suite beside the settlement stack — the run that crashed; repeated idle). Once a stack was started at load
+  10.9 on 8 CPUs right after build 3: stopped within a minute (by PID) and started again at load 3.2.
+- Image build 3 (the last), services only, 05:02-05:31Z beside the Testcontainers step: the 15 service images carry 1a2511d8; the
+  migrator stays build 2's (content 0531eefa; nothing it runs changed since; its revision label reads 5aa3626b because the local
+  build helper hardcodes it). Disk 12 GB free after.
+- Full Testcontainers step on 1a2511d8 (CI's filter): 399 passed, 0 failed, 1 skipped (Ops038's image test), 29m16s, "All tests
+  finished running".
+- Rerun on build 3, fresh prod-like stack (892 s), the classes the fixes touch: journey 1/1, AC-MSG-40 8/8, AC-OPS-39 8/8,
+  AC-OPS-69 8/8, AC-05 2/2, AC-08 1/1, job PASS; end checks: no sample anywhere, *_app roles only, verification Pass.
+Finished (UTC): 2026-12-10T06:02Z (P6)
+
+## P7 — main, local gates, release branch, PR
+Started (UTC): 2026-12-10T06:03Z
+- origin/main = 4668ae29, already in HEAD: nothing to merge.
+- Release build -warnaserror: 0 errors, 0 warnings (403 s).
