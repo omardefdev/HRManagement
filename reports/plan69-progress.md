@@ -430,3 +430,23 @@ the national tenant's id (D-TEN-1). So step 1 only; the switch waits for the own
   the local prodlike-b log (I read that log's tail only). Adapted (the lookahead names the line that now follows; exactly one block,
   hr-contracts-web's, matches): the copy's wiring check exits 1 naming "hr-contracts-web lacks Integration__HrCoreBaseUrl", the real
   tree's passes. Every local stage log re-read for failures: none else unhandled.
+- Server checks pass 1 (09:35Z-11:49:54Z, 120 checks, each alone): 109 passed, 11 failed; rerun alone (11:52-11:53Z): AC-PAY-58's
+  screens (the first try landed on Chromium's error page: this machine's network flips, the owner's crash-looping hrm-keycloak),
+  AC-SEP-61's and then AC-PAY-59's and AC-SEP-60's release checks (each counted one unhealthy container: the demo's RabbitMQ health
+  check, rabbitmq-diagnostics ping with a 5 s limit, times out under load — it starts an Erlang VM each time; seen before the deploy
+  too, on 83e986664713), AC-SEP-62 (one "directory sync not ready" line at 09:33:06Z, Keycloak busy with the deploy's reconcile;
+  clean after AC-OPS-39f recreated the services): all passed. Final: 114 of 120 passed; 6 not, by known causes: 4 blocked for data
+  (no vacant funded position without a requisition: AC-IAM-50 step two, AC-UX-67's destructive form, AC-WF-43, AC-WF-44 — the checks
+  that make requisitions keep them), 2 blocked by D-69-4 (AC_OPS_69_vps roles: the posture is demo; readiness: NOT READY with the
+  10,095 + 428 rows). This plan's careers and counter checks passed. AC-OPS-39f passed (423 s, clean recreate).
+- The picture after pass 1 against the baseline: 143 tables moved, 44 outside every declared scope, all the deploy's own: each
+  database's migration history (+1, hr_core_db +2), the new KnownTenants (1 row: the national tenant) and SeedPackReceipts (empty),
+  and OrgUnitSnapshots (0 -> 30 rows in admin, health and training; 30 rewritten in contracts, movements and payroll): the start-up
+  org-unit re-sync, whose consumers now run inside the message's agency (all 30 rows under the demo's one agency).
+- smoke -RequireIntegrationWiring: 51 pass, 0 fail. The checks' evidence (40 files rewritten under acceptance-evidence/) copied to
+  artifacts/plan69/vps/evidence-pass1/ and the committed files restored.
+- The demo at the end of P8: 86c218698944, posture demo, 21 containers, all with a health check healthy.
+Finished (UTC): 2026-12-10T12:00Z (P8: step 1; the switch waits for the owner, D-69-4)
+- The PR's run 48538384317 (f96d59b4, 11:44-12:48Z): green, 19 jobs; stage classes 442 passed, 0 failed; acceptance-guard PASS (100
+  classes); AC-OPS-69 8/8. PR #73: 20 checks passing, mergeable, CLEAN. The final report, PRG_002's status lines (naming this run)
+  and the operations document's PLAN-69 table go in with the documents commit; then the merge (P-17).

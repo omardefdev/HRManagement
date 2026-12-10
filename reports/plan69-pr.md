@@ -22,9 +22,13 @@
 - **Found and fixed on the stacks:** an agency-bound message without `X-Tenant-ID` looped (its refusal became a receive fault the broker
   refuses to publish) — now a consumer fault, `_error` once; a platform admin outside an entered agency ran queries with no agency —
   now refused by name, 404, not counted (D-68-2, AC-05a); the gateway's `KnownTenants` registry is not an audit row (BASELINE-02).
-- **The demo server** (beside this PR's checks): the release under the `demo` posture first; the switch to `least-privilege`
-  (`HRM_DB_POSTURE`, the only line of the server's `.env` this plan may change) only if the readiness script says READY — the
-  results go into the final report.
+- **The demo server:** backup taken and verified; release 86c218698944 deployed in the `demo` posture (16 migrations, TEN-002C
+  verified in every database, the national and careers reads verified, healthy, smoke 51/0); the server checks 114 of 120 (4 blocked
+  for data, 2 by D-69-4); the picture moved only by the deploy itself. The switch to `least-privilege` waits for the owner (D-69-4):
+  10,095 + 428 gateway audit rows with an empty agency.
+- **Fixed on the way:** a new High advisory (`Microsoft.Bcl.Cryptography` 10.0.16), an upstream libc CVE at the GHCR build's Trivy
+  gate (the runtime images take the base OS's updates), the picture tool reporting an old reading, the E2E stack's start-up
+  migrations under the interceptor, the acceptance images script's env file and migrator image.
 
 **Proof (local):** an independent review (9 findings, all addressed: 7 fixed, 2 recorded with reasons); three image builds; every
 P-12 stack fresh, the applications on their `*_app` roles: prod-like (journey, main, isolated, s2s42), identity + compensation, v1
