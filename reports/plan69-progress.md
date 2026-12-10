@@ -392,3 +392,32 @@ the national tenant's id (D-TEN-1). So step 1 only; the switch waits for the own
   checks unaffected). Fixed: both runtime stages apply the base OS's published security updates (apt upgrade) — DotnetService and
   Migrator Dockerfiles; BLD-002 OK, the three unit classes that read the Dockerfiles 98/98. No image build 4 here: the GHCR build
   is the proof.
+- 08:56:53Z-09:11:35Z GHCR build of 86c218698944 (run 48509515409): success, 17 images Trivy-clean and signed (14 min 42 s).
+- Picture baseline retaken for 86c218698944 (running 83e986664713, 40 values, 481 tables).
+- Step 1 (posture unchanged, demo): scripts/vps/deploy.ps1 -Tag 86c218698944. Undo: scripts/vps/deploy.ps1 -Rollback (83e986664713
+  from GHCR; the new tables and the careers policy stay, unused by the older images).
+- 09:14Z step 1, attempt 1, cut: the local disk filled (the CI clone's builds and this plan's build-1 images), the local deploy died
+  during the server's pull; the remote side wrote nothing and changed nothing (running 83e986664713, all healthy). Freed locally
+  (by this plan's own items only): the CI clone (/home/omar/plan69-ci-clone, 4.6 GB), the 16 build-1 images (revision 5aa3626b, by
+  id), 68 build-cache entries of 2026-12-09/10 (by id): 11 GB free.
+- 09:27:51Z-09:33:15Z step 1 (attempt 2), 86c218698944 with HRM_DB_POSTURE=demo unchanged: 352 s (scp 3 s, pull 9 s — the images
+  were already pulled by attempt 1 — up 272 s, bootstrap 130 s: 16 migrations, one per database and two in hr_core_db, TEN-002C
+  verified on each, TEN-048's national read and the careers read applied and verified; keycloak-reconcile 0 changes in 51 s; all
+  healthy 39 s after up); smoke 51 pass, 0 fail. deployments.log: result=healthy, previous=83e986664713. 21 containers, 16 on
+  86c218698944, none unhealthy. Undo: scripts/vps/deploy.ps1 -Rollback.
+- NEXT: server checks pass 1 (artifacts/plan69/vps/run-vps.sh pass1-list.txt pass1: the six picture checks first, then 109 older
+  checks, this plan's 4, AC-OPS-39f last; 120 in all); then the picture again (-Label pass1, -Compare before-deploy..pass1),
+  smoke -RequireIntegrationWiring, restore acceptance-evidence/, then the final report and docs commit.
+- 09:40Z server checks pass 1 started; the six picture checks right after the deploy: 6/6 (09:37-09:41Z).
+- The PR's run 48509526722 (86c218698944) failed three checks, both causes this plan's:
+  - "Acceptance images": scripts/ci/acceptance-images.ps1 read the prod-like chain with `docker compose config` without the stack's
+    env file; since P5 that chain needs the role, migrator and broker passwords of .env.acceptance (a fresh runner has none
+    before it). Fixed: the script writes the prod-like chain's env file (missing keys only, as acceptance-reset.ps1 does) and passes
+    it. Proved on a fresh env file locally: with it config exit 0 (23 services), without it exit 1. ("Acceptance" failed because of
+    it: no stage could start.)
+  - "E2E": the E2E stack migrates at start-up through each service's context, which carries the interceptor, with
+    ThrowOnMissingTenant=true (D-P5-2): a migration's data step on a tenant table (HR.Core's WorkforcePlans first) was refused, EF
+    rolled the batch back, the start-up went on (non-production) and the seeds met missing tables (KnownTenants,
+    LegalDecisionRecords). Fixed: commands EF marks as CommandSource.Migrations are the owner's work and are not checked. New
+    Testcontainers test: every one of the 15 contexts migrates a fresh database through the interceptor with the throw on and no
+    agency (43 s); an ordinary query on a tenant table with no agency is still refused; without the fix it fails on WorkforcePlans.

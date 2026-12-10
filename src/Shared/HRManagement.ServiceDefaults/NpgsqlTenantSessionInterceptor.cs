@@ -194,6 +194,10 @@ public sealed class NpgsqlTenantSessionInterceptor : DbConnectionInterceptor, ID
     {
         if (TenantIdFlow.IsPublicScope || eventData.Context is not { } context)
             return;
+        // A migration's own commands (its data steps on every agency's rows) are the owner's work, not code that forgot an agency: a
+        // host that migrates at start-up (the developer and E2E stacks) would otherwise have its whole batch rolled back.
+        if (eventData.CommandSource == CommandSource.Migrations)
+            return;
         var text = command.CommandText;
         if (string.IsNullOrEmpty(text) || !IsDataCommand(text))
             return;

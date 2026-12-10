@@ -1520,3 +1520,11 @@ pwsh -NoProfile -Command "& ./scripts/vps/refresh-picture.ps1 -Compare @('pass1'
 - **ما يتغير بهذا الإصدار:** ترحيل `OPS069_KnownTenants` لكل خدمة، وترحيل `OPS069_GatewayAuditAgencies` لسجل البوابة، وترحيلا
   `OPS069_SeedPackReceipts` و`OPS069_PublicCareersRead` في `hr_core_db`؛ المهام تمر على الوكالات واحدة واحدة؛ صفحة `/careers` تقرأ
   المنشور عبر السياسة الصريحة؛ وفي الخطوة الثانية الاتصالات.
+- **على خادم العرض (2026-12-10، PLAN-69):**
+
+| التغيير | التراجع |
+|---|---|
+| `/opt/hrm/backups/pre-plan69-20261210T084216Z` (700، الملفات 600): `pg_dumpall.sql` (17 `CREATE DATABASE`، سطر الاكتمال)، `env.backup`، `SHA256SUMS` متحقَّق | حذفه بعد انتهاء الحاجة |
+| الخطوة 1: الإصدار `86c218698944` (current-tag؛ previous-tag `83e986664713`) والوضع `demo` كما هو: 16 ترحيلاً (واحد لكل قاعدة، واثنان في `hr_core_db`) بأدوار `*_migrator`، وTEN-002C متحقَّق في كل قاعدة، والقراءة الوطنية وقراءة `/careers` مطبّقتان ومتحقَّق منهما؛ 352 ث، والخدمات كلها سليمة بعد 39 ث؛ smoke 51/0 | `scripts/vps/deploy.ps1 -Rollback` (يعيد `83e986664713` من GHCR؛ الجداول الجديدة وسياسة `careers_public_read` تبقى ولا يقرؤها الإصدار السابق) |
+| الخطوة 2 (التبديل إلى `least-privilege`): **لم تُنفَّذ.** `scripts/ops069-rls-readiness.ps1 -Target hrm-vps` يقول NOT READY: 10,095 صفاً في `gateway_audit_db.gateway_audit_entries` و428 في `security_audit_events` بوكالة فارغة (طلبات قبل أن يكتب السجل كل صف في وكالته)، وبحث سجل البوابة يقرؤها بوكالتها فلا تكون استثناءً تقنياً. القرار للمالك (D-69-4): لا صف يُغيَّر أو يُنقل لتمرير الفحص | — |
+

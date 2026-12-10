@@ -11,6 +11,7 @@ using HR.Training.Infrastructure.Data;
 using HRManagement.Gateway.Data;
 using HRManagement.ServiceDefaults;
 using HRManagement.ServiceDefaults.Tenancy;
+using HRManagement.SharedKernel.Tenancy;
 using IDCard.Infrastructure.Data;
 using IT.Infra.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -154,6 +155,65 @@ public sealed class Ops069PolicyInventoryPostgresTests(PostgreSqlFixture fixture
         await Pol047Pg.ExecAsync(payroll, """CREATE POLICY ops069_planted_read ON "PayrollRuns" AS PERMISSIVE FOR SELECT USING (true)""");
         var planted = await ProblemsAsync(payroll, "payroll");
         Assert.Equal(["payroll.PayrollRuns: unnamed policy ops069_planted_read (PERMISSIVE SELECT)"], planted);
+        NpgsqlConnection.ClearAllPools();
+    }
+
+    private static async Task MigrateAsAStartupHostAsync<TContext>(PostgreSqlFixture postgres, string name) where TContext : DbContext
+    {
+        var admin = await postgres.CreateDatabaseAsync(TestDatabaseNames.Unique("o69mig_" + name + "_", 50));
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
+        services.AddHttpContextAccessor();
+        services.AddTenantContext();
+        services.AddDbContext<TContext>((sp, o) => o
+            .UseNpgsql(admin, n => n.MigrationsAssembly(typeof(TContext).Assembly.GetName().Name))
+            .AddInterceptors(new NpgsqlTenantSessionInterceptor(sp.GetRequiredService<ITenantContext>(), throwOnMissingTenant: true, logger: null)));
+        await using var provider = services.BuildServiceProvider();
+        await using var scope = provider.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<TContext>().Database.MigrateAsync();
+    }
+
+    /// <summary>
+    /// PLAN-69 (the E2E stack, CI run 48509526722): a host that migrates at start-up does so through its own context, which carries
+    /// the per-command interceptor; with <c>Database:Rls:ThrowOnMissingTenant=true</c> and no agency, a migration's data step on a
+    /// tenant table was refused, EF rolled the whole batch back, and the seeds met missing tables. A migration's commands are the
+    /// owner's work: every context migrates a fresh database that way. Negative: an ordinary query on a tenant table, with no
+    /// agency, is still refused by name.
+    /// </summary>
+    [Trait("Category", "Testcontainers")]
+    [SkippableFact]
+    public async Task Every_context_migrates_at_start_up_through_the_interceptor_with_the_throw_on_and_no_agency()
+    {
+        Skip.IfNot(RealInfra.IsEnabled);
+        TenantIdFlow.Set(null);
+        await MigrateAsAStartupHostAsync<HRCoreDbContext>(fixture, "core");
+        await MigrateAsAStartupHostAsync<PayrollDbContext>(fixture, "pay");
+        await MigrateAsAStartupHostAsync<ContractsDbContext>(fixture, "con");
+        await MigrateAsAStartupHostAsync<HealthDbContext>(fixture, "hea");
+        await MigrateAsAStartupHostAsync<MovementsDbContext>(fixture, "mov");
+        await MigrateAsAStartupHostAsync<TrainingDbContext>(fixture, "tra");
+        await MigrateAsAStartupHostAsync<IDCardDbContext>(fixture, "idc");
+        await MigrateAsAStartupHostAsync<ArchiveDbContext>(fixture, "arc");
+        await MigrateAsAStartupHostAsync<AdminLogisticsDbContext>(fixture, "adm");
+        await MigrateAsAStartupHostAsync<ITInfraDbContext>(fixture, "itf");
+        await MigrateAsAStartupHostAsync<AnalyticsDbContext>(fixture, "ana");
+        await MigrateAsAStartupHostAsync<ComplianceDbContext>(fixture, "cmp");
+        await MigrateAsAStartupHostAsync<AuthDirectoryDbContext>(fixture, "aut");
+        await MigrateAsAStartupHostAsync<FileStorageDbContext>(fixture, "fil");
+        await MigrateAsAStartupHostAsync<GatewayAuditDbContext>(fixture, "gwa");
+
+        var admin = await fixture.CreateDatabaseAsync(TestDatabaseNames.Unique("o69mig_neg_", 50));
+        await using (var owner = Owner<PayrollDbContext>(admin))
+        await using (var scope = owner.CreateAsyncScope())
+            await scope.ServiceProvider.GetRequiredService<PayrollDbContext>().Database.MigrateAsync();
+        var options = new DbContextOptionsBuilder<PayrollDbContext>()
+            .UseNpgsql(admin)
+            .AddInterceptors(new NpgsqlTenantSessionInterceptor(new TenantContext(new Microsoft.AspNetCore.Http.HttpContextAccessor()), throwOnMissingTenant: true, logger: null))
+            .Options;
+        await using var strict = new PayrollDbContext(options);
+        var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => strict.PayrollRuns.CountAsync());
+        Assert.Contains("\"PayrollRuns\"", refused.Message, StringComparison.Ordinal);
         NpgsqlConnection.ClearAllPools();
     }
 
