@@ -1,3 +1,4 @@
+using HRManagement.ServiceDefaults.Tenancy;
 using HR.Core.Infrastructure.Data;
 using HRManagement.ServiceDefaults;
 using Microsoft.EntityFrameworkCore;
@@ -80,43 +81,31 @@ public sealed class WorkflowOutcomeReconciliationJob(
         await AdvisoryLeaderElection.TryRunAsLeaderAsync(db, AdvisoryLockKey, ct => ReconcileAllTenantsAsync(db, ct), cancellationToken);
     }
 
-    /// <summary>The list of tenants is a platform table, outside row security.</summary>
+    /// <summary>
+    /// PLAN-69 (P-5): every known agency (HR.Core's <c>Tenants</c>, a platform table outside row security), each inside itself and a
+    /// scope of its own (TenantScope); one agency's failure does not hide the others.
+    /// </summary>
     internal async Task ReconcileAllTenantsAsync(HRCoreDbContext db, CancellationToken ct)
     {
-        var tenants = await db.Tenants.AsNoTracking().Select(t => t.Id).ToListAsync(ct);
+        _ = db;
         var autoApply = options.CurrentValue.AutoApply;
         var found = 0;
 
-        foreach (var tenantId in tenants)
+        var run = await TenantScope.RunForEachAsync(scopeFactory, "workflow-outcome-reconciliation", async (sp, _, c) =>
         {
-            var previous = TenantIdFlow.Get();
-            TenantIdFlow.Set(tenantId);
-            try
+            var report = await sp.GetRequiredService<ApprovalRepairService>()
+                .RunAsync(!autoApply, actorUserId: null, ActorName, c, ApprovalRepairScope.Outcomes);
+            found += report.Found;
+            foreach (var item in report.Items)
             {
-                using var tenantScope = scopeFactory.CreateScope();
-                var report = await tenantScope.ServiceProvider.GetRequiredService<ApprovalRepairService>()
-                    .RunAsync(!autoApply, actorUserId: null, ActorName, ct, ApprovalRepairScope.Outcomes);
-
-                found += report.Found;
-                foreach (var item in report.Items)
-                {
-                    logger.LogWarning(
-                        "Workflow reconciliation: {EntityType} {EntityId}, instance {WorkflowInstanceId}: {Result}",
-                        item.EntityType, item.EntityId, item.WorkflowInstanceId, item.Result);
-                }
+                logger.LogWarning(
+                    "Workflow reconciliation: {EntityType} {EntityId}, instance {WorkflowInstanceId}: {Result}",
+                    item.EntityType, item.EntityId, item.WorkflowInstanceId, item.Result);
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                // One tenant's failure must not hide the others.
-                logger.LogError(ex, "Workflow reconciliation failed for tenant {TenantId}.", tenantId);
-            }
-            finally
-            {
-                TenantIdFlow.Set(previous);
-            }
-        }
+        }, ct, logger, includeInactive: true);
 
         logger.LogInformation(
-            "Workflow reconciliation: {Tenants} tenant(s), {Found} item(s), auto-apply {AutoApply}.", tenants.Count, found, autoApply);
+            "Workflow reconciliation: {Tenants} tenant(s), {Found} item(s), auto-apply {AutoApply}.",
+            run.Processed.Count + run.Failed.Count, found, autoApply);
     }
 }

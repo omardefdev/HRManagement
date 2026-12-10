@@ -51,10 +51,15 @@ function Resolve-AcceptanceContainer([string]$Service, [string]$Override = "") {
     return $container
 }
 
+# PLAN-69 (P-9): the stack's databases are dumped by hrm_backup (the backup role: read-only, BYPASSRLS for pg_dump) and restored
+# into a throwaway PostgreSQL container of the drill's own (trust, removed at the end); the stack's administrator is never used and
+# no database is created on the stack.
+$drillServer = ""
+
 function Invoke-Psql([string]$Database, [string]$Sql) {
     $result = Invoke-Docker -Arguments @(
-        "exec", $PostgresContainer,
-        "psql", "-X", "-v", "ON_ERROR_STOP=1", "-U", "hrm_ci", "-d", $Database,
+        "exec", $drillServer,
+        "psql", "-X", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", $Database,
         "-t", "-A", "-c", $Sql)
     return $result.Output.Trim()
 }
@@ -67,7 +72,7 @@ function Assert-SafeDrillDatabase([string]$Database) {
 
 function Drop-DrillDatabase([string]$Database) {
     Assert-SafeDrillDatabase $Database
-    Invoke-Psql "postgres" "DROP DATABASE IF EXISTS `"$Database`" WITH (FORCE);" | Out-Null
+    if ($drillServer) { Invoke-Psql "postgres" "DROP DATABASE IF EXISTS `"$Database`" WITH (FORCE);" | Out-Null }
 }
 
 $databases = @(
@@ -125,7 +130,7 @@ try {
         $dumpWatch = [System.Diagnostics.Stopwatch]::StartNew()
         Invoke-Docker -Arguments @(
             "exec", $PostgresContainer,
-            "pg_dump", "-U", "hrm_ci", "-Fc", "-f", $remoteDump, $database) | Out-Null
+            "pg_dump", "-U", "hrm_backup", "-Fc", "-f", $remoteDump, $database) | Out-Null
         $localDump = Join-Path $backupPath "$database.dump"
         Invoke-Docker -Arguments @("cp", "${PostgresContainer}:$remoteDump", $localDump) | Out-Null
         $dumpWatch.Stop()
@@ -149,7 +154,16 @@ try {
         databases = $backupManifest
     } | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $backupPath "manifest.json") -Encoding UTF8
 
-    Write-DrillLog "Restoring the five critical databases into isolated drill databases."
+    Write-DrillLog "Restoring the five critical databases into isolated drill databases on a throwaway PostgreSQL."
+    $drillServer = "ac34-drill-$stamp"
+    Invoke-Docker -Arguments @("run", "-d", "--name", $drillServer, "-e", "POSTGRES_HOST_AUTH_METHOD=trust", "postgres:16-alpine") | Out-Null
+    $ready = $false
+    for ($i = 0; $i -lt 60 -and -not $ready; $i++) {
+        $probe = Invoke-Docker -Arguments @("exec", $drillServer, "pg_isready", "-U", "postgres") -AllowFailure
+        if ($probe.ExitCode -eq 0) { $ready = $true } else { Start-Sleep -Seconds 1 }
+    }
+    if (-not $ready) { throw "The throwaway drill PostgreSQL did not become ready." }
+    Invoke-Docker -Arguments @("exec", $drillServer, "mkdir", "-p", $remoteRoot) | Out-Null
     $restoredBySource = @{}
     foreach ($item in $critical) {
         $drillDatabase = "ac34_$($item.prefix)_$stamp"
@@ -159,10 +173,11 @@ try {
         Invoke-Psql "postgres" "CREATE DATABASE `"$drillDatabase`";" | Out-Null
 
         $restoreWatch = [System.Diagnostics.Stopwatch]::StartNew()
+        Invoke-Docker -Arguments @("cp", (Join-Path $backupPath "$($item.database).dump"), "${drillServer}:$remoteRoot/$($item.database).dump") | Out-Null
         Invoke-Docker -Arguments @(
-            "exec", $PostgresContainer,
+            "exec", $drillServer,
             "pg_restore", "--no-owner", "--no-privileges",
-            "-U", "hrm_ci", "-d", $drillDatabase,
+            "-U", "postgres", "-d", $drillDatabase,
             "$remoteRoot/$($item.database).dump") | Out-Null
         $restoreWatch.Stop()
 
@@ -214,8 +229,8 @@ catch {
     Write-DrillLog "FAIL: $failure"
 }
 finally {
-    foreach ($database in $drillDatabases) {
-        try { Drop-DrillDatabase $database } catch { Write-DrillLog "Cleanup warning for ${database}: $($_.Exception.Message)" }
+    if ($drillServer) {
+        [void](Invoke-Docker -Arguments @("rm", "-f", $drillServer) -AllowFailure)
     }
     if ($PostgresContainer) {
         [void](Invoke-Docker -Arguments @("exec", $PostgresContainer, "find", $remoteRoot, "-type", "f", "-name", "*.dump", "-delete") -AllowFailure)

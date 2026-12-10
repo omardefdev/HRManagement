@@ -67,7 +67,7 @@ public class AcS2s42TrustBoundaryTests
             UseShellExecute = false,
             WorkingDirectory = AcceptanceHarness.RepoRoot
         };
-        foreach (var argument in new[] { "compose", "-p", "hrm-acceptance" })
+        foreach (var argument in new[] { "compose", "-p", "hrm-acceptance" }.Concat(AcceptanceHarness.StackEnvArgs))
             psi.ArgumentList.Add(argument);
         foreach (var file in ComposeFiles)
         {

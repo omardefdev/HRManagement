@@ -26,7 +26,8 @@ public sealed class GatewayTestFactory : WebApplicationFactory<GatewayWebProgram
                 ["Keycloak:Authority"] = "http://localhost:8080/realms/hrmanagement",
                 ["Keycloak:ClientId"] = "hr-gateway-client",
                 ["Keycloak:ClientSecret"] = "test-secret",
-                ["HrGateway:InternalBaseUrl"] = "http://localhost:5080"
+                ["HrGateway:InternalBaseUrl"] = "http://localhost:5080",
+                ["Integration:FileStorageBaseUrl"] = "http://localhost:56129"
             });
         });
         builder.ConfigureTestServices(services =>

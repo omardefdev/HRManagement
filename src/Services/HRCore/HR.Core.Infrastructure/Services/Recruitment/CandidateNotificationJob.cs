@@ -1,3 +1,4 @@
+using HRManagement.ServiceDefaults.Tenancy;
 using HRManagement.ServiceDefaults;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -77,8 +78,8 @@ public sealed class CandidateNotificationJob(
         await AdvisoryLeaderElection.TryRunAsLeaderAsync(
             db,
             AdvisoryLockKey,
-            ct => scope.ServiceProvider.GetRequiredService<CandidateNotificationDispatcher>()
-                .RunOnceAsync(DateTime.UtcNow, ct),
+            ct => TenantScope.RunForEachAsync(scopeFactory, "candidate-notifications",
+                (sp, _, c) => sp.GetRequiredService<CandidateNotificationDispatcher>().RunOnceAsync(DateTime.UtcNow, c), ct, logger),
             cancellationToken);
     }
 }

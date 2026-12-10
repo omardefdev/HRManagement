@@ -34,6 +34,32 @@
       "reason": "The drift is the scenario: the reconciliation must find a read model whose fingerprint and schema no longer match its source. No interface writes a wrong fingerprint on purpose.",
       "owner": "PLAN-65 (AC-19); the fixture since PLAN-68",
       "replaces": "SQLW-AC19-DRIFT-UPDATE"
+    },
+    {
+      "name": "AC-OPS-69-unknown-agency-row",
+      "file": "tests/acceptance/fixtures/AC-OPS-69-unknown-agency-row.sql",
+      "sha256": "28adfafca239aba63834544d9e4d4f0fe17c924962bbfbf019d6d51c77c654bb",
+      "scenario": "AC-OPS-69",
+      "database": "it_infra_db",
+      "variables": [
+        "tenant_id"
+      ],
+      "appliedBy": "scripts/acceptance-ops069-readiness-probe.ps1",
+      "reason": "A row of an agency that no registry knows is what the readiness script must refuse (P-14); no interface writes one on purpose, so the scenario plants it in a lab database and removes it again.",
+      "owner": "PLAN-69 (AC-OPS-69h)"
+    },
+    {
+      "name": "AC-OPS-69-unknown-agency-row-remove",
+      "file": "tests/acceptance/fixtures/AC-OPS-69-unknown-agency-row-remove.sql",
+      "sha256": "9ede1d6cb0cf9c9d96aa3fdf324c495720dffa7f56fb0db85dfab46cddfdbf3a",
+      "scenario": "AC-OPS-69",
+      "database": "it_infra_db",
+      "variables": [
+        "tenant_id"
+      ],
+      "appliedBy": "scripts/acceptance-ops069-readiness-probe.ps1",
+      "reason": "Takes away the row AC-OPS-69-unknown-agency-row planted, so the stack is ready again after the scenario.",
+      "owner": "PLAN-69 (AC-OPS-69h)"
     }
   ]
 }

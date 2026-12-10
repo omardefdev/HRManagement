@@ -50,8 +50,8 @@ function Invoke-WithRetry {
 }
 
 function Get-ComposeServices {
-    param([Parameter(Mandatory)][string[]]$Files, [string]$Project = "hrm-acceptance")
-    $arguments = @("compose", "-p", $Project) + @($Files | ForEach-Object { "-f", $_ }) + @("--profile", "full-stack", "config", "--format", "json")
+    param([Parameter(Mandatory)][string[]]$Files, [string]$Project = "hrm-acceptance", [string[]]$EnvArgs = @())
+    $arguments = @("compose", "-p", $Project) + @($EnvArgs) + @($Files | ForEach-Object { "-f", $_ }) + @("--profile", "full-stack", "config", "--format", "json")
     $text = (& docker @arguments) -join "`n"
     if ($LASTEXITCODE -ne 0) { throw "docker compose config failed for: $($Files -join ', ')" }
     return @(($text | ConvertFrom-Json).services.PSObject.Properties)
@@ -102,15 +102,21 @@ switch ($Action) {
 
         . (Join-Path $scripts "acceptance-local-env.ps1")
         Import-AcceptanceLocalEnvironment -RepoRoot $RepoRoot
+        # PLAN-69 (P-9): the acceptance chain needs the role, migrator and broker passwords of its env file (.env.acceptance); the
+        # prod-like chain's missing keys are generated as acceptance-reset.ps1 does (names printed, values never).
+        Write-AcceptanceStackEnvFile -RepoRoot $RepoRoot -ComposeFiles $prodLikeFiles | Out-Null
+        $stackEnvArgs = @(Get-AcceptanceComposeEnvArgs -RepoRoot $RepoRoot)
         $services = New-Object System.Collections.Generic.List[string]
         $local = New-Object System.Collections.Generic.List[string]
         $thirdParty = New-Object System.Collections.Generic.List[string]
-        foreach ($service in @(Get-ComposeServices -Files $prodLikeFiles)) {
+        foreach ($service in @(Get-ComposeServices -Files $prodLikeFiles -EnvArgs $stackEnvArgs)) {
             $image = [string](Get-AcceptanceProperty $service.Value "image")
             if ($null -ne (Get-AcceptanceProperty $service.Value "build")) {
                 if ([string]::IsNullOrWhiteSpace($image)) { [void]$services.Add("hrm-acceptance-$($service.Name):latest") }
                 else { [void]$local.Add($image) }
             }
+            # PLAN-69 (P-9): hrm-bootstrap runs the migrator image this script builds above (no build key in the chain): not pulled.
+            elseif ($image -eq $migrateImage) { continue }
             elseif ($image) { [void]$thirdParty.Add($image) }
         }
         foreach ($service in @(Get-ComposeServices -Files $baseFiles -Project "hrmanagement")) {

@@ -1,3 +1,5 @@
+using HRManagement.SharedKernel.Tenancy;
+using HRManagement.ServiceDefaults.Tenancy;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
 using HRManagement.ServiceDefaults;
@@ -47,6 +49,9 @@ builder.Services.AddModuleAuthentication(builder.Configuration, builder.Environm
 builder.Services.AddHrManagementAuthorizationPolicies();
 builder.Services.AddHrServiceHealthChecks<ArchiveDbContext>(builder.Configuration);
 
+// PLAN-69 (P-5): the agencies this service knows (KnownTenants), the registry its system work loops over.
+builder.Services.AddKnownTenants<ArchiveDbContext>();
+
 var app = builder.Build();
 app.UseHrProductionMiddleware(app.Configuration);
 
@@ -61,7 +66,11 @@ try
         if (seedProfile == SeedProfile.Acceptance)
             await AcceptanceArchiveSeeder.SeedAsync(archiveDb);
         else
+        {
+            // PLAN-69 (P-6): the demo profile's seeds write the national tenant's rows (AcceptanceSeedExecution.TenantId) inside it.
+            using var national = TenantIdFlow.Enter(TenantDefaults.DefaultTenantId);
             await DemoArchiveSeeder.SeedAsync(archiveDb);
+        }
     }
 }
 catch (Exception ex) when (seedProfile != SeedProfile.Acceptance)

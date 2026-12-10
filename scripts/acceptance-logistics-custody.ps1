@@ -59,7 +59,7 @@ WHERE a.""TagNumber"" = '$assetTag'
 ORDER BY r.""CreatedAt"" DESC
 LIMIT 1;
 "@
-    $raw = docker exec $PostgresContainer psql -U postgres -d $LogisticsDb -t -A -F '|' -c $sql 2>$null
+    $raw = docker exec $PostgresContainer psql -U hrm_backup -d $LogisticsDb -t -A -F '|' -c $sql 2>$null
     if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($raw)) { return $null }
     $parts = $raw.Trim().Split('|')
     return @{

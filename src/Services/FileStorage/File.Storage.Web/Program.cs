@@ -1,3 +1,4 @@
+using HRManagement.ServiceDefaults.Tenancy;
 using File.Storage.Infrastructure.Data;
 using File.Storage.Infrastructure.Jobs;
 using File.Storage.Infrastructure.Services;
@@ -46,6 +47,9 @@ builder.Services.AddServiceMassTransit(builder.Configuration);
 builder.Services.AddModuleAuthentication(builder.Configuration, builder.Environment);
 builder.Services.AddHrManagementAuthorizationPolicies();
 builder.Services.AddHrServiceHealthChecks<FileStorageDbContext>(builder.Configuration);
+
+// PLAN-69 (P-5): the agencies this service knows (KnownTenants), the registry its system work loops over.
+builder.Services.AddKnownTenants<FileStorageDbContext>();
 
 var app = builder.Build();
 app.UseHrProductionMiddleware(app.Configuration);

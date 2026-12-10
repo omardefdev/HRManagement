@@ -79,7 +79,6 @@ public sealed class CandidatePortalService(
         InSessionTenantAsync(session, async () =>
         {
             var citizen = await db.CitizenApplications
-                .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.PublicCareersPortal)
                 .AsNoTracking()
                 .Where(c => c.Id == session.CitizenApplicationId && c.TenantId == session.TenantId)
                 .Select(c => new
@@ -190,7 +189,6 @@ public sealed class CandidatePortalService(
             Guid? paperId = null;
             if (!string.IsNullOrEmpty(examType) && Enum.TryParse<ExamSessionType>(examType, out var type))
                 paperId = await db.ExamCandidates
-                    .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.PublicCareersPortal)
                     .Where(c => c.TenantId == session.TenantId && c.RecruitmentApplicationId == appId && c.ExamType == type)
                     .Select(c => (Guid?)c.Id)
                     .FirstOrDefaultAsync(ct);
@@ -205,18 +203,15 @@ public sealed class CandidatePortalService(
         if (app.CompetitionId is not Guid competitionId)
             return null;
         var competition = await db.RecruitmentCompetitions
-            .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.PublicCareersPortal)
             .AsNoTracking()
             .FirstAsync(c => c.Id == competitionId && c.TenantId == app.TenantId, ct);
         var preferences = await db.CompetitionPreferences
-            .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.PublicCareersPortal)
             .AsNoTracking()
             .Where(p => p.TenantId == app.TenantId && p.RecruitmentApplicationId == app.Id)
             .OrderBy(p => p.Order)
             .Select(p => $"{p.Order}. {p.CompetitionLine!.Title} ({p.CompetitionLine.GradeCode})")
             .ToListAsync(ct);
         var papers = await db.ExamCandidates
-            .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.PublicCareersPortal)
             .AsNoTracking()
             .Where(c => c.TenantId == app.TenantId && c.RecruitmentApplicationId == app.Id)
             .OrderBy(c => c.ExamSession!.ScheduledAt)
@@ -228,7 +223,6 @@ public sealed class CandidatePortalService(
         if (competition.CurrentResultVersionId is Guid versionId)
         {
             var row = await db.CompetitionResults
-                .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.PublicCareersPortal)
                 .AsNoTracking()
                 .Where(r => r.TenantId == app.TenantId && r.ResultVersionId == versionId && r.RecruitmentApplicationId == app.Id)
                 .Select(r => new { r.FinalScore, r.OverallRank, r.Outcome, r.ResultVersion!.PublishedAt })
@@ -243,7 +237,6 @@ public sealed class CandidatePortalService(
 
         var deadline = CompetitionWorkflowRules.ObjectionDeadlineUtc(competition.ResultsFirstPublishedAt, competition.ObjectionWindowDays);
         var objection = await db.RecruitmentAppeals
-            .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.PublicCareersPortal)
             .AsNoTracking()
             .Where(a => a.TenantId == app.TenantId && a.RecruitmentApplicationId == app.Id && a.Kind == RecruitmentAppealKind.ResultObjection)
             .OrderByDescending(a => a.CreatedAt)
@@ -263,13 +256,12 @@ public sealed class CandidatePortalService(
         if (app.CompetitionLineId is not null && app.Status is RecruitmentApplicationStatus.Ranked or RecruitmentApplicationStatus.OfferExtended
             or RecruitmentApplicationStatus.OfferAccepted or RecruitmentApplicationStatus.Hired)
         {
-            var lineTitle = await db.CompetitionLines.IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.PublicCareersPortal)
+            var lineTitle = await db.CompetitionLines
                 .Where(l => l.Id == app.CompetitionLineId && l.TenantId == app.TenantId).Select(l => l.Title).FirstOrDefaultAsync(ct);
             allocation = $"مرشح للتعيين على {lineTitle}";
         }
         var reserves = app.Status == RecruitmentApplicationStatus.ReserveListed
             ? await db.CompetitionReserveEntries
-                .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.PublicCareersPortal)
                 .AsNoTracking()
                 .Where(e => e.TenantId == app.TenantId && e.RecruitmentApplicationId == app.Id && e.Status == CompetitionReserveEntryStatus.Active)
                 .Select(e => new { e.CompetitionLine!.Title, e.ReserveUntil })
@@ -328,7 +320,6 @@ public sealed class CandidatePortalService(
                 return CandidatePortalActionResult.Fail(string.Empty, NoOfferMessage);
 
             var citizenName = await db.CitizenApplications
-                .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.PublicCareersPortal)
                 .Where(c => c.Id == session.CitizenApplicationId && c.TenantId == session.TenantId)
                 .Select(c => c.FullName)
                 .FirstOrDefaultAsync(ct);
@@ -561,7 +552,7 @@ public sealed class CandidatePortalService(
     /// </summary>
     internal static async Task<T> InSessionTenantAsync<T>(CandidatePortalContext session, Func<Task<T>> action)
     {
-        var previous = TenantIdFlow.Get();
+        var previous = TenantIdFlow.Capture();
         TenantIdFlow.Set(session.TenantId);
         try
         {
@@ -569,7 +560,7 @@ public sealed class CandidatePortalService(
         }
         finally
         {
-            TenantIdFlow.Set(previous);
+            previous.Dispose();
         }
     }
 
@@ -649,7 +640,6 @@ public sealed class CandidatePortalService(
         {
             // HCM-031 (PLAN-31): documents can be added while the competition still takes applications.
             var competition = await db.RecruitmentCompetitions
-                .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.PublicCareersPortal)
                 .AsNoTracking()
                 .FirstAsync(c => c.Id == competitionId && c.TenantId == app.TenantId, ct);
             if (HR.Core.Infrastructure.Services.Recruitment.Competitions.CompetitionIntakeService.IntakeError(
@@ -662,7 +652,6 @@ public sealed class CandidatePortalService(
         if (app.Requisition is null)
             return DocumentsClosedMessage;
         var closingDate = await db.CitizenApplications
-            .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.PublicCareersPortal)
             .Where(c => c.Id == session.CitizenApplicationId && c.TenantId == session.TenantId)
             .Select(c => c.PublicJobPosting != null ? c.PublicJobPosting.ClosingDate : null)
             .FirstOrDefaultAsync(ct);

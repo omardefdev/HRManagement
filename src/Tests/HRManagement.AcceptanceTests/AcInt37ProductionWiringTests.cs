@@ -638,7 +638,9 @@ public class AcInt37ProductionWiringTests
 
             var compose = Path.Combine(copy, "docker-compose.yml");
             var text = await File.ReadAllTextAsync(compose);
-            var broken = Regex.Replace(text, @"(?m)^      Integration__HrCoreBaseUrl: http://hr-core-web:8080\r?\n(?=      HrGateway__InternalBaseUrl)", "");
+            // PLAN-69 (P4): hr-contracts-web's HR.Core URL is now followed by its File.Storage URL (the file-reference client calls
+            // File.Storage directly, no gateway URL); the pattern still removes that one line of that one service.
+            var broken = Regex.Replace(text, @"(?m)^      Integration__HrCoreBaseUrl: http://hr-core-web:8080\r?\n(?=      Integration__FileStorageBaseUrl)", "");
             Assert.NotEqual(text, broken);
             await File.WriteAllTextAsync(compose, broken);
             var (badExit, badOutput) = await PowerShellAsync(Path.Combine(copy, "scripts", "int037-wiring-check.ps1"), $"-RepoRoot \"{copy}\" -SkipKubernetes");
@@ -699,6 +701,7 @@ public class AcInt37ProductionWiringTests
     {
         var name = $"int037-{service}-{Guid.NewGuid():N}"[..40];
         var args = new List<string> { "compose", "-p", Project, "--project-directory", RepoRoot };
+        args.AddRange(AcceptanceHarness.StackEnvArgs);
         foreach (var f in ComposeFiles) args.AddRange(["-f", Path.Combine(RepoRoot, f)]);
         args.AddRange(["--profile", "full-stack", "run", "-d", "--no-deps", "--name", name]);
         foreach (var e in environment) args.AddRange(["-e", e]);

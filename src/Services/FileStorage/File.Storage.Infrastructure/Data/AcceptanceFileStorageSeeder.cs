@@ -26,12 +26,12 @@ public static class AcceptanceFileStorageSeeder
 
         foreach (var agency in AcceptanceSeedCatalog.Agencies)
         {
+            // PLAN-69 (P-6): the agency's receipt, its files and their count, all inside the agency.
+            using var frame = AcceptanceSeedExecution.Push(agency);
             if (!await AcceptanceSeedReceiptStore.ShouldApplyAsync(db, agency.Id, nameof(FileStorageDbContext), ct))
                 continue;
-            using var frame = AcceptanceSeedExecution.Push(agency);
             var expected = agency.Volume.Files;
             var existing = await db.Files
-                .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.SeedInitialization)
                 .CountAsync(f => f.TenantId == agency.Id && f.ObjectKey.StartsWith("acceptance-v2/"), ct);
             if (existing == expected)
             {

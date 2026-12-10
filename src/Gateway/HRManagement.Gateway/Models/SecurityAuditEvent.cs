@@ -11,6 +11,9 @@ public sealed class SecurityAuditEvent
     public string? Resource { get; set; }
     public string? DetailJson { get; set; }
     public Guid? TenantId { get; set; }
+
+    /// <summary>PLAN-69 (P-5): the event had no agency; kept under the platform (national) tenant (see GatewayAuditEntry.WithoutAgency).</summary>
+    public bool WithoutAgency { get; set; }
 }
 
 public static class SecurityAuditEventTypes

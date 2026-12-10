@@ -25,6 +25,38 @@ public static class HrGatewayConfigurationExtensions
         return baseUrl.TrimEnd('/');
     }
 
+    /// <summary>
+    /// PLAN-69 (P-8): File.Storage's own address for the file-reference client, as File.Storage's other service callers have it
+    /// (<c>Integration:FileStorageBaseUrl</c>, e.g. http://file-storage-web:8080). Through the gateway the call carried a token whose
+    /// audience the gateway refuses, became anonymous and was never delivered.
+    /// </summary>
+    public const string FileStorageBaseUrlKey = "Integration:FileStorageBaseUrl";
+
+    public static string RequireFileStorageBaseUrl(IConfiguration configuration)
+    {
+        var baseUrl = configuration[FileStorageBaseUrlKey]?.Trim();
+        if (string.IsNullOrWhiteSpace(baseUrl))
+        {
+            throw new InvalidOperationException(
+                $"{FileStorageBaseUrlKey} is required for server-side File API calls (RegisterReferenceAsync).");
+        }
+
+        if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var uri))
+        {
+            throw new InvalidOperationException(
+                $"{FileStorageBaseUrlKey} must be an absolute URL (e.g. http://file-storage-web:8080).");
+        }
+
+        if (IsRunningInContainer() && IsLocalhost(uri))
+        {
+            throw new InvalidOperationException(
+                $"{FileStorageBaseUrlKey} must use Docker service DNS (e.g. http://file-storage-web:8080) when running in a container. " +
+                $"Current value: {baseUrl}");
+        }
+
+        return baseUrl.TrimEnd('/');
+    }
+
     internal static void ValidateInternalBaseUrlForContainer(string baseUrl, Uri? uri = null)
     {
         uri ??= new Uri(baseUrl, UriKind.Absolute);

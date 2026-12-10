@@ -32,21 +32,29 @@ public class Hcm030CandidateRetentionIntegrationTests(Hcm026PostgresFixture fixt
         var seedA = await SeedAsync(tenantA, duePairs: 110, closedAt);
         var seedB = await SeedAsync(tenantB, duePairs: 15, closedAt);
 
-        // The class has its own database, but other tenants' rows must not matter: count only what the run reports per tenant.
-        IReadOnlyList<CandidateRetentionRun>? runs = null;
-        await using (var db = fixture.CreateContext(Guid.Empty))
+        // PLAN-69 (P-5): the job takes the leader lock once and runs the retention inside each agency in turn (TenantScope), one run
+        // per agency; the class has its own database, and other tenants' rows must not matter.
+        var runs = new List<CandidateRetentionRun>();
+        await using (var leader = fixture.CreateContext(Guid.Empty))
         {
             var acquired = await AdvisoryLeaderElection.TryRunAsLeaderAsync(
-                db,
+                leader,
                 CandidateRetentionJob.AdvisoryLockKey,
-                async ct => runs = await Service(db).RunAsync(
-                    new CandidateRetentionRunRequest(now, Apply: true, CandidateRetentionRun.JobTrigger), ct));
+                async ct =>
+                {
+                    foreach (var tenant in new[] { tenantA, tenantB })
+                    {
+                        using var inAgency = TenantIdFlow.Enter(tenant);
+                        await using var db = fixture.CreateContext(tenant);
+                        runs.AddRange(await Service(db).RunAsync(
+                            new CandidateRetentionRunRequest(now, Apply: true, CandidateRetentionRun.JobTrigger, TenantId: tenant), ct));
+                    }
+                });
             Assert.True(acquired);
         }
 
-        Assert.NotNull(runs);
-        var runA = runs!.Single(r => r.TenantId == tenantA);
-        var runB = runs!.Single(r => r.TenantId == tenantB);
+        var runA = runs.Single(r => r.TenantId == tenantA);
+        var runB = runs.Single(r => r.TenantId == tenantB);
         Assert.False(runA.DryRun);
         Assert.Equal(110, runA.DueCount);
         Assert.Equal(110, runA.AnonymizedCount);
@@ -59,11 +67,12 @@ public class Hcm030CandidateRetentionIntegrationTests(Hcm026PostgresFixture fixt
         await AssertTenantAsync(seedB);
 
         // A second run (dry or not) finds nothing left to do.
-        await using (var db = fixture.CreateContext(Guid.Empty))
+        foreach (var tenant in new[] { tenantA, tenantB })
         {
-            var again = await Service(db).RunAsync(new CandidateRetentionRunRequest(now, Apply: true, CandidateRetentionRun.JobTrigger));
-            Assert.Equal(0, again.Single(r => r.TenantId == tenantA).DueCount);
-            Assert.Equal(0, again.Single(r => r.TenantId == tenantB).DueCount);
+            using var inAgency = TenantIdFlow.Enter(tenant);
+            await using var db = fixture.CreateContext(tenant);
+            var again = await Service(db).RunAsync(new CandidateRetentionRunRequest(now, Apply: true, CandidateRetentionRun.JobTrigger, TenantId: tenant));
+            Assert.Equal(0, again.Single(r => r.TenantId == tenant).DueCount);
         }
         await using (var check = fixture.CreateContext(tenantA))
             Assert.Equal(2, await check.CandidateRetentionRuns.CountAsync());

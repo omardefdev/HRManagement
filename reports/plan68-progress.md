@@ -394,11 +394,31 @@ Finished (UTC) P8: 2026-12-09T02:16:42Z
 - reports/plan68-final-report.md written (Actions: 2,039 job-minutes before the evidence PR).
 - 2026-12-09T04:21:00Z: the report and this file committed on the evidence branch; gitleaks; push; the evidence PR.
 
+## Merge note (P9's end)
+
+Merged by agent on owner instruction (UTC): 2026-12-09T05:23:17Z — PR #72 (`gh pr merge 72 --merge`), merge commit `4668ae29`.
+
+- **PR #71** https://github.com/omardefdev/HRManagement/pull/71 (`release/plan-68`): 19/19 checks green on `1001e312` (run
+  48194125059, 00:13 -> 01:25Z); merged 2026-12-09T02:17:11Z, `4f4bf961`. Earlier runs of the PR: 83e98666 (48147606977, cancelled
+  by the next push), 34fd0d04 (48157759899, green). The push run 48211831074 reused the PR's run.
+- **main's full run** 48211888199 (workflow_dispatch on refs/heads/main, empty inputs, `4f4bf961`): green, 19/19 in its last attempt;
+  attempt 1 lost the CI job to Sep063RehireRulesTests' race and, through it, meta and the merge; the CI job rerun green (attempt 2),
+  meta rerun after it (attempt 3), the same day. The evidence of record.
+- **PR #72** https://github.com/omardefdev/HRManagement/pull/72 (`release/plan-68-evidence`): 19/19 checks green on `9b070676` (run
+  48227993557, 04:22 -> 05:22Z, 60 min, 317 job-minutes, every stage run in full); merged 2026-12-09T05:23:17Z, `4668ae29`. The
+  post-merge push run 48235629157 green (deduplicated).
+- On `main` = `origin/main` = `4668ae29`: `acceptance-baseline-validate.ps1 -Committed` PASS, `v1-doc-truth-validate.ps1` PASS.
+- Actions in all: 2,039 + 317 = 2,356 job-minutes (plus the 1-minute post-merge runs).
+- Cleanup: the keep-awake process (PID 3193126, 21 h 31 min) stopped by its PID; the signature dry run's worktree removed before;
+  the demo runs 83e986664713 (21 containers, 20 healthy, the edge answering); nothing on it changed after P8. Kept, for the owner:
+  the fresh CI clone /home/omar/plan68-ci-clone (and the older ~/plan62/64/65-ci-clone, whose removal this session was refused);
+  the local branches feature/plan-68-wave1-tail, release/plan-68, release/plan-68-evidence (merged).
+- Finished (UTC): 2026-12-09T05:24:54Z — PLAN-68.
+
 ## Status
 
-PR #71 merged (4f4bf961); main's full run 48211888199 green; the evidence PR next. The demo runs 83e986664713.
+PLAN-68 is finished: both PRs merged, main's full run of record green, the demo on 83e986664713.
 
-## Next step
+## Next step (exact)
 
-The evidence PR's checks green -> gh pr merge --merge; main = origin/main; both validators on main; the merge note on the local
-branch docs/plan-68-merge-note; the keep-awake process stopped by its PID.
+None: PLAN-68 is finished. This note stays on the local branch `docs/plan-68-merge-note` (no third PR).

@@ -107,6 +107,11 @@ $env:VPS_SSO_DOMAIN = $SsoDomain
 $env:VPS_TARGET_IP = $TargetIp
 $env:VPS_PICTURE_DIR = $dir
 $env:VPS_PICTURE_DEPLOY_TAG = $DeployTag
+# PLAN-69 (P8): the step is an acceptance test gated on RUN_ACCEPTANCE; without it the step is skipped and an earlier reading of the
+# same label was taken for this one. The tool enables its own step, and refuses a picture.env this run did not write.
+$previousRunAcceptance = $env:RUN_ACCEPTANCE
+$env:RUN_ACCEPTANCE = "true"
+$startedUtc = (Get-Date).ToUniversalTime()
 $testArgs = @("test", (Join-Path $RepoRoot "src/Tests/HRManagement.AcceptanceTests/HRManagement.AcceptanceTests.csproj"),
     "--filter", "FullyQualifiedName~Picture_tool_reads_the_demo_for_the_server_checks", "--nologo", "-v", "q")
 if ($NoBuild) { $testArgs += "--no-build" }
@@ -114,7 +119,14 @@ $null | & dotnet @testArgs
 $code = $LASTEXITCODE
 $env:VPS_PICTURE_DIR = $null
 $env:VPS_PICTURE_DEPLOY_TAG = $null
+$env:RUN_ACCEPTANCE = $previousRunAcceptance
 if ($code -ne 0 -or -not (Test-Path -LiteralPath (Join-Path $dir "picture.env"))) { throw "refresh-picture: the picture step failed (dotnet test exit $code)." }
+foreach ($file in @("picture.env", "tables.json", "declared.json")) {
+    $written = Get-Item -LiteralPath (Join-Path $dir $file) -ErrorAction SilentlyContinue
+    if ($null -eq $written -or $written.LastWriteTimeUtc -lt $startedUtc) {
+        throw "refresh-picture: $file under $Label was not written by this run (the picture step was skipped?): nothing is taken from an earlier reading."
+    }
+}
 $tables = Read-Json (Join-Path $dir "tables.json")
 $what = "a reading for -Compare (artifacts/vps/picture.env unchanged)"
 if ($Baseline) {

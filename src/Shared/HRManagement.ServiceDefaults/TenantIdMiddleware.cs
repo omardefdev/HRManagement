@@ -1,3 +1,4 @@
+using HRManagement.ServiceDefaults.Tenancy;
 using HRManagement.SharedKernel.Tenancy;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -35,6 +36,12 @@ public sealed class TenantIdMiddleware(RequestDelegate next, IConfiguration? con
         try
         {
             await next(context);
+        }
+        catch (AgencyNotEnteredException) when (!context.Response.HasStarted)
+        {
+            // PLAN-69 (D-68-2): a platform admin outside an entered agency reads nothing of any agency (AC-05a: 404).
+            context.Response.Clear();
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
         }
         finally
         {

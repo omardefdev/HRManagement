@@ -1,3 +1,4 @@
+using HRManagement.ServiceDefaults.Tenancy;
 using IDCard.Domain.Entities;
 using HRManagement.ServiceDefaults;
 using HRManagement.SharedKernel.Entities;
@@ -96,6 +97,8 @@ public class IDCardDbContext : TenantAwareDbContext
 
         modelBuilder.ConfigureMassTransitOutbox();
         modelBuilder.ConfigureIntegrationMessageReceipts();
+        // PLAN-69 (P-5): the agencies this service knows (a global table), the registry its system work loops over.
+        modelBuilder.ConfigureKnownTenants();
         modelBuilder.ConfigureUtcDateTimeProperties();
         modelBuilder.ConfigureTenantQueryFilters(this);
     }

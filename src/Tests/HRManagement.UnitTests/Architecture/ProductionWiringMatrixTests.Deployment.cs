@@ -222,7 +222,7 @@ public partial class ProductionWiringMatrixTests
         var files = WiringChecks.ComposeChains(RepoPaths.Root)["production"];
         var broken = ComposeEffectiveEnvironment.Load(RepoPaths.Root, files, (file, text) =>
             file == "docker-compose.yml"
-                ? Regex.Replace(text, @"(?m)^      Integration__HrCoreBaseUrl: http://hr-core-web:8080\r?\n(?=      HrGateway__InternalBaseUrl)", "")
+                ? Regex.Replace(text, @"(?m)^      Integration__HrCoreBaseUrl: http://hr-core-web:8080\r?\n(?=      Integration__FileStorageBaseUrl)", "")
                 : text);
 
         var errors = WiringChecks.CheckComposeChain(Matrix.Value, broken, "production", mandatorySecret: true);

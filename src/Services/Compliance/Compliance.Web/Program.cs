@@ -1,3 +1,4 @@
+using HRManagement.ServiceDefaults.Tenancy;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
 using HRManagement.ServiceDefaults;
@@ -57,6 +58,11 @@ builder.Services.AddServiceMassTransit(
 builder.Services.AddModuleAuthentication(builder.Configuration, builder.Environment);
 builder.Services.AddHrManagementAuthorizationPolicies();
 builder.Services.AddHrServiceHealthChecks<ComplianceDbContext>(builder.Configuration);
+
+// PLAN-69 (P-5): the agencies this service knows (KnownTenants), the registry its system work loops over.
+builder.Services.AddKnownTenants<ComplianceDbContext>();
+// PLAN-69 (P-5): HR.Core's list of agencies at start and once a day (its service account already holds an HR.Core scope).
+builder.Services.AddHrCoreAgencyDirectory(builder.Configuration);
 
 var app = builder.Build();
 app.UseHrProductionMiddleware(app.Configuration);

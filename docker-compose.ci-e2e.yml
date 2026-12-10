@@ -7,6 +7,10 @@
 # 41149141375). Since the fix for final report defect 15 it answers 429 at once instead, which fails the test just the
 # same. 2000 is the clamp maximum and the acceptance stack's value (docker-compose.acceptance.yml); the product default
 # stays 120.
+# PLAN-69 (P-4): Database:Rls:ThrowOnMissingTenant=true on every application, as on the acceptance stacks: a command on a tenant
+# table with neither an agency nor the declared public scope fails its request or job here and names the table. The E2E stack
+# itself stays the developer stack (docker-compose.services.yml: the administrator's connections, migrations at start-up, the
+# demo seed); moving it to the bootstrap and the application roles changes the suite's design and is recorded for QA-H.
 services:
   hr-gateway:
     environment:
@@ -17,42 +21,56 @@ services:
   hr-core-web:
     environment:
       Security__CspMode: "Enforce"
+      Database__Rls__ThrowOnMissingTenant: "true"
   hr-contracts-web:
     environment:
       Security__CspMode: "Enforce"
+      Database__Rls__ThrowOnMissingTenant: "true"
   hr-health-web:
     environment:
       Security__CspMode: "Enforce"
+      Database__Rls__ThrowOnMissingTenant: "true"
   hr-movements-web:
     environment:
       Security__CspMode: "Enforce"
+      Database__Rls__ThrowOnMissingTenant: "true"
   hr-training-web:
     environment:
       Security__CspMode: "Enforce"
+      Database__Rls__ThrowOnMissingTenant: "true"
   payroll-web:
     environment:
       Security__CspMode: "Enforce"
+      Database__Rls__ThrowOnMissingTenant: "true"
   idcard-web:
     environment:
       Security__CspMode: "Enforce"
+      Database__Rls__ThrowOnMissingTenant: "true"
   records-archive-web:
     environment:
       Security__CspMode: "Enforce"
+      Database__Rls__ThrowOnMissingTenant: "true"
   admin-logistics-web:
     environment:
       Security__CspMode: "Enforce"
+      Database__Rls__ThrowOnMissingTenant: "true"
   it-infra-web:
     environment:
       Security__CspMode: "Enforce"
+      Database__Rls__ThrowOnMissingTenant: "true"
   dev-analytics-web:
     environment:
       Security__CspMode: "Enforce"
+      Database__Rls__ThrowOnMissingTenant: "true"
   compliance-web:
     environment:
       Security__CspMode: "Enforce"
+      Database__Rls__ThrowOnMissingTenant: "true"
   auth-directory-web:
     environment:
       Security__CspMode: "Enforce"
+      Database__Rls__ThrowOnMissingTenant: "true"
   file-storage-web:
     environment:
       Security__CspMode: "Enforce"
+      Database__Rls__ThrowOnMissingTenant: "true"

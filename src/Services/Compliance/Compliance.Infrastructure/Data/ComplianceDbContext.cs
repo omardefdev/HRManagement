@@ -1,3 +1,4 @@
+using HRManagement.ServiceDefaults.Tenancy;
 using Compliance.Domain.Entities;
 using HRManagement.ServiceDefaults;
 using HRManagement.SharedKernel.Entities;
@@ -116,6 +117,8 @@ public class ComplianceDbContext : TenantAwareDbContext
 
         modelBuilder.ConfigureMassTransitOutbox();
         modelBuilder.ConfigureIntegrationMessageReceipts();
+        // PLAN-69 (P-5): the agencies this service knows (a global table), the registry its system work loops over.
+        modelBuilder.ConfigureKnownTenants();
         modelBuilder.ConfigureExportJobs();
         modelBuilder.ConfigureUtcDateTimeProperties();
         modelBuilder.ConfigureTenantQueryFilters(this);

@@ -124,7 +124,33 @@ public sealed class GatewayAuditPathScrubMigrationPostgreSqlTests(PostgreSqlFixt
     private static async Task<List<GatewayAuditEntry>> RowsAsync(string connection)
     {
         await using var db = Db(connection);
-        return await db.AuditEntries.AsNoTracking().OrderBy(x => x.Id).ToListAsync();
+        // The columns of the schema this test plants (PLAN-68's): a later plan's column (PLAN-69's WithoutAgency) is not read, as
+        // PLAN-63's rule asks of a migration test.
+        return await db.AuditEntries.AsNoTracking().OrderBy(x => x.Id).Select(x => new GatewayAuditEntry
+        {
+            Id = x.Id,
+            OccurredAtUtc = x.OccurredAtUtc,
+            SequenceNumber = x.SequenceNumber,
+            CorrelationId = x.CorrelationId,
+            UserSub = x.UserSub,
+            UserName = x.UserName,
+            Method = x.Method,
+            Path = x.Path,
+            QueryString = x.QueryString,
+            StatusCode = x.StatusCode,
+            ElapsedMs = x.ElapsedMs,
+            Decision = x.Decision,
+            ClientIp = x.ClientIp,
+            UserAgent = x.UserAgent,
+            TenantId = x.TenantId,
+            ScopeOrgUnitId = x.ScopeOrgUnitId,
+            Reason = x.Reason,
+            ResourceType = x.ResourceType,
+            ResourceId = x.ResourceId,
+            ChainKey = x.ChainKey,
+            PrevHash = x.PrevHash,
+            EventHash = x.EventHash
+        }).ToListAsync();
     }
 
     /// <summary>As <c>AuditChainVerifier</c> walks it: each row's PrevHash is the previous EventHash, and each EventHash its payload's.</summary>

@@ -18,6 +18,8 @@ else.
 |---|---|---|---|
 | `AC-08-pre-migration-orphan.sql` | AC-08: an employee record from before the tenant migration is quarantined by `assign-tenants.ps1` and reported by the reconciliation | The API stamps every new employee with a tenant and an org unit; a record on the PLATFORM tenant with no unit exists only in data from before the migration. A new employee id and national number for each run, so the scenario repeats on one stack without resetting a row. | PLAN-65 (AC-08); the fixture since PLAN-68 |
 | `AC-19-read-model-drift.sql` | AC-19: the analytics reconciliation finds a read model whose fingerprint and schema no longer match its source, dry-run then live | The drift is the scenario itself; no interface writes a wrong fingerprint on purpose. | PLAN-65 (AC-19); the fixture since PLAN-68 |
+| `AC-OPS-69-unknown-agency-row.sql` | AC-OPS-69h: the readiness script refuses a lab database holding one row of an agency no registry knows, naming the table and the count | No interface writes a row of an unknown agency on purpose. | PLAN-69 (AC-OPS-69h) |
+| `AC-OPS-69-unknown-agency-row-remove.sql` | AC-OPS-69h: the planted row is taken away again, so the stack is ready after the scenario | The cleanup of the row above. | PLAN-69 (AC-OPS-69h) |
 
 A fixture changes with its index entry (the hash), in the same commit. A new fixture needs a scenario that cannot be made through an
 interface, its reason and its owner here; it is never a way to reset a state with `UPDATE`.

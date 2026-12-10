@@ -10,8 +10,8 @@ namespace HR.Core.Infrastructure.Services.Recruitment;
 
 /// <summary>
 /// HCM-030 (B3): loads what <see cref="CandidatePublicStatusProjection"/> needs for recruitment applications (active
-/// offer, interviews, events, appeal window) and projects them. On the anonymous public portal the reads bypass the
-/// tenant filter (<see cref="SystemTenantBypassPurpose.PublicCareersPortal"/>) — callers pass ids they already resolved
+/// offer, interviews, events, appeal window) and projects them. On the anonymous public portal the reads run inside the agency the
+/// caller entered (PLAN-69: the portal session's, or the row Track found) — callers pass ids they already resolved
 /// from the candidate's reference and national id.
 /// </summary>
 public sealed class CandidatePublicStatusService(HRCoreDbContext db, IOptions<RecruitmentOptions> options)
@@ -129,6 +129,11 @@ public sealed class CandidatePublicStatusService(HRCoreDbContext db, IOptions<Re
         });
     }
 
-    private static IQueryable<T> Scoped<T>(DbSet<T> set, bool forPublicPortal) where T : class =>
-        forPublicPortal ? set.IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.PublicCareersPortal) : set;
+    // PLAN-69 (P-7): the candidate's status is read inside the agency of the portal's session (or of the row Track found), so the
+    // agency's filter and row-level security apply on both paths.
+    private static IQueryable<T> Scoped<T>(DbSet<T> set, bool forPublicPortal) where T : class
+    {
+        _ = forPublicPortal;
+        return set;
+    }
 }

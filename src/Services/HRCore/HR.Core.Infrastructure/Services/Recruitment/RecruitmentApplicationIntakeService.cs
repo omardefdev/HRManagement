@@ -23,9 +23,9 @@ public class RecruitmentApplicationIntakeService(HRCoreDbContext db)
         bool forPublicPortal = false,
         CancellationToken cancellationToken = default)
     {
-        var requisitions = forPublicPortal
-            ? db.RecruitmentRequisitions.IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.PublicCareersPortal)
-            : db.RecruitmentRequisitions;
+        // PLAN-69 (P-7): the portal calls this inside the agency of the posting or the candidate's session (no bypass).
+        _ = forPublicPortal;
+        var requisitions = db.RecruitmentRequisitions;
         var requisition = await requisitions
             .Include(r => r.FundedPosition)
             .FirstOrDefaultAsync(r => r.Id == requisitionId, cancellationToken);
@@ -97,9 +97,9 @@ public class RecruitmentApplicationIntakeService(HRCoreDbContext db)
     {
         var normalized = nationalId.Trim();
         var hash = nationalIdHash ?? PiiMask.Sha256Hex(normalized);
-        var applications = forPublicPortal
-            ? db.CitizenApplications.IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.PublicCareersPortal)
-            : db.CitizenApplications;
+        // PLAN-69 (P-7): the portal calls this inside the agency of the posting or the candidate's session (no bypass).
+        _ = forPublicPortal;
+        var applications = db.CitizenApplications;
         return await applications.AnyAsync(
             a => a.RequisitionId == requisitionId
                  && (a.NationalId == normalized || a.NationalIdHash == hash),

@@ -69,6 +69,10 @@ namespace HRManagement.Gateway.Data.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
+                    b.Property<string>("LastEventHash")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
                     b.Property<long>("LastSequence")
                         .HasColumnType("bigint");
 
@@ -173,6 +177,9 @@ namespace HRManagement.Gateway.Data.Migrations
                         .HasMaxLength(128)
                         .HasColumnType("character varying(128)");
 
+                    b.Property<bool>("WithoutAgency")
+                        .HasColumnType("boolean");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CorrelationId");
@@ -201,6 +208,9 @@ namespace HRManagement.Gateway.Data.Migrations
                         .HasMaxLength(128)
                         .HasColumnType("character varying(128)");
 
+                    b.Property<Guid?>("AgencyId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("DisplayName")
                         .IsRequired()
                         .HasMaxLength(256)
@@ -211,9 +221,6 @@ namespace HRManagement.Gateway.Data.Migrations
 
                     b.Property<DateTime>("LastSeenAtUtc")
                         .HasColumnType("timestamp with time zone");
-
-                    b.Property<Guid?>("AgencyId")
-                        .HasColumnType("uuid");
 
                     b.HasKey("Sub");
 
@@ -257,6 +264,9 @@ namespace HRManagement.Gateway.Data.Migrations
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("uuid");
 
+                    b.Property<bool>("WithoutAgency")
+                        .HasColumnType("boolean");
+
                     b.HasKey("Id");
 
                     b.HasIndex("EventType");
@@ -264,6 +274,32 @@ namespace HRManagement.Gateway.Data.Migrations
                     b.HasIndex("OccurredAtUtc");
 
                     b.ToTable("security_audit_events", (string)null);
+                });
+
+            modelBuilder.Entity("HRManagement.ServiceDefaults.Tenancy.KnownTenant", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("FirstSeenAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsActive");
+
+                    b.ToTable("KnownTenants", (string)null);
                 });
 
             modelBuilder.Entity("HRManagement.SharedKernel.Evidence.EvidenceArtifact", b =>

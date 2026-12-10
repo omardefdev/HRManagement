@@ -6,10 +6,10 @@
     pwsh scripts/acceptance-quarantine-flow.ps1
 #>
 param(
-    [string]$PostgresHost = $env:POSTGRES_HOST ?? "localhost",
-    [int]$PostgresPort = [int]($env:POSTGRES_PORT ?? "6433"),
-    [string]$PostgresUser = $env:POSTGRES_USER ?? "hrm_ci",
-    [string]$PostgresPassword = $env:POSTGRES_PASSWORD ?? $env:PGPASSWORD,
+    # PLAN-69 (P-9): the stack's PostgreSQL container (default: the hrm-acceptance one). Reads go through hrm_backup, the fixture
+    # through hr_core_db's migrator, the tenant tools through the stack's own roles (their -PostgresContainer mode): never the
+    # administrator.
+    [string]$PostgresContainer = "",
     [string]$HrCoreDatabase = "hr_core_db",
     [string]$ReportPath = "",
     # PLAN-65 (rule 2): a new orphan for each run, so the scenario repeats on one stack without resetting a row.
@@ -33,13 +33,18 @@ if ([string]::IsNullOrWhiteSpace($ReportPath)) {
     }
     $ReportPath = Join-Path $evidenceRoot "AC-08/quarantine-flow.json"
 }
-if ([string]::IsNullOrWhiteSpace($PostgresPassword)) {
-    throw "POSTGRES_PASSWORD is required for the isolated acceptance database."
+if ([string]::IsNullOrWhiteSpace($PostgresContainer)) {
+    $PostgresContainer = docker ps `
+        --filter "label=com.docker.compose.project=hrm-acceptance" `
+        --filter "label=com.docker.compose.service=postgresql" `
+        --format "{{.Names}}" | Select-Object -First 1
+}
+if ([string]::IsNullOrWhiteSpace($PostgresContainer)) {
+    throw "The hrm-acceptance PostgreSQL container is not running."
 }
 
 function Invoke-PgScalar([string]$Sql) {
-    $env:PGPASSWORD = $PostgresPassword
-    $out = & psql -h $PostgresHost -p $PostgresPort -U $PostgresUser -d $HrCoreDatabase -t -A -c $Sql 2>&1
+    $out = docker exec $PostgresContainer psql -X -v ON_ERROR_STOP=1 -U hrm_backup -d $HrCoreDatabase -t -A -c $Sql 2>&1
     if ($LASTEXITCODE -ne 0) { throw "psql failed: $out" }
     return ($out | Out-String).Trim()
 }
@@ -54,7 +59,7 @@ $exists = Invoke-PgScalar "SELECT COUNT(*) FROM `"Employees`" WHERE `"Id`" = '$E
 if ([int]$exists -ne 0) { throw "Employee $EmployeeId exists already: pass a new id (each run seeds its own orphan)." }
 $fixtureRunner = Join-Path $PSScriptRoot "acceptance-apply-fixture.ps1"
 $fixtureRecord = & $fixtureRunner -Fixture "AC-08-pre-migration-orphan" -Database $HrCoreDatabase `
-    -PostgresHost $PostgresHost -PostgresPort $PostgresPort -PostgresUser $PostgresUser -PostgresPassword $PostgresPassword `
+    -PostgresContainer $PostgresContainer -PostgresUser "hr_core_migrator" `
     -EvidenceDir (Split-Path -Parent $ReportPath) `
     -Variables @{ employee_id = $EmployeeId; tenant_id = $DefaultTenantId; national_id = $NationalId; national_id_hash = $NationalIdHash }
 if ($LASTEXITCODE -ne 0) { throw "The fixture AC-08-pre-migration-orphan was not applied (see the runner's line above)." }
@@ -63,13 +68,13 @@ Write-Host "Seeded orphan employee $EmployeeId on PLATFORM tenant (fixture $($fi
 
 # 2. assign-tenants (dry-run then live)
 $assignScript = Join-Path $PSScriptRoot "assign-tenants.ps1"
-& $assignScript -PostgresHost $PostgresHost -PostgresPort $PostgresPort -PostgresUser $PostgresUser -PostgresPassword $PostgresPassword -DryRun | Out-Null
-& $assignScript -PostgresHost $PostgresHost -PostgresPort $PostgresPort -PostgresUser $PostgresUser -PostgresPassword $PostgresPassword | Out-Null
+& $assignScript -PostgresContainer $PostgresContainer -HrCoreDatabase $HrCoreDatabase -DryRun | Out-Null
+& $assignScript -PostgresContainer $PostgresContainer -HrCoreDatabase $HrCoreDatabase | Out-Null
 
 # 3. reconcile report
 $reconcileScript = Join-Path $PSScriptRoot "reconcile-tenants.ps1"
 $reconcileBefore = Join-Path (Split-Path $ReportPath) "reconcile-before.json"
-& $reconcileScript -PostgresHost $PostgresHost -PostgresPort $PostgresPort -PostgresUser $PostgresUser -PostgresPassword $PostgresPassword -ReportPath $reconcileBefore | Out-Null
+& $reconcileScript -PostgresContainer $PostgresContainer -HrCoreDatabase $HrCoreDatabase -ReportPath $reconcileBefore | Out-Null
 
 $entryId = Invoke-PgScalar @"
 SELECT "Id"::text FROM "TenantQuarantineEntries"

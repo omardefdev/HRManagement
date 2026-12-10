@@ -76,7 +76,8 @@ public class FileUploadLifecycleIntegrationTests
                     ["ConnectionStrings:HRCoreDb"] = $"Data Source={_hrCoreDbPath}",
                     ["HrAuth:BehindGateway"] = "true",
                     ["Keycloak:Authority"] = "http://localhost:8080/realms/hrmanagement",
-                    ["HrGateway:InternalBaseUrl"] = "http://localhost:5200"
+                    ["HrGateway:InternalBaseUrl"] = "http://localhost:5200",
+                    ["Integration:FileStorageBaseUrl"] = "http://localhost:56129"
                 });
             });
 

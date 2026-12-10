@@ -1,3 +1,4 @@
+using HRManagement.ServiceDefaults.Tenancy;
 using HR.Contracts.Application.Abstractions;
 using HR.Contracts.Application.Features.HireCases;
 using HR.Contracts.Domain.Enums;
@@ -45,12 +46,12 @@ public sealed class HireCommencementWatcher(
     IOptions<HireCommencementOptions> options,
     ILogger<HireCommencementWatcher> logger)
 {
+    /// <summary>PLAN-69 (P-5): the overdue appointments of the agency the caller entered (the job loops over the known agencies).</summary>
     public async Task<int> FlagOverdueAsync(DateOnly todayUtc, CancellationToken ct = default)
     {
         var deadline = todayUtc.AddDays(-Math.Max(0, options.Value.CommencementDeadlineDays));
 
         var candidates = await db.ServiceTransactions
-            .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.BackgroundQueueProcessing)
             .Where(t => t.TransactionType == ServiceTransactionType.Appointment
                         && t.State != ServiceTransactionState.Archived
                         && t.State != ServiceTransactionState.Cancelled
@@ -64,7 +65,6 @@ public sealed class HireCommencementWatcher(
 
         var employeeIds = candidates.Select(t => t.EmployeeId).Distinct().ToList();
         var commenced = (await db.CommencementRecords
-                .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.BackgroundQueueProcessing)
                 .Where(c => employeeIds.Contains(c.EmployeeId))
                 .Select(c => c.EmployeeId)
                 .ToListAsync(ct))
@@ -123,8 +123,11 @@ public sealed class HireCommencementWatchJob(
                     await AdvisoryLeaderElection.TryRunAsLeaderAsync(
                         db,
                         AdvisoryLockKeys.HireCommencementWatch,
-                        ct => scope.ServiceProvider.GetRequiredService<HireCommencementWatcher>()
-                            .FlagOverdueAsync(DateOnly.FromDateTime(DateTime.UtcNow), ct),
+                        // PLAN-69 (P-5): the leader lock once; each known agency inside itself and a scope of its own, so its
+                        // appointments are read under row-level security and each intervention message carries its agency.
+                        ct => TenantScope.RunForEachAsync(scopeFactory, "hire-commencement-watch",
+                            (sp, _, c) => sp.GetRequiredService<HireCommencementWatcher>().FlagOverdueAsync(DateOnly.FromDateTime(DateTime.UtcNow), c),
+                            ct, logger),
                         stoppingToken);
                 }
                 catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)

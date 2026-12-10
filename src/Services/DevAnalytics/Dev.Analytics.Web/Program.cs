@@ -1,3 +1,4 @@
+using HRManagement.ServiceDefaults.Tenancy;
 using Dev.Analytics.Infrastructure.Consumers;
 using Dev.Analytics.Infrastructure.Data;
 using HRManagement.ServiceDefaults;
@@ -45,6 +46,9 @@ builder.Services.AddServiceMassTransit(
 builder.Services.AddModuleAuthentication(builder.Configuration, builder.Environment);
 builder.Services.AddHrManagementAuthorizationPolicies();
 builder.Services.AddHrServiceHealthChecks<AnalyticsDbContext>(builder.Configuration);
+
+// PLAN-69 (P-5): the agencies this service knows (KnownTenants), the registry its system work loops over.
+builder.Services.AddKnownTenants<AnalyticsDbContext>();
 
 var app = builder.Build();
 app.UseHrProductionMiddleware(app.Configuration);

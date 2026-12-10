@@ -41,8 +41,9 @@ public static class AcceptanceSeedExecution
         ArgumentNullException.ThrowIfNull(agency);
         var previous = CurrentValue.Value;
         CurrentValue.Value = agency;
-        TenantIdFlow.Set(agency.Id);
-        return new PopScope(previous);
+        // PLAN-69 (P-6): the agency's seed runs inside it (every command carries it); disposing restores the frame that was there
+        // before (HR.Core's national start-up frame, not "none").
+        return new PopScope(previous, TenantIdFlow.Enter(agency.Id));
     }
 
     public static Random CreateRandom(string purpose)
@@ -52,7 +53,7 @@ public static class AcceptanceSeedExecution
         return new Random(BitConverter.ToInt32(hash, 0));
     }
 
-    private sealed class PopScope(AcceptanceAgency? previous) : IDisposable
+    private sealed class PopScope(AcceptanceAgency? previous, IDisposable agencyFrame) : IDisposable
     {
         private bool _disposed;
 
@@ -62,7 +63,7 @@ public static class AcceptanceSeedExecution
                 return;
 
             CurrentValue.Value = previous;
-            TenantIdFlow.Set(previous?.Id);
+            agencyFrame.Dispose();
             _disposed = true;
         }
     }

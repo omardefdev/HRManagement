@@ -1,3 +1,4 @@
+using HRManagement.ServiceDefaults.Tenancy;
 using HRManagement.ServiceDefaults;
 using HRManagement.SharedKernel.Tenancy;
 using Microsoft.EntityFrameworkCore;
@@ -742,6 +743,8 @@ public class PayrollDbContext : TenantAwareDbContext
         modelBuilder.ConfigureExportJobs();
         modelBuilder.ConfigureMassTransitOutbox();
         modelBuilder.ConfigureIntegrationMessageReceipts();
+        // PLAN-69 (P-5): the agencies this service knows (a global table), the registry its system work loops over.
+        modelBuilder.ConfigureKnownTenants();
         modelBuilder.ConfigureIdempotencyRecords();
         modelBuilder.ConfigureUtcDateTimeProperties();
         modelBuilder.ConfigureTenantQueryFilters(this);

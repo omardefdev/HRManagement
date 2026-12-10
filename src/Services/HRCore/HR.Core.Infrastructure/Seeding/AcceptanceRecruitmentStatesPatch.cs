@@ -44,13 +44,14 @@ public static class AcceptanceRecruitmentStatesPatch
     public static async Task ApplyAsync(HRCoreDbContext db, ILogger? logger = null, CancellationToken ct = default)
     {
         var agencyId = AcceptanceSeedIds.AgencyAId;
-        if (!await All(db.Tenants).AnyAsync(t => t.Id == agencyId, ct))
+        if (!await db.Tenants.AnyAsync(t => t.Id == agencyId, ct))
             return;
-        if (await All(db.RecruitmentRequisitions).AnyAsync(r => r.Id == AcceptanceSeedIds.RecruitmentStatesDraftRequisitionId, ct))
+        // PLAN-69 (P-6): the patch, its existence checks included, runs inside agency A (under row-level security a check outside it
+        // sees nothing, and a second start would insert the same ids again).
+        using var inAgency = TenantIdFlow.Enter(agencyId);
+        if (await db.RecruitmentRequisitions.AnyAsync(r => r.Id == AcceptanceSeedIds.RecruitmentStatesDraftRequisitionId, ct))
             return;
 
-        var previousTenant = TenantIdFlow.Get();
-        TenantIdFlow.Set(agencyId);
         try
         {
             using (db.SuppressApplicationEvents())
@@ -60,13 +61,10 @@ public static class AcceptanceRecruitmentStatesPatch
         }
         finally
         {
-            TenantIdFlow.Set(previousTenant);
             db.ChangeTracker.Clear();
         }
     }
 
-    private static IQueryable<T> All<T>(DbSet<T> set) where T : class =>
-        set.IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.SeedInitialization);
 
     private static async Task SeedAsync(HRCoreDbContext db, Guid tenant, ILogger? logger, CancellationToken ct)
     {
@@ -286,8 +284,8 @@ public static class AcceptanceRecruitmentStatesPatch
         CancellationToken ct)
     {
         var personaEmployees = AcceptancePersonaCatalog.Personas.Where(p => p.Employee is not null).Select(p => p.Employee!.Id).ToHashSet();
-        var committeeEmployees = await All(db.SelectionCommitteeMembers).Select(m => m.EmployeeId).Distinct().ToListAsync(ct);
-        var candidates = await All(db.Employees)
+        var committeeEmployees = await db.SelectionCommitteeMembers.Select(m => m.EmployeeId).Distinct().ToListAsync(ct);
+        var candidates = await db.Employees
             .Where(e => e.TenantId == tenant && e.CurrentStatus == EmploymentStatus.Active && !committeeEmployees.Contains(e.Id))
             .OrderBy(e => e.Id)
             .Select(e => e.Id)

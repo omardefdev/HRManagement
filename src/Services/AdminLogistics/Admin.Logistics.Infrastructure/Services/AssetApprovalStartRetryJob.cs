@@ -1,3 +1,4 @@
+using HRManagement.ServiceDefaults.Tenancy;
 using Admin.Logistics.Domain.Entities;
 using Admin.Logistics.Domain.Enums;
 using Admin.Logistics.Infrastructure.Data;
@@ -71,29 +72,16 @@ public sealed class AssetApprovalStartRetryJob(
         var tenants = await FindTenantsAsync(db, ct);
         var (linked, waiting, intervention) = (0, 0, 0);
 
-        foreach (var tenantId in tenants)
+        // PLAN-69 (P-5): each agency inside itself (TenantScope); one agency's failure must not hide the others.
+        await TenantScope.RunForTenantsAsync(scopeFactory, "asset-approval-start-retry", tenants, async (_, tenantId, c) =>
         {
-            var previous = TenantIdFlow.Get();
-            TenantIdFlow.Set(tenantId);
-            try
-            {
-                linked += await RetryTenantAsync(ct);
+            linked += await RetryTenantAsync(c);
 
-                var (tenantWaiting, tenantIntervention) = await CountAsync(ct);
-                AssetApprovalMetrics.Set(tenantId, tenantWaiting, tenantIntervention);
-                waiting += tenantWaiting;
-                intervention += tenantIntervention;
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                // One tenant's failure must not hide the others.
-                logger.LogError(ex, "Asset approval start failed for tenant {TenantId}.", tenantId);
-            }
-            finally
-            {
-                TenantIdFlow.Set(previous);
-            }
-        }
+            var (tenantWaiting, tenantIntervention) = await CountAsync(c);
+            AssetApprovalMetrics.Set(tenantId, tenantWaiting, tenantIntervention);
+            waiting += tenantWaiting;
+            intervention += tenantIntervention;
+        }, ct, logger);
 
         logger.LogInformation(
             "Asset approval start: {Tenants} tenant(s), {Linked} linked, {Waiting} waiting, {Intervention} need intervention.",

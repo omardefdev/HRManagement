@@ -30,6 +30,15 @@ public static class AcceptanceHarness
 {
     public static string RepoRoot => E2eSeed.RepoRoot;
 
+    /// <summary>
+    /// PLAN-69 (P-9): the env file of the hrm-acceptance stacks (the role and broker passwords the applications connect with), written
+    /// by scripts/acceptance-up.ps1. Every docker compose call on those stacks passes it, as the scripts do.
+    /// </summary>
+    public static string StackEnvFile => Path.Combine(RepoRoot, ".env.acceptance");
+
+    /// <summary>The <c>--env-file</c> arguments of <see cref="StackEnvFile"/> (none when the stack was not started from this checkout).</summary>
+    public static string[] StackEnvArgs => File.Exists(StackEnvFile) ? ["--env-file", StackEnvFile] : [];
+
     /// <summary>Where this run writes evidence; the job points it away from the committed folder (PLAN-41, P-12a).</summary>
     public static string EvidenceRoot =>
         Environment.GetEnvironmentVariable("ACCEPTANCE_EVIDENCE_DIR") ?? Path.Combine(RepoRoot, "acceptance-evidence");
@@ -198,6 +207,13 @@ public static class AcceptanceHarness
     /// </summary>
     public static Task<HttpClient> CreateAttendanceClientAsync(E2ePersona persona, string correlationId) =>
         CreateAntiforgeryClientAsync(persona, correlationId, "api/hr-core/api/attendance/periods/antiforgery");
+
+    /// <summary>
+    /// PLAN-69: a bearer client for HR.Core's quarantine reconciliation (AC-08): its resolution validates an antiforgery token, which
+    /// this client fetches from <c>api/tenant-quarantine/antiforgery</c> and sends on every call.
+    /// </summary>
+    public static Task<HttpClient> CreateQuarantineClientAsync(E2ePersona persona, string correlationId) =>
+        CreateAntiforgeryClientAsync(persona, correlationId, "api/hr-core/api/tenant-quarantine/antiforgery");
 
     /// <summary>A bearer client that holds the antiforgery cookie of <paramref name="tokenPath"/> and sends its request token.</summary>
     private static async Task<HttpClient> CreateAntiforgeryClientAsync(E2ePersona persona, string correlationId, string tokenPath)

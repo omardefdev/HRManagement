@@ -21,6 +21,13 @@ public sealed class GatewayAuditEntry
     /// <summary>JWT tenant_id at decision time (AC-03).</summary>
     public Guid? TenantId { get; set; }
 
+    /// <summary>
+    /// PLAN-69 (P-5): the request had no agency (anonymous, a platform admin outside a session). Under row-level security a row
+    /// needs one, so it is kept under the platform (national) tenant with this mark: an agency's auditor never sees it, the platform
+    /// does, as before. Part of the hash only when set.
+    /// </summary>
+    public bool WithoutAgency { get; set; }
+
     /// <summary>Caller scope_org_unit_id when scoped (AC-03).</summary>
     public Guid? ScopeOrgUnitId { get; set; }
 

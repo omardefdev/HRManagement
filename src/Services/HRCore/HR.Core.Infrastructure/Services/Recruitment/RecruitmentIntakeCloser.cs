@@ -20,7 +20,6 @@ public sealed class RecruitmentIntakeCloser(HRCoreDbContext db, ILogger<Recruitm
         // Requisitions attached to a competition are closed by the competition pass above (their closing date is the
         // competition's; they have no posting or vacancy of their own).
         var expired = await db.RecruitmentRequisitions
-            .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.BackgroundQueueProcessing)
             .Where(r => r.Status == RequisitionStatus.Published
                 && r.ApplicationClosingDate != null
                 && r.ApplicationClosingDate < todayUtc
@@ -32,11 +31,9 @@ public sealed class RecruitmentIntakeCloser(HRCoreDbContext db, ILogger<Recruitm
 
         var ids = expired.Select(r => r.Id).ToList();
         var postings = await db.PublicJobPostings
-            .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.BackgroundQueueProcessing)
             .Where(p => p.RequisitionId != null && ids.Contains(p.RequisitionId.Value) && p.IsPublished)
             .ToListAsync(ct);
         var vacancies = await db.InternalVacancies
-            .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.BackgroundQueueProcessing)
             .Where(v => v.RequisitionId != null && ids.Contains(v.RequisitionId.Value) && v.IsOpen)
             .ToListAsync(ct);
 
@@ -59,7 +56,6 @@ public sealed class RecruitmentIntakeCloser(HRCoreDbContext db, ILogger<Recruitm
     private async Task<int> CloseExpiredCompetitionsAsync(DateOnly todayUtc, CancellationToken ct)
     {
         var due = await db.RecruitmentCompetitions
-            .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.BackgroundQueueProcessing)
             .Where(c => c.Status == RecruitmentCompetitionStatus.Announced
                 && c.ApplicationClosingDate < todayUtc
                 && c.IntakeClosedAt == null)

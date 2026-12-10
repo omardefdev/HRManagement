@@ -18,6 +18,7 @@ tmp/
 .env.local
 # PLAN-38: generated lab env file of the least-privilege acceptance stack (scripts/vps/init-secrets.ps1)
 .env.leastpriv
+.env.acceptance
 .acceptance/
 *.pfx
 *.pem

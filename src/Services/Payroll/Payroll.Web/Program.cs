@@ -1,3 +1,4 @@
+using HRManagement.ServiceDefaults.Tenancy;
 using Payroll.Web.Authorization;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
@@ -130,6 +131,11 @@ builder.Services.AddHrManagementAuthorizationPolicies();
 // PLAN-58 (D-PAY-20): a token with two conflicting payroll roles passes no financial act (Payroll:Sod:RejectConflictingRoleHolders).
 builder.Services.AddPayrollRoleConflictCheck();
 builder.Services.AddHrServiceHealthChecks<PayrollDbContext>(builder.Configuration);
+
+// PLAN-69 (P-5): the agencies this service knows (KnownTenants), the registry its system work loops over.
+builder.Services.AddKnownTenants<PayrollDbContext>();
+// PLAN-69 (P-5): HR.Core's list of agencies at start and once a day (its service account already holds an HR.Core scope).
+builder.Services.AddHrCoreAgencyDirectory(builder.Configuration);
 
 var app = builder.Build();
 app.UseHrProductionMiddleware(app.Configuration);

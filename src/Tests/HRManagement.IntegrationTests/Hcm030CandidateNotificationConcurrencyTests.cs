@@ -28,13 +28,12 @@ public class Hcm030CandidateNotificationConcurrencyTests(Hcm026PostgresFixture f
         var tenant = Guid.NewGuid();
         var seed = await SeedConsentingApplicationsAsync(tenant, count: 3);
         var now = DateTime.UtcNow;
-        // The planner reads unplanned events of every tenant and the class shares one database: mark the events other
-        // tests left behind as planned so only this test's events take part (independent of test order).
+        // PLAN-69: the planner runs inside one agency (the job loops over them), and this test's agency is new, so other tests' events
+        // never take part; its own other events are still marked planned so only these take part (independent of test order).
         await using (var db = fixture.CreateContext(tenant))
         {
             var ids = seed.ApplicationIds.ToList();
             await db.RecruitmentApplicationEvents
-                .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.BackgroundQueueProcessing)
                 .Where(e => e.NotificationsPlannedAt == null && !ids.Contains(e.RecruitmentApplicationId))
                 .ExecuteUpdateAsync(s => s.SetProperty(e => e.NotificationsPlannedAt, now));
         }

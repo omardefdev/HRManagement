@@ -129,13 +129,15 @@ public class AcOps38FirstBootTests
         return output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
     }
 
-    /// <summary>psql as the administrator inside the postgres container (peer access, no password on any command line).</summary>
-    internal static async Task<string> AdminSqlAsync(string database, string sql)
+    /// <summary>
+    /// psql inside the stack's postgres container (local socket, no password on any command line). PLAN-69 (P-9): never as the
+    /// administrator — a read as hrm_backup, a write, a grant or a revoke as the database's migrator (AcceptanceMessagingHelper).
+    /// </summary>
+    internal static async Task<string> StackSqlAsync(string database, string sql)
     {
         var pg = await ContainerAsync("postgresql");
-        var (exit, output) = await RunAsync("docker", null, "exec", pg, "psql", "-X", "-v", "ON_ERROR_STOP=1",
-            "-U", LabEnv()["POSTGRES_USER"], "-d", database, "-At", "-c", sql);
-        Assert.True(exit == 0, $"admin psql on {database} failed: {output}");
+        var (exit, output) = await AcceptanceMessagingHelper.RunStackPsqlAsync(pg, database, sql);
+        Assert.True(exit == 0, $"psql on {database} failed: {output}");
         return output.Trim();
     }
 
@@ -277,7 +279,7 @@ public class AcOps38FirstBootTests
     {
         long total = 0;
         foreach (var app in Apps)
-            total += long.Parse(await AdminSqlAsync(app.Database, "SELECT count(*) FROM pg_class"), CultureInfo.InvariantCulture);
+            total += long.Parse(await StackSqlAsync(app.Database, "SELECT count(*) FROM pg_class"), CultureInfo.InvariantCulture);
         return total;
     }
 
@@ -302,18 +304,18 @@ public class AcOps38FirstBootTests
         Assert.Contains("step 8: result", bootLogs);
         Assert.Equal(15, Regex.Matches(bootLogs, @"migrated by [a-z_]+_migrator").Count);
 
-        var databases = await AdminSqlAsync("postgres",
+        var databases = await StackSqlAsync("postgres",
             "SELECT count(*) FROM pg_database WHERE datname IN ('keycloak_db','gateway_audit_db','hr_core_db','hr_contracts_db','hr_health_db','hr_movements_db','hr_training_db','payroll_db','idcard_db','archive_db','admin_db','it_infra_db','analytics_db','compliance_db','auth_directory_db','file_storage_db')");
         Assert.Equal("16", databases);
 
         var checks = new List<object>();
         foreach (var app in Apps)
         {
-            var history = long.Parse(await AdminSqlAsync(app.Database, "SELECT count(*) FROM \"__EFMigrationsHistory\""), CultureInfo.InvariantCulture);
-            var owners = await AdminSqlAsync(app.Database,
+            var history = long.Parse(await StackSqlAsync(app.Database, "SELECT count(*) FROM \"__EFMigrationsHistory\""), CultureInfo.InvariantCulture);
+            var owners = await StackSqlAsync(app.Database,
                 "SELECT COALESCE(string_agg(DISTINCT pg_get_userbyid(c.relowner), ','), '') FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind IN ('r','S')");
-            var users = await AdminSqlAsync("postgres",
-                $"SELECT COALESCE(string_agg(DISTINCT usename, ','), '') FROM pg_stat_activity WHERE datname='{app.Database}' AND backend_type='client backend'");
+            var users = await StackSqlAsync("postgres",
+                $"SELECT COALESCE(string_agg(DISTINCT usename, ','), '') FROM pg_stat_activity WHERE datname='{app.Database}' AND usename IS NOT NULL");
             var healthy = await WaitUntilAsync(TimeSpan.FromMinutes(3), () => HealthyAsync(app.Port));
             checks.Add(new { app.Service, app.Database, history, owners, connectedAs = users, healthy });
             Assert.True(history > 0, $"{app.Database}: no migration history");
@@ -357,8 +359,8 @@ public class AcOps38FirstBootTests
             var (up, upOut) = await ComposeAsync("up", "-d", "payroll-web");
             Assert.True(up == 0, upOut);
             Assert.True(await WaitUntilAsync(TimeSpan.FromMinutes(4), () => HealthyAsync("6260")), "Payroll is not ready after the rotation");
-            Assert.Equal("payroll_app", await AdminSqlAsync("postgres",
-                "SELECT COALESCE(string_agg(DISTINCT usename, ','), '') FROM pg_stat_activity WHERE datname='payroll_db' AND backend_type='client backend'"));
+            Assert.Equal("payroll_app", await StackSqlAsync("postgres",
+                "SELECT COALESCE(string_agg(DISTINCT usename, ','), '') FROM pg_stat_activity WHERE datname='payroll_db' AND usename IS NOT NULL"));
             var (newExit, _) = await RoleSqlAsync("payroll_app", rotated, "payroll_db", "SELECT 1");
             Assert.Equal(0, newExit);
             var (oldExit, oldOut) = await RoleSqlAsync("payroll_app", old, "payroll_db", "SELECT 1");
@@ -466,13 +468,13 @@ public class AcOps38FirstBootTests
         string authUsers = "", receipts = "", training = "";
         var ok = await WaitUntilAsync(TimeSpan.FromSeconds(90), async () =>
         {
-            authUsers = await AdminSqlAsync("auth_directory_db", $"SELECT count(*) FROM \"AuthUsers\" WHERE \"EmployeeId\"='{employeeId}'");
-            receipts = await AdminSqlAsync("auth_directory_db", $"SELECT count(*) FROM \"IntegrationMessageReceipts\" WHERE \"MessageId\"='{messageId}'");
-            training = await AdminSqlAsync("hr_training_db", $"SELECT count(*) FROM \"EmployeeOrgUnitSnapshots\" WHERE \"EmployeeId\"='{employeeId}'");
+            authUsers = await StackSqlAsync("auth_directory_db", $"SELECT count(*) FROM \"AuthUsers\" WHERE \"EmployeeId\"='{employeeId}'");
+            receipts = await StackSqlAsync("auth_directory_db", $"SELECT count(*) FROM \"IntegrationMessageReceipts\" WHERE \"MessageId\"='{messageId}'");
+            training = await StackSqlAsync("hr_training_db", $"SELECT count(*) FROM \"EmployeeOrgUnitSnapshots\" WHERE \"EmployeeId\"='{employeeId}'");
             return authUsers == "1" && receipts == "1" && training == "1";
         });
         await Task.Delay(TimeSpan.FromSeconds(5)); // the duplicate had its chance to make a second effect
-        authUsers = await AdminSqlAsync("auth_directory_db", $"SELECT count(*) FROM \"AuthUsers\" WHERE \"EmployeeId\"='{employeeId}'");
+        authUsers = await StackSqlAsync("auth_directory_db", $"SELECT count(*) FROM \"AuthUsers\" WHERE \"EmployeeId\"='{employeeId}'");
         r.WriteScenarioDbChecks(new { messageId, employeeId, authUsers, inboxReceipts = receipts, trainingSnapshots = training });
         Assert.True(ok, $"effects: AuthUsers={authUsers}, receipts={receipts}, training snapshots={training}");
         Assert.Equal("1", authUsers);
@@ -617,19 +619,19 @@ public class AcOps38FirstBootTests
         await RequireStackAsync(r);
         Assert.True(await WaitUntilAsync(TimeSpan.FromMinutes(2), () => HealthyAsync("6210")), "HR.Core is not ready");
         // PLAN-48: the mandatory seed also records the code policy upgrade (on a new database it records itself only).
-        var seedPacks = await AdminSqlAsync("hr_core_db", "SELECT string_agg(\"PackId\", ',' ORDER BY \"PackId\") FROM \"SeedPackApplications\"");
+        var seedPacks = await StackSqlAsync("hr_core_db", "SELECT string_agg(\"PackId\", ',' ORDER BY \"PackId\") FROM \"SeedPackApplications\"");
         Assert.Equal("NATIONAL-MANDATORY-v1,ten048-code-policy-upgrade-v1", seedPacks);
         const string code = "RECRUITMENT-RESULTS-APPROVAL";
-        Assert.Equal("1", await AdminSqlAsync("hr_core_db", $"SELECT count(*) FROM \"WorkflowDefinitions\" WHERE \"Code\"='{code}'"));
-        var contractType = await AdminSqlAsync("hr_contracts_db", "SELECT count(*) FROM \"ContractTypes\" WHERE \"Code\"='DEFAULT'");
+        Assert.Equal("1", await StackSqlAsync("hr_core_db", $"SELECT count(*) FROM \"WorkflowDefinitions\" WHERE \"Code\"='{code}'"));
+        var contractType = await StackSqlAsync("hr_contracts_db", "SELECT count(*) FROM \"ContractTypes\" WHERE \"Code\"='DEFAULT'");
         Assert.Equal("1", contractType);
 
         var hrCore = await ContainerAsync("hr-core-web");
         string failureLog = "";
         try
         {
-            await AdminSqlAsync("hr_core_db", $"DELETE FROM \"WorkflowDefinitions\" WHERE \"Code\"='{code}'");
-            await AdminSqlAsync("hr_core_db", "REVOKE INSERT ON \"WorkflowDefinitions\" FROM hr_core_app");
+            await StackSqlAsync("hr_core_db", $"DELETE FROM \"WorkflowDefinitions\" WHERE \"Code\"='{code}'");
+            await StackSqlAsync("hr_core_db", "REVOKE INSERT ON \"WorkflowDefinitions\" FROM hr_core_app");
             var since = DateTime.UtcNow.AddSeconds(-1).ToString("o", CultureInfo.InvariantCulture);
             Assert.Equal(0, (await ComposeAsync("restart", "hr-core-web")).ExitCode);
             var stopped = await WaitUntilAsync(TimeSpan.FromMinutes(3), async () =>
@@ -647,12 +649,12 @@ public class AcOps38FirstBootTests
         }
         finally
         {
-            await AdminSqlAsync("hr_core_db", "GRANT INSERT ON \"WorkflowDefinitions\" TO hr_core_app");
+            await StackSqlAsync("hr_core_db", "GRANT INSERT ON \"WorkflowDefinitions\" TO hr_core_app");
             await ComposeAsync("restart", "hr-core-web");
         }
 
         Assert.True(await WaitUntilAsync(TimeSpan.FromMinutes(4), () => HealthyAsync("6210")), "HR.Core did not come back after the restore");
-        Assert.Equal("1", await AdminSqlAsync("hr_core_db", $"SELECT count(*) FROM \"WorkflowDefinitions\" WHERE \"Code\"='{code}'"));
+        Assert.Equal("1", await StackSqlAsync("hr_core_db", $"SELECT count(*) FROM \"WorkflowDefinitions\" WHERE \"Code\"='{code}'"));
         r.WriteScenarioDbChecks(new
         {
             seedPacksApplied = seedPacks,

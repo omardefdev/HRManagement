@@ -17,8 +17,6 @@ spec:
               value: http://payroll-web:8080
             - name: Integration__FileStorageBaseUrl
               value: http://file-storage-web:8080
-            - name: HrGateway__InternalBaseUrl
-              value: http://hr-gateway:8080
             - name: ServiceIdentity__ClientId
               value: svc-compliance
             - name: ServiceIdentity__Scope

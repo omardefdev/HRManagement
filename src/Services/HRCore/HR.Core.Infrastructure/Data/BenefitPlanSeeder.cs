@@ -18,13 +18,14 @@ public static class BenefitPlanSeeder
 
     public static async Task SeedAsync(HRCoreDbContext db, Guid tenantId, CancellationToken ct = default)
     {
+        // PLAN-69 (P-6): the plans are written, and looked for, inside the tenant they belong to.
+        using var scope = TenantIdFlow.Enter(tenantId);
         var effectiveFrom = new DateTime(2004, 4, 1, 0, 0, 0, DateTimeKind.Utc);
         var now = DateTime.UtcNow;
 
         foreach (var plan in DemoPlans)
         {
             var existing = await db.BenefitPlans
-                .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.SeedInitialization)
                 .FirstOrDefaultAsync(p => p.TenantId == tenantId && p.PlanCode == plan.PlanCode, ct);
 
             if (existing is null)
@@ -48,8 +49,13 @@ public static class BenefitPlanSeeder
                     UpdatedAt = now
                 });
             }
-            else
+            else if (existing.PlanName != plan.PlanName
+                     || existing.PlanType != plan.PlanType
+                     || existing.LegalSourceId != plan.LegalSourceId
+                     || existing.LegalRegimeId != plan.LegalRegimeId
+                     || !existing.IsActive)
             {
+                // PLAN-69 (P-6): a plan already as seeded is not touched, so a second start writes nothing.
                 existing.PlanName = plan.PlanName;
                 existing.PlanType = plan.PlanType;
                 existing.LegalSourceId = plan.LegalSourceId;

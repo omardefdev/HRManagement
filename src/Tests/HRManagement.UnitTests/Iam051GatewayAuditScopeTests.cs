@@ -26,7 +26,7 @@ public sealed class Iam051GatewayAuditScopeTests
     private static readonly Guid AgencyB = Guid.Parse("b0000000-0000-0000-0000-00000000000b");
     private static readonly Guid AgencyC = Guid.Parse("c0000000-0000-0000-0000-00000000000c");
 
-    private static GatewayAuditEntry Row(Guid? tenantId, string corr) => new()
+    private static GatewayAuditEntry Row(Guid? tenantId, string corr) => HRManagement.TestSupport.GatewayAudit.GatewayAuditTestHost.Row(new()
     {
         OccurredAtUtc = DateTimeOffset.UtcNow.AddMinutes(-1),
         CorrelationId = corr,
@@ -37,7 +37,7 @@ public sealed class Iam051GatewayAuditScopeTests
         ElapsedMs = 3,
         Decision = "allowed",
         TenantId = tenantId,
-    };
+    });
 
     private static void Seed(GatewayAuditDbContext db)
     {
@@ -89,7 +89,7 @@ public sealed class Iam051GatewayAuditScopeTests
         await using (db)
         {
             Seed(db);
-            var result = await new GatewayAuditQueryService(db).SearchAsync(new GatewayAuditSearchRequest(), scope, CancellationToken.None);
+            var result = await HRManagement.TestSupport.GatewayAudit.GatewayAuditTestHost.QueryService(db).SearchAsync(new GatewayAuditSearchRequest(), scope, CancellationToken.None);
             Assert.Equal(result.Items.Count, result.TotalCount);
             return result.Items.Select(i => i.CorrelationId).Order(StringComparer.Ordinal).ToList();
         }

@@ -159,6 +159,9 @@ public class EndToEndReleaseWorkflowSmokeIntegrationTests
                 cfg.UsingInMemory((context, busCfg) =>
                 {
                     busCfg.UseDelayedMessageScheduler();
+                    // PLAN-69: publications and sends carry the agency they are made in, as a service's bus stamps them.
+                    busCfg.ConfigurePublish(publish => publish.UseExecute(TestAgencyHeader.Stamp));
+                    busCfg.ConfigureSend(send => send.UseExecute(TestAgencyHeader.Stamp));
                     busCfg.UseConsumeFilter(typeof(TenantIdConsumeFilter<>), context);
                     busCfg.ConfigureEndpoints(context);
                 });

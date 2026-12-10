@@ -1,3 +1,4 @@
+using HRManagement.ServiceDefaults.Tenancy;
 using Admin.Logistics.Domain.Entities;
 using HRManagement.ServiceDefaults;
 using HRManagement.SharedKernel.Entities;
@@ -29,6 +30,8 @@ public class AdminLogisticsDbContext : TenantAwareDbContext
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.ConfigureIntegrationMessageReceipts();
+        // PLAN-69 (P-5): the agencies this service knows (a global table), the registry its system work loops over.
+        modelBuilder.ConfigureKnownTenants();
         modelBuilder.ConfigureMassTransitOutbox();
 
         modelBuilder.Entity<Asset>(entity =>

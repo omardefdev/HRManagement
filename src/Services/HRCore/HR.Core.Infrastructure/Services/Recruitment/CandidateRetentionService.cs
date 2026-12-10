@@ -63,8 +63,8 @@ public sealed record CandidateRetentionCounts(int Due, int SkippedLegalHold, int
 /// A run writes one <see cref="CandidateRetentionRun"/> per tenant (counts only).
 /// </para>
 /// <para>
-/// The job runs across tenants (<see cref="SystemTenantBypassPurpose.BackgroundQueueProcessing"/>) with an explicit tenant
-/// predicate per tenant; a run from the admin screen stays under the tenant filter of the admin's tenant.
+/// The job runs inside each known agency in turn (PLAN-69, TenantScope) with an explicit tenant predicate; a run from the admin
+/// screen stays inside the admin's agency.
 /// </para>
 /// </summary>
 public sealed class CandidateRetentionService(
@@ -93,33 +93,28 @@ public sealed class CandidateRetentionService(
     /// </summary>
     public async Task<IReadOnlyList<CandidateRetentionRun>> RunAsync(CandidateRetentionRunRequest request, CancellationToken ct = default)
     {
+        // PLAN-69 (P-5): one agency per call, inside that agency: the job loops over the known agencies (TenantScope, in
+        // CandidateRetentionJob.RunWithLeaderLockAsync); the screen runs its admin's own. Under row-level security a list of the agencies
+        // that have candidates cannot be read across them, and no bypass is needed inside one.
         var apply = request.Apply && Settings.Apply;
-        var system = request.TenantId is null;
-        var tenants = request.TenantId is Guid one ? [one] : await TenantsWithCandidatesAsync(ct);
-        if (system && request.SkipTenantsCompletedWithin is TimeSpan within)
+        var tenantId = request.TenantId
+            ?? throw new InvalidOperationException("Candidate retention runs inside one agency (PLAN-69): give its TenantId.");
+        if (request.SkipTenantsCompletedWithin is TimeSpan within)
         {
             var since = request.UtcNow - within;
             var completed = await db.CandidateRetentionRuns
-                .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.BackgroundQueueProcessing)
-                .Where(r => r.TriggeredBy == CandidateRetentionRun.JobTrigger && r.FinishedAt != null && r.StartedAt > since)
-                .Select(r => r.TenantId)
-                .Distinct()
-                .ToListAsync(ct);
-            tenants = tenants.Except(completed).ToList();
+                .AnyAsync(r => r.TenantId == tenantId && r.TriggeredBy == CandidateRetentionRun.JobTrigger && r.FinishedAt != null
+                    && r.StartedAt > since, ct);
+            if (completed)
+                return [];
         }
 
-        var runs = new List<CandidateRetentionRun>();
-        foreach (var tenantId in tenants)
-        {
-            ct.ThrowIfCancellationRequested();
-            runs.Add(await RunTenantAsync(tenantId, system, apply, request, ct));
-        }
-        return runs;
+        return [await RunTenantAsync(tenantId, apply, request, ct)];
     }
 
     /// <summary>Counts of the due list of one tenant (the screen and the dry run).</summary>
     public async Task<CandidateRetentionCounts> CountAsync(Guid tenantId, DateTime utcNow, CancellationToken ct = default) =>
-        await CountAsync(new Scope(tenantId, System: false), utcNow, ct);
+        await CountAsync(new Scope(tenantId), utcNow, ct);
 
     /// <summary>
     /// One page of the due list of one tenant: due pairs first (oldest application first), then due legacy citizen rows.
@@ -128,7 +123,7 @@ public sealed class CandidateRetentionService(
     public async Task<(IReadOnlyList<CandidateRetentionDueItem> Items, int TotalCount)> GetDuePageAsync(
         Guid tenantId, DateTime utcNow, int page, int pageSize, CancellationToken ct = default)
     {
-        var scope = new Scope(tenantId, System: false);
+        var scope = new Scope(tenantId);
         var cutoff = CandidateApplicationLegalLifecycleService.RetentionCutoff(utcNow, Months);
         var pairs = DuePairs(scope, cutoff);
         var legacy = DueLegacy(scope, cutoff);
@@ -158,9 +153,9 @@ public sealed class CandidateRetentionService(
     // ------------------------------------------------------------------ run
 
     private async Task<CandidateRetentionRun> RunTenantAsync(
-        Guid tenantId, bool system, bool apply, CandidateRetentionRunRequest request, CancellationToken ct)
+        Guid tenantId, bool apply, CandidateRetentionRunRequest request, CancellationToken ct)
     {
-        var scope = new Scope(tenantId, system);
+        var scope = new Scope(tenantId);
         var clock = Stopwatch.StartNew();
         var run = new CandidateRetentionRun
         {
@@ -602,27 +597,11 @@ public sealed class CandidateRetentionService(
 
     // ------------------------------------------------------------------ queries
 
-    private readonly record struct Scope(Guid TenantId, bool System);
+    private readonly record struct Scope(Guid TenantId);
 
-    /// <summary>The job reads across tenants (sanctioned bypass) and restricts to one tenant explicitly.</summary>
-    private IQueryable<T> Query<T>(Scope scope) where T : BaseEntity
-    {
-        IQueryable<T> query = db.Set<T>();
-        if (scope.System)
-            query = query.IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.BackgroundQueueProcessing);
-        return query.Where(e => e.TenantId == scope.TenantId);
-    }
-
-    private async Task<List<Guid>> TenantsWithCandidatesAsync(CancellationToken ct)
-    {
-        var fromApplications = await db.RecruitmentApplications
-            .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.BackgroundQueueProcessing)
-            .Select(a => a.TenantId).Distinct().ToListAsync(ct);
-        var fromCitizens = await db.CitizenApplications
-            .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.BackgroundQueueProcessing)
-            .Select(c => c.TenantId).Distinct().ToListAsync(ct);
-        return fromApplications.Concat(fromCitizens).Where(t => t != Guid.Empty).Distinct().OrderBy(t => t).ToList();
-    }
+    /// <summary>The rows of one agency (the session's, PLAN-69); the predicate stays explicit.</summary>
+    private IQueryable<T> Query<T>(Scope scope) where T : BaseEntity =>
+        db.Set<T>().Where(e => e.TenantId == scope.TenantId);
 
     private async Task<CandidateRetentionCounts> CountAsync(Scope scope, DateTime utcNow, CancellationToken ct)
     {

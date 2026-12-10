@@ -1,3 +1,4 @@
+using HRManagement.ServiceDefaults.Tenancy;
 using System.Collections.Concurrent;
 using System.Text.Json;
 using HRManagement.Gateway.Data;
@@ -51,12 +52,23 @@ public sealed class SecurityAuditPublisher(
     public async Task PublishAsync(SecurityAuditEvent evt, CancellationToken ct = default)
     {
         evt.OccurredAtUtc = evt.OccurredAtUtc == default ? DateTimeOffset.UtcNow : evt.OccurredAtUtc;
+        // PLAN-69 (P-5): written inside its agency; an event without one is kept under the platform tenant, marked, never lost.
+        if (GatewayAuditAgencies.IsWithout(evt.TenantId))
+        {
+            evt.TenantId = GatewayAuditAgencies.Of(null);
+            evt.WithoutAgency = true;
+        }
+
         try
         {
             await using var scope = scopeFactory.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<GatewayAuditDbContext>();
-            db.SecurityAuditEvents.Add(evt);
-            await db.SaveChangesAsync(ct);
+            await KnownTenantWrites.RegisterWrittenAsync(db, [evt.TenantId!.Value], ct);
+            using (TenantIdFlow.Enter(evt.TenantId!.Value))
+            {
+                db.SecurityAuditEvents.Add(evt);
+                await db.SaveChangesAsync(ct);
+            }
         }
         catch (Exception ex)
         {

@@ -1,3 +1,4 @@
+using HRManagement.ServiceDefaults.Tenancy;
 using HRManagement.ServiceDefaults;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -68,8 +69,9 @@ public sealed class RecruitmentIntakeCloseJob(
         await AdvisoryLeaderElection.TryRunAsLeaderAsync(
             db,
             AdvisoryLockKey,
-            ct => scope.ServiceProvider.GetRequiredService<RecruitmentIntakeCloser>()
-                .CloseExpiredAsync(DateOnly.FromDateTime(DateTime.UtcNow), ct),
+            ct => TenantScope.RunForEachAsync(scopeFactory, "recruitment-intake-close",
+                (sp, _, c) => sp.GetRequiredService<RecruitmentIntakeCloser>().CloseExpiredAsync(DateOnly.FromDateTime(DateTime.UtcNow), c),
+                ct, logger),
             cancellationToken);
     }
 }

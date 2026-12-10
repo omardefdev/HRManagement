@@ -196,7 +196,9 @@ public sealed partial class AcV1T68WaveOneTailTests
         Assert.Empty(unlisted);
         Assert.Equal(0, allowed.Count(a => a.IsOpen));
         Assert.Equal(2, tempWrites);
-        Assert.Equal(["AC-08-pre-migration-orphan", "AC-19-read-model-drift"], fixtures.Select(f => f.name).Order(StringComparer.Ordinal));
+        // PLAN-69 adds AC-OPS-69h's two (the planted row of an unknown agency and its removal), indexed and hashed like these.
+        Assert.Equal(["AC-08-pre-migration-orphan", "AC-19-read-model-drift", "AC-OPS-69-unknown-agency-row", "AC-OPS-69-unknown-agency-row-remove"],
+            fixtures.Select(f => f.name).Order(StringComparer.Ordinal));
         Assert.All(fixtures, f => Assert.Equal(f.sha256, f.onDisk));
         Assert.NotEqual(0, unknownExit);
         Assert.Contains("'AC-99-not-listed' is not a fixture of", unknownOut + unknownErr, StringComparison.Ordinal);

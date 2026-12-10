@@ -262,10 +262,11 @@ public class Hcm030CandidateDocumentTests
         vm.CvFile = Form(Pdf(), "cv.pdf");
         await CreatePublicCareersController(seedDb, new FakeCandidateDocumentClient()).Apply(vm);
 
-        // HCM-030 (I) /careers/my: tenant query filters on, no ambient tenant (EffectiveTenantId = Guid.Empty).
+        // HCM-030 (I) /careers/my: tenant query filters on. PLAN-69 (P-7): the portal works inside the agency of the candidate's
+        // session (no bypass); the reevaluation still reads the application's own tenant explicitly.
         using var db = new HRCoreDbContext(
-            new DbContextOptionsBuilder<HRCoreDbContext>().UseSqlite(connection).Options, Mock.Of<ITenantContext>());
-        var apps = db.RecruitmentApplications.IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.PublicCareersPortal);
+            new DbContextOptionsBuilder<HRCoreDbContext>().UseSqlite(connection).Options, Mock.Of<ITenantContext>(t => t.TenantId == TenantA));
+        var apps = db.RecruitmentApplications;
         var app = requisitionLoaded
             ? await apps.Include(a => a.Requisition).SingleAsync()
             : await apps.SingleAsync();

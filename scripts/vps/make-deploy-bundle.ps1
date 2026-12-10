@@ -54,6 +54,8 @@ $BundleFiles = @(
     'docker-compose.vps-local.yml',
     # PLAN-38 (D-38-2): added by remote-deploy.sh only when HRM_MQ_POSTURE=admin.
     'docker-compose.posture-mq-admin.yml',
+    # PLAN-69 (P-15): added by remote-deploy.sh only in demo mode with HRM_DB_POSTURE=demo (the database's way back).
+    'docker-compose.posture-db-demo.yml',
     'deploy/vps/Caddyfile',
     'deploy/vps/clamav/clamd.conf',
     'deploy/vps/host-setup.sh',

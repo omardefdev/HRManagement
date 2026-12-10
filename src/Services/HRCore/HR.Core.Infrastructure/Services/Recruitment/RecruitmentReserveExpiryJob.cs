@@ -1,3 +1,4 @@
+using HRManagement.ServiceDefaults.Tenancy;
 using HRManagement.ServiceDefaults;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -69,8 +70,9 @@ public sealed class RecruitmentReserveExpiryJob(
         await AdvisoryLeaderElection.TryRunAsLeaderAsync(
             db,
             AdvisoryLockKey,
-            ct => scope.ServiceProvider.GetRequiredService<RecruitmentReserveExpirer>()
-                .ExpireDueAsync(DateOnly.FromDateTime(DateTime.UtcNow), ct),
+            ct => TenantScope.RunForEachAsync(scopeFactory, "recruitment-reserve-expiry",
+                (sp, _, c) => sp.GetRequiredService<RecruitmentReserveExpirer>().ExpireDueAsync(DateOnly.FromDateTime(DateTime.UtcNow), c),
+                ct, logger),
             cancellationToken);
     }
 }

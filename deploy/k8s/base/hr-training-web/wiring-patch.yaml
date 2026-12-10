@@ -11,8 +11,8 @@ spec:
       containers:
         - name: app
           env:
-            - name: HrGateway__InternalBaseUrl
-              value: http://hr-gateway:8080
+            - name: Integration__FileStorageBaseUrl
+              value: http://file-storage-web:8080
             - name: ServiceIdentity__ClientId
               value: svc-hr-training
             - name: ServiceIdentity__Scope

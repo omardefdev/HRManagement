@@ -125,8 +125,9 @@ public sealed class EmployeePiiKeyRingCanary(
             }
         }
 
-        var sample = await ScalarAsync(connection, ProtectedSampleSql, null, cancellationToken);
-        if (sample is null)
+        // PLAN-69 (P-4): every probe runs inside one agency (a transaction-local app.current_tenant): a probe without an agency sees
+        // nothing under forced row security, so there is none.
+        string? sample = null;
         {
             var tenants = new List<string>();
             // Every tenant (review F5: a cap could miss protected rows of a later tenant); each probe uses the
@@ -170,15 +171,9 @@ public sealed class EmployeePiiKeyRingCanary(
         }
     }
 
-    /// <summary>One value; with a tenant, inside a transaction whose <c>app.current_tenant</c> is local to it.</summary>
-    private static async Task<string?> ScalarAsync(NpgsqlConnection connection, string sql, string? tenant, CancellationToken cancellationToken)
+    /// <summary>One value, inside a transaction whose <c>app.current_tenant</c> is local to it.</summary>
+    private static async Task<string?> ScalarAsync(NpgsqlConnection connection, string sql, string tenant, CancellationToken cancellationToken)
     {
-        if (tenant is null)
-        {
-            await using var command = new NpgsqlCommand(sql, connection);
-            return await command.ExecuteScalarAsync(cancellationToken) as string;
-        }
-
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         await using (var set = new NpgsqlCommand("SELECT set_config('app.current_tenant', @tenant, true)", connection, transaction))
         {

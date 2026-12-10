@@ -102,6 +102,9 @@ public class Ac37JourneyRebuildTests
         services.AddHttpClient("hr-core-journey")
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler());
         services.AddScoped<IJourneyRebuildService, JourneyRebuildService>();
+        // PLAN-69 (P-5): the journey reads the gateway's rows agency by agency (the registry it knows).
+        HRManagement.TestSupport.GatewayAudit.GatewayAuditTestHost.AddKnownAgencies(services,
+            HRManagement.SharedKernel.Tenancy.NationalTenant.Id, Guid.Parse("a0000001-0000-4000-8000-000000000001"));
         return services.BuildServiceProvider();
     }
 }
