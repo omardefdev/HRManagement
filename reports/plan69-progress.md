@@ -424,3 +424,9 @@ the national tenant's id (D-TEN-1). So step 1 only; the switch waits for the own
 - The PR's run 48519700375 (a8ec66ce): "Acceptance images" passed the config step and then tried to pull hr-migrate:local — since P5
   the chain holds hrm-bootstrap, whose image this script builds (no build key in the chain) and which it classed as a third-party
   image. Fixed: the migrator image is not pulled (it is already in the manifest's built images, which Save, Load and Verify use).
+- The PR's run 48526217935 (1b214f45): every stage green but prodlike, where one class failed: AC-INT-37h. Its negative removed
+  hr-contracts-web's Integration__HrCoreBaseUrl only where HrGateway__InternalBaseUrl followed it; P4 replaced that line (the
+  file-reference client calls File.Storage directly), so the "broken" copy equalled the original. MY MISS: the same failure was in
+  the local prodlike-b log (I read that log's tail only). Adapted (the lookahead names the line that now follows; exactly one block,
+  hr-contracts-web's, matches): the copy's wiring check exits 1 naming "hr-contracts-web lacks Integration__HrCoreBaseUrl", the real
+  tree's passes. Every local stage log re-read for failures: none else unhandled.
