@@ -392,6 +392,9 @@ public static class AcceptanceMessagingHelper
 
     private static async Task<List<string>> ForcedTablesAsync(string postgres, string database, IReadOnlyCollection<string> tables)
     {
+        // A grant, a revoke or an ALTER names no written table: nothing to lift (an empty IN () is a syntax error, AC-OPS-38h).
+        if (tables.Count == 0)
+            return [];
         var names = string.Join(",", tables.Select(t => "'" + t.Replace("'", "''", StringComparison.Ordinal) + "'"));
         var (exit, output) = await RunProcessAsync(
             "docker", "exec", postgres, "psql", "-X", "-v", "ON_ERROR_STOP=1", "-U", ReaderRole, "-d", database, "-t", "-A", "-c",

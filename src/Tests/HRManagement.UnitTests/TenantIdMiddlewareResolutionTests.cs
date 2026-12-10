@@ -57,6 +57,26 @@ public class TenantIdMiddlewareResolutionTests
 
     private static TenantResolutionResult Service(HttpContext http) => TenantResolution.Resolve(http, TenantHeaderSource.Services);
 
+    // ------------------------------------------------------------------------- PLAN-69: a platform admin outside an agency
+
+    /// <summary>
+    /// PLAN-69 (D-68-2, AC-05a): a request that ends in <see cref="HRManagement.ServiceDefaults.Tenancy.AgencyNotEnteredException"/>
+    /// (a platform operator's command on a tenant table with no agency entered) is answered 404 with no body; any other exception
+    /// still propagates to the host's error handling.
+    /// </summary>
+    [Fact]
+    public async Task A_platform_operators_request_with_no_agency_entered_is_answered_404()
+    {
+        var middleware = new TenantIdMiddleware(_ => throw new HRManagement.ServiceDefaults.Tenancy.AgencyNotEnteredException("Employees"));
+        var http = Request(PlatformAdmin());
+        await middleware.InvokeAsync(http);
+        Assert.Equal(StatusCodes.Status404NotFound, http.Response.StatusCode);
+        Assert.Null(TenantIdFlow.Get());
+
+        var other = new TenantIdMiddleware(_ => throw new InvalidOperationException("another fault"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => other.InvokeAsync(Request(PlatformAdmin())));
+    }
+
     // ---------------------------------------------------------------------------------------------- the gateway
 
     [Fact]

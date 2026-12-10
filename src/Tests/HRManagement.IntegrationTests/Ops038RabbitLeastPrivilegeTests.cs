@@ -163,6 +163,10 @@ public sealed class Ops038RabbitLeastPrivilegeTests : IClassFixture<Ops038Rabbit
 
     public Ops038RabbitLeastPrivilegeTests(Ops038RabbitLeastPrivilegeFixture fixture) => _f = fixture;
 
+    /// <summary>A bus stop that cannot hold the test host (a refused message that loops kept StopAsync waiting until the blame
+    /// collector's 15 minutes ran out).</summary>
+    private static CancellationToken Bounded() => new CancellationTokenSource(TimeSpan.FromSeconds(30)).Token;
+
     private ServiceProvider Bus(string service, Action<IBusRegistrationConfigurator> consumers)
     {
         var config = _f.BusConfiguration(service);
@@ -188,19 +192,24 @@ public sealed class Ops038RabbitLeastPrivilegeTests : IClassFixture<Ops038Rabbit
         try
         {
             var runId = Guid.NewGuid();
-            await publisherBus.Publish<IPayrollProcessed>(new
+            // PLAN-69 (D-69-3): IPayrollProcessed is bound to an agency; published inside one, it carries X-Tenant-ID.
+            using (TenantIdFlow.Enter(Guid.NewGuid()))
             {
-                PayrollRunId = runId,
-                PeriodStart = new DateTime(2026, 10, 1, 0, 0, 0, DateTimeKind.Utc),
-                PeriodEnd = new DateTime(2026, 10, 31, 0, 0, 0, DateTimeKind.Utc),
-                TotalNetPay = 1m,
-            });
+                await publisherBus.Publish<IPayrollProcessed>(new
+                {
+                    PayrollRunId = runId,
+                    PeriodStart = new DateTime(2026, 10, 1, 0, 0, 0, DateTimeKind.Utc),
+                    PeriodEnd = new DateTime(2026, 10, 31, 0, 0, 0, DateTimeKind.Utc),
+                    TotalNetPay = 1m,
+                });
+            }
+
             Assert.Equal(runId, await Ops038PayrollProcessedProbe.Received.Task.WaitAsync(TimeSpan.FromSeconds(30)));
         }
         finally
         {
-            await publisherBus.StopAsync();
-            await consumerBus.StopAsync();
+            await publisherBus.StopAsync(Bounded());
+            await consumerBus.StopAsync(Bounded());
         }
 
         // mq_payroll may not declare a queue of HR.Core (AC-OPS-38c negative).
@@ -263,7 +272,88 @@ public sealed class Ops038RabbitLeastPrivilegeTests : IClassFixture<Ops038Rabbit
         }
         finally
         {
-            await bus.StopAsync();
+            await bus.StopAsync(Bounded());
         }
+    }
+
+    /// <summary>
+    /// PLAN-69 (D-69-3, AC-OPS-69f's broker half): an agency-bound message without X-Tenant-ID, consumed by a bus with HR.Core's
+    /// least-privilege user (the matrix's permissions, which allow MassTransit:Fault.* and not MassTransit:ReceiveFault), reaches its
+    /// consumer's _error queue once, with the reason, and the consumer never runs. Before the fix the refusal was published as a
+    /// ReceiveFault the user may not declare: the channel closed and the message came back every 30 s, never reaching _error.
+    /// </summary>
+    [Trait("Category", "Testcontainers")]
+    [SkippableFact]
+    public async Task Ops069_an_agency_bound_message_without_its_agency_reaches_its_error_queue_once_with_the_reason()
+    {
+        Skip.IfNot(RealInfra.IsEnabled, SkipReason);
+
+        await using var hrCore = Bus("hr-core-web", x => x.AddConsumer<Ops069MissingHeaderProbe>());
+        await using var payroll = Bus("payroll-web", _ => { });
+        var consumerBus = hrCore.GetRequiredService<IBusControl>();
+        var publisherBus = payroll.GetRequiredService<IBusControl>();
+        await consumerBus.StartAsync(Bounded());
+        await publisherBus.StartAsync(Bounded());
+        var messageId = Guid.NewGuid();
+        const string queue = "hr-core-web-ops069-missing-header-probe";
+        var inError = 0L;
+        var inQueue = -1L;
+        var faultMessage = "";
+        try
+        {
+            // No agency entered: nothing stamps X-Tenant-ID.
+            Assert.Null(TenantIdFlow.Get());
+            await publisherBus.Publish<IPayrollProcessed>(new
+            {
+                PayrollRunId = Guid.NewGuid(),
+                PeriodStart = new DateTime(2026, 10, 1, 0, 0, 0, DateTimeKind.Utc),
+                PeriodEnd = new DateTime(2026, 10, 31, 0, 0, 0, DateTimeKind.Utc),
+                TotalNetPay = 1m,
+            }, ctx => ctx.MessageId = messageId);
+
+            using var management = new HttpClient { BaseAddress = new Uri($"http://{_f.Rabbit.Hostname}:{_f.Rabbit.GetMappedPublicPort(15672)}/api/") };
+            management.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic",
+                Convert.ToBase64String(Encoding.UTF8.GetBytes($"{Ops038RabbitLeastPrivilegeFixture.AdminUser}:{_f.AdminPassword}")));
+            // The _error queue is declared on the first fault (404 until then); its message count settles a few seconds later.
+            for (var deadline = DateTime.UtcNow.AddSeconds(45); DateTime.UtcNow < deadline && inError == 0; await Task.Delay(1000))
+            {
+                using var response = await management.GetAsync($"queues/%2F/{queue}_error");
+                if (!response.IsSuccessStatusCode)
+                    continue;
+                using var error = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+                inError = error.RootElement.TryGetProperty("messages", out var m) && m.ValueKind == JsonValueKind.Number ? m.GetInt64() : 0;
+            }
+
+            using (var main = JsonDocument.Parse(await management.GetStringAsync($"queues/%2F/{queue}")))
+                inQueue = main.RootElement.TryGetProperty("messages", out var m) && m.ValueKind == JsonValueKind.Number ? m.GetInt64() : -1;
+            var peek = await management.PostAsJsonAsync($"queues/%2F/{queue}_error/get",
+                new { count = 1, ackmode = "ack_requeue_true", encoding = "auto", truncate = 50000 });
+            faultMessage = await peek.Content.ReadAsStringAsync();
+        }
+        finally
+        {
+            await publisherBus.StopAsync(Bounded());
+            await consumerBus.StopAsync(Bounded());
+        }
+
+        Assert.Equal(1, inError);
+        Assert.Equal(0, inQueue);
+        Assert.Contains(messageId.ToString("D"), faultMessage, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("missing-tenant-header", faultMessage, StringComparison.Ordinal);
+        Assert.Equal(0, Ops069MissingHeaderProbe.Consumed);
+    }
+}
+
+/// <summary>PLAN-69: an agency-bound consumer that must never run for a message without its agency.</summary>
+public sealed class Ops069MissingHeaderProbe : IConsumer<IPayrollProcessed>
+{
+    private static int _consumed;
+
+    public static int Consumed => Volatile.Read(ref _consumed);
+
+    public Task Consume(ConsumeContext<IPayrollProcessed> context)
+    {
+        Interlocked.Increment(ref _consumed);
+        return Task.CompletedTask;
     }
 }

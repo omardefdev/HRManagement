@@ -19,7 +19,8 @@ namespace HRManagement.ServiceDefaults;
 /// it clears the setting, so an earlier agency never stays. A command on a tenant table with neither an agency nor the declared
 /// public scope (<see cref="TenantIdFlow.EnterPublicScope"/>) returns nothing under the policy; it is counted
 /// (<c>db_command_without_tenant_total{service,table}</c>), logged once per table and minute, and, with
-/// <c>Database:Rls:ThrowOnMissingTenant=true</c> (the test stacks), refused by name.
+/// <c>Database:Rls:ThrowOnMissingTenant=true</c> (the test stacks), refused by name. A platform operator's request with no agency
+/// entered is refused on every stack (<see cref="AgencyNotEnteredException"/>, a 404) and not counted.
 /// </para>
 /// </summary>
 public sealed class NpgsqlTenantSessionInterceptor : DbConnectionInterceptor, IDbCommandInterceptor, IDbTransactionInterceptor
@@ -200,6 +201,10 @@ public sealed class NpgsqlTenantSessionInterceptor : DbConnectionInterceptor, ID
         {
             if (!text.Contains("\"" + table + "\"", StringComparison.Ordinal))
                 continue;
+            // D-68-2: a platform admin's agency comes only from an entered session; outside one his request is refused by name
+            // (TenantIdMiddleware answers 404), on every stack, and is not counted: the counter is for code that forgot an agency.
+            if (_tenantContext.IsPlatformOperator)
+                throw new AgencyNotEnteredException(table);
             TenantSession.CountMissingTenant(table);
             LogOncePerMinute(table);
             if (_throwOnMissingTenant)

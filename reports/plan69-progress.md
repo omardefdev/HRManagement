@@ -243,3 +243,91 @@ Started (UTC): 2026-12-09T19:41Z
      the inactive-agency case; D-P5-2 stays an open gap for QA-H.
 - Results after the fixes: solution build -warnaserror green; unit Ops069 60/60 and the careers/portal groups 1190 + the redaction
   test's known timing flake under load; integration careers/jobs 25/25.
+- 2026-12-09T21:01Z: the notebook, on battery since ~20:30Z, powered off at critical charge (journal: "Running on LOW Battery",
+  ConditionACPower unmet, logind power-off). Lost: build 2 (migrator at its bundle step; no image), the Testcontainers rerun (its one
+  failure is 57P01 from the shutdown stopping Docker), keep-awake 439742. Resumed 21:40Z on AC: dead test containers removed, keep-awake
+  restarted (PID 86084), build 2 and the Testcontainers rerun started again. No other session ran
+  (HEAD 0531eefa, committed evidence untouched).
+- CORRECTED 2026-12-10: the first full Testcontainers step (on 8e586470 plus the review fixes in progress), first recorded as
+  "390 passed, 0 failed, 1 skipped, 51m30s", was ABORTED: vstest printed that summary and, below it, "Test Run Aborted" — the blame
+  collector killed the host after 15 minutes without progress and left a hang dump (2.2 GB, removed). See the next entries.
+- Image build 2 (counted): migrator 21:36-22:05Z (1740 s; this plan's build-stage cache pruned by id after, 6 GB), services
+  22:05-22:29Z (one Docker Hub IPv6 timeout at compliance-web, resumed; IPv4 fine). The Testcontainers step on 0531eefa was ABORTED
+  too (same misleading "390 passed" line, then "Test Run Aborted"): the test running at the hang was
+  Ops038RabbitLeastPrivilegeTests.Two_buses_... — see the consume-fault defect below.
+- P6 prod-like job, run as three parts on one stack in CI's order (the job's Chromium step needs sudo here, so the browser class runs
+  by hand between main and isolated, as PLAN-57..68 did): the job with -KeepStack (new switch: the owner's machine keeps the stack for
+  P-12's end checks; CI never passes it).
+  - Attempt 1: stack 894 s, BASELINE-02 failed: gateway_audit_db.KnownTenants = 1 (the new registry; the national tenant from
+    start-up), the audit tables 0. Fixed in scripts/acceptance-verify.ps1: the registry stays in the details, out of the audit totals.
+  - Attempt 2: stack 885 s, journey 1/1, main 102/103: AC-68d pinned the fixture list to PLAN-68's two; PLAN-69 adds AC-OPS-69h's
+    two (indexed, hashed) -> named in the expected list (the hash check over every fixture unchanged); rerun alone 8/8.
+  - AC-UX-67 by hand: 67b failed: the national Core.Establishment template page, read by agency A's a-directory-checker, has no
+    publication line. Proved on the stack as hr_core_app inside agency A: the template and its version visible (national read), its
+    one PolicyPublications row not (the table is outside PLAN-48's ten national tables, D-TEN-2). Not widened (P-7/never-do: no
+    permissive policy beyond the named ones). 67b's template page is now read by platform-central (hr-core, national tenant: the
+    rows' own tenant; the persona exists for "the national policy as the national tenant reads it"); the registry and 403 parts stay
+    with agency A. Product finding for the owner: an agency sees an inherited national template and its rules without the
+    national publication line (maker, publisher, date); the owner's choice is D-TEN-2 + PolicyPublications, or a «منشور وطنياً» line.
+    Rerun alone 7/7.
+  - prodlike-b (isolated + s2s42 on the same stack, -SkipStackUp): isolated 7 classes green; AcOps39 7/8 (39e), AcOps69 6/8 (69a,
+    69f); s2s42: Ac42i (local-only, no kubectl: recorded, not chased) and AC-WF-46j («تعذّر الوصول إلى محرك الاعتماد», the FIX-WF46J
+    flake signature; rerun on the next stack). End checks: no command without an agency in any service (/metrics 200 everywhere, no
+    sample of db_command_without_tenant_total, no warning line); the stack-start verification Pass with DATA-AUTH 73, DATA-DIRECTORY
+    64, DATA-SEPARATION 86 (all 51 DATA checks and both baselines); the connection read of my helper had an SQL error (caught by its
+    own empty-read guard) and is taken on the next stack; bootstrap 111 s of the stack's 885 s (12.5 %).
+  - 39e and 69a: as hrm_backup (P5's reader role) pg_stat_activity shows backend_type NULL for other roles' sessions (no
+    pg_read_all_stats), so a "backend_type = 'client backend'" filter read nothing. Fixed in the stack reads (AC-OPS-38 x2, 39e,
+    69a, the end-check helper) with "usename IS NOT NULL" (visible to every role); the server checks read as the server's
+    administrator and keep theirs. No grant added to hrm_backup.
+  - 69f, a PRODUCT DEFECT of P4: the refusal of an agency-bound message without X-Tenant-ID happens in a bus-level consume filter,
+    before any consumer, so MassTransit took it for a receive fault and published MassTransit:ReceiveFault — refused by the broker
+    (ACCESS_REFUSED: rabbitmq-users.json allows MassTransit:Fault.* only); the channel closed and the message came back every ~30 s
+    (16 times in 7 minutes), never reaching _error. The same loop hung Ops038RabbitLeastPrivilegeTests.Two_buses (it published
+    IPayrollProcessed with no agency), which aborted both Testcontainers runs. Fixed in TenantIdConsumeFilter: the refusal is
+    notified as a consumer fault (ConsumeContext.NotifyFaulted, as ConsumerMessageFilter does): Fault<T> is published (allowed), the
+    receive context is faulted (GenerateFaultFilter skips ReceiveFault), the message moves to _error once. No broker permission
+    widened. New Testcontainers test on the real broker with the matrix's users
+    (Ops069_an_agency_bound_message_without_its_agency_reaches_its_error_queue_once_with_the_reason): green with the fix; with the
+    fix taken out it fails (0 in _error after 45 s) in 76 s instead of hanging; the two-bus test publishes inside an agency; bus stops
+    are bounded (30 s).
+  - The -warnaserror solution build had two errors in P4/P5 test files (CS8767 nullability of a header stub, xUnit2013): fixed; the
+    unit runs before that used a stale test build. Unit plan filters + touched groups 354/354 after the fix.
+  - Harness consumer tests (not Testcontainers; never in P-12's filters): 9 failed since P4 (they published with no agency; a
+    test-only filter filled the default agency after the refusal). MassTransitTestScope now publishes as a service does
+    (TestAgencyHeader stamps the agency published in, the default test agency when none) and the crutch filter is removed; the payroll
+    harness opts in (agencyHeaders); the release chain stamps its sends; Lva057's direct Consume enters the agency. 103/103.
+- prodlike-identity (identity + compensation, fresh stack 1303 s while the non-container integration step ran beside it; bootstrap
+  211 s): 8/8 and 8/8, job PASS. End checks: no sample and no warning line in any service; connections: the 15 *_app roles and
+  keycloak only; stack-start verification Pass (DATA-AUTH 73, DATA-DIRECTORY 64, DATA-SEPARATION 86).
+- Non-container integration step (CI's "Category!=Testcontainers"), on the working tree after the fixes: 718 passed, 0 failed,
+  4 skipped, 14m39s ("All tests finished running").
+- prodlike-v1 (v1 twice + AC-08 twice, stack 1139 s, bootstrap 152 s): v1 23/24 on both passes, AC-08 1/1 on both. AC-05a failed:
+  after exit, the platform admin's lookup of an agency-A employee answered 403, not 404. Cause (a gap PLAN-69 exposes): D-68-2 gives
+  a platform admin an agency only from an entered session; outside one his request reached HR.Core with no agency and its query ran
+  on Employees with none — the test setting's throw made it a 500 and the error page answered 403; in production RLS would return
+  nothing (404) and the command would be counted as a code defect. The counter on this stack: hr-core Employees 4 (AC-05a's two
+  lookups, twice), nothing else. Fix: a platform operator's command on a tenant table with no agency is refused by name on every
+  stack (AgencyNotEnteredException), not counted, and TenantIdMiddleware answers it 404 (no body). Tests: Postgres
+  (A_platform_operator_outside_an_entered_agency_is_refused_by_name_and_not_counted; a non-operator is still counted), unit (the 404
+  and another fault still propagating). Reaches the images: build 3.
+- prodlike-cycle (stack 1115 s): AcPay59 1/1, job PASS; end checks clean (no sample, *_app only, verification Pass); no tracked file
+  moved (no committed evidence, no registry).
+- prodlike-settlement: AcSep64 9/9, PII scan, job PASS; end checks clean.
+- Unit project, whole (CI runs all of it): two runs ABORTED by a test-host crash — beside the settlement stack at 1396 tests
+  (AccessViolationException inside an EF InMemory query of Sep063PayrollCompensateTests; nothing PLAN-69 touches) and idle at 2360
+  (no stack printed; one failure, GatewayAuditPathRedactionTests' known fail-closed regex timeout); the third, idle, with
+  --blame-crash: 8074 passed, 0 failed, 11 min, no crash. Recorded for CI to confirm; not reproduced.
+- prodlike-policy (pol49 overlay): AC-POL-49 2/2, AC-10 1/1, job PASS; end checks clean.
+- lab-main (lab stack 1129 s): 145/145, job PASS; no sample anywhere; the 15 applications connect as their *_app roles; the lab
+  profile's Keycloak connects to keycloak_db as the lab administrator (Keycloak is not one of the applications; the prod-like stacks
+  give it its own role, PLAN-39) — recorded, not changed.
+- lab-rest (lab journey + isolated): 1/1, 5/5, 4/4, job PASS; end checks as lab-main.
+- leastpriv, attempt 1 (stack 181 s): 8/9 — AC-OPS-38h failed in my P5 helper: a GRANT/REVOKE names no written table, the
+  forced-table lookup built "IN ()" (syntax error); the test's revoke failed the same way, so its scenario never ran. Fixed
+  (no table, no lookup); attempt 2 on a fresh stack (210 s): 9/9, job PASS. End checks: no sample, the 15 *_app roles and keycloak.
+- P6 stacks on image build 2, all run: prodlike (journey 1/1, main 102/103 -> AC-68d fixed 8/8, AC-UX-67 by hand 7/7 after the
+  persona change, isolated 7 classes green + AcOps39 7/8 + AcOps69 6/8, s2s42 with Ac42i local-only and 46j flake), identity
+  8/8 + compensation 8/8, v1 23/24 x2 (AC-05a) + AC-08 x2, cycle 1/1, settlement 9/9, policy 2/2 + 1/1, lab main 145/145, lab rest
+  10/10, leastpriv 9/9. Classes left for after build 3: AC-05, AC-OPS-69 (69a/69f), AC-OPS-39e, AC-WF-46j, with AC-08 and AC-MSG-40
+  as the fixes' neighbours.

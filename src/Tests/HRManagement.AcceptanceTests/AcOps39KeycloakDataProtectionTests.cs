@@ -574,7 +574,7 @@ public class AcOps39KeycloakDataProtectionTests
         await RequireStackAsync(r);
 
         var users = await StackSqlAsync("postgres",
-            "SELECT COALESCE(string_agg(DISTINCT usename, ','), '') FROM pg_stat_activity WHERE datname = 'keycloak_db' AND backend_type = 'client backend' AND application_name <> 'psql'");
+            "SELECT COALESCE(string_agg(DISTINCT usename, ','), '') FROM pg_stat_activity WHERE datname = 'keycloak_db' AND usename IS NOT NULL AND application_name <> 'psql'");
         Assert.Equal("keycloak", users);
         var owner = await StackSqlAsync("postgres", "SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname = 'keycloak_db'");
         Assert.Equal("keycloak", owner);

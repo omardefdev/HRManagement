@@ -165,6 +165,60 @@ public sealed class Ops069TenantPerCommandPostgresTests(PostgreSqlFixture fixtur
             Assert.Equal(1, await strict.Database.SqlQueryRaw<int>("SELECT 1 AS \"Value\"").SingleAsync());
     }
 
+    /// <summary>
+    /// PLAN-69 (D-68-2, AC-05a on the prod-like stack): a platform operator's request with no agency entered is refused by name before
+    /// the database is asked — with the production setting and with the test setting alike — and is not counted (the counter is for
+    /// code that forgot an agency); TenantIdMiddleware answers it 404. Negative: the same command of a non-operator is still counted.
+    /// </summary>
+    [Trait("Category", "Testcontainers")]
+    [SkippableFact]
+    public async Task A_platform_operator_outside_an_entered_agency_is_refused_by_name_and_not_counted()
+    {
+        Skip.IfNot(RealInfra.IsEnabled);
+        var (admin, app) = await PrepareAsync(fixture, "platform");
+        await ExecAsync(admin, $"""INSERT INTO "Ops069Items" VALUES ('{Guid.NewGuid()}', '{TenantA}', 'a-hidden', false);""");
+
+        var counted = 0L;
+        using var listener = new MeterListener();
+        listener.InstrumentPublished = (instrument, l) =>
+        {
+            if (instrument.Name == TenantSession.MissingTenantCounterName)
+                l.EnableMeasurementEvents(instrument);
+        };
+        listener.SetMeasurementEventCallback<long>((_, value, tags, _) =>
+        {
+            foreach (var tag in tags)
+            {
+                if (tag.Key == "table" && tag.Value as string == "Ops069Items")
+                    Interlocked.Add(ref counted, value);
+            }
+        });
+        listener.Start();
+
+        TenantIdFlow.Set(null);
+        foreach (var strict in new[] { false, true })
+        {
+            await using var db = Context(app, throwOnMissingTenant: strict, tenant: new PlatformOperatorWithoutAgency());
+            var refused = await Assert.ThrowsAsync<AgencyNotEnteredException>(() => db.Items.ToListAsync());
+            Assert.Equal("Ops069Items", refused.Table);
+        }
+
+        Assert.Equal(0, Interlocked.Read(ref counted));
+
+        await using (var db = Context(app))
+            Assert.Empty(await db.Items.ToListAsync());
+        Assert.Equal(1, Interlocked.Read(ref counted));
+    }
+
+    private sealed class PlatformOperatorWithoutAgency : ITenantContext
+    {
+        public Guid? TenantId => TenantIdFlow.Get();
+
+        public bool IsPlatformOperator => true;
+
+        public Guid RequireTenantId() => TenantId ?? throw new InvalidOperationException();
+    }
+
     [Trait("Category", "Testcontainers")]
     [SkippableFact]
     public async Task A_pool_of_one_never_carries_an_earlier_agency_to_the_next_request()

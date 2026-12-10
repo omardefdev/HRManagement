@@ -257,7 +257,7 @@ public class Ops036ComposeLintTests
         // PLAN-38: hrm-bootstrap migrates as <svc>_migrator in both postures. PLAN-69 (P-15): the administrator connections left the
         // demo file for the database's way back, added by remote-deploy.sh only with HRM_DB_POSTURE=demo.
         Assert.DoesNotContain("RunMigrationsAtStartup", demo);
-        Assert.Equal(0, Regex.Matches(demo, @"ConnectionStrings__\w+: Host=postgresql").Count);
+        Assert.Empty(Regex.Matches(demo, @"ConnectionStrings__\w+: Host=postgresql"));
         var posture = Read("docker-compose.posture-db-demo.yml");
         Assert.Equal(15, Regex.Matches(posture, @"ConnectionStrings__\w+: Host=postgresql").Count);
         Assert.Contains("Deployment__DbPosture: demo", posture);

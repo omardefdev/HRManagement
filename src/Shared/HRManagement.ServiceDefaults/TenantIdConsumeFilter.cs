@@ -32,7 +32,14 @@ public sealed class TenantIdConsumeFilter<T> : IFilter<ConsumeContext<T>>
         else
         {
             ConsumerTenantBinding.CountMissing(typeof(T).Name);
-            throw new MissingTenantHeaderException(typeof(T).Name);
+            var refused = new MissingTenantHeaderException(typeof(T).Name);
+            // The refusal comes before any consumer. Thrown alone, the transport took it for a receive fault and published
+            // MassTransit:ReceiveFault, which no service's broker user may declare (deploy/bootstrap/rabbitmq-users.json): the
+            // channel closed and the message came back every 30 s instead of reaching _error (AC-OPS-69f on the prod-like stack).
+            // Notified as ConsumerMessageFilter notifies a consumer's fault: Fault<T> is published (MassTransit:Fault.* is allowed),
+            // the receive context is marked faulted, and the message moves to _error once.
+            await context.NotifyFaulted(context, TimeSpan.Zero, ConsumerTenantBinding.MissingTenantHeaderReason, refused);
+            throw refused;
         }
 
         try

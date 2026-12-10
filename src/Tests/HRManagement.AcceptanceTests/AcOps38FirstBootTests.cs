@@ -315,7 +315,7 @@ public class AcOps38FirstBootTests
             var owners = await StackSqlAsync(app.Database,
                 "SELECT COALESCE(string_agg(DISTINCT pg_get_userbyid(c.relowner), ','), '') FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind IN ('r','S')");
             var users = await StackSqlAsync("postgres",
-                $"SELECT COALESCE(string_agg(DISTINCT usename, ','), '') FROM pg_stat_activity WHERE datname='{app.Database}' AND backend_type='client backend'");
+                $"SELECT COALESCE(string_agg(DISTINCT usename, ','), '') FROM pg_stat_activity WHERE datname='{app.Database}' AND usename IS NOT NULL");
             var healthy = await WaitUntilAsync(TimeSpan.FromMinutes(3), () => HealthyAsync(app.Port));
             checks.Add(new { app.Service, app.Database, history, owners, connectedAs = users, healthy });
             Assert.True(history > 0, $"{app.Database}: no migration history");
@@ -360,7 +360,7 @@ public class AcOps38FirstBootTests
             Assert.True(up == 0, upOut);
             Assert.True(await WaitUntilAsync(TimeSpan.FromMinutes(4), () => HealthyAsync("6260")), "Payroll is not ready after the rotation");
             Assert.Equal("payroll_app", await StackSqlAsync("postgres",
-                "SELECT COALESCE(string_agg(DISTINCT usename, ','), '') FROM pg_stat_activity WHERE datname='payroll_db' AND backend_type='client backend'"));
+                "SELECT COALESCE(string_agg(DISTINCT usename, ','), '') FROM pg_stat_activity WHERE datname='payroll_db' AND usename IS NOT NULL"));
             var (newExit, _) = await RoleSqlAsync("payroll_app", rotated, "payroll_db", "SELECT 1");
             Assert.Equal(0, newExit);
             var (oldExit, oldOut) = await RoleSqlAsync("payroll_app", old, "payroll_db", "SELECT 1");

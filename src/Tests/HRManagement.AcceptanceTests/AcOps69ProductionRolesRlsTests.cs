@@ -122,7 +122,7 @@ public class AcOps69ProductionRolesRlsTests
         var list = string.Join(",", AppDatabases.Select(d => $"'{d}'"));
         var users = await Read("postgres",
             "SELECT COALESCE(string_agg(DISTINCT usename || '@' || datname, ',' ORDER BY usename || '@' || datname), '') FROM pg_stat_activity " +
-            $"WHERE backend_type = 'client backend' AND datname IN ({list}) AND usename IS NOT NULL AND application_name <> 'psql'");
+            $"WHERE datname IN ({list}) AND usename IS NOT NULL AND application_name <> 'psql'");
         var pairs = users.Split(',', StringSplitOptions.RemoveEmptyEntries);
         Assert.NotEmpty(pairs);
         var foreign = pairs.Where(p => !p.Split('@')[0].EndsWith("_app", StringComparison.Ordinal) && !p.StartsWith(AcceptanceMessagingHelper.ReaderRole + "@", StringComparison.Ordinal)).ToList();

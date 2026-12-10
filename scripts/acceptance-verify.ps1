@@ -821,9 +821,12 @@ foreach ($service in $services) {
     }
 }
 $gatewayCounts = Get-TableCounts -Database "gateway_audit_db"
-$gatewayAuditMeasure = $gatewayCounts.Values | Measure-Object -Sum
+# PLAN-69: KnownTenants is the gateway's registry of agencies (the national tenant from start-up, an agency when its first row is
+# written), not an audit row: it stays in the details and out of the audit totals.
+$gatewayRegistryTables = @("KnownTenants")
+$gatewayAuditMeasure = @($gatewayCounts.GetEnumerator() | Where-Object { $_.Key -notin $gatewayRegistryTables } | ForEach-Object { $_.Value }) | Measure-Object -Sum
 $gatewayAuditTotal = if ($null -eq $gatewayAuditMeasure.Sum) { 0L } else { [long]$gatewayAuditMeasure.Sum }
-$gatewayBaselineMeasure = $gatewayBaselineCounts.Values | Measure-Object -Sum
+$gatewayBaselineMeasure = @($gatewayBaselineCounts.GetEnumerator() | Where-Object { $_.Key -notin $gatewayRegistryTables } | ForEach-Object { $_.Value }) | Measure-Object -Sum
 $gatewayAuditBaselineTotal = if ($null -eq $gatewayBaselineMeasure.Sum) { 0L } else { [long]$gatewayBaselineMeasure.Sum }
 if (-not $OperationalRun) {
     Add-Check "BASELINE-01" "Outbox tables start empty (nothing waits to be sent)" 0 $queueTotal ($queueTotal -eq 0) $queueCounts

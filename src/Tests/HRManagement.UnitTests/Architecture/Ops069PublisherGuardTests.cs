@@ -81,11 +81,15 @@ public class Ops069PublisherGuardTests
     {
         private readonly Dictionary<string, object> _values = new(StringComparer.OrdinalIgnoreCase);
 
-        public void Set(string key, string value) => _values[key] = value;
+        public void Set(string key, string? value) => Set(key, value, true);
 
-        public void Set(string key, object value, bool overwrite = true)
+        public void Set(string key, object? value, bool overwrite = true)
         {
-            if (overwrite || !_values.ContainsKey(key))
+            if (!overwrite && _values.ContainsKey(key))
+                return;
+            if (value is null)
+                _values.Remove(key);
+            else
                 _values[key] = value;
         }
 

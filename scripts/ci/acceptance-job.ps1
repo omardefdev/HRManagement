@@ -51,7 +51,10 @@ param(
     # PLAN-65 (AC-V1-65c): each stage's tests run a second time on the same stack, without a reset; the second results go beside the
     # first (repeat/<part>-<group>/ under the evidence, repeat/TestResults/), and a failure of the second pass fails the job. A stage
     # job whose entry in stageJobs[] says "repeat": true repeats without the switch.
-    [switch]$Repeat
+    [switch]$Repeat,
+    # PLAN-69 (P-12): on the owner's machine the last stack stays up after the stage, for the checks at its end (the counter, the
+    # connections' roles, the seeded counts); the caller takes it down. A runner ends with its job, so CI never passes it.
+    [switch]$KeepStack
 )
 
 $ErrorActionPreference = "Stop"
@@ -492,7 +495,7 @@ function Invoke-Summary {
 $stageJob = @(Get-AcceptanceStageJobs -ScopeFile $scopeFile | Where-Object { [string]$_.name -eq $StageName })
 # PLAN-65: the stages of a job marked "repeat" run twice on one stack, as -Repeat asks.
 $repeatStages = [bool]$Repeat -or @($stageJob | Where-Object { [bool](Get-AcceptanceProperty $_ "repeat") }).Count -gt 0
-$script:keptStack = $false
+$script:keptStack = [bool]$KeepStack
 $stageClasses = @(Get-AcceptanceStageClasses -ScopeFile $scopeFile -Selection @($selection | Where-Object { $ran -eq "both" -or [string]$_.part -eq $ran }) -Limit $limit)
 $nothingToRun = $stageMode -and $stageClasses.Count -eq 0
 $script:stageTimings = @()
