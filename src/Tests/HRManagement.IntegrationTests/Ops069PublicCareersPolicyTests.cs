@@ -57,16 +57,33 @@ public sealed class Ops069PublicCareersPolicyTests(PostgreSqlFixture fixture)
         db.OrgUnits.Add(lineUnit);
         var competition = new RecruitmentCompetition
         {
-            TenantId = tenant, Number = "CMP-" + code, Title = "مسابقة " + code, LegalSourceId = HRManagement.SharedKernel.Legal.Syr001LegislationIds.Law50_2004,
-            Status = RecruitmentCompetitionStatus.ResultsPublished, AnnouncedAt = DateTime.UtcNow.AddDays(-20),
-            ApplicationClosingDate = today.AddDays(-10), PublishingChannel = RecruitmentPublishingChannel.PublicOnly,
-            ObjectionWindowDays = 7, ReserveValidityMonths = 6, MaxLinesPerCandidate = 2, PassMark = 50, ReconcileThreshold = 10
+            TenantId = tenant,
+            Number = "CMP-" + code,
+            Title = "مسابقة " + code,
+            LegalSourceId = HRManagement.SharedKernel.Legal.Syr001LegislationIds.Law50_2004,
+            Status = RecruitmentCompetitionStatus.ResultsPublished,
+            AnnouncedAt = DateTime.UtcNow.AddDays(-20),
+            ApplicationClosingDate = today.AddDays(-10),
+            PublishingChannel = RecruitmentPublishingChannel.PublicOnly,
+            ObjectionWindowDays = 7,
+            ReserveValidityMonths = 6,
+            MaxLinesPerCandidate = 2,
+            PassMark = 50,
+            ReconcileThreshold = 10
         };
         var draftCompetition = new RecruitmentCompetition
         {
-            TenantId = tenant, Number = "CMP-D-" + code, Title = "مسودة " + code, LegalSourceId = HRManagement.SharedKernel.Legal.Syr001LegislationIds.Law50_2004,
-            Status = RecruitmentCompetitionStatus.Draft, ApplicationClosingDate = today.AddDays(30),
-            ObjectionWindowDays = 7, ReserveValidityMonths = 6, MaxLinesPerCandidate = 2, PassMark = 50, ReconcileThreshold = 10
+            TenantId = tenant,
+            Number = "CMP-D-" + code,
+            Title = "مسودة " + code,
+            LegalSourceId = HRManagement.SharedKernel.Legal.Syr001LegislationIds.Law50_2004,
+            Status = RecruitmentCompetitionStatus.Draft,
+            ApplicationClosingDate = today.AddDays(30),
+            ObjectionWindowDays = 7,
+            ReserveValidityMonths = 6,
+            MaxLinesPerCandidate = 2,
+            PassMark = 50,
+            ReconcileThreshold = 10
         };
         db.RecruitmentCompetitions.AddRange(competition, draftCompetition);
         var line = new CompetitionLine { TenantId = tenant, CompetitionId = competition.Id, LineNo = 1, Title = "سطر", GradeCode = "G5", OrgUnitId = lineUnit.Id, RequiredCount = 1 };
@@ -74,15 +91,26 @@ public sealed class Ops069PublicCareersPolicyTests(PostgreSqlFixture fixture)
 
         var application = new RecruitmentApplication
         {
-            TenantId = tenant, ApplicantFullName = "متقدم " + code, AppliedPosition = "محلل", RequisitionId = published.Id,
-            IntakeChannel = RecruitmentIntakeChannel.Public, Status = RecruitmentApplicationStatus.Submitted, AppliedAt = DateTime.UtcNow
+            TenantId = tenant,
+            ApplicantFullName = "متقدم " + code,
+            AppliedPosition = "محلل",
+            RequisitionId = published.Id,
+            IntakeChannel = RecruitmentIntakeChannel.Public,
+            Status = RecruitmentApplicationStatus.Submitted,
+            AppliedAt = DateTime.UtcNow
         };
         db.RecruitmentApplications.Add(application);
         var citizen = new CitizenApplication
         {
-            TenantId = tenant, PublicJobPostingId = publishedPosting.Id, RequisitionId = published.Id, PromotedRecruitmentApplicationId = application.Id,
-            ReferenceNumber = $"CA-{Guid.NewGuid():N}"[..15], FullName = "متقدم " + code, NationalId = Guid.NewGuid().ToString("N")[..11],
-            Status = CitizenApplicationStatus.Received, SubmittedAt = DateTime.UtcNow
+            TenantId = tenant,
+            PublicJobPostingId = publishedPosting.Id,
+            RequisitionId = published.Id,
+            PromotedRecruitmentApplicationId = application.Id,
+            ReferenceNumber = $"CA-{Guid.NewGuid():N}"[..15],
+            FullName = "متقدم " + code,
+            NationalId = Guid.NewGuid().ToString("N")[..11],
+            Status = CitizenApplicationStatus.Received,
+            SubmittedAt = DateTime.UtcNow
         };
         db.CitizenApplications.Add(citizen);
         var session = new ExamSession { TenantId = tenant, CompetitionId = competition.Id, Type = ExamSessionType.Written, Title = "كتابي", ScheduledAt = DateTime.UtcNow, Venue = "قاعة", Capacity = 10, MaxScore = 100 };

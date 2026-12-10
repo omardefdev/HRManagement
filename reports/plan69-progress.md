@@ -347,3 +347,7 @@ Finished (UTC): 2026-12-10T06:02Z (P6)
 Started (UTC): 2026-12-10T06:03Z
 - origin/main = 4668ae29, already in HEAD: nothing to merge.
 - Release build -warnaserror: 0 errors, 0 warnings (403 s).
+- P-18's scripts (06:30-06:50Z, beside the local CI run): iam050..053, lva057, pay054/055/056/058/059, sep060..064, ux067, syr001,
+  syr003, wf043 not named; all rc=0; pol049 as CI runs it (-SkipTests) PASS (without the switch it runs its tests, which overran a
+  300 s timeout under the CI load; they are in the unit suite); int037-wiring-check rc=0; v1-doc-truth rc=0; lint-compose PASS on
+  production (22 services), single-host (24) and single-host-least-privilege (24). testdata outputs they rewrote restored.
