@@ -450,3 +450,45 @@ Finished (UTC): 2026-12-10T12:00Z (P8: step 1; the switch waits for the owner, D
 - The PR's run 48538384317 (f96d59b4, 11:44-12:48Z): green, 19 jobs; stage classes 442 passed, 0 failed; acceptance-guard PASS (100
   classes); AC-OPS-69 8/8. PR #73: 20 checks passing, mergeable, CLEAN. The final report, PRG_002's status lines (naming this run)
   and the operations document's PLAN-69 table go in with the documents commit; then the merge (P-17).
+
+## The merge (P9)
+
+Merged by agent on owner instruction (UTC): 2026-12-10T22:44:37Z
+
+- PR: https://github.com/omardefdev/HRManagement/pull/73, merged with `gh pr merge 73 --merge` at head 46c80b28 (the documents
+  commit; its run 48640919390 green, the acceptance stages reused by the code tree's hash). Merge commit d64ae015d6d7.
+- Each check at the merge (20, all pass):
+  - Acceptance images: pass
+  - Acceptance: pass
+  - Acceptance stage (lab-main): pass
+  - Acceptance stage (lab-rest): pass
+  - Acceptance stage (leastpriv): pass
+  - Acceptance stage (meta): pass
+  - Acceptance stage (prodlike-cycle): pass
+  - Acceptance stage (prodlike-final): pass
+  - Acceptance stage (prodlike-identity): pass
+  - Acceptance stage (prodlike): pass
+  - Acceptance stage (prodlike-policy): pass
+  - Acceptance stage (prodlike-settlement): pass
+  - Acceptance stage (prodlike-v1): pass
+  - CI: pass
+  - CodeQL: pass
+  - Dedupe post-merge run: pass
+  - E2E: pass
+  - Gitleaks: pass
+  - HARD-001 compliance scan: pass
+  - Reuse check: pass
+- `git switch main; git pull --ff-only`: main = origin/main = d64ae015d6d7.
+- main's push run 48665457507 (22:44:41-22:45:58Z): success, cut short (the PR had tested the same tree).
+- main's full run 48665817885 (manual dispatch, 22:46:40-23:43:58Z): FAILURE, 16 of 19 jobs green; AC-OPS-69 8/8 (prodlike stage).
+  prodlike-v1 failed on Ac06TransferAccessTests in its repeat pass: the pick (a random seeded law50 employee of BR1, excluding only
+  pending/approved transfers) fell on an employee the execute gate refuses (an executed transfer or an approved/active secondment or
+  loan from DemoMovementsSeeder, which this plan did not change); the execute redirected, the request stayed Approved, no saga.
+  prodlike-final (AC-V1-65c, the repeated stage passed twice) and Acceptance failed with it. Not this plan's change (AC-06's pick
+  dates from 2026-12-07); the fix is the test's pick excluding what the gate excludes — waiting for the owner's go-ahead (a branch
+  and a PR of its own).
+- The nightly run before the merge (48594902597, 16:36Z on 4668ae29) failed at restore on NU1903 (Microsoft.Bcl.Cryptography
+  10.0.2): fixed by this merge (10.0.16); CI and the image job passed in main's full run.
+- plan-timing.ps1's PLAN-69 row ends at the feature -> release merge (it matches only "Merge branch" subjects); recorded in the report.
+- Keep-awake: 86084 had ended with the earlier session; restarted as 931226 for the wait on main's run, stopped after it.
+Finished (UTC): 2026-12-10T23:55Z (P9)
