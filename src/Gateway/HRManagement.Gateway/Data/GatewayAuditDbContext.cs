@@ -1,4 +1,5 @@
 using HRManagement.Gateway.Models;
+using HRManagement.ServiceDefaults.Tenancy;
 using HRManagement.ServiceDefaults.Evidence;
 using HRManagement.SharedKernel.Evidence;
 using Microsoft.EntityFrameworkCore;
@@ -71,6 +72,9 @@ public sealed class GatewayAuditDbContext(DbContextOptions<GatewayAuditDbContext
         h.Property(x => x.UserSub).HasMaxLength(128);
         h.Property(x => x.CreatedBy).HasMaxLength(128);
 
+        // PLAN-69 (P-5): the agencies the gateway's audit holds rows of, the registry its readers loop over (a global table).
+        modelBuilder.ConfigureKnownTenants();
+
         modelBuilder.ConfigureEvidenceRecords();
         modelBuilder.ConfigureEvidenceArtifacts();
 
@@ -88,6 +92,7 @@ public sealed class GatewayAuditDbContext(DbContextOptions<GatewayAuditDbContext
             entity.ToTable("gateway_audit_chain_state");
             entity.HasKey(x => x.ChainKey);
             entity.Property(x => x.ChainKey).HasMaxLength(64);
+            entity.Property(x => x.LastEventHash).HasMaxLength(128);
         });
     }
 

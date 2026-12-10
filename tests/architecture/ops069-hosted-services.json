@@ -1,0 +1,236 @@
+{
+  "card": "PLAN-69",
+  "description": "PLAN-69 (P-10): every hosted service of src/. agencyLoop: it touches tenant tables and runs inside TenantScope (RunForEachAsync / RunForTenantsAsync, or the gateway's GatewayAuditAgencies.ReadAllAsync over it), one agency per pass. global: it touches no tenant table without an agency, with the reason. Ops069HostedServiceArchitectureTests holds every hosted service in exactly one list.",
+  "agencyLoop": [
+    "Admin.Logistics.Infrastructure.Services.AssetApprovalStartRetryJob",
+    "Auth.Directory.Infrastructure.Services.IdentityLeaverReconciliationJob",
+    "File.Storage.Infrastructure.Jobs.FileGarbageCollectorJob",
+    "File.Storage.Infrastructure.Jobs.FileScanProcessorJob",
+    "HR.Contracts.Infrastructure.Services.HireCommencementWatchJob",
+    "HR.Core.Infrastructure.Services.LeaveScheduleReconcilerJob",
+    "HR.Core.Infrastructure.Services.Recruitment.CandidateNotificationJob",
+    "HR.Core.Infrastructure.Services.Recruitment.CandidateRetentionJob",
+    "HR.Core.Infrastructure.Services.Recruitment.RecruitmentIntakeCloseJob",
+    "HR.Core.Infrastructure.Services.Recruitment.RecruitmentOfferExpiryJob",
+    "HR.Core.Infrastructure.Services.Recruitment.RecruitmentReserveExpiryJob",
+    "HR.Core.Infrastructure.Services.Workflow.WorkflowOutcomeReconciliationJob",
+    "HRManagement.Gateway.Services.AuditWormExporter",
+    "HRManagement.Gateway.Services.GatewayAuditRetentionService",
+    "HRManagement.Gateway.Services.SiemDetectorService",
+    "HRManagement.ServiceDefaults.FileReferenceOutboxDispatcherJob",
+    "HRManagement.ServiceDefaults.InboxRetentionHostedService",
+    "HRManagement.ServiceDefaults.OutboxMetricsHostedService",
+    "HRManagement.ServiceDefaults.Workflow.CrossService.WorkflowApprovalSweepJob",
+    "Payroll.Infrastructure.Services.PayProfileChangeActivationJob"
+  ],
+  "global": [
+    {
+      "service": "HR.Core.Infrastructure.Services.Recruitment.CandidateOtpStartupValidator",
+      "reason": "a start-up check of configuration, keys or registered packs; it reads no tenant table"
+    },
+    {
+      "service": "HRManagement.FileStorage.FileStorageInitializer",
+      "reason": "creates the object store's bucket; no database"
+    },
+    {
+      "service": "HRManagement.Gateway.Services.GatewayAuditQueue",
+      "reason": "the gateway's audit writer: each row is written inside its own agency (GatewayAuditTenantSession; a request with no agency under the platform tenant, WithoutAgency) and the chain head is global state (P-5)"
+    },
+    {
+      "service": "HRManagement.Gateway.Services.GatewayUserNameWriter",
+      "reason": "gateway_user_names is global by design (AgencyId, not TenantId: D-67-3); no tenant table"
+    },
+    {
+      "service": "HRManagement.ServiceDefaults.ArcCriticality.ArcCriticalityStartupValidator",
+      "reason": "a start-up check of configuration, keys or registered packs; it reads no tenant table"
+    },
+    {
+      "service": "HRManagement.ServiceDefaults.ArcReference.ArcReferenceStartupValidator",
+      "reason": "a start-up check of configuration, keys or registered packs; it reads no tenant table"
+    },
+    {
+      "service": "HRManagement.ServiceDefaults.Connectors.GovernmentConnectorStartupValidator",
+      "reason": "a start-up check of configuration, keys or registered packs; it reads no tenant table"
+    },
+    {
+      "service": "HRManagement.ServiceDefaults.ConsumerRegistrationHostedService",
+      "reason": "registers the bus's consumers; no database"
+    },
+    {
+      "service": "HRManagement.ServiceDefaults.ExtApi.ExtApiStartupValidator",
+      "reason": "a start-up check of configuration, keys or registered packs; it reads no tenant table"
+    },
+    {
+      "service": "HRManagement.ServiceDefaults.ExtCivil.ExtCivilStartupValidator",
+      "reason": "a start-up check of configuration, keys or registered packs; it reads no tenant table"
+    },
+    {
+      "service": "HRManagement.ServiceDefaults.ExtFederation.ExtFederationStartupValidator",
+      "reason": "a start-up check of configuration, keys or registered packs; it reads no tenant table"
+    },
+    {
+      "service": "HRManagement.ServiceDefaults.ExtPki.ExtPkiStartupValidator",
+      "reason": "a start-up check of configuration, keys or registered packs; it reads no tenant table"
+    },
+    {
+      "service": "HRManagement.ServiceDefaults.ExtSandbox.ExtSandboxStartupValidator",
+      "reason": "a start-up check of configuration, keys or registered packs; it reads no tenant table"
+    },
+    {
+      "service": "HRManagement.ServiceDefaults.ExtSector.ExtSectorStartupValidator",
+      "reason": "a start-up check of configuration, keys or registered packs; it reads no tenant table"
+    },
+    {
+      "service": "HRManagement.ServiceDefaults.ExtTreasury.ExtTreasuryStartupValidator",
+      "reason": "a start-up check of configuration, keys or registered packs; it reads no tenant table"
+    },
+    {
+      "service": "HRManagement.ServiceDefaults.HrStartupChecksHostedService",
+      "reason": "a start-up check of configuration, keys or registered packs; it reads no tenant table"
+    },
+    {
+      "service": "HRManagement.ServiceDefaults.Integration.ServiceEndpointWarningLogger",
+      "reason": "logs the service endpoints it was given; no database"
+    },
+    {
+      "service": "HRManagement.ServiceDefaults.LeaderElectionBackgroundService",
+      "reason": "the leader lock (a PostgreSQL advisory lock); no tenant table"
+    },
+    {
+      "service": "HRManagement.ServiceDefaults.LegalControl.LegalControlStartupValidator",
+      "reason": "a start-up check of configuration, keys or registered packs; it reads no tenant table"
+    },
+    {
+      "service": "HRManagement.ServiceDefaults.MigCanonical.MigCanonicalStartupValidator",
+      "reason": "a start-up check of configuration, keys or registered packs; it reads no tenant table"
+    },
+    {
+      "service": "HRManagement.ServiceDefaults.MigCutover.MigCutoverStartupValidator",
+      "reason": "a start-up check of configuration, keys or registered packs; it reads no tenant table"
+    },
+    {
+      "service": "HRManagement.ServiceDefaults.MigEvidence.MigEvidenceStartupValidator",
+      "reason": "a start-up check of configuration, keys or registered packs; it reads no tenant table"
+    },
+    {
+      "service": "HRManagement.ServiceDefaults.MigFactory.MigFactoryStartupValidator",
+      "reason": "a start-up check of configuration, keys or registered packs; it reads no tenant table"
+    },
+    {
+      "service": "HRManagement.ServiceDefaults.MigInventory.MigInventoryStartupValidator",
+      "reason": "a start-up check of configuration, keys or registered packs; it reads no tenant table"
+    },
+    {
+      "service": "HRManagement.ServiceDefaults.MigMatch.MigMatchStartupValidator",
+      "reason": "a start-up check of configuration, keys or registered packs; it reads no tenant table"
+    },
+    {
+      "service": "HRManagement.ServiceDefaults.MigOnboarding.MigOnboardingStartupValidator",
+      "reason": "a start-up check of configuration, keys or registered packs; it reads no tenant table"
+    },
+    {
+      "service": "HRManagement.ServiceDefaults.ModuleCatalog.ModuleCatalogStartupValidator",
+      "reason": "a start-up check of configuration, keys or registered packs; it reads no tenant table"
+    },
+    {
+      "service": "HRManagement.ServiceDefaults.ModulePolicyOverrideValidator",
+      "reason": "a start-up check of configuration, keys or registered packs; it reads no tenant table"
+    },
+    {
+      "service": "HRManagement.ServiceDefaults.NationalScope.NationalScopeStartupValidator",
+      "reason": "a start-up check of configuration, keys or registered packs; it reads no tenant table"
+    },
+    {
+      "service": "HRManagement.ServiceDefaults.NoFork.NoForkStartupValidator",
+      "reason": "a start-up check of configuration, keys or registered packs; it reads no tenant table"
+    },
+    {
+      "service": "HRManagement.ServiceDefaults.Notifications.CandidateNotificationStartupValidator",
+      "reason": "a start-up check of configuration, keys or registered packs; it reads no tenant table"
+    },
+    {
+      "service": "HRManagement.ServiceDefaults.Ownership.OwnershipStartupValidator",
+      "reason": "a start-up check of configuration, keys or registered packs; it reads no tenant table"
+    },
+    {
+      "service": "HRManagement.ServiceDefaults.ProdAgency.ProdAgencyStartupValidator",
+      "reason": "a start-up check of configuration, keys or registered packs; it reads no tenant table"
+    },
+    {
+      "service": "HRManagement.ServiceDefaults.ProdBranch.ProdBranchStartupValidator",
+      "reason": "a start-up check of configuration, keys or registered packs; it reads no tenant table"
+    },
+    {
+      "service": "HRManagement.ServiceDefaults.ProdEss.ProdEssStartupValidator",
+      "reason": "a start-up check of configuration, keys or registered packs; it reads no tenant table"
+    },
+    {
+      "service": "HRManagement.ServiceDefaults.ProdExtensibility.ProdExtensibilityStartupValidator",
+      "reason": "a start-up check of configuration, keys or registered packs; it reads no tenant table"
+    },
+    {
+      "service": "HRManagement.ServiceDefaults.ProdPolicy.ProdPolicyStartupValidator",
+      "reason": "a start-up check of configuration, keys or registered packs; it reads no tenant table"
+    },
+    {
+      "service": "HRManagement.ServiceDefaults.ProdSemantic.ProdSemanticStartupValidator",
+      "reason": "a start-up check of configuration, keys or registered packs; it reads no tenant table"
+    },
+    {
+      "service": "HRManagement.ServiceDefaults.ProdWorkbox.ProdWorkboxStartupValidator",
+      "reason": "a start-up check of configuration, keys or registered packs; it reads no tenant table"
+    },
+    {
+      "service": "HRManagement.ServiceDefaults.ProductionConfigurationGuard",
+      "reason": "a start-up check of configuration, keys or registered packs; it reads no tenant table"
+    },
+    {
+      "service": "HRManagement.ServiceDefaults.ProgramGovernance.ProgramGovernanceStartupValidator",
+      "reason": "a start-up check of configuration, keys or registered packs; it reads no tenant table"
+    },
+    {
+      "service": "HRManagement.ServiceDefaults.ServiceIdentityStartupCheck",
+      "reason": "a start-up check of configuration, keys or registered packs; it reads no tenant table"
+    },
+    {
+      "service": "HRManagement.ServiceDefaults.ServiceRegimePackStartupLog",
+      "reason": "reads the national service-regime pack (SharedKernel legal tables, no TenantId)"
+    },
+    {
+      "service": "HRManagement.ServiceDefaults.SovBaseline.SovBaselineStartupValidator",
+      "reason": "a start-up check of configuration, keys or registered packs; it reads no tenant table"
+    },
+    {
+      "service": "HRManagement.ServiceDefaults.SovData.SovDataStartupValidator",
+      "reason": "a start-up check of configuration, keys or registered packs; it reads no tenant table"
+    },
+    {
+      "service": "HRManagement.ServiceDefaults.SovKeys.SovKeysStartupValidator",
+      "reason": "a start-up check of configuration, keys or registered packs; it reads no tenant table"
+    },
+    {
+      "service": "HRManagement.ServiceDefaults.SovPentest.SovPentestStartupValidator",
+      "reason": "a start-up check of configuration, keys or registered packs; it reads no tenant table"
+    },
+    {
+      "service": "HRManagement.ServiceDefaults.SovThreat.SovThreatStartupValidator",
+      "reason": "a start-up check of configuration, keys or registered packs; it reads no tenant table"
+    },
+    {
+      "service": "HRManagement.ServiceDefaults.SovVendor.SovVendorStartupValidator",
+      "reason": "a start-up check of configuration, keys or registered packs; it reads no tenant table"
+    },
+    {
+      "service": "HRManagement.ServiceDefaults.SovZt.SovZtStartupValidator",
+      "reason": "a start-up check of configuration, keys or registered packs; it reads no tenant table"
+    },
+    {
+      "service": "HRManagement.ServiceDefaults.Tenancy.KnownTenantRegistrationService",
+      "reason": "fills the global KnownTenants registry (no TenantId, no row-level security)"
+    },
+    {
+      "service": "HRManagement.ServiceDefaults.ValueKpi.ValueKpiStartupValidator",
+      "reason": "a start-up check of configuration, keys or registered packs; it reads no tenant table"
+    }
+  ]
+}

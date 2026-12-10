@@ -60,16 +60,12 @@ check_env() {
   len="$(env_value HR_CORE_OTP_HMAC_KEY | wc -c)"
   [ "$len" -ge 32 ] || die "HR_CORE_OTP_HMAC_KEY must be at least 32 characters"
   case "$(env_value IMAGE_TAG)" in latest|*:latest) die "IMAGE_TAG=latest is refused";; esac
-  # PLAN-38 (D-38-1): the database posture. demo = the applications use the PostgreSQL administrator (vps-demo file);
-  # least-privilege = the *_app roles of the production file. Demo mode with least-privilege needs wave 2 (OPS-D:
-  # enforced row level security under the demo seeds), so it is refused here; the posture is proven on the
-  # hrm-leastpriv acceptance stack (docker-compose.acceptance-leastpriv.yml).
+  # PLAN-38 (D-38-1), PLAN-69 (OPS-D): the database posture. least-privilege = the *_app roles of the production file, under
+  # enforced row-level security (demo mode too, since PLAN-69); demo = the PostgreSQL administrator through
+  # docker-compose.posture-db-demo.yml, only in demo mode, as the way back.
   local db_posture
   db_posture="$(env_value HRM_DB_POSTURE)"
   case "${db_posture:-demo}" in demo|least-privilege) ;; *) die "HRM_DB_POSTURE must be demo or least-privilege";; esac
-  if [ "$(env_value HRM_DEPLOYMENT_MODE)" = "demo" ] && [ "$db_posture" = "least-privilege" ]; then
-    die "HRM_DB_POSTURE=least-privilege is not available in demo mode before wave 2 (OPS-D)"
-  fi
   if [ "$(env_value HRM_DEPLOYMENT_MODE)" != "demo" ] && [ "$db_posture" = "demo" ]; then
     die "HRM_DB_POSTURE=demo (administrator connections) exists only with HRM_DEPLOYMENT_MODE=demo"
   fi
@@ -91,7 +87,11 @@ check_env() {
 
 compose_files() {
   local files="-f docker-compose.yml -f docker-compose.services.yml -f docker-compose.images.yml -f docker-compose.production.yml -f docker-compose.vps.yml"
-  if [ "$(env_value HRM_DEPLOYMENT_MODE)" = "demo" ]; then files="$files -f docker-compose.vps-demo.yml"; fi
+  if [ "$(env_value HRM_DEPLOYMENT_MODE)" = "demo" ]; then
+    files="$files -f docker-compose.vps-demo.yml"
+    # PLAN-69 (P-15): the administrator's connections only in the demo posture (an empty value is the demo posture, as before).
+    case "$(env_value HRM_DB_POSTURE)" in ""|demo) files="$files -f docker-compose.posture-db-demo.yml";; esac
+  fi
   # PLAN-38 (D-38-2): the broker administrator for the applications only on request (least-privilege is the default).
   if [ "$(env_value HRM_MQ_POSTURE)" = "admin" ]; then files="$files -f docker-compose.posture-mq-admin.yml"; fi
   local extra

@@ -85,9 +85,11 @@ public sealed class GatewayAuditRetentionService(
                             OccurredAtUtc = DateTimeOffset.UtcNow
                         }, ct);
 
-                        var deleted = await db.Database.ExecuteSqlInterpolatedAsync(
-                            $"DELETE FROM gateway_audit_entries WHERE \"OccurredAtUtc\" < {cutoff}",
-                            ct);
+                        // PLAN-69 (P-5): each agency's old rows, deleted inside that agency.
+                        var deleted = (await GatewayAuditAgencies.ReadAllAsync<int>(scopeFactory, "gateway-audit-retention",
+                                async (adb, agency, c) => [await adb.Database.ExecuteSqlInterpolatedAsync(
+                                    $"DELETE FROM gateway_audit_entries WHERE \"TenantId\" = {agency} AND \"OccurredAtUtc\" < {cutoff}", c)], ct, logger))
+                            .Sum();
 
                         logger.LogInformation(
                             "Audit retention deleted {Count} entries older than {Cutoff:u} (RetentionDays={Days}).",

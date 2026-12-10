@@ -50,7 +50,8 @@ public class Ac08QuarantineReconciliationTests
         var fixture = AcceptanceFixtureEvidence.Expect(report.RootElement.GetProperty("Fixture"), "AC-08-pre-migration-orphan");
 
         var before = await StateAsync(employee, entry);
-        using var adminHttp = await AcceptanceHarness.CreateAuthorizedClientAsync(admin, correlationId);
+        // PLAN-69: the resolution (a write the plan changed) validates an antiforgery token.
+        using var adminHttp = await AcceptanceHarness.CreateQuarantineClientAsync(admin, correlationId);
         var listedBefore = await ListedAsync(adminHttp, recorder, "list-before", entry);
         recorder.WriteBefore(new { employee, entry, state = before, listedBefore });
 

@@ -14,10 +14,10 @@ using Moq;
 namespace HRManagement.UnitTests;
 
 /// <summary>
-/// File.Storage GC across tenants: the GC job has no request tenant (EffectiveTenantId = Guid.Empty), so before the fix
-/// it saw no tenant-owned file. With <c>allTenants</c> it marks and purges each tenant's orphan Pending uploads and
-/// released Active files in that tenant; without it (the default until HR.Core delivers references per tenant) nothing
-/// tenant-owned is touched. Fresh, referenced, held and retained files are never collected.
+/// File.Storage GC across tenants: a pass with no agency sees no tenant-owned file. PLAN-69 (P-5): with <c>AllTenants</c> the job runs
+/// the pass inside each known agency (TenantScope), which marks and purges that agency's orphan Pending uploads and released Active
+/// files in that agency; without it (the default until HR.Core delivers references per tenant) nothing tenant-owned is touched. Fresh,
+/// referenced, held and retained files are never collected. (Before PLAN-69 the pass read across tenants through a bypass.)
 /// </summary>
 public class FileGarbageCollectionTenantTests : IDisposable
 {
@@ -46,8 +46,7 @@ public class FileGarbageCollectionTenantTests : IDisposable
         await using var db = Context(null);
         var platform = Platform(db);
         Assert.Equal(0, await platform.CollectGarbageAsync());
-        Assert.Equal(0, await platform.CollectGarbageAsync(allTenants: false));
-        Assert.Equal(0, await platform.ProcessPurgeQueueAsync(allTenants: false));
+        Assert.Equal(0, await platform.ProcessPurgeQueueAsync());
 
         await using var check = Context(null);
         var statuses = await AllFiles(check).ToDictionaryAsync(f => f.Id, f => f.Status);
@@ -62,13 +61,9 @@ public class FileGarbageCollectionTenantTests : IDisposable
     {
         var seed = await SeedAsync();
 
-        await using (var db = Context(null))
-        {
-            var platform = Platform(db);
-            Assert.Equal(3, await platform.CollectGarbageAsync(allTenants: true));
-            // A second pass finds nothing new.
-            Assert.Equal(0, await platform.CollectGarbageAsync(allTenants: true));
-        }
+        Assert.Equal(3, await EachTenantAsync(p => p.CollectGarbageAsync()));
+        // A second pass finds nothing new.
+        Assert.Equal(0, await EachTenantAsync(p => p.CollectGarbageAsync()));
 
         await using (var check = Context(null))
         {
@@ -90,8 +85,7 @@ public class FileGarbageCollectionTenantTests : IDisposable
             Assert.All(items, i => Assert.Equal(files[i.FileId].TenantId, i.TenantId));
         }
 
-        await using (var db = Context(null))
-            Assert.Equal(3, await Platform(db).ProcessPurgeQueueAsync(allTenants: true));
+        Assert.Equal(3, await EachTenantAsync(p => p.ProcessPurgeQueueAsync()));
 
         _storage.Verify(s => s.DeleteAsync(It.IsAny<FileReference>(), It.IsAny<CancellationToken>()), Times.Exactly(3));
         foreach (var id in new[] { seed.OrphanA, seed.OrphanB, seed.ReleasedB })
@@ -125,8 +119,7 @@ public class FileGarbageCollectionTenantTests : IDisposable
     public async Task Purge_aborts_when_a_reference_arrived_after_marking()
     {
         var seed = await SeedAsync();
-        await using (var db = Context(null))
-            await Platform(db).CollectGarbageAsync(allTenants: true);
+        await EachTenantAsync(p => p.CollectGarbageAsync());
 
         // The Register for OrphanB lands between marking and purging (e.g. a delayed outbox row).
         await using (var tenantB = Context(TenantB))
@@ -141,8 +134,7 @@ public class FileGarbageCollectionTenantTests : IDisposable
             await tenantB.SaveChangesAsync();
         }
 
-        await using (var db = Context(null))
-            Assert.Equal(2, await Platform(db).ProcessPurgeQueueAsync(allTenants: true));
+        Assert.Equal(2, await EachTenantAsync(p => p.ProcessPurgeQueueAsync()));
 
         _storage.Verify(s => s.DeleteAsync(It.Is<FileReference>(r => r.FileId == seed.OrphanB), It.IsAny<CancellationToken>()), Times.Never);
         await using var check = Context(null);
@@ -222,11 +214,26 @@ public class FileGarbageCollectionTenantTests : IDisposable
         return id;
     }
 
-    private static IQueryable<FileRecord> AllFiles(FileStorageDbContext db) =>
-        db.Files.IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.BackgroundQueueProcessing).AsNoTracking();
+    /// <summary>The checks read every tenant's rows through a context with no tenant filter (design time), never a bypass.</summary>
+    private IQueryable<FileRecord> AllFiles(FileStorageDbContext _) => Inspect().Files.AsNoTracking();
 
-    private static IQueryable<FilePurgeWorkItem> AllPurgeItems(FileStorageDbContext db) =>
-        db.FilePurgeWorkItems.IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.BackgroundQueueProcessing).AsNoTracking();
+    private IQueryable<FilePurgeWorkItem> AllPurgeItems(FileStorageDbContext _) => Inspect().FilePurgeWorkItems.AsNoTracking();
+
+    private FileStorageDbContext Inspect() =>
+        new(new DbContextOptionsBuilder<FileStorageDbContext>().UseSqlite(_connection).Options);
+
+    /// <summary>The job's pass with AllTenants on: inside each agency in turn, one context each (TenantScope's loop).</summary>
+    private async Task<int> EachTenantAsync(Func<FilePlatformService, Task<int>> pass)
+    {
+        var total = 0;
+        foreach (var tenant in new[] { TenantA, TenantB })
+        {
+            await using var db = Context(tenant);
+            total += await pass(Platform(db));
+        }
+
+        return total;
+    }
 
     /// <summary><c>null</c> is the GC job's scope: no tenant, production stamp interceptor.</summary>
     private FileStorageDbContext Context(Guid? tenantId)

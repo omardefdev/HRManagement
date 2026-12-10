@@ -59,6 +59,7 @@ public sealed class Lva057HrCoreApiHost : IAsyncLifetime
                 ["HrAuth:BehindGateway"] = "true",
                 ["Keycloak:Authority"] = "http://localhost:8080/realms/hrmanagement",
                 ["HrGateway:InternalBaseUrl"] = "http://localhost:5200",
+                ["Integration:FileStorageBaseUrl"] = "http://localhost:56129",
                 ["NationalScope:IsLabScale"] = "false",
                 // The holidays of the test's February, as the acceptance layer sets its own.
                 ["Attendance:Calendar:Holidays:0"] = "2025-02-17"

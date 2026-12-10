@@ -45,7 +45,7 @@ public sealed class CompetitionIntakeService(
     public async Task<PublicCompetitionView?> GetPublicAsync(Guid competitionId, CancellationToken ct = default)
     {
         var competition = await db.RecruitmentCompetitions
-            .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.PublicCareersPortal)
+            .ForPublicCareers()
             .AsNoTracking()
             .FirstOrDefaultAsync(c => c.Id == competitionId, ct);
         if (competition is null
@@ -53,13 +53,16 @@ public sealed class CompetitionIntakeService(
             || competition.Status == RecruitmentCompetitionStatus.Cancelled
             || !RequisitionWorkflowRules.AllowsPublicChannel(competition.PublishingChannel))
             return null;
+        // PLAN-69 (review): the competition is public; its page (lines, their units, the number of posts and the documents asked) is
+        // read inside its agency, so the requisitions hires closed still count, as before.
+        using var inAgency = TenantIdFlow.EnterAgencyOf(competition.TenantId);
         return await BuildViewAsync(competition, ct);
     }
 
     /// <summary>Finds the competition announced by a posting (the competition posting has no requisition).</summary>
     public Task<Guid?> CompetitionIdForPostingAsync(Guid postingId, CancellationToken ct = default) =>
         db.RecruitmentCompetitions
-            .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.PublicCareersPortal)
+            .ForPublicCareers()
             .Where(c => c.PublicJobPostingId == postingId)
             .Select(c => (Guid?)c.Id)
             .FirstOrDefaultAsync(ct);
@@ -111,18 +114,18 @@ public sealed class CompetitionIntakeService(
 
     public Task<bool> HasApplicationAsync(Guid tenantId, Guid competitionId, string nationalIdHash, bool forPublicPortal, CancellationToken ct = default)
     {
-        var applications = forPublicPortal
-            ? db.RecruitmentApplications.IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.PublicCareersPortal)
-            : db.RecruitmentApplications;
+        // PLAN-69 (P-7): the portal calls this inside the agency of the posting or the candidate's session (no bypass).
+        _ = forPublicPortal;
+        var applications = db.RecruitmentApplications;
         return applications.AnyAsync(a => a.TenantId == tenantId && a.CompetitionId == competitionId && a.NationalIdHash == nationalIdHash, ct);
     }
 
     /// <summary>Loads the competition with its lines and their requisitions (for eligibility), bypassing the tenant filter for the portal.</summary>
     public Task<RecruitmentCompetition?> LoadForIntakeAsync(Guid competitionId, bool forPublicPortal, CancellationToken ct = default)
     {
-        var competitions = forPublicPortal
-            ? db.RecruitmentCompetitions.IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.PublicCareersPortal)
-            : db.RecruitmentCompetitions;
+        // PLAN-69 (P-7): the portal calls this inside the agency of the posting or the candidate's session (no bypass).
+        _ = forPublicPortal;
+        var competitions = db.RecruitmentCompetitions;
         return competitions
             .Include(c => c.Lines).ThenInclude(l => l.Requisitions)
             .AsSplitQuery()
@@ -220,7 +223,7 @@ public sealed class CompetitionIntakeService(
     public static async Task<string?> RequiredDocumentTypesAsync(HRCoreDbContext db, Guid tenantId, Guid competitionId, CancellationToken ct)
     {
         var stored = await db.RecruitmentRequisitions
-            .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.PublicCareersPortal)
+            .ForPublicCareers()
             .Where(r => r.TenantId == tenantId && r.CompetitionLine != null && r.CompetitionLine.CompetitionId == competitionId)
             .Select(r => r.RequiredDocumentTypes)
             .ToListAsync(ct);
@@ -336,7 +339,7 @@ public sealed class CompetitionIntakeService(
     private async Task<PublicCompetitionView> BuildViewAsync(RecruitmentCompetition competition, CancellationToken ct)
     {
         var lines = await db.CompetitionLines
-            .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.PublicCareersPortal)
+            .ForPublicCareers()
             .AsNoTracking()
             .Where(l => l.TenantId == competition.TenantId && l.CompetitionId == competition.Id)
             .OrderBy(l => l.LineNo)

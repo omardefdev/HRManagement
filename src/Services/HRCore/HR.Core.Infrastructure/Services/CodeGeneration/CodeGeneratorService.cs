@@ -1,3 +1,4 @@
+using HRManagement.ServiceDefaults.Tenancy;
 using System.Data;
 using System.Data.Common;
 using System.Globalization;
@@ -297,6 +298,8 @@ public sealed class CodeGeneratorService(
         {
             await using var command = connection.CreateCommand();
             command.Transaction = db.Database.CurrentTransaction?.GetDbTransaction();
+            // PLAN-69 (P-4): a raw command outside EF's interceptor runs in the agency of the rows it writes.
+            await TenantSession.ApplyAsync(connection, tenantId, command.Transaction, ct);
             command.CommandText = """
                 INSERT INTO "CodeIssuances"
                     ("Id", "TenantId", "EntityKind", "Code", "PolicyVersionId", "SequenceScope", "FactsJson", "IssuedAt",
@@ -390,6 +393,8 @@ public sealed class CodeGeneratorService(
         {
             await using var command = connection.CreateCommand();
             command.Transaction = db.Database.CurrentTransaction?.GetDbTransaction();
+            // PLAN-69 (P-4): a raw command outside EF's interceptor runs in the agency of the rows it writes.
+            await TenantSession.ApplyAsync(connection, tenantId, command.Transaction, ct);
             command.CommandText = """
                 INSERT INTO "CodeSequenceCounters"
                     ("Id", "TenantId", "EntityKind", "ScopeKey", "LastValue", "Year", "CreatedAt", "UpdatedAt")

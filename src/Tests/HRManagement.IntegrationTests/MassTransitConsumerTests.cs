@@ -34,7 +34,8 @@ public class MassTransitConsumerTests
                 cfg.AddConsumer<SecondmentExecutedConsumer>();
                 cfg.AddConsumer<MissionApprovedConsumer>();
                 cfg.AddConsumer<DisciplinaryActionTakenConsumer>();
-            });
+            },
+            agencyHeaders: true);
 
         await scope.GetDb<PayrollDbContext>().Database.EnsureCreatedAsync();
         return scope;

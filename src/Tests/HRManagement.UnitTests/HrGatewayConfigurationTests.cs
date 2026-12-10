@@ -67,6 +67,7 @@ public class HrGatewayConfigurationTests
         InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() =>
             FileReferenceClientExtensions.AddHrFileReferenceClient(services, configuration));
 
-        Assert.Contains("HrGateway:InternalBaseUrl", ex.Message);
+        // PLAN-69 (P-8): the file-reference client calls File.Storage directly; its required address is File.Storage's.
+        Assert.Contains("Integration:FileStorageBaseUrl", ex.Message);
     }
 }

@@ -152,6 +152,7 @@ public sealed class Ux067PortalHost : IAsyncLifetime
                 ["HrAuth:BehindGateway"] = "true",
                 ["Keycloak:Authority"] = "http://localhost:8080/realms/hrmanagement",
                 ["HrGateway:InternalBaseUrl"] = "http://localhost:5200",
+                ["Integration:FileStorageBaseUrl"] = "http://localhost:56129",
             }));
             builder.ConfigureTestServices(services =>
             {

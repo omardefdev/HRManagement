@@ -170,6 +170,7 @@ public static class DatabaseMigrationExtensions
         }
 
         await ApplyNationalSharedReadAsync(db, logger, contextName, isProduction, cancellationToken);
+        await ApplyPublicCareersReadAsync(db, logger, contextName, isProduction, cancellationToken);
     }
 
     /// <summary>True when the context maps an <see cref="HRManagement.SharedKernel.Tenancy.INationalShared"/> entity (HR.Core).</summary>
@@ -223,6 +224,74 @@ public static class DatabaseMigrationExtensions
             "National shared read policy not verified for {Context} (non-production): {Problems}.",
             contextName,
             detail);
+    }
+
+    /// <summary>
+    /// PLAN-69 (P-7): for HR.Core's context (the one with the careers tables), the <c>careers_public_read</c> SELECT policies on the
+    /// tables /careers shows (the start-up path of a context that migrates itself; the migration OPS069_PublicCareersRead and
+    /// <c>scripts/sql/ops069-public-careers-read.sql</c> are the bootstrap's), then their check, as the national read.
+    /// </summary>
+    public static async Task ApplyPublicCareersReadAsync(
+        DbContext db,
+        ILogger logger,
+        string contextName,
+        bool isProduction,
+        CancellationToken cancellationToken)
+    {
+        if (!HasNationalSharedEntities(db)
+            || db.Model.GetEntityTypes().All(e => e.GetTableName() != "PublicJobPostings"))
+            return;
+
+        try
+        {
+            await db.Database.ExecuteSqlRawAsync(TenantRlsMigrationHelper.PublicCareersReadSql, cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Failed to apply the public careers read policy for {Context}.", contextName);
+            if (isProduction)
+                throw;
+            return;
+        }
+
+        var problems = new List<string>();
+        var connection = db.Database.GetDbConnection();
+        var opened = false;
+        if (connection.State != System.Data.ConnectionState.Open)
+        {
+            await db.Database.OpenConnectionAsync(cancellationToken);
+            opened = true;
+        }
+
+        try
+        {
+            await using var command = connection.CreateCommand();
+            command.CommandText = TenantRlsMigrationHelper.VerifyPublicCareersReadSql;
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken))
+                problems.Add(reader.GetString(0));
+        }
+        finally
+        {
+            if (opened)
+                await db.Database.CloseConnectionAsync();
+        }
+
+        if (problems.Count == 0)
+        {
+            logger.LogInformation("Public careers read policy verified for {Context}.", contextName);
+            return;
+        }
+
+        var detail = string.Join(", ", problems);
+        if (isProduction)
+        {
+            throw new InvalidOperationException(
+                $"The public careers read policy is wrong for {contextName}: {detail}. Apply scripts/sql/ops069-public-careers-read.sql " +
+                "as the *_migrator role.");
+        }
+
+        logger.LogWarning("Public careers read policy not verified for {Context} (non-production): {Problems}.", contextName, detail);
     }
 
     /// <summary>PLAN-48: the problems <see cref="TenantRlsMigrationHelper.VerifyNationalSharedReadSql"/> reports; empty passes.</summary>

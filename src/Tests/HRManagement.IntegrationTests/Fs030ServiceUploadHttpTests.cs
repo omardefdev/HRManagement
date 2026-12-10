@@ -143,6 +143,8 @@ public class Fs030ServiceUploadHttpTests : IAsyncDisposable
         Assert.Equal(HttpStatusCode.NotFound, pending.StatusCode);
         Assert.Equal("PendingScan", await ScanStatusAsync(client, fileId, TenantA));
 
+        // PLAN-69 (P-5): the scan job's pass inside the upload's agency (it loops over the known agencies).
+        using (TenantIdFlow.Enter(TenantA))
         await using (var scope = _factory.Services.CreateAsyncScope())
             await scope.ServiceProvider.GetRequiredService<FilePlatformService>().ProcessScanQueueAsync();
 

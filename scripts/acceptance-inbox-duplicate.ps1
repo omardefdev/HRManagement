@@ -27,7 +27,8 @@ if ([string]::IsNullOrWhiteSpace($PostgresContainer)) {
         "docker-compose.full-stack-gateway.yml",
         "docker-compose.acceptance.yml"
     )
-    $composeArgs = @()
+    # PLAN-69 (P-9): the stack's env file (role and broker passwords).
+    $composeArgs = @(Get-AcceptanceComposeEnvArgs -RepoRoot $root)
     foreach ($file in $composeFiles) { $composeArgs += @("-f", (Join-Path $root $file)) }
     $PostgresContainer = (& docker compose -p $ComposeProjectName @composeArgs ps -q postgresql | Out-String).Trim()
     if ([string]::IsNullOrWhiteSpace($PostgresContainer)) {
@@ -36,7 +37,7 @@ if ([string]::IsNullOrWhiteSpace($PostgresContainer)) {
 }
 
 function Invoke-PsqlCount([string]$Sql) {
-    $raw = $Sql | docker exec -i $PostgresContainer psql -X -v ON_ERROR_STOP=1 -U hrm_ci -d $AuthDb -t -A 2>&1
+    $raw = $Sql | docker exec -i $PostgresContainer psql -X -v ON_ERROR_STOP=1 -U hrm_backup -d $AuthDb -t -A 2>&1
     if ($LASTEXITCODE -ne 0) {
         throw "PostgreSQL verification query failed: $($raw | Out-String)"
     }

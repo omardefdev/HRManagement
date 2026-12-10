@@ -41,11 +41,12 @@ public static class AcceptanceCompetitionPatch
     public static async Task ApplyAsync(HRCoreDbContext db, ILogger? logger = null, CancellationToken ct = default)
     {
         var agencyId = AcceptanceSeedIds.AgencyAId;
-        if (!await All(db.Tenants).AnyAsync(t => t.Id == agencyId, ct))
+        if (!await db.Tenants.AnyAsync(t => t.Id == agencyId, ct))
             return;
+        // PLAN-69 (P-6): the patch, its existence checks included, runs inside agency A (under row-level security a check outside it
+        // sees nothing, and a second start would insert the same ids again).
+        using var inAgency = TenantIdFlow.Enter(agencyId);
 
-        var previousTenant = TenantIdFlow.Get();
-        TenantIdFlow.Set(agencyId);
         try
         {
             using (db.SuppressApplicationEvents())
@@ -62,18 +63,15 @@ public static class AcceptanceCompetitionPatch
         }
         finally
         {
-            TenantIdFlow.Set(previousTenant);
             db.ChangeTracker.Clear();
         }
     }
 
-    private static IQueryable<T> All<T>(DbSet<T> set) where T : class =>
-        set.IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.SeedInitialization);
 
     private static async Task<(JobCatalogEntry A, JobCatalogEntry B)?> PickJobsAsync(HRCoreDbContext db, Guid agencyId, CancellationToken ct)
     {
         // Payroll grades G1–G10 first, so the bulk offers (AC-HCM-31g) find the grade bounds.
-        var jobs = (await All(db.JobCatalogEntries)
+        var jobs = (await db.JobCatalogEntries
                 .Where(j => j.TenantId == agencyId && j.IsActive && j.GradeCode != "")
                 .OrderBy(j => j.JobCode)
                 .ToListAsync(ct))
@@ -167,7 +165,7 @@ public static class AcceptanceCompetitionPatch
             (AcceptanceSeedIds.CompetitionDraftRequisition3Id, "REQ-2026-A-AC31D3", "AC31-POS-D3", jobs.B)
         ];
         var ids = rows.Select(r => r.Id).ToList();
-        var existing = await All(db.RecruitmentRequisitions).Where(r => ids.Contains(r.Id)).Select(r => r.Id).ToListAsync(ct);
+        var existing = await db.RecruitmentRequisitions.Where(r => ids.Contains(r.Id)).Select(r => r.Id).ToListAsync(ct);
         foreach (var row in rows.Where(r => !existing.Contains(r.Id)))
             AddRequisition(db, row.Id, row.Number, row.Position, row.Job, RequisitionStatus.Approved, null);
         await db.SaveChangesAsync(ct);
@@ -175,7 +173,7 @@ public static class AcceptanceCompetitionPatch
 
     private static async Task EnsureCompetitionAsync(HRCoreDbContext db, (JobCatalogEntry A, JobCatalogEntry B) jobs, CancellationToken ct)
     {
-        if (await All(db.RecruitmentCompetitions).AnyAsync(c => c.Id == AcceptanceSeedIds.CompetitionId, ct))
+        if (await db.RecruitmentCompetitions.AnyAsync(c => c.Id == AcceptanceSeedIds.CompetitionId, ct))
             return;
 
         var reference = AcceptanceSeedCatalog.ReferenceDate;

@@ -52,7 +52,7 @@ function Get-QueueDepth {
 function Get-AuthUserCount {
     $tenantClause = if ($TenantId) { ' AND "TenantId" = ''{0}''' -f $TenantId } else { "" }
     $sql = 'SELECT COUNT(*) FROM "AuthUsers" WHERE "EmployeeId" = ''{0}''{1};' -f $EmployeeId, $tenantClause
-    $raw = $sql | docker exec -i $postgres psql -X -v ON_ERROR_STOP=1 -U hrm_ci -d $AuthDb -t -A 2>&1
+    $raw = $sql | docker exec -i $postgres psql -X -v ON_ERROR_STOP=1 -U hrm_backup -d $AuthDb -t -A 2>&1
     if ($LASTEXITCODE -ne 0) { throw "Could not query Auth.Directory: $($raw | Out-String)" }
     return [int](($raw | Out-String).Trim())
 }

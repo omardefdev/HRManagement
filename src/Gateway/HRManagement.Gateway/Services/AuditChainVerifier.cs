@@ -1,4 +1,5 @@
 using HRManagement.Gateway.Data;
+using HRManagement.Gateway.Models;
 using HRManagement.Gateway.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -19,11 +20,12 @@ public sealed class AuditChainVerifier(
 {
     public async Task<AuditChainVerifyResult> VerifyAsync(CancellationToken ct = default)
     {
-        await using var scope = scopeFactory.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<GatewayAuditDbContext>();
-        var rows = await db.AuditEntries.AsNoTracking()
+        // PLAN-69 (P-5): one chain across agencies; under row-level security its rows are read agency by agency and put back in
+        // order. A row with no agency (written before PLAN-69) is visible to no agency: the chain then shows a gap, named below.
+        var rows = (await GatewayAuditAgencies.ReadAllAsync<GatewayAuditEntry>(scopeFactory, "gateway-audit-chain-verify",
+                async (db, agency, c) => await db.AuditEntries.AsNoTracking().Where(x => x.TenantId == agency).ToListAsync(c), ct, logger))
             .OrderBy(x => x.Id)
-            .ToListAsync(ct);
+            .ToList();
 
         // Prefer default chain; include null/empty ChainKey for pre-migration rows.
         rows = rows

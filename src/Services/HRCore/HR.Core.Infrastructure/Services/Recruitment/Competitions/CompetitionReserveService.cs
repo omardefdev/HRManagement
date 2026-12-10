@@ -162,7 +162,6 @@ public sealed class CompetitionReserveService(HRCoreDbContext db)
     public async Task<int> ExpireAsync(DateOnly todayUtc, CancellationToken ct = default)
     {
         var due = await db.CompetitionReserveEntries
-            .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.BackgroundQueueProcessing)
             .Where(e => e.Status == CompetitionReserveEntryStatus.Active && e.ReserveUntil < todayUtc)
             .ToListAsync(ct);
         var now = DateTime.UtcNow;
@@ -174,9 +173,8 @@ public sealed class CompetitionReserveService(HRCoreDbContext db)
         await db.SaveChangesAsync(ct);
 
         var expired = await db.RecruitmentApplications
-            .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.BackgroundQueueProcessing)
             .Where(a => a.CompetitionId != null && a.Status == RecruitmentApplicationStatus.ReserveListed
-                && !db.CompetitionReserveEntries.IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.BackgroundQueueProcessing)
+                && !db.CompetitionReserveEntries
                     .Any(e => e.RecruitmentApplicationId == a.Id && e.Status == CompetitionReserveEntryStatus.Active))
             .ToListAsync(ct);
         foreach (var app in expired)

@@ -557,7 +557,7 @@ public class Hcm030RetentionJobTests
         Assert.Equal(1, adminRun.AnonymizedCount);
         await AssertUntouchedAsync(db, pairA);
 
-        var jobRuns = await Service(db, apply: false).RunAsync(Request(apply: false));
+        var jobRuns = await JobRunsAsync(Service(db, apply: false), Request(apply: false), Hcm030TestSupport.TenantA, TenantB);
         Assert.Equal(2, jobRuns.Count);
         Assert.Equal(1, jobRuns.Single(r => r.TenantId == Hcm030TestSupport.TenantA).DueCount);
         Assert.Equal(0, jobRuns.Single(r => r.TenantId == TenantB).DueCount);
@@ -586,15 +586,18 @@ public class Hcm030RetentionJobTests
         await db.SaveChangesAsync();
         var interval = TimeSpan.FromDays(7);
 
-        var runs = await Service(db, apply: true).RunAsync(Request(apply: true) with { SkipTenantsCompletedWithin = interval });
+        var runs = await JobRunsAsync(Service(db, apply: true), Request(apply: true) with { SkipTenantsCompletedWithin = interval },
+            Hcm030TestSupport.TenantA, TenantB, tenantC);
 
         Assert.Equal([TenantB, tenantC], runs.Select(r => r.TenantId).OrderBy(t => t));
         Assert.All(runs, r => Assert.Equal(1, r.AnonymizedCount));
 
         // Once every tenant has finished, a restart within the interval does nothing; after the interval it runs again.
-        Assert.Empty(await Service(db, apply: true).RunAsync(Request(apply: true) with { SkipTenantsCompletedWithin = interval }));
-        var later = await Service(db).RunAsync(
-            new CandidateRetentionRunRequest(Now.AddDays(8), Apply: false, CandidateRetentionRun.JobTrigger, SkipTenantsCompletedWithin: interval));
+        Assert.Empty(await JobRunsAsync(Service(db, apply: true), Request(apply: true) with { SkipTenantsCompletedWithin = interval },
+            Hcm030TestSupport.TenantA, TenantB, tenantC));
+        var later = await JobRunsAsync(Service(db),
+            new CandidateRetentionRunRequest(Now.AddDays(8), Apply: false, CandidateRetentionRun.JobTrigger, SkipTenantsCompletedWithin: interval),
+            Hcm030TestSupport.TenantA, TenantB, tenantC);
         Assert.Equal(3, later.Count);
     }
 
@@ -772,8 +775,19 @@ public class Hcm030RetentionJobTests
             Options.Create(new RecruitmentOptions { Retention = new RecruitmentRetentionOptions { Apply = apply, Months = months } }),
             NullLogger<CandidateRetentionService>.Instance);
 
+    /// <summary>PLAN-69: a run is inside one agency (the test's agency A unless named).</summary>
     private static CandidateRetentionRunRequest Request(bool apply, string? triggeredBy = null, Guid? tenantId = null) =>
-        new(Now, apply, triggeredBy ?? CandidateRetentionRun.JobTrigger, tenantId);
+        new(Now, apply, triggeredBy ?? CandidateRetentionRun.JobTrigger, tenantId ?? Hcm030TestSupport.TenantA);
+
+    /// <summary>PLAN-69 (P-5): the job's pass, one run inside each known agency (TenantScope's loop), here over the test's agencies.</summary>
+    private static async Task<List<CandidateRetentionRun>> JobRunsAsync(
+        CandidateRetentionService service, CandidateRetentionRunRequest request, params Guid[] tenants)
+    {
+        var runs = new List<CandidateRetentionRun>();
+        foreach (var tenant in tenants)
+            runs.AddRange(await service.RunAsync(request with { TenantId = tenant }));
+        return runs;
+    }
 
     private static void Close(RecruitmentRequisition requisition, DateTime? closedAt)
     {

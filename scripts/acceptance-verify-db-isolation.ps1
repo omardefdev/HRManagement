@@ -19,7 +19,8 @@ $composeFiles = @(
     "docker-compose.full-stack-gateway.yml",
     "docker-compose.acceptance.yml"
 )
-$composeArgs = @()
+# PLAN-69 (P-9): the stack's env file (role and broker passwords).
+$composeArgs = @(Get-AcceptanceComposeEnvArgs -RepoRoot $root)
 foreach ($file in $composeFiles) { $composeArgs += @("-f", (Join-Path $root $file)) }
 
 $container = (& docker compose -p $ComposeProjectName @composeArgs ps -q postgresql | Out-String).Trim()
@@ -52,7 +53,7 @@ foreach ($role in $roles.Keys) {
     foreach ($database in $databases) {
         $checkedPairs++
         $sql = "select has_database_privilege('$role', '$database', 'CONNECT');"
-        $actual = (& docker exec $container psql -X -U hrm_ci -d postgres -Atc $sql | Out-String).Trim()
+        $actual = (& docker exec $container psql -X -U hrm_backup -d postgres -Atc $sql | Out-String).Trim()
         if ($LASTEXITCODE -ne 0) { throw "Unable to inspect $role on $database." }
         $expected = $roles[$role] -eq $database
         if (($actual -eq "t") -ne $expected) {

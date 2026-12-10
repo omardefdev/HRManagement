@@ -53,6 +53,8 @@ public class LeaveAdvanceConsumersTests
             context.SetupGet(c => c.Message).Returns(message);
             context.SetupGet(c => c.CancellationToken).Returns(CancellationToken.None);
             context.SetupGet(c => c.MessageId).Returns(messageId);
+            // PLAN-69 (P-8): a message bound to an agency is consumed inside it (TenantIdConsumeFilter); its receipt carries it.
+            using var agency = HRManagement.ServiceDefaults.TenantIdFlow.Enter(Guid.Parse("a0000001-0000-4000-8000-000000000001"));
             await consumer.Consume(context.Object);
         }
 
@@ -84,6 +86,8 @@ public class LeaveAdvanceConsumersTests
             context.SetupGet(c => c.Message).Returns(message);
             context.SetupGet(c => c.CancellationToken).Returns(CancellationToken.None);
             context.SetupGet(c => c.MessageId).Returns(messageId);
+            // PLAN-69 (P-8): a message bound to an agency is consumed inside it (TenantIdConsumeFilter); its receipt carries it.
+            using var agency = HRManagement.ServiceDefaults.TenantIdFlow.Enter(Guid.Parse("a0000001-0000-4000-8000-000000000001"));
             await consumer.Consume(context.Object);
         }
 

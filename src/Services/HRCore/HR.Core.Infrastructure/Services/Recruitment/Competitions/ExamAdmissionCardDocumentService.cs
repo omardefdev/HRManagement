@@ -101,14 +101,13 @@ public sealed class ExamAdmissionCardDocumentService(HRCoreDbContext db, IOption
         Guid tenantId, Guid recruitmentApplicationId, CancellationToken ct = default)
     {
         var ids = await db.ExamCandidates
-            .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.PublicCareersPortal)
             .Where(c => c.TenantId == tenantId && c.RecruitmentApplicationId == recruitmentApplicationId && c.AdmissionCardIssuedAt != null)
             .OrderBy(c => c.ExamType)
             .Select(c => c.Id)
             .ToListAsync(ct);
         var views = new List<ExamAdmissionCardView>();
         foreach (var id in ids)
-            if (await LoadAsync(db.ExamCandidates.IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.PublicCareersPortal)
+            if (await LoadAsync(db.ExamCandidates
                     .Where(c => c.TenantId == tenantId && c.Id == id), ct) is { } view)
                 views.Add(view);
         return views;

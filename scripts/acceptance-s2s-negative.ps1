@@ -64,7 +64,7 @@ function Get-ServiceToken([string]$ClientId, [string]$Secret, [string]$Scope = "
 
 function Get-RefCount {
     $sql = "SELECT COUNT(*) FROM ""FileReferences"" WHERE ""FileId"" = '$FileId';"
-    $raw = docker exec $PostgresContainer psql -U hrm_ci -d $FileDb -t -A -c $sql 2>&1
+    $raw = docker exec $PostgresContainer psql -U hrm_backup -d $FileDb -t -A -c $sql 2>&1
     if ($LASTEXITCODE -ne 0) { throw "Failed to query File.Storage reference count: $raw" }
     return [int]($raw.Trim())
 }

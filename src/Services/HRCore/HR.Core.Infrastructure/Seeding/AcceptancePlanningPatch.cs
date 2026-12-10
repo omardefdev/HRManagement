@@ -24,11 +24,11 @@ public static class AcceptancePlanningPatch
 
     public static async Task ApplyAsync(HRCoreDbContext db, ILogger? logger = null, CancellationToken ct = default)
     {
-        TenantIdFlow.Set(AcceptanceSeedIds.AgencyAId);
+        // PLAN-69 (P-6): read and written inside agency A; disposing restores the caller's frame.
+        var inAgency = TenantIdFlow.Enter(AcceptanceSeedIds.AgencyAId);
         try
         {
             var br1Path = await db.OrgUnits.AsNoTracking()
-                .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.SeedInitialization)
                 .Where(o => o.Id == AcceptanceSeedIds.Br1OrgUnitId)
                 .Select(o => o.MaterializedPath)
                 .FirstOrDefaultAsync(ct);
@@ -37,7 +37,6 @@ public static class AcceptancePlanningPatch
 
             var fiscalYear = AcceptanceSeedCatalog.ReferenceDate.Year;
             var br1Positions = await db.FundedPositions
-                .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.SeedInitialization)
                 .Include(p => p.OrgUnit)
                 .Where(p => p.TenantId == AcceptanceSeedIds.AgencyAId
                     && p.BudgetYear == fiscalYear
@@ -48,11 +47,15 @@ public static class AcceptancePlanningPatch
             if (br1Positions.Count == 0)
                 return;
 
-            for (var i = 0; i < Math.Min(SampleCostCenters.Length, br1Positions.Count); i++)
-                br1Positions[i].CostCenter = SampleCostCenters[i];
+            // PLAN-69 (P-6): the sample cost centres are given once, at the first start. A later start found the positions other
+            // patches add after this one (first by code) and moved the centres onto them, so a second start wrote again.
+            if (!br1Positions.Any(p => p.CostCenter != null && SampleCostCenters.Contains(p.CostCenter, StringComparer.OrdinalIgnoreCase)))
+            {
+                for (var i = 0; i < Math.Min(SampleCostCenters.Length, br1Positions.Count); i++)
+                    br1Positions[i].CostCenter = SampleCostCenters[i];
+            }
 
             if (!await db.FinanceBudgetImportBatches
-                    .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.SeedInitialization)
                     .AnyAsync(b => b.Id == AcceptanceSeedIds.Br1FinanceBudgetBatchId, ct))
             {
                 var costCenterCounts = br1Positions
@@ -91,7 +94,7 @@ public static class AcceptancePlanningPatch
         }
         finally
         {
-            TenantIdFlow.Set(TenantDefaults.DefaultTenantId);
+            inAgency.Dispose();
         }
     }
 
@@ -101,11 +104,11 @@ public static class AcceptancePlanningPatch
     /// </summary>
     public static async Task SyncPlanTargetAsync(HRCoreDbContext db, ILogger? logger = null, CancellationToken ct = default)
     {
-        TenantIdFlow.Set(AcceptanceSeedIds.AgencyAId);
+        // PLAN-69 (P-6): read and written inside agency A; disposing restores the caller's frame.
+        var inAgency = TenantIdFlow.Enter(AcceptanceSeedIds.AgencyAId);
         try
         {
             var br1Path = await db.OrgUnits.AsNoTracking()
-                .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.SeedInitialization)
                 .Where(o => o.Id == AcceptanceSeedIds.Br1OrgUnitId)
                 .Select(o => o.MaterializedPath)
                 .FirstOrDefaultAsync(ct);
@@ -114,7 +117,6 @@ public static class AcceptancePlanningPatch
 
             var fiscalYear = AcceptanceSeedCatalog.ReferenceDate.Year;
             var statuses = await db.FundedPositions.AsNoTracking()
-                .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.SeedInitialization)
                 .Where(p => p.TenantId == AcceptanceSeedIds.AgencyAId
                     && p.BudgetYear == fiscalYear
                     && p.OrgUnit != null
@@ -130,7 +132,7 @@ public static class AcceptancePlanningPatch
         }
         finally
         {
-            TenantIdFlow.Set(TenantDefaults.DefaultTenantId);
+            inAgency.Dispose();
         }
     }
 
@@ -144,7 +146,6 @@ public static class AcceptancePlanningPatch
         CancellationToken ct)
     {
         var plan = await db.WorkforcePlans
-            .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.SeedInitialization)
             .Include(p => p.Lines)
             .FirstOrDefaultAsync(p => p.Id == AcceptanceSeedIds.Br1WorkforcePlanId, ct);
 
@@ -174,7 +175,6 @@ public static class AcceptancePlanningPatch
         if (needsSync)
         {
             await db.WorkforcePlanLines
-                .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.SeedInitialization)
                 .Where(l => l.WorkforcePlanId == AcceptanceSeedIds.Br1WorkforcePlanId)
                 .ExecuteDeleteAsync(ct);
 

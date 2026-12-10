@@ -1,3 +1,4 @@
+using HRManagement.ServiceDefaults.Tenancy;
 using HR.Movements.Domain.Entities;
 using HR.Movements.Infrastructure.Sagas;
 using HRManagement.ServiceDefaults;
@@ -160,6 +161,8 @@ public class MovementsDbContext : TenantAwareDbContext
         modelBuilder.ConfigureMassTransitOutbox();
         modelBuilder.ConfigureIdempotencyRecords();
         modelBuilder.ConfigureIntegrationMessageReceipts();
+        // PLAN-69 (P-5): the agencies this service knows (a global table), the registry its system work loops over.
+        modelBuilder.ConfigureKnownTenants();
         modelBuilder.ConfigureProcessInterventions();
         modelBuilder.Entity<TransferSagaState>(e =>
         {

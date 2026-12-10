@@ -99,17 +99,9 @@ public static class IntegrationMessageInboxExtensions
         if (string.IsNullOrEmpty(messageId))
             return false;
 
-        Guid tenantId;
-        try
-        {
-            tenantId = ResolveInboxTenantId();
-        }
-        catch (InvalidOperationException)
-        {
-            return await db.Set<IntegrationMessageReceipt>()
-                .AnyAsync(r => r.MessageId == messageId && r.ConsumerType == consumerType, cancellationToken);
-        }
-
+        // PLAN-69 (P-8): a receipt is read inside the message's agency; a message without one has failed by name already
+        // (TenantIdConsumeFilter) — there is no receipt to look for without an agency.
+        var tenantId = ResolveInboxTenantId();
         return await db.HasReceiptAsync(messageId, consumerType, tenantId, cancellationToken);
     }
 
@@ -124,26 +116,24 @@ public static class IntegrationMessageInboxExtensions
         if (string.IsNullOrEmpty(messageId))
             return;
 
-        Guid tenantId;
-        try
-        {
-            tenantId = ResolveInboxTenantId();
-        }
-        catch (InvalidOperationException)
-        {
-            tenantId = Guid.Empty;
-        }
-
+        // PLAN-69 (P-8): a receipt is written with its message's agency, never with the empty one.
+        var tenantId = ResolveInboxTenantId();
         db.StageReceipt(messageId, consumerType, tenantId);
         try
         {
             await db.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException ex) when (IsUniqueViolation(ex))
         {
-            // Duplicate MessageId race on redelivery — safe to ignore when used outside filter.
+            // Duplicate MessageId race on redelivery — safe to ignore when used outside filter. A row refused by row-level security
+            // (or any other error) is not a duplicate: it propagates.
         }
     }
+
+    /// <summary>PLAN-69 (P-8): only a unique violation (SQLSTATE 23505) is a duplicate receipt.</summary>
+    public static bool IsUniqueViolation(DbUpdateException exception) =>
+        exception.InnerException is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation }
+        || exception.InnerException?.GetType().Name == "SqliteException" && exception.InnerException.Message.Contains("UNIQUE", StringComparison.Ordinal);
 
     public static async Task<bool> ShouldSkipAsync(
         this IIntegrationMessageInbox inbox,

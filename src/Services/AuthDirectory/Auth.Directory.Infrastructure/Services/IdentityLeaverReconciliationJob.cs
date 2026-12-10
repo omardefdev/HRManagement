@@ -1,3 +1,4 @@
+using HRManagement.ServiceDefaults.Tenancy;
 using Auth.Directory.Domain.Entities;
 using Auth.Directory.Infrastructure.Data;
 using HRManagement.ServiceDefaults;
@@ -65,24 +66,10 @@ public sealed class IdentityLeaverReconciliationJob(
     private async Task ReconcileAllTenantsAsync(
         AuthDirectoryDbContext db, Dictionary<Guid, LeaverReconcileSummary> summaries, CancellationToken ct)
     {
-        foreach (var tenantId in await FindTenantsAsync(db, ct))
-        {
-            var previous = TenantIdFlow.Get();
-            TenantIdFlow.Set(tenantId);
-            try
-            {
-                using var tenantScope = scopeFactory.CreateScope();
-                var reconciler = tenantScope.ServiceProvider.GetRequiredService<IdentityLeaverReconciler>();
-                summaries[tenantId] = await reconciler.RunAsync("system:identity-leaver-reconciliation", ct);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                logger.LogError(ex, "Identity leaver reconciliation failed for tenant {TenantId}.", tenantId);
-            }
-            finally
-            {
-                TenantIdFlow.Set(previous);
-            }
-        }
+        // PLAN-69 (P-5): each agency inside itself and a scope of its own (TenantScope); one agency's failure does not stop the others.
+        await TenantScope.RunForTenantsAsync(scopeFactory, "identity-leaver-reconciliation", await FindTenantsAsync(db, ct),
+            async (sp, tenantId, c) => summaries[tenantId] =
+                await sp.GetRequiredService<IdentityLeaverReconciler>().RunAsync("system:identity-leaver-reconciliation", c),
+            ct, logger);
     }
 }

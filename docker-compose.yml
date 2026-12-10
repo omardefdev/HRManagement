@@ -153,7 +153,6 @@ services:
       Notifications__Candidate__FileDrop__Path: /tmp/candidate-notifications
       # PLAN-37: service wiring from deploy/wiring/service-wiring.json, written once for every chain
       # (ProductionWiringMatrixTests); the production file adds only the mandatory secret.
-      HrGateway__InternalBaseUrl: http://hr-gateway:8080
       Integration__PayrollBaseUrl: http://payroll-web:8080
       Integration__FileStorageBaseUrl: http://file-storage-web:8080
       ServiceIdentity__ClientId: svc-hr-core
@@ -200,7 +199,7 @@ services:
       # PLAN-37: service wiring from deploy/wiring/service-wiring.json, written once for every chain
       # (ProductionWiringMatrixTests); the production file adds only the mandatory secret.
       Integration__HrCoreBaseUrl: http://hr-core-web:8080
-      HrGateway__InternalBaseUrl: http://hr-gateway:8080
+      Integration__FileStorageBaseUrl: http://file-storage-web:8080
       ServiceIdentity__ClientId: svc-hr-contracts
       ServiceIdentity__ClientSecret: ${SVC_HR_CONTRACTS_CLIENT_SECRET:-dev-svc-secret-local-only}
       ServiceIdentity__Scope: hr-core.workflow hr-core.lookup file-storage.references

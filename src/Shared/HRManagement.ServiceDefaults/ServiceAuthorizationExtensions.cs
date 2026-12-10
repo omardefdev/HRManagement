@@ -93,6 +93,15 @@ public static class ServiceAuthorizationExtensions
                 && ServiceCallerPrincipal.HasScope(ctx.User, ServiceScopes.HrCoreLookup)
                 && IsAllowedClient(ctx.User, ServiceClientIds.HrContracts, ServiceClientIds.Payroll)));
 
+            // PLAN-69 (P-5): the agencies' ids and states, for the daily reconciliation of each service's KnownTenants. Read-only; the
+            // services whose service account already holds hr-core.lookup (the other services learn their agencies otherwise).
+            options.AddPolicy(ServicePolicies.HrCoreAgencyDirectory, p => p.RequireAssertion(ctx =>
+                ServiceCallerPrincipal.IsServiceAccount(ctx.User)
+                && ServiceCallerPrincipal.HasScope(ctx.User, ServiceScopes.HrCoreLookup)
+                && IsAllowedClient(ctx.User,
+                    ServiceClientIds.HrContracts, ServiceClientIds.HrMovements, ServiceClientIds.Payroll,
+                    ServiceClientIds.AdminLogistics, ServiceClientIds.Compliance, ServiceClientIds.AuthDirectory)));
+
             // PLAN-42 (G-COD-05): the internal generate and preview; which kind a client owns is checked per request.
             options.AddPolicy(ServicePolicies.CodeGenerate, p => p.RequireAssertion(ctx =>
                 ServiceCallerPrincipal.IsServiceAccount(ctx.User)

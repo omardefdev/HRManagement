@@ -31,9 +31,17 @@
 #   - Recruitment:CommitteeApprovalDefault=true, Recruitment:Retention:Apply=false;
 #   - HR.Contracts: Contracts:AllowDefaultContractTypeFallback=false.
 # Since PLAN-25 (G-02 closed) the journey passes here; before PLAN-25 it stopped at the first approval.
+#
+# PLAN-69 (P-9): the start-up guard (ProductionConfigurationGuard) is enforced on every application of this stack, with both
+# least-privilege postures (they come from docker-compose.acceptance.yml): it refuses an administrator database account and a
+# non-mq_* broker user, naming the key. The only key it needs that the lab does not set is HR.Core's candidate-portal one-time-code
+# key, generated per stack like the role passwords.
 services:
   hr-core-web:
     environment:
+      Deployment__EnforceConfigGuard: "true"
+      # PLAN-69: the guard needs the candidate-portal one-time-code key, as in production (moved from the least-privilege file).
+      Recruitment__Portal__OtpHmacKey: ${HR_CORE_OTP_HMAC_KEY:?HR_CORE_OTP_HMAC_KEY required}
       # PLAN-57 (P-10): this stack loads no appsettings.Production.json, so the attendance settings of Production are mirrored here
       # (D-LVA-9, 11, 12, 13). The holidays are the acceptance layer's (docker-compose.acceptance.yml), never a Production value.
       Attendance__Periods__Mode: "CalendarMonth"
@@ -59,6 +67,7 @@ services:
 
   hr-contracts-web:
     environment:
+      Deployment__EnforceConfigGuard: "true"
       # PLAN-67 (G-UX-02, P-4): the CSP is enforced, as in every appsettings.Production.json.
       Security__CspMode: "Enforce"
       # PLAN-39 (section 4): the Data Protection guard and the HR.Core key-ring canary are enforced on this stack too.
@@ -74,6 +83,7 @@ services:
 
   hr-gateway:
     environment:
+      Deployment__EnforceConfigGuard: "true"
       # PLAN-67 (G-UX-02, P-4): the CSP is enforced, as in every appsettings.Production.json.
       Security__CspMode: "Enforce"
       # PLAN-39 (section 4): the Data Protection guard and the HR.Core key-ring canary are enforced on this stack too.
@@ -86,6 +96,7 @@ services:
 
   hr-movements-web:
     environment:
+      Deployment__EnforceConfigGuard: "true"
       # PLAN-67 (G-UX-02, P-4): the CSP is enforced, as in every appsettings.Production.json.
       Security__CspMode: "Enforce"
       # PLAN-39 (section 4): the Data Protection guard and the HR.Core key-ring canary are enforced on this stack too.
@@ -93,6 +104,7 @@ services:
 
   payroll-web:
     environment:
+      Deployment__EnforceConfigGuard: "true"
       # PLAN-67 (G-UX-02, P-4): the CSP is enforced, as in every appsettings.Production.json.
       Security__CspMode: "Enforce"
       # PLAN-39 (section 4): the Data Protection guard and the HR.Core key-ring canary are enforced on this stack too.
@@ -127,6 +139,7 @@ services:
 
   idcard-web:
     environment:
+      Deployment__EnforceConfigGuard: "true"
       # PLAN-67 (G-UX-02, P-4): the CSP is enforced, as in every appsettings.Production.json.
       Security__CspMode: "Enforce"
       # PLAN-39 (section 4): the Data Protection guard and the HR.Core key-ring canary are enforced on this stack too.
@@ -140,6 +153,7 @@ services:
 
   records-archive-web:
     environment:
+      Deployment__EnforceConfigGuard: "true"
       # PLAN-67 (G-UX-02, P-4): the CSP is enforced, as in every appsettings.Production.json.
       Security__CspMode: "Enforce"
       # PLAN-39 (section 4): the Data Protection guard and the HR.Core key-ring canary are enforced on this stack too.
@@ -147,6 +161,7 @@ services:
 
   admin-logistics-web:
     environment:
+      Deployment__EnforceConfigGuard: "true"
       # PLAN-67 (G-UX-02, P-4): the CSP is enforced, as in every appsettings.Production.json.
       Security__CspMode: "Enforce"
       # PLAN-39 (section 4): the Data Protection guard and the HR.Core key-ring canary are enforced on this stack too.
@@ -157,6 +172,7 @@ services:
 
   it-infra-web:
     environment:
+      Deployment__EnforceConfigGuard: "true"
       # PLAN-67 (G-UX-02, P-4): the CSP is enforced, as in every appsettings.Production.json.
       Security__CspMode: "Enforce"
       # PLAN-39 (section 4): the Data Protection guard and the HR.Core key-ring canary are enforced on this stack too.
@@ -164,6 +180,7 @@ services:
 
   compliance-web:
     environment:
+      Deployment__EnforceConfigGuard: "true"
       # PLAN-67 (G-UX-02, P-4): the CSP is enforced, as in every appsettings.Production.json.
       Security__CspMode: "Enforce"
       # PLAN-39 (section 4): the Data Protection guard and the HR.Core key-ring canary are enforced on this stack too.
@@ -174,6 +191,7 @@ services:
 
   auth-directory-web:
     environment:
+      Deployment__EnforceConfigGuard: "true"
       # PLAN-67 (G-UX-02, P-4): the CSP is enforced, as in every appsettings.Production.json.
       Security__CspMode: "Enforce"
       # PLAN-39 (section 4): the Data Protection guard and the HR.Core key-ring canary are enforced on this stack too.
@@ -190,6 +208,7 @@ services:
 
   hr-health-web:
     environment:
+      Deployment__EnforceConfigGuard: "true"
       # PLAN-67 (G-UX-02, P-4): the CSP is enforced, as in every appsettings.Production.json.
       Security__CspMode: "Enforce"
       # PLAN-39 (section 4): the Data Protection guard and the HR.Core key-ring canary are enforced on this stack too.
@@ -199,6 +218,7 @@ services:
 
   hr-training-web:
     environment:
+      Deployment__EnforceConfigGuard: "true"
       # PLAN-67 (G-UX-02, P-4): the CSP is enforced, as in every appsettings.Production.json.
       Security__CspMode: "Enforce"
       # PLAN-39 (section 4): the Data Protection guard and the HR.Core key-ring canary are enforced on this stack too.
@@ -206,6 +226,7 @@ services:
 
   dev-analytics-web:
     environment:
+      Deployment__EnforceConfigGuard: "true"
       # PLAN-67 (G-UX-02, P-4): the CSP is enforced, as in every appsettings.Production.json.
       Security__CspMode: "Enforce"
       # PLAN-39 (section 4): the Data Protection guard and the HR.Core key-ring canary are enforced on this stack too.
@@ -213,6 +234,7 @@ services:
 
   file-storage-web:
     environment:
+      Deployment__EnforceConfigGuard: "true"
       # PLAN-67 (G-UX-02, P-4): the CSP is enforced, as in every appsettings.Production.json.
       Security__CspMode: "Enforce"
       # PLAN-39 (section 4): the Data Protection guard and the HR.Core key-ring canary are enforced on this stack too.
@@ -276,6 +298,13 @@ services:
     environment:
       KC_DB_USERNAME: keycloak
       KC_DB_PASSWORD: ${ACCEPTANCE_KEYCLOAK_DB_PASSWORD:-acceptance-keycloak-db-lab-only}
+    depends_on:
+      keycloak-db-role:
+        condition: service_completed_successfully
+
+  # PLAN-41 (moved here from docker-compose.acceptance-leastpriv.yml by PLAN-69): hrm-bootstrap and keycloak-db-role both touch
+  # the catalog ("tuple concurrently updated" stopped step 2 of the bootstrap): one at a time.
+  hrm-bootstrap:
     depends_on:
       keycloak-db-role:
         condition: service_completed_successfully

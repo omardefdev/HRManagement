@@ -129,7 +129,7 @@ public sealed class CandidatePortalSessionFilter(CandidatePortalSession sessions
     {
         var http = context.HttpContext;
         var payload = sessions.Read(http);
-        var previousTenant = TenantIdFlow.Get();
+        var previousTenant = TenantIdFlow.Capture();
         try
         {
             CandidatePortalContext? portal = null;
@@ -137,7 +137,6 @@ public sealed class CandidatePortalSessionFilter(CandidatePortalSession sessions
             {
                 TenantIdFlow.Set(payload.TenantId);
                 var application = await db.CitizenApplications
-                    .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.PublicCareersPortal)
                     .AsNoTracking()
                     .Where(a => a.Id == payload.CitizenApplicationId && a.TenantId == payload.TenantId && a.AnonymizedAt == null)
                     .Select(a => new { a.PromotedRecruitmentApplicationId, a.ReferenceNumber })
@@ -161,7 +160,7 @@ public sealed class CandidatePortalSessionFilter(CandidatePortalSession sessions
         }
         finally
         {
-            TenantIdFlow.Set(previousTenant);
+            previousTenant.Dispose();
         }
     }
 }

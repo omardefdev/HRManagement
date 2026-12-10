@@ -24,9 +24,9 @@ public sealed record CandidateNotificationSendSummary(
     int Sent, int Retried, int Failed, int Expired, int Suppressed, int WaitingForProvider);
 
 /// <summary>
-/// COM-030 (PLAN-30 F4/F5): the testable core of <see cref="CandidateNotificationJob"/>. Runs across tenants
-/// (<see cref="SystemTenantBypassPurpose.BackgroundQueueProcessing"/>) and sets <c>TenantId</c> explicitly on every row it
-/// adds; it never sets <c>TenantIdFlow</c>. Three passes, each taking "now" as a parameter:
+/// COM-030 (PLAN-30 F4/F5): the testable core of <see cref="CandidateNotificationJob"/>. PLAN-69 (P-5): runs inside one agency
+/// (the job loops over the known agencies with TenantScope), so the session and EF's filter carry it and no bypass is needed; it
+/// still sets <c>TenantId</c> explicitly on every row it adds (the row's own agency). Three passes, each taking "now" as a parameter:
 /// <list type="number">
 /// <item><see cref="RemindDueOffersAsync"/> — one <c>OfferExpiryReminder</c> event per Issued offer expiring within
 /// <c>Recruitment:OfferReminderHours</c>.</item>
@@ -91,10 +91,8 @@ public sealed class CandidateNotificationDispatcher(
         var horizon = nowUtc.AddHours(hours);
         // "No reminder yet" is part of the query, so offers already reminded never fill the batch and starve newer ones.
         var reminders = db.RecruitmentApplicationEvents
-            .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.BackgroundQueueProcessing)
             .Where(e => e.EventType == RecruitmentApplicationEventTypes.OfferExpiryReminder);
         var due = await db.OfferLetters
-            .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.BackgroundQueueProcessing)
             .AsNoTracking()
             .Where(o => o.Status == OfferStatus.Issued && o.ExpiryDate != null
                 && o.ExpiryDate > nowUtc && o.ExpiryDate <= horizon
@@ -158,7 +156,6 @@ public sealed class CandidateNotificationDispatcher(
     public async Task<int> PlanAsync(DateTime nowUtc, CancellationToken ct)
     {
         var events = await db.RecruitmentApplicationEvents
-            .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.BackgroundQueueProcessing)
             .Where(e => e.NotificationsPlannedAt == null)
             .OrderBy(e => e.OccurredAt)
             .Take(BatchSize)
@@ -216,7 +213,6 @@ public sealed class CandidateNotificationDispatcher(
     private async Task MarkPlannedAsync(Guid eventId, DateTime nowUtc, CancellationToken ct)
     {
         var ev = await db.RecruitmentApplicationEvents
-            .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.BackgroundQueueProcessing)
             .FirstOrDefaultAsync(e => e.Id == eventId, ct);
         if (ev is null || ev.NotificationsPlannedAt is not null)
             return;
@@ -235,31 +231,30 @@ public sealed class CandidateNotificationDispatcher(
     private async Task<PlanningContext> LoadPlanningContextAsync(
         IReadOnlyList<RecruitmentApplicationEvent> events, CancellationToken ct)
     {
-        const SystemTenantBypassPurpose purpose = SystemTenantBypassPurpose.BackgroundQueueProcessing;
         var appIds = events.Select(e => e.RecruitmentApplicationId).Distinct().ToList();
         var related = events.Where(e => e.RelatedEntityId.HasValue).Select(e => e.RelatedEntityId!.Value).Distinct().ToList();
         var eventIds = events.Select(e => e.Id).ToList();
 
-        var applications = await db.RecruitmentApplications.IgnoreTenantFilterForSystem(purpose).AsNoTracking()
+        var applications = await db.RecruitmentApplications.AsNoTracking()
             .Where(a => appIds.Contains(a.Id)).ToDictionaryAsync(a => a.Id, ct);
-        var citizens = (await db.CitizenApplications.IgnoreTenantFilterForSystem(purpose).AsNoTracking()
+        var citizens = (await db.CitizenApplications.AsNoTracking()
                 .Where(c => c.PromotedRecruitmentApplicationId != null && appIds.Contains(c.PromotedRecruitmentApplicationId.Value))
                 .ToListAsync(ct))
             .GroupBy(c => c.PromotedRecruitmentApplicationId!.Value)
             .ToDictionary(g => g.Key, g => g.First());
         var slots = related.Count == 0
             ? new Dictionary<Guid, RecruitmentInterviewSlot>()
-            : await db.RecruitmentInterviewSlots.IgnoreTenantFilterForSystem(purpose).AsNoTracking()
+            : await db.RecruitmentInterviewSlots.AsNoTracking()
                 .Where(s => related.Contains(s.Id)).ToDictionaryAsync(s => s.Id, ct);
         var offers = related.Count == 0
             ? new Dictionary<Guid, OfferLetter>()
-            : await db.OfferLetters.IgnoreTenantFilterForSystem(purpose).AsNoTracking()
+            : await db.OfferLetters.AsNoTracking()
                 .Where(o => related.Contains(o.Id)).ToDictionaryAsync(o => o.Id, ct);
         var appeals = related.Count == 0
             ? new Dictionary<Guid, RecruitmentAppeal>()
-            : await db.RecruitmentAppeals.IgnoreTenantFilterForSystem(purpose).AsNoTracking()
+            : await db.RecruitmentAppeals.AsNoTracking()
                 .Where(a => related.Contains(a.Id)).ToDictionaryAsync(a => a.Id, ct);
-        var existing = (await db.CandidateNotifications.IgnoreTenantFilterForSystem(purpose).AsNoTracking()
+        var existing = (await db.CandidateNotifications.AsNoTracking()
                 .Where(n => n.EventId != null && eventIds.Contains(n.EventId.Value))
                 .Select(n => new { n.TenantId, n.IdempotencyKey })
                 .ToListAsync(ct))
@@ -387,8 +382,7 @@ public sealed class CandidateNotificationDispatcher(
     /// </summary>
     public async Task<CandidateNotificationSendSummary> SendDueAsync(DateTime nowUtc, CancellationToken ct)
     {
-        const SystemTenantBypassPurpose purpose = SystemTenantBypassPurpose.BackgroundQueueProcessing;
-        var due = await db.CandidateNotifications.IgnoreTenantFilterForSystem(purpose)
+        var due = await db.CandidateNotifications
             .Where(n => n.Status == CandidateNotificationStatus.Pending && (n.NextAttemptAt == null || n.NextAttemptAt <= nowUtc))
             .OrderBy(n => n.NextAttemptAt)
             .Take(BatchSize)
@@ -397,7 +391,7 @@ public sealed class CandidateNotificationDispatcher(
             return new CandidateNotificationSendSummary(0, 0, 0, 0, 0, 0);
 
         var appIds = due.Select(n => n.RecruitmentApplicationId).Distinct().ToList();
-        var citizens = (await db.CitizenApplications.IgnoreTenantFilterForSystem(purpose).AsNoTracking()
+        var citizens = (await db.CitizenApplications.AsNoTracking()
                 .Where(c => c.PromotedRecruitmentApplicationId != null && appIds.Contains(c.PromotedRecruitmentApplicationId.Value))
                 .ToListAsync(ct))
             .GroupBy(c => c.PromotedRecruitmentApplicationId!.Value)
@@ -450,7 +444,6 @@ public sealed class CandidateNotificationDispatcher(
     private async Task<IReadOnlySet<Guid>> SupersededRowIdsAsync(
         IReadOnlyList<CandidateNotification> rows, CancellationToken ct)
     {
-        const SystemTenantBypassPurpose purpose = SystemTenantBypassPurpose.BackgroundQueueProcessing;
         var checkedRows = rows
             .Where(n => IsOfferTemplate(n.TemplateCode) || IsUpcomingInterviewTemplate(n.TemplateCode))
             .ToList();
@@ -458,16 +451,16 @@ public sealed class CandidateNotificationDispatcher(
             return new HashSet<Guid>();
 
         var eventIds = checkedRows.Where(n => n.EventId != null).Select(n => n.EventId!.Value).Distinct().ToList();
-        var relatedByEvent = await db.RecruitmentApplicationEvents.IgnoreTenantFilterForSystem(purpose).AsNoTracking()
+        var relatedByEvent = await db.RecruitmentApplicationEvents.AsNoTracking()
             .Where(e => eventIds.Contains(e.Id) && e.RelatedEntityId != null)
             .ToDictionaryAsync(e => e.Id, e => e.RelatedEntityId!.Value, ct);
         var relatedIds = relatedByEvent.Values.Distinct().ToList();
-        var issuedOffers = (await db.OfferLetters.IgnoreTenantFilterForSystem(purpose).AsNoTracking()
+        var issuedOffers = (await db.OfferLetters.AsNoTracking()
                 .Where(o => relatedIds.Contains(o.Id) && o.Status == OfferStatus.Issued)
                 .Select(o => o.Id)
                 .ToListAsync(ct))
             .ToHashSet();
-        var scheduledSlots = (await db.RecruitmentInterviewSlots.IgnoreTenantFilterForSystem(purpose).AsNoTracking()
+        var scheduledSlots = (await db.RecruitmentInterviewSlots.AsNoTracking()
                 .Where(s => relatedIds.Contains(s.Id) && s.Status == InterviewSlotStatus.Scheduled)
                 .Select(s => s.Id)
                 .ToListAsync(ct))

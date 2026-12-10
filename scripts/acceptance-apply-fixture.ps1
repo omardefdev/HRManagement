@@ -1,8 +1,8 @@
 #Requires -Version 5.1
 # PLAN-68 (D-68-4, AC-V1T-68d): the one way an acceptance scenario writes a state no interface makes on purpose. It applies one
 # fixture of tests/acceptance/fixtures/ that tests/acceptance/fixtures/index.json lists, after checking its SHA-256 against the
-# index, as the role that migrates that database on the stack (the caller passes it: the stack's POSTGRES_USER on the prod-like
-# stack, <service>_migrator on the least-privilege one). Every value reaches the SQL as a psql variable (psql -v name=value, read as
+# index, as the role that migrates that database on the stack (the caller passes it: <service>_migrator on every stack since
+# PLAN-69, which put the applications on their roles under forced row-level security; a fixture sets its row's agency). Every value reaches the SQL as a psql variable (psql -v name=value, read as
 # :'name' in the fixture), never pasted into it. The fixture's name, file, hash, database and role go into the scenario's evidence
 # as fixture-<name>.json. AcceptanceScriptSqlWriteTests knows this runner by name: no other acceptance script holds a SQL write
 # or reads a .sql file.

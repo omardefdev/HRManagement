@@ -101,6 +101,7 @@ public sealed class Iam052PgServiceHost<TEntry, TContext> : IIam052ScopeHost, IA
             builder.UseSetting($"ConnectionStrings:{connectionName}", cs);
             // Settings the services read while Program.cs registers its services, before ConfigureAppConfiguration applies.
             builder.UseSetting("HrGateway:InternalBaseUrl", "http://localhost:5200");
+            builder.UseSetting("Integration:FileStorageBaseUrl", "http://localhost:56129");
             builder.UseSetting("Integration:HrCoreBaseUrl", "http://localhost:5101");
             builder.UseSetting("Keycloak:Authority", "http://localhost:8080/realms/hrmanagement");
             builder.UseSetting("HrAuth:BehindGateway", "true");
@@ -114,6 +115,7 @@ public sealed class Iam052PgServiceHost<TEntry, TContext> : IIam052ScopeHost, IA
                 ["HrAuth:BehindGateway"] = "true",
                 ["Keycloak:Authority"] = "http://localhost:8080/realms/hrmanagement",
                 ["HrGateway:InternalBaseUrl"] = "http://localhost:5200",
+                ["Integration:FileStorageBaseUrl"] = "http://localhost:56129",
                 ["Integration:HrCoreBaseUrl"] = "http://localhost:5101",
             }.Concat(settings ?? new Dictionary<string, string?>()).ToDictionary(kv => kv.Key, kv => kv.Value)));
             builder.ConfigureTestServices(services =>

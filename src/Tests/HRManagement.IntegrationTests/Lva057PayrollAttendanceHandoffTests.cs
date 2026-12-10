@@ -1,3 +1,5 @@
+using HRManagement.SharedKernel.Tenancy;
+using HRManagement.ServiceDefaults;
 using HRManagement.MessageContracts.Events;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
@@ -143,11 +145,16 @@ public sealed class Lva057PayrollAttendanceHandoffTests
             return context.Object;
         }
 
-        await consumer.Consume(Context(close, messageId));
-        await consumer.Consume(Context(close, messageId));
-        // The same version under another message id (a republish): the version check holds where the inbox does not.
-        scope.Db.ChangeTracker.Clear();
-        await consumer.Consume(Context(close, NewId.NextGuid()));
+        // PLAN-69 (P-8): a message bound to an agency is consumed inside it (TenantIdConsumeFilter sets it from X-Tenant-ID); its
+        // receipt carries it, never the empty agency.
+        using (TenantIdFlow.Enter(TenantDefaults.DefaultTenantId))
+        {
+            await consumer.Consume(Context(close, messageId));
+            await consumer.Consume(Context(close, messageId));
+            // The same version under another message id (a republish): the version check holds where the inbox does not.
+            scope.Db.ChangeTracker.Clear();
+            await consumer.Consume(Context(close, NewId.NextGuid()));
+        }
 
         Assert.Single(await Lva057Payroll.RowsAsync(scope.Db, close.SummaryId));
         Assert.Equal(1, (await Lva057Payroll.ReceiptAsync(scope.Db, close.SummaryId))!.LatestVersion);

@@ -67,7 +67,10 @@ if ($ProdLike) {
     $composeFiles += "docker-compose.acceptance-prodlike.yml"
     Write-Host "== Prod-like profile: docker-compose.acceptance-prodlike.yml on every service =="
 }
-$composeArgs = $composeFiles | ForEach-Object { "-f", $_ }
+# PLAN-69 (P-9): the stack's env file: the developer .env, the acceptance credentials and every role, broker and portal key the
+# files require, generated here (names printed, values never). Every application connects as its *_app role after hrm-bootstrap.
+$stackEnvFile = Write-AcceptanceStackEnvFile -RepoRoot $root -ComposeFiles $composeFiles
+$composeArgs = @(Get-AcceptanceComposeEnvArgs -RepoRoot $root) + @($composeFiles | ForEach-Object { "-f", $_ })
 
 Write-Host "== Validating isolated Compose configuration =="
 docker compose -p $projectName @composeArgs --profile full-stack config --quiet
@@ -142,6 +145,15 @@ if (-not $SkipComposeUp) {
         }
     }
 
+    # PLAN-69 (P-9): hrm-bootstrap runs the migrator image on every acceptance stack (built with the services unless -NoBuild).
+    if (-not $NoBuild) {
+        docker build -f docker/Migrator.Dockerfile -t hr-migrate:local --build-arg BUILDKIT_SYNTAX=docker/dockerfile:1.19 --build-arg "SOURCE_SHA=$env:SOURCE_SHA" .
+        if ($LASTEXITCODE -ne 0) { throw "hr-migrate build failed with exit code $LASTEXITCODE" }
+    }
+    elseif (-not (Test-DockerImage "hr-migrate:local")) {
+        throw "The migrator image hr-migrate:local (hrm-bootstrap) is missing: build it (docker/Migrator.Dockerfile) or run without -NoBuild."
+    }
+
     if ($BuildOnly) {
         Write-Host "Acceptance v2 images are built."
         exit 0
@@ -196,7 +208,7 @@ if (-not $SkipComposeUp) {
     if ($LASTEXITCODE -ne 0) { throw "Could not start the Acceptance PostgreSQL." }
     $postgresReady = $false
     for ($i = 1; $i -le 90; $i++) {
-        docker compose -p $projectName @composeArgs --profile full-stack exec -T postgresql sh -c 'pg_isready -h 127.0.0.1 -U $POSTGRES_USER -d postgres' | Out-Null
+        docker compose -p $projectName @composeArgs --profile full-stack exec -T postgresql sh -c 'pg_isready -h 127.0.0.1 -d postgres' | Out-Null
         if ($LASTEXITCODE -eq 0) { $postgresReady = $true; break }
         Start-Sleep -Seconds 2
     }

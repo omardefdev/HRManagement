@@ -14,10 +14,12 @@ public static class AcceptanceSeedRunner
         await AcceptanceSeedReceiptStore.EnsureTableAsync(db, ct);
         foreach (var agency in AcceptanceSeedCatalog.Agencies)
         {
+            // PLAN-69 (P-6): everything of an agency's seed — its receipt check included — runs inside that agency, so under row-level
+            // security the check sees the agency's receipt and a second start writes nothing.
+            using var frame = AcceptanceSeedExecution.Push(agency);
             if (!await AcceptanceSeedReceiptStore.ShouldApplyAsync(db, agency.Id, serviceName, ct))
                 continue;
 
-            using var frame = AcceptanceSeedExecution.Push(agency);
             await using var transaction = db.Database.IsRelational()
                 ? await db.Database.BeginTransactionAsync(ct)
                 : null;

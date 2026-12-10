@@ -1,3 +1,4 @@
+using HRManagement.ServiceDefaults.Tenancy;
 using HRManagement.ServiceDefaults;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -69,13 +70,13 @@ public sealed class LeaveScheduleReconcilerJob(
         await AdvisoryLeaderElection.TryRunAsLeaderAsync(
             db,
             AdvisoryLockKey,
-            ct => ReconcileAsync(scope, ct),
+            ct => TenantScope.RunForEachAsync(scopeFactory, "leave-schedule-reconciler", (sp, _, c) => ReconcileAsync(sp, c), ct, logger),
             cancellationToken);
     }
 
-    private static Task ReconcileAsync(IServiceScope scope, CancellationToken cancellationToken)
+    private static Task ReconcileAsync(IServiceProvider services, CancellationToken cancellationToken)
     {
-        var reconciler = scope.ServiceProvider.GetRequiredService<LeaveScheduleReconciler>();
+        var reconciler = services.GetRequiredService<LeaveScheduleReconciler>();
         return reconciler.ReconcileAsync(DateOnly.FromDateTime(DateTime.UtcNow), cancellationToken);
     }
 }

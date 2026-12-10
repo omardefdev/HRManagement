@@ -16,7 +16,10 @@ param(
     [string]$PostgresUser = "postgres",
     [string]$PostgresPassword = $env:PGPASSWORD,
     [string]$HrCoreDatabase = "hr_core_db",
-    [string]$ReportPath = ".\reports\tenant-reconcile-$(Get-Date -Format 'yyyyMMdd-HHmmss').json"
+    [string]$ReportPath = ".\reports\tenant-reconcile-$(Get-Date -Format 'yyyyMMdd-HHmmss').json",
+    # PLAN-69 (P-9): on a stack under forced row-level security, read inside its PostgreSQL container as hrm_backup (read-only; it
+    # reads across agencies) instead of an administrator connection. This report only reads.
+    [string]$PostgresContainer = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -47,6 +50,11 @@ $parentChildChecks = @(
 )
 
 function Invoke-PgScalar([string]$Database, [string]$Sql) {
+    if ($PostgresContainer) {
+        $out = & docker exec $PostgresContainer psql -X -v ON_ERROR_STOP=1 -U hrm_backup -d $Database -t -A -c $Sql 2>&1
+        if ($LASTEXITCODE -ne 0) { throw "psql failed on $Database : $out" }
+        return ($out | Out-String).Trim()
+    }
     $env:PGPASSWORD = $PostgresPassword
     $out = & psql -h $PostgresHost -p $PostgresPort -U $PostgresUser -d $Database -t -A -c $Sql 2>&1
     if ($LASTEXITCODE -ne 0) { throw "psql failed on $Database : $out" }

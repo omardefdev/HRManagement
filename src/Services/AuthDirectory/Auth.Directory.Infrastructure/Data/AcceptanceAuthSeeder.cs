@@ -23,11 +23,18 @@ public static class AcceptanceAuthSeeder
             return;
 
         var usernames = AcceptancePersonaCatalog.Personas.Select(p => p.Username).ToArray();
-        var existing = await db.AuthUsers
-            .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.SeedInitialization)
-            .Where(u => usernames.Contains(u.Username))
-            .Select(u => u.Username)
-            .ToListAsync(ct);
+        // PLAN-69 (P-6): each tenant's personas are looked for inside that tenant (a read outside it sees nothing under row-level
+        // security, and the incomplete-pack guard would never fire).
+        var existing = new List<string>();
+        foreach (var tenantGroup in AcceptancePersonaCatalog.Personas.GroupBy(p => p.StorageTenantId))
+        {
+            using var inTenant = TenantIdFlow.Enter(tenantGroup.Key);
+            var names = tenantGroup.Select(p => p.Username).ToArray();
+            existing.AddRange(await db.AuthUsers
+                .Where(u => u.TenantId == tenantGroup.Key && names.Contains(u.Username))
+                .Select(u => u.Username)
+                .ToListAsync(ct));
+        }
         if (existing.Count > 0 && existing.Count != usernames.Length)
         {
             throw new InvalidOperationException(
@@ -64,56 +71,44 @@ public static class AcceptanceAuthSeeder
             .Select(p => p.StorageTenantId)
             .Distinct()
             .ToArray();
-        var existing = await db.Roles
-            .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.SeedInitialization)
-            .Where(r => tenantIds.Contains(r.TenantId))
-            .Select(r => new { r.TenantId, r.Name })
-            .ToListAsync(ct);
-        var keys = existing.Select(r => $"{r.TenantId:D}|{r.Name}").ToHashSet(StringComparer.Ordinal);
-
-        var previousTenantId = TenantIdFlow.Get();
-        try
+        foreach (var tenantId in tenantIds)
         {
-            foreach (var tenantId in tenantIds)
+            // PLAN-69 (P-6): a tenant's roles are read and written inside that tenant.
+            using var inTenant = TenantIdFlow.Enter(tenantId);
+            var keys = (await db.Roles
+                    .Where(r => r.TenantId == tenantId)
+                    .Select(r => r.Name)
+                    .ToListAsync(ct))
+                .ToHashSet(StringComparer.Ordinal);
+            var tenantCode = AcceptanceSeedCatalog.Agencies.FirstOrDefault(a => a.Id == tenantId)?.Code ?? "PLATFORM";
+            foreach (var role in AcceptanceRoleCatalog.All.OrderBy(r => r, StringComparer.Ordinal))
             {
-                TenantIdFlow.Set(tenantId);
-                var tenantCode = AcceptanceSeedCatalog.Agencies.FirstOrDefault(a => a.Id == tenantId)?.Code ?? "PLATFORM";
-                foreach (var role in AcceptanceRoleCatalog.All.OrderBy(r => r, StringComparer.Ordinal))
+                if (!keys.Add(role))
+                    continue;
+                db.Roles.Add(new Role
                 {
-                    if (!keys.Add($"{tenantId:D}|{role}"))
-                        continue;
-                    db.Roles.Add(new Role
-                    {
-                        Id = AcceptanceSeedCatalog.DeterministicGuid(tenantCode, $"auth-role:{role}"),
-                        TenantId = tenantId,
-                        Name = role,
-                        Description = $"Acceptance v2 role: {role}",
-                        Permissions = role,
-                        CreatedAt = AcceptanceSeedCatalog.ReferenceDate,
-                        UpdatedAt = AcceptanceSeedCatalog.ReferenceDate
-                    });
-                }
-                await db.SaveChangesAsync(ct);
-                db.ChangeTracker.Clear();
+                    Id = AcceptanceSeedCatalog.DeterministicGuid(tenantCode, $"auth-role:{role}"),
+                    TenantId = tenantId,
+                    Name = role,
+                    Description = $"Acceptance v2 role: {role}",
+                    Permissions = role,
+                    CreatedAt = AcceptanceSeedCatalog.ReferenceDate,
+                    UpdatedAt = AcceptanceSeedCatalog.ReferenceDate
+                });
             }
-        }
-        finally
-        {
-            TenantIdFlow.Set(previousTenantId);
+            await db.SaveChangesAsync(ct);
+            db.ChangeTracker.Clear();
         }
     }
 
     private static async Task SeedUsersAsync(AuthDirectoryDbContext db, CancellationToken ct)
     {
-        var roles = await db.Roles
-            .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.SeedInitialization)
-            .ToListAsync(ct);
-        var previousTenantId = TenantIdFlow.Get();
-        try
+        foreach (var tenantGroup in AcceptancePersonaCatalog.Personas.GroupBy(p => p.StorageTenantId))
         {
-            foreach (var tenantGroup in AcceptancePersonaCatalog.Personas.GroupBy(p => p.StorageTenantId))
+            // PLAN-69 (P-6): the tenant's roles, users and entries inside that tenant, one save per tenant.
+            using (TenantIdFlow.Enter(tenantGroup.Key))
             {
-                TenantIdFlow.Set(tenantGroup.Key);
+                var roles = await db.Roles.Where(r => r.TenantId == tenantGroup.Key).ToListAsync(ct);
                 foreach (var persona in tenantGroup)
                 {
                     var tenantCode = persona.Definition.TenantCode ?? "NO-TENANT";
@@ -186,8 +181,10 @@ public static class AcceptanceAuthSeeder
                 await db.SaveChangesAsync(ct);
                 db.ChangeTracker.Clear();
             }
+        }
 
-            TenantIdFlow.Set(TenantDefaults.DefaultTenantId);
+        using (TenantIdFlow.Enter(TenantDefaults.DefaultTenantId))
+        {
             db.DirectorySyncRecords.Add(new DirectorySyncRecord
             {
                 Id = AcceptanceSeedCatalog.DeterministicGuid("PLATFORM", "auth-directory-sync-receipt"),
@@ -204,10 +201,6 @@ public static class AcceptanceAuthSeeder
             });
             await db.SaveChangesAsync(ct);
             db.ChangeTracker.Clear();
-        }
-        finally
-        {
-            TenantIdFlow.Set(previousTenantId);
         }
     }
 }

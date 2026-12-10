@@ -74,6 +74,9 @@ function ConvertTo-AsciiLine {
 $key = "PolicyEngine:$Domain"
 $name = "pol049-boot-" + [guid]::NewGuid().ToString("N").Substring(0, 12)
 $arguments = @("compose", "-p", $Project)
+# PLAN-69 (P-9): the acceptance stack's env file (role and broker passwords), as every compose call on that stack.
+$stackEnvFile = Join-Path $RepoRoot ".env.acceptance"
+if (Test-Path -LiteralPath $stackEnvFile) { $arguments += @("--env-file", $stackEnvFile) }
 foreach ($file in $ComposeFile) { $arguments += @("-f", $file) }
 $arguments += @("--profile", "full-stack", "run", "-d", "--no-deps", "--name", $name, "-e", "PolicyEngine__$Domain=$Mode", $Service)
 

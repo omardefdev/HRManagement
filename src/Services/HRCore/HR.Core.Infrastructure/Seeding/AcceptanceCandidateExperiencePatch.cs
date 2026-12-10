@@ -39,11 +39,12 @@ public static class AcceptanceCandidateExperiencePatch
     public static async Task ApplyAsync(HRCoreDbContext db, ILogger? logger = null, CancellationToken ct = default)
     {
         var agencyId = AcceptanceSeedIds.AgencyAId;
-        if (!await db.Tenants.IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.SeedInitialization).AnyAsync(t => t.Id == agencyId, ct))
+        if (!await db.Tenants.AnyAsync(t => t.Id == agencyId, ct))
             return;
+        // PLAN-69 (P-6): the patch, its existence checks included, runs inside agency A (under row-level security a check outside it
+        // sees nothing, and a second start would insert the same ids again).
+        using var inAgency = TenantIdFlow.Enter(agencyId);
 
-        var previousTenant = TenantIdFlow.Get();
-        TenantIdFlow.Set(agencyId);
         try
         {
             using (db.SuppressApplicationEvents())
@@ -56,24 +57,21 @@ public static class AcceptanceCandidateExperiencePatch
         }
         finally
         {
-            TenantIdFlow.Set(previousTenant);
             db.ChangeTracker.Clear();
         }
     }
 
-    private static IQueryable<T> All<T>(DbSet<T> set) where T : class =>
-        set.IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.SeedInitialization);
 
     private static async Task<RecruitmentRequisition?> EnsureCandidateExperienceRequisitionAsync(
         HRCoreDbContext db, ILogger? logger, CancellationToken ct)
     {
-        var existing = await All(db.RecruitmentRequisitions)
+        var existing = await db.RecruitmentRequisitions
             .FirstOrDefaultAsync(r => r.Id == AcceptanceSeedIds.CandidateExperienceRequisitionId, ct);
         if (existing is not null)
             return existing;
 
         var agency = AcceptanceSeedCatalog.Agencies.First(a => a.Id == AcceptanceSeedIds.AgencyAId);
-        var usedPositionIds = await All(db.RecruitmentRequisitions)
+        var usedPositionIds = await db.RecruitmentRequisitions
             .Where(r => r.TenantId == agency.Id)
             .Select(r => r.FundedPositionId)
             .ToListAsync(ct);
@@ -83,7 +81,7 @@ public static class AcceptanceCandidateExperiencePatch
             .Where(u => u.SiteCode == AcceptanceSeedCatalog.GetOrgUnit(AcceptanceSeedIds.Br1OrgUnitId).SiteCode)
             .Select(u => u.Id)
             .ToList();
-        var position = await All(db.FundedPositions)
+        var position = await db.FundedPositions
             .Include(p => p.JobCatalogEntry)
             .Include(p => p.OrgUnit)
             .Where(p => p.TenantId == agency.Id
@@ -153,7 +151,7 @@ public static class AcceptanceCandidateExperiencePatch
             (AcceptanceSeedIds.CandidateBackfillCitizenUnderReviewId, BackfillUnderReviewReference, "متقدم قبل التوحيد ب", CitizenApplicationStatus.UnderReview)
         ];
         var ids = rows.Select(r => r.Id).ToList();
-        var present = await All(db.CitizenApplications).Where(c => ids.Contains(c.Id)).Select(c => c.Id).ToListAsync(ct);
+        var present = await db.CitizenApplications.Where(c => ids.Contains(c.Id)).Select(c => c.Id).ToListAsync(ct);
         // Recent dates (not ReferenceDate-based): the legacy retention rule anonymizes unlinked rows 36 months after
         // submission, and the acceptance stack runs retention with Apply=true.
         var submitted = DateTime.UtcNow.Date.AddDays(-3);
@@ -191,10 +189,10 @@ public static class AcceptanceCandidateExperiencePatch
         var agencyId = AcceptanceSeedIds.AgencyAId;
         var reference = AcceptanceSeedCatalog.ReferenceDate;
         var cancelledAt = reference.AddYears(-4);
-        if (!await All(db.RecruitmentRequisitions).AnyAsync(r => r.Id == AcceptanceSeedIds.CandidateRetentionRequisitionId, ct))
+        if (!await db.RecruitmentRequisitions.AnyAsync(r => r.Id == AcceptanceSeedIds.CandidateRetentionRequisitionId, ct))
         {
             // A cancelled requisition blocks no position: it sits on the seeded (occupied) BR1 position.
-            var position = await All(db.FundedPositions)
+            var position = await db.FundedPositions
                 .Include(p => p.JobCatalogEntry)
                 .Include(p => p.OrgUnit)
                 .FirstOrDefaultAsync(p => p.Id == AcceptanceSeedIds.Br1FundedPositionId, ct);
@@ -229,7 +227,7 @@ public static class AcceptanceCandidateExperiencePatch
             await db.SaveChangesAsync(ct);
         }
 
-        var postingId = await All(db.RecruitmentRequisitions)
+        var postingId = await db.RecruitmentRequisitions
             .Where(r => r.Id == AcceptanceSeedIds.CandidateRetentionRequisitionId)
             .Select(r => r.PublicJobPostingId)
             .FirstAsync(ct);
@@ -245,7 +243,7 @@ public static class AcceptanceCandidateExperiencePatch
         for (var i = 0; i < pairs.Length; i++)
         {
             var pair = pairs[i];
-            if (await All(db.RecruitmentApplications).AnyAsync(a => a.Id == pair.AppId, ct))
+            if (await db.RecruitmentApplications.AnyAsync(a => a.Id == pair.AppId, ct))
                 continue;
 
             var nationalId = $"AC-1-CXRT{i + 1:D2}";

@@ -378,7 +378,7 @@ ssh hrm-vps "cd /opt/hrm/releases/<sha12> && bash deploy/vps/init-secrets.sh"   
 | المفتاح | القيم | الأثر |
 |--------|-------|-------|
 | `HRM_MQ_POSTURE` (D-38-2) | `least-privilege` (الافتراضي) / `admin` | `admin` يضيف `docker-compose.posture-mq-admin.yml` (الحساب الإداري للتطبيقات، للرجوع فقط) |
-| `HRM_DB_POSTURE` (D-38-1) | `demo` (الافتراضي مع `HRM_DEPLOYMENT_MODE=demo`) / `least-privilege` | `least-privilege` مع وضع العرض مرفوض حتى الموجة 2 (OPS-D)؛ مثبت على مكدّس `hrm-leastpriv` |
+| `HRM_DB_POSTURE` (D-38-1، PLAN-69) | `demo` (الافتراضي مع `HRM_DEPLOYMENT_MODE=demo`: الحساب الإداري عبر `docker-compose.posture-db-demo.yml`، طريق العودة) / `least-privilege` (أدوار `*_app` تحت أمن الصفوف المفروض) | `least-privilege` مقبول في وضع العرض منذ PLAN-69 (OPS-D)؛ التبديل بعد أن يقول `scripts/ops069-rls-readiness.ps1` READY (القسم الأخير) |
 
 حارس الإنتاج يرفض مستخدم وسيط غير `mq_*` مع `Deployment:MqPosture=least-privilege`، ومستخدم قاعدة غير `*_app` مع
 `Deployment:DbPosture=least-privilege`.
@@ -1504,3 +1504,19 @@ pwsh -NoProfile -Command "& ./scripts/vps/refresh-picture.ps1 -Compare @('pass1'
 - يحرس ذلك `No_server_check_or_demo_tool_runs_a_command_inside_the_demo_keycloak_container`.
 
 **مقارنة القراءات:** جداول `keycloak_db` التي تتحرك مع كل تسجيل دخول (الجلسات والأحداث) تُعدّ من حركة النظام. أما المستخدمون وكلمات المرور والأدوار وإعداد المجال فليست منها: فحص يكتبها يظهر «غير معلن».
+
+## كل خدمة بدورها في قاعدة البيانات تحت أمن الصفوف المفروض (PLAN-69، OPS-D)
+
+- **الوضعان:** `HRM_DB_POSTURE` في `/opt/hrm/shared/.env` كلمة واحدة. `least-privilege`: كل خدمة تتصل بدورها `<svc>_app` من
+  `docker-compose.production.yml` تحت أمن الصفوف المفروض (`FORCE ROW LEVEL SECURITY`)، وكل أمر يحمل وكالته. `demo`: طريق العودة إلى
+  الحساب الإداري، يضيف `remote-deploy.sh` له `docker-compose.posture-db-demo.yml` في وضع العرض وحده (القيمة الفارغة تعني `demo`
+  كما كانت). لا يُغيَّر سطر آخر من `.env`.
+- **التبديل:** تُكتب الكلمة، ثم يُنشر الوسم نفسه (`scripts/vps/deploy.ps1 -Tag <sha12>`). قبل التبديل: `scripts/ops069-rls-readiness.ps1
+  -Target hrm-vps` يقول READY (لا صف بوكالة فارغة أو مجهولة في جدول عمل، كل جدول محمي، كل دور كما ينبغي؛ إيصالات الصندوق الوارد
+  القديمة بوكالة فارغة استثناء تقني يُعدّ ولا يوقف).
+- **العودة:** الكلمة إلى `demo` ثم نشر الوسم نفسه. **التراجع عن الإصدار:** الكلمة إلى `demo` أولاً (الإصدار السابق يرفض
+  `least-privilege` في وضع العرض)، ثم `scripts/vps/deploy.ps1 -Rollback`. الجداول الجديدة (`KnownTenants`، `SeedPackReceipts`) وسياسة
+  `careers_public_read` تبقى ولا يقرؤها الإصدار السابق.
+- **ما يتغير بهذا الإصدار:** ترحيل `OPS069_KnownTenants` لكل خدمة، وترحيل `OPS069_GatewayAuditAgencies` لسجل البوابة، وترحيلا
+  `OPS069_SeedPackReceipts` و`OPS069_PublicCareersRead` في `hr_core_db`؛ المهام تمر على الوكالات واحدة واحدة؛ صفحة `/careers` تقرأ
+  المنشور عبر السياسة الصريحة؛ وفي الخطوة الثانية الاتصالات.

@@ -24,30 +24,25 @@ public static class AcceptanceMdmReferencePatch
     {
         foreach (var agency in AcceptanceSeedCatalog.Agencies)
         {
-            var hasGrades = await db.ReferenceCatalogEntries
-                .OwnOrNational(agency.Id)
-                .AnyAsync(
-                    e => e.TenantId == agency.Id
-                         && e.CatalogKind == CatalogKind.Grade
-                         && e.IsActive,
-                    ct);
-            if (hasGrades)
-                continue;
-
-            var previousTenantId = TenantIdFlow.Get();
-            TenantIdFlow.Set(agency.Id);
-            try
+            // PLAN-69 (P-6): the check reads the scope the copy writes in (the agency's own grades), under row-level security too.
+            using (TenantIdFlow.Enter(agency.Id))
             {
+                var hasGrades = await db.ReferenceCatalogEntries
+                    .OwnOrNational(agency.Id)
+                    .AnyAsync(
+                        e => e.TenantId == agency.Id
+                             && e.CatalogKind == CatalogKind.Grade
+                             && e.IsActive,
+                        ct);
+                if (hasGrades)
+                    continue;
+
                 await MdmReferenceSeeder.CopySubsetAsync(
                     db,
                     TenantDefaults.DefaultTenantId,
                     agency.Id,
                     CatalogKindNames,
                     ct);
-            }
-            finally
-            {
-                TenantIdFlow.Set(previousTenantId);
             }
 
             logger?.LogInformation(
@@ -66,8 +61,7 @@ public static class AcceptanceMdmReferencePatch
     {
         foreach (var agency in AcceptanceSeedCatalog.Agencies)
         {
-            var previousTenantId = TenantIdFlow.Get();
-            TenantIdFlow.Set(agency.Id);
+            var inAgency = TenantIdFlow.Enter(agency.Id);
             try
             {
                 var existing = await db.ReferenceCatalogEntries
@@ -92,7 +86,7 @@ public static class AcceptanceMdmReferencePatch
             }
             finally
             {
-                TenantIdFlow.Set(previousTenantId);
+                inAgency.Dispose();
             }
         }
     }

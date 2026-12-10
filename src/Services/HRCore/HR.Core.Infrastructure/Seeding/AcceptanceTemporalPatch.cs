@@ -13,11 +13,11 @@ public static class AcceptanceTemporalPatch
 {
     public static async Task ApplyAsync(HRCoreDbContext db, ILogger? logger = null, CancellationToken ct = default)
     {
-        TenantIdFlow.Set(AcceptanceSeedIds.AgencyAId);
+        // PLAN-69 (P-6): read and written inside agency A; disposing restores the caller's frame.
+        var inAgency = TenantIdFlow.Enter(AcceptanceSeedIds.AgencyAId);
         try
         {
             var br1 = await db.OrgUnits
-                .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.SeedInitialization)
                 .FirstOrDefaultAsync(o => o.Id == AcceptanceSeedIds.Br1OrgUnitId, ct);
             if (br1 is null) return;
 
@@ -28,7 +28,6 @@ public static class AcceptanceTemporalPatch
             }
 
             var hasPosition = await db.FundedPositions
-                .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.SeedInitialization)
                 .AnyAsync(p => p.Id == AcceptanceSeedIds.Br1FundedPositionId
                     || p.OrgUnitId == AcceptanceSeedIds.Br1OrgUnitId, ct);
             if (!hasPosition)
@@ -52,7 +51,7 @@ public static class AcceptanceTemporalPatch
         }
         finally
         {
-            TenantIdFlow.Set(TenantDefaults.DefaultTenantId);
+            inAgency.Dispose();
         }
     }
 }

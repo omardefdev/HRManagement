@@ -36,13 +36,14 @@ public static class AcceptanceRecruitmentReportsPatch
     public static async Task ApplyAsync(HRCoreDbContext db, ILogger? logger = null, CancellationToken ct = default)
     {
         var agencyId = AcceptanceSeedIds.AgencyAId;
-        if (!await All(db.Tenants).AnyAsync(t => t.Id == agencyId, ct))
+        if (!await db.Tenants.AnyAsync(t => t.Id == agencyId, ct))
             return;
-        if (await All(db.RecruitmentRequisitions).AnyAsync(r => r.Id == AcceptanceSeedIds.RecruitmentReportsRequisition1Id, ct))
+        // PLAN-69 (P-6): the patch, its existence checks included, runs inside agency A (under row-level security a check outside it
+        // sees nothing, and a second start would insert the same ids again).
+        using var inAgency = TenantIdFlow.Enter(agencyId);
+        if (await db.RecruitmentRequisitions.AnyAsync(r => r.Id == AcceptanceSeedIds.RecruitmentReportsRequisition1Id, ct))
             return;
 
-        var previousTenant = TenantIdFlow.Get();
-        TenantIdFlow.Set(agencyId);
         try
         {
             using (db.SuppressApplicationEvents())
@@ -52,13 +53,10 @@ public static class AcceptanceRecruitmentReportsPatch
         }
         finally
         {
-            TenantIdFlow.Set(previousTenant);
             db.ChangeTracker.Clear();
         }
     }
 
-    private static IQueryable<T> All<T>(DbSet<T> set) where T : class =>
-        set.IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.SeedInitialization);
 
     private static Guid Id(string key) => AcceptanceSeedCatalog.DeterministicGuid("AGENCY-A", "ac32-" + key);
 

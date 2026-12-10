@@ -518,12 +518,9 @@ public class AcHcm26AssessmentInterviewTests
 
     private static Task<long> Scalar(string sql) => AcceptanceMessagingHelper.QueryAcceptancePostgresScalarAsync("hr_core_db", sql);
 
-    private static async Task<(int ExitCode, string Output)> SqlRawAsync(string sql)
-    {
-        var postgres = await AcceptanceMessagingHelper.ResolveAcceptanceContainerAsync("postgresql");
-        return await AcceptanceMessagingHelper.RunProcessAsync(
-            "docker", "exec", postgres, "psql", "-X", "-v", "ON_ERROR_STOP=1", "-U", "hrm_ci", "-d", "hr_core_db", "-c", sql);
-    }
+    // PLAN-69 (P-9): never as the administrator — a write goes through hr_core_db's migrator (AcceptanceMessagingHelper).
+    private static Task<(int ExitCode, string Output)> SqlRawAsync(string sql) =>
+        AcceptanceMessagingHelper.RunAcceptancePsqlAsync("hr_core_db", sql);
 
     private static async Task<int> AppStatusAsync(string appId) =>
         (int)await Scalar($"SELECT \"Status\" FROM \"RecruitmentApplications\" WHERE \"Id\"='{appId}';");

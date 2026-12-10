@@ -36,7 +36,7 @@ if ($OutboxTable -notmatch '^[A-Za-z][A-Za-z0-9_]*$') {
 
 function Get-OutboxCount {
     $sql = 'SELECT COUNT(*) FROM "' + $OutboxTable + '";'
-    $raw = docker exec $PostgresContainer psql -X -v ON_ERROR_STOP=1 -U hrm_ci -d $PublisherDb -t -A -c $sql 2>$null
+    $raw = docker exec $PostgresContainer psql -X -v ON_ERROR_STOP=1 -U hrm_backup -d $PublisherDb -t -A -c $sql 2>$null
     if ($LASTEXITCODE -ne 0) { return -1 }
     return [int]($raw.Trim())
 }

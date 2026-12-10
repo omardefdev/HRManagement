@@ -699,6 +699,7 @@ public class AcInt37ProductionWiringTests
     {
         var name = $"int037-{service}-{Guid.NewGuid():N}"[..40];
         var args = new List<string> { "compose", "-p", Project, "--project-directory", RepoRoot };
+        args.AddRange(AcceptanceHarness.StackEnvArgs);
         foreach (var f in ComposeFiles) args.AddRange(["-f", Path.Combine(RepoRoot, f)]);
         args.AddRange(["--profile", "full-stack", "run", "-d", "--no-deps", "--name", name]);
         foreach (var e in environment) args.AddRange(["-e", e]);

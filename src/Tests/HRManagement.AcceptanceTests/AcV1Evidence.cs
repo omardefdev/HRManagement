@@ -100,14 +100,15 @@ internal static class V1Evidence
 
     /// <summary>
     /// A query run as a service's own database role under the tenant row security (<c>app.current_tenant</c>), as the service's
-    /// connections are: the superuser of the other helpers is exempt from row security. Returns the query's last line.
+    /// connections are. PLAN-69 (P-9): connected as that role itself (the stack's PostgreSQL container, local socket), no longer
+    /// SET ROLE from the administrator. Returns the query's last line.
     /// </summary>
     public static async Task<string> AsTenantAsync(string database, string role, Guid tenant, string select)
     {
         var postgres = await AcceptanceMessagingHelper.ResolveAcceptanceContainerAsync("postgresql");
-        var sql = $"SET ROLE {role}; SELECT set_config('app.current_tenant', '{tenant:D}', false); {select}";
+        var sql = $"SELECT set_config('app.current_tenant', '{tenant:D}', false); {select}";
         var (exitCode, output) = await AcceptanceMessagingHelper.RunProcessAsync(
-            "docker", "exec", postgres, "psql", "-X", "-q", "-v", "ON_ERROR_STOP=1", "-U", "hrm_ci", "-d", database, "-t", "-A", "-c", sql);
+            "docker", "exec", postgres, "psql", "-X", "-q", "-v", "ON_ERROR_STOP=1", "-U", role, "-d", database, "-t", "-A", "-c", sql);
         Assert.True(exitCode == 0, $"psql as {role}: {output}");
         return output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).LastOrDefault() ?? "";
     }

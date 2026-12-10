@@ -9,8 +9,13 @@ namespace HRManagement.ServiceDefaults.Seeding;
 public sealed record AcceptanceSeedReceipt(string Fingerprint, string Status);
 
 /// <summary>
-/// Acceptance-only receipt table shared by all service databases. It intentionally does not
-/// participate in production EF models or migrations.
+/// Acceptance-only receipt table shared by all service databases. It does not participate in the EF models.
+/// <para>
+/// PLAN-69 (P-6): the table is created by each service's migration (OPS069), so the bootstrap's hardening puts it under row-level
+/// security (it has a <c>TenantId</c>) and an application role, which may not run DDL, never creates it; <see cref="EnsureTableAsync"/>
+/// creates it only where it is missing (a development database migrated without it). Every command runs inside the receipt's agency
+/// (<see cref="Tenancy.TenantSession.ApplyAsync"/>), never with the empty agency.
+/// </para>
 /// </summary>
 public static class AcceptanceSeedReceiptStore
 {
@@ -49,7 +54,18 @@ public static class AcceptanceSeedReceiptStore
                   PRIMARY KEY ("TenantId", "ServiceName", "PackId")
               );
               """;
+        // CREATE TABLE IF NOT EXISTS needs the schema's CREATE right even when the table exists: look first.
+        if (await TableExistsAsync(db, isPostgres, ct))
+            return;
         await db.Database.ExecuteSqlRawAsync(sql, ct);
+    }
+
+    private static async Task<bool> TableExistsAsync(DbContext db, bool isPostgres, CancellationToken ct)
+    {
+        var sql = isPostgres
+            ? "SELECT to_regclass('public.\"SeedPackReceipts\"') IS NOT NULL AS \"Value\""
+            : "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'SeedPackReceipts') AS \"Value\"";
+        return await db.Database.SqlQueryRaw<bool>(sql).SingleAsync(ct);
     }
 
     public static async Task<bool> ShouldApplyAsync(
@@ -162,6 +178,8 @@ public static class AcceptanceSeedReceiptStore
             await using var command = connection.CreateCommand();
             command.CommandText = sql;
             AttachTransaction(db, command);
+            // PLAN-69 (P-6): the receipt's agency on this raw command (outside EF's interceptor).
+            await Tenancy.TenantSession.ApplyAsync(connection, tenantId, command.Transaction, ct);
             AddParameter(command, "tenantId", tenantId);
             AddParameter(command, "serviceName", serviceName);
             AddParameter(command, "packId", AcceptanceSeedCatalog.PackId);
@@ -192,6 +210,9 @@ public static class AcceptanceSeedReceiptStore
             await using var command = connection.CreateCommand();
             command.CommandText = sql;
             AttachTransaction(db, command);
+            // PLAN-69 (P-6): the receipt's agency on this raw command (outside EF's interceptor).
+            if (parameters.FirstOrDefault(p => p.Name == "tenantId").Value is Guid tenantId)
+                await Tenancy.TenantSession.ApplyAsync(connection, tenantId, command.Transaction, ct);
             foreach (var parameter in parameters)
                 AddParameter(command, parameter.Name, parameter.Value);
             await command.ExecuteNonQueryAsync(ct);

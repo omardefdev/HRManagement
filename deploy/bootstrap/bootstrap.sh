@@ -23,6 +23,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BUNDLE_DIR="${EFBUNDLE_DIR:-/app/efbundles}"
 HARDEN_SQL="${HRM_HARDEN_SQL:-/app/scripts/sql/ten002c-harden-tenant-rls.sql}"
 NATIONAL_READ_SQL="${HRM_NATIONAL_READ_SQL:-/app/scripts/sql/ten048-national-shared-read.sql}"
+CAREERS_READ_SQL="${HRM_CAREERS_READ_SQL:-/app/scripts/sql/ops069-public-careers-read.sql}"
 RESULT_DIR="${HRM_BOOTSTRAP_RESULT_DIR:-/var/hrm/bootstrap}"
 ROLES_CONF="$HERE/postgres-roles.conf"
 MQ_USERS="$HERE/rabbitmq-users.json"
@@ -152,6 +153,10 @@ while IFS='|' read -r bundle base db prefix; do
     PGPASSWORD="$(secret "${prefix}_MIGRATOR_PASSWORD")" psql -X -q -v ON_ERROR_STOP=1 -U "$role" -d "$db" -f "$NATIONAL_READ_SQL" \
       > "/tmp/national-read-$bundle.log" 2>&1 || { cat "/tmp/national-read-$bundle.log" >&2; die "TEN-048 national read policy failed for $db"; }
     log "step 4: $bundle national_shared_read applied and verified (TEN-048)"
+    # PLAN-69 (P-7): the careers portal's public read (SELECT only, published rows), then its check.
+    PGPASSWORD="$(secret "${prefix}_MIGRATOR_PASSWORD")" psql -X -q -v ON_ERROR_STOP=1 -U "$role" -d "$db" -f "$CAREERS_READ_SQL" \
+      > "/tmp/careers-read-$bundle.log" 2>&1 || { cat "/tmp/careers-read-$bundle.log" >&2; die "OPS-069 public careers read policy failed for $db"; }
+    log "step 4: $bundle careers_public_read applied and verified (OPS-069)"
   fi
   log "step 4: $bundle migrated by $role: $applied migrations applied ($after in history); TEN-002C verified"
   SERVICES_JSON="$(jq -c --arg b "$bundle" --arg d "$db" --arg r "$role" --argjson a "$applied" --argjson t "$after" \

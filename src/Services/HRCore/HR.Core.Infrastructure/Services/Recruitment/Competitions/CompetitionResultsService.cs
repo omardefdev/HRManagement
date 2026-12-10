@@ -321,7 +321,7 @@ public sealed class CompetitionResultsService(HRCoreDbContext db, IWorkflowStart
     public async Task<PublicResultsView?> GetPublicAsync(Guid competitionId, int page, CancellationToken ct = default, bool publicChannelOnly = false)
     {
         var competition = await db.RecruitmentCompetitions
-            .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.PublicCareersPortal)
+            .ForPublicCareers()
             .AsNoTracking()
             .FirstOrDefaultAsync(c => c.Id == competitionId, ct);
         // The anonymous /careers list exists only for competitions announced on the public channel (HR's PDF always).
@@ -329,11 +329,11 @@ public sealed class CompetitionResultsService(HRCoreDbContext db, IWorkflowStart
             || (publicChannelOnly && !RequisitionWorkflowRules.AllowsPublicChannel(competition.PublishingChannel)))
             return null;
         var version = await db.CompetitionResultVersions
-            .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.PublicCareersPortal)
+            .ForPublicCareers()
             .AsNoTracking()
             .FirstAsync(v => v.TenantId == competition.TenantId && v.Id == versionId, ct);
         var results = db.CompetitionResults
-            .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.PublicCareersPortal)
+            .ForPublicCareers()
             .AsNoTracking()
             .Where(r => r.TenantId == competition.TenantId && r.ResultVersionId == versionId);
         var total = await results.CountAsync(ct);
@@ -351,7 +351,7 @@ public sealed class CompetitionResultsService(HRCoreDbContext db, IWorkflowStart
     /// <summary>All rows of the current published version for the PDF (exam number + outcome).</summary>
     public async Task<IReadOnlyList<PublicResultRow>> GetPublicRowsAsync(Guid tenantId, Guid versionId, CancellationToken ct = default) =>
         await db.CompetitionResults
-            .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.PublicCareersPortal)
+            .ForPublicCareers()
             .AsNoTracking()
             .Where(r => r.TenantId == tenantId && r.ResultVersionId == versionId)
             .OrderBy(r => r.ExamNumber)

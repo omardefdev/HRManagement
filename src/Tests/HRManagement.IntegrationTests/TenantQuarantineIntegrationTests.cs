@@ -48,7 +48,8 @@ public class TenantQuarantineResolveApiTests : IClassFixture<WebApplicationFacto
                     ["ConnectionStrings:HRCoreDb"] = $"Data Source={_dbPath}",
                     ["HrAuth:BehindGateway"] = "true",
                     ["Keycloak:Authority"] = "http://localhost:8080/realms/hrmanagement",
-                    ["HrGateway:InternalBaseUrl"] = "http://localhost:5200"
+                    ["HrGateway:InternalBaseUrl"] = "http://localhost:5200",
+                    ["Integration:FileStorageBaseUrl"] = "http://localhost:56129"
                 });
             });
             builder.ConfigureTestServices(services =>
@@ -115,6 +116,19 @@ public class TenantQuarantineResolveApiTests : IClassFixture<WebApplicationFacto
         }
 
         var client = CreateClient(factory);
+        // The token is bound to its user: one user for the token and the write.
+        client.DefaultRequestHeaders.Add(TestAuthHandler.UserIdHeader, Guid.NewGuid().ToString("D"));
+        // PLAN-69: the resolution validates an antiforgery token (a write the plan changed); the client holds its cookie and header.
+        // HR.Core scopes its antiforgery cookie to its UI path, so the cookie is sent by hand to the API path (as the acceptance client does).
+        using var issuedResponse = await client.GetAsync("api/tenant-quarantine/antiforgery");
+        Assert.True(issuedResponse.IsSuccessStatusCode, await issuedResponse.Content.ReadAsStringAsync());
+        var issued = System.Text.Json.JsonDocument.Parse(await issuedResponse.Content.ReadAsStringAsync()).RootElement;
+        var antiforgeryCookies = issuedResponse.Headers.TryGetValues("Set-Cookie", out var setCookies)
+            ? setCookies.Where(c => c.StartsWith(".AspNetCore.Antiforgery.", StringComparison.Ordinal)).Select(c => c.Split(';')[0]).ToList()
+            : [];
+        Assert.NotEmpty(antiforgeryCookies);
+        client.DefaultRequestHeaders.Add("Cookie", string.Join("; ", antiforgeryCookies));
+        client.DefaultRequestHeaders.Add(issued.GetProperty("headerName").GetString()!, issued.GetProperty("requestToken").GetString());
         var payload = new
         {
             resolution = "AssignTenant",
@@ -123,7 +137,7 @@ public class TenantQuarantineResolveApiTests : IClassFixture<WebApplicationFacto
         };
 
         var resp = await client.PostAsJsonAsync($"api/tenant-quarantine/{entryId:D}/resolve", payload);
-        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+        Assert.True(resp.StatusCode == HttpStatusCode.OK, await resp.Content.ReadAsStringAsync());
 
         await using var verifyScope = factory.Services.CreateAsyncScope();
         var verifyDb = verifyScope.ServiceProvider.GetRequiredService<HRCoreDbContext>();
@@ -191,7 +205,8 @@ public class QuarantineBlocksOperationTests : IClassFixture<WebApplicationFactor
                     ["ConnectionStrings:HRCoreDb"] = $"Data Source={_dbPath}",
                     ["HrAuth:BehindGateway"] = "true",
                     ["Keycloak:Authority"] = "http://localhost:8080/realms/hrmanagement",
-                    ["HrGateway:InternalBaseUrl"] = "http://localhost:5200"
+                    ["HrGateway:InternalBaseUrl"] = "http://localhost:5200",
+                    ["Integration:FileStorageBaseUrl"] = "http://localhost:56129"
                 });
             });
             builder.ConfigureTestServices(services =>

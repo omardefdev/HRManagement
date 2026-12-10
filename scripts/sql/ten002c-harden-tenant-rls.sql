@@ -70,6 +70,49 @@ BEGIN
     END IF;
 END $$;
 
+-- PLAN-69 (P-10): no role but the administrator and hrm_backup (read-only, for pg_dump; PLAN-70 owns it) holds BYPASSRLS; no
+-- application role owns a table, a view or a sequence of this database; no function of this database is SECURITY DEFINER unless it is
+-- named in security_definer_allowed (empty: none is needed).
+DO $$
+DECLARE
+    offenders text;
+    security_definer_allowed text[] := ARRAY[]::text[];
+BEGIN
+    SELECT string_agg(rolname, ', ' ORDER BY rolname)
+    INTO offenders
+    FROM pg_roles
+    WHERE rolbypassrls
+      AND NOT rolsuper
+      AND rolname <> 'hrm_backup';
+    IF offenders IS NOT NULL THEN
+        RAISE EXCEPTION 'OPS-069 FAILED: roles other than hrm_backup hold BYPASSRLS: %', offenders;
+    END IF;
+
+    SELECT string_agg(format('%s (%s)', c.relname, r.rolname), ', ' ORDER BY c.relname)
+    INTO offenders
+    FROM pg_class c
+    JOIN pg_roles r ON r.oid = c.relowner
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname NOT IN ('pg_catalog', 'information_schema')
+      AND n.nspname NOT LIKE 'pg\_toast%'
+      AND c.relkind IN ('r', 'p', 'v', 'm', 'S')
+      AND r.rolname LIKE '%\_app';
+    IF offenders IS NOT NULL THEN
+        RAISE EXCEPTION 'OPS-069 FAILED: application roles own objects: %', offenders;
+    END IF;
+
+    SELECT string_agg(format('%s.%s', n.nspname, p.proname), ', ' ORDER BY p.proname)
+    INTO offenders
+    FROM pg_proc p
+    JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE p.prosecdef
+      AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+      AND NOT (p.proname = ANY (security_definer_allowed));
+    IF offenders IS NOT NULL THEN
+        RAISE EXCEPTION 'OPS-069 FAILED: SECURITY DEFINER functions not named in the allowed list: %', offenders;
+    END IF;
+END $$;
+
 DO $$
 DECLARE
     offenders text;

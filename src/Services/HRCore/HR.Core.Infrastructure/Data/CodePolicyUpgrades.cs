@@ -136,7 +136,9 @@ public static class CodePolicyUpgrades
         CancellationToken ct)
     {
         var national = NationalTenant.Id;
-        if (await db.SeedPackApplications.IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.SeedInitialization)
+        // PLAN-69 (P-6): the upgrade's record and the national templates are read and written inside the national tenant.
+        using var nationalScope = TenantIdFlow.Enter(national);
+        if (await db.SeedPackApplications
                 .AnyAsync(p => p.TenantId == national && p.PackId == PackId, ct))
             return new CodePolicyUpgradeResult(true, [], [], null);
 

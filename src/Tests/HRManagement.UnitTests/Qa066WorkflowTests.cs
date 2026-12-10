@@ -249,12 +249,19 @@ public class Qa066WorkflowTests
         Assert.DoesNotMatch(@"(?m)^\s+build:", text);
     }
 
+    /// <summary>
+    /// PLAN-69 (P-9): hrm-bootstrap moved from the least-privilege overlay into docker-compose.acceptance.yml, which every acceptance
+    /// stack shares; the meaning is kept: the acceptance overlays bring no third-party image of their own beyond the volume
+    /// initialiser they had, and the bootstrap runs the migrator image the images job builds.
+    /// </summary>
     [Fact]
     public void The_least_privilege_overlay_uses_no_third_party_image_of_its_own()
     {
-        var text = System.IO.File.ReadAllText(Path.Combine(RepoPaths.Root, "docker-compose.acceptance-leastpriv.yml"));
-        var images = Regex.Matches(text, @"(?m)^\s+image:\s*(\S+)").Select(m => m.Groups[1].Value).Distinct().ToList();
-        Assert.Equal(["hr-migrate:local"], images);
+        static List<string> Images(string file) =>
+            Regex.Matches(System.IO.File.ReadAllText(Path.Combine(RepoPaths.Root, file)), @"(?m)^\s+image:\s*(\S+)")
+                .Select(m => m.Groups[1].Value).Distinct().OrderBy(i => i, StringComparer.Ordinal).ToList();
+        Assert.Empty(Images("docker-compose.acceptance-leastpriv.yml"));
+        Assert.Equal(["alpine:3.20.3", "hr-migrate:local"], Images("docker-compose.acceptance.yml"));
     }
 
     // ---------------------------------------------------------------- the needs check

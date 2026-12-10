@@ -67,19 +67,23 @@ public static class AcceptanceDataSeeder
 
     private static async Task ValidateExistingPackAsync(HRCoreDbContext db, CancellationToken ct)
     {
-        var receipts = await db.SeedPackApplications
-            .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.SeedInitialization)
-            .Where(x => x.PackId == AcceptanceSeedCatalog.PackId)
-            .ToListAsync(ct);
+        // PLAN-69 (P-6): each agency's receipt and employees are read inside that agency (under row-level security a read outside it
+        // sees nothing, and this guard would always pass).
+        var receipts = new List<SeedPackApplication>();
+        var existingAcceptanceEmployees = 0;
+        foreach (var agency in AcceptanceSeedCatalog.Agencies)
+        {
+            using var inAgency = TenantIdFlow.Enter(agency.Id);
+            receipts.AddRange(await db.SeedPackApplications
+                .Where(x => x.TenantId == agency.Id && x.PackId == AcceptanceSeedCatalog.PackId)
+                .AsNoTracking()
+                .ToListAsync(ct));
+            existingAcceptanceEmployees += await db.Employees.CountAsync(e => e.TenantId == agency.Id, ct);
+        }
 
         if (receipts.Count == AcceptanceSeedCatalog.Agencies.Count
             && receipts.All(r => r.ReleaseDigest == AcceptanceSeedPackFingerprint.Value))
             return;
-
-        var tenantIds = AcceptanceSeedCatalog.Agencies.Select(a => a.Id).ToArray();
-        var existingAcceptanceEmployees = await db.Employees
-            .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.SeedInitialization)
-            .CountAsync(e => tenantIds.Contains(e.TenantId), ct);
 
         if (existingAcceptanceEmployees > 0 || receipts.Count > 0)
         {
@@ -95,8 +99,9 @@ public static class AcceptanceDataSeeder
         ILogger? logger,
         CancellationToken ct)
     {
+        // PLAN-69 (P-6): the whole agency — its "already applied?" check included — inside the agency.
+        using var frame = AcceptanceSeedExecution.Push(agency);
         var alreadyApplied = await db.SeedPackApplications
-            .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.SeedInitialization)
             .AnyAsync(x => x.TenantId == agency.Id
                 && x.PackId == AcceptanceSeedCatalog.PackId
                 && x.ReleaseDigest == AcceptanceSeedPackFingerprint.Value, ct);
@@ -109,7 +114,6 @@ public static class AcceptanceDataSeeder
             agency.EmployeeCount,
             agency.OrgUnitCount);
 
-        using var frame = AcceptanceSeedExecution.Push(agency);
         await EnsureTenantAsync(db, agency, ct);
         await MdmReferenceSeeder.CopySubsetAsync(
             db,
@@ -149,9 +153,7 @@ public static class AcceptanceDataSeeder
         AcceptanceAgency agency,
         CancellationToken ct)
     {
-        if (await db.Tenants
-                .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.SeedInitialization)
-                .AnyAsync(t => t.Id == agency.Id, ct))
+        if (await db.Tenants.AnyAsync(t => t.Id == agency.Id, ct))
             return;
 
         db.Tenants.Add(new Tenant
@@ -401,7 +403,6 @@ public static class AcceptanceDataSeeder
         CancellationToken ct)
     {
         var units = await db.OrgUnits
-            .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.SeedInitialization)
             .Where(o => o.TenantId == agency.Id)
             .ToListAsync(ct);
 

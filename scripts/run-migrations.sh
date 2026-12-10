@@ -129,6 +129,7 @@ harden_tenant_rls() {
 }
 
 NATIONAL_READ_SQL="${ROOT}/scripts/sql/ten048-national-shared-read.sql"
+CAREERS_READ_SQL="${ROOT}/scripts/sql/ops069-public-careers-read.sql"
 
 # PLAN-48 (TEN-048): national settings rows readable by every agency, written only by the national tenant. Runs on the
 # migrator connection of hr-core right after TEN-002C; a failed check aborts the whole run.
@@ -140,6 +141,11 @@ national_shared_read() {
   split_conn "${conn}"
   if ! PGPASSWORD="${CONN_PW}" psql "${CONN_INFO}" -v ON_ERROR_STOP=1 -q -f "${NATIONAL_READ_SQL}"; then
     echo "ERROR: national shared read policy failed for ${name}"
+    exit 1
+  fi
+  # PLAN-69 (P-7): the careers portal's public read (SELECT only, published rows), then its check.
+  if ! PGPASSWORD="${CONN_PW}" psql "${CONN_INFO}" -v ON_ERROR_STOP=1 -q -f "${CAREERS_READ_SQL}"; then
+    echo "ERROR: public careers read policy failed for ${name}"
     exit 1
   fi
 }

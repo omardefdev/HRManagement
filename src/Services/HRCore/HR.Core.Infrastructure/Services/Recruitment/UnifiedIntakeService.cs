@@ -188,9 +188,9 @@ public sealed class UnifiedIntakeService(HRCoreDbContext db, IOptions<Recruitmen
             return Task.FromResult(false);
 
         var terminal = SelectionWorkflowRules.TerminalStatuses.ToList();
-        var applications = forPublicPortal
-            ? db.RecruitmentApplications.IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.PublicCareersPortal)
-            : db.RecruitmentApplications;
+        // PLAN-69 (P-7): the portal calls this inside the agency of the posting or the candidate's session (no bypass).
+        _ = forPublicPortal;
+        var applications = db.RecruitmentApplications;
         return applications.AnyAsync(
             a => a.RequisitionId == requisitionId
                  && !terminal.Contains(a.Status)
@@ -285,7 +285,6 @@ public sealed class UnifiedIntakeService(HRCoreDbContext db, IOptions<Recruitmen
         {
             var requisition = app.Requisition
                 ?? await db.RecruitmentRequisitions
-                    .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.PublicCareersPortal)
                     .FirstAsync(r => r.Id == requisitionId && r.TenantId == tenantId, ct);
             requiredTypes = requisition.RequiredDocumentTypes;
         }
@@ -294,7 +293,6 @@ public sealed class UnifiedIntakeService(HRCoreDbContext db, IOptions<Recruitmen
             return;
         }
         var saved = await db.CandidateDocuments
-            .IgnoreTenantFilterForSystem(SystemTenantBypassPurpose.PublicCareersPortal)
             .Where(d => d.TenantId == tenantId && d.RecruitmentApplicationId == app.Id)
             .Select(d => d.DocumentType)
             .ToListAsync(ct);

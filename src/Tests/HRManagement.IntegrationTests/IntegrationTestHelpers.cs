@@ -12,24 +12,18 @@ using Moq;
 
 namespace HRManagement.IntegrationTests;
 
-/// <summary>Test-only: if no X-Tenant-ID header, use platform default so inbox filter can run.</summary>
-public sealed class TestDefaultTenantConsumeFilter<T> : IFilter<ConsumeContext<T>>
-    where T : class
+/// <summary>
+/// PLAN-69 (P-13): the harness publishes as a service does, with the agency it publishes in on <c>X-Tenant-ID</c> — the test's own
+/// (<see cref="TenantIdFlow"/>) or, when the test entered none, the default test agency its rows were written in. It replaces the
+/// test-only consume filter that filled the default agency after a message arrived without one: under PLAN-69 an agency-bound
+/// consumer refuses such a message (TenantIdConsumeFilter), as production does.
+/// </summary>
+public static class TestAgencyHeader
 {
-    public void Probe(ProbeContext context) => context.CreateFilterScope("testDefaultTenant");
-
-    public async Task Send(ConsumeContext<T> context, IPipe<ConsumeContext<T>> next)
+    public static void Stamp(SendContext context)
     {
-        if (TenantIdFlow.Get() is null)
-            TenantIdFlow.Set(TenantDefaults.DefaultTenantId);
-        try
-        {
-            await next.Send(context);
-        }
-        finally
-        {
-            // TenantIdConsumeFilter clears in its finally; keep consistent if it ran first
-        }
+        if (!context.Headers.TryGetHeader(TenantIdMiddleware.HeaderName, out _))
+            context.Headers.Set(TenantIdMiddleware.HeaderName, (TenantIdFlow.Get() ?? TenantDefaults.DefaultTenantId).ToString("D"));
     }
 }
 
@@ -117,7 +111,8 @@ public sealed class MassTransitTestScope : IAsyncDisposable
     public static async Task<MassTransitTestScope> CreateAsync(
         Action<IServiceCollection, List<SqliteConnection>> configureServices,
         Action<IBusRegistrationConfigurator> configureConsumers,
-        bool enableInboxFilter = false)
+        bool enableInboxFilter = false,
+        bool agencyHeaders = false)
     {
         var connections = new List<SqliteConnection>();
         var services = new ServiceCollection();
@@ -128,13 +123,17 @@ public sealed class MassTransitTestScope : IAsyncDisposable
         services.AddMassTransitTestHarness(x =>
         {
             configureConsumers(x);
-            if (enableInboxFilter)
+            // PLAN-69: with the inbox filter, or when asked (agencyHeaders), the harness consumes as a service does: the agency
+            // comes from X-Tenant-ID (TenantIdConsumeFilter) and every publication carries one (TestAgencyHeader).
+            if (enableInboxFilter || agencyHeaders)
             {
                 x.UsingInMemory((context, cfg) =>
                 {
+                    cfg.ConfigurePublish(publish => publish.UseExecute(TestAgencyHeader.Stamp));
+                    cfg.ConfigureSend(send => send.UseExecute(TestAgencyHeader.Stamp));
                     cfg.UseConsumeFilter(typeof(TenantIdConsumeFilter<>), context);
-                    cfg.UseConsumeFilter(typeof(TestDefaultTenantConsumeFilter<>), context);
-                    cfg.UseConsumeFilter(typeof(InboxConsumeFilter<>), context);
+                    if (enableInboxFilter)
+                        cfg.UseConsumeFilter(typeof(InboxConsumeFilter<>), context);
                     cfg.ConfigureEndpoints(context);
                 });
             }

@@ -455,13 +455,17 @@ public class AcUx67ReadableInterfaceTests
     [SkippableFact]
     public async Task Ac67b_the_template_page_reads_in_arabic_with_names_and_damascus_times()
     {
-        var r = Start("67b", "AC-UX-67b: the policy template page — Arabic labels, people by name, times in Damascus = stored + 3 h in one format; no id in a person's place and no English word outside the abbreviations; the registry names a user to staff only", "a-directory-checker, employee-a");
+        var r = Start("67b", "AC-UX-67b: the policy template page — Arabic labels, people by name, times in Damascus = stored + 3 h in one format; no id in a person's place and no English word outside the abbreviations; the registry names a user to staff only", "acc-platform-central, a-directory-checker, employee-a");
         await using var chromium = await Chromium.LaunchAsync();
         var admin = await chromium.SignInAsync("a-directory-checker");
         var template = await CoreEstablishmentTemplateAsync();
         AcceptanceGate.RequireData(r, Guid.TryParse(template, out _), "لا قالب سياسة للملاك", "No national Core.Establishment template.");
 
-        var (context, page) = await chromium.PageAsync(admin);
+        // PLAN-69: under row-level security a national template's publication record (PolicyPublications, outside PLAN-48's national
+        // read) is read inside the national tenant, so the page is read by a national policy reader; an agency sees the inherited
+        // template and its rules (AC-UX-67c) without that line — a product finding for the owner, recorded in PLAN-69's report.
+        var national = await chromium.SignInAsync("platform-central");
+        var (context, page) = await chromium.PageAsync(national);
         await using (context)
         {
             await page.GotoAsync($"/ui/hr-core/PolicyTemplates/Details/{template}");

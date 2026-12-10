@@ -1,3 +1,4 @@
+using HRManagement.ServiceDefaults.Tenancy;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
 using HRManagement.ServiceDefaults;
@@ -61,6 +62,11 @@ builder.Services.AddSingleton<Auth.Directory.Infrastructure.Health.KeycloakDirec
 builder.Services.AddHealthChecks()
     .AddCheck<Auth.Directory.Infrastructure.Health.KeycloakDirectorySyncHealthCheck>(
         Auth.Directory.Infrastructure.Health.KeycloakDirectorySyncHealthCheck.Name, tags: ["ready"]);
+
+// PLAN-69 (P-5): the agencies this service knows (KnownTenants), the registry its system work loops over.
+builder.Services.AddKnownTenants<AuthDirectoryDbContext>();
+// PLAN-69 (P-5): HR.Core's list of agencies at start and once a day (its service account already holds an HR.Core scope).
+builder.Services.AddHrCoreAgencyDirectory(builder.Configuration);
 
 var app = builder.Build();
 app.UseHrProductionMiddleware(app.Configuration);

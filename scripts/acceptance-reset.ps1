@@ -22,7 +22,11 @@ $composeFiles = @(
     "docker-compose.full-stack-gateway.yml",
     "docker-compose.acceptance.yml"
 )
-$composeArgs = $composeFiles | ForEach-Object { "-f", $_ }
+# PLAN-69 (P-9): the stack's env file; written here if absent, so a reset on a fresh clone parses the compose files.
+if (-not (Test-Path -LiteralPath (Get-AcceptanceStackEnvFile -RepoRoot $root))) {
+    Write-AcceptanceStackEnvFile -RepoRoot $root -ComposeFiles ($composeFiles + "docker-compose.acceptance-prodlike.yml") | Out-Null
+}
+$composeArgs = @(Get-AcceptanceComposeEnvArgs -RepoRoot $root) + @($composeFiles | ForEach-Object { "-f", $_ })
 
 Write-Host "Stopping Acceptance v2 and deleting only project-scoped volumes for $projectName..."
 docker compose -p $projectName @composeArgs --profile full-stack down --volumes --remove-orphans
