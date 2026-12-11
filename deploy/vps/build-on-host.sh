@@ -57,6 +57,8 @@ for n, i in enumerate(range(0, len(matrix), batch), start=1):
 extra = {
     "hr-migrate": {"context": src, "dockerfile": "docker/Migrator.Dockerfile"},
     "hr-rabbitmq": {"context": os.path.join(src, "docker", "rabbitmq"), "dockerfile": "Dockerfile"},
+    # PLAN-70: the nightly backup (the PostgreSQL 16 client and restic).
+    "hr-backup": {"context": src, "dockerfile": "docker/backup/Dockerfile"},
 }
 targets = {name: {**spec, "platforms": ["linux/amd64"], "tags": [f"{registry}/{name}:{tag}"],
                   "labels": {"org.opencontainers.image.revision": tag, "org.opencontainers.image.source": "hrmanagement"}}
@@ -73,7 +75,7 @@ done
 t1=$(date +%s); echo "timing build_seconds=$((t1 - t0))"
 
 services=$(python3 -c "import json,sys; print(' '.join(m['service'] for m in json.load(open(sys.argv[1]))))" "$SRC/docker/service-build-matrix.json")
-services="$services hr-migrate hr-rabbitmq"   # PLAN-38
+services="$services hr-migrate hr-rabbitmq hr-backup"   # PLAN-38, PLAN-70
 echo "[" > "$REPORT"; first=1
 for s in $services; do
   ref="$REGISTRY/$s:$TAG"

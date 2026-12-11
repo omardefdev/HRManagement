@@ -1,7 +1,7 @@
 name: deploy
 
 # Release images and deploys.
-#   action=build     builds the 17 release images of the dispatched ref's head commit and pushes them to
+#   action=build     builds the 18 release images of the dispatched ref's head commit and pushes them to
 #                    ghcr.io/<owner>/hrmanagement/<image>:<sha12>. Nothing is deployed and no environment is touched.
 #                    This is how the single demo server (docs/OPS_VPS_SINGLE_HOST.md section 4) gets its images since
 #                    2026-11-26: the server only pulls, scripts/vps/deploy.ps1 -Tag <sha12> deploys.
@@ -48,7 +48,7 @@ env:
 
 jobs:
   # ── Build & push (action=build and the deploy path) ─────────────────────────
-  # The matrix is docker/service-build-matrix.json (15 services) plus hr-migrate and hr-rabbitmq: the same 17 images,
+  # The matrix is docker/service-build-matrix.json (15 services) plus hr-migrate, hr-rabbitmq and hr-backup: the same 18 images,
   # Dockerfiles and build args as deploy/vps/build-on-host.sh (Ops036ComposeLintTests compares them).
   build-and-push:
     if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.event.inputs.action != 'rollback')
@@ -180,6 +180,15 @@ jobs:
             dockerfile: docker/rabbitmq/Dockerfile
             context: docker/rabbitmq
             image: hr-rabbitmq
+            project_csproj: ""
+            assembly_name: ""
+            needs_krb5: "false"
+            gateway_audit_dir: "false"
+          # PLAN-70 (P-4): the nightly backup (the PostgreSQL 16 client and restic, both bases pinned by digest).
+          - service: hr-backup
+            dockerfile: docker/backup/Dockerfile
+            context: .
+            image: hr-backup
             project_csproj: ""
             assembly_name: ""
             needs_krb5: "false"

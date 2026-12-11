@@ -3,14 +3,15 @@
 # variant). Prints one JSON document (for EvidenceRecorder) on stdout; human-readable lines go to stderr.
 #
 #   bash smoke.sh [--target-ip 127.0.0.1] [--cacert <file>] [--allow-staging-ca] [--require-integration-wiring]
-#                 [--user hradmin] [--no-login]
+#                 [--user hradmin] [--no-login] [--require-offsite]
 #
 # Checks: every container healthy and none OOM-killed; a valid certificate for APP_DOMAIN and SSO_DOMAIN (publicly
 # trusted, or Caddy's internal root with --cacert, or Let's Encrypt staging with --allow-staging-ca); / redirects to
 # https://SSO_DOMAIN and no Location points to localhost; /health*, /metrics, /alive answer 404 and /admin,
 # /realms/master 403 through the edge; sign-in with a demo user and 200 for /ui/<slug>/ of the 13 module UIs; only
 # 22 and 443 listen on public addresses (server only); days left to nextDue in legislative-watch-stamp.json (warning
-# under 30); PLAN-37: the service wiring of deploy/wiring/service-wiring.json (section 8, always required). The demo
+# under 30); PLAN-37: the service wiring of deploy/wiring/service-wiring.json (section 8, always required); PLAN-70: the
+# nightly backup (section 9: backup-nightly, backup-offsite; --require-offsite makes a missing off-site copy fail). The demo
 # password is read from the server's .env into a variable, sent to curl on stdin, never printed.
 set -uo pipefail
 export MSYS_NO_PATHCONV=1
@@ -22,6 +23,7 @@ TARGET_IP="127.0.0.1"
 CACERT=""
 ALLOW_STAGING=0
 REQUIRE_WIRING=0
+REQUIRE_OFFSITE=0
 DEMO_USER="hradmin"
 LOGIN=1
 MODULES="hr-core hr-contracts hr-health hr-movements hr-training payroll idcard records-archive admin-logistics it-infra dev-analytics compliance auth-directory"
@@ -34,6 +36,7 @@ while [ $# -gt 0 ]; do
     --require-integration-wiring) REQUIRE_WIRING=1; shift;;
     --user) DEMO_USER="$2"; shift 2;;
     --no-login) LOGIN=0; shift;;
+    --require-offsite) REQUIRE_OFFSITE=1; shift;;
     *) echo "unknown argument $1" >&2; exit 2;;
   esac
 done
@@ -283,6 +286,33 @@ else
       *) record wiring-s2s-candidate-upload Fail "svc-hr-core -> File.Storage service upload answered HTTP ${code:-none} (expected 404 for an unknown file)";;
     esac
   fi
+fi
+
+# 9. PLAN-70: the nightly backup, judged by the one rule (scripts/verify-backup-catalog.sh inside hrm-backup). backup-nightly
+#    fails on a failed or stale backup (over 26 h) or none after the first day; right after the first deploy, before any run,
+#    it says "no backup yet" (Warn). backup-offsite warns when no off-site repository is configured (D-OPS-5: the owner names
+#    the provider) and fails under --require-offsite (a pilot); a failed off-site copy always fails.
+bk="$(cid hrm-backup)"
+if [ -z "$bk" ]; then
+  record backup-nightly Fail "no running hrm-backup container"
+  record backup-offsite Fail "no running hrm-backup container"
+else
+  verdict="$(docker exec "$bk" /opt/hrm-backup/verify-backup-catalog.sh 2>&1)"
+  line="$(printf '%s\n' "$verdict" | grep '^backup-nightly: ' | head -1)"
+  word="$(printf '%s' "$line" | awk '{print $2}')"; detail="${line#backup-nightly: $word }"
+  case "$word" in
+    OK) record backup-nightly Pass "$detail";;
+    NO-BACKUP-YET) record backup-nightly Warn "$detail";;
+    *) record backup-nightly Fail "${detail:-verify-backup-catalog.sh printed no verdict: $(printf '%s' "$verdict" | head -c 300)}";;
+  esac
+  line="$(printf '%s\n' "$verdict" | grep '^backup-offsite: ' | head -1)"
+  word="$(printf '%s' "$line" | awk '{print $2}')"; detail="${line#backup-offsite: $word }"
+  case "$word" in
+    OK) record backup-offsite Pass "$detail";;
+    NOT-CONFIGURED|NONE)
+      if [ "$REQUIRE_OFFSITE" = "1" ]; then record backup-offsite Fail "$detail (--require-offsite)"; else record backup-offsite Warn "$detail"; fi;;
+    *) record backup-offsite Fail "${detail:-no off-site verdict}";;
+  esac
 fi
 
 pass=$(grep -c '"status":"Pass"' "$RESULTS"); warn=$(grep -c '"status":"Warn"' "$RESULTS"); deferred=$(grep -c '"status":"Deferred' "$RESULTS")

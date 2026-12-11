@@ -1,0 +1,13 @@
+# PLAN-70 (D-OPS-5, P-6): the off-site copy of the nightly backup needs a route out. The data network is internal (no egress),
+# so deploy/vps/remote-deploy.sh adds this file only when the server's .env names an off-site repository
+# (BACKUP_OFFSITE_REPOSITORY, an S3 address the owner gives). Without it hrm-backup stays on the data network alone. The data
+# leave the server already encrypted (restic copy); the off-site keys come from the .env, never from a command line.
+services:
+  hrm-backup:
+    networks:
+      - data
+      - backup-egress
+
+networks:
+  backup-egress:
+    driver: bridge

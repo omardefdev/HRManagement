@@ -75,3 +75,7 @@ services:
   rabbitmq:
     image: ${HRM_IMAGE_REPO:?HRM_IMAGE_REPO required (e.g. ghcr.io/<owner>/hrmanagement)}/hr-rabbitmq:${IMAGE_TAG:?IMAGE_TAG required}
     build: !reset null
+
+  # PLAN-70 (P-4): the nightly backup (docker/backup/Dockerfile), the eighteenth release image.
+  hrm-backup:
+    image: ${HRM_IMAGE_REPO:?HRM_IMAGE_REPO required (e.g. ghcr.io/<owner>/hrmanagement)}/hr-backup:${IMAGE_TAG:?IMAGE_TAG required}
