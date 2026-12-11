@@ -35,4 +35,4 @@
 
 ## 8. التركيب والنسخ الاحتياطي
 - `scripts/deploy-organization.ps1` للنشر لكل جهة.
-- `scripts/backup-all-databases.ps1` للنسخ الاحتياطي اليومي.
+- خدمة `hrm-backup` للنسخ الاحتياطي الليلي، و`scripts/ops070-restore.sh` للاستعادة (PLAN-70).

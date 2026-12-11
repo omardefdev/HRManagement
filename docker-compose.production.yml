@@ -396,75 +396,86 @@ services:
         limits:
           memory: 256M
 
-  postgres-backup:
-    image: postgres:16-alpine
-    container_name: hrm-postgres-backup
-    profiles: ["backup"]
-    networks: !override
+  # PLAN-70 (OPS-E, P-4): the nightly backup every deploy runs (no profile). One pinned image (docker/backup/Dockerfile: the
+  # PostgreSQL 16 client and restic); its own loop runs scripts/ops070-backup.sh at BACKUP_SCHEDULE (the server's time) and
+  # writes one catalog line per run beside the repository; its health check (scripts/verify-backup-catalog.sh) turns
+  # unhealthy on a failed or stale backup, and the smoke's check backup-nightly fails by name. It replaces PLAN-36's
+  # postgres-backup and minio-backup profiles, which no deploy ran. The set (docs/OPS_BACKUP_TOPOLOGY.md): every database as
+  # hrm_backup (never the administrator) and the roles, the documents, the fifteen key rings, the server's .env and secrets.
+  # Run now: docker exec hrm-backup backup-now. Restore: scripts/ops070-restore.sh (docs/OPS_VPS_SINGLE_HOST.md).
+  # Root inside the container with every capability dropped but DAC_READ_SEARCH (PLAN-70 deviation D1): the set's sources
+  # belong to three owners (key rings 1654/600, .env 1001/600, the certificate); it writes only its own root-owned folder.
+  hrm-backup:
+    image: ${HRM_IMAGE_REPO:-hrmanagement}/hr-backup:${IMAGE_TAG:-local}
+    container_name: hrm-backup
+    restart: unless-stopped
+    user: "0:0"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - DAC_READ_SEARCH
+    networks:
       - data
-    depends_on:
-      postgresql:
-        condition: service_healthy
     environment:
-      # PLAN-38 (§3): the read-only hrm_backup role (created by hrm-bootstrap, ensure-backup-role.sql) with its own
-      # password; never the administrator. Scheduling, restore drills and off-site copies: wave 2 (OPS-E).
-      BACKUP_PGUSER: hrm_backup
-      BACKUP_PGPASSWORD: ${POSTGRES_BACKUP_PASSWORD:?POSTGRES_BACKUP_PASSWORD required}
       PGHOST: postgresql
       PGPORT: "5432"
-      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-30}
-      BACKUP_CATALOG_PATH: /backups/postgres/backup-catalog.jsonl
+      BACKUP_PGUSER: hrm_backup
+      BACKUP_PGPASSWORD: ${POSTGRES_BACKUP_PASSWORD:?POSTGRES_BACKUP_PASSWORD required}
+      RESTIC_PASSWORD: ${RESTIC_PASSWORD:?RESTIC_PASSWORD required (init-secrets generates it; the owner keeps a copy)}
+      BACKUP_SCHEDULE: ${BACKUP_SCHEDULE:-02:30}
+      BACKUP_CHECK_WEEKDAY: ${BACKUP_CHECK_WEEKDAY:-7}
+      # D-OPS-5: empty until the owner names a provider; then remote-deploy.sh adds docker-compose.backup-offsite.yml (egress).
+      BACKUP_OFFSITE_REPOSITORY: ${BACKUP_OFFSITE_REPOSITORY:-}
+      BACKUP_OFFSITE_RESTIC_PASSWORD: ${BACKUP_OFFSITE_RESTIC_PASSWORD:-}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      HRM_RELEASE_TAG: ${IMAGE_TAG:-local}
+      HRM_DB_POSTURE: ${HRM_DB_POSTURE:-least-privilege}
+      HRM_FILE_PROVIDER: ${HRM_FILE_PROVIDER:-Local}
+      BACKUP_SET_VERSION: ops070-1
+      # The volumes of the set, by their compose names (docs/OPS_BACKUP_TOPOLOGY.md; Ops070BackupSetTests keeps them equal).
+      BACKUP_SET_VOLUMES: >-
+        file_storage_data gateway_dataprotection_keys dp_hr_core dp_hr_contracts dp_hr_health dp_hr_movements dp_hr_training
+        dp_payroll dp_idcard dp_records_archive dp_admin_logistics dp_it_infra dp_dev_analytics dp_compliance dp_auth_directory
+        dp_file_storage
+      BACKUP_ENV_FILE: /sources/hrm-home/shared/.env
+      BACKUP_SECRETS_DIR: /sources/hrm-home/secrets
     volumes:
-      - ./scripts/backup-postgres.sh:/backup/backup-postgres.sh:ro
-      - ./scripts/lib:/backup/lib:ro
-      - postgres_backups:/backups/postgres
-    entrypoint: ["/bin/sh", "-c"]
-    command:
-      - |
-        # OPS-003: full inventory incl. file_storage_db; writes checksums + catalog
-        mkdir -p /backup/scripts && cp /backup/backup-postgres.sh /tmp/backup-postgres.sh
-        # script sources ../scripts/lib — provide layout
-        mkdir -p /work/scripts/lib
-        cp /backup/backup-postgres.sh /work/scripts/backup-postgres.sh
-        cp /backup/lib/backup-catalog.sh /work/scripts/lib/backup-catalog.sh
-        chmod +x /work/scripts/backup-postgres.sh
-        while true; do
-          /work/scripts/backup-postgres.sh /backups/postgres
-          sleep 86400
-        done
-    restart: unless-stopped
-
-  # PLAN-36: backs up MinIO only when MinIO runs (profile minio); --profile backup alone covers PostgreSQL.
-  minio-backup:
-    image: minio/mc:RELEASE.2025-04-16T18-13-26Z
-    profiles: ["minio"]
-    networks: !override
-      - data
+      # The repository, its catalog and the staging folder: one folder on the server's disk (root, 700).
+      - ${HRM_BACKUP_DIR:-/opt/hrm/backups/restic}:/backup
+      # /opt/hrm read-only: shared/.env, secrets/ (the key rings' certificate, when present) and the manual backups (P-11).
+      - ${HRM_HOME:-/opt/hrm}:/sources/hrm-home:ro
+      - /etc/localtime:/etc/localtime:ro
+      - file_storage_data:/sources/volumes/file_storage_data:ro
+      - gateway_dataprotection_keys:/sources/volumes/gateway_dataprotection_keys:ro
+      - dp_hr_core:/sources/volumes/dp_hr_core:ro
+      - dp_hr_contracts:/sources/volumes/dp_hr_contracts:ro
+      - dp_hr_health:/sources/volumes/dp_hr_health:ro
+      - dp_hr_movements:/sources/volumes/dp_hr_movements:ro
+      - dp_hr_training:/sources/volumes/dp_hr_training:ro
+      - dp_payroll:/sources/volumes/dp_payroll:ro
+      - dp_idcard:/sources/volumes/dp_idcard:ro
+      - dp_records_archive:/sources/volumes/dp_records_archive:ro
+      - dp_admin_logistics:/sources/volumes/dp_admin_logistics:ro
+      - dp_it_infra:/sources/volumes/dp_it_infra:ro
+      - dp_dev_analytics:/sources/volumes/dp_dev_analytics:ro
+      - dp_compliance:/sources/volumes/dp_compliance:ro
+      - dp_auth_directory:/sources/volumes/dp_auth_directory:ro
+      - dp_file_storage:/sources/volumes/dp_file_storage:ro
     depends_on:
-      - minio
-    environment:
-      MINIO_ENDPOINT: http://minio:9000
-      MINIO_ACCESS_KEY: ${MINIO_BACKUP_ACCESS_KEY:-${MINIO_ROOT_USER}}
-      MINIO_SECRET_KEY: ${MINIO_BACKUP_SECRET_KEY:-${MINIO_ROOT_PASSWORD}}
-      MINIO_BACKUP_DIR: /backups/minio
-      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-30}
-      BACKUP_CATALOG_PATH: /backups/minio/backup-catalog.jsonl
-    volumes:
-      - ./scripts/backup-minio.sh:/backup/backup-minio.sh:ro
-      - ./scripts/lib/backup-catalog.sh:/backup/lib/backup-catalog.sh:ro
-      - minio_backups:/backups/minio
-    entrypoint: ["/bin/sh", "-c"]
-    command:
-      - |
-        mkdir -p /work/scripts/lib
-        cp /backup/backup-minio.sh /work/scripts/backup-minio.sh
-        cp /backup/lib/backup-catalog.sh /work/scripts/lib/backup-catalog.sh
-        chmod +x /work/scripts/backup-minio.sh
-        while true; do
-          /work/scripts/backup-minio.sh || true
-          sleep 86400
-        done
-    restart: unless-stopped
+      hrm-bootstrap:
+        condition: service_completed_successfully
+      postgresql:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 768M
 
   hr-gateway:
     <<: [*app-resources, *app-hardening, *app-runtime]
@@ -993,8 +1004,6 @@ volumes:
   # Shared Data Protection key ring for the gateway. Must survive restarts and be reachable by
   # every replica, otherwise OIDC sign-in breaks across replicas.
   gateway_dataprotection_keys:
-  postgres_backups:
-  minio_backups:
   minio_data:
   hr_core_integration_outbox:
   payroll_integration_outbox:

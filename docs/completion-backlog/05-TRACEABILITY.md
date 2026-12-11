@@ -24,7 +24,7 @@
 | `ExportJob` + `IExportJobRequested` + artifact store | background exports (PERF-004 Done)؛ sync caps = PERF-002 | PERF-004 ✓, PERF-002 ✓, FILE-001 |
 | `deploy/k8s/` Kustomize + ADR/OPS_HA_* | HA multi-AZ apps (OPS-001 Done)؛ data HA = OPS-002 | OPS-001 ✓, OPS-002, DEP-001 ✓ |
 | `deploy/k8s/data/` CNPG+Rabbit+KC+MinIO + MassTransit quorum | data-plane HA: OPS-002 Blocked بلا تمرين حي (الموجة 2، PLAN-65)؛ PITR = OPS-003 | OPS-002 Blocked (PLAN-65), OPS-003 Blocked (PLAN-65) |
-| `backup-postgres.sh` + CNPG ScheduledBackup + catalog/restore drills | backup/PITR: OPS-003 Blocked، اختبار الاستعادة تمرين الموجة 2 (AC-35، PLAN-65)؛ DR site = OPS-004 | OPS-003 Blocked (PLAN-65), OPS-004 Blocked (PLAN-65) |
+| `hrm-backup` (`ops070-backup.sh`، PLAN-70) + CNPG ScheduledBackup + catalog/restore drills | backup/PITR: OPS-003 Blocked، اختبار الاستعادة تمرين الموجة 2 (AC-35، PLAN-65)؛ DR site = OPS-004 | OPS-003 Blocked (PLAN-65), OPS-004 Blocked (PLAN-65) |
 | `OPS_DR_*` + `dr-secondary` overlays + `dr-*-drill.sh` | site DR warm standby (OPS-004 Done)؛ IaC site = OPS-005 ✓ | OPS-004 ✓, OPS-005 ✓ |
 | `terraform/` + ExternalSecrets + `policy/iac` + `iac-*.sh` | IaC platform (OPS-005 Done)؛ REL-001 يستهلك staging ✓ | OPS-005 ✓, REL-001 ✓ |
 | `PayrollRun` + `PayrollConfiguration` version/hash pin | نسخة قانونية immutable مربوطة بالتشغيل (PAY-002 Done) | PAY-002 ✓, GOV-002 ✓ |
@@ -34,7 +34,7 @@
 | `PiiMask` + `DsarRequest`/`api/dsar` + retention dry-run + non-prod gate | تصنيف/خصوصية/احتفاظ/DSAR (GOV-001 Done) | GOV-001 ✓ |
 | `GatewayAuditQueue` + hash chain + overflow/DLQ | متانة تدقيق + سلامة سلسلة (AUD-001/OBS-003 Done) | AUD-001 ✓, OBS-003 ✓ |
 | `.github/workflows/deploy.yml` + `docker-compose.images.yml` + DEP gate | immutable SHA deploy + rollback (DEP-001 Done)؛ rehearsal = REL-001 ✓ | DEP-001 ✓, REL-001 ✓ |
-| `scripts/backup-postgres.sh` + catalog/PITR/restore drills | نسخ كامل + PITR: OPS-003 وOPS-004 Blocked بلا تمرين حي (الموجة 2، PLAN-65) | OPS-003 Blocked (PLAN-65), OPS-004 Blocked (PLAN-65) |
+| `scripts/ops070-backup.sh` + `ops070-restore.sh` (PLAN-70) + catalog/PITR/restore drills | نسخ كامل + PITR: OPS-003 وOPS-004 Blocked بلا تمرين حي (الموجة 2، PLAN-65) | OPS-003 Blocked (PLAN-65), OPS-004 Blocked (PLAN-65) |
 | `scripts/check-coverage.py` + `coverage-floors.json` | بوابة تغطية مخاطر: 60% على gateAssemblies + floors + ratchet (QA-001/002 Done) | QA-001 ✓, QA-002 ✓ |
 | `TestFixtures.cs` + `Qa003*RealInfra*` + `ci.yml` Testcontainers | تكامل حقيقي PG/Rabbit/Keycloak/MinIO إلزامي (QA-003 Done) | QA-003 ✓ |
 | `HRManagement.E2E` journeys + `e2e-journeys.yml` + `testdata/e2e` | 47 حالة: رحلة حقيقية واحدة (التوظيف) و46 فحص سطح؛ QA-004 Blocked حتى `AC-15`/`AC-SEP-60` في تشغيل `main` والتوقيع (PLAN-65) | QA-004 Blocked (PLAN-65) |

@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# OPS-003: restore a single logical dump into an isolated database.
+# OPS-003: restore ONE logical dump into ONE database (an isolated copy, a single table's history, an investigation).
+# It restores no role, no volume, no key ring and no secret, and starts nothing: to bring back a working system use
+# scripts/ops070-restore.sh (PLAN-70, docs/OPS_VPS_SINGLE_HOST.md, "Restore").
 # Usage:
 #   ./scripts/restore-postgres.sh --host H --port P --user U --db TARGET_DB --file path/to/db.dump
 # Env: PGPASSWORD required. Does not drop unrelated databases.
@@ -7,7 +9,8 @@ set -euo pipefail
 
 HOST="${PGHOST:-localhost}"
 PORT="${PGPORT:-5433}"
-USER_NAME="${PGUSER:-hrmanagement}"
+# PLAN-70: no default user (the old default "hrmanagement" exists on no deployed cluster): --user or PGUSER, named.
+USER_NAME="${PGUSER:-}"
 DB_NAME=""
 DUMP_FILE=""
 CREATE_DB=0
@@ -24,8 +27,9 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-if [[ -z "${DB_NAME}" || -z "${DUMP_FILE}" ]]; then
-  echo "Usage: $0 --db NAME --file dump [--host H] [--port P] [--user U] [--create-db]" >&2
+if [[ -z "${DB_NAME}" || -z "${DUMP_FILE}" || -z "${USER_NAME}" ]]; then
+  echo "Usage: $0 --db NAME --file dump --user U [--host H] [--port P] [--create-db]   (one dump into one database;" >&2
+  echo "       a whole system: scripts/ops070-restore.sh)" >&2
   exit 2
 fi
 if [[ ! -f "${DUMP_FILE}" ]]; then

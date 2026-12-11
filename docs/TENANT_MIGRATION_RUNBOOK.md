@@ -6,7 +6,7 @@
 
 - [ ] TEN-002 مطبّق بالكامل (TenantId NOT NULL، EF filters، RLS، migrations `TEN002_EnforceTenantId`)
 - [ ] ترحيل HRCore يتضمن `TEN003_TenantAssignmentAndQuarantine` (جداول `TenantAssignmentRules` و`TenantQuarantineEntries`)
-- [ ] نسخة احتياطية كاملة لكل قواعد البيانات (`scripts/backup-all-databases.ps1`)
+- [ ] نسخة احتياطية كاملة متحقَّق منها (`docker exec hrm-backup backup-now`، PLAN-70)
 - [ ] جهات حقيقية مُدرَجة في `hr_core."Tenants"` (غير PLATFORM)، مثال MOF / MOH
 - [ ] وحدات تنظيمية جذرية برمز يطابق `Tenant.Code` حيث يُستخدم اكتشاف OrgUnit
 - [ ] صلاحيات `psql` و`PGPASSWORD` متاحة على بيئة التشغيل

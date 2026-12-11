@@ -26,7 +26,7 @@ docker compose \
 Optional daily Postgres backups:
 
 ```bash
-docker compose ... --profile backup up -d postgres-backup
+docker exec hrm-backup backup-now   # PLAN-70: hrm-backup runs in every deploy; take a verified set before the cutover
 ```
 
 ## Cutover sequence

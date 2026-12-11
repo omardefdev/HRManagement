@@ -19,6 +19,8 @@ The plan file `docs/acceptance-plans/PLAN-69-ops-production-db-roles-enforced-rl
   RabbitMQ is fine, its flag flips to unhealthy. A lighter check or a longer timeout is a one-line change for OPS-H.
 - **Four server checks stay blocked for data:** no vacant funded position without a requisition is left on the demo (the checks
   that make requisitions keep them, as PLAN-68 found). A position to free, or the checks to cancel what they make.
+- **`main`'s full run (48665817885) is red on one class not of this plan:** AC-06's repeat pass picked an employee the product's
+  conflict gate refuses (§15); AC-OPS-69 passed there (8/8). Its fix is a small change to the test's pick, on a branch of its own.
 - **This machine:** the session's CI clone (`/home/omar/plan69-ci-clone`, my own, 4.6 GB) and this plan's first-build images were
   removed when the disk filled during the deploy; nothing else was touched. gh's active account here is `omar2def` (no push right):
   I pushed with the owner account's token per command and left the active account as it was.
@@ -298,7 +300,8 @@ AC-20's claim (database isolation) is proved on the production-like stack: the a
 | Acceptance, local stacks | P6 (§10) | every P-12 stack; build 3 rerun: AC-OPS-69 8/8, AC-OPS-39 8/8, AC-MSG-40 8/8, AC-05 2/2, AC-08 1/1 |
 | Local CI steps | fresh clone, run 2 | 93 passed, 1 not run ("Verify Docker builds", by plan) |
 | The PR's run | 48538384317 on f96d59b4 (11:44-12:48Z) | 19 jobs green; every stage's classes 442 passed, 0 failed; acceptance-guard PASS (100 classes, 30 trx files); AC-OPS-69 8/8 (prodlike stage, 19 s) |
-| `main`'s full run after the merge | the merge note | — |
+| `main`'s push run | 48665457507 (d64ae015, 22:44:41-22:45:58Z) | success, cut short (the PR tested the same tree): 2 jobs, 7 skipped |
+| `main`'s full run (manual, `gh workflow run ci.yml --ref main`) | 48665817885 (d64ae015, 22:46:40-23:43:58Z) | **failure**: 16 of 19 jobs green, AC-OPS-69 8/8 (prodlike stage, 25 s); prodlike-v1 failed on AC-06's repeat pass, and prodlike-final (AC-V1-65c: the repeated stage must pass twice) and Acceptance with it — see §15 |
 
 Earlier "390 passed" records of the Testcontainers step were wrong: both runs had been aborted by a hang (the looping refused
 message, §15); vstest printed a summary above "Test Run Aborted". Corrected in the progress file.
@@ -369,6 +372,12 @@ message, §15); vstest printed a summary above "Test Run Aborted". Corrected in 
   not checked (a Testcontainers test migrates all 15 contexts that way); the acceptance images script read the prod-like chain without
   its env file and tried to pull the migrator image it builds; AC-INT-37h's negative still named the gateway URL line P4 removed
   (also red on my local stack, missed there: I read that log's tail only).
+- **Found by `main`'s full run (not this plan's; PLAN-68's AC-06, 2026-12-07):** AC-06 picks a random seeded law50 employee of BR1
+  and excludes only those with a pending or approved transfer; the product's execute gate also refuses an employee with an executed
+  transfer or an approved or active secondment or loan, which the acceptance seed (`DemoMovementsSeeder`, unchanged by this plan)
+  gives some employees. In the repeat pass the pick fell on such an employee: the transfer was approved, the execute redirected
+  with the conflict message, the request stayed Approved (1) and no saga started (`TransferSagaStates` empty for 3 minutes). The
+  first pass, and both passes of the PR's green run, passed. The fix belongs to the test: exclude what the gate excludes.
 - **Found on the server (not this plan's):** the picture tool reported an earlier reading when its step was skipped (fixed); the GHCR
   build's Trivy gate met an upstream libc CVE in Microsoft's base image (the runtime stages now take the base OS's updates); the
   demo's RabbitMQ health check (above); `Microsoft.Bcl.Cryptography` 10.0.2 (GHSA-jhxf-6qff-p2jg, published during the plan),
@@ -384,13 +393,15 @@ message, §15); vstest printed a summary above "Test Run Aborted". Corrected in 
 
 ## 16. Timing
 
-- **Total wall-clock:** 2026-12-09T13:18:10Z (P0) -> the merge (its time in the merge note).
+- **Total wall-clock:** 2026-12-09T13:18:10Z (P0) -> 2026-12-10T22:44:37Z (the merge): 33 h 26 min; about 23 h active (the CI
+  waits included), the rest the stops below.
 - **Phases (UTC):** P0 13:18-13:46; P1 13:46-16:50 (with image build 1 and the trial run); P2 -17:26; P3 -18:28; P4 18:33-19:24;
-  P5 -19:40; P6 19:41 (12-09) - 06:02 (12-10); P7 06:03-08:40; P8 08:41-12:00; P9 from 12:00 (the merge note).
+  P5 -19:40; P6 19:41 (12-09) - 06:02 (12-10); P7 06:03-08:40; P8 08:41-12:00; P9 12:00-12:48 (the PR's last run), 20:31-20:41 (the documents commit), 22:44-23:50 (the merge and `main`'s runs).
 - **Stops, each with its cause:** 2026-12-09T21:01:28Z-21:34Z (33 min): the notebook ran on battery and powered off at critical
   charge, killing image build 2, a Testcontainers run and the keep-awake process; the session resumed at the owner's «اكمل». About
   10 min on 2026-12-10 ~09:14Z: this machine's disk filled during the deploy (the CI clone and old images), cutting the first
-  deploy attempt. No other stop; no usage limit.
+  deploy attempt. 12:48Z-20:31Z (7 h 43 min): the PR was green and the session waited for the owner's «اكمل»; about 20:41Z-22:44Z
+  (2 h 3 min): the session had ended while the documents run was going, and resumed on the owner's «اكمل». No usage limit.
 - **Image builds:** 1 (P1): migrator 20 min, services 9 min; 2: started 19:39Z and cancelled for the review's fixes, restarted
   20:41Z and cut by the power-off, completed 21:36-22:29Z (migrator 29 min, services 24 min, one Docker Hub IPv6 retry); 3 (services
   only): 05:02-05:31Z.
@@ -404,8 +415,10 @@ message, §15); vstest printed a summary above "Test Run Aborted". Corrected in 
 - **Waiting for CI:** the PR had four ci runs (48507007024 cancelled by a new head; 48509526722, 48519700375 and 48526217935 each
   found a defect of this plan, fixed; 48538384317 green); the first three ran beside the server checks, the last was pure waiting,
   about 50 minutes (12:00-12:48Z). **Actions minutes** on `release/plan-69` (every workflow, 108 jobs): 1,079 job-minutes.
-- **`scripts/plan-timing.ps1 -From 25 -To 69`** (before the merge; its row for PLAN-69 after the merge is in the merge note):
-  PLAN-69, 18 commits so far, first commit 2026-12-09 16:18 (local time), span 18:06 at the time of writing.
+- **`scripts/plan-timing.ps1 -From 25 -To 69`** after the merge: `PLAN-69  19  2026-12-09 16:18  2026-12-09 16:23  2026-12-10 10:29
+  True  18:06` (local time, +03:00). The script takes only "Merge branch '…plan-NN'" subjects as a plan's merge, so its End is the
+  feature -> release merge (`e4fddd62`, 07:29Z), not PR #73's merge (`d64ae015`, 22:44:37Z, "Merge pull request #73 from
+  …/release/plan-69"); the true span is the 33 h 26 min above.
 
 ## 17. A readiness note for PLAN-70
 

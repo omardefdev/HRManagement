@@ -99,7 +99,9 @@ public class Sec004SecretRotationTests
 
         Assert.Contains("BACKUP_PGUSER: hrm_backup", prod);
         Assert.Contains("BACKUP_PGPASSWORD: ${POSTGRES_BACKUP_PASSWORD:?POSTGRES_BACKUP_PASSWORD required}", prod);
-        var backup = Read("scripts/backup-postgres.sh");
+        // PLAN-70: the nightly backup (scripts/ops070-backup.sh, inside hrm-backup) replaced backup-postgres.sh; it still never
+        // takes the administrator's password or user.
+        var backup = Read("scripts/ops070-backup.sh");
         Assert.DoesNotMatch(@"PGPASSWORD=.*POSTGRES_PASSWORD", backup);
         Assert.DoesNotMatch(@"PGUSER=.*POSTGRES_USER", backup);
 

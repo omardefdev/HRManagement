@@ -127,7 +127,13 @@ public class Ops036ComposeLintTests
         var minio = ServiceBlock(prod, "minio");
         Assert.Contains("profiles: !override [\"minio\"]", minio);
         Assert.Contains("image: ${MINIO_IMAGE:-}", minio);
-        Assert.Contains("profiles: [\"minio\"]", ServiceBlock(prod, "minio-backup"));
+        // PLAN-70: the profile-gated postgres-backup and minio-backup (which no deploy ran) gave way to hrm-backup, which every
+        // deploy runs (no profile) and which refuses to run while File.Storage is not on its Local provider.
+        Assert.DoesNotContain("minio-backup:", prod);
+        Assert.DoesNotContain("postgres-backup:", prod);
+        var backup = ServiceBlock(prod, "hrm-backup");
+        Assert.DoesNotContain("profiles:", backup);
+        Assert.Contains("HRM_FILE_PROVIDER: ${HRM_FILE_PROVIDER:-Local}", backup);
     }
 
     [Fact]
@@ -302,8 +308,8 @@ public class Ops036ComposeLintTests
     public void Images_come_from_a_registry_variable_with_a_fixed_tag()
     {
         var images = Read("docker-compose.images.yml");
-        // 15 services + the PLAN-38 broker image (hr-rabbitmq).
-        Assert.Equal(16, Regex.Matches(images, @"image: \$\{HRM_IMAGE_REPO:\?[^}]*\}/[a-z-]+:\$\{IMAGE_TAG:\?IMAGE_TAG required\}").Count);
+        // 15 services + the PLAN-38 broker image (hr-rabbitmq) + the PLAN-70 backup image (hr-backup).
+        Assert.Equal(17, Regex.Matches(images, @"image: \$\{HRM_IMAGE_REPO:\?[^}]*\}/[a-z-]+:\$\{IMAGE_TAG:\?IMAGE_TAG required\}").Count);
         Assert.DoesNotContain("GITHUB_REPOSITORY_OWNER", images);
         Assert.DoesNotContain(":latest", images);
 
@@ -317,12 +323,12 @@ public class Ops036ComposeLintTests
 
     /// <summary>
     /// 2026-11-26: the demo server stopped building its own images (deploy/vps/build-on-host.sh); GitHub Actions builds
-    /// them and the server pulls from GHCR. The workflow's matrix is therefore the same 17 images, Dockerfiles and build
-    /// args as the host build (docker/service-build-matrix.json plus hr-migrate and hr-rabbitmq), tagged with the
+    /// them and the server pulls from GHCR. The workflow's matrix is therefore the same 18 images, Dockerfiles and build
+    /// args as the host build (docker/service-build-matrix.json plus hr-migrate, hr-rabbitmq and, since PLAN-70, hr-backup), tagged with the
     /// 12-character commit SHA and labelled with it, and <c>action=build</c> stops before any deploy.
     /// </summary>
     [Fact]
-    public void Release_images_workflow_builds_the_seventeen_images_of_the_build_matrix_and_can_stop_before_any_deploy()
+    public void Release_images_workflow_builds_the_eighteen_images_of_the_build_matrix_and_can_stop_before_any_deploy()
     {
         var deploy = Read(".github/workflows/deploy.yml").Replace("\r\n", "\n");
         var buildStart = deploy.IndexOf("\n  build-and-push:\n", StringComparison.Ordinal);
@@ -339,6 +345,7 @@ public class Ops036ComposeLintTests
             m.GetProperty("needsKrb5").GetString(), m.GetProperty("gatewayAuditDir").GetString())).ToList();
         expected.Add("hr-migrate|docker/Migrator.Dockerfile||||false|false");
         expected.Add("hr-rabbitmq|docker/rabbitmq/Dockerfile|docker/rabbitmq|||false|false");
+        expected.Add("hr-backup|docker/backup/Dockerfile|.|||false|false");
 
         var actual = new List<string>();
         foreach (Match entry in Regex.Matches(buildJob, @"(?m)^          - service: (?<service>\S+)\n(?<body>(?:            \S.*\n)+)"))
@@ -350,7 +357,7 @@ public class Ops036ComposeLintTests
                 fields["project_csproj"], fields["assembly_name"], fields["needs_krb5"], fields["gateway_audit_dir"]));
         }
 
-        Assert.Equal(17, actual.Count);
+        Assert.Equal(18, actual.Count);
         Assert.Equal(expected.OrderBy(e => e, StringComparer.Ordinal), actual.OrderBy(e => e, StringComparer.Ordinal));
         // The build-on-host.sh arguments, the 12-character tag as the only tag, and the revision label.
         foreach (var arg in new[] { "PROJECT_CSPROJ", "ASSEMBLY_NAME", "NEEDS_KRB5", "GATEWAY_AUDIT_DIR" })

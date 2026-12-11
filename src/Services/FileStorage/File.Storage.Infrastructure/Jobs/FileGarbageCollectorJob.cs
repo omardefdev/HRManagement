@@ -54,6 +54,12 @@ public sealed class FileGarbageCollectorJob(
             try
             {
                 using var scope = scopeFactory.CreateScope();
+                // PLAN-70 (P-8): no enable switch of its own; a restore drill holds it through the shared one (it purges objects).
+                if (RestoreDrillJobHold.SkipCycle(configuration, scope.ServiceProvider.GetService<TimeProvider>(), logger, "file-gc"))
+                {
+                    await Task.Delay(TimeSpan.FromMinutes(1), stoppingToken);
+                    continue;
+                }
                 var db = scope.ServiceProvider.GetRequiredService<File.Storage.Infrastructure.Data.FileStorageDbContext>();
                 await AdvisoryLeaderElection.TryRunAsLeaderAsync(
                     db,

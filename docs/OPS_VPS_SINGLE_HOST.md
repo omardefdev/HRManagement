@@ -1528,3 +1528,73 @@ pwsh -NoProfile -Command "& ./scripts/vps/refresh-picture.ps1 -Compare @('pass1'
 | الخطوة 1: الإصدار `86c218698944` (current-tag؛ previous-tag `83e986664713`) والوضع `demo` كما هو: 16 ترحيلاً (واحد لكل قاعدة، واثنان في `hr_core_db`) بأدوار `*_migrator`، وTEN-002C متحقَّق في كل قاعدة، والقراءة الوطنية وقراءة `/careers` مطبّقتان ومتحقَّق منهما؛ 352 ث، والخدمات كلها سليمة بعد 39 ث؛ smoke 51/0 | `scripts/vps/deploy.ps1 -Rollback` (يعيد `83e986664713` من GHCR؛ الجداول الجديدة وسياسة `careers_public_read` تبقى ولا يقرؤها الإصدار السابق) |
 | الخطوة 2 (التبديل إلى `least-privilege`): **لم تُنفَّذ.** `scripts/ops069-rls-readiness.ps1 -Target hrm-vps` يقول NOT READY: 10,095 صفاً في `gateway_audit_db.gateway_audit_entries` و428 في `security_audit_events` بوكالة فارغة (طلبات قبل أن يكتب السجل كل صف في وكالته)، وبحث سجل البوابة يقرؤها بوكالتها فلا تكون استثناءً تقنياً. القرار للمالك (D-69-4): لا صف يُغيَّر أو يُنقل لتمرير الفحص | — |
 
+## النسخ الليلي والاستعادة بأمر واحد وتمرين على المضيف نفسه (PLAN-70، OPS-E)
+
+### الخدمة والموعد والمستودع
+
+- **`hrm-backup`** (صورة الإصدار الثامنة عشرة `hr-backup:<tag>`: عميل PostgreSQL 16 و`restic` 0.20.0، كلاهما مثبّت بالخلاصة) يعمل
+  في كل نشر بلا ملف تعريف، على شبكة البيانات وحدها. حلقته تنام حتى `BACKUP_SCHEDULE` (افتراضياً `02:30` بتوقيت الخادم UTC، أي
+  05:30 بتوقيت دمشق) ثم تشغّل `scripts/ops070-backup.sh` وتكتب سطراً واحداً لكل تشغيل. موعد فات والحاوية متوقفة يُشغَّل عند
+  البدء إن كانت آخر نسخة ناجحة أقدم من يوم.
+- **المستودع:** `/opt/hrm/backups/restic/repository` (مالكه root، 700)، والكتالوج `/opt/hrm/backups/restic/backup-catalog.jsonl`،
+  ومنطقة التجهيز `/opt/hrm/backups/restic/staging` (تُمحى في نهاية كل تشغيل).
+- **تشغيل الآن:** `docker exec hrm-backup backup-now` (التشغيل نفسه؛ تشغيل واحد في كل مرة).
+- **الحالة:** `docker exec hrm-backup /opt/hrm-backup/verify-backup-catalog.sh` يطبع `backup-nightly` و`backup-offsite`؛ صحة
+  الحاوية تتبع القاعدة نفسها (فشل آخر تشغيل، أو آخر نجاح أقدم من 26 ساعة، أو لا نجاح بعد اليوم الأول = غير سليمة)؛ الفحص الآلي
+  (`scripts/vps/smoke.ps1`) يُظهر `backup-nightly` نجاحاً أو فشلاً باسمه و`backup-offsite` تحذيراً ما دامت النسخة خارج الخادم غير
+  مضبوطة (`-RequireOffsite` يجعله فشلاً).
+- **لماذا root داخل الحاوية:** مصادر المجموعة لثلاثة مالكين (حلقات المفاتيح 1654/600، `.env` 1001/600، الشهادة)؛ الحاوية تعمل
+  root مع إسقاط كل القدرات إلا `DAC_READ_SEARCH` (قراءة أي ملف، ولا كتابة إلا لما يملكه root: مستودعه ومنطقة تجهيزه)، ونظام ملفات
+  للقراءة فقط، و`no-new-privileges`.
+
+### المفتاح والنسخة خارج الخادم
+
+- `RESTIC_PASSWORD` يولّده `init-secrets.sh` (اسمه يُطبع، قيمته لا). نسخة المالك وأمر أخذها في
+  [OPS_BACKUP_VERIFICATION.md](./OPS_BACKUP_VERIFICATION.md) («مفتاح المستودع»).
+- النسخة خارج الخادم (D-OPS-5): حين يسمّي المالك مزوّداً تُكتب يدوياً على الخادم في `.env`:
+  `BACKUP_OFFSITE_REPOSITORY=s3:https://<endpoint>/<bucket>/hrm` و`AWS_ACCESS_KEY_ID` و`AWS_SECRET_ACCESS_KEY` (و
+  `BACKUP_OFFSITE_RESTIC_PASSWORD` اختيارياً؛ الافتراضي المفتاح نفسه)، ثم نشر: `remote-deploy.sh` يضيف
+  `docker-compose.backup-offsite.yml` (طريق خروج لـ`hrm-backup` وحده)، وأول تشغيل يهيّئ المستودع البعيد وينسخ كل لقطة متحقَّق منها
+  بعدها (`restic copy`؛ البيانات تخرج مشفّرة).
+
+### الاستعادة على مضيف جديد، خطوة بخطوة
+
+1. هيّئ المضيف (القسم 2) وفكّ حزمة الإصدار نفسه الذي أخذ اللقطة (`deploy.ps1 -Tag <tag> -PrepareOnly`)؛ اسحب صوره.
+2. انسخ المستودع (أو استعمل البعيد) واجعل المفتاح في البيئة دون أن يظهر في سطر أوامر:
+   `read -rs RESTIC_PASSWORD && export RESTIC_PASSWORD` (يُلصق من مدير كلمات المرور).
+3. من مجلد الإصدار:
+   `HRM_LIVE_PROJECT=none bash scripts/ops070-restore.sh --repository <path | s3:...> --project hrm --target-env /opt/hrm/shared/.env`
+   (`HRM_LIVE_PROJECT=none` يقول إن لا نظام حياً على هذا المضيف؛ من دونه يرفض السكربت اسم المشروع `hrm`. ويرفض دائماً
+   volumes فيها بيانات و`.env` قائماً يختلف عن اللقطة، ومجلد أسرار غير فارغ). مجلد الأسرار في المجموعة (شهادة Data Protection إن
+   صُنعت بـ`make-dp-cert.sh`) يُكتب إلى `/opt/hrm/secrets` (أو `--secrets-dir`) بصلاحية 700. خطواته: قراءة اللقطة والتحقق من البيان وكل SHA-256 ← `.env` ← الـvolumes ← PostgreSQL فارغ ثم
+   الأدوار ثم كل قاعدة بـ`pg_restore --create` بلا `--no-owner`/`--no-acl` ← `hrm-bootstrap` (كلمات المرور من `.env`، TEN-002C،
+   بلا بذر) ← بقية السلسلة ← التحقق (الأعداد، العلاقات، أمن الصفوف، أدوار الاتصال). النتيجة في `restore-result.json`.
+4. للتوقف والاستئناف: `--until <step>` ثم `--from <step> --work-dir <المجلد نفسه>`. لقطة أقدم من الإصدار تحتاج
+   `--allow-migrations` وتُسجَّل؛ لقطة أحدث منه تُرفض باسم الترحيل الذي لا يعرفه الإصدار.
+5. ثم `remote-deploy.sh deploy <tag>` كالمعتاد، والفحص الآلي، و`verify-backup-catalog.sh`.
+
+### تمرين على المضيف نفسه وإزالته
+
+- `--drill --project hrm-restore-drill` يضيف `docker-compose.restore-drill.yml`: مشروع بلا أسماء حاويات ثابتة، حافته على
+  `127.0.0.1:18443` بأسماء `*.hrm-drill.test` وشهادة Caddy الداخلية، شبكة `172.29.0.0/24`، بلا Seq وبلا `hrm-backup`، والإشعارات
+  والمهام الزمنية معطّلة أو معلّقة (`Deployment:RestoreDrill:HoldJobsUntilUtc`، 24 ساعة على الأكثر). يُقاس أولاً (ذاكرة 7 GB متاحة
+  و20 GB قرص على الأقل وإلا لا يبدأ، D-70-3)، ويبدأ فقط ما يحتاجه الإثبات (`--services "hr-gateway file-storage-web edge"`).
+- الإثبات على الخادم: `bash scripts/ops070-drill-proof.sh --project hrm-restore-drill --env /opt/hrm/restore-drill/.env --live-env /opt/hrm/shared/.env`.
+- الإزالة: `bash scripts/ops070-restore.sh --remove --drill --project hrm-restore-drill --target-env /opt/hrm/restore-drill/.env --work-dir /opt/hrm/restore-drill/work`
+  ثم `rm -rf /opt/hrm/restore-drill`؛ يطبع ما بقي (صفر حاويات وvolumes وشبكات).
+- فحص الخادم `AC_OPS_70_vps_the_same_host_drill_restores_proves_measures_and_leaves_nothing` يجري ذلك كله ويقيس RTO وRPO.
+
+### التراجع عن إصدار PLAN-70
+
+`scripts/vps/deploy.ps1 -Rollback` يعيد `86c218698944` من GHCR: الإصدار الأقدم لا يعرف `hrm-backup` فتُزال حاويته في النشر، ويبقى
+المستودع والكتالوج ومفاتيح `.env` الجديدة دون استعمال.
+
+### ما تركه PLAN-70 على الخادم وطريقة التراجع
+
+| التغيير | التراجع |
+|---|---|
+| حاوية `hrm-backup` وصورة `hr-backup:<tag>` | التراجع عن الإصدار (أعلاه) يزيل الحاوية؛ `docker rmi` للصورة |
+| مفاتيح `.env`: `RESTIC_PASSWORD`، `BACKUP_SCHEDULE`، `BACKUP_CHECK_WEEKDAY` | تُحذف الأسطر الثلاثة (المستودع بعدها لا يُقرأ: احفظ المفتاح أولاً) |
+| `/opt/hrm/backups/restic` (المستودع والكتالوج ومنطقة التجهيز) | لا يُحذف إلا بقرار المالك (نسخ احتياطية) |
+| لقطات `manual` للمجلدات `pre-plan*` (لا شيء نُقل أو حُذف) | `restic forget <id>` بقرار المالك |
+| مجلد التمرين `/opt/hrm/restore-drill` ومشروع `hrm-restore-drill` | يُزالان في نهاية كل تمرين (أعلاه) |
