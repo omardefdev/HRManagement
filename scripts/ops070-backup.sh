@@ -96,6 +96,13 @@ trap 'on_error $? $LINENO "$BASH_COMMAND"' ERR
 
 # One run at a time (the schedule and backup-now share the container's /tmp).
 LOCK=/tmp/hrm-backup.lock
+# A lock whose run is gone (killed, the container's process tree kept) is stale: removed by name, then taken.
+if [ -d "$LOCK" ]; then
+  if [ -f "$LOCK/pid" ]; then held="$(cat "$LOCK/pid")"; else held=""; fi
+  if [ -n "$held" ] && ! kill -0 "$held" 2>/dev/null; then
+    rm -rf "$LOCK"; echo "[hrm-backup] a stale lock of pid $held (no such process) was removed" >&2
+  fi
+fi
 if ! mkdir "$LOCK" 2>/dev/null; then
   STEP=lock
   echo "[hrm-backup] another run is in progress (pid $(cat "$LOCK/pid" 2>/dev/null || echo '?')): not started" >&2
@@ -126,7 +133,12 @@ if [ "$MODE" = "add-manual" ]; then
   [ -f "$MANUAL_DIR/SHA256SUMS" ] || { log "$base: no SHA256SUMS, not added"; exit 3; }
   if ! (cd "$MANUAL_DIR" && sha256sum --quiet -c SHA256SUMS) >/dev/null 2>&1; then log "$base: SHA256SUMS does not verify, not added"; exit 4; fi
   plan="$(sed -E 's/^pre-([a-z0-9-]+)-[0-9]{8}T[0-9]{6}Z$/\1/' <<< "$base")"
-  stamp="$(sed -E 's/^.*-([0-9]{4})([0-9]{2})([0-9]{2})T([0-9]{2})([0-9]{2})([0-9]{2})Z$/\1-\2-\3 \4:\5:\6/' <<< "$base")"
+  # The snapshot's time is the folder's own stamp (pre-<plan>-YYYYMMDDTHHMMSSZ); a folder named otherwise keeps its mtime.
+  if [[ "$base" =~ -([0-9]{4})([0-9]{2})([0-9]{2})T([0-9]{2})([0-9]{2})([0-9]{2})Z$ ]]; then
+    stamp="${BASH_REMATCH[1]}-${BASH_REMATCH[2]}-${BASH_REMATCH[3]} ${BASH_REMATCH[4]}:${BASH_REMATCH[5]}:${BASH_REMATCH[6]}"
+  else
+    stamp="$(date -u -r "$MANUAL_DIR" '+%Y-%m-%d %H:%M:%S')"
+  fi
   out="$(restic_local backup --json --host hrm-backup --time "$stamp" --tag manual --tag "plan:$plan" --tag "date:${stamp%% *}" "$MANUAL_DIR" | jq -c 'select(.message_type == "summary")')"
   sid="$(jq -r '.snapshot_id' <<< "$out")"
   [ -n "$sid" ] && [ "$sid" != "null" ] || fail "$base: restic printed no snapshot id"
@@ -223,7 +235,14 @@ SQL
   for name in $SET_VOLUMES; do
     src="$VOLUMES_DIR/$name"
     [ -d "$src" ] || fail "volume $name of the set is not mounted at $src"
-    tar --numeric-owner -C "$src" -cpf "$STAGING/volumes/$name.tar" . 2> "$work/tar.err" || fail "tar of volume $name failed: $(head -2 "$work/tar.err")"
+    # GNU tar exits 1 when a file changed while it was read (a document being written): read again, at most three times.
+    attempt=1
+    until tar --numeric-owner -C "$src" -cpf "$STAGING/volumes/$name.tar" . 2> "$work/tar.err"; do
+      rc=$?
+      { [ "$rc" = 1 ] && [ "$attempt" -lt 3 ]; } || fail "tar of volume $name failed (exit $rc, attempt $attempt): $(head -2 "$work/tar.err")"
+      log "volume $name changed while it was read (attempt $attempt): reading it again"
+      attempt=$((attempt + 1)); sleep 5
+    done
     entries="$(tar -tf "$STAGING/volumes/$name.tar" | awk '!/\/$/ {n++} END {print n+0}')"
     jq -cn --arg n "$name" --arg f "volumes/$name.tar" --argjson e "$entries" '{name:$n, file:$f, entries:$e}' >> "$work/volumes.jsonl"
     VOLUME_COUNT=$((VOLUME_COUNT + 1))
@@ -338,8 +357,10 @@ fi
 STEP=retention
 forget_args=(forget --prune --json --group-by host,paths --keep-daily "${BACKUP_KEEP_DAILY:-14}" --keep-weekly "${BACKUP_KEEP_WEEKLY:-8}"
   --keep-monthly "${BACKUP_KEEP_MONTHLY:-12}" --keep-tag manual)
-forget="$(restic_local "${forget_args[@]}" 2> /tmp/restic-forget.err | grep '^\[' | head -1)" \
+# The output goes to a file first: a pipe into "head" could end restic's or grep's write early (SIGPIPE under pipefail).
+restic_local "${forget_args[@]}" > /tmp/restic-forget.out 2> /tmp/restic-forget.err \
   || fail "restic forget --prune failed: $(tail -1 /tmp/restic-forget.err)"
+forget="$(grep -m1 '^\[' /tmp/restic-forget.out)" || fail "restic forget --prune printed no JSON list: $(tail -1 /tmp/restic-forget.out)"
 kept="$(jq '[.[].keep // [] | length] | add // 0' <<< "${forget:-[]}")"
 removed="$(jq '[.[].remove // [] | length] | add // 0' <<< "${forget:-[]}")"
 RETENTION="$(jq -cn --argjson k "$kept" --argjson r "$removed" '{kept:$k, removed:$r}')"

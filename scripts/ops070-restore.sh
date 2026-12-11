@@ -7,6 +7,12 @@
 #        [--services "<s1 s2 ...>"]
 #        [--into-empty-project] [--allow-migrations] [--until <step>] [--from <step>] [--work-dir <dir>] [--result <file>]
 #        [--backup-image <ref>] [--migrate-image <ref>] [--release-dir <dir>] [--release-tag <tag>] [--keep-work]
+#        [--secrets-dir <dir>]   where the set's secrets folder (the Data Protection certificate, when one is made) is written:
+#                                default <target-env's folder>/../secrets on the single host (/opt/hrm/secrets), the drill's
+#                                <target-env's folder>/secrets, else <target-env's folder>/secrets-restored; refused when not empty.
+#   bash scripts/ops070-restore.sh --remove --project <name> --target-env <file> [--chain ...] [--drill] [--work-dir <dir>]
+#        removes a restored project (a drill's): its containers, volumes and networks, then its .env and work folder; the
+#        live project is refused by name, and the proof that nothing is left is printed.
 #
 # Run it from a release directory (the compose files of the release that will run the restored data). Steps, each timed into
 # restore-result.json (--result, default <work-dir>/restore-result.json):
@@ -37,7 +43,8 @@ umask 077
 
 STEPS=(read env volumes databases bootstrap start verify)
 REPOSITORY="" PROJECT="" TARGET_ENV="" SNAPSHOT="" CHAIN="single-host" COMPOSE_FILES="" DRILL=0 SERVICES="" INTO_EMPTY=0 ALLOW_MIGRATIONS=0
-UNTIL="" FROM="" WORK_DIR="" RESULT="" BACKUP_IMAGE="" MIGRATE_IMAGE="" RELEASE_DIR="$(pwd)" RELEASE_TAG="" KEEP_WORK=0
+UNTIL="" FROM="" WORK_DIR="" RESULT="" BACKUP_IMAGE="" MIGRATE_IMAGE="" RELEASE_DIR="$(pwd)" RELEASE_TAG="" KEEP_WORK=0 REMOVE=0
+SECRETS_DIR=""
 WAIT_SECONDS="${HRM_RESTORE_WAIT_SECONDS:-1800}"
 
 die() { printf '[ops070-restore] ERROR (%s): %s\n' "${CURRENT_STEP:-args}" "$*" >&2; record_step "${CURRENT_STEP:-args}" failed "$*"; write_result false; exit 1; }
@@ -64,21 +71,24 @@ while [ $# -gt 0 ]; do
     --release-dir) RELEASE_DIR="${2:?}"; shift 2;;
     --release-tag) RELEASE_TAG="${2:?}"; shift 2;;
     --keep-work) KEEP_WORK=1; shift;;
+    --remove) REMOVE=1; shift;;
+    --secrets-dir) SECRETS_DIR="${2:?}"; shift 2;;
     *) echo "ops070-restore: unknown option $1" >&2; exit 2;;
   esac
 done
 
 step_index() { local i; for i in "${!STEPS[@]}"; do [ "${STEPS[$i]}" = "$1" ] && { echo "$i"; return 0; }; done; echo -1; }
-[ -n "$REPOSITORY" ] && [ -n "$PROJECT" ] && [ -n "$TARGET_ENV" ] || { echo "ops070-restore: --repository, --project and --target-env are required" >&2; exit 2; }
+[ "$REMOVE" = 1 ] || [ -n "$REPOSITORY" ] || { echo "ops070-restore: --repository is required" >&2; exit 2; }
+[ -n "$PROJECT" ] && [ -n "$TARGET_ENV" ] || { echo "ops070-restore: --project and --target-env are required" >&2; exit 2; }
 [[ "$PROJECT" =~ ^[a-z0-9][a-z0-9_-]*$ ]] || { echo "ops070-restore: invalid project name" >&2; exit 2; }
 [ -z "$UNTIL" ] || [ "$(step_index "$UNTIL")" -ge 0 ] || { echo "ops070-restore: --until must be one of ${STEPS[*]}" >&2; exit 2; }
 [ -z "$FROM" ] || [ "$(step_index "$FROM")" -ge 0 ] || { echo "ops070-restore: --from must be one of ${STEPS[*]}" >&2; exit 2; }
-[ -n "${RESTIC_PASSWORD:-}" ] || { echo "ops070-restore: RESTIC_PASSWORD (the repository's key) must be in the environment" >&2; exit 2; }
+[ "$REMOVE" = 1 ] || [ -n "${RESTIC_PASSWORD:-}" ] || { echo "ops070-restore: RESTIC_PASSWORD (the repository's key) must be in the environment" >&2; exit 2; }
 case "$CHAIN" in single-host|acceptance-prodlike) ;; custom) [ -n "$COMPOSE_FILES" ] || { echo "ops070-restore: --chain custom needs --compose-files" >&2; exit 2; };; *) echo "ops070-restore: --chain single-host | acceptance-prodlike | custom" >&2; exit 2;; esac
 [ "$DRILL" = 0 ] || [ "$CHAIN" = single-host ] || { echo "ops070-restore: --drill applies to the single-host chain" >&2; exit 2; }
-# A restore never goes into the live single host's project.
-if [ "$PROJECT" = "${HRM_LIVE_PROJECT:-hrm}" ] && [ "$CHAIN" = single-host ]; then
-  echo "ops070-restore: refusing the live project name '$PROJECT' (a restore goes into an empty project of its own)" >&2; exit 2
+# A restore (or a removal) never touches the live single host's project, whatever the chain.
+if [ "$PROJECT" = "${HRM_LIVE_PROJECT:-hrm}" ]; then
+  echo "ops070-restore: refusing the live project name '$PROJECT' (a restore goes into an empty project of its own; on a new host with no live system, set HRM_LIVE_PROJECT=none)" >&2; exit 2
 fi
 cd "$RELEASE_DIR"
 
@@ -94,6 +104,9 @@ mkdir -p "$STATE"
 
 # -------------------------------------------------------------------------------------------- result (no jq on the host)
 json_escape() { printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' | tr -d '\000-\037'; }
+# grep where "no line matched" is an answer, not a failure: exit 1 is accepted, any other error still stops the script.
+grep_or_none() { grep "$@" || [ "$?" -eq 1 ]; }
+project_volumes() { docker volume ls -q | grep_or_none "^${PROJECT}_"; }
 START_EPOCH="$(cat "$STATE/start-epoch" 2>/dev/null || date -u +%s)"; echo "$START_EPOCH" > "$STATE/start-epoch"
 touch "$STATE/steps.jsonl"
 record_step() { # <name> <status> <detail> [seconds]
@@ -110,13 +123,22 @@ write_result() { # <ok true|false>
     "$(date -u -d "@$START_EPOCH" +%Y-%m-%dT%H:%M:%SZ)" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(( $(date -u +%s) - START_EPOCH ))" "$steps" > "$RESULT"
 }
 fact() { # <name> <json value>: one fact of the result, kept across --from runs
-  local f="$STATE/facts.d"; mkdir -p "$f"; printf '%s' "$2" > "$f/$1"
+  # One line per fact: a value printed over several lines (jq's pretty output) is joined, so the result stays one JSON object.
+  local f="$STATE/facts.d"; mkdir -p "$f"; printf '%s' "$2" | tr -d '\n\r' > "$f/$1"
   (cd "$f" && for k in *; do printf '"%s":%s\n' "$k" "$(cat "$k")"; done) | paste -sd, > "$STATE/facts.json"
 }
 
 # ------------------------------------------------------------------------------------------------------------ the chain
-env_value() { # a value of the target .env, or nothing (never printed by the script)
+env_value() { # the value Compose interpolates: the process environment first, then the target .env (never printed)
+  local from_env="${!1:-}"
+  if [ -n "$from_env" ]; then printf '%s' "$from_env"; return 0; fi
   if [ -f "$TARGET_ENV" ]; then awk -v k="$1" -F= '$1==k { v=substr($0, length(k)+2) } END { gsub(/^"|"$/, "", v); printf "%s", v }' "$TARGET_ENV"; fi
+}
+default_secrets_dir() {
+  local envdir; envdir="$(cd "$(dirname "$TARGET_ENV")" && pwd)"
+  if [ "$DRILL" = 1 ]; then printf '%s' "$envdir/secrets"
+  elif [ "$CHAIN" = single-host ]; then printf '%s' "$(dirname "$envdir")/secrets"
+  else printf '%s' "$envdir/secrets-restored"; fi
 }
 compose_files() {
   local files f
@@ -132,7 +154,11 @@ compose_files() {
       case "$(env_value HRM_DB_POSTURE)" in ""|demo) files="$files -f docker-compose.posture-db-demo.yml";; esac
     fi
     [ "$(env_value HRM_MQ_POSTURE)" = admin ] && files="$files -f docker-compose.posture-mq-admin.yml"
-    [ "$DRILL" = 1 ] && files="$files -f docker-compose.restore-drill.yml"
+    if [ "$DRILL" = 1 ]; then
+      files="$files -f docker-compose.restore-drill.yml"
+    elif [ -n "$(env_value BACKUP_OFFSITE_REPOSITORY)" ]; then
+      files="$files -f docker-compose.backup-offsite.yml"   # as remote-deploy.sh: the restored hrm-backup's way out
+    fi
   fi
   printf '%s' "$files"
 }
@@ -172,6 +198,23 @@ in_backup_image() { # [docker run options ...] -- <bash script>; the script runs
 }
 
 images
+if [ "$REMOVE" = 1 ]; then
+  # A drill's removal: never the live project (refused above), never a project this run cannot name.
+  CURRENT_STEP=remove
+  [ -f "$TARGET_ENV" ] || die "$TARGET_ENV does not exist: the project's compose files cannot be read without it"
+  dc down --volumes --remove-orphans > "$STATE/down.log" 2>&1 || die "docker compose down -v of $PROJECT failed: $(tail -2 "$STATE/down.log" | paste -sd ' ')"
+  for v in $(project_volumes); do docker volume rm "$v" > /dev/null; done
+  left_c="$(docker ps -aq --filter "label=com.docker.compose.project=$PROJECT" | wc -l)"
+  left_v="$(project_volumes | wc -l)"
+  left_n="$(docker network ls -q --filter "label=com.docker.compose.project=$PROJECT" | wc -l)"
+  [ "$DRILL" = 1 ] && rm -rf "${SECRETS_DIR:-$(default_secrets_dir)}"
+  rm -f "$TARGET_ENV"
+  record_step remove ok "containers left $left_c, volumes left $left_v, networks left $left_n" 0
+  printf 'removed %s: containers left %s, volumes left %s, networks left %s, env removed %s\n' "$PROJECT" "$left_c" "$left_v" "$left_n" "$([ -f "$TARGET_ENV" ] && echo no || echo yes)"
+  [ "$left_c" = 0 ] && [ "$left_v" = 0 ] && [ "$left_n" = 0 ] || exit 1
+  [ "$KEEP_WORK" = 1 ] || rm -rf "$WORK_DIR"
+  exit 0
+fi
 fact backupImage "\"$(json_escape "$BACKUP_IMAGE")\""
 fact migrateImage "\"$(json_escape "$MIGRATE_IMAGE")\""
 
@@ -226,8 +269,11 @@ manifest_value() { in_backup_image --network none -v "$WORK_DIR/set:/set:ro" -- 
 # -------------------------------------------------------------------------------------------------------------- 2 env
 if should_run env; then
   begin env
-  if [ -f "$TARGET_ENV" ] && ! cmp -s "$TARGET_ENV" "$WORK_DIR/set/secrets/env" && [ "$DRILL" = 0 ]; then
-    die "$TARGET_ENV exists and differs from the snapshot's .env (a restore never overwrites a running system's secrets)"
+  if [ -f "$TARGET_ENV" ] && [ "$(cat "$STATE/env-written" 2>/dev/null)" != "$TARGET_ENV" ]; then
+    # A drill writes a new file of its own (never over an existing one, the live .env least of all); a restore may find the
+    # snapshot's own .env already in place, never another.
+    [ "$DRILL" = 0 ] || die "$TARGET_ENV exists: a drill writes its own new .env, never over an existing file"
+    cmp -s "$TARGET_ENV" "$WORK_DIR/set/secrets/env" || die "$TARGET_ENV exists and differs from the snapshot's .env (a restore never overwrites a running system's secrets)"
   fi
   tmp="$(mktemp "$WORK_DIR/env.XXXXXX")"
   cp "$WORK_DIR/set/secrets/env" "$tmp"
@@ -254,9 +300,17 @@ if should_run env; then
   chmod 600 "$tmp"
   mv "$tmp" "$TARGET_ENV"
   chmod 600 "$TARGET_ENV"
+  printf '%s' "$TARGET_ENV" > "$STATE/env-written"
   secrets_dir=absent
   if [ -f "$WORK_DIR/set/secrets/secrets-dir.tar" ]; then
-    mkdir -p "$WORK_DIR/secrets"; tar -C "$WORK_DIR/secrets" -xpf "$WORK_DIR/set/secrets/secrets-dir.tar"; secrets_dir="$WORK_DIR/secrets"
+    secrets_dir="${SECRETS_DIR:-$(default_secrets_dir)}"
+    if [ -d "$secrets_dir" ] && [ -n "$(ls -A "$secrets_dir")" ] && [ "$(cat "$STATE/secrets-written" 2>/dev/null)" != "$secrets_dir" ]; then
+      die "$secrets_dir is not empty: a restore never overwrites a secrets folder (--secrets-dir names another)"
+    fi
+    mkdir -p "$secrets_dir"; chmod 700 "$secrets_dir"
+    tar -C "$secrets_dir" -xpf "$WORK_DIR/set/secrets/secrets-dir.tar" || die "could not write the secrets folder to $secrets_dir"
+    printf '%s' "$secrets_dir" > "$STATE/secrets-written"
+    fact secretsDir "\"$(json_escape "$secrets_dir")\""
   fi
   fact targetEnv "\"$(json_escape "$TARGET_ENV")\""
   done_step "the snapshot's .env written to $TARGET_ENV (mode 600$([ "$DRILL" = 1 ] && echo ', with the drill isolation values')); secrets folder: $secrets_dir"
@@ -264,7 +318,11 @@ fi
 [ -f "$TARGET_ENV" ] || die "$TARGET_ENV does not exist (the env step writes it)"
 
 # ---------------------------------------------------------------------------------------------------------- 3 volumes
-volume_empty() { [ -z "$(docker run --rm --network none -v "$1:/v:ro" --entrypoint sh "$BACKUP_IMAGE" -c 'ls -A /v' 2>/dev/null)" ]; }
+volume_empty() { # fails closed: a volume that cannot be looked into is never "empty"
+  local listing
+  listing="$(docker run --rm --network none -v "$1:/v:ro" --entrypoint sh "$BACKUP_IMAGE" -c 'ls -A /v')" || die "could not look into volume $1"
+  [ -z "$listing" ]
+}
 if should_run volumes; then
   begin volumes
   names="$(manifest_value '.volumes[].name')"
@@ -284,6 +342,30 @@ if should_run volumes; then
     n=$((n + 1))
   done
   fact volumesRestored "$n"
+  # The rendered realm and its reconcile plan, as remote-deploy.sh fills keycloak_import before every up (keycloak-reconcile,
+  # which the applications wait for, reads it). From the release being restored to; the snapshot's public names replaced by the
+  # target's (a drill's own *.hrm-drill.test), so the restored realm's redirect URIs are the target's.
+  realm_src="$RELEASE_DIR/deploy/vps/keycloak-import"
+  chain_volumes="$(dc config --volumes 2> "$STATE/config.err")" || die "docker compose config failed: $(tail -2 "$STATE/config.err" | paste -sd ' ')"
+  if grep -qx keycloak_import <<< "$chain_volumes" && [ -f "$realm_src/reconcile-plan.tsv" ] && [ -f "$realm_src/realm-hrmanagement.json" ]; then
+    kvol="${PROJECT}_keycloak_import"
+    if docker volume inspect "$kvol" > /dev/null 2>&1; then
+      volume_empty "$kvol" || [ "$INTO_EMPTY" = 1 ] || die "volume $kvol holds data: refusing to fill it"
+    else
+      docker volume create --label "com.docker.compose.project=$PROJECT" --label "com.docker.compose.volume=keycloak_import" \
+        --label "com.docker.compose.version=$compose_version" "$kvol" > /dev/null
+    fi
+    snapshot_value() { awk -v k="$1" -F= '$1==k { v=substr($0, length(k)+2) } END { gsub(/^"|"$/, "", v); printf "%s", v }' "$WORK_DIR/set/secrets/env"; }
+    tar -C "$realm_src" -cf - realm-hrmanagement.json reconcile-plan.tsv \
+      | docker run --rm -i --network none -v "$kvol:/import" -e "SA=$(snapshot_value APP_DOMAIN)" -e "SS=$(snapshot_value SSO_DOMAIN)" \
+          -e "DA=$(env_value APP_DOMAIN)" -e "DS=$(env_value SSO_DOMAIN)" --entrypoint bash "$BACKUP_IMAGE" -c '
+            set -euo pipefail
+            find /import -mindepth 1 -delete; tar -C /import -xf -
+            if [ -n "$SS" ] && [ -n "$DS" ] && [ "$SS" != "$DS" ]; then sed -i -e "s|${SS//./\\.}|${DS}|g" /import/realm-hrmanagement.json /import/reconcile-plan.tsv; fi
+            if [ -n "$SA" ] && [ -n "$DA" ] && [ "$SA" != "$DA" ]; then sed -i -e "s|${SA//./\\.}|${DA}|g" /import/realm-hrmanagement.json /import/reconcile-plan.tsv; fi
+            chmod 644 /import/*' || die "could not fill $kvol from $realm_src"
+    names="$names keycloak_import(rendered)"
+  fi
   done_step "$n volume(s) created and filled, owners kept: $(printf '%s ' $names)"
 fi
 
@@ -400,7 +482,9 @@ if should_run bootstrap; then
     die "the snapshot is older than the release: $(wc -l < "$STATE/pending-migrations.tsv") migration(s) to apply ($(head -3 "$STATE/pending-migrations.tsv" | tr '\t\n' ': ')...); restore with --allow-migrations, or with the snapshot's own release ($(manifest_value '.releaseTag'))"
   fi
   services_all="$(dc config --services 2>/dev/null)"
-  if grep -qx volume-init <<< "$services_all"; then dc run --rm --no-deps volume-init > "$STATE/volume-init.log" 2>&1 || die "volume-init failed"; fi
+  for init in $(grep -E 'volume-init$' <<< "$services_all"); do
+    dc run --rm --no-deps "$init" > "$STATE/$init.log" 2>&1 || die "$init failed: $(tail -1 "$STATE/$init.log")"
+  done
   dc up -d --no-deps rabbitmq > "$STATE/rabbitmq-up.log" 2>&1 || die "RabbitMQ did not start"
   wait_healthy rabbitmq 300 || die "RabbitMQ did not become healthy in 300 s"
   dc run --rm --no-deps hrm-bootstrap > "$STATE/bootstrap.log" 2>&1 || die "hrm-bootstrap failed: $(grep -E 'ERROR|FAILED' "$STATE/bootstrap.log" | tail -2 | paste -sd ' ')"
@@ -414,8 +498,25 @@ fi
 if should_run start; then
   begin start
   # shellcheck disable=SC2086
-  dc up -d --wait --wait-timeout "$WAIT_SECONDS" $SERVICES > "$STATE/up.log" 2>&1 \
-    || die "the chain did not become healthy in ${WAIT_SECONDS}s: $(tail -3 "$STATE/up.log" | paste -sd ' ')"
+  if ! dc up -d --wait --wait-timeout "$WAIT_SECONDS" $SERVICES > "$STATE/up.log" 2>&1; then
+    # Name what refused: a container that exited, restarts or is unhealthy, with its own refusal line (the key-ring canary of
+    # HR.Core, AC-OPS-70e, says "حلقة مفاتيح حماية البيانات لا تطابق البيانات المخزنة").
+    : > "$STATE/refusals.txt"
+    for c in $(dc ps -a -q); do
+      st="$(docker inspect -f '{{index .Config.Labels "com.docker.compose.service"}} {{.State.Status}} exit={{.State.ExitCode}} restarts={{.RestartCount}} {{if .State.Health}}{{.State.Health.Status}}{{end}}' "$c")"
+      case "$st" in
+        *" running exit=0 restarts=0 healthy"|*" running exit=0 restarts=0 "|*" exited exit=0 "*) continue;;
+      esac
+      # The canary's own line first, then any other refusal; never a stack frame ("   at ...").
+      docker logs --tail 400 "$c" > "$STATE/container.log" 2>&1
+      line="$(grep_or_none -vE '^[[:space:]]+at ' "$STATE/container.log" | grep_or_none -E 'EmployeePiiKeyRingCanary|حلقة مفاتيح' | tail -1 | cut -c1-300)"
+      [ -n "$line" ] || line="$(grep_or_none -vE '^[[:space:]]+at ' "$STATE/container.log" | grep_or_none -E 'DataProtection|Unhandled exception|refus|FATAL' | tail -1 | cut -c1-300)"
+      printf '%s: %s\n' "$st" "${line:-no refusal line in its log}" >> "$STATE/refusals.txt"
+    done
+    rm -f "$STATE/container.log"
+    fact refusals "\"$(json_escape "$(paste -sd ';' "$STATE/refusals.txt")")\""
+    die "the chain did not become healthy in ${WAIT_SECONDS}s: $(tail -2 "$STATE/up.log" | paste -sd ' ') | $(paste -sd ';' "$STATE/refusals.txt")"
+  fi
   started="$(dc ps --status running -q | wc -l)"
   fact servicesStarted "\"$(json_escape "${SERVICES:-the whole chain}")\""
   done_step "$started container(s) running and healthy (${SERVICES:-the whole chain})"
@@ -426,7 +527,13 @@ if should_run verify; then
   begin verify
   net="$(pg_network)"
   export HRM_BACKUP_PASSWORD; HRM_BACKUP_PASSWORD="$(env_value POSTGRES_BACKUP_PASSWORD)"
+  # The posture the started chain runs in is the one its compose files give (compose_files, as remote-deploy.sh): demo only
+  # when the deployment is a demo and its .env asks for (or leaves empty) the demo posture; the manifest's is what hrm-backup saw.
   posture="$(manifest_value '.posture')"
+  if [ "$CHAIN" = single-host ]; then
+    posture=least-privilege
+    if [ "$(env_value HRM_DEPLOYMENT_MODE)" = demo ]; then case "$(env_value HRM_DB_POSTURE)" in ""|demo) posture=demo;; esac; fi
+  fi
   admin="$(env_value POSTGRES_USER)"
   # The acceptance chain has no posture file: its applications run on their roles (PLAN-69).
   [ "$CHAIN" = acceptance-prodlike ] && posture=least-privilege
@@ -446,6 +553,6 @@ write_result true
 log "restore of $PROJECT done in $(( $(date -u +%s) - START_EPOCH ))s; result: $RESULT"
 if [ "$KEEP_WORK" = 0 ] && [ -z "$UNTIL" ]; then
   # The work folder holds the snapshot's .env and dumps: removed; the result is kept.
-  rm -rf "$WORK_DIR/set" "$WORK_DIR/secrets" "$STATE/manifest.json"
+  rm -rf "$WORK_DIR/set" "$STATE/manifest.json"
 fi
 echo "$RESULT"

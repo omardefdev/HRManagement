@@ -1,0 +1,47 @@
+# PLAN-70 (P-9): the prodlike-restore stage's backup service on the acceptance production-like chain (layered on
+# docker-compose.acceptance-prodlike.yml by scripts/ci/acceptance-restore-drill.ps1 only). The real image and script of the
+# single host (docker/backup/Dockerfile, scripts/ops070-backup.sh), with the acceptance chain's set: its one shared key ring
+# (acceptance_data_protection), its documents (acceptance_file_storage), its .env (.env.acceptance), every database as
+# hrm_backup. The repository and its "off-site" copy are two folders on the runner's disk, outside the project, so the
+# drill's loss (down -v) cannot touch them. The profile keeps every ordinary `up` of the stack from starting it.
+services:
+  hrm-backup:
+    image: hr-backup:local
+    profiles: ["restore-drill"]
+    user: "0:0"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - DAC_READ_SEARCH
+    environment:
+      PGHOST: postgresql
+      PGPORT: "5432"
+      BACKUP_PGUSER: hrm_backup
+      BACKUP_PGPASSWORD: ${POSTGRES_BACKUP_PASSWORD:?POSTGRES_BACKUP_PASSWORD required}
+      RESTIC_PASSWORD: ${HRM_DRILL_RESTIC_PASSWORD:?HRM_DRILL_RESTIC_PASSWORD required (made by the drill at run time)}
+      BACKUP_OFFSITE_REPOSITORY: /offsite/repository
+      HRM_RELEASE_TAG: ${HRM_DRILL_RELEASE_TAG:-local}
+      HRM_DB_POSTURE: least-privilege
+      HRM_FILE_PROVIDER: Local
+      BACKUP_SET_VERSION: ops070-1
+      BACKUP_SET_VOLUMES: acceptance_data_protection acceptance_file_storage
+      BACKUP_ENV_FILE: /sources/env/.env.acceptance
+      BACKUP_SECRETS_DIR: /sources/no-secrets-folder
+    volumes:
+      - ${HRM_DRILL_DIR:?HRM_DRILL_DIR required}/backup:/backup
+      - ${HRM_DRILL_DIR:?HRM_DRILL_DIR required}/offsite:/offsite
+      - ./.env.acceptance:/sources/env/.env.acceptance:ro
+      - acceptance_data_protection:/sources/volumes/acceptance_data_protection:ro
+      - acceptance_file_storage:/sources/volumes/acceptance_file_storage:ro
+    depends_on:
+      postgresql:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 768M

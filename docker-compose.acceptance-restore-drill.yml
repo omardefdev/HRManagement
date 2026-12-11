@@ -1,0 +1,115 @@
+# PLAN-70 (P-8, P-12, AC-OPS-70f): a restore drill of the acceptance production-like chain BESIDE a running acceptance stack
+# (a second Compose project on the same host: scripts/ops070-restore.sh --chain custom with the acceptance files and this one
+# last). The acceptance chain publishes every service on a host port and binds HR.Core to the shared candidate FileDrop folder:
+# here nothing is published, the FileDrop bind is dropped, and the same isolation values as the single host's drill apply
+# (docker-compose.restore-drill.yml, deploy/vps/restore-drill-isolation.json): no notification, no Seq, no OTLP, the jobs
+# with a switch off and the others held by Deployment:RestoreDrill:HoldJobsUntilUtc. Its broker, Keycloak and PostgreSQL are
+# the project's own (service names on the project's default network).
+x-drill-app-env: &drill-app-env
+  Serilog__SeqUrl: ""
+  OpenTelemetry__Enabled: "false"
+  OTEL_EXPORTER_OTLP_ENDPOINT: ""
+  Inbox__EnableRetention: "false"
+  Deployment__RestoreDrill__HoldJobsUntilUtc: ${HRM_DRILL_HOLD_JOBS_UNTIL:?HRM_DRILL_HOLD_JOBS_UNTIL required (a UTC time at most 24 h ahead)}
+
+services:
+  postgresql:
+    ports: !reset []
+
+  rabbitmq:
+    ports: !reset []
+
+  keycloak:
+    ports: !reset []
+
+  hr-gateway:
+    ports: !reset []
+    environment:
+      <<: *drill-app-env
+      SecurityAudit__DetectorEnabled: "false"
+      AuditRetention__Enabled: "false"
+
+  hr-core-web:
+    ports: !reset []
+    volumes: !override
+      - hr_core_integration_outbox:/app/integration-outbox
+      - acceptance_data_protection:/var/hrm/dpkeys
+    environment:
+      <<: *drill-app-env
+      Notifications__Candidate__Provider: None
+      Recruitment__Jobs__IntakeCloseEnabled: "false"
+      Recruitment__Jobs__OfferExpiryEnabled: "false"
+      Recruitment__Jobs__ReserveExpiryEnabled: "false"
+      Recruitment__Jobs__CandidateNotificationsEnabled: "false"
+      Recruitment__Jobs__CandidateRetentionEnabled: "false"
+      Workflow__Reconciliation__Enabled: "false"
+      LeaveScheduleReconciler__Enabled: "false"
+      FileReferenceOutbox__Enabled: "false"
+
+  hr-contracts-web:
+    ports: !reset []
+    environment:
+      <<: *drill-app-env
+      Recruitment__Jobs__CommencementWatchEnabled: "false"
+
+  hr-health-web:
+    ports: !reset []
+    environment:
+      <<: *drill-app-env
+
+  hr-movements-web:
+    ports: !reset []
+    environment:
+      <<: *drill-app-env
+
+  hr-training-web:
+    ports: !reset []
+    environment:
+      <<: *drill-app-env
+
+  payroll-web:
+    ports: !reset []
+    environment:
+      <<: *drill-app-env
+      Payroll__SalaryChange__Activation__Enabled: "false"
+
+  idcard-web:
+    ports: !reset []
+    environment:
+      <<: *drill-app-env
+
+  records-archive-web:
+    ports: !reset []
+    environment:
+      <<: *drill-app-env
+
+  admin-logistics-web:
+    ports: !reset []
+    environment:
+      <<: *drill-app-env
+
+  it-infra-web:
+    ports: !reset []
+    environment:
+      <<: *drill-app-env
+
+  dev-analytics-web:
+    ports: !reset []
+    environment:
+      <<: *drill-app-env
+
+  compliance-web:
+    ports: !reset []
+    environment:
+      <<: *drill-app-env
+
+  auth-directory-web:
+    ports: !reset []
+    environment:
+      <<: *drill-app-env
+      Keycloak__DirectorySync__Reconcile__Enabled: "false"
+
+  file-storage-web:
+    ports: !reset []
+    environment:
+      <<: *drill-app-env

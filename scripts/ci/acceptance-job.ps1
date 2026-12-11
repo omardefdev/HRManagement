@@ -432,6 +432,61 @@ function Invoke-TestRun {
     }
 }
 
+# PLAN-70 (P-9): a test run by a raw filter (the halves of the restore drill's class); the same logger, folders and hang guard.
+function Invoke-TestRunFilter {
+    param([Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][string]$Filter)
+    Measure-Step "Tests $Name" {
+        $ErrorActionPreference = "Continue"
+        dotnet test $acceptanceProject --configuration Release --no-build --filter $Filter `
+            --logger "trx;LogFileName=$Name.trx" --results-directory $trxDir --blame-hang-timeout 20m --blame-hang-dump-type none 2>&1 |
+            Tee-Object -FilePath (Join-Path $logDir "$Name.log") | Select-String -Pattern '^\s*(Failed|Passed!|Failed!|Skipped) ' | ForEach-Object { Write-Host $_.Line }
+        if (-not (Test-Path -LiteralPath (Join-Path $trxDir "$Name.trx"))) { [void]$jobFailures.Add("Tests ${Name}: dotnet test left no trx.") }
+    }
+}
+
+# PLAN-70 (P-9, AC-34): the restore drill's stage. The "Before" half of AcOps70BackupRestoreTests makes its data through the
+# product; scripts/ci/acceptance-restore-drill.ps1 backs the stack up, deletes every volume and restores it from the off-site
+# copy; then the "After" half, the group's other classes (Ac34BackupRestoreLiveTests reads the drill's result) and AC-01 on the
+# restored system (its evidence under restored/). No test class deletes a volume.
+function Invoke-RestoreDrillStage {
+    param([Parameter(Mandatory)][string]$Label, [Parameter(Mandatory)][object[]]$Entries)
+    $drillClass = "AcOps70BackupRestoreTests"
+    $shared = Join-Path $acceptanceDir "restore-drill"
+    if (Test-Path -LiteralPath $shared) { Remove-Item -LiteralPath $shared -Recurse -Force }
+    New-Item -ItemType Directory -Force -Path $shared | Out-Null
+    $env:ACCEPTANCE_RESTORE_DRILL_DIR = $shared
+    $env:ACCEPTANCE_RESTORE_DRILL_RUN_ID = [guid]::NewGuid().ToString("N")
+    $env:ACCEPTANCE_RESTORE_DRILL_RESULT = Join-Path $shared "drill-result.json"
+    $env:ACCEPTANCE_RESTORE_DRILL_STARTED_UTC = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+    # The drill's repositories live outside the repository (Docker makes them as root); the After half restores from the same
+    # off-site copy into projects of its own (AC-OPS-70e, f). The key is made here, travels in the environment only.
+    $tempBase = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } elseif ($env:TMPDIR) { $env:TMPDIR } else { "/tmp" }
+    $drillDir = Join-Path $tempBase ("hrm-restore-drill-" + $env:ACCEPTANCE_RESTORE_DRILL_RUN_ID)
+    $keyBytes = New-Object byte[] 32
+    [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($keyBytes)
+    $env:ACCEPTANCE_RESTORE_DRILL_KEY = [Convert]::ToBase64String($keyBytes)
+    $env:ACCEPTANCE_RESTORE_DRILL_REPOSITORY = "$drillDir/offsite/repository"
+    Invoke-TestRunFilter -Name "$Label-before" -Filter "FullyQualifiedName~.$drillClass.Before_"
+    Measure-Step "Restore drill (backup, loss, restore)" {
+        $shell = if ($hasPwsh7) { "pwsh" } else { "powershell" }
+        & $shell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "acceptance-restore-drill.ps1") -RepoRoot $RepoRoot `
+            -DrillDir $drillDir -ResultPath $env:ACCEPTANCE_RESTORE_DRILL_RESULT -RunId $env:ACCEPTANCE_RESTORE_DRILL_RUN_ID -SourceSha $SourceSha
+        if ($LASTEXITCODE -ne 0) { [void]$jobFailures.Add("The restore drill failed (drill-result.json says where).") }
+        Copy-Item -LiteralPath $env:ACCEPTANCE_RESTORE_DRILL_RESULT -Destination (Join-Path $logDir "drill-result.json") -ErrorAction SilentlyContinue
+    }
+    # The restored .env.acceptance, as the tests read it.
+    Import-StackEnvironment
+    $others = @($Entries | Where-Object { [string]$_.class -ne $drillClass } | ForEach-Object { "FullyQualifiedName~.$($_.class)." })
+    Invoke-TestRunFilter -Name "$Label-after" -Filter ((@("FullyQualifiedName~.$drillClass.After_") + $others) -join "|")
+    $firstPassEvidence = $env:ACCEPTANCE_EVIDENCE_DIR
+    $env:ACCEPTANCE_EVIDENCE_DIR = Join-Path $evidenceDir "restored"
+    try { Invoke-TestRunFilter -Name "$Label-after-Ac01CentralTenantIsolationTests" -Filter "FullyQualifiedName~.Ac01CentralTenantIsolationTests." }
+    finally { $env:ACCEPTANCE_EVIDENCE_DIR = $firstPassEvidence }
+    # The drill's repositories (root's) and the key go with the stage.
+    docker run --rm --network none -v "${drillDir}:/d" --entrypoint find hr-backup:local /d -mindepth 1 -delete | Out-Null
+    Remove-Item -Path Env:ACCEPTANCE_RESTORE_DRILL_KEY -ErrorAction SilentlyContinue
+}
+
 $ran = switch ($Profile) { "Lab" { "lab" } "ProdLike" { "prodLike" } default { "both" } }
 $skippedHere = New-Object System.Collections.Generic.List[string]
 $jobFailures = New-Object System.Collections.Generic.List[string]
@@ -599,6 +654,12 @@ try {
         # Where-Object: @($null) has one element, and a stage without compose files has no overlay.
         $overlay = @(Get-AcceptanceProperty $stageEntry "composeFiles" | Where-Object { $_ })
         if ($overlay.Count -gt 0) { Measure-Step "Overlay $label" { Add-StageOverlay -Stage $stageEntry } }
+        if ([string](Get-AcceptanceProperty $stageEntry "drill") -eq "restore") {
+            Invoke-RestoreDrillStage -Label $label -Entries $entries
+            # The restored stack is not the one the scope's next stage expects: a later stage starts its own.
+            $script:stackChanged = $true
+            continue
+        }
 
         $projects = @($entries | Group-Object -Property { if (Get-AcceptanceProperty $_ "project") { [string]$_.project } else { $acceptanceProject } })
         $passes = if ($repeatStages) { @("", "-repeat") } else { @("") }

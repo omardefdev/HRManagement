@@ -39,5 +39,6 @@ ENV HRM_BACKUP_HOME=/opt/hrm-backup \
     BACKUP_DIR=/backup
 LABEL org.opencontainers.image.title="hr-backup" \
       org.opencontainers.image.revision="${SOURCE_SHA}"
-HEALTHCHECK --interval=5m --timeout=60s --start-period=2m --retries=1 CMD ["/opt/hrm-backup/verify-backup-catalog.sh", "--health"]
+# The first check runs within seconds of a start (start-interval), so a deploy's healthy wait does not sit 5 minutes on it.
+HEALTHCHECK --interval=5m --timeout=60s --start-period=2m --start-interval=10s --retries=1 CMD ["/opt/hrm-backup/verify-backup-catalog.sh", "--health"]
 ENTRYPOINT ["/opt/hrm-backup/ops070-backup-loop.sh"]

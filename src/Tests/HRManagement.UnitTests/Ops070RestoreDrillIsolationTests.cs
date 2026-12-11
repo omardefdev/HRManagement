@@ -180,8 +180,12 @@ public sealed class Ops070RestoreDrillIsolationTests
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
             .Where(f => Regex.IsMatch(global::System.IO.File.ReadAllText(f), @"RestoreDrill(__|"":\s*\{\s*""|:)HoldJobsUntilUtc"))
             .Select(f => Path.GetFileName(f))
+            .Order(StringComparer.Ordinal)
             .ToList();
-        Assert.Equal(["docker-compose.restore-drill.yml"], setters);
+        // The two drill overlays (the single host's and the acceptance chain's second project), each from the required variable.
+        Assert.Equal(["docker-compose.acceptance-restore-drill.yml", "docker-compose.restore-drill.yml"], setters);
+        foreach (var overlay in setters)
+            Assert.Matches(@"RestoreDrill__HoldJobsUntilUtc: \$\{HRM_DRILL_HOLD_JOBS_UNTIL:\?", global::System.IO.File.ReadAllText(Path.Combine(Root, overlay)));
     }
 
     [Theory]

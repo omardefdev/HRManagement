@@ -319,6 +319,52 @@ public sealed class Ops070BackupCatalogTests : IDisposable
         return Path.Combine(root, "bin", "bash.exe");
     }
 
+    [Fact]
+    public void A_long_lower_case_file_name_stays_named_and_a_generated_key_is_masked()
+    {
+        // Review of PLAN-70: "volumes/acceptance_data_protection.tar" (34 key-like characters) was masked as ***.tar.
+        var hex = Convert.ToHexString(global::System.Security.Cryptography.RandomNumberGenerator.GetBytes(24)).ToLowerInvariant();
+        var b64 = Convert.ToBase64String(global::System.Security.Cryptography.RandomNumberGenerator.GetBytes(33));
+        var script = $$"""
+            set -euo pipefail
+            source "{{Path.Combine(RepoRoot, "scripts", "lib", "ops070-catalog.sh")}}"
+            ops070_mask "verify: volumes/acceptance_data_protection.tar and volumes/gateway_dataprotection_keys.tar differ; $HRM_TEST_HEX $HRM_TEST_B64"
+            """;
+        var (code, output) = Bash(["-s"], script, new Dictionary<string, string> { ["HRM_TEST_HEX"] = hex, ["HRM_TEST_B64"] = b64 });
+        Assert.True(code == 0, output);
+        Assert.Contains("volumes/acceptance_data_protection.tar", output);
+        Assert.Contains("volumes/gateway_dataprotection_keys.tar", output);
+        Assert.DoesNotContain(hex, output);
+        Assert.DoesNotContain(b64, output);
+    }
+
+    [Fact]
+    public void The_restore_result_stays_one_json_object_when_a_fact_is_printed_over_several_lines()
+    {
+        // Review of PLAN-70: verify-restore.sh writes pretty JSON; fact() joined its lines with commas and broke the result.
+        var restore = global::System.IO.File.ReadAllText(Path.Combine(RepoRoot, "scripts", "ops070-restore.sh"));
+        var start = restore.IndexOf("json_escape() {", StringComparison.Ordinal);
+        var end = restore.IndexOf("# ------------------------------------------------------------------------------------------------------------ the chain", StringComparison.Ordinal);
+        Assert.True(start > 0 && end > start, "the result helpers of ops070-restore.sh were not found");
+        var state = Path.Combine(_dir, "state");
+        Directory.CreateDirectory(state);
+        var result = Path.Combine(_dir, "restore-result.json");
+        var script = "set -euo pipefail\n" +
+                     $"STATE='{state}'; RESULT='{result}'; PROJECT=p; CHAIN=custom; DRILL=0\n" +
+                     restore[start..end] + "\n" +
+                     "fact snapshotId '\"abc\"'\n" +
+                     "fact verification \"$(printf '{\\n  \"phase\": \"restored\",\\n  \"ok\": true,\\n  \"tables\": [\\n    1,\\n    2\\n  ]\\n}')\"\n" +
+                     "record_step read ok 'first line'\n" +
+                     "write_result true\n";
+        var (code, output) = Bash(["-s"], script, new Dictionary<string, string>());
+        Assert.True(code == 0, output);
+        using var doc = JsonDocument.Parse(global::System.IO.File.ReadAllText(result));
+        Assert.Equal("abc", doc.RootElement.GetProperty("snapshotId").GetString());
+        Assert.True(doc.RootElement.GetProperty("verification").GetProperty("ok").GetBoolean());
+        Assert.Equal(2, doc.RootElement.GetProperty("verification").GetProperty("tables").GetArrayLength());
+        Assert.Equal("read", doc.RootElement.GetProperty("steps")[0].GetProperty("name").GetString());
+    }
+
     internal static string RepoRoot
     {
         get

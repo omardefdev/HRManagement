@@ -20,10 +20,19 @@ ops070_epoch() { date -u -d "$1" +%s 2>/dev/null || echo 0; }
 
 # Masks what could be a secret in a free-text reason: password=..., Password=...;, user:pass@ in a URL, long base64/hex runs.
 ops070_mask() {
-  printf '%s' "$1" | tr '\n\r\t' '   ' | sed -E \
+  # A password= value and a URL's credentials always; a run of 32+ key-like characters when it holds a digit, a capital or a
+  # "+" (a generated key, hex or base64), so a long lower-case file name (volumes/acceptance_data_protection.tar) stays named.
+  local s out="" tok re='[A-Za-z0-9+/_-]{32,}' keylike='[0-9A-Z+]'
+  s="$(printf '%s' "$1" | tr '\n\r\t' '   ' | sed -E \
     -e 's/([Pp][Aa][Ss][Ss][Ww][Oo][Rr][Dd][A-Za-z_]*[=:] ?)[^ ;,"]+/\1***/g' \
-    -e 's#(://)[^/@ ]+@#\1***@#g' \
-    -e 's/([A-Za-z0-9+\/_-]{32,})/***/g' | cut -c1-600
+    -e 's#(://)[^/@ ]+@#\1***@#g')"
+  while [[ "$s" =~ $re ]]; do
+    tok="${BASH_REMATCH[0]}"
+    out+="${s%%"$tok"*}"
+    s="${s#*"$tok"}"
+    if [[ "$tok" =~ $keylike ]]; then out+='***'; else out+="$tok"; fi
+  done
+  printf '%s' "$out$s" | cut -c1-600
 }
 
 # The service's first start, written once (the health rule's "first day").
