@@ -8,7 +8,7 @@
 يفضّل دور `hrm_backup` ([`scripts/sql/create-hrm-backup-role.sql`](../scripts/sql/create-hrm-backup-role.sql)):
 
 ```bash
-BACKUP_PGUSER=hrm_backup BACKUP_PGPASSWORD=... ./scripts/backup-postgres.sh ./backups/postgres
+docker exec hrm-backup backup-now   # PLAN-70: scripts/ops070-backup.sh inside hrm-backup, as hrm_backup
 ```
 
 الجرد = **16** قاعدة تطابق `deploy/bootstrap/ensure-databases.sql` بما فيها **`file_storage_db`**. يُكتب `checksums.sha256` ويُحدَّث `backup-catalog.jsonl`.
@@ -22,7 +22,7 @@ BACKUP_PGUSER=hrm_backup BACKUP_PGPASSWORD=... ./scripts/backup-postgres.sh ./ba
 | HR.Contracts | `hr_contracts_db` |
 | Payroll | `payroll_db` |
 | Keycloak | `keycloak_db` |
-| … | القائمة الكاملة في `scripts/backup-postgres.sh` |
+| … | كل قاعدة على العنقود ما عدا القوالب (`scripts/ops070-backup.sh` يقرأ القائمة من العنقود نفسه) |
 
 ## PITR (إنتاج Kubernetes)
 
@@ -34,9 +34,9 @@ CloudNativePG: `barmanObjectStore` + `ScheduledBackup` في `deploy/k8s/data/bas
 
 ### ربط تشغيلي
 
-1. **Compose:** `--profile backup` → `postgres-backup` (+ MinIO عند التفعيل).
+1. **Compose:** خدمة `hrm-backup` في كل نشر (PLAN-70؛ حلّت محل ملفي التعريف `backup` و`minio`).
 2. **k8s:** CNPG ScheduledBackup + CronJobs لـMinIO/Keycloak.
-3. **Offsite:** `scripts/backup-offsite-sync.sh` يرفع الأشجار المحلية إلى `s3://hrm-backups/`.
+3. **Offsite:** `restic copy` إلى `BACKUP_OFFSITE_REPOSITORY` حين يسمّي المالك مزوّداً (D-OPS-5)؛ البيانات تخرج مشفّرة.
 4. **اختبار استعادة:** شهرياً — انظر [OPS_BACKUP_VERIFICATION.md](./OPS_BACKUP_VERIFICATION.md).
 
 ## استعادة dump

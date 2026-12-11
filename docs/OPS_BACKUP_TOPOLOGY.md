@@ -59,7 +59,7 @@ SQL: [`scripts/sql/create-hrm-backup-role.sql`](../scripts/sql/create-hrm-backup
 ## كتالوج
 
 ملف JSONL (سطر لكل أثر): `takenAt`, `component`, `path`, `checksumSha256`, `bytes`, `expiresAt`, `status`.  
-تحديثه من `backup-postgres.sh` / `backup-minio.sh` / Jobs k8s.  
+تحديثه على المضيف الواحد من `hrm-backup` (PLAN-70: سطر واحد لكل تشغيل، انظر القسم أدناه) / Jobs k8s.  
 IT.Infra `BackupJobs` يزامن الحالة من الكتالوج عند `Run` (لا ينفّذ dump داخل الويب).
 
 ## جرد قواعد PostgreSQL (مصادر الحقيقة)

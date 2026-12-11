@@ -163,3 +163,19 @@ Started (UTC): 2026-12-11T08:47:42Z
 - Server changes: none. Open: P6 runs the stage locally (twice), its negatives, the second project; P8 the server drill.
 - Finished (UTC): 2026-12-11T12:37:49Z
 - Next: commit P4, then P5 (the old scripts and the docs), then P6 (local stack).
+
+## P5 — old paths removed, docs (status: done)
+- Removed: scripts/backup-postgres.sh, scripts/lib/backup-catalog.sh, scripts/backup-minio.sh, scripts/backup-offsite-sync.sh,
+  scripts/backup-all-databases.ps1, scripts/verify-restore-relationships.sh (acceptance-backup-restore.ps1 and
+  docker-compose.dr-drill.yml went with P4, whose test asserts them gone). Kept with their callers: restore-pitr-drill.sh,
+  restore-minio-drill.sh (the k8s path), restore-postgres.sh (one dump into one database, no default user).
+- Left as written: dated studies and reports that name the old scripts (PRG_002's gap study, plan33/plan38 reports) and the
+  committed acceptance-evidence (never touched) — they record the past state.
+- Docs: topology, verification (items unticked until evidence; key custody and the owner's command), BIA (single host RPO
+  ≤ 24 h, RTO ≤ 4 h), DR verification (drills table), OPS_VPS_SINGLE_HOST (operator: backup, restore with --secrets-dir,
+  drill, removal), NETWORK_MATRIX, PRODUCTION_RUNBOOK/CUTOVER, DATABASE_MIGRATION_POLICY, ADR-OPS-003, BACKUP_POSTGRES,
+  SECURITY_REVIEW_CHECKLIST, TENANT_MIGRATION_RUNBOOK, USER_GUIDE_AR, BUSINESS_PLAN_REPORT, 05-TRACEABILITY. Measured values
+  come in P9.
+- Tests: the full unit run above ran with these deletions and docs in the tree.
+- Finished (UTC): 2026-12-11T12:38:30Z
+- Next: P6 — the acceptance prod-like stack locally, the prodlike-restore stage twice.

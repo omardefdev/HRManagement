@@ -69,7 +69,7 @@
 - **30+** وثيقة فنية وتشغيلية (`USER_GUIDE_AR.md`، `SECURITY_REVIEW_CHECKLIST.md`، `PILOT_DEPLOYMENT.md`، `EXTERNAL_INTEGRATIONS.md`، إلخ)
 - خط CI/CD + 13 مخطط ERD
 - ملف `LICENSE` + `THIRD_PARTY_LICENSES.md`
-- سكربتات نشر ونسخ احتياطي (`deploy-organization.ps1`، `backup-all-databases.ps1`)
+- سكربتات نشر ونسخ احتياطي (`deploy-organization.ps1`، خدمة `hrm-backup` للنسخ الليلي و`ops070-restore.sh` للاستعادة)
 - Prometheus + Grafana + Alertmanager في `docker-compose.observability.yml`
 
 ---

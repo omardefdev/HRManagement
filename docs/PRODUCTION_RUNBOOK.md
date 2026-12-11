@@ -59,7 +59,7 @@ Copy [`.env.example`](../.env.example) to `.env` and fill all secrets before pro
 ### Deploy steps
 
 1. Tag release (`v*`) or trigger `deploy` workflow with `action=deploy`.
-2. **Backup** affected databases (`bash scripts/backup-postgres.sh`).
+2. **Backup**: on the single host, `docker exec hrm-backup backup-now` (PLAN-70: the whole verified set, not only the databases).
 3. **Migrate** — automatic: `hrm-bootstrap` (PLAN-38) migrates on the host during `up`; the GitHub runner `migrate` job was removed (it could not reach the closed PostgreSQL).
 4. **Pull** GHCR images on target host using `IMAGE_TAG` + `docker-compose.images.yml`.
 5. **Rolling update** via `docker compose ... up -d --remove-orphans`.
@@ -168,20 +168,18 @@ Production deploys use **immutable SHA tags** from GHCR (never `:latest`). Compo
 ### Automated
 
 ```bash
-# One-shot Postgres (16 DBs incl. file_storage_db) + catalog/checksums
-bash scripts/backup-postgres.sh ./backups/postgres
-
-# MinIO object mirror (prefer backup-reader keys)
-bash scripts/backup-minio.sh
-
-# Daily sidecars (production compose profile)
-docker compose ... --profile backup up -d postgres-backup minio-backup
+# PLAN-70: the nightly backup runs in every deploy (service hrm-backup, no profile); run one now:
+docker exec hrm-backup backup-now
+# Its health (the one rule the container's health check and the smoke use):
+docker exec hrm-backup /opt/hrm-backup/verify-backup-catalog.sh
 ```
 
-PLAN-38: `postgres-backup` connects as the read-only `hrm_backup` role (`pg_read_all_data` + `BYPASSRLS`, created by
-`hrm-bootstrap`) with `POSTGRES_BACKUP_PASSWORD`, never the administrator. Scheduling and restore drills: wave 2 (OPS-E).
-
-Backs up **all 16 databases** listed in `deploy/bootstrap/ensure-databases.sql` (including `file_storage_db`). Retention: `BACKUP_RETENTION_DAYS` (default 30 / warm tier). See [OPS_BACKUP_TOPOLOGY.md](./OPS_BACKUP_TOPOLOGY.md).
+`hrm-backup` connects as the read-only `hrm_backup` role (`pg_read_all_data` + `BYPASSRLS`, created by `hrm-bootstrap`) with
+`POSTGRES_BACKUP_PASSWORD`, never the administrator. The set: every database of the cluster with each table's count in the
+dump's own snapshot, the roles, the documents, the fifteen key rings, the server's `.env` — verified, then an encrypted
+`restic` snapshot (retention 14 daily / 8 weekly / 12 monthly; a weekly `restic check`). Restore: `scripts/ops070-restore.sh`
+([OPS_VPS_SINGLE_HOST.md](./OPS_VPS_SINGLE_HOST.md)). Object storage (MinIO) backup is not built; `hrm-backup` refuses to run
+while File.Storage is not on its Local provider. See [OPS_BACKUP_TOPOLOGY.md](./OPS_BACKUP_TOPOLOGY.md).
 
 ### Manual
 
@@ -289,7 +287,7 @@ Webhook default → `alert-sink`; production may mount Slack/Teams URL. Maintena
 - [ ] Keycloak realm/clients/roles configured
 - [ ] Gateway YARP clusters point to internal Docker DNS
 - [ ] TLS termination at reverse proxy; `UseForwardedHeaders=true`
-- [ ] Backup cron or `postgres-backup` profile enabled
+- [ ] `hrm-backup` healthy and `backup-nightly` passing in the smoke (PLAN-70)
 - [ ] Seq receiving logs from all services
 - [ ] Prometheus scraping `/metrics` on all 15 hosts (+ rabbitmq/postgres exporters)
 - [ ] Tempo receiving OTLP traces; Grafana service map usable
