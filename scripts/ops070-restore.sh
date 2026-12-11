@@ -43,8 +43,7 @@ umask 077
 
 STEPS=(read env volumes databases bootstrap start verify)
 REPOSITORY="" PROJECT="" TARGET_ENV="" SNAPSHOT="" CHAIN="single-host" COMPOSE_FILES="" DRILL=0 SERVICES="" INTO_EMPTY=0 ALLOW_MIGRATIONS=0
-UNTIL="" FROM="" WORK_DIR="" RESULT="" BACKUP_IMAGE="" MIGRATE_IMAGE="" RELEASE_DIR="$(pwd)" RELEASE_TAG="" KEEP_WORK=0 REMOVE=0
-SECRETS_DIR=""
+SECRETS_DIR="" UNTIL="" FROM="" WORK_DIR="" RESULT="" BACKUP_IMAGE="" MIGRATE_IMAGE="" RELEASE_DIR="$(pwd)" RELEASE_TAG="" KEEP_WORK=0 REMOVE=0
 WAIT_SECONDS="${HRM_RESTORE_WAIT_SECONDS:-1800}"
 
 die() { printf '[ops070-restore] ERROR (%s): %s\n' "${CURRENT_STEP:-args}" "$*" >&2; record_step "${CURRENT_STEP:-args}" failed "$*"; write_result false; exit 1; }

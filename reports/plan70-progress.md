@@ -313,3 +313,30 @@ Started (UTC): 2026-12-11T08:47:42Z
   fresh clone; prepush), release/plan-70, the PR.
 - 21:10Z: P7 — origin/main not moved (in HEAD). Local CI steps started in a fresh clone of 9409d03f (/home/omar/plan70-ci-clone; run-steps.sh --all --continue-on-error --skip "Verify Docker builds"; compiler servers and node reuse off; summary artifacts/plan70/ci-local-run1).
 - 21:12Z: that run stopped by PID tree (the pre-push check needs the summary of the pushed head: the CI steps run on release/plan-70's head, as PLAN-69's did).
+- 21:12Z: release/plan-70 = 92c4b58e (origin/main + the feature --no-ff + reports/plan70-pr.md). Local CI steps started in a fresh clone of it (/home/omar/plan70-ci-clone; --all --continue-on-error --skip "Verify Docker builds"; compiler servers and node reuse off).
+
+## P8 — the demo server (started beside P7's local CI run)
+Server changes, each with its undo, as made:
+- 21:13:37Z backup /opt/hrm/backups/pre-plan70-20261211T211337Z (700; files 600): pg_dumpall.sql 143,588,481 bytes, 17 CREATE
+  DATABASE, the completion line, env.backup (from /opt/hrm/shared/.env), SHA256SUMS verified. Undo: delete the folder.
+Read-only (21:11Z): running 86c218698944 (on origin/main), 21 containers (seq without a health check), disk 24 GB free, 17.4 GB
+memory available, load 4.5.
+- 21:16-21:19Z, today's (removed) scripts in the lab, from git (1e9e93b5), against two throwaway PostgreSQL 16 servers (16
+  databases owned by a migrator role, hr_core_db's table under ENABLE+FORCE, a policy and an app grant): backup-postgres.sh as
+  hrm_backup → 16 dumps, 16 catalog lines, exit 0 — no roles, no hrm_admin/postgres databases, no documents, key rings or
+  .env, no counts; restore-postgres.sh --create-db into an empty server → "Restore complete", but the table is owned by the
+  administrator (source: hr_core_migrator), its ACL is empty (hr_core_app's grant gone), and no application role exists:
+  the applications could not read their own data. ENABLE+FORCE and the policy came back. Lab removed.
+- 21:38Z: disk at 4.9 GB during the CI run (the clone's build + the other project's target at 20.8 GB): this plan's hr-migrate:local image removed (5.15 GB; rebuildable, not used by any CI step here).
+  Then this plan's build cache pruned (leaves first, entries since 10:19Z only): 13 GB free.
+- 21:16-22:46Z, the local CI steps on release/plan-70's head 92c4b58e (fresh clone, compiler servers and node reuse off):
+  5405 s; 92 passed, 1 failed for this machine ("Generate coverage report": the global reportgenerator started under the
+  system's .NET 9 — no DOTNET_ROOT; rerun alone in the clone with DOTNET_ROOT=$HOME/.dotnet → passed, as PLAN-64/68), 1 not
+  run ("Verify Docker builds", --skip: every image was built from this tree in P6, CI builds them, and P-2's 12 GB for an
+  image build was not free here). Final: 93 passed, 1 not run. Unit 8122/8122, architecture 447, integration 718 (+4
+  skipped), Testcontainers 400 (+1), the Release build with -warnaserror among them.
+- Pre-push (plan035-prepush.ps1 -AllowNotRun "Verify Docker builds" -Branch release/plan-70): gitleaks, actionlint, cilocal,
+  forbidden, nonprod, signatures — PASS.
+- 22:47Z release/plan-70 pushed (92c4b58e; the owner's token for that command, the active gh account unchanged); PR #75
+  https://github.com/omardefdev/HRManagement/pull/75 opened; its CI run 48892370132. 22:48:50Z GHCR build of release/plan-70:
+  deploy.yml run 48892406778 (action=build, tag 92c4b58ee5a6).
