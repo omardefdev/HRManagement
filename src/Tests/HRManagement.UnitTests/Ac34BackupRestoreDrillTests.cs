@@ -75,6 +75,9 @@ public class Ac34BackupRestoreDrillTests
         Assert.Contains("\"down\", \"--volumes\", \"--remove-orphans\"", drillScript);
         Assert.Contains("--repository \"${DrillDir}/offsite/repository\"", drillScript);
         Assert.Contains("measured_restore_seconds", drillScript);
+        // AC-34 reads the seconds as integers; PowerShell writes a rounded double as 384.0 (run 5 of the local drill, P6).
+        Assert.Contains("$measured = [int][math]::Round(", drillScript);
+        Assert.Contains("$extra.snapshotAgeSeconds = [int][math]::Round(", drillScript);
         // P-7: the catalog read before the backup equals the one after the restore, as hrm_backup (never the administrator),
         // through the ops tool (an acceptance script reads no .sql file, AcceptanceScriptSqlWriteTests).
         Assert.Contains("scripts/ops070-catalog-fingerprint.sh", drillScript);
@@ -84,5 +87,21 @@ public class Ac34BackupRestoreDrillTests
         var fingerprint = global::System.IO.File.ReadAllText(Path.Combine(Root, "scripts", "ops070-catalog-fingerprint.sh"));
         Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(fingerprint, "psql -X -At -v ON_ERROR_STOP=1 -U hrm_backup ").Count);
         Assert.DoesNotContain("POSTGRES_USER", fingerprint);
+    }
+
+    [Fact]
+    public void Every_library_function_the_drill_calls_is_defined_in_what_it_dot_sources()
+    {
+        // Run 2 of the local drill (P6): the drill called Write-AcceptanceJsonFile without loading acceptance-stage-lib.ps1, so a
+        // failed drill wrote no drill-result.json and AC-34 read "Blocked" instead of the failure.
+        var drill = global::System.IO.File.ReadAllText(Path.Combine(Root, "scripts", "ci", "acceptance-restore-drill.ps1"));
+        var sourced = System.Text.RegularExpressions.Regex.Matches(drill, @"^\. \(Join-Path .*""(?<f>[\w-]+\.ps1)""\)\s*$", System.Text.RegularExpressions.RegexOptions.Multiline)
+            .Select(m => m.Groups["f"].Value).ToList();
+        var defined = string.Join("\n", sourced.Select(f => new[] { Path.Combine(Root, "scripts", f), Path.Combine(Root, "scripts", "ci", f) }
+            .First(global::System.IO.File.Exists)).Select(global::System.IO.File.ReadAllText)) + "\n" + drill;
+        var called = System.Text.RegularExpressions.Regex.Matches(drill, @"\b(?:Import|Get|Write|Read|Invoke|Test|Add|Set)-(?:Acceptance|Hrm)\w+")
+            .Select(m => m.Value).Distinct().ToList();
+        Assert.NotEmpty(called);
+        Assert.All(called, f => Assert.Matches($@"function {f}\b", defined));
     }
 }

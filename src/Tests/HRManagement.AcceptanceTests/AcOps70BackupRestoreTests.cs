@@ -575,8 +575,15 @@ public class AcOps70BackupRestoreTests
             async Task<string> Subnet(string network) => (await RunAsync("docker", null, TimeSpan.FromMinutes(1), "network", "inspect", "-f", "{{range .IPAM.Config}}{{.Subnet}}{{end}}", network)).Output.Trim();
             var sourceSubnet = await Subnet($"{Project}_default");
             var drillSubnet = await Subnet($"{project}_default");
-            var sourcePeers = await Peers(Project);
+            // The drill's HR.Core opens its own broker connection once its bus is up (a busy host delays it): up to three minutes.
             var drillPeers = await Peers(project);
+            for (var i = 0; i < 18 && Ips(drillPeers).Count == 0; i++)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(10));
+                drillPeers = await Peers(project);
+            }
+
+            var sourcePeers = await Peers(Project);
             var core = (await RunAsync("docker", null, TimeSpan.FromMinutes(1), "ps", "-q", "--filter", $"label=com.docker.compose.project={project}", "--filter", "label=com.docker.compose.service=hr-core-web")).Output.Trim();
             var drillPg = (await RunAsync("docker", null, TimeSpan.FromMinutes(1), "ps", "-q", "--filter", $"label=com.docker.compose.project={project}", "--filter", "label=com.docker.compose.service=postgresql")).Output.Trim();
             // The drill's own database, read as hrm_backup (never the administrator): the candidate notifications by status, now and

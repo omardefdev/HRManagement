@@ -12,7 +12,10 @@
 #   6. catalog  the catalog fingerprint (scripts/ops070-catalog-fingerprint.sh, read as hrm_backup: roles and their
 #               attributes, memberships, every database's owner and ACL, every relation's owner, ACL, row security and FORCE,
 #               every policy, schema and function) equals the one read before the backup, line for line.
-#   7. result   drill-result.json: each step's seconds, measured_restore_seconds, the snapshot's id and age, the databases and
+#   7. counts   scripts/acceptance-verify.ps1 (-OperationalRun) read just before the backup (once every outbox drained: nothing in
+#               flight) and again on the restored system: every DATA-* count equal (DATA-AUTH, DATA-DIRECTORY, DATA-SEPARATION and
+#               the others, the Before half's own rows included) and the same checks failing, none more.
+#   8. result   drill-result.json: each step's seconds, measured_restore_seconds, the snapshot's id and age, the databases and
 #               volumes restored, the restore's own result (restore-result.json), the catalog line, every check.
 # The repository's key is made here at run time (HRM_DRILL_RESTIC_PASSWORD), reaches docker through the environment only, and
 # is never printed or written. ASCII only; PowerShell 5.1 syntax (run by pwsh 7 on the runners).
@@ -33,6 +36,7 @@ if ([string]::IsNullOrWhiteSpace($RepoRoot)) { $RepoRoot = Split-Path -Parent (S
 Set-Location $RepoRoot
 . (Join-Path (Join-Path $RepoRoot "scripts") "acceptance-evidence-lib.ps1")
 . (Join-Path (Join-Path $RepoRoot "scripts") "acceptance-local-env.ps1")
+. (Join-Path $PSScriptRoot "acceptance-stage-lib.ps1")
 
 if ([string]::IsNullOrWhiteSpace($DrillDir)) {
     $base = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } elseif ($env:TMPDIR) { $env:TMPDIR } else { "/tmp" }
@@ -50,7 +54,7 @@ $started = (Get-Date).ToUniversalTime()
 
 function Add-Step {
     param([string]$Name, [datetime]$From, [string]$Status, [string]$Detail)
-    [void]$steps.Add([ordered]@{ name = $Name; status = $Status; seconds = [math]::Round(((Get-Date).ToUniversalTime() - $From).TotalSeconds); detail = $Detail })
+    [void]$steps.Add([ordered]@{ name = $Name; status = $Status; seconds = [int][math]::Round(((Get-Date).ToUniversalTime() - $From).TotalSeconds); detail = $Detail })
     Write-Host "== drill step $Name : $Status ($Detail)"
 }
 
@@ -75,6 +79,40 @@ function Read-CatalogFingerprint {
     $lines = @(Get-Content -LiteralPath $file | Where-Object { $_ })
     if ($lines.Count -eq 0) { throw "catalog fingerprint ($Label): no line read" }
     return ,$lines
+}
+
+function Wait-OutboxesDrained {
+    # Every OutboxMessage/OutboxState table of the cluster empty (read as hrm_backup), up to five minutes: nothing in flight.
+    param([string]$Label)
+    $ErrorActionPreference = "Continue"
+    $pg = @(docker ps -q --filter "label=com.docker.compose.project=$project" --filter "label=com.docker.compose.service=postgresql" | Where-Object { $_ })[0]
+    $dbs = @(& docker exec $pg psql -X -At -U hrm_backup -d postgres -c "SELECT datname FROM pg_database WHERE NOT datistemplate AND datallowconn ORDER BY 1" | Where-Object { $_ })
+    $deadline = (Get-Date).AddMinutes(5)
+    do {
+        $pending = 0
+        foreach ($db in $dbs) {
+            $exists = [string](& docker exec $pg psql -X -At -U hrm_backup -d $db -c "SELECT to_regclass('public.""OutboxMessage""') IS NOT NULL")
+            if ($exists.Trim() -ne "t") { continue }
+            $pending += [int]([string](& docker exec $pg psql -X -At -U hrm_backup -d $db -c 'SELECT count(*) FROM public."OutboxMessage"')).Trim()
+        }
+        if ($pending -gt 0) { Start-Sleep -Seconds 5 }
+    } while ($pending -gt 0 -and (Get-Date) -lt $deadline)
+    if ($pending -gt 0) { throw "outbox messages still waiting $Label after five minutes: $pending" }
+}
+
+function Invoke-Verification {
+    # scripts/acceptance-verify.ps1 -OperationalRun on the project: its DATA-* counts and the ids of its failed checks.
+    param([string]$Label)
+    $dir = Join-Path $DrillDir "verify-$Label"
+    $ErrorActionPreference = "Continue"
+    $out = & pwsh -NoProfile -File (Join-Path $RepoRoot "scripts/acceptance-verify.ps1") -ComposeProjectName $project -OperationalRun -OutputDirectory $dir 2>&1 | Out-String
+    Set-Content -LiteralPath (Join-Path $DrillDir "verify-$Label.log") -Value $out -Encoding UTF8
+    $file = Join-Path $dir "acceptance-v2-verification.json"
+    if (-not (Test-Path -LiteralPath $file)) { throw "scripts/acceptance-verify.ps1 ($Label) wrote no result: $(($out -split "`n" | Select-Object -Last 3) -join ' ; ')" }
+    $report = Get-Content -LiteralPath $file -Raw | ConvertFrom-Json
+    $counts = [ordered]@{}
+    foreach ($check in @($report.checks)) { if ([string]$check.id -like "DATA-*") { $counts[[string]$check.id] = [string]$check.actual } }
+    return [pscustomobject]@{ Counts = $counts; Failed = @(@($report.checks) | Where-Object { -not $_.passed } | ForEach-Object { [string]$_.id }) }
 }
 
 function Get-Sha256Hex([string[]]$Lines) {
@@ -114,6 +152,9 @@ $extra = @{}
 try {
     # ------------------------------------------------------------------------------------------------------------- 1 backup
     $t = (Get-Date).ToUniversalTime()
+    # The counts just before the backup: first every outbox drained (the Before half's messages delivered), then the verification.
+    Wait-OutboxesDrained -Label "before the backup"
+    $verificationBefore = Invoke-Verification -Label "before"
     $fingerprintBefore = Read-CatalogFingerprint -Label "before"
     $backup = Invoke-Compose -Arguments @("run", "--rm", "--no-deps", "--entrypoint", "/opt/hrm-backup/ops070-backup.sh", "hrm-backup") -Extra @("docker-compose.acceptance-restore.yml")
     Set-Content -LiteralPath (Join-Path $DrillDir "backup.log") -Value $backup.Output -Encoding ASCII
@@ -192,7 +233,7 @@ try {
         catch { Start-Sleep -Seconds 3 }
     }
     if ($null -eq $signedIn) { throw "no sign-in of $Persona succeeded within 300 s after the restore" }
-    $measured = [math]::Round(($signedIn - $restoreStart).TotalSeconds)
+    $measured = [int][math]::Round(($signedIn - $restoreStart).TotalSeconds)
     Add-Step -Name "sign-in" -From $t -Status "ok" -Detail "$Persona signed in and read HR.Core through the gateway"
     $checks.signIn = [ordered]@{ persona = $Persona; firstSuccessUtc = $signedIn.ToString("yyyy-MM-ddTHH:mm:ssZ") }
 
@@ -212,6 +253,23 @@ try {
     if ($differences.Count -gt 0) { throw "the catalog after the restore differs from the one before the backup in $($differences.Count) line(s): $(($differences | Select-Object -First 3) -join ' ; ')" }
     Add-Step -Name "catalog" -From $t -Status "ok" -Detail "$($fingerprintAfter.Count) catalog lines (roles, memberships, owners, ACLs, row security, FORCE, policies, functions) equal to the ones before the backup"
 
+    # ------------------------------------------------------------------------------------------------------------- 7 counts
+    $t = (Get-Date).ToUniversalTime()
+    Wait-OutboxesDrained -Label "after the restore"
+    $verificationAfter = Invoke-Verification -Label "after"
+    $countDifferences = @($verificationBefore.Counts.Keys | Where-Object { $verificationAfter.Counts[$_] -ne $verificationBefore.Counts[$_] } |
+            ForEach-Object { "$($_): $($verificationBefore.Counts[$_]) -> $($verificationAfter.Counts[$_])" })
+    $newFailures = @($verificationAfter.Failed | Where-Object { $verificationBefore.Failed -notcontains $_ })
+    $checks.seededCounts = [ordered]@{
+        compared = $verificationBefore.Counts.Count; equal = ($countDifferences.Count -eq 0 -and $verificationBefore.Counts.Count -gt 0); differences = $countDifferences
+        auth = $verificationAfter.Counts["DATA-AUTH"]; directory = $verificationAfter.Counts["DATA-DIRECTORY"]; separation = $verificationAfter.Counts["DATA-SEPARATION"]
+        failedBefore = $verificationBefore.Failed; failedAfter = $verificationAfter.Failed; newFailures = $newFailures
+    }
+    if ($verificationBefore.Counts.Count -eq 0) { throw "the verification before the backup holds no DATA-* count" }
+    if ($countDifferences.Count -gt 0) { throw "the seeded counts differ after the restore: $($countDifferences -join '; ')" }
+    if ($newFailures.Count -gt 0) { throw "checks of scripts/acceptance-verify.ps1 that passed before the backup fail on the restored system: $($newFailures -join ', ')" }
+    Add-Step -Name "counts" -From $t -Status "ok" -Detail "$($verificationBefore.Counts.Count) DATA-* counts (DATA-AUTH $($verificationAfter.Counts['DATA-AUTH']), DATA-DIRECTORY $($verificationAfter.Counts['DATA-DIRECTORY']), DATA-SEPARATION $($verificationAfter.Counts['DATA-SEPARATION'])) equal to the ones just before the backup, no new failed check"
+
     # pwsh 7's ConvertFrom-Json already made a DateTime of the ISO time; Windows PowerShell 5.1 leaves the string ("...Z").
     $snapshotValue = $extra.restoreResult.snapshotTimeUtc
     $snapshotTime = if ($snapshotValue -is [datetime]) { $snapshotValue.ToUniversalTime() } else {
@@ -220,7 +278,7 @@ try {
     $extra.measured_restore_seconds = $measured
     $extra.restoreStartedUtc = $restoreStart.ToString("yyyy-MM-ddTHH:mm:ssZ")
     $extra.snapshotId = [string]$extra.restoreResult.snapshotId
-    $extra.snapshotAgeSeconds = [math]::Round(($restoreStart - $snapshotTime).TotalSeconds)
+    $extra.snapshotAgeSeconds = [int][math]::Round(($restoreStart - $snapshotTime).TotalSeconds)
     $extra.databasesRestored = [int]$extra.restoreResult.databasesRestored
     $extra.volumesRestored = [int]$extra.restoreResult.volumesRestored
     Write-Result -Ok $true -Extra $extra

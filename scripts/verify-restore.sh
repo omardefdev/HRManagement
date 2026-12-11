@@ -65,18 +65,23 @@ SQL
       jq -c 'select(.want != null and (.got == null or .got < .want))' "${work}/${db}.cmp.jsonl" >> "${work}/mismatches.jsonl"
       jq -c 'select(.want == null or (.got != null and .got > .want))' "${work}/${db}.cmp.jsonl" >> "${work}/grown.jsonl"
     fi
-    # TEN-002C: every table with a TenantId column is under ENABLE + FORCE row security with a policy.
-    "${q[@]}" -d "${db}" -F $'\t' <<'SQL' | while IFS=$'\t' read -r t ena force pol; do
+    # TEN-002C: every table with a TenantId column is under ENABLE + FORCE row security with a policy, except the tables
+    # excluded by name (global by design) and MassTransit's own: the list of TenantRlsExclusions.cs (a unit test compares them).
+    "${q[@]}" -d "${db}" -F $'\t' > "${work}/${db}.rls.tsv" <<'SQL' || { echo "row security of ${db} could not be read" >&2; fail=1; }
 SELECT c.relname, c.relrowsecurity, c.relforcerowsecurity, (SELECT count(*) FROM pg_policy p WHERE p.polrelid = c.oid)
   FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
  WHERE c.relkind IN ('r', 'p') AND n.nspname = 'public'
    AND EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'TenantId' AND NOT a.attisdropped)
+   AND c.relname NOT IN ('Tenants', 'TenantAssignmentRules', 'TenantQuarantineEntries', 'SodRules', 'ConflictingRolePairs', 'AuditLogs', 'EntityAuditLogs')
+   AND c.relname !~ '^(InboxState|OutboxState|OutboxMessage)'
  ORDER BY 1;
 SQL
+    while IFS=$'\t' read -r t ena force pol; do
+      [[ -n "${t}" ]] || continue
       if [[ "${ena}" != "t" || "${force}" != "t" || "${pol}" == "0" ]]; then
         jq -cn --arg db "${db}" --arg t "${t}" --arg e "${ena}" --arg f "${force}" --arg p "${pol}" '{db:$db, table:$t, enable:$e, force:$f, policies:($p|tonumber)}' >> "${work}/rls.jsonl"
       fi
-    done
+    done < "${work}/${db}.rls.tsv"
   done
   mism="$(wc -l < "${work}/mismatches.jsonl")"; grown="$(wc -l < "${work}/grown.jsonl")"
   local rls_bad; rls_bad="$(wc -l < "${work}/rls.jsonl")"
@@ -85,7 +90,10 @@ SQL
 
   # Cross-service references, with the in-flight rule (the earliest dump start of the set).
   local earliest; earliest="$(jq -r '[.databases[].dumpStartedUtc] | min' "${manifest}")"
-  "${q[@]}" -d hr_core_db -c 'SELECT "Id"::text FROM public."Employees"' 2>/dev/null | sort > "${work}/employees.txt" || : > "${work}/employees.txt"
+  if ! "${q[@]}" -d hr_core_db -c 'SELECT "Id"::text FROM public."Employees"' > "${work}/employees.raw" 2> "${work}/employees.err"; then
+    echo "hr_core_db's employees could not be read: $(tail -1 "${work}/employees.err")" >&2; fail=1; : > "${work}/employees.raw"
+  fi
+  sort "${work}/employees.raw" > "${work}/employees.txt"
   : > "${work}/refs.jsonl"
   local spec rdb rtable has_created
   for spec in 'payroll_db|SalaryLines' 'admin_db|AssetAssignments'; do
@@ -201,7 +209,7 @@ started_at=$(date -u +%s)
 cleanup() {
   if [[ "${KEEP}" -eq 0 ]]; then
     psql -h "${HOST}" -p "${PORT}" -U "${USER_NAME}" -d postgres -q \
-      -c "DROP DATABASE IF EXISTS \"${DRILL_DB}\" WITH (FORCE);" >/dev/null 2>&1 || true
+      -c "DROP DATABASE IF EXISTS \"${DRILL_DB}\" WITH (FORCE);" >/dev/null 2>&1 || echo "verify-restore: WARNING the scratch database ${DRILL_DB} could not be dropped" >&2
   fi
 }
 trap cleanup EXIT

@@ -143,4 +143,20 @@ public sealed class Ops070BackupSetTests
         Assert.Contains("BACKUP_OFFSITE_REPOSITORY", deploy);
         Assert.Contains("docker-compose.backup-offsite.yml", deploy);
     }
+
+    [Fact]
+    public void The_restores_row_security_check_excludes_exactly_the_products_tables()
+    {
+        // Run 1 of the local drill (P6): the check named the 14 AuditLogs tables, which TEN-002C leaves without row security by
+        // design. The restore's check now reads the same exclusions as the product (TenantRlsExclusions.cs).
+        var script = global::System.IO.File.ReadAllText(Path.Combine(Root, "scripts", "verify-restore.sh"));
+        var notIn = Regex.Match(script, @"AND c\.relname NOT IN \((?<names>[^)]*)\)");
+        Assert.True(notIn.Success, "verify-restore.sh has no NOT IN list of excluded tables");
+        var names = Regex.Matches(notIn.Groups["names"].Value, "'(?<n>[^']+)'").Select(m => m.Groups["n"].Value).ToList();
+        Assert.Equal(HRManagement.ServiceDefaults.Tenancy.TenantRlsExclusions.Tables.Order(StringComparer.Ordinal), names.Order(StringComparer.Ordinal));
+        var prefixes = Regex.Match(script, @"AND c\.relname !~ '\^\((?<p>[^)]*)\)'");
+        Assert.True(prefixes.Success, "verify-restore.sh has no excluded prefixes");
+        Assert.Equal(HRManagement.ServiceDefaults.Tenancy.TenantRlsExclusions.TablePrefixes.Order(StringComparer.Ordinal),
+            prefixes.Groups["p"].Value.Split('|').Order(StringComparer.Ordinal));
+    }
 }

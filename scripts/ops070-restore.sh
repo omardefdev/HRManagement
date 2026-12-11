@@ -495,31 +495,68 @@ if should_run bootstrap; then
 fi
 
 # ------------------------------------------------------------------------------------------------------------ 6 start
+# Name what refused: a container that exited, restarts, is unhealthy or never finished starting, with its own refusal line
+# (the key-ring canary of HR.Core, AC-OPS-70e, says "حلقة مفاتيح حماية البيانات لا تطابق البيانات المخزنة").
+collect_refusals() {
+  : > "$STATE/refusals.txt"
+  local c st line
+  for c in $(dc ps -a -q); do
+    st="$(docker inspect -f '{{index .Config.Labels "com.docker.compose.service"}} {{.State.Status}} exit={{.State.ExitCode}} restarts={{.RestartCount}} {{if .State.Health}}{{.State.Health.Status}}{{end}}' "$c")"
+    case "$st" in
+      *" running exit=0 restarts=0 healthy"|*" exited exit=0 "*) continue;;
+    esac
+    # A running application without a health check that logged its start is not a refusal.
+    docker logs --tail 400 "$c" > "$STATE/container.log" 2>&1
+    case "$st" in
+      *-web" running exit=0 restarts=0 "|hr-gateway" running exit=0 restarts=0 ") grep -q 'Application started' "$STATE/container.log" && continue;;
+      *" running exit=0 restarts=0 ") continue;;
+    esac
+    # The canary's own line first, then any other refusal; never a stack frame ("   at ...").
+    line="$(grep_or_none -vE '^[[:space:]]+at ' "$STATE/container.log" | grep_or_none -E 'EmployeePiiKeyRingCanary|حلقة مفاتيح' | tail -1 | cut -c1-300)"
+    [ -n "$line" ] || line="$(grep_or_none -vE '^[[:space:]]+at ' "$STATE/container.log" | grep_or_none -E 'DataProtection|Unhandled exception|refus|FATAL' | tail -1 | cut -c1-300)"
+    printf '%s: %s\n' "$st" "${line:-no refusal line in its log}" >> "$STATE/refusals.txt"
+  done
+  rm -f "$STATE/container.log"
+  fact refusals "\"$(json_escape "$(paste -sd ';' "$STATE/refusals.txt")")\""
+}
+
 if should_run start; then
   begin start
+  started_at="$(date -u +%s)"
   # shellcheck disable=SC2086
   if ! dc up -d --wait --wait-timeout "$WAIT_SECONDS" $SERVICES > "$STATE/up.log" 2>&1; then
-    # Name what refused: a container that exited, restarts or is unhealthy, with its own refusal line (the key-ring canary of
-    # HR.Core, AC-OPS-70e, says "حلقة مفاتيح حماية البيانات لا تطابق البيانات المخزنة").
-    : > "$STATE/refusals.txt"
-    for c in $(dc ps -a -q); do
-      st="$(docker inspect -f '{{index .Config.Labels "com.docker.compose.service"}} {{.State.Status}} exit={{.State.ExitCode}} restarts={{.RestartCount}} {{if .State.Health}}{{.State.Health.Status}}{{end}}' "$c")"
-      case "$st" in
-        *" running exit=0 restarts=0 healthy"|*" running exit=0 restarts=0 "|*" exited exit=0 "*) continue;;
-      esac
-      # The canary's own line first, then any other refusal; never a stack frame ("   at ...").
-      docker logs --tail 400 "$c" > "$STATE/container.log" 2>&1
-      line="$(grep_or_none -vE '^[[:space:]]+at ' "$STATE/container.log" | grep_or_none -E 'EmployeePiiKeyRingCanary|حلقة مفاتيح' | tail -1 | cut -c1-300)"
-      [ -n "$line" ] || line="$(grep_or_none -vE '^[[:space:]]+at ' "$STATE/container.log" | grep_or_none -E 'DataProtection|Unhandled exception|refus|FATAL' | tail -1 | cut -c1-300)"
-      printf '%s: %s\n' "$st" "${line:-no refusal line in its log}" >> "$STATE/refusals.txt"
-    done
-    rm -f "$STATE/container.log"
-    fact refusals "\"$(json_escape "$(paste -sd ';' "$STATE/refusals.txt")")\""
+    collect_refusals
     die "the chain did not become healthy in ${WAIT_SECONDS}s: $(tail -2 "$STATE/up.log" | paste -sd ' ') | $(paste -sd ';' "$STATE/refusals.txt")"
   fi
+  # --wait proves "healthy" only where a service has a health check; the acceptance chain's applications have none, so there
+  # "running" could still end in a refusal of a start-up check (the key-ring canary). An application (*-web, hr-gateway)
+  # without a health check counts once its host logged "Application started"; one that exits or restarts three times, or is
+  # not started within the same wait, is a refusal.
+  while :; do
+    waiting=0; looping=0
+    for c in $(dc ps -a -q); do
+      svc="$(docker inspect -f '{{index .Config.Labels "com.docker.compose.service"}}' "$c")"
+      case "$svc" in *-web|hr-gateway) ;; *) continue;; esac
+      read -r status restarts health <<< "$(docker inspect -f '{{.State.Status}} {{.RestartCount}} {{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$c")"
+      [ "$restarts" -lt 3 ] && [ "$status" != exited ] && [ "$status" != dead ] || { looping=$((looping + 1)); continue; }
+      if [ "$health" = none ]; then
+        docker logs "$c" > "$STATE/app.log" 2>&1
+        grep -q 'Application started' "$STATE/app.log" || waiting=$((waiting + 1))
+      elif [ "$health" != healthy ]; then
+        waiting=$((waiting + 1))
+      fi
+    done
+    rm -f "$STATE/app.log"
+    [ "$looping" = 0 ] && [ "$waiting" = 0 ] && break
+    if [ "$looping" -gt 0 ] || [ $(( $(date -u +%s) - started_at )) -ge "$WAIT_SECONDS" ]; then
+      collect_refusals
+      die "the chain's applications did not all start ($looping stopped or restarting, $waiting not started within ${WAIT_SECONDS}s): $(paste -sd ';' "$STATE/refusals.txt")"
+    fi
+    sleep 5
+  done
   started="$(dc ps --status running -q | wc -l)"
   fact servicesStarted "\"$(json_escape "${SERVICES:-the whole chain}")\""
-  done_step "$started container(s) running and healthy (${SERVICES:-the whole chain})"
+  done_step "$started container(s) running; every application healthy or started (${SERVICES:-the whole chain})"
 fi
 
 # ----------------------------------------------------------------------------------------------------------- 7 verify

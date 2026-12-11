@@ -18,7 +18,7 @@ public class Ac34BackupRestoreLiveTests
 {
     private const string Ac = "AC-34";
     private const string Writer = "scripts/ci/acceptance-restore-drill.ps1";
-    private static readonly string[] DrillSteps = ["backup", "loss", "restore", "ready", "sign-in", "catalog"];
+    private static readonly string[] DrillSteps = ["backup", "loss", "restore", "ready", "sign-in", "catalog", "counts"];
     private static readonly string[] RestoreSteps = ["read", "env", "volumes", "databases", "bootstrap", "start", "verify"];
 
     /// <summary>The stage's own limit (ci.yml, the acceptance-stage matrix): the drill must restore well inside it.</summary>
@@ -90,6 +90,12 @@ public class Ac34BackupRestoreLiveTests
         Assert.True(fingerprint.GetProperty("roles").GetInt32() > 10, "too few roles in the fingerprint");
         Assert.True(fingerprint.GetProperty("policies").GetInt32() > 0, "no row-security policy in the fingerprint");
         Assert.True(fingerprint.GetProperty("forcedRelations").GetInt32() > 0, "no relation with FORCE ROW LEVEL SECURITY in the fingerprint");
+
+        // The counts of scripts/acceptance-verify.ps1 just before the backup and on the restored system: equal, no new failed check (P-12).
+        var seeded = result.GetProperty("checks").GetProperty("seededCounts");
+        Assert.True(seeded.GetProperty("equal").GetBoolean(), "the seeded counts differ: " + seeded.GetProperty("differences"));
+        Assert.True(seeded.GetProperty("compared").GetInt32() > 40, "too few seeded counts compared");
+        Assert.Equal(0, seeded.GetProperty("newFailures").GetArrayLength());
 
         // Every database of the cluster, each table's count equal to the manifest's, row security and the roles' connections.
         var databases = restore.GetProperty("manifest").GetProperty("databases").GetInt32();
