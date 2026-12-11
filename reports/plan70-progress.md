@@ -311,3 +311,5 @@ Started (UTC): 2026-12-11T08:47:42Z
 - Finished (UTC): 2026-12-11T21:06:30Z
 - Next: P7 — main (not moved at 13:29Z; check again), local gates (Testcontainers done above; build; the local CI steps in a
   fresh clone; prepush), release/plan-70, the PR.
+- 21:10Z: P7 — origin/main not moved (in HEAD). Local CI steps started in a fresh clone of 9409d03f (/home/omar/plan70-ci-clone; run-steps.sh --all --continue-on-error --skip "Verify Docker builds"; compiler servers and node reuse off; summary artifacts/plan70/ci-local-run1).
+- 21:12Z: that run stopped by PID tree (the pre-push check needs the summary of the pushed head: the CI steps run on release/plan-70's head, as PLAN-69's did).
