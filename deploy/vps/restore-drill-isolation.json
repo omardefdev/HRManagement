@@ -1,0 +1,260 @@
+{
+  "comment": "PLAN-70 (P-8, AC-OPS-70f): every outward effect of a started system and every background job, with what keeps it inside a restore drill. docker-compose.restore-drill.yml applies it; Ops070RestoreDrillIsolationTests keeps the two equal and fails on a new job or a new outward URL until it is listed here. Read with docs/OPS_BACKUP_TOPOLOGY.md (Outward effects).",
+  "drillOverlay": "docker-compose.restore-drill.yml",
+  "effects": [
+    {
+      "id": "candidate-mail-sms",
+      "what": "candidate e-mail (SMTP) and SMS from HR.Core",
+      "services": [
+        "hr-core-web"
+      ],
+      "key": "Notifications__Candidate__Provider",
+      "drillValue": "None"
+    },
+    {
+      "id": "siem-webhook",
+      "what": "the gateway's SIEM alert webhook",
+      "services": [
+        "hr-gateway"
+      ],
+      "key": "SecurityAudit__DetectorEnabled",
+      "drillValue": "false"
+    },
+    {
+      "id": "seq",
+      "what": "log shipping to Seq (the live system's Seq is on the same host)",
+      "services": [
+        "hr-gateway",
+        "hr-core-web",
+        "hr-contracts-web",
+        "hr-health-web",
+        "hr-movements-web",
+        "hr-training-web",
+        "payroll-web",
+        "idcard-web",
+        "records-archive-web",
+        "admin-logistics-web",
+        "it-infra-web",
+        "dev-analytics-web",
+        "compliance-web",
+        "auth-directory-web",
+        "file-storage-web"
+      ],
+      "key": "Serilog__SeqUrl",
+      "drillValue": ""
+    },
+    {
+      "id": "otlp",
+      "what": "OpenTelemetry export",
+      "services": [
+        "hr-gateway",
+        "hr-core-web",
+        "hr-contracts-web",
+        "hr-health-web",
+        "hr-movements-web",
+        "hr-training-web",
+        "payroll-web",
+        "idcard-web",
+        "records-archive-web",
+        "admin-logistics-web",
+        "it-infra-web",
+        "dev-analytics-web",
+        "compliance-web",
+        "auth-directory-web",
+        "file-storage-web"
+      ],
+      "key": "OpenTelemetry__Enabled",
+      "drillValue": "false"
+    },
+    {
+      "id": "otlp-endpoint",
+      "what": "OpenTelemetry endpoint",
+      "services": [
+        "hr-gateway",
+        "hr-core-web",
+        "hr-contracts-web",
+        "hr-health-web",
+        "hr-movements-web",
+        "hr-training-web",
+        "payroll-web",
+        "idcard-web",
+        "records-archive-web",
+        "admin-logistics-web",
+        "it-infra-web",
+        "dev-analytics-web",
+        "compliance-web",
+        "auth-directory-web",
+        "file-storage-web"
+      ],
+      "key": "OTEL_EXPORTER_OTLP_ENDPOINT",
+      "drillValue": ""
+    },
+    {
+      "id": "acme",
+      "what": "Let's Encrypt (ACME) from the edge",
+      "services": [
+        "edge"
+      ],
+      "key": "CADDY_SITE_TLS",
+      "drillValue": "tls internal"
+    },
+    {
+      "id": "acme-ca",
+      "what": "the ACME directory",
+      "services": [
+        "edge"
+      ],
+      "key": "HRM_ACME_CA",
+      "drillValue": ""
+    },
+    {
+      "id": "gateway-proxy-trust",
+      "what": "the gateway trusts only the drill edge's address",
+      "services": [
+        "hr-gateway"
+      ],
+      "key": "ForwardedHeaders__KnownProxies",
+      "drillValue": "${HRM_DRILL_EDGE_IP:-172.29.0.10}"
+    }
+  ],
+  "structural": [
+    "no container_name: every fixed name of the chain is reset (the live system owns hrm-*)",
+    "the edge publishes 127.0.0.1:HRM_DRILL_EDGE_PORT only, on a subnet of its own (HRM_DRILL_EDGE_SUBNET)",
+    "seq and hrm-backup never start in a drill (profile never-in-a-restore-drill)",
+    "every URL in the chain's environment points at a service of the project, at localhost, or at the drill's own APP_DOMAIN/SSO_DOMAIN",
+    "the broker, Keycloak and PostgreSQL are the project's own (compose service names on the project's networks)"
+  ],
+  "jobs": [
+    {
+      "class": "AssetApprovalStartRetryJob",
+      "hold": "shared"
+    },
+    {
+      "class": "WorkflowApprovalSweepJob",
+      "hold": "shared"
+    },
+    {
+      "class": "FileGarbageCollectorJob",
+      "hold": "shared"
+    },
+    {
+      "class": "CandidateNotificationJob",
+      "hold": "switch",
+      "service": "hr-core-web",
+      "key": "Recruitment__Jobs__CandidateNotificationsEnabled"
+    },
+    {
+      "class": "CandidateRetentionJob",
+      "hold": "switch",
+      "service": "hr-core-web",
+      "key": "Recruitment__Jobs__CandidateRetentionEnabled"
+    },
+    {
+      "class": "RecruitmentIntakeCloseJob",
+      "hold": "switch",
+      "service": "hr-core-web",
+      "key": "Recruitment__Jobs__IntakeCloseEnabled"
+    },
+    {
+      "class": "RecruitmentOfferExpiryJob",
+      "hold": "switch",
+      "service": "hr-core-web",
+      "key": "Recruitment__Jobs__OfferExpiryEnabled"
+    },
+    {
+      "class": "RecruitmentReserveExpiryJob",
+      "hold": "switch",
+      "service": "hr-core-web",
+      "key": "Recruitment__Jobs__ReserveExpiryEnabled"
+    },
+    {
+      "class": "WorkflowOutcomeReconciliationJob",
+      "hold": "switch",
+      "service": "hr-core-web",
+      "key": "Workflow__Reconciliation__Enabled"
+    },
+    {
+      "class": "LeaveScheduleReconcilerJob",
+      "hold": "switch",
+      "service": "hr-core-web",
+      "key": "LeaveScheduleReconciler__Enabled"
+    },
+    {
+      "class": "FileReferenceOutboxDispatcherJob",
+      "hold": "switch",
+      "service": "hr-core-web",
+      "key": "FileReferenceOutbox__Enabled"
+    },
+    {
+      "class": "HireCommencementWatchJob",
+      "hold": "switch",
+      "service": "hr-contracts-web",
+      "key": "Recruitment__Jobs__CommencementWatchEnabled"
+    },
+    {
+      "class": "PayProfileChangeActivationJob",
+      "hold": "switch",
+      "service": "payroll-web",
+      "key": "Payroll__SalaryChange__Activation__Enabled"
+    },
+    {
+      "class": "IdentityLeaverReconciliationJob",
+      "hold": "switch",
+      "service": "auth-directory-web",
+      "key": "Keycloak__DirectorySync__Reconcile__Enabled"
+    },
+    {
+      "class": "SiemDetectorService",
+      "hold": "switch",
+      "service": "hr-gateway",
+      "key": "SecurityAudit__DetectorEnabled"
+    },
+    {
+      "class": "GatewayAuditRetentionService",
+      "hold": "switch",
+      "service": "hr-gateway",
+      "key": "AuditRetention__Enabled"
+    },
+    {
+      "class": "InboxRetentionHostedService",
+      "hold": "switch",
+      "service": "*",
+      "key": "Inbox__EnableRetention"
+    },
+    {
+      "class": "AuditWormExporter",
+      "hold": "in-project",
+      "reason": "writes the gateway's daily audit export inside its own container"
+    },
+    {
+      "class": "FileScanProcessorJob",
+      "hold": "in-project",
+      "reason": "scans pending files with the drill's own ClamAV"
+    },
+    {
+      "class": "GatewayAuditQueue",
+      "hold": "in-project",
+      "reason": "writes the audit rows of the drill's own requests"
+    },
+    {
+      "class": "GatewayUserNameWriter",
+      "hold": "in-project",
+      "reason": "records user names of the drill's own sign-ins"
+    },
+    {
+      "class": "KnownTenantRegistrationService",
+      "hold": "in-project",
+      "reason": "reads the agency list from the drill's own HR.Core"
+    },
+    {
+      "class": "OutboxMetricsHostedService",
+      "hold": "in-project",
+      "reason": "reads outbox counts for metrics"
+    },
+    {
+      "class": "LeaderElectionBackgroundService",
+      "hold": "abstract",
+      "reason": "an unused abstract base class"
+    }
+  ]
+}

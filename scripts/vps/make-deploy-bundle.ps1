@@ -76,8 +76,18 @@ $BundleFiles = @(
     # PLAN-38: init-secrets.sh reads the broker users' password variables from the matrix.
     'deploy/bootstrap/rabbitmq-users.json',
     'docker/init-service-roles.sh',
-    'scripts/backup-postgres.sh',
-    'scripts/lib/backup-catalog.sh'
+    # PLAN-70: the off-site route of hrm-backup (added by remote-deploy.sh only with BACKUP_OFFSITE_REPOSITORY), the restore in
+    # one command with its drill overlay and verification, and the key rings' own tools (docs/OPS_VPS_SINGLE_HOST.md).
+    'docker-compose.backup-offsite.yml',
+    'docker-compose.restore-drill.yml',
+    'scripts/ops070-restore.sh',
+    'scripts/verify-restore.sh',
+    'scripts/verify-restore-relationships.sql',
+    'scripts/verify-backup-catalog.sh',
+    'scripts/lib/ops070-catalog.sh',
+    'scripts/lib/ops070-manifest.sh',
+    'deploy/vps/export-dp-keys.sh',
+    'deploy/vps/make-dp-cert.sh'
 )
 
 Push-Location $repoRoot

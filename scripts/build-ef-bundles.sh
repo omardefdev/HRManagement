@@ -32,6 +32,9 @@ bundle_args=()
 [ "${SELF_CONTAINED}" = "1" ] && bundle_args+=(--self-contained)
 
 mkdir -p "${OUT_DIR}"
+# PLAN-70: the bundles' migration ids, beside (not inside) the bundle folder.
+MIGRATIONS_DIR="${EFMIGRATIONS_DIR:-$(dirname "${OUT_DIR}")/efmigrations}"
+mkdir -p "${MIGRATIONS_DIR}"
 
 dotnet tool restore >/dev/null
 
@@ -80,6 +83,23 @@ for entry in "${BUNDLES[@]}"; do
     echo "ERROR: Failed to build efbundle for ${name}"
     exit 1
   fi
+  # PLAN-70 (P-7): the migration ids this bundle applies, one per line ($MIGRATIONS_DIR/<name>.txt). A restore compares
+  # them with the snapshot's own history: a snapshot older than the release has migrations to apply (--allow-migrations), one
+  # newer than the release holds an id the release does not know (refused by name).
+  if ! dotnet ef migrations list \
+      --project "${project}" \
+      --startup-project "${startup}" \
+      --configuration Release \
+      --no-build \
+      --no-connect \
+      --json ${RID:+--runtime "${RID}"} > "${MIGRATIONS_DIR}/${name}.json"; then
+    echo "ERROR: Failed to list the migrations of ${name}"
+    exit 1
+  fi
+  grep -oE '"id": *"[^"]+"' "${MIGRATIONS_DIR}/${name}.json" | sed -E 's/^"id": *"([^"]+)"$/\1/' > "${MIGRATIONS_DIR}/${name}.txt"
+  rm -f "${MIGRATIONS_DIR}/${name}.json"
+  [ -s "${MIGRATIONS_DIR}/${name}.txt" ] || { echo "ERROR: ${name} lists no migration"; exit 1; }
+  echo "  ${name}: $(wc -l < "${MIGRATIONS_DIR}/${name}.txt") migrations listed"
 done
 
 echo "All EF bundles written to ${OUT_DIR}"

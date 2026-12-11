@@ -32,6 +32,8 @@ RUN apt-get -o Acquire::Retries=5 update \
     && psql --version
 WORKDIR /app
 COPY --from=build /out/efbundles/ /app/efbundles/
+# PLAN-70 (P-7): each bundle's migration ids (/app/efmigrations/<bundle>.txt), read by scripts/ops070-restore.sh.
+COPY --from=build /out/efmigrations/ /app/efmigrations/
 COPY deploy/bootstrap/ /app/bootstrap/
 COPY scripts/run-migrations.sh /app/scripts/run-migrations.sh
 COPY scripts/sql/ /app/scripts/sql/
