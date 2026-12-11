@@ -32,8 +32,9 @@ public class Ac06TransferAccessTests
         var toUnit = AcceptanceSeedIds.Br2OrgUnitId;
         var tag = V1Evidence.RunTag("AC-06");
         s.Steps("""
-            1. hr_core_db: a seeded employee of BR1's subtree, active, classified law50, not one of the seed's fixed ids, with no open
-               transfer (hr_movements_db) and no separation (hr_contracts_db), at random among them: a different one each run.
+            1. hr_core_db: a seeded employee of BR1's subtree, active, classified law50, not one of the seed's fixed ids, with no
+               movement the execute gate refuses (hr_movements_db: a transfer pending, approved or executed, a secondment or a loan
+               approved or active) and no separation (hr_contracts_db), at random among them: a different one each run.
             2. Before: br1-mgr's lookup of him -> 200, br2-mgr's -> 403.
             3. a-movements records a transfer BR1 -> BR2 effective today; a-management-approver approves it (another person); a-movements
                executes it.
@@ -61,7 +62,17 @@ public class Ac06TransferAccessTests
         var transfer = await V1Evidence.TextAsync(MovementsDb, $"SELECT COALESCE((SELECT \"Id\"::text FROM \"TransferRequests\" WHERE \"Reason\"='{tag}'), '');");
         Assert.True(Guid.TryParse(transfer, out _), "the transfer was not recorded");
         await s["a-management-approver"].PostAsync("approve", $"ui/hr-movements/TransferRequests/Approve/{transfer}", $"ui/hr-movements/TransferRequests/Details/{transfer}", []);
-        await s["a-movements"].PostAsync("execute", $"ui/hr-movements/TransferRequests/Execute/{transfer}", $"ui/hr-movements/TransferRequests/Details/{transfer}", []);
+        var executePage = await s["a-movements"].PostAsync("execute", $"ui/hr-movements/TransferRequests/Execute/{transfer}", $"ui/hr-movements/TransferRequests/Details/{transfer}", []);
+        // The execute commits its transition in the request: a refused one (a gate's message on the details page) leaves the request
+        // Approved and starts no saga. Say which gate at once instead of waiting out the saga window.
+        var statusAfterExecute = await V1Evidence.TextAsync(MovementsDb, $"SELECT COALESCE((SELECT \"Status\"::text FROM \"TransferRequests\" WHERE \"Id\"='{transfer}'), '');");
+        if (statusAfterExecute != Executed)
+        {
+            var alert = System.Text.RegularExpressions.Regex.Match(executePage, @"alert-(?:danger|warning)[^>]*>\s*<i[^>]*></i>\s*([^<]+)<");
+            var refusal = alert.Success ? alert.Groups[1].Value.Trim() : "no alert on the details page";
+            s.Checks(new { employee, transfer, statusAfterExecute, executeRefusal = refusal });
+            Assert.Fail($"The execute of transfer {transfer} was refused (status {statusAfterExecute}): {refusal}");
+        }
 
         var saga = await UntilAsync("the transfer saga's end", () => V1Evidence.TextAsync(MovementsDb,
             "SELECT COALESCE((SELECT \"CurrentState\" || '|' || \"CompletedParties\" || '|' || COALESCE(\"LastFaultParty\",'') " +
@@ -120,8 +131,16 @@ public class Ac06TransferAccessTests
             $"WHERE e.\"TenantId\"='{AcceptanceSeedIds.AgencyAId:D}' AND e.\"CurrentStatus\" = 0 AND lower(r.\"Status\") = 'active' AND r.\"LegalRegimeId\" = 'law50' " +
             "AND o.\"MaterializedPath\" LIKE (SELECT COALESCE(NULLIF(\"MaterializedPath\", ''), '/' || \"Id\"::text || '/') FROM \"OrgUnits\" " +
             $"WHERE \"Id\"='{AcceptanceSeedIds.Br1OrgUnitId:D}') || '%' AND e.\"Id\"::text NOT IN ({fixedIds}) ORDER BY random() LIMIT 40) x;");
+        // The execute gate (MovementWorkflowRules.HasConcurrentMovementConflict) refuses an employee with another transfer Approved (1)
+        // or Executed (4), or a secondment or a loan Approved (1) or Active (2), none cancelled; the acceptance seed gives some
+        // employees such movements (DemoMovementsSeeder). A pending transfer (0) is left out too, as before. In main's run 48665817885
+        // the repeat pass's execute redirected, the request stayed Approved and no saga started; this pick did not rule the conflict
+        // out, and the check after the execute names the gate if any refuses again.
         var moving = await V1Evidence.IdsAsync(MovementsDb,
-            "SELECT COALESCE(string_agg(DISTINCT \"EmployeeId\"::text, ','), '') FROM \"TransferRequests\" WHERE \"Status\" IN (0, 1);");
+            "SELECT COALESCE(string_agg(DISTINCT x.id, ','), '') FROM (" +
+            "SELECT \"EmployeeId\"::text AS id FROM \"TransferRequests\" WHERE NOT \"IsCancelled\" AND \"Status\" IN (0, 1, 4) " +
+            "UNION SELECT \"EmployeeId\"::text FROM \"SecondmentRequests\" WHERE NOT \"IsCancelled\" AND \"Status\" IN (1, 2) " +
+            "UNION SELECT \"EmployeeId\"::text FROM \"LoanAssignmentRequests\" WHERE NOT \"IsCancelled\" AND \"Status\" IN (1, 2)) x;");
         var leaving = await V1Evidence.IdsAsync("hr_contracts_db",
             "SELECT COALESCE(string_agg(DISTINCT \"EmployeeId\"::text, ','), '') FROM \"SeparationRecords\";");
         var pick = candidates.Split(',', StringSplitOptions.RemoveEmptyEntries)
