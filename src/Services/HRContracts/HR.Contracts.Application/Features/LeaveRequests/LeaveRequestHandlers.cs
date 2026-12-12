@@ -14,7 +14,35 @@ using HRManagement.SharedKernel.ViewModels;
 
 namespace HR.Contracts.Application.Features.LeaveRequests;
 
-public record GetLeaveRequestsQuery : IRequest<IReadOnlyList<LeaveRequest>>;
+/// <summary>PLAN-71 (§6, P-9): the list's filters.</summary>
+public sealed record LeaveRequestFilter(
+    HRManagement.SharedKernel.Enums.ApprovalStatus? Status = null,
+    LeaveType? LeaveType = null,
+    Guid? EmployeeId = null,
+    DateOnly? From = null,
+    DateOnly? To = null);
+
+/// <summary>A page of leave requests and the total the filters and the scope select.</summary>
+public sealed record LeaveRequestPage(IReadOnlyList<LeaveRequest> Items, int Total, int Page, int PageSize)
+{
+    public int Pages => PageSize <= 0 ? 1 : Math.Max(1, (Total + PageSize - 1) / PageSize);
+}
+
+/// <summary>
+/// PLAN-71 (§6, P-9): the leave list at an agency's scale — the filters, the caller's allowed units (<paramref name="AllowedOrgUnitIds"/>,
+/// null for an unrestricted caller) and the page are all in one database query with a limit, and the total is counted there; nothing is
+/// filtered in memory. Newest start first.
+/// </summary>
+public record GetLeaveRequestsQuery(LeaveRequestFilter Filter, IReadOnlyCollection<Guid>? AllowedOrgUnitIds, int Page = 1, int PageSize = 50)
+    : IRequest<LeaveRequestPage>;
+
+/// <summary>
+/// PLAN-71 (§6, P-9): «بانتظار اعتمادي» — the pending requests in the caller's scope that he may decide: not his own leave
+/// (<paramref name="ApproverEmployeeId"/>) and not one he recorded (<paramref name="ApproverUserId"/>), which the approval would refuse;
+/// oldest first, paged in the query.
+/// </summary>
+public record GetPendingForApproverQuery(Guid? ApproverUserId, Guid? ApproverEmployeeId, IReadOnlyCollection<Guid>? AllowedOrgUnitIds, int Page = 1, int PageSize = 50)
+    : IRequest<LeaveRequestPage>;
 public record GetLeaveRequestByIdQuery(Guid Id) : IRequest<LeaveRequest?>;
 public record CreateLeaveRequestCommand(LeaveRequestDto Model) : IRequest<Guid>;
 public record UpdateLeaveRequestCommand(Guid Id, LeaveRequestDto Model) : IRequest<bool>;
@@ -38,10 +66,53 @@ public class LeaveRequestDtoValidator : AbstractValidator<LeaveRequestDto>
     }
 }
 
-public class GetLeaveRequestsHandler(IContractsRepository repository) : IRequestHandler<GetLeaveRequestsQuery, IReadOnlyList<LeaveRequest>>
+public class GetLeaveRequestsHandler(IContractsRepository repository)
+    : IRequestHandler<GetLeaveRequestsQuery, LeaveRequestPage>, IRequestHandler<GetPendingForApproverQuery, LeaveRequestPage>
 {
-    public async Task<IReadOnlyList<LeaveRequest>> Handle(GetLeaveRequestsQuery request, CancellationToken cancellationToken) =>
-        await repository.LeaveRequests.AsNoTracking().OrderByDescending(x => x.StartDate).Take(SearchFilterBase.MaxPageSize).ToListAsync(cancellationToken);
+    /// <summary>The largest page.</summary>
+    public const int MaxPageSize = SearchFilterBase.MaxPageSize;
+
+    /// <summary>A request is in a restricted caller's scope by its unit (as its own page checks it).</summary>
+    public static IQueryable<LeaveRequest> InScope(IQueryable<LeaveRequest> query, IReadOnlyCollection<Guid>? allowedOrgUnitIds) =>
+        allowedOrgUnitIds is null ? query : query.Where(x => x.OrgUnitId.HasValue && allowedOrgUnitIds.Contains(x.OrgUnitId.Value));
+
+    public async Task<LeaveRequestPage> Handle(GetLeaveRequestsQuery request, CancellationToken cancellationToken)
+    {
+        var f = request.Filter;
+        var query = InScope(repository.LeaveRequests.AsNoTracking(), request.AllowedOrgUnitIds);
+        if (f.Status is { } status)
+            query = query.Where(x => x.Status == status);
+        if (f.LeaveType is { } type)
+            query = query.Where(x => x.LeaveType == type);
+        if (f.EmployeeId is { } employee)
+            query = query.Where(x => x.EmployeeId == employee);
+        if (f.From is { } from)
+            query = query.Where(x => x.EndDate >= from);
+        if (f.To is { } to)
+            query = query.Where(x => x.StartDate <= to);
+        return await PageAsync(query.OrderByDescending(x => x.StartDate).ThenBy(x => x.Id), request.Page, request.PageSize, cancellationToken);
+    }
+
+    public async Task<LeaveRequestPage> Handle(GetPendingForApproverQuery request, CancellationToken cancellationToken)
+    {
+        var query = InScope(repository.LeaveRequests.AsNoTracking(), request.AllowedOrgUnitIds)
+            .Where(x => x.Status == HRManagement.SharedKernel.Enums.ApprovalStatus.Pending);
+        if (request.ApproverEmployeeId is { } own)
+            query = query.Where(x => x.EmployeeId != own);
+        if (request.ApproverUserId is { } recorder)
+            query = query.Where(x => x.CreatedBy == null || x.CreatedBy != recorder);
+        return await PageAsync(query.OrderBy(x => x.CreatedAt).ThenBy(x => x.Id), request.Page, request.PageSize, cancellationToken);
+    }
+
+    private static async Task<LeaveRequestPage> PageAsync(IOrderedQueryable<LeaveRequest> query, int page, int pageSize, CancellationToken ct)
+    {
+        pageSize = Math.Clamp(pageSize, 1, MaxPageSize);
+        var total = await query.CountAsync(ct);
+        var pages = Math.Max(1, (total + pageSize - 1) / pageSize);
+        page = Math.Clamp(page, 1, pages);
+        var items = await query.Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
+        return new LeaveRequestPage(items, total, page, pageSize);
+    }
 }
 
 public class GetLeaveRequestByIdHandler(IContractsRepository repository) : IRequestHandler<GetLeaveRequestByIdQuery, LeaveRequest?>

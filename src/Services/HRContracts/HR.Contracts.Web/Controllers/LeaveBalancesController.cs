@@ -54,7 +54,14 @@ public class LeaveBalancesController : Controller
         _clock = clock;
     }
 
-    public async Task<IActionResult> Index(Guid? employeeId, int? year, LeaveType? leaveType)
+    /// <summary>The list's page size.</summary>
+    public const int PageSize = 50;
+
+    /// <summary>
+    /// PLAN-71 (§6, P-9): the balances of a year — filters, the caller's scope (always) and the page in one query, with the total. A balance
+    /// of a type that no longer uses one (P-8) is shown as not in use.
+    /// </summary>
+    public async Task<IActionResult> Index(Guid? employeeId, int? year, LeaveType? leaveType, int page = 1)
     {
         var scope = await OrgScopeResolver.GetAllowedOrgUnitIdsAsync(User, _db.OrgUnitSnapshots);
         if (this.ForbidIfOrgScopeDenied(scope) is { } scopeDenied)
@@ -67,13 +74,13 @@ public class LeaveBalancesController : Controller
                 return empDenied;
         }
 
-        var currentYear = year ?? DateTime.UtcNow.Year;
+        var currentYear = year ?? LeaveYearClock.Today(_clock).Year;
         var query = _repo.LeaveBalances.AsNoTracking().Where(b => b.Year == currentYear);
         if (employeeId.HasValue)
             query = query.Where(b => b.EmployeeId == employeeId.Value);
         if (leaveType.HasValue)
             query = query.Where(b => b.LeaveType == leaveType.Value);
-        else if (scope.MustFilter)
+        if (scope.MustFilter)
         {
             var allowedEmployees = _db.EmployeeOrgUnitSnapshots.AsNoTracking()
                 .Where(e => e.PrimaryOrgUnitId.HasValue && scope.AllowedOrgUnitIds.Contains(e.PrimaryOrgUnitId.Value))
@@ -81,10 +88,20 @@ public class LeaveBalancesController : Controller
             query = query.Where(b => allowedEmployees.Contains(b.EmployeeId));
         }
 
-        var balances = await query.OrderBy(b => b.EmployeeId).ThenBy(b => b.LeaveType).Take(SearchFilterBase.MaxPageSize).ToListAsync();
+        var total = await query.CountAsync();
+        var pages = Math.Max(1, (total + PageSize - 1) / PageSize);
+        page = Math.Clamp(page, 1, pages);
+        var balances = await query.OrderBy(b => b.EmployeeId).ThenBy(b => b.LeaveType).Skip((page - 1) * PageSize).Take(PageSize).ToListAsync();
+        var policies = await _repo.LeavePolicies.AsNoTracking().ToListAsync();
+        ViewBag.NotInUse = Enum.GetValues<LeaveType>()
+            .Where(t => !HR.Contracts.Domain.Services.LeaveAndAdvanceRules.UsesBalance(policies.FirstOrDefault(p => p.LeaveType == t), t))
+            .ToHashSet();
         ViewBag.Year = currentYear;
         ViewBag.EmployeeId = employeeId;
         ViewBag.LeaveTypeFilter = leaveType;
+        ViewBag.Total = total;
+        ViewBag.Page = page;
+        ViewBag.Pages = pages;
         var nameIds = balances.Select(b => b.EmployeeId).ToList();
         if (employeeId.HasValue)
             nameIds.Add(employeeId.Value);

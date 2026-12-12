@@ -53,7 +53,7 @@ internal static class Lva071Pg
         AppServices(app, settings).BuildServiceProvider();
 
     /// <summary>The services of <see cref="AppProvider"/>, for a test that adds its own.</summary>
-    public static ServiceCollection AppServices(string app, IDictionary<string, string?>? settings = null)
+    public static ServiceCollection AppServices(string app, IDictionary<string, string?>? settings = null, params Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor[] extra)
     {
         var services = new ServiceCollection();
         services.AddLogging();
@@ -69,7 +69,8 @@ internal static class Lva071Pg
             .AddInterceptors(
                 sp.GetRequiredService<AuditSaveChangesInterceptor>(),
                 sp.GetRequiredService<TenantIdStampInterceptor>(),
-                sp.GetRequiredService<NpgsqlTenantSessionInterceptor>()));
+                sp.GetRequiredService<NpgsqlTenantSessionInterceptor>())
+            .AddInterceptors(extra));
         services.AddScoped<IContractsRepository, ContractsRepository>();
         return services;
     }

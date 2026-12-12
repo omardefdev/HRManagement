@@ -40,28 +40,49 @@ public class LeaveRequestsController : Controller
         return Guid.TryParse(v, out var g) ? g : null;
     }
 
-    public async Task<IActionResult> Index(ApprovalStatus? status, LeaveType? leaveType, Guid? employeeId)
+    /// <summary>PLAN-71 (§6, P-9): the list — filters, scope and page in one query, the total counted there; nothing filtered in memory.</summary>
+    public async Task<IActionResult> Index(ApprovalStatus? status, LeaveType? leaveType, Guid? employeeId, DateOnly? from, DateOnly? to, int page = 1)
     {
         var scope = await OrgScopeResolver.GetAllowedOrgUnitIdsAsync(User, _db.OrgUnitSnapshots);
         if (scope.IsDenied) return Forbid();
-        var items = await _mediator.Send(new GetLeaveRequestsQuery());
-        if (scope.MustFilter)
-            items = items.Where(x => x.OrgUnitId.HasValue && scope.AllowedOrgUnitIds.Contains(x.OrgUnitId.Value)).ToList();
-        if (status.HasValue)
-            items = items.Where(x => x.Status == status.Value).ToList();
-        if (leaveType.HasValue)
-            items = items.Where(x => x.LeaveType == leaveType.Value).ToList();
-        if (employeeId.HasValue)
-            items = items.Where(x => x.EmployeeId == employeeId.Value).ToList();
+        var result = await _mediator.Send(new GetLeaveRequestsQuery(
+            new LeaveRequestFilter(status, leaveType, employeeId, from, to),
+            scope.MustFilter ? scope.AllowedOrgUnitIds.ToList() : null,
+            page,
+            PageSize));
 
         ViewBag.StatusFilter = status;
         ViewBag.LeaveTypeFilter = leaveType;
         ViewBag.EmployeeId = employeeId;
-        var nameIds = items.Select(x => x.EmployeeId).ToList();
+        ViewBag.From = from;
+        ViewBag.To = to;
+        var nameIds = result.Items.Select(x => x.EmployeeId).ToList();
         if (employeeId.HasValue)
             nameIds.Add(employeeId.Value);
         ViewBag.EmployeeNames = await ResolveEmployeeNamesAsync(nameIds);
-        return View(items);
+        return View(result);
+    }
+
+    /// <summary>The list's page size.</summary>
+    public const int PageSize = 50;
+
+    /// <summary>
+    /// PLAN-71 (§6, P-9): «بانتظار اعتمادي» — the pending requests in the caller's scope that he may decide (not his own leave, not one he
+    /// recorded), oldest first, paged in the query.
+    /// </summary>
+    [Authorize(Policy = HrManagementPolicies.HrContractsApprove)]
+    public async Task<IActionResult> Pending(int page = 1)
+    {
+        var scope = await OrgScopeResolver.GetAllowedOrgUnitIdsAsync(User, _db.OrgUnitSnapshots);
+        if (scope.IsDenied) return Forbid();
+        var result = await _mediator.Send(new GetPendingForApproverQuery(
+            ParseUserId(User),
+            HrOrgScopeVisibility.GetEmployeeId(User),
+            scope.MustFilter ? scope.AllowedOrgUnitIds.ToList() : null,
+            page,
+            PageSize));
+        ViewBag.EmployeeNames = await ResolveEmployeeNamesAsync(result.Items.Select(x => x.EmployeeId));
+        return View(result);
     }
 
     private async Task<Dictionary<Guid, string>> ResolveEmployeeNamesAsync(IEnumerable<Guid> ids)

@@ -6,6 +6,10 @@
                         ?? new Dictionary<Guid, string>();
     Guid? filterEmployee = ViewBag.EmployeeId as Guid?;
     var leaveTypeFilter = ViewBag.LeaveTypeFilter as LeaveType?;
+    var notInUse = ViewBag.NotInUse as IReadOnlySet<LeaveType> ?? new HashSet<LeaveType>();
+    var total = (int)(ViewBag.Total ?? 0);
+    var currentPage = (int)(ViewBag.Page ?? 1);
+    var pageCount = (int)(ViewBag.Pages ?? 1);
 }
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
@@ -47,6 +51,8 @@
                 <button type="submit" class="btn btn-outline-primary btn-sm"><i class="fas fa-search"></i> بحث</button>
             </div>
         </form>
+        <div class="alert alert-info mb-2">قيم الاستحقاق مؤقتة حتى يصدر الكتالوج القانوني للإجازات؛ وهي قيمة سياسة الجهة بنسبة ما يقع من السنة بعد تاريخ التعيين.</div>
+        <p class="mb-0 text-muted">العدد: @total — الصفحة @currentPage من @pageCount</p>
     </div>
     <div class="card-body p-0 border-top-0 pt-0">
         <table class="table table-striped mb-0">
@@ -60,7 +66,10 @@
                     var barColor = pct > 80 ? "bg-danger" : pct > 50 ? "bg-warning" : "bg-success";
                     <tr>
                         <td>@await Html.PartialAsync("_EmployeeDisplayName", new EmployeeDisplayNameModel(b.EmployeeId, employeeNames.GetValueOrDefault(b.EmployeeId)))</td>
-                        <td>@Html.HrEnumDisplay(b.LeaveType)</td>
+                        <td>
+                            @Html.HrEnumDisplay(b.LeaveType)
+                            @if (notInUse.Contains(b.LeaveType)) { <span class="badge bg-secondary">غير مستخدم</span> }
+                        </td>
                         <td>@b.Year</td>
                         <td>@b.TotalEntitlement</td>
                         <td>@b.Used</td>
@@ -77,4 +86,11 @@
             </tbody>
         </table>
     </div>
+    @if (pageCount > 1)
+    {
+        <div class="card-footer d-flex gap-2">
+            @if (currentPage > 1) { <a asp-action="Index" asp-route-page="@(currentPage - 1)" asp-route-year="@ViewBag.Year" asp-route-employeeId="@filterEmployee" asp-route-leaveType="@leaveTypeFilter" class="btn btn-outline-secondary btn-sm">السابق</a> }
+            @if (currentPage < pageCount) { <a asp-action="Index" asp-route-page="@(currentPage + 1)" asp-route-year="@ViewBag.Year" asp-route-employeeId="@filterEmployee" asp-route-leaveType="@leaveTypeFilter" class="btn btn-outline-secondary btn-sm">التالي</a> }
+        </div>
+    }
 </div>
