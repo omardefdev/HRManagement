@@ -1,3 +1,4 @@
+using HR.Contracts.Application.Services;
 using HR.Contracts.Domain.Entities;
 using HR.Contracts.Domain.Enums;
 using HR.Contracts.Domain.Services;
@@ -322,25 +323,24 @@ public static class DemoContractsSeeder
         CancellationToken ct)
     {
         var year = now.Year;
+        var repository = new Repositories.ContractsRepository(db);
 
         for (var i = 0; i < DemoSeedIds.EmployeeCount; i++)
         {
             if (!DemoSeedIds.IsActiveEmployee(i))
                 continue;
 
+            // PLAN-71 (P-5): the seed's balances go through the ledger like every other: an Opening line for the entitlement and, when
+            // the seed gives used days, a Debit line for them (the seed's used days have no leave requests of their own).
             var used = rng.Next(0, 16);
-            db.LeaveBalances.Add(new LeaveBalance
-            {
-                Id = DemoSeedIds.Named($"leave-bal-{i}-{year}"),
-                TenantId = TenantId,
-                EmployeeId = DemoSeedIds.EmployeeId(i),
-                LeaveType = LeaveType.Annual,
-                Year = year,
-                TotalEntitlement = 30,
-                Used = used,
-                CreatedAt = now,
-                UpdatedAt = now,
-            });
+            await LeaveBalanceLedger.CreateAsync(
+                repository,
+                new LeaveBalanceOpening(DemoSeedIds.EmployeeId(i), LeaveType.Annual, year, 30,
+                    TenantId: TenantId, BalanceId: DemoSeedIds.Named($"leave-bal-{i}-{year}"), CreatedAtUtc: now),
+                LeaveBalanceEntryKind.Opening,
+                new LeaveBalanceMovement(LeaveBalanceEntrySource.Seed, "demo-seed"),
+                ct,
+                usedDays: used);
         }
 
         await db.SaveChangesAsync(ct);

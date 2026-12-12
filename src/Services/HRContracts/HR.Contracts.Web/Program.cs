@@ -72,6 +72,10 @@ builder.Services.Configure<HR.Contracts.Infrastructure.Services.HireCommencement
     builder.Configuration.GetSection(HR.Contracts.Infrastructure.Services.HireCommencementOptions.SectionName));
 builder.Services.AddScoped<HR.Contracts.Infrastructure.Services.HireCommencementWatcher>();
 builder.Services.AddHostedService<HR.Contracts.Infrastructure.Services.HireCommencementWatchJob>();
+// PLAN-71 (P-4): the daily count of leave balances that differ from their ledger lines (reads only).
+builder.Services.Configure<HR.Contracts.Infrastructure.Services.LeaveReconciliationOptions>(
+    builder.Configuration.GetSection(HR.Contracts.Infrastructure.Services.LeaveReconciliationOptions.SectionName));
+builder.Services.AddHostedService<HR.Contracts.Infrastructure.Services.LeaveBalanceReconciliationJob>();
 // FUN-029 (F): contract-type fallback switch.
 builder.Services.Configure<HR.Contracts.Application.Features.HireCases.HireContractOptions>(
     builder.Configuration.GetSection(HR.Contracts.Application.Features.HireCases.HireContractOptions.SectionName));

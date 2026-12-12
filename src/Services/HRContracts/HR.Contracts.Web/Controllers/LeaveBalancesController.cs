@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using HR.Contracts.Application.Abstractions;
+using HR.Contracts.Application.Services;
 using HR.Contracts.Domain.Entities;
 using HR.Contracts.Domain.Enums;
 using HR.Contracts.Infrastructure.Data;
@@ -69,6 +70,56 @@ public class LeaveBalancesController : Controller
         return View(balances);
     }
 
+    /// <summary>
+    /// PLAN-71 (§1): one balance and its ledger — every line that moved it, with its kind, side, days, source and actor — and whether
+    /// the balance equals its lines.
+    /// </summary>
+    public async Task<IActionResult> Details(Guid id)
+    {
+        var balance = await _repo.LeaveBalances.AsNoTracking().FirstOrDefaultAsync(b => b.Id == id);
+        if (balance is null) return NotFound();
+        if (await this.ForbidIfEmployeeOutOfScopeAsync(User, balance.EmployeeId, _db.EmployeeOrgUnitSnapshots, _db.OrgUnitSnapshots) is { } denied)
+            return denied;
+
+        var lines = await _repo.LeaveBalanceEntries.AsNoTracking()
+            .Where(e => e.LeaveBalanceId == id)
+            .OrderBy(e => e.CreatedAt).ThenBy(e => e.Kind)
+            .ToListAsync();
+        ViewBag.Lines = lines;
+        ViewBag.EmployeeNames = await ResolveEmployeeNamesAsync([balance.EmployeeId]);
+        return View(balance);
+    }
+
+    /// <summary>
+    /// PLAN-71 (§1, P-4): the balances of the caller's agency (and scope) whose numbers differ from their ledger lines — what the daily
+    /// reconciliation counts. It corrects nothing: an adjustment by two people, or a repair, explains a difference.
+    /// </summary>
+    [Authorize(Policy = HrManagementPolicies.HrContractsWrite)]
+    public async Task<IActionResult> Differences(int page = 1)
+    {
+        var scope = await OrgScopeResolver.GetAllowedOrgUnitIdsAsync(User, _db.OrgUnitSnapshots);
+        if (this.ForbidIfOrgScopeDenied(scope) is { } scopeDenied)
+            return scopeDenied;
+
+        var query = LeaveBalanceReconciliation.Differences(_repo);
+        if (scope.MustFilter)
+        {
+            var allowedEmployees = _db.EmployeeOrgUnitSnapshots.AsNoTracking()
+                .Where(e => e.PrimaryOrgUnitId.HasValue && scope.AllowedOrgUnitIds.Contains(e.PrimaryOrgUnitId.Value))
+                .Select(e => e.EmployeeId);
+            query = query.Where(d => allowedEmployees.Contains(d.EmployeeId));
+        }
+
+        page = Math.Max(1, page);
+        var total = await query.CountAsync();
+        var rows = await query.Skip((page - 1) * SearchFilterBase.MaxPageSize).Take(SearchFilterBase.MaxPageSize).ToListAsync();
+        ViewBag.Total = total;
+        ViewBag.Page = page;
+        ViewBag.PageSize = SearchFilterBase.MaxPageSize;
+        ViewBag.EmployeeNames = await ResolveEmployeeNamesAsync(rows.Select(r => r.EmployeeId));
+        return View(rows);
+    }
+
     private async Task<Dictionary<Guid, string>> ResolveEmployeeNamesAsync(IEnumerable<Guid> ids)
     {
         var result = ids.Distinct().ToDictionary(id => id, _ => "غير متاح");
@@ -107,14 +158,8 @@ public class LeaveBalancesController : Controller
 
         // A new balance always starts with nothing consumed. Used is maintained by leave approval,
         // so accepting it here would let a requester grant themselves days or erase days taken.
-        await _repo.AddAsync(new LeaveBalance
-        {
-            EmployeeId = vm.EmployeeId,
-            LeaveType = vm.LeaveType,
-            Year = vm.Year,
-            TotalEntitlement = vm.TotalEntitlement,
-            Used = 0
-        }, default);
+        await LeaveBalanceLedger.CreateAsync(_repo, new LeaveBalanceOpening(vm.EmployeeId, vm.LeaveType, vm.Year, vm.TotalEntitlement),
+            LeaveBalanceEntryKind.Opening, new LeaveBalanceMovement(LeaveBalanceEntrySource.SingleCreate, Guid.NewGuid().ToString("D")), default);
 
         await _repo.SaveChangesAsync(default);
         TempData["Success"] = "تم إضافة الرصيد";
@@ -150,14 +195,8 @@ public class LeaveBalancesController : Controller
                     .AnyAsync(b => b.EmployeeId == empId && b.LeaveType == policy.LeaveType && b.Year == year);
                 if (exists) continue;
 
-                await _repo.AddAsync(new LeaveBalance
-                {
-                    EmployeeId = empId,
-                    LeaveType = policy.LeaveType,
-                    Year = year,
-                    TotalEntitlement = policy.MaxDaysPerYear,
-                    Used = 0
-                }, default);
+                await LeaveBalanceLedger.CreateAsync(_repo, new LeaveBalanceOpening(empId, policy.LeaveType, year, policy.MaxDaysPerYear),
+                    LeaveBalanceEntryKind.Accrual, new LeaveBalanceMovement(LeaveBalanceEntrySource.YearRun, $"initialize-{year}"), default);
                 count++;
             }
         }

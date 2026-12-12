@@ -240,16 +240,9 @@ public static class LeaveCancellation
         // PLAN-38: the claim changed xmin; re-read the entity instead of saving it against the old one.
         await repository.ReloadAsync(entity, cancellationToken);
 
+        // PLAN-71 (P-4): the days come back through the ledger, with their Credit line, in this transaction.
         if (balance is not null && entity.DurationDays > 0)
-        {
-            await repository.LeaveBalances
-                .Where(b => b.Id == balance.Id)
-                .ExecuteUpdateAsync(
-                    s => s
-                        .SetProperty(b => b.Used, b => Math.Max(0, b.Used - entity.DurationDays))
-                        .SetProperty(b => b.UpdatedAt, _ => DateTime.UtcNow),
-                    cancellationToken);
-        }
+            await LeaveBalanceLedger.CreditForCancellationAsync(repository, balance.Id, entity, cancelledBy, cancellationToken);
 
         if (entity.ServiceTransactionId.HasValue)
         {
@@ -273,6 +266,19 @@ public class ApproveLeaveRequestHandler(
 {
     public const string LeaveRequestChangedError = "تغيّر طلب الإجازة منذ قراءته؛ أعد فتحه ثم اعتمده.";
 
+    /// <summary>PLAN-71 (P-4): a request with no service transaction of its own is refused before anything is claimed.</summary>
+    public const string NoTransactionError = "الطلب بلا معاملة خدمة؛ راجع تقرير سلامة الطلبات";
+
+    /// <summary>PLAN-71 (P-4): the request's own transaction cannot be completed (it is closed, or it is another employee's).</summary>
+    public const string TransactionNotCompletableError = "معاملة الخدمة المرتبطة بالطلب لا تقبل الإكمال؛ راجع تقرير سلامة الطلبات";
+
+    /// <summary>
+    /// The states from which a leave's transaction can be completed (Completed itself: the completion moves nothing, as before). A
+    /// cancelled, rejected or archived transaction cannot be.
+    /// </summary>
+    public static bool CanComplete(ServiceTransactionState state) =>
+        state is not (ServiceTransactionState.Cancelled or ServiceTransactionState.Rejected or ServiceTransactionState.Archived);
+
     // PLAN-40 (class B): the claim and the debit are ExecuteUpdate row counts, so they, the service transaction and the
     // event commit in one explicit transaction.
     public Task<(bool Success, string? Error)> Handle(ApproveLeaveRequestCommand request, CancellationToken cancellationToken) =>
@@ -284,6 +290,17 @@ public class ApproveLeaveRequestHandler(
         if (entity is null) return (false, null);
         if (entity.Status != HRManagement.SharedKernel.Enums.ApprovalStatus.Pending) return (false, "الطلب ليس قيد الانتظار");
         if (request.ApproverId is null) return (false, "تعذر تحديد المعتمد");
+
+        // PLAN-71 (P-4, G-LVA-01): an approval completes its own request's transaction only. The search for «the employee's newest
+        // LeaveAdvance transaction» could complete an advance's or another leave's; a request without one is refused here, before the
+        // engine is asked and before anything is claimed (the integrity report lists such requests, and two people repair them).
+        if (entity.ServiceTransactionId is not Guid ownTransactionId)
+            return (false, NoTransactionError);
+        var transaction = await repository.GetServiceTransactionAsync(ownTransactionId, cancellationToken);
+        if (transaction is null)
+            return (false, NoTransactionError);
+        if (transaction.EmployeeId != entity.EmployeeId || !CanComplete(transaction.State))
+            return (false, TransactionNotCompletableError);
 
         var sod = new SeparationOfDutiesService();
         var sodResult = sod.ValidateAction(
@@ -359,37 +376,15 @@ public class ApproveLeaveRequestHandler(
 
         if (balance is not null)
         {
-            // DATA-001: atomic debit — concurrent approvals cannot overdraw.
-            var rows = await repository.LeaveBalances
-                .Where(b => b.Id == balance.Id && b.Used + entity.DurationDays <= b.TotalEntitlement)
-                .ExecuteUpdateAsync(
-                    s => s
-                        .SetProperty(b => b.Used, b => b.Used + entity.DurationDays)
-                        .SetProperty(b => b.UpdatedAt, _ => DateTime.UtcNow),
-                    cancellationToken);
-            if (rows == 0)
+            // DATA-001: atomic debit — concurrent approvals cannot overdraw. PLAN-71 (P-4): through the ledger, with its Debit line, in
+            // this transaction.
+            if (!await LeaveBalanceLedger.TryDebitAsync(repository, balance.Id, entity.DurationDays, entity.Id, request.ApproverId, cancellationToken))
             {
                 // Approval and debit have to succeed or fail together. Returning here without
                 // undoing the claim left the request Approved while no balance had been consumed.
                 await RevertApprovalClaimAsync(repository, entity, cancellationToken);
                 return (false, "الرصيد أو الكمية غير كافية أو حدث تعارض تزامن.");
             }
-        }
-
-        var transaction = entity.ServiceTransactionId.HasValue
-            ? await repository.GetServiceTransactionAsync(entity.ServiceTransactionId.Value, cancellationToken)
-            : await repository.ServiceTransactions
-                .Where(x => x.EmployeeId == entity.EmployeeId && x.TransactionType == ServiceTransactionType.LeaveAdvance)
-                .OrderByDescending(x => x.CreatedAt)
-                .FirstOrDefaultAsync(cancellationToken);
-
-        if (transaction is null)
-        {
-            // Undo both the claim and the debit; otherwise the employee loses balance days for a
-            // leave the workflow never completed.
-            await CreditBalanceBackAsync(repository, balance, entity.DurationDays, cancellationToken);
-            await RevertApprovalClaimAsync(repository, entity, cancellationToken);
-            return (false, "لم يُعثر على معاملة الخدمة المرتبطة بطلب الإجازة.");
         }
 
         var historyBefore = transaction.StateHistory.Count;
@@ -427,23 +422,6 @@ public class ApproveLeaveRequestHandler(
 
         // Same reason as after the claim: re-read rather than modify the tracked entity.
         await repository.ReloadAsync(entity, cancellationToken);
-    }
-
-    private static async Task CreditBalanceBackAsync(
-        IContractsRepository repository,
-        LeaveBalance? balance,
-        int days,
-        CancellationToken cancellationToken)
-    {
-        if (balance is null || days <= 0) return;
-
-        await repository.LeaveBalances
-            .Where(b => b.Id == balance.Id && b.Used >= days)
-            .ExecuteUpdateAsync(
-                s => s
-                    .SetProperty(b => b.Used, b => b.Used - days)
-                    .SetProperty(b => b.UpdatedAt, _ => DateTime.UtcNow),
-                cancellationToken);
     }
 }
 

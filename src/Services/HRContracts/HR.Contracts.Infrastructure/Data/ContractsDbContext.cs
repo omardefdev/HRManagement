@@ -25,6 +25,9 @@ public class ContractsDbContext : TenantAwareDbContext
 
     public const string SeparationRecordSourceIndexFilter = "\"SourceEntityId\" IS NOT NULL";
 
+    /// <summary>PLAN-71 (P-4): one ledger line per balance, kind, side and source item.</summary>
+    public const string LeaveBalanceEntryUniqueIndexName = "IX_LeaveBalanceEntries_Balance_Kind_Side_Source";
+
     public ContractsDbContext(DbContextOptions<ContractsDbContext> options, ITenantContext? tenantContext = null)
         : base(options, tenantContext)
     {
@@ -43,6 +46,8 @@ public class ContractsDbContext : TenantAwareDbContext
     public DbSet<ServiceTransaction> ServiceTransactions => Set<ServiceTransaction>();
     public DbSet<ServiceTransactionStateHistory> ServiceTransactionStateHistories => Set<ServiceTransactionStateHistory>();
     public DbSet<LeaveBalance> LeaveBalances => Set<LeaveBalance>();
+    /// <summary>PLAN-71 (§1): every movement of a leave balance, written by <c>LeaveBalanceLedger</c> alone.</summary>
+    public DbSet<LeaveBalanceEntry> LeaveBalanceEntries => Set<LeaveBalanceEntry>();
     public DbSet<LeavePolicy> LeavePolicies => Set<LeavePolicy>();
     public DbSet<AdvanceInstallmentPlan> AdvanceInstallmentPlans => Set<AdvanceInstallmentPlan>();
     public DbSet<SeparationChecklist> SeparationChecklists => Set<SeparationChecklist>();
@@ -304,6 +309,23 @@ public class ContractsDbContext : TenantAwareDbContext
                   .HasConversion<string>()
                   .HasMaxLength(50);
             entity.ConfigureOptimisticConcurrency(this);
+        });
+
+        // PLAN-71 (§1, P-4): the ledger. A line belongs to one balance (never deleted with it), and the same movement — its kind, its
+        // side and its source item — is written once (a redelivered message or a second run adds nothing).
+        modelBuilder.Entity<LeaveBalanceEntry>(entity =>
+        {
+            entity.Property(e => e.Kind).HasConversion<string>().HasMaxLength(20);
+            entity.Property(e => e.Side).HasConversion<string>().HasMaxLength(20);
+            entity.Property(e => e.Source).HasConversion<string>().HasMaxLength(30);
+            entity.Property(e => e.SourceRef).HasMaxLength(LeaveBalanceEntry.SourceRefMaxLength);
+            entity.Property(e => e.Note).HasMaxLength(300);
+            entity.HasOne<LeaveBalance>()
+                  .WithMany()
+                  .HasForeignKey(e => e.LeaveBalanceId)
+                  .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(e => new { e.LeaveBalanceId, e.Kind, e.Side, e.SourceRef }).IsUnique().HasDatabaseName(LeaveBalanceEntryUniqueIndexName);
+            entity.HasIndex(e => new { e.TenantId, e.Source, e.SourceRef });
         });
 
         modelBuilder.Entity<LeavePolicy>(entity =>

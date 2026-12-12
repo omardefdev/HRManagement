@@ -526,6 +526,9 @@ namespace HR.Contracts.Infrastructure.Migrations
                     b.Property<Guid>("EmployeeId")
                         .HasColumnType("uuid");
 
+                    b.Property<DateOnly?>("EntitlementFrom")
+                        .HasColumnType("date");
+
                     b.Property<string>("LeaveType")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -558,6 +561,65 @@ namespace HR.Contracts.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("LeaveBalances");
+                });
+
+            modelBuilder.Entity("HR.Contracts.Domain.Entities.LeaveBalanceEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Days")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid>("LeaveBalanceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("Side")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("SourceRef")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "Source", "SourceRef");
+
+                    b.HasIndex("LeaveBalanceId", "Kind", "Side", "SourceRef")
+                        .IsUnique()
+                        .HasDatabaseName("IX_LeaveBalanceEntries_Balance_Kind_Side_Source");
+
+                    b.ToTable("LeaveBalanceEntries");
                 });
 
             modelBuilder.Entity("HR.Contracts.Domain.Entities.LeavePolicy", b =>
@@ -2003,6 +2065,15 @@ namespace HR.Contracts.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("ServiceTransaction");
+                });
+
+            modelBuilder.Entity("HR.Contracts.Domain.Entities.LeaveBalanceEntry", b =>
+                {
+                    b.HasOne("HR.Contracts.Domain.Entities.LeaveBalance", null)
+                        .WithMany()
+                        .HasForeignKey("LeaveBalanceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("HR.Contracts.Domain.Entities.ProbationRecord", b =>

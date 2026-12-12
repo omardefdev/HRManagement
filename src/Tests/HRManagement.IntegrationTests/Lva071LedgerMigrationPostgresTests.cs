@@ -1,0 +1,156 @@
+using HR.Contracts.Application.Abstractions;
+using HR.Contracts.Application.Features.LeaveRequests;
+using HR.Contracts.Application.Services;
+using HR.Contracts.Domain.Enums;
+using HR.Contracts.Infrastructure.Data;
+using HR.Contracts.Infrastructure.Migrations;
+using HRManagement.TestSupport.Policy;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.Extensions.DependencyInjection;
+using Moq;
+using Npgsql;
+
+namespace HRManagement.IntegrationTests;
+
+/// <summary>
+/// PLAN-71 (P-4, P-12): <c>LVA071_BalanceLedger</c> as a server runs it — on the previous schema, owned by a NOSUPERUSER NOBYPASSRLS role
+/// (as production's <c>hr_contracts_migrator</c>), with forced row security on every tenant table, in two agencies, on balances shaped like
+/// the demo's (an annual entitlement of 30, used days between 0 and 15, no line). After it every balance has its <c>Opening</c> line and,
+/// when it has used days, one <c>Debit</c> line, in its own agency; every balance equals its lines; FORCE is back; a second run adds
+/// nothing. Then the application, as its own role, approves and cancels a leave on a migrated balance and the balance still equals its
+/// lines.
+/// </summary>
+[Collection("PostgreSql")]
+public sealed class Lva071LedgerMigrationPostgresTests(PostgreSqlFixture fixture)
+{
+    private const string PreviousMigration = "20261209165430_OPS069_KnownTenants";
+
+    private static ContractsDbContext Db(string connection) =>
+        new(new DbContextOptionsBuilder<ContractsDbContext>().UseNpgsql(connection).Options);
+
+    private async Task<(string Admin, string Owner)> PreviousSchemaOwnedByAMigratorAsync()
+    {
+        var admin = await fixture.CreateDatabaseAsync($"lva071_mig_{Guid.NewGuid():N}"[..40]);
+        await using (var db = Db(admin))
+            await db.GetService<IMigrator>().MigrateAsync(PreviousMigration);
+
+        var role = $"lva071_owner_{Guid.NewGuid():N}"[..24];
+        var database = new NpgsqlConnectionStringBuilder(admin).Database;
+        var login = $"lva071-{Guid.NewGuid():N}";
+        await Pol047Pg.ExecAsync(admin, $"""
+            CREATE ROLE {role} LOGIN PASSWORD '{login}' NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+            GRANT CONNECT ON DATABASE "{database}" TO {role};
+            GRANT USAGE, CREATE ON SCHEMA public TO {role};
+            DO $do$
+            DECLARE t record;
+            BEGIN
+                FOR t IN SELECT tablename FROM pg_tables WHERE schemaname = 'public' LOOP
+                    EXECUTE format('ALTER TABLE public.%I OWNER TO {role}', t.tablename);
+                END LOOP;
+                -- TEN-002C's set: every tenant table, without the global ones it names (the audit log among them) and the bus's tables.
+                FOR t IN SELECT c.table_name FROM information_schema.columns c
+                         JOIN pg_tables p ON p.schemaname = 'public' AND p.tablename = c.table_name
+                         WHERE c.table_schema = 'public' AND c.column_name = 'TenantId'
+                           AND c.table_name NOT IN ('Tenants', 'TenantAssignmentRules', 'TenantQuarantineEntries', 'SodRules', 'ConflictingRolePairs', 'AuditLogs', 'EntityAuditLogs')
+                           AND c.table_name NOT LIKE 'InboxState%' AND c.table_name NOT LIKE 'OutboxState%' AND c.table_name NOT LIKE 'OutboxMessage%' LOOP
+                    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t.table_name);
+                    EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t.table_name);
+                END LOOP;
+            END
+            $do$;
+            """);
+        return (admin, new NpgsqlConnectionStringBuilder(admin) { Username = role, Password = login }.ConnectionString);
+    }
+
+    /// <summary>A balance written by SQL of the previous schema (its own columns; no ledger existed), as the seed wrote the demo's.</summary>
+    private static async Task<Guid> OlderBalanceAsync(string admin, Guid tenant, Guid employee, int year, int entitlement, int used)
+    {
+        var id = Guid.NewGuid();
+        await Pol047Pg.ExecAsync(admin, $"""
+            INSERT INTO "LeaveBalances" ("Id","TenantId","EmployeeId","LeaveType","Year","TotalEntitlement","Used","CreatedAt","UpdatedAt")
+            VALUES ('{id}','{tenant}','{employee}','Annual',{year},{entitlement},{used},now(),now());
+            """);
+        return id;
+    }
+
+    [Trait("Category", "Testcontainers")]
+    [SkippableFact]
+    public async Task The_migration_writes_each_balances_opening_and_used_days_as_lines_as_a_non_superuser_owner_and_a_second_run_adds_nothing()
+    {
+        Skip.IfNot(RealInfra.IsEnabled);
+        var (admin, owner) = await PreviousSchemaOwnedByAMigratorAsync();
+
+        // Shaped like the demo: 30 days each, used 0..15 (one with none), in two agencies.
+        var rows = new List<(Guid Id, Guid Tenant, int Used)>();
+        var used = new[] { 0, 3, 15, 7, 12 };
+        foreach (var (tenant, i) in new[] { Lva071Pg.TenantA, Lva071Pg.TenantA, Lva071Pg.TenantA, Lva071Pg.TenantB, Lva071Pg.TenantB }.Select((t, i) => (t, i)))
+            rows.Add((await OlderBalanceAsync(admin, tenant, Guid.NewGuid(), 2026, 30, used[i]), tenant, used[i]));
+        var before = await Pol047Pg.ScalarAsync<string>(admin, """SELECT md5(string_agg("Id"::text || '|' || "TotalEntitlement" || '|' || "Used", ';' ORDER BY "Id")) FROM "LeaveBalances" """);
+
+        // The control: the owner sees no balance under FORCE, so an insert reading them would have written nothing.
+        Assert.False(await Pol047Pg.ScalarAsync<bool>(owner, "SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = current_user"));
+        Assert.Equal(0L, await Pol047Pg.ScalarAsync<long>(owner, """SELECT count(*) FROM "LeaveBalances" """));
+
+        await using (var migrator = Db(owner))
+            await migrator.GetService<IMigrator>().MigrateAsync("20261212063832_LVA071_BalanceLedger");
+
+        // One opening line per balance, one debit line per balance with used days: 5 + 4.
+        Assert.Equal(9L, await Pol047Pg.ScalarAsync<long>(admin, """SELECT count(*) FROM "LeaveBalanceEntries" """));
+        foreach (var (id, tenant, days) in rows)
+        {
+            Assert.Equal($"Opening|Entitlement|30|Migration|{LVA071_BalanceLedger.SourceRef}|{tenant}", await Pol047Pg.ScalarAsync<string>(admin,
+                $"""SELECT "Kind" || '|' || "Side" || '|' || "Days" || '|' || "Source" || '|' || "SourceRef" || '|' || "TenantId" FROM "LeaveBalanceEntries" WHERE "LeaveBalanceId" = '{id}' AND "Kind" = 'Opening'"""));
+            Assert.Equal(days == 0 ? 0L : 1L, await Pol047Pg.ScalarAsync<long>(admin,
+                $"""SELECT count(*) FROM "LeaveBalanceEntries" WHERE "LeaveBalanceId" = '{id}' AND "Kind" = 'Debit' AND "Side" = 'Used' AND "Days" = {days} AND "TenantId" = '{tenant}'"""));
+        }
+
+        // Every balance equals its lines; no balance changed.
+        Assert.Equal(0L, await Pol047Pg.ScalarAsync<long>(admin, """
+            SELECT count(*) FROM "LeaveBalances" b
+            WHERE b."TotalEntitlement" <> coalesce((SELECT sum("Days") FROM "LeaveBalanceEntries" e WHERE e."LeaveBalanceId" = b."Id" AND e."Side" = 'Entitlement'), 0)
+               OR b."Used" <> coalesce((SELECT sum("Days") FROM "LeaveBalanceEntries" e WHERE e."LeaveBalanceId" = b."Id" AND e."Side" = 'Used'), 0)
+            """));
+        Assert.Equal(before, await Pol047Pg.ScalarAsync<string>(admin, """SELECT md5(string_agg("Id"::text || '|' || "TotalEntitlement" || '|' || "Used", ';' ORDER BY "Id")) FROM "LeaveBalances" """));
+
+        // FORCE is back on both tables, the new table has the tenant policy, and each agency reads only its own lines.
+        foreach (var table in new[] { "LeaveBalances", "LeaveBalanceEntries" })
+            Assert.True(await Pol047Pg.ScalarAsync<bool>(admin, $"""SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE relname = '{table}'"""), table);
+        Assert.Equal(1L, await Pol047Pg.ScalarAsync<long>(admin,
+            """SELECT count(*) FROM pg_policies WHERE tablename = 'LeaveBalanceEntries' AND policyname = 'tenant_isolation' AND qual IS NOT NULL AND with_check IS NOT NULL"""));
+        Assert.Equal(0L, await Pol047Pg.ScalarAsync<long>(owner, """SELECT count(*) FROM "LeaveBalanceEntries" """));
+        Assert.Equal(5L, await Pol047Pg.ScalarAsync<long>(owner, """SELECT count(*) FROM "LeaveBalanceEntries" """, Lva071Pg.TenantA));
+        Assert.Equal(4L, await Pol047Pg.ScalarAsync<long>(owner, """SELECT count(*) FROM "LeaveBalanceEntries" """, Lva071Pg.TenantB));
+
+        // A second run of the data step (a migration retried after a failure) adds nothing.
+        await Pol047Pg.ExecAsync(owner, LVA071_BalanceLedger.Backfill);
+        Assert.Equal(9L, await Pol047Pg.ScalarAsync<long>(admin, """SELECT count(*) FROM "LeaveBalanceEntries" """));
+        Assert.True(await Pol047Pg.ScalarAsync<bool>(admin, """SELECT relforcerowsecurity FROM pg_class WHERE relname = 'LeaveBalanceEntries'"""));
+
+        // The rest of the schema, then the application as its own role: an approval and a cancellation on a migrated balance (used 3).
+        await using (var migrator = Db(owner))
+            await migrator.Database.MigrateAsync();
+        var app = await fixture.CreateAppConnectionAsync(new NpgsqlConnectionStringBuilder(admin).Database!);
+        await using var provider = Lva071Pg.AppProvider(app);
+        var migrated = rows[1];
+        var employee = Guid.Parse(await Pol047Pg.ScalarAsync<string>(admin, $"""SELECT "EmployeeId"::text FROM "LeaveBalances" WHERE "Id" = '{migrated.Id}'"""));
+        var sunday = new DateOnly(2026, 12, 20);
+        var (leave, _) = await Lva071Pg.AsTenantAsync(provider, Lva071Pg.TenantA, sp => Lva071Pg.PendingLeaveAsync(sp, employee, sunday, sunday.AddDays(2)));
+        var approver = Guid.NewGuid();
+        var approved = await Lva071Pg.AsTenantAsync(provider, Lva071Pg.TenantA, sp =>
+            new ApproveLeaveRequestHandler(sp.GetRequiredService<IContractsRepository>(), Mock.Of<IEventPublisher>(), new FakePolicyEnforceClient())
+                .Handle(new ApproveLeaveRequestCommand(leave, approver), CancellationToken.None));
+        Assert.True(approved.Success, approved.Error);
+        Assert.Equal(6, await Pol047Pg.ScalarAsync<int>(admin, $"""SELECT "Used" FROM "LeaveBalances" WHERE "Id" = '{migrated.Id}'"""));
+        var cancelled = await Lva071Pg.AsTenantAsync(provider, Lva071Pg.TenantA, sp =>
+            new CancelLeaveRequestHandler(sp.GetRequiredService<IContractsRepository>(), Mock.Of<IEventPublisher>())
+                .Handle(new CancelLeaveRequestCommand(leave, approver), CancellationToken.None));
+        Assert.True(cancelled.Success, cancelled.Error);
+        Assert.Equal(3, await Pol047Pg.ScalarAsync<int>(admin, $"""SELECT "Used" FROM "LeaveBalances" WHERE "Id" = '{migrated.Id}'"""));
+        Assert.Equal(0, await Lva071Pg.AsTenantAsync(provider, Lva071Pg.TenantA, sp =>
+            LeaveBalanceReconciliation.CountAsync(sp.GetRequiredService<IContractsRepository>(), Lva071Pg.TenantA, CancellationToken.None)));
+        Assert.Equal(0, await Lva071Pg.AsTenantAsync(provider, Lva071Pg.TenantB, sp =>
+            LeaveBalanceReconciliation.CountAsync(sp.GetRequiredService<IContractsRepository>(), Lva071Pg.TenantB, CancellationToken.None)));
+    }
+}

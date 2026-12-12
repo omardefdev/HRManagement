@@ -210,6 +210,8 @@ public class OutboxAtomicityIntegrationTests
         public IQueryable<ServiceTransaction> ServiceTransactions => _inner.ServiceTransactions;
         public IQueryable<LeaveBalance> LeaveBalances => _inner.LeaveBalances;
         public IQueryable<LeavePolicy> LeavePolicies => _inner.LeavePolicies;
+        public IQueryable<LeaveBalanceEntry> LeaveBalanceEntries => _inner.LeaveBalanceEntries;
+        public bool IsInTransaction => _inner.IsInTransaction;
         public IQueryable<AdvanceInstallmentPlan> AdvanceInstallmentPlans => _inner.AdvanceInstallmentPlans;
         public IQueryable<SeparationChecklist> SeparationChecklists => _inner.SeparationChecklists;
         public IQueryable<HireChecklist> HireChecklists => _inner.HireChecklists;
@@ -449,7 +451,12 @@ public class OutboxAtomicityIntegrationTests
         var leave = TestDataFactory.CreatePendingLeave(employeeId, tx.Id);
         db.ServiceTransactions.Add(tx);
         db.LeaveRequests.Add(leave);
-        db.LeaveBalances.Add(TestDataFactory.CreateLeaveBalance(employeeId, LeaveType.Annual, 2026, 30));
+        // PLAN-71: the balance through the ledger (an Opening line), as every balance is made.
+        await HR.Contracts.Application.Services.LeaveBalanceLedger.CreateAsync(new ContractsRepository(db),
+            new HR.Contracts.Application.Services.LeaveBalanceOpening(employeeId, LeaveType.Annual, 2026, 30),
+            LeaveBalanceEntryKind.Opening,
+            new HR.Contracts.Application.Services.LeaveBalanceMovement(LeaveBalanceEntrySource.SingleCreate, "outbox-atomicity-test"),
+            CancellationToken.None);
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
 

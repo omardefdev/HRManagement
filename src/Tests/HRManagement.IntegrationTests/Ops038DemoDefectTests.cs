@@ -1,4 +1,5 @@
 using HR.Contracts.Application.Abstractions;
+using HR.Contracts.Application.Services;
 using HR.Contracts.Application.Features.AdvanceRequests;
 using HR.Contracts.Application.Features.LeaveRequests;
 using HR.Contracts.Domain.Entities;
@@ -64,6 +65,8 @@ public sealed class Ops038DemoDefectTests(PostgreSqlFixture fixture)
         public IQueryable<ServiceTransaction> ServiceTransactions => inner.ServiceTransactions;
         public IQueryable<LeaveBalance> LeaveBalances => inner.LeaveBalances;
         public IQueryable<LeavePolicy> LeavePolicies => inner.LeavePolicies;
+        public IQueryable<LeaveBalanceEntry> LeaveBalanceEntries => inner.LeaveBalanceEntries;
+        public bool IsInTransaction => inner.IsInTransaction;
         public IQueryable<AdvanceInstallmentPlan> AdvanceInstallmentPlans => inner.AdvanceInstallmentPlans;
         public IQueryable<SeparationChecklist> SeparationChecklists => inner.SeparationChecklists;
         public IQueryable<HireChecklist> HireChecklists => inner.HireChecklists;
@@ -130,7 +133,6 @@ public sealed class Ops038DemoDefectTests(PostgreSqlFixture fixture)
             Status = ApprovalStatus.Pending,
             ServiceTransactionId = leaveTx.Id,
         };
-        var balance = new LeaveBalance { EmployeeId = employee, LeaveType = LeaveType.Annual, Year = start.Year, TotalEntitlement = 30, Used = 0 };
         var advance = new AdvanceRequest
         {
             EmployeeId = employee,
@@ -140,7 +142,10 @@ public sealed class Ops038DemoDefectTests(PostgreSqlFixture fixture)
             ServiceTransactionId = advanceTx.Id,
         };
         db.LeaveRequests.Add(leave);
-        db.LeaveBalances.Add(balance);
+        // PLAN-71: the balance through the ledger (an Opening line), as every balance is made.
+        var balance = await LeaveBalanceLedger.CreateAsync(new ContractsRepository(db),
+            new LeaveBalanceOpening(employee, LeaveType.Annual, start.Year, 30), LeaveBalanceEntryKind.Opening,
+            new LeaveBalanceMovement(LeaveBalanceEntrySource.SingleCreate, "ops038-test"), CancellationToken.None);
         db.AdvanceRequests.Add(advance);
         await db.SaveChangesAsync();
         return (cs, leave.Id, advance.Id, balance.Id);

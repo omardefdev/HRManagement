@@ -16,6 +16,15 @@ public interface IContractsRepository
     IQueryable<ServiceTransaction> ServiceTransactions { get; }
     IQueryable<LeaveBalance> LeaveBalances { get; }
     IQueryable<LeavePolicy> LeavePolicies { get; }
+
+    /// <summary>PLAN-71 (§1): the ledger's lines (read here; written by <c>LeaveBalanceLedger</c> alone).</summary>
+    IQueryable<LeaveBalanceEntry> LeaveBalanceEntries { get; }
+
+    /// <summary>
+    /// PLAN-71 (P-4): whether a database transaction is open on the context. The ledger changes a balance by a row count that commits at
+    /// once outside a transaction, so it refuses to run outside one: the change and its line commit together or not at all.
+    /// </summary>
+    bool IsInTransaction { get; }
     IQueryable<AdvanceInstallmentPlan> AdvanceInstallmentPlans { get; }
     IQueryable<SeparationChecklist> SeparationChecklists { get; }
     IQueryable<HireChecklist> HireChecklists { get; }

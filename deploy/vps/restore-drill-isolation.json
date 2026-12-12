@@ -247,6 +247,11 @@
       "reason": "reads the agency list from the drill's own HR.Core"
     },
     {
+      "class": "LeaveBalanceReconciliationJob",
+      "hold": "in-project",
+      "reason": "PLAN-71: reads the drill's own leave balances and ledger lines and logs how many differ; writes nothing"
+    },
+    {
       "class": "OutboxMetricsHostedService",
       "hold": "in-project",
       "reason": "reads outbox counts for metrics"
