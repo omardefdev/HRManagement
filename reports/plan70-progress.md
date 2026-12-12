@@ -404,3 +404,23 @@ memory available, load 4.5.
 - PR CI on 5cc904bb: the same unit failure (Sep062SagaCompensationTests…): QA-034's known cause (MassTransit's harness gives up
   after its inactivity window under the full run's load; Hcm029CandidateAcceptedV4Tests fixed it the same way): the harness
   waits 30 s/90 s; the assertions unchanged. Sep062 67/67; the full unit suite 8123/8123 locally.
+- 00:47Z 0367e4ba8ada pushed (the proof's API rule, the saga test's wait); GHCR build 48908273203. 00:47-00:54Z picture baseline again (-DeployTag 0367e4ba8ada -Label before-redeploy2): running 5cc904bb29d0, 40 values, 507 tables.
+- 00:47:03-00:59:53Z GHCR build 48908273203 (0367e4ba8ada): 18 images, success.
+- 01:00:19-01:12:55Z deploy.ps1 -Tag 0367e4ba8ada: exit 0, 756 s (pull 229 s, up 256 s, bootstrap 99 s, reconcile 54 s, all
+  healthy 133 s after up); previous 5cc904bb29d0. Smoke: no Fail; backup-offsite Warn.
+- 01:14-01:21Z the six picture checks first, right after the deploy: 6/6 passed.
+- 01:21:24-01:40:56Z drill attempt 4 (0367e4ba8ada): PASSED. hrm-restore-drill on the same host from the newest verified
+  snapshot 80aeccd9: read 6 s, env 0 s, volumes 39 s (16), databases 168 s (18), bootstrap 259 s, start 424 s, verify 13 s
+  (counts none lower, relationships, row security, connections in posture demo) → RTO 1000 s (restore start → first sign-in),
+  RPO 6792 s (the snapshot's age at the start; it was the first backup of 23:28Z). Proof: sign-in through the drill's edge
+  (1 attempt); national numbers 3/3 equal to the live system's, in full; documents 5/5 storage SHA-256 equal; the API download
+  not applicable by name (no clean document uploaded by a file-storage role holder on the demo); catalog equal to the live
+  one (1027 lines, 0 different); isolation: the drill's broker 0 foreign peers, the live broker 0 peers from the drill, 0
+  sent lines, notifications Expired:1 → Expired:1. Removal: containers 0, volumes 0, networks 0, its .env and folder gone;
+  disk 45 GB free. Memory during it ≥ 14.8 GB available.
+- 01:41Z the PR's run on 0367e4ba (48908277493): every check green but the new stage: prodlike-restore's drill itself ok
+  (measured_restore_seconds 229, catalog and 51 counts equal, AC-34 and AC-01 on the restored system passed), AC-OPS-70e and f
+  failed: their second projects' `up` tried to BUILD images ("/docker/build-manifest: not found") — Compose names a built
+  service's image after its project; locally the build quietly succeeded (the manifest exists here). Fix: before a second
+  project's restore the tested hrm-acceptance-* images are tagged under its names (as acceptance-job.ps1's Copy-TestedImages
+  does for the least-privilege project), and those tags only are removed with the project.

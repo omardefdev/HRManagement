@@ -480,9 +480,31 @@ public class AcOps70BackupRestoreTests
         r.WriteResult("Pass");
     }
 
+    /// <summary>
+    /// The stack's tested images under a second project's names (as acceptance-job.ps1's Copy-TestedImages does for the
+    /// least-privilege project): Compose names a built service's image after its project, and would otherwise build it — in CI
+    /// without the generated build manifest, which failed the restore's start (PR #75's first run of the stage).
+    /// </summary>
+    private static async Task<List<string>> TagTestedImagesAsync(string project)
+    {
+        var (_, listed) = await RunAsync("docker", null, TimeSpan.FromMinutes(1), "images", "--format", "{{.Repository}}", "--filter", "reference=hrm-acceptance-*");
+        var tags = new List<string>();
+        foreach (var image in listed.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct(StringComparer.Ordinal))
+        {
+            var target = project + "-" + image["hrm-acceptance-".Length..] + ":latest";
+            var (code, output) = await RunAsync("docker", null, TimeSpan.FromMinutes(1), "tag", image + ":latest", target);
+            Assert.True(code == 0, $"docker tag {image} {target}: {output}");
+            tags.Add(target);
+        }
+
+        Assert.NotEmpty(tags);
+        return tags;
+    }
+
     /// <summary>A restore of this drill's off-site copy into a second project of the test's own, beside the running stack.</summary>
     private static async Task<(int ExitCode, string Output, string ResultJson)> RestoreIntoAsync(string project, string workDir, string extraArgs, int waitSeconds)
     {
+        await TagTestedImagesAsync(project);
         var result = Path.Combine(workDir, "restore-result.json");
         var drillRepo = Environment.GetEnvironmentVariable("ACCEPTANCE_RESTORE_DRILL_REPOSITORY");
         Assert.False(string.IsNullOrEmpty(drillRepo), "ACCEPTANCE_RESTORE_DRILL_REPOSITORY is not set (the drill's off-site repository)");
@@ -512,6 +534,10 @@ public class AcOps70BackupRestoreTests
         foreach (var v in left.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             await RunAsync("docker", null, TimeSpan.FromMinutes(1), "volume", "rm", v);
         try { Directory.Delete(workDir, recursive: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        // The project's image names only (the tested images keep their hrm-acceptance-* names).
+        var (_, tagged) = await RunAsync("docker", null, TimeSpan.FromMinutes(1), "images", "--format", "{{.Repository}}:{{.Tag}}", "--filter", $"reference={project}-*");
+        foreach (var tag in tagged.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            await RunAsync("docker", null, TimeSpan.FromMinutes(1), "rmi", tag);
     }
 
     [SkippableFact]
