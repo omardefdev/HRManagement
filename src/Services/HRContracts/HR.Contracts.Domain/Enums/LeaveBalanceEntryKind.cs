@@ -69,5 +69,28 @@ public enum LeaveBalanceEntrySource
     Repair,
 
     [Display(Name = "إنشاء فردي")]
-    SingleCreate
+    SingleCreate,
+
+    [Display(Name = "التعيين")]
+    Hire
+}
+
+/// <summary>PLAN-71 (P-5, P-6): the two steps of a leave year.</summary>
+public enum LeaveYearStep
+{
+    [Display(Name = "فتح السنة")]
+    Opening,
+
+    [Display(Name = "إقفال السنة")]
+    Closing
+}
+
+/// <summary>PLAN-71 (P-5): how a year's run ended.</summary>
+public enum LeaveYearRunOutcome
+{
+    [Display(Name = "اكتمل")]
+    Completed,
+
+    [Display(Name = "فشل")]
+    Failed
 }

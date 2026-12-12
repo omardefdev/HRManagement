@@ -628,6 +628,9 @@ namespace HR.Contracts.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<int?>("CarryOverMaxDays")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -641,6 +644,9 @@ namespace HR.Contracts.Infrastructure.Migrations
                         .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
+
+                    b.Property<int?>("MaxDaysPerRequest")
+                        .HasColumnType("integer");
 
                     b.Property<int>("MaxDaysPerYear")
                         .HasColumnType("integer");
@@ -656,6 +662,9 @@ namespace HR.Contracts.Infrastructure.Migrations
 
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("UsesBalance")
+                        .HasColumnType("boolean");
 
                     b.HasKey("Id");
 
@@ -745,6 +754,63 @@ namespace HR.Contracts.Infrastructure.Migrations
                         .HasDatabaseName("IX_LeaveRequests_Tenant_Employee_Status");
 
                     b.ToTable("LeaveRequests");
+                });
+
+            modelBuilder.Entity("HR.Contracts.Domain.Entities.LeaveYearRun", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Details")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<DateTime>("FinishedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Made")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int>("Refused")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Skipped")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("StartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Step")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "Year", "Step", "StartedAt");
+
+                    b.ToTable("LeaveYearRuns");
                 });
 
             modelBuilder.Entity("HR.Contracts.Domain.Entities.ProbationRecord", b =>
@@ -1542,6 +1608,9 @@ namespace HR.Contracts.Infrastructure.Migrations
 
                     b.Property<Guid?>("PrimaryOrgUnitId")
                         .HasColumnType("uuid");
+
+                    b.Property<DateOnly?>("ServiceStartDate")
+                        .HasColumnType("date");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid");

@@ -23,6 +23,12 @@ public static class DependencyInjection
         services.TryAddSingleton<HRManagement.ServiceDefaults.Localization.ICalendarService>(
             _ => new HRManagement.ServiceDefaults.Localization.DamascusCalendarService());
         services.TryAddSingleton<Features.SeparationRecords.SeparationClock>();
+        // PLAN-71 (P-5, P-6): the year's entitlement, its opening and closing, through the ledger (defaults when the Leave section is absent).
+        services.AddOptions<Services.LeaveAccrualOptions>();
+        services.AddOptions<Services.LeaveYearOpeningOptions>();
+        services.AddScoped<Services.LeaveEntitlementService>();
+        services.AddScoped<Services.LeaveYearClosingService>();
+        services.AddScoped<Services.LeaveYearRunner>();
         return services;
     }
 }

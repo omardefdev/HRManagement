@@ -287,16 +287,18 @@ public static class DemoContractsSeeder
         if (await db.LeavePolicies.AnyAsync(ct))
             return;
 
-        var policies = new (LeaveType Type, int MaxDays, bool Medical, bool Paid, int Notice, string Desc)[]
+        // PLAN-71 (D-71-1, P-8): Annual alone uses a balance; each type's longest request is the limit the approval applied from code
+        // before PLAN-71 (the migration gives an older database the same values); no carry-over until the legal catalog.
+        var policies = new (LeaveType Type, int MaxDays, bool Medical, bool Paid, int Notice, string Desc, bool UsesBalance, int MaxPerRequest)[]
         {
-            (LeaveType.Annual, 30, false, true, 7, "إجازة سنوية اعتيادية"),
-            (LeaveType.Sick, 15, true, true, 0, "إجازة مرضية بتقرير طبي"),
-            (LeaveType.Unpaid, 90, false, false, 14, "إجازة بدون راتب"),
-            (LeaveType.Maternity, 120, true, true, 30, "إجازة أمومة"),
-            (LeaveType.Other, 10, false, true, 3, "إجازات أخرى"),
+            (LeaveType.Annual, 30, false, true, 7, "إجازة سنوية اعتيادية", true, 30),
+            (LeaveType.Sick, 15, true, true, 0, "إجازة مرضية بتقرير طبي", false, 15),
+            (LeaveType.Unpaid, 90, false, false, 14, "إجازة بدون راتب", false, 60),
+            (LeaveType.Maternity, 120, true, true, 30, "إجازة أمومة", false, 90),
+            (LeaveType.Other, 10, false, true, 3, "إجازات أخرى", false, 30),
         };
 
-        foreach (var (type, maxDays, medical, paid, notice, desc) in policies)
+        foreach (var (type, maxDays, medical, paid, notice, desc, usesBalance, maxPerRequest) in policies)
         {
             db.LeavePolicies.Add(new LeavePolicy
             {
@@ -308,6 +310,8 @@ public static class DemoContractsSeeder
                 IsPaid = paid,
                 MinNoticeDays = notice,
                 Description = desc,
+                UsesBalance = usesBalance,
+                MaxDaysPerRequest = maxPerRequest,
                 CreatedAt = now,
                 UpdatedAt = now,
             });

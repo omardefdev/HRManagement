@@ -192,6 +192,12 @@
       "key": "Recruitment__Jobs__CommencementWatchEnabled"
     },
     {
+      "class": "LeaveYearOpeningJob",
+      "hold": "switch",
+      "service": "hr-contracts-web",
+      "key": "Leave__YearOpening__Enabled"
+    },
+    {
       "class": "PayProfileChangeActivationJob",
       "hold": "switch",
       "service": "payroll-web",

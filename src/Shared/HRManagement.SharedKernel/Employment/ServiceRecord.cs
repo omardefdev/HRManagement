@@ -33,6 +33,12 @@ public sealed record ServiceRecordDto(
     private static string Show(DateOnly? date) => date?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) ?? "—";
 }
 
+/// <summary>PLAN-71 (P-5): one employee in service in his agency, with the hire date HR.Core holds (none when it holds none).</summary>
+public sealed record InServiceEmployee(Guid EmployeeId, DateOnly? HireDate, string Status);
+
+/// <summary>PLAN-71 (P-5): a page of an agency's employees in service, in the order of their ids.</summary>
+public sealed record InServiceEmployeesPage(IReadOnlyList<InServiceEmployee> Items, int Total, int Skip, int Take);
+
 /// <summary>One employment record, as the service record reads it.</summary>
 public sealed record ServiceRecordEntry(DateOnly StartDate, DateOnly? EndDate, bool IsEndOfService, DateTime CreatedAt);
 

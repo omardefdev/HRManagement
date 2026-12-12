@@ -22,8 +22,11 @@ public class ContractsRepository(ContractsDbContext db) : IContractsRepository
     public IQueryable<LeaveBalance> LeaveBalances => db.LeaveBalances;
     public IQueryable<LeavePolicy> LeavePolicies => db.LeavePolicies;
     public IQueryable<LeaveBalanceEntry> LeaveBalanceEntries => db.LeaveBalanceEntries;
+    public IQueryable<LeaveYearRun> LeaveYearRuns => db.LeaveYearRuns;
 
     public bool IsInTransaction => db.Database.CurrentTransaction is not null || !db.Database.IsRelational();
+
+    public void ClearTracked() => db.ChangeTracker.Clear();
     public IQueryable<AdvanceInstallmentPlan> AdvanceInstallmentPlans => db.AdvanceInstallmentPlans;
     public IQueryable<SeparationChecklist> SeparationChecklists => db.SeparationChecklists;
     public IQueryable<HireChecklist> HireChecklists => db.HireChecklists;

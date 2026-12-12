@@ -49,7 +49,11 @@ internal static class Lva071Pg
             .Options);
 
     /// <summary>The application role, with HR.Contracts' interceptors, as the service registers its context.</summary>
-    public static ServiceProvider AppProvider(string app, IDictionary<string, string?>? settings = null)
+    public static ServiceProvider AppProvider(string app, IDictionary<string, string?>? settings = null) =>
+        AppServices(app, settings).BuildServiceProvider();
+
+    /// <summary>The services of <see cref="AppProvider"/>, for a test that adds its own.</summary>
+    public static ServiceCollection AppServices(string app, IDictionary<string, string?>? settings = null)
     {
         var services = new ServiceCollection();
         services.AddLogging();
@@ -67,7 +71,7 @@ internal static class Lva071Pg
                 sp.GetRequiredService<TenantIdStampInterceptor>(),
                 sp.GetRequiredService<NpgsqlTenantSessionInterceptor>()));
         services.AddScoped<IContractsRepository, ContractsRepository>();
-        return services.BuildServiceProvider();
+        return services;
     }
 
     /// <summary>Runs <paramref name="work"/> inside <paramref name="tenant"/>, in a scope of its own (a new context and connection).</summary>

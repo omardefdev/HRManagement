@@ -8,6 +8,7 @@
     "File.Storage.Infrastructure.Jobs.FileScanProcessorJob",
     "HR.Contracts.Infrastructure.Services.HireCommencementWatchJob",
     "HR.Contracts.Infrastructure.Services.LeaveBalanceReconciliationJob",
+    "HR.Contracts.Infrastructure.Services.LeaveYearOpeningJob",
     "HR.Core.Infrastructure.Services.LeaveScheduleReconcilerJob",
     "HR.Core.Infrastructure.Services.Recruitment.CandidateNotificationJob",
     "HR.Core.Infrastructure.Services.Recruitment.CandidateRetentionJob",

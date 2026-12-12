@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using HR.Contracts.Application.Abstractions;
 using HR.Contracts.Application.Services;
@@ -21,15 +22,24 @@ public class LeaveBalancesController : Controller
     private readonly IContractsRepository _repo;
     private readonly ContractsDbContext _db;
     private readonly IHrCoreLookupClient _hrCoreLookup;
+    private readonly LeaveEntitlementService _entitlement;
+    private readonly Microsoft.Extensions.Options.IOptions<LeaveYearOpeningOptions> _opening;
+    private readonly TimeProvider _clock;
 
     public LeaveBalancesController(
         IContractsRepository repo,
         ContractsDbContext db,
-        IHrCoreLookupClient hrCoreLookup)
+        IHrCoreLookupClient hrCoreLookup,
+        LeaveEntitlementService entitlement,
+        Microsoft.Extensions.Options.IOptions<LeaveYearOpeningOptions> opening,
+        TimeProvider clock)
     {
         _repo = repo;
         _db = db;
         _hrCoreLookup = hrCoreLookup;
+        _entitlement = entitlement;
+        _opening = opening;
+        _clock = clock;
     }
 
     public async Task<IActionResult> Index(Guid? employeeId, int? year, LeaveType? leaveType)
@@ -138,71 +148,137 @@ public class LeaveBalancesController : Controller
 
     public IActionResult Create()
     {
-        return View(new LeaveBalanceCreateViewModel { Year = DateTime.UtcNow.Year });
+        return View(new LeaveBalanceCreateViewModel { Year = LeaveYearClock.Today(_clock).Year });
     }
 
+    /// <summary>
+    /// PLAN-71 (P-5, P-7): one employee's balance of one type and year, made as the hire and the year's opening make it — the policy's
+    /// entitlement in proportion to the service start, through the ledger. No number is typed: a type without a balance, a balance that
+    /// exists, a year outside the previous, current and next (inside the window), an employee outside the caller's scope, or one with no
+    /// hire date is refused.
+    /// </summary>
     [Authorize(Policy = HrManagementPolicies.HrContractsWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(LeaveBalanceCreateViewModel vm)
+    public async Task<IActionResult> Create(LeaveBalanceCreateViewModel vm, CancellationToken ct)
     {
         if (!ModelState.IsValid) return View(vm);
+        if (await this.ForbidIfEmployeeOutOfScopeAsync(User, vm.EmployeeId, _db.EmployeeOrgUnitSnapshots, _db.OrgUnitSnapshots, ct) is { } denied)
+            return denied;
 
-        var existing = await _repo.LeaveBalances
-            .AnyAsync(b => b.EmployeeId == vm.EmployeeId && b.LeaveType == vm.LeaveType && b.Year == vm.Year);
-        if (existing)
+        var today = LeaveYearClock.Today(_clock);
+        var open = LeaveYearClock.OpenYears(today, _opening.Value.DaysAhead);
+        if (vm.Year < today.Year - 1 || vm.Year > open.Max())
+        {
+            ModelState.AddModelError("", "يُنشأ الرصيد للسنة السابقة أو الحالية، أو للسنة التالية خلال نافذة فتحها فقط.");
+            return View(vm);
+        }
+
+        var policy = await _repo.LeavePolicies.AsNoTracking().FirstOrDefaultAsync(p => p.LeaveType == vm.LeaveType, ct);
+        if (policy is null || !policy.UsesBalance)
+        {
+            ModelState.AddModelError("", "هذا النوع من الإجازة لا يُحتسب من رصيد سنوي؛ تُقاس طلباته بحدود سياسته.");
+            return View(vm);
+        }
+
+        if (await _repo.LeaveBalances.AnyAsync(b => b.EmployeeId == vm.EmployeeId && b.LeaveType == vm.LeaveType && b.Year == vm.Year, ct))
         {
             ModelState.AddModelError("", "يوجد رصيد مسجل لهذا الموظف/النوع/السنة بالفعل.");
             return View(vm);
         }
 
-        // A new balance always starts with nothing consumed. Used is maintained by leave approval,
-        // so accepting it here would let a requester grant themselves days or erase days taken.
-        await LeaveBalanceLedger.CreateAsync(_repo, new LeaveBalanceOpening(vm.EmployeeId, vm.LeaveType, vm.Year, vm.TotalEntitlement),
-            LeaveBalanceEntryKind.Opening, new LeaveBalanceMovement(LeaveBalanceEntrySource.SingleCreate, Guid.NewGuid().ToString("D")), default);
+        LeaveEntitlementOutcome outcome;
+        try
+        {
+            outcome = await _entitlement.EnsureAsync(vm.EmployeeId, vm.Year, null,
+                new LeaveBalanceMovement(LeaveBalanceEntrySource.SingleCreate, Guid.NewGuid().ToString("D"), ParseUserId(User)), ct, vm.LeaveType);
+        }
+        catch (LeaveYearOpeningUnavailableException)
+        {
+            ModelState.AddModelError("", "تعذّر قراءة تاريخ تعيين الموظف من الموارد البشرية الأساسية؛ لم يُنشأ شيء.");
+            return View(vm);
+        }
 
-        await _repo.SaveChangesAsync(default);
-        TempData["Success"] = "تم إضافة الرصيد";
-        return RedirectToAction(nameof(Index));
+        if (outcome.Refusal is not null || outcome.Made == 0)
+        {
+            ModelState.AddModelError("", outcome.Refusal is { } refusal ? refusal : "لم يكن الموظف في الخدمة في تلك السنة؛ لم يُنشأ رصيد.");
+            return View(vm);
+        }
+
+        await _repo.SaveChangesAsync(ct);
+        TempData["Success"] = "تم إنشاء الرصيد بقيمة سياسة الإجازة";
+        return RedirectToAction(nameof(Index), new { year = vm.Year });
     }
 
-    public async Task<IActionResult> InitializeYear(int? year)
+    /// <summary>
+    /// PLAN-71 (§2, P-5): the year's opening for the caller's agency — a dry run (how many balances each type would make, and for whom none
+    /// can be made), the recent runs' record, then the apply. The same service as the daily job, for a year the job could open.
+    /// </summary>
+    public async Task<IActionResult> InitializeYear(int? year, CancellationToken ct)
     {
-        ViewBag.Year = year ?? DateTime.UtcNow.Year;
-        var policies = await _repo.LeavePolicies.AsNoTracking().OrderBy(p => p.LeaveType).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync();
-        ViewBag.Policies = policies;
+        var scope = await OrgScopeResolver.GetAllowedOrgUnitIdsAsync(User, _db.OrgUnitSnapshots, ct: ct);
+        if (scope.IsDenied || scope.MustFilter)
+            return Forbid();
+
+        var open = LeaveYearClock.OpenYears(LeaveYearClock.Today(_clock), _opening.Value.DaysAhead);
+        var target = year ?? open.Max();
+        ViewBag.Year = target;
+        ViewBag.OpenYears = open;
+        ViewBag.Runs = await _repo.LeaveYearRuns.AsNoTracking().OrderByDescending(r => r.StartedAt).Take(20).ToListAsync(ct);
+        if (!open.Contains(target))
+        {
+            ViewBag.Error = "لا تُفتح إلا السنة الحالية، أو السنة التالية خلال نافذة فتحها.";
+            return View();
+        }
+
+        try
+        {
+            var plan = await _entitlement.OpenYearAsync(target, apply: false, actorId: null, ct);
+            ViewBag.Plan = plan;
+            ViewBag.EmployeeNames = await ResolveEmployeeNamesAsync(plan.Refusals.Select(r => r.EmployeeId));
+        }
+        catch (LeaveYearOpeningUnavailableException)
+        {
+            ViewBag.Error = "تعذّر قراءة موظفي الجهة من الموارد البشرية الأساسية؛ لا يمكن حساب الفتح الآن.";
+        }
+
         return View();
     }
 
     [Authorize(Policy = HrManagementPolicies.HrContractsWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> InitializeYear(int year, List<Guid> employeeIds)
+    public async Task<IActionResult> InitializeYear(int year, CancellationToken ct)
     {
-        var policies = await _repo.LeavePolicies.AsNoTracking().OrderBy(p => p.LeaveType).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync();
-        if (!policies.Any())
+        var scope = await OrgScopeResolver.GetAllowedOrgUnitIdsAsync(User, _db.OrgUnitSnapshots, ct: ct);
+        if (scope.IsDenied || scope.MustFilter)
+            return Forbid();
+
+        var open = LeaveYearClock.OpenYears(LeaveYearClock.Today(_clock), _opening.Value.DaysAhead);
+        if (!open.Contains(year))
         {
-            TempData["Error"] = "لا توجد سياسات إجازات محددة. أضف السياسات أولاً.";
-            return RedirectToAction(nameof(Index));
+            TempData["Error"] = "لا تُفتح إلا السنة الحالية، أو السنة التالية خلال نافذة فتحها.";
+            return RedirectToAction(nameof(InitializeYear));
         }
 
-        int count = 0;
-        foreach (var empId in employeeIds)
+        try
         {
-            foreach (var policy in policies)
-            {
-                var exists = await _repo.LeaveBalances
-                    .AnyAsync(b => b.EmployeeId == empId && b.LeaveType == policy.LeaveType && b.Year == year);
-                if (exists) continue;
-
-                await LeaveBalanceLedger.CreateAsync(_repo, new LeaveBalanceOpening(empId, policy.LeaveType, year, policy.MaxDaysPerYear),
-                    LeaveBalanceEntryKind.Accrual, new LeaveBalanceMovement(LeaveBalanceEntrySource.YearRun, $"initialize-{year}"), default);
-                count++;
-            }
+            var result = await _entitlement.OpenYearAsync(year, apply: true, actorId: ParseUserId(User), ct);
+            TempData["Success"] = result.Made == 0
+                ? $"لم يُنشأ أي رصيد للسنة {year}: لكل موظف في الخدمة رصيده (تُرك {result.Skipped}، ورُفض {result.Refusals.Count})."
+                : $"أُنشئ {result.Made} رصيداً للسنة {year} (تُرك {result.Skipped}، ورُفض {result.Refusals.Count}).";
+        }
+        catch (LeaveYearOpeningUnavailableException)
+        {
+            TempData["Error"] = "تعذّر قراءة موظفي الجهة من الموارد البشرية الأساسية؛ لم يُنشأ شيء، وسُجّل التشغيل فاشلاً.";
         }
 
-        await _repo.SaveChangesAsync(default);
-        TempData["Success"] = $"تم تهيئة {count} سجل رصيد للسنة {year}";
-        return RedirectToAction(nameof(Index), new { year });
+        return RedirectToAction(nameof(InitializeYear), new { year });
+    }
+
+    private static Guid? ParseUserId(System.Security.Claims.ClaimsPrincipal user)
+    {
+        var v = user.FindFirstValue(System.Security.Claims.ClaimTypes.NameIdentifier) ?? user.FindFirstValue("sub");
+        return Guid.TryParse(v, out var g) ? g : null;
     }
 }

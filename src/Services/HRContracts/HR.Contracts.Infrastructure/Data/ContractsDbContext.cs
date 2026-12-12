@@ -25,6 +25,9 @@ public class ContractsDbContext : TenantAwareDbContext
 
     public const string SeparationRecordSourceIndexFilter = "\"SourceEntityId\" IS NOT NULL";
 
+    /// <summary>PLAN-71 (P-5): the shadow column of <see cref="EmployeeOrgUnitSnapshot"/> that holds the hire's service start date.</summary>
+    public const string EmployeeServiceStartDateProperty = HR.Contracts.Application.Services.LeaveEntitlementService.ServiceStartDateProperty;
+
     /// <summary>PLAN-71 (P-4): one ledger line per balance, kind, side and source item.</summary>
     public const string LeaveBalanceEntryUniqueIndexName = "IX_LeaveBalanceEntries_Balance_Kind_Side_Source";
 
@@ -48,6 +51,8 @@ public class ContractsDbContext : TenantAwareDbContext
     public DbSet<LeaveBalance> LeaveBalances => Set<LeaveBalance>();
     /// <summary>PLAN-71 (§1): every movement of a leave balance, written by <c>LeaveBalanceLedger</c> alone.</summary>
     public DbSet<LeaveBalanceEntry> LeaveBalanceEntries => Set<LeaveBalanceEntry>();
+    /// <summary>PLAN-71 (P-5): the record of each leave year's opening and closing, by agency.</summary>
+    public DbSet<LeaveYearRun> LeaveYearRuns => Set<LeaveYearRun>();
     public DbSet<LeavePolicy> LeavePolicies => Set<LeavePolicy>();
     public DbSet<AdvanceInstallmentPlan> AdvanceInstallmentPlans => Set<AdvanceInstallmentPlan>();
     public DbSet<SeparationChecklist> SeparationChecklists => Set<SeparationChecklist>();
@@ -327,6 +332,18 @@ public class ContractsDbContext : TenantAwareDbContext
             entity.HasIndex(e => new { e.LeaveBalanceId, e.Kind, e.Side, e.SourceRef }).IsUnique().HasDatabaseName(LeaveBalanceEntryUniqueIndexName);
             entity.HasIndex(e => new { e.TenantId, e.Source, e.SourceRef });
         });
+
+        modelBuilder.Entity<LeaveYearRun>(entity =>
+        {
+            entity.Property(e => e.Step).HasConversion<string>().HasMaxLength(20);
+            entity.Property(e => e.Outcome).HasConversion<string>().HasMaxLength(20);
+            entity.Property(e => e.Details).HasMaxLength(LeaveYearRun.DetailsMaxLength);
+            entity.HasIndex(e => new { e.TenantId, e.Year, e.Step, e.StartedAt });
+        });
+
+        // PLAN-71 (P-5): the date the hire's service starts, as IEmployeeCreated (v7) carried it — HR.Contracts' own column on its copy of
+        // the employee (the snapshot class is shared with other services, which do not map it).
+        modelBuilder.Entity<EmployeeOrgUnitSnapshot>().Property<DateOnly?>(EmployeeServiceStartDateProperty);
 
         modelBuilder.Entity<LeavePolicy>(entity =>
         {

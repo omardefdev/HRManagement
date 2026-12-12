@@ -76,6 +76,12 @@ builder.Services.AddHostedService<HR.Contracts.Infrastructure.Services.HireComme
 builder.Services.Configure<HR.Contracts.Infrastructure.Services.LeaveReconciliationOptions>(
     builder.Configuration.GetSection(HR.Contracts.Infrastructure.Services.LeaveReconciliationOptions.SectionName));
 builder.Services.AddHostedService<HR.Contracts.Infrastructure.Services.LeaveBalanceReconciliationJob>();
+// PLAN-71 (P-5, P-6): the accrual's rounding, and the daily opening (and closing) of the leave year for every employee in service.
+builder.Services.Configure<HR.Contracts.Application.Services.LeaveAccrualOptions>(
+    builder.Configuration.GetSection(HR.Contracts.Application.Services.LeaveAccrualOptions.SectionName));
+builder.Services.Configure<HR.Contracts.Application.Services.LeaveYearOpeningOptions>(
+    builder.Configuration.GetSection(HR.Contracts.Application.Services.LeaveYearOpeningOptions.SectionName));
+builder.Services.AddHostedService<HR.Contracts.Infrastructure.Services.LeaveYearOpeningJob>();
 // FUN-029 (F): contract-type fallback switch.
 builder.Services.Configure<HR.Contracts.Application.Features.HireCases.HireContractOptions>(
     builder.Configuration.GetSection(HR.Contracts.Application.Features.HireCases.HireContractOptions.SectionName));

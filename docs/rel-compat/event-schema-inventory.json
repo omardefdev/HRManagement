@@ -8,7 +8,7 @@
     {
       "id": "IEmployeeCreated",
       "kind": "event",
-      "schemaVersion": 2,
+      "schemaVersion": 7,
       "namespace": "HRManagement.MessageContracts.Events",
       "publisher": "HR.Core.EmployeeIntegrationService",
       "consumers": ["HR.Contracts", "HR.Health", "IDCard", "Auth.Directory", "Payroll", "IT.Infra", "Dev.Analytics"],

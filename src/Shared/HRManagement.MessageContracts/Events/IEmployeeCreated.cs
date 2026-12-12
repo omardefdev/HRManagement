@@ -32,5 +32,13 @@ public interface IEmployeeCreated
     /// <summary>SYR-007: mapped payroll regime code (LAW_50_2004/LAW_53_2021).</summary>
     string? PayrollRegimeCode => null;
 
-    int SchemaVersion => 6;
+    /// <summary>
+    /// PLAN-71 (P-5, schema 7): the date this hire's service starts — the employee's hire date as HR.Core holds it (the Create form, the
+    /// import), or the appointment's expected start (a recruitment hire, and a rehire's new appointment). HR.Contracts cuts the year's leave
+    /// entitlement to it. Optional and added at the end (REL-004 §5): an older publisher sends none, and a consumer that does not read it
+    /// is untouched; HR.Contracts then asks HR.Core for the hire date, and makes no balance when there is none.
+    /// </summary>
+    DateOnly? ServiceStartDate => null;
+
+    int SchemaVersion => 7;
 }
