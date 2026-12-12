@@ -67,7 +67,7 @@ public partial class AcOps36VpsBootTests
         Sql("keycloak_db", $"select u.id from user_entity u join realm r on r.id = u.realm_id where r.name = 'hrmanagement' and u.username = '{username}'").Single();
 
     [SkippableFact]
-    [VpsWrites(VpsWriteKind.Data, "a leave whose notes say PLAN-38 server check, approved then cancelled, in a year with a balance; a card request and an issued card for its employee", "hr_contracts_db.LeaveRequests", "hr_contracts_db.LeaveBalances", "hr_contracts_db.ServiceTransactions", "idcard_db.CardRequests", "idcard_db.IssuedCards", "hr_contracts_db.ServiceTransactionStateHistories", "hr_core_db.EmploymentStatusHistories", "analytics_db.AnalyticsEvents")]
+    [VpsWrites(VpsWriteKind.Data, "a leave whose notes say PLAN-38 server check, approved then cancelled, in a year with a balance (its Debit and Credit lines); a card request and an issued card for its employee", "hr_contracts_db.LeaveRequests", "hr_contracts_db.LeaveBalances", "hr_contracts_db.LeaveBalanceEntries", "hr_contracts_db.ServiceTransactions", "idcard_db.CardRequests", "idcard_db.IssuedCards", "hr_contracts_db.ServiceTransactionStateHistories", "hr_core_db.EmploymentStatusHistories", "analytics_db.AnalyticsEvents")]
     public async Task AC_OPS_38_vps_leave_approval_and_id_card_creation_work_on_the_demo_server()
     {
         var recorder = StartOps38("38-vps-p6", "PLAN-38 P6 on the demo server: a leave filed by e2e-maker-contracts is approved by hradmin (balance debited once, transaction completed) and cancelled again; hradmin issues an ID card");
@@ -76,9 +76,9 @@ public partial class AcOps36VpsBootTests
 
         // A future working period with notice, inside the year of the seeded Annual balances. PLAN-68 (P-9): the approval checks the
         // policy's notice (MinNoticeDays, seven days for an annual leave on the demo), so the period is the first one past it with a day
-        // to spare, as AC-POL-49's check does; 21 days pushed it into a year the demo holds no balance for (2027 from 2026-12-08). In the
-        // last days of December the period falls into the next year: opening a year's balances at an agency's scale is LVA-B (PLAN-71),
-        // and the balance query below then blocks the check with that reason, never a Pass.
+        // to spare, as AC-POL-49's check does. In the last days of December the period falls into the next year: PLAN-71's daily job
+        // opens it from a month before it starts, so the check finds its employee again; for a year that is truly not open the balance
+        // query below blocks the check with that reason, never a Pass.
         var notice = int.Parse(
             Sql("hr_contracts_db", "select coalesce(max(\"MinNoticeDays\"), 7) from \"LeavePolicies\" where \"LeaveType\" = 'Annual'").Single(),
             CultureInfo.InvariantCulture);
@@ -97,7 +97,7 @@ public partial class AcOps36VpsBootTests
             "order by b.\"EmployeeId\" limit 1");
         AcceptanceGate.RequireData(recorder, candidate.Length == 1, "لا رصيد إجازات سنوية مناسب",
             $"No employee with an Annual {start.Year} balance of 10 days or more and no leave in {startText}..{endText}. " +
-            "Opening a year's balances at an agency's scale is LVA-B (PLAN-71); the check does not make one by hand.");
+            "The year is not open (PLAN-71's job opens it a month ahead; the page «فتح السنة» opens it now); the check does not make one by hand.");
         var parts = candidate[0].Split('|');
         var employeeId = Guid.Parse(parts[0]);
         var balanceId = Guid.Parse(parts[1]);
@@ -173,6 +173,15 @@ public partial class AcOps36VpsBootTests
                 $"select l.\"Status\", b.\"Used\" from \"LeaveRequests\" l join \"LeaveBalances\" b on b.\"Id\" = '{balanceId}' where l.\"Id\" = '{leaveId}'").Single().Split('|');
             Assert.Equal("Cancelled", cancelled[0]);
             Assert.Equal(usedBefore, int.Parse(cancelled[1], CultureInfo.InvariantCulture));
+            // PLAN-71 (P-4, P-14): the approval and the cancellation are a Debit and a Credit line of the leave, netting to zero, and the
+            // balance equals its lines.
+            Assert.Equal($"Credit:-{duration}|Debit:{duration}", Sql("hr_contracts_db",
+                "select string_agg(\"Kind\" || ':' || \"Days\", '|' order by \"Kind\") from \"LeaveBalanceEntries\" " +
+                $"where \"LeaveBalanceId\" = '{balanceId}' and \"SourceRef\" = '{leaveId}'").Single());
+            Assert.Equal("0", Sql("hr_contracts_db",
+                "select count(*) from \"LeaveBalances\" b where b.\"Id\" = '" + balanceId + "' and (b.\"TotalEntitlement\" <> coalesce((select sum(e.\"Days\") from \"LeaveBalanceEntries\" e " +
+                "where e.\"LeaveBalanceId\" = b.\"Id\" and e.\"Side\" = 'Entitlement'), 0) or b.\"Used\" <> coalesce((select sum(e.\"Days\") from \"LeaveBalanceEntries\" e " +
+                "where e.\"LeaveBalanceId\" = b.\"Id\" and e.\"Side\" = 'Used'), 0))").Single());
 
             // 4. ID card (PLAN-37 defect 2: IssuedCards/Create bound the entity and never passed validation). PLAN-46: a card is issued only
             // from an approved request; the request is seeded approved here, as this check proves the form, not the approval (PLAN-46's own

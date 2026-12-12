@@ -574,8 +574,9 @@ public class AcSep64FinalSettlementTests
             await AcceptanceLeaverFixture.EmploymentRecordAsync(a, new DateOnly(2006, 3, 1), month.AddDays(-1), recorder);
             // a's annual entitlement: the effective year's (prorated at the execution) and the year before's (carried over, D-SEP-3).
             var leaveYear = EffectiveOfA(month).Year;
+            // PLAN-71 (P-13): the year before (when a served in it) and the effective year, each brought to 30 by two people.
             await AcceptanceLeaverFixture.LeaveBalanceAsync(a, leaveYear - 1, 30, recorder);
-            await AcceptanceLeaverFixture.LeaveBalanceAsync(a, leaveYear, 30, recorder);
+            Assert.True(await AcceptanceLeaverFixture.LeaveBalanceAsync(a, leaveYear, 30, recorder), $"a has no annual balance of {leaveYear}.");
             var advance = await AcceptanceLeaverFixture.AdvanceAsync(a, 30_000m, recorder);
             Assert.True(advance.Installments.Count >= 4, $"The advance has {advance.Installments.Count} installments; the scenario needs some left after M0.");
             Assert.Equal(3, await InstallmentsDueAllowanceAsync(advance, month, 3, recorder));
@@ -688,7 +689,13 @@ public class AcSep64FinalSettlementTests
 
         Assert.Equal(0, await FinalRecoveriesAsync(month.A.EmployeeId));
         // The leave payout by the balance (the effective year's prorated entitlement and the year before's remaining) and the rule's cap.
-        Assert.True(inputs.GetProperty("leaveDaysBalance").GetDecimal() > 30m, $"a's leave balance: {inputs.GetProperty("leaveDaysBalance").GetDecimal()}");
+        // PLAN-71 (P-13): the year before carries its 30 days when a was in service in it (hired at M0 in an earlier year); hired in the
+        // effective year itself, a has no year before, and the balance is the effective year's earned part alone.
+        var effectiveYear = EffectiveOfA(month.Month).Year;
+        var yearBefore = await AcceptanceLeaveBalances.ReadAsync(month.A.EmployeeId, effectiveYear - 1);
+        var leaveDays = inputs.GetProperty("leaveDaysBalance").GetDecimal();
+        Assert.True(yearBefore is null ? leaveDays > 0m : leaveDays > 30m,
+            $"a's leave balance: {leaveDays} (a balance of {effectiveYear - 1}: {(yearBefore is null ? "none" : yearBefore.Remaining.ToString(CultureInfo.InvariantCulture))})");
         Assert.Contains(body.GetProperty("lines").EnumerateArray(), l => l.GetProperty("kind").GetString() == "LeavePayout" && l.GetProperty("amount").GetDecimal() > 0);
         checks = new { record, settlement, table, installments = settled, profileFrom, evidence = await ChecklistAsync(record.Value, "PayrollSettled") };
         Assert.Equal(template, await AcceptanceLeaverFixture.TemplateFingerprintAsync());

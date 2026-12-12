@@ -450,16 +450,13 @@ public class AcPol49EngineScopeTests
         var hrStart = first;
         var portalStart = first.AddDays(7);
 
-        // The approval debits the annual balance of the leave's year. PLAN-71: a balance is never written by SQL (it would have no
-        // ledger line); the seed opens the seed's year for the payable employees, and the year-opening job the next one a month ahead.
-        // When the leave's year has none yet for this employee, HR makes the policy's entitlement for it through the product's page.
-        if (await Count("hr_contracts_db", $"""SELECT count(*) FROM "LeaveBalances" WHERE "EmployeeId" = '{employee:D}' AND "LeaveType" = 'Annual' AND "Year" = {hrStart.Year};""") == 0)
-        {
-            await s["a-contracts-maker"].PostAsync("balance", "ui/hr-contracts/LeaveBalances/Create", "ui/hr-contracts/LeaveBalances/Create",
-            [
-                new("EmployeeId", employee.ToString("D")), new("LeaveType", "Annual"), new("Year", hrStart.Year.ToString(System.Globalization.CultureInfo.InvariantCulture))
-            ]);
-        }
+        // The approval debits the annual balance of the leave's year. PLAN-71 (P-13): a balance is never written by SQL (it would have no
+        // ledger line): the seed opens the seed's year for the payable employees and the year-opening job the next one a month ahead; a year
+        // neither opened is made on the Create page (the policy's entitlement), and fewer than two days left are raised by an adjustment one
+        // person records and another approves.
+        using (var balanceMaker = await ScreenSession.OpenAsync("a-contracts-maker", s.Recorder))
+        using (var balanceChecker = await ScreenSession.OpenAsync("a-contracts-checker", s.Recorder))
+            await AcceptanceLeaveBalances.EnsureRemainingAsync(balanceMaker, balanceChecker, employee, hrStart.Year, 2, "AC-POL-49b: رصيد يكفي الإجازة", "49b-balance");
         var remaining = await Count("hr_contracts_db", $"""SELECT "TotalEntitlement" - "Used" FROM "LeaveBalances" WHERE "EmployeeId" = '{employee:D}' AND "LeaveType" = 'Annual' AND "Year" = {hrStart.Year};""");
         AcceptanceGate.RequireData(s.Recorder, remaining >= 2,
             "رصيد الإجازة السنوية لموظف البوابة أقل من يومين", "The portal employee has fewer than two annual leave days left (scripts/acceptance-reset.ps1).");

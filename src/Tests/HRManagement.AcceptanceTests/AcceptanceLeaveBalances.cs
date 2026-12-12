@@ -1,0 +1,110 @@
+using System.Globalization;
+
+namespace HRManagement.AcceptanceTests;
+
+/// <summary>An employee's annual balance of one year, as the database holds it.</summary>
+internal sealed record AnnualBalance(Guid Id, int Total, int Used, DateOnly? EntitlementFrom)
+{
+    public int Remaining => Total - Used;
+}
+
+/// <summary>
+/// PLAN-71 (P-13): an acceptance class's annual balance through the product, never by SQL. A hire gets his balances from the accrual (a
+/// message, so a class waits for it by query within a window); a year the accrual did not open is made by HR.Contracts' Create page (the
+/// policy's entitlement in proportion to the service start: no number is typed); a scenario that needs a fixed number brings the balance
+/// to it by an adjustment that one person records (a-contracts-maker) and another approves (a-contracts-checker). Reads go through the
+/// read-only role.
+/// </summary>
+internal static class AcceptanceLeaveBalances
+{
+    private const string Contracts = "hr_contracts_db";
+
+    public static async Task<AnnualBalance?> ReadAsync(Guid employee, int year)
+    {
+        var row = await AcceptanceMessagingHelper.QueryAcceptancePostgresTextAsync(Contracts,
+            $"SELECT \"Id\" || '|' || \"TotalEntitlement\" || '|' || \"Used\" || '|' || coalesce(\"EntitlementFrom\"::text, '') FROM \"LeaveBalances\" " +
+            $"WHERE \"EmployeeId\" = '{employee:D}' AND \"LeaveType\" = 'Annual' AND \"Year\" = {year.ToString(CultureInfo.InvariantCulture)};");
+        if (string.IsNullOrWhiteSpace(row))
+            return null;
+        var p = row.Split('|');
+        return new AnnualBalance(Guid.Parse(p[0]), int.Parse(p[1], CultureInfo.InvariantCulture), int.Parse(p[2], CultureInfo.InvariantCulture),
+            p[3].Length == 0 ? null : DateOnly.ParseExact(p[3], "yyyy-MM-dd", CultureInfo.InvariantCulture));
+    }
+
+    /// <summary>The balance the accrual makes from the hire's message, read within <paramref name="seconds"/>; null when none came.</summary>
+    public static async Task<AnnualBalance?> WaitAsync(Guid employee, int year, int seconds = 90)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(seconds);
+        while (true)
+        {
+            var balance = await ReadAsync(employee, year);
+            if (balance is not null || DateTime.UtcNow >= deadline)
+                return balance;
+            await Task.Delay(TimeSpan.FromSeconds(2));
+        }
+    }
+
+    /// <summary>The ledger's sums of one balance: (entitlement lines, used lines, line count).</summary>
+    public static async Task<(int Entitlement, int Used, int Lines)> LinesAsync(Guid balance)
+    {
+        var row = await AcceptanceMessagingHelper.QueryAcceptancePostgresTextAsync(Contracts,
+            "SELECT coalesce(sum(\"Days\") FILTER (WHERE \"Side\" = 'Entitlement'), 0) || '|' || coalesce(sum(\"Days\") FILTER (WHERE \"Side\" = 'Used'), 0) " +
+            $"|| '|' || count(*) FROM \"LeaveBalanceEntries\" WHERE \"LeaveBalanceId\" = '{balance:D}';");
+        var p = row.Split('|');
+        return (int.Parse(p[0], CultureInfo.InvariantCulture), int.Parse(p[1], CultureInfo.InvariantCulture), int.Parse(p[2], CultureInfo.InvariantCulture));
+    }
+
+    /// <summary>Makes the year's balance on the Create page (a-contracts-maker): the policy's entitlement for the service start.</summary>
+    public static async Task<AnnualBalance?> CreateAsync(ScreenSession maker, Guid employee, int year, string step)
+    {
+        var page = await maker.PostAsync(step, "ui/hr-contracts/LeaveBalances/Create", "ui/hr-contracts/LeaveBalances/Create",
+            new Dictionary<string, string>
+            {
+                ["EmployeeId"] = employee.ToString("D"),
+                ["LeaveType"] = "Annual",
+                ["Year"] = year.ToString(CultureInfo.InvariantCulture)
+            });
+        Assert.True((int)page.Status < 500, $"LeaveBalances/Create: {(int)page.Status}");
+        return await ReadAsync(employee, year);
+    }
+
+    /// <summary>
+    /// Brings the balance's entitlement to <paramref name="target"/> by one adjustment the maker records with a reason and the checker
+    /// approves (within the ceiling of 30 days); nothing when it holds it already. Answers the balance after.
+    /// </summary>
+    public static async Task<AnnualBalance> AdjustToAsync(
+        ScreenSession maker, ScreenSession checker, Guid employee, int year, int target, string reason, string step)
+    {
+        var balance = await ReadAsync(employee, year) ?? throw new InvalidOperationException($"No annual balance of {year} for {employee:D}.");
+        var days = target - balance.Total;
+        if (days == 0)
+            return balance;
+        var recorded = await maker.PostAsync($"{step}-adjust", $"ui/hr-contracts/LeaveBalances/Adjust/{balance.Id:D}", $"ui/hr-contracts/LeaveBalances/Adjust/{balance.Id:D}",
+            new Dictionary<string, string> { ["days"] = days.ToString(CultureInfo.InvariantCulture), ["reason"] = reason });
+        Assert.True((int)recorded.Status is >= 300 and < 400, $"LeaveBalances/Adjust: {(int)recorded.Status} {recorded.Alerts}");
+        var adjustment = await AcceptanceMessagingHelper.QueryAcceptancePostgresTextAsync(Contracts,
+            $"SELECT \"Id\" FROM \"LeaveBalanceAdjustments\" WHERE \"LeaveBalanceId\" = '{balance.Id:D}' AND \"State\" = 'Pending' ORDER BY \"CreatedAt\" DESC LIMIT 1;");
+        Assert.True(Guid.TryParse(adjustment, out var adjustmentId), $"The adjustment of {balance.Id:D} by {days} days was not recorded.");
+        var approved = await checker.PostAsync($"{step}-approve", "ui/hr-contracts/LeaveBalances/Adjustments", $"ui/hr-contracts/LeaveBalances/ApproveAdjustment/{adjustmentId:D}");
+        Assert.True((int)approved.Status is >= 300 and < 400, $"LeaveBalances/ApproveAdjustment: {(int)approved.Status} {approved.Alerts}");
+        var after = await ReadAsync(employee, year);
+        Assert.True(after is not null && after.Total == target, $"The balance of {year} is {after?.Total} after the adjustment, not {target}.");
+        return after!;
+    }
+
+    /// <summary>
+    /// The year's balance of a hire with at least <paramref name="minimumRemaining"/> days: the accrual's (waited for), else made on the
+    /// Create page; raised by an adjustment of two people when the accrual's proportion holds fewer. Null when the employee was not in
+    /// service that year (no balance can be made).
+    /// </summary>
+    public static async Task<AnnualBalance?> EnsureRemainingAsync(
+        ScreenSession maker, ScreenSession checker, Guid employee, int year, int minimumRemaining, string reason, string step)
+    {
+        var balance = await WaitAsync(employee, year, seconds: 60) ?? await CreateAsync(maker, employee, year, $"{step}-create");
+        if (balance is null)
+            return null;
+        return balance.Remaining >= minimumRemaining
+            ? balance
+            : await AdjustToAsync(maker, checker, employee, year, balance.Used + minimumRemaining, reason, step);
+    }
+}
