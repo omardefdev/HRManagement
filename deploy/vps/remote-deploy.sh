@@ -94,6 +94,8 @@ compose_files() {
   fi
   # PLAN-38 (D-38-2): the broker administrator for the applications only on request (least-privilege is the default).
   if [ "$(env_value HRM_MQ_POSTURE)" = "admin" ]; then files="$files -f docker-compose.posture-mq-admin.yml"; fi
+  # PLAN-70 (D-OPS-5): a route out for hrm-backup only when the owner named an off-site repository.
+  if [ -n "$(env_value BACKUP_OFFSITE_REPOSITORY)" ] && [ -f docker-compose.backup-offsite.yml ]; then files="$files -f docker-compose.backup-offsite.yml"; fi
   local extra
   for extra in ${HRM_EXTRA_COMPOSE_FILES:-}; do files="$files -f $extra"; done
   printf '%s' "$files"

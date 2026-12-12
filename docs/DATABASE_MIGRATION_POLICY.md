@@ -69,7 +69,7 @@
 ## Rollback
 
 - **الإنتاج لا يعتمد reverse migration** (`dotnet ef database update <previous>`) كمسار أساسي للاستعادة.
-- **Rollback = استعادة قاعدة البيانات:** PITR أو لقطة PostgreSQL مأخوذة قبل الترحيل (`scripts/backup-postgres.sh` / سياسة OPS)، ثم إعادة نشر صورة التطبيق السابقة إن لزم.
+- **Rollback = استعادة قاعدة البيانات:** PITR أو لقطة PostgreSQL مأخوذة قبل الترحيل (على المضيف الواحد `docker exec hrm-backup backup-now` ثم `scripts/ops070-restore.sh`، PLAN-70 / سياسة OPS)، ثم إعادة نشر صورة التطبيق السابقة إن لزم.
 - سجّل rehearsal دوري: نسخة staging ← لقطة ← ترحيل ← فشل متعمّد ← استعادة لقطة ← تحقق صحة.
 
 ## قفل مزدوج

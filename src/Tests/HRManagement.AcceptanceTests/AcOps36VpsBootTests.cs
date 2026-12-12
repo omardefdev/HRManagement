@@ -160,14 +160,42 @@ public partial class AcOps36VpsBootTests
         return $"{HrmHome}/releases/{tag}";
     }
 
-    /// <summary>The compose invocation of remote-deploy.sh, run in the release directory.</summary>
+    /// <summary>
+    /// The compose invocation of remote-deploy.sh, run in the release directory, with the same files as its compose_files: the
+    /// demo file in demo mode, the database posture file when HRM_DB_POSTURE is empty or demo, the broker's when HRM_MQ_POSTURE=admin
+    /// and PLAN-70's off-site route when BACKUP_OFFSITE_REPOSITORY is set. PLAN-70 (P0): without the posture file, vps-39f's
+    /// <c>up -d --force-recreate</c> put the demo on its *_app roles on 2026-12-10 although its .env said demo.
+    /// </summary>
     private static string Compose(string args)
     {
         var extra = Remote ? "" : " -f docker-compose.vps-local.yml";
         return $"cd {Q(ReleaseDir())} && IMAGE_TAG=$(basename {Q(ReleaseDir())}) docker compose -p {Project} --env-file {Q(EnvFile)} --profile full-stack " +
                "-f docker-compose.yml -f docker-compose.services.yml -f docker-compose.images.yml -f docker-compose.production.yml " +
-               $"-f docker-compose.vps.yml -f docker-compose.vps-demo.yml{extra} {args}";
+               $"-f docker-compose.vps.yml{DeployChainExtras.Value}{extra} {args}";
     }
+
+    /// <summary>The files remote-deploy.sh adds after docker-compose.vps.yml, read from the target's .env once (names only).</summary>
+    private static readonly Lazy<string> DeployChainExtras = new(() =>
+    {
+        var (_, output) = Sh($"awk -F= '$1==\"HRM_DEPLOYMENT_MODE\"||$1==\"HRM_DB_POSTURE\"||$1==\"HRM_MQ_POSTURE\" {{ print $1 \"=\" substr($0, length($1)+2) }} " +
+                             $"$1==\"BACKUP_OFFSITE_REPOSITORY\" {{ print $1 \"=\" (length($0) > length($1) + 1 ? \"set\" : \"\") }}' {Q(EnvFile)}");
+        var values = output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(l => l.Split('=', 2)).Where(p => p.Length == 2).GroupBy(p => p[0]).ToDictionary(g => g.Key, g => g.Last()[1].Trim('"'));
+        string V(string key) => values.TryGetValue(key, out var v) ? v : "";
+        var files = "";
+        if (V("HRM_DEPLOYMENT_MODE") == "demo")
+        {
+            files += " -f docker-compose.vps-demo.yml";
+            if (V("HRM_DB_POSTURE") is "" or "demo")
+                files += " -f docker-compose.posture-db-demo.yml";
+        }
+
+        if (V("HRM_MQ_POSTURE") == "admin")
+            files += " -f docker-compose.posture-mq-admin.yml";
+        if (V("BACKUP_OFFSITE_REPOSITORY") == "set")
+            files += " -f docker-compose.backup-offsite.yml";
+        return files;
+    });
 
     private static string ContainerOf(string service) =>
         Sh($"docker ps -q --filter label=com.docker.compose.project={Project} --filter label=com.docker.compose.service={service} | head -1").Output.Trim();

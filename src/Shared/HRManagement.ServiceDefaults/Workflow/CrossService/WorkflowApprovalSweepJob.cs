@@ -1,5 +1,6 @@
 using HRManagement.MessageContracts.Events;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -93,6 +94,10 @@ public sealed class WorkflowApprovalSweepJob<TStore>(
     public async Task RunOnceAsync(CancellationToken cancellationToken = default)
     {
         using var scope = scopeFactory.CreateScope();
+        // PLAN-70 (P-8): no switch of its own; a restore drill holds it through the shared one until it is declared ready.
+        if (RestoreDrillJobHold.SkipCycle(scope.ServiceProvider.GetService<IConfiguration>(), scope.ServiceProvider.GetService<TimeProvider>(),
+                logger, "workflow-approval-sweep"))
+            return;
         var store = scope.ServiceProvider.GetRequiredService<TStore>();
 
         await AdvisoryLeaderElection.TryRunAsLeaderAsync(

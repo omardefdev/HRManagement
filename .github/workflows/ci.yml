@@ -679,6 +679,12 @@ jobs:
             stages: prodLike:v1,prodLike:v1-quarantine
             timeout: 55
             stage_timeout: 30
+          # PLAN-70 (P-9): the live backup-and-restore drill (AC-34, AC-OPS-70). First limits from the plan's local timing; QA-066's
+          # rule (about 1.5 times the measured stage) applies once the PR's runs have measured it.
+          - name: prodlike-restore
+            stages: prodLike:restore
+            timeout: 105
+            stage_timeout: 75
           - name: prodlike-final
             stages: prodLike:final
             timeout: 102

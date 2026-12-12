@@ -11,6 +11,7 @@
     -AllowStagingCa              accept only a Let's Encrypt staging certificate (first server run, P-6)
     -RequireIntegrationWiring    accepted for compatibility: since PLAN-37 the wiring checks of deploy/wiring/service-wiring.json
                                  always run and a missing item fails (a Deferred(PLAN-..) check counts as a failure)
+    -RequireOffsite              PLAN-70: backup-offsite fails (instead of a warning) when no off-site copy is configured
   PowerShell 5.1:
     powershell -NoProfile -ExecutionPolicy Bypass -File scripts/vps/smoke.ps1 [-SshHost hrm-vps] [-AllowStagingCa]
     powershell -NoProfile -ExecutionPolicy Bypass -File scripts/vps/smoke.ps1 -Local -EnvFile deploy/vps/.env.vps-local
@@ -23,6 +24,8 @@ param(
     [string]$TargetIp = '',
     [switch]$AllowStagingCa,
     [switch]$RequireIntegrationWiring,
+    # PLAN-70: a missing off-site copy of the nightly backup (backup-offsite) fails instead of warning (a pilot).
+    [switch]$RequireOffsite,
     [string]$RemoteHome = '/opt/hrm',
     [string]$OutFile = ''
 )
@@ -70,6 +73,7 @@ function Test-TcpPort([string]$Address, [int]$Port, [int]$TimeoutMs = 3000) {
 $smokeFlags = @()
 if ($AllowStagingCa) { $smokeFlags += '--allow-staging-ca' }
 if ($RequireIntegrationWiring) { $smokeFlags += '--require-integration-wiring' }
+if ($RequireOffsite) { $smokeFlags += '--require-offsite' }
 
 if ($Local) {
     if (-not $EnvFile) { throw '-Local needs -EnvFile.' }

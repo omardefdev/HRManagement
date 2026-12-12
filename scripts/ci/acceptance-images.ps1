@@ -1,7 +1,7 @@
 #Requires -Version 5.1
 # PLAN-66: the images of the parallel Acceptance job. One job builds every service image once and pulls every third-party image
 # once; the stage jobs load that archive, check that each service image carries the commit under test, and pull from no registry.
-#   -Action Build   build the service images of the lab stack and hr-migrate, pull the rest, write images.json beside the archive
+#   -Action Build   build the service images of the lab stack, hr-migrate and hr-backup, pull the rest, write images.json beside the archive
 #   -Action Save    one zstd-compressed docker save of everything in images.json
 #   -Action Load    docker load of that archive
 #   -Action Verify  exit 1 when a service image is missing or carries another revision, or a third-party image is missing
@@ -26,6 +26,8 @@ $folder = if ([System.IO.Path]::IsPathRooted($Directory)) { $Directory } else { 
 $manifestPath = Join-Path $folder "images.json"
 $archive = Join-Path $folder "images.tar.zst"
 $migrateImage = "hr-migrate:local"
+# PLAN-70 (P-9): the backup image the prodlike-restore stage runs (docker/backup/Dockerfile), built here with the others.
+$backupImage = "hr-backup:local"
 $labFiles = @("docker-compose.yml", "docker-compose.services.yml", "docker-compose.dev-profiles.yml",
     "docker-compose.full-stack-gateway.yml", "docker-compose.acceptance.yml")
 $prodLikeFiles = $labFiles + @("docker-compose.acceptance-prodlike.yml")
@@ -99,6 +101,9 @@ switch ($Action) {
             # COPY --exclude needs Dockerfile frontend 1.19: as in acceptance-job.ps1.
             docker build -f docker/Migrator.Dockerfile -t $migrateImage --build-arg BUILDKIT_SYNTAX=docker/dockerfile:1.19 --build-arg "SOURCE_SHA=$revision" .
         }
+        Invoke-WithRetry -What "The hr-backup build" -Body {
+            docker build -f docker/backup/Dockerfile -t $backupImage --build-arg "SOURCE_SHA=$revision" .
+        }
 
         . (Join-Path $scripts "acceptance-local-env.ps1")
         Import-AcceptanceLocalEnvironment -RepoRoot $RepoRoot
@@ -130,7 +135,7 @@ switch ($Action) {
 
         $manifest = [ordered]@{
             sourceSha = $revision
-            services = @(@($services) + $migrateImage | Sort-Object -Unique)
+            services = @(@($services) + $migrateImage + $backupImage | Sort-Object -Unique)
             local = @($local | Sort-Object -Unique)
             thirdParty = @($thirdParty | Sort-Object -Unique)
             tools = $tools

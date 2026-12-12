@@ -172,6 +172,11 @@ public sealed class ProductionConfigurationGuard(
             }
         }
 
+        // PLAN-70 (P-8): the restore drill's hold on the jobs without a switch never stays on by mistake: a value that is not a
+        // UTC time, or that holds more than 24 hours from the start, stops the start by name (never the value).
+        if (RestoreDrillJobHold.Problem(configuration[RestoreDrillJobHold.HoldUntilKey], DateTimeOffset.UtcNow) is { } holdProblem)
+            Fail(RestoreDrillJobHold.HoldUntilKey, holdProblem.Ar, holdProblem.En);
+
         if (ProductionConfigurationGuardOptions.IsDemoMode(configuration))
         {
             SeedProfile? profile;

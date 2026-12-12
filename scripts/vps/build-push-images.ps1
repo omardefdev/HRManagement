@@ -144,7 +144,8 @@ try {
     }
     # PLAN-38: the data-plane initialiser and the broker with the delayed-message plugin (their own Dockerfiles), last.
     $extraTargets = [ordered]@{}
-    foreach ($x in @(@{ s = 'hr-migrate'; c = $src; d = 'docker/Migrator.Dockerfile' }, @{ s = 'hr-rabbitmq'; c = (Join-Path $src 'docker\rabbitmq'); d = 'Dockerfile' })) {
+    # PLAN-70: hr-backup (the nightly backup, docker/backup/Dockerfile) is the eighteenth.
+    foreach ($x in @(@{ s = 'hr-migrate'; c = $src; d = 'docker/Migrator.Dockerfile' }, @{ s = 'hr-rabbitmq'; c = (Join-Path $src 'docker\rabbitmq'); d = 'Dockerfile' }, @{ s = 'hr-backup'; c = $src; d = 'docker/backup/Dockerfile' })) {
         if ($Services.Count -gt 0 -and $Services -notcontains $x.s) { continue }
         $extraTargets[$x.s] = [ordered]@{ context = $x.c.Replace('\', '/'); dockerfile = $x.d; platforms = @('linux/amd64'); tags = @("$Registry/$($x.s):$Tag")
             labels = [ordered]@{ 'org.opencontainers.image.revision' = $Tag; 'org.opencontainers.image.source' = 'hrmanagement' } }

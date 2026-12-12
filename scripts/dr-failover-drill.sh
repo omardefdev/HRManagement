@@ -40,8 +40,8 @@ run_precheck() {
   fi
 }
 
-echo "--- precheck: verify-backup-catalog (DR drill mode) ---"
-if BACKUP_DR_DRILL=1 bash "${ROOT}/scripts/verify-backup-catalog.sh"; then
+echo "--- precheck: verify-backup-catalog (PLAN-70: the nightly backup's one health rule, the catalog in BACKUP_CATALOG_PATH) ---"
+if bash "${ROOT}/scripts/verify-backup-catalog.sh" --catalog "${BACKUP_CATALOG_PATH:-./backups/backup-catalog.jsonl}"; then
   echo "OK: verify-backup-catalog"
 else
   echo "WARN: verify-backup-catalog failed (continuing; record in results)"

@@ -106,7 +106,12 @@
 - **أدلة الإغلاق:**
   - ADR: [ADR-OPS-003-backup-pitr.md](../ADR-OPS-003-backup-pitr.md)؛ طوبولوجيا: [OPS_BACKUP_TOPOLOGY.md](../OPS_BACKUP_TOPOLOGY.md)
   - جرد dump كامل + `file_storage_db` + checksum/catalog؛ دور `hrm_backup` (`scripts/sql/create-hrm-backup-role.sql`)
-  - CNPG `barmanObjectStore` + `ScheduledBackup`؛ CronJobs MinIO/Keycloak؛ `backup-offsite-sync.sh`
+  - CNPG `barmanObjectStore` + `ScheduledBackup`؛ CronJobs MinIO/Keycloak (مسار k8s)
+  - **PLAN-70 (المضيف الواحد، حي):** `hrm-backup` في كل نشر على خادم العرض منذ 2026-12-11؛ مجموعة كاملة متحقَّق منها ومشفّرة
+    (restic) كل ليلة 02:30 UTC — أول تشغيل مجدول `20261212T023000Z` ok (لقطة `54d580e1`، 18 قاعدة، 16 volume)؛ الفشل يظهر في
+    صحة الحاوية و`backup-nightly`؛ النسخ اليدوية `pre-plan*` لقطات `manual`؛ الاستعادة بأمر واحد `scripts/ops070-restore.sh`؛
+    CI: AC-34 تمرين حي في مرحلة `prodlike-restore` (PR #75، التشغيل 48914770213: `measured_restore_seconds` 160). النسخة خارج
+    الخادم تنتظر المزوّد (D-OPS-5). الإغلاق: توقيع المالك.
   - استعادة: `restore-postgres.sh` / `restore-pitr-drill.sh` / `restore-minio-drill.sh`
   - IT.Infra `BackupJobs.Run` يزامن الكتالوج (لا stub صامت)
   - تحقق: [OPS_BACKUP_VERIFICATION.md](../OPS_BACKUP_VERIFICATION.md) + `verify-backup-catalog.sh`
@@ -126,6 +131,9 @@
   - stubs: `deploy/k8s/overlays/dr-secondary` + `data/overlays/dr-secondary-data`
   - سكربتات: `dr-failover-drill.sh` / `dr-failback-reconcile.sh` / `dr-dns-cutover-check.sh`
   - تحقق: [OPS_DR_VERIFICATION.md](../OPS_DR_VERIFICATION.md)؛ runbook § DR
+  - **PLAN-70 (المضيف الواحد، حي):** الأهداف RPO ≤ 24 س وRTO ≤ 4 س؛ المقيس: تمرين على خادم العرض نفسه (مشروع مخفّض، 2026-12-12)
+    RTO 1 000 ث وRPO 6 792 ث، أُزيل بلا أثر؛ CI 160 ث (PR #75، التشغيل 48914770213)؛ محلياً 296–322 ث. التمرين على خادم ثانٍ بند
+    المالك (D-70-3). الإغلاق: توقيع المالك.
   - **توفير الموقع الثانوي كـIaC = OPS-005**؛ BCP الورقي = BCP-001؛ منشآت = PHY-001
 
 ## OPS-005 — Infrastructure as Code وإدارة الإعداد

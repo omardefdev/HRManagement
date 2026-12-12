@@ -1,0 +1,10 @@
+# PLAN-70: the context of docker/backup/Dockerfile (BuildKit reads this file instead of the repository's .dockerignore, which
+# keeps scripts/ out of the service images). Only the backup scripts and their libraries enter; never a secret or a key.
+*
+!scripts/ops070-backup.sh
+!scripts/ops070-backup-loop.sh
+!scripts/verify-backup-catalog.sh
+!scripts/verify-restore.sh
+!scripts/verify-restore-relationships.sql
+!scripts/lib/ops070-catalog.sh
+!scripts/lib/ops070-manifest.sh

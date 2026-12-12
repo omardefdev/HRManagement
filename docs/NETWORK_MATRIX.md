@@ -47,7 +47,7 @@ docker compose \
 | `keycloak` | edge, data | `${KEYCLOAK_HTTP_PORT:-8080}:8080` (إدارية — تقييد بـ VPN/firewall) |
 | خدمات HR (14) | application, data | **لا يوجد** |
 | `postgresql`, `rabbitmq`, `minio` | data | **لا يوجد** |
-| `postgres-backup` | data | **لا يوجد** |
+| `hrm-backup` (PLAN-70، النسخ الليلي؛ طريق خروج `backup-egress` فقط حين تُضبط النسخة خارج الخادم) | data | **لا يوجد** |
 | `seq`, `otel-collector`, `prometheus` | observability, application | **لا يوجد** |
 | `tempo` | observability | **لا يوجد** (query داخلي / Compose lab: 3200) |
 | `alertmanager` | observability | **لا يوجد** |
