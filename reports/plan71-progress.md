@@ -39,7 +39,35 @@ Main folder: /home/omar/HRManagement (the owner's Linux notebook). Branch: featu
   7. The demo's HR.Contracts has 0 employee snapshots: the job must read in-service employees from HR.Core, never from snapshots.
 - Finished (UTC): 2026-12-12T06:50Z
 
+## P1 — The ledger, and the approval's own transaction (commit 58d43f4f)
+
+- Built: LeaveBalanceEntry (+ kinds Opening/Accrual/Debit/Credit/Adjustment/CarryOver/Expiry, sides, sources), LeaveBalance.EntitlementFrom,
+  LeaveBalanceLedger (the only writer; guarded row counts; refuses outside a transaction), migration LVA071_BalanceLedger (table under
+  ENABLE+FORCE, data step as the migrator with FORCE lifted per table: an Opening line per balance and a Debit line for used days, source
+  LVA071-migration; ON CONFLICT DO NOTHING so a second run adds nothing), the approval (a request without its own transaction is refused
+  before the engine and the claim: «الطلب بلا معاملة خدمة؛ راجع تقرير سلامة الطلبات»; the newest-LeaveAdvance search is gone; a
+  cancelled/rejected/archived transaction is refused; a Completed one stays a no-op as before), the cancellation (Credit line: exactly the
+  request's Debit lines, or — for a leave approved before the ledger — what the older clamp gave), LeaveBalanceReconciliation +
+  LeaveBalanceReconciliationJob (daily, leader lock 4_001_016, TenantScope.RunForEachAsync, log + gauge leave_balance_ledger_differences),
+  pages LeaveBalances/Details (the ledger) and LeaveBalances/Differences (HrContractsWrite), DemoContractsSeeder through the ledger,
+  Lva071LedgerArchitectureTests (product: construction/assignment/set writes/bulk writes/generic set; tests: database writes; everywhere:
+  SQL writes; planted negatives by file and line).
+- Decisions: the ledger's unique key is (LeaveBalanceId, Kind, Side, SourceRef) — Side added so an opening file's entitlement and used
+  days can both be Opening lines of one import; the migration's own proof (Lva071LedgerMigrationPostgresTests) is the one file the SQL rule
+  treats as «the migrations» (it seeds the older schema by SQL, as the prompt requires); the reconciliation job is «in-project» in the
+  restore drill (reads only); keys Leave:Reconciliation:Enabled/IntervalMinutes.
+- Tests adapted: Pol049LeaveChannelsTests, Ops038DemoDefectTests, Data001ConcurrencyMatrixTests (10 parallel ledger debits on 5 days: 5
+  succeed, 5 lines), Sep063ContractsCompensateTests (consumer inside a transaction as the bus runs it; the Credit line asserted),
+  OutboxAtomicityIntegrationTests, Iam052ServiceScopeHttpTests, AcPol49EngineScopeTests 49b (the SQL insert replaced by the Create page;
+  revisited in P5); TestDataFactory.CreateLeaveBalance removed.
+- Results: solution build -warnaserror 0 errors (49 s, incremental); integration (RUN_TESTCONTAINERS) Lva071|Ops038|Data001|Sep063|Iam052|
+  OutboxAtomicity 28/28 (1 min 52 s, then the migration test alone after a setup fix: 9 s); unit filters 557 (1 fail fixed: the migration
+  proof named) -> Lva071 17/17; architecture project 447/447; format whitespace clean.
+- Finished (UTC): 2026-12-12T07:20Z
+
 ## Next step
-P1 — the ledger (work in progress in the tree: entity, enums, LeaveBalanceLedger, approval/cancellation through it, the migration
-scaffold LVA071_BalanceLedger without its data step yet). Next: the migration's data step and RLS, the reconciliation job and page, the
-architecture test, the tests; then build, the filters, commit P1.
+P2 — the entitlement at hire and the year's opening/closing (in the tree, uncommitted: LeaveEntitlementRules, the settlement's first-year
+rule and its Sep064 tests). Next: IEmployeeCreated v7 ServiceStartDate (+REL-004 inventory), HR.Core publishers, HR.Core internal
+in-service route + client, snapshot date (shadow property) and LeaveYearRun (migration LVA071_EmployeeSnapshotDates), policy fields
+(migration LVA071_PolicyLimits), LeaveEntitlementService, the consumer, LeaveYearOpeningJob (open + close), the InitializeYear page, Create
+through the service; tests Lva071ProrationTests, Lva071YearClosingTests, Lva071YearOpeningPostgresTests (2,000 employees), consumer twice.
