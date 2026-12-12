@@ -154,8 +154,11 @@ public partial class AcOps36VpsBootTests
             // 2. The restore in one command, detached (it outlives an SSH call); its key read on the server into its environment.
             var restore = $"cd {Q(release)} && mkdir -p {DrillHome} && chmod 700 {DrillHome} && (setsid nohup bash -c '" +
                           "export RESTIC_PASSWORD=\"$(awk -F= '\\''$1==\"RESTIC_PASSWORD\" {print substr($0, length($1)+2)}'\\'' /opt/hrm/shared/.env)\"; " +
+                          // The running release's reader and migrator, from the registry the live .env names (not a secret).
+                          "repo=\"$(awk -F= '\\''$1==\"HRM_IMAGE_REPO\" {print substr($0, length($1)+2)}'\\'' /opt/hrm/shared/.env)\"; " +
                           $"date +%s > {DrillHome}/started; bash scripts/ops070-restore.sh --drill --repository {Repository} --project {DrillProject} " +
                           $"--target-env {DrillHome}/.env --work-dir {DrillHome}/work --result {DrillHome}/restore-result.json --release-tag {tag} " +
+                          $"--backup-image \"$repo/hr-backup:{tag}\" --migrate-image \"$repo/hr-migrate:{tag}\" " +
                           $"--services \"hr-gateway file-storage-web edge\" > {DrillHome}/restore.log 2>&1; echo $? > {DrillHome}/restore.done' > /dev/null 2>&1 < /dev/null &)";
             Assert.Equal(0, Sh(restore).ExitCode);
             var deadline = DateTime.UtcNow.AddMinutes(75);

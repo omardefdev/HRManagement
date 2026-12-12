@@ -365,6 +365,20 @@ public sealed class Ops070BackupCatalogTests : IDisposable
         Assert.Equal("read", doc.RootElement.GetProperty("steps")[0].GetProperty("name").GetString());
     }
 
+    [Fact]
+    public void A_single_host_restore_names_the_registry_it_needs_before_reading_anything()
+    {
+        // The server's drill (P8): the reader image was chosen before the target .env existed and fell back to hr-backup:local.
+        var (code, output) = Bash([Path.Combine(RepoRoot, "scripts", "ops070-restore.sh"), "--repository", Path.Combine(_dir, "no-repository"),
+                "--project", "hrm-unit-images", "--target-env", Path.Combine(_dir, "target.env"), "--work-dir", Path.Combine(_dir, "work"),
+                "--release-tag", "abcdef123456"], null,
+            new Dictionary<string, string> { ["RESTIC_PASSWORD"] = "unit-test-key", ["HRM_IMAGE_REPO"] = "", ["IMAGE_TAG"] = "" });
+        Assert.NotEqual(0, code);
+        Assert.Contains("HRM_IMAGE_REPO", output);
+        Assert.Contains("--backup-image", output);
+        Assert.False(global::System.IO.File.Exists(Path.Combine(_dir, "target.env")));
+    }
+
     internal static string RepoRoot
     {
         get

@@ -164,15 +164,18 @@ compose_files() {
 # shellcheck disable=SC2046
 dc() { docker compose -p "$PROJECT" --env-file "$TARGET_ENV" --profile full-stack $(compose_files) "$@"; }
 
-images() {
+GIVEN_BACKUP_IMAGE="$BACKUP_IMAGE"; GIVEN_MIGRATE_IMAGE="$MIGRATE_IMAGE"
+images() { # the release's reader and migrator: given, else (single host) HRM_IMAGE_REPO + the tag, else the local builds
   local repo tag
+  BACKUP_IMAGE="$GIVEN_BACKUP_IMAGE"; MIGRATE_IMAGE="$GIVEN_MIGRATE_IMAGE"
+  if [ "$CHAIN" != single-host ]; then
+    BACKUP_IMAGE="${BACKUP_IMAGE:-hr-backup:local}"; MIGRATE_IMAGE="${MIGRATE_IMAGE:-hr-migrate:local}"; return 0
+  fi
+  [ -n "$BACKUP_IMAGE" ] && [ -n "$MIGRATE_IMAGE" ] && return 0
+  # The single host pulls its images from the registry: before the env step only the process environment can name it.
   repo="$(env_value HRM_IMAGE_REPO)"; tag="${RELEASE_TAG:-$(env_value IMAGE_TAG)}"
-  if [ -z "$BACKUP_IMAGE" ]; then
-    if [ "$CHAIN" != single-host ] || [ -z "$repo" ]; then BACKUP_IMAGE="hr-backup:local"; else BACKUP_IMAGE="$repo/hr-backup:$tag"; fi
-  fi
-  if [ -z "$MIGRATE_IMAGE" ]; then
-    if [ "$CHAIN" != single-host ] || [ -z "$repo" ]; then MIGRATE_IMAGE="hr-migrate:local"; else MIGRATE_IMAGE="$repo/hr-migrate:$tag"; fi
-  fi
+  [ -n "$repo" ] && [ -n "$tag" ] || die "the single host's images need HRM_IMAGE_REPO (e.g. ghcr.io/<owner>/hrmanagement) and a tag (--release-tag, or IMAGE_TAG) in the environment, or --backup-image and --migrate-image"
+  BACKUP_IMAGE="${BACKUP_IMAGE:-$repo/hr-backup:$tag}"; MIGRATE_IMAGE="${MIGRATE_IMAGE:-$repo/hr-migrate:$tag}"
 }
 
 should_run() { # <step>: inside --from .. --until
@@ -196,7 +199,6 @@ in_backup_image() { # [docker run options ...] -- <bash script>; the script runs
   docker run --rm "${opts[@]}" --entrypoint bash "$BACKUP_IMAGE" -c "$1"
 }
 
-images
 if [ "$REMOVE" = 1 ]; then
   # A drill's removal: never the live project (refused above), never a project this run cannot name.
   CURRENT_STEP=remove
@@ -214,6 +216,7 @@ if [ "$REMOVE" = 1 ]; then
   [ "$KEEP_WORK" = 1 ] || rm -rf "$WORK_DIR"
   exit 0
 fi
+images
 fact backupImage "\"$(json_escape "$BACKUP_IMAGE")\""
 fact migrateImage "\"$(json_escape "$MIGRATE_IMAGE")\""
 
@@ -312,6 +315,7 @@ if should_run env; then
     fact secretsDir "\"$(json_escape "$secrets_dir")\""
   fi
   fact targetEnv "\"$(json_escape "$TARGET_ENV")\""
+  images   # the restored .env names the registry and the tag now
   done_step "the snapshot's .env written to $TARGET_ENV (mode 600$([ "$DRILL" = 1 ] && echo ', with the drill isolation values')); secrets folder: $secrets_dir"
 fi
 [ -f "$TARGET_ENV" ] || die "$TARGET_ENV does not exist (the env step writes it)"

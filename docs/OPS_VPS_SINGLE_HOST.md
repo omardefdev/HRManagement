@@ -1563,7 +1563,8 @@ pwsh -NoProfile -Command "& ./scripts/vps/refresh-picture.ps1 -Compare @('pass1'
 2. انسخ المستودع (أو استعمل البعيد) واجعل المفتاح في البيئة دون أن يظهر في سطر أوامر:
    `read -rs RESTIC_PASSWORD && export RESTIC_PASSWORD` (يُلصق من مدير كلمات المرور).
 3. من مجلد الإصدار:
-   `HRM_LIVE_PROJECT=none bash scripts/ops070-restore.sh --repository <path | s3:...> --project hrm --target-env /opt/hrm/shared/.env`
+   `HRM_LIVE_PROJECT=none HRM_IMAGE_REPO=ghcr.io/<owner>/hrmanagement bash scripts/ops070-restore.sh --repository <path | s3:...> --project hrm --target-env /opt/hrm/shared/.env --release-tag <tag>`
+   (قبل كتابة `.env` لا يعرف السكربت السجلّ إلا من البيئة: `HRM_IMAGE_REPO` والوسم، أو `--backup-image` و`--migrate-image`؛ من دونها يرفض باسمها)
    (`HRM_LIVE_PROJECT=none` يقول إن لا نظام حياً على هذا المضيف؛ من دونه يرفض السكربت اسم المشروع `hrm`. ويرفض دائماً
    volumes فيها بيانات و`.env` قائماً يختلف عن اللقطة، ومجلد أسرار غير فارغ). مجلد الأسرار في المجموعة (شهادة Data Protection إن
    صُنعت بـ`make-dp-cert.sh`) يُكتب إلى `/opt/hrm/secrets` (أو `--secrets-dir`) بصلاحية 700. خطواته: قراءة اللقطة والتحقق من البيان وكل SHA-256 ← `.env` ← الـvolumes ← PostgreSQL فارغ ثم

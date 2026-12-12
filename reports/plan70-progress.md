@@ -340,3 +340,49 @@ memory available, load 4.5.
 - 22:47Z release/plan-70 pushed (92c4b58e; the owner's token for that command, the active gh account unchanged); PR #75
   https://github.com/omardefdev/HRManagement/pull/75 opened; its CI run 48892370132. 22:48:50Z GHCR build of release/plan-70:
   deploy.yml run 48892406778 (action=build, tag 92c4b58ee5a6).
+- 22:50-22:58Z picture baseline (refresh-picture.ps1 -Baseline -DeployTag 92c4b58ee5a6): running 86c218698944, 40 values, 507
+  tables (artifacts/vps/picture.env).
+- 22:59Z deploy.ps1 -Tag 92c4b58ee5a6 -PrepareOnly stopped before any server change: the bundle's own gitleaks (default rules)
+  read scripts/ops070-restore.sh:47 `SECRETS_DIR=""` with the next line's `WAIT_SECONDS=` as a generic key — a false
+  positive; no allowlist entry: the variable now leads the declarations line (dfb9b6be, release/plan-70); the bundle of
+  dfb9b6be3400 scans clean locally. Pushed; GHCR build of 92c4b58e (48892406778) cancelled, new build 48894176705 for
+  dfb9b6be3400; the PR's CI restarted (48894175099).
+- 23:01:02-23:14:19Z GHCR build 48894176705 (dfb9b6be3400): 18 images, success (13 min 17 s).
+- 23:15Z deploy.ps1 -Tag dfb9b6be3400 -PrepareOnly (30 s): /opt/hrm/releases/dfb9b6be3400 extracted. Undo: delete the folder.
+- 23:15Z /opt/hrm/shared/.env copied to .env.bak-plan70-<utc> (600); init-secrets.sh: generated RESTIC_PASSWORD; example
+  defaults BACKUP_CHECK_WEEKDAY, BACKUP_SCHEDULE; 86 keys unchanged (names only printed). Undo: restore the .bak copy — but
+  the repository made with this key would then be unreadable: keep the key once a backup exists.
+- 23:15:48-23:27:41Z deploy.ps1 -Tag dfb9b6be3400: exit 0, 713 s (pull 309 s, up 280 s, bootstrap 73 s, keycloak-reconcile 92 s,
+  all healthy 17 s after up); deployed dfb9b6be3400 (previous 86c218698944); 22 containers (hrm-backup new, healthy); the
+  deploy's smoke: no Fail, backup-nightly Warn (no backup yet), backup-offsite Warn (no ok run yet). Disk 17 GB free. Undo:
+  scripts/vps/deploy.ps1 -Rollback (86c218698944 from GHCR; hrm-backup removed, the repository and keys stay).
+- 23:28:09-23:28:39Z the first backup by hand (docker exec hrm-backup backup-now, 34 s): ok, snapshot 80aeccd9 verified, 18
+  databases, 16 volumes, 36 files, repository 31,211,884 bytes, off-site not-configured, retention 1 kept; restic check: no
+  errors; verify-backup-catalog: backup-nightly OK, backup-offsite NOT-CONFIGURED; health healthy. /opt/hrm/backups/restic is
+  700 root (the container's). Undo: none needed (a backup).
+- 23:29-23:31Z P-11: every /opt/hrm/backups/pre-* folder (35, pre-plan70 included; 1,918 MB) verified by its SHA256SUMS and
+  added as its own snapshot tagged manual (95 s; 35 snapshots; none refused); read in place, nothing moved or deleted;
+  repository 364,488,901 bytes after. The per-folder table: artifacts/plan70/vps/manual-table.txt (name, size, snapshot).
+  Undo: `restic forget <id>` per snapshot (never needed; the folders are untouched).
+- 23:35Z (P-15's disk rule, for the drill): the images of seven release tags older than the running dfb9b6be3400 and the
+  previous 86c218698944 removed (0f59b5c63236, 4eccb1f269a0, 59015cd07ac0, 61d2711d4d20, 6c2989498f62, 83e986664713,
+  e64a0f7e65be; 17 references each; never the running or the previous tag's, nothing else): 16.9 GB → 58.7 GB free. Undo:
+  `docker pull ghcr.io/<owner>/hrmanagement/<image>:<tag>` (in GHCR).
+- 23:36Z the same-host drill (AC-OPS-70d/f) started — server 02:36 Damascus, a quiet hour.
+- 23:35-23:37Z drill attempt 1: refused at its read step — "pull access denied for hr-backup": the restore chose its reader
+  image before the target .env existed and fell back to hr-backup:local on the single host. Nothing was created (its folder
+  removed by the check's finally; 0 containers, 0 volumes). Fix (release branch): the restore takes the registry from the
+  environment, refuses by name when it cannot know it ("HRM_IMAGE_REPO … or --backup-image and --migrate-image"), and
+  recomputes the images once the restored .env exists (unit test); the drill check passes the running release's images
+  explicitly (the registry read from the live .env, not a secret), so the deployed release's script runs unchanged.
+- 23:41:54-23:58:18Z drill attempt 2 (AC-OPS-70d/f): restored the newest verified snapshot 80aeccd9 into hrm-restore-drill —
+  read 13 s, env 1 s, volumes 49 s (16), databases 185 s (18), bootstrap 143 s, start 348 s (8 containers: the gateway,
+  file-storage, the edge and what they need), verify 21 s (posture demo) → RTO 803 s (restore start → first sign-in), RPO
+  817 s (the snapshot's age at the start). Proof: sign-in through the drill's edge (1 attempt), 3/3 national numbers equal to
+  the live system's, 5/5 documents' storage hashes, the catalog equal to the live one (1027 lines, 0 different), isolation (no
+  foreign broker peer either way, no sent line, notifications unchanged) — but the API download of one document by its
+  uploader (hradmin) answered 404, so the check failed. Removal: containers 0, volumes 0, networks 0, folder gone.
+- 23:59Z probe (a write to the demo, recorded): the same request on the live demo as hradmin (the proof's sign-in function,
+  password on stdin) also answered 404 (presigned-url and metadata) — not a restore defect: on the demo only e2e-file-ops holds
+  the file-storage role. It left on the live system one sign-in's gateway audit rows and File.Storage's two denied-access log
+  rows. Undo: none (audit rows are kept by design).

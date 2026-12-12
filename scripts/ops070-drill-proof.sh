@@ -122,25 +122,27 @@ while IFS='|' read -r fid sha bucket key; do
   got="$(docker exec "$dfs" sha256sum "/var/hrm/files/$bucket/$key" 2>/dev/null | cut -d' ' -f1)" || got="missing"
   if [ "$got" = "$sha" ]; then docs_equal=$((docs_equal + 1)); else docs_detail="$docs_detail $fid"; fi
 done < <(psql_ro "$dpg" file_storage_db "SELECT \"Id\" || '|' || \"Sha256\" || '|' || \"Bucket\" || '|' || \"ObjectKey\" FROM \"Files\" WHERE \"ScanStatus\" = 'Clean' AND NOT \"IsDeleted\" AND \"Sha256\" IS NOT NULL ORDER BY \"UploadedAt\" DESC LIMIT 5")
-# One document through the API, downloaded by its uploader (a person of the realm, not a service account).
+# One document through the API: the newest clean document, downloaded through the drill's edge by a person of the realm who
+# holds the file-storage role (File.Storage answers 404 to anyone else, the uploader included: the demo's hradmin does not hold
+# it), its bytes' SHA-256 against the one File.Storage stored.
 api_file="" api_status="" api_sha="" api_expected="" api_user=""
-while IFS='|' read -r fid sha uploader; do
-  [ -n "$fid" ] || continue
-  user="$(psql_ro "$dpg" keycloak_db "SELECT username FROM user_entity WHERE id = '$uploader' AND username NOT LIKE 'service-account-%' LIMIT 1")"
-  [ -n "$user" ] || continue
-  if [ "$user" != "$DEMO_USER" ]; then signin drill "$user" "$ENV_FILE" || continue; fi
-  code="$(drill_curl -H "@$WORK/drill-$user.header" -o "$WORK/presign.json" -w '%{http_code}' "https://$APP/api/files/$fid/presigned-url?expiryMinutes=1")" || code="not-fetched"
-  api_file="$fid"; api_user="$user"; api_expected="$sha"; api_status="$code"
-  if [ "$code" = "200" ]; then
+api_user="$(psql_ro "$dpg" keycloak_db "SELECT u.username FROM user_entity u JOIN user_role_mapping m ON m.user_id = u.id JOIN keycloak_role r ON r.id = m.role_id JOIN realm re ON re.id = u.realm_id WHERE r.name = 'file-storage' AND re.name = 'hrmanagement' AND u.username NOT LIKE 'service-account-%' ORDER BY 1 LIMIT 1")"
+IFS='|' read -r api_file api_expected < <(psql_ro "$dpg" file_storage_db "SELECT \"Id\" || '|' || \"Sha256\" FROM \"Files\" WHERE \"ScanStatus\" = 'Clean' AND NOT \"IsDeleted\" AND \"Sha256\" IS NOT NULL ORDER BY \"UploadedAt\" DESC LIMIT 1")
+if [ -z "$api_user" ] || [ -z "$api_file" ]; then
+  api_status="no-user-or-document"
+elif [ "$api_user" != "$DEMO_USER" ] && ! signin drill "$api_user" "$ENV_FILE"; then
+  api_status="sign-in-failed"
+else
+  api_status="$(drill_curl -H "@$WORK/drill-$api_user.header" -o "$WORK/presign.json" -w '%{http_code}' "https://$APP/api/files/$api_file/presigned-url?expiryMinutes=1")" || api_status="not-fetched"
+  if [ "$api_status" = "200" ]; then
     url="$(sed -nE 's/.*"url":"([^"]+)".*/\1/p' "$WORK/presign.json")"
-    if api_status="$(drill_curl -H "@$WORK/drill-$user.header" -o "$WORK/doc.bin" -w '%{http_code}' "https://$APP/${url#/}")"; then
+    if api_status="$(drill_curl -H "@$WORK/drill-$api_user.header" -o "$WORK/doc.bin" -w '%{http_code}' "https://$APP/${url#/}")"; then
       api_sha="$(sha256sum "$WORK/doc.bin" | cut -d' ' -f1)"
     else
       api_status="not-fetched"
     fi
   fi
-  break
-done < <(psql_ro "$dpg" file_storage_db "SELECT \"Id\" || '|' || \"Sha256\" || '|' || \"UploadedBy\" FROM \"Files\" WHERE \"ScanStatus\" = 'Clean' AND NOT \"IsDeleted\" AND \"Sha256\" IS NOT NULL AND \"UploadedBy\" IS NOT NULL ORDER BY \"UploadedAt\" DESC LIMIT 20")
+fi
 
 # ---------------------------------------------------------------------------------------------------------------- isolation
 # ------------------------------------------------------------------------------------------------------------- catalog
