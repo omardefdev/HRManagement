@@ -1,0 +1,45 @@
+Started (UTC): 2026-12-12T06:24:16Z
+
+# PLAN-71 progress — leave balances at an agency's scale
+
+Main folder: /home/omar/HRManagement (the owner's Linux notebook). Branch: feature/plan-71-lva-balances from origin/main aea4a4cb.
+
+## P0 — Timing, keep-awake, preconditions, baseline
+
+- Keep-awake: systemd-inhibit PID in artifacts/plan71/keepawake.pid (1179405), started 2026-12-12T06:24Z.
+- Power at P0: on AC (ACAD online=1). Disk at P0: 35 GB free of 233 GB. Load at P0: 14.1 on 8 CPUs (another project's rustc build); RAM 9.5 GB available, swap 3.8/4 GB used.
+- Preconditions:
+  1. No other session running: five idle Claude Code processes (three in this folder, two in the other project), none with child processes; the only active one is this session. Main folder, started on docs/plan-70-merge-note. PASS.
+  2. origin/main = aea4a4cb, the merge of PR #75 is in its merges. PASS.
+  3. Working tree clean (no owner edits present). PASS.
+  4. ssh hrm-vps whoami = hrm; the host fingerprint in known_hosts matches the one in the prompt; StrictHostKeyChecking ask. PASS.
+  5. gh: account omardefdev signed in (repo, workflow), not active (active: omar2def). Push with its token per command. PASS.
+- The plan file docs/acceptance-plans/PLAN-71-*.md is on no branch (local, remote) and not in the tree: this prompt is the specification (P-1).
+- Commits: cherry-picked PLAN-70's merge note (92180fd2); the prompt written from the session's text (fbc6a544); docs/plan-70-merge-note deleted after the cherry-pick.
+
+- Baseline readings (P-3): the demo's two read-only psql reads took 15 s (one ssh each); the two read-only inventories (subagents) 6 min 39 s
+  and 12 min 11 s, in parallel; the build of main's code (aea4a4cb, -warnaserror) 3 min 48 s, 0 errors; the plan's unit filters
+  (Leave|Ops038|Lva057|SeparationLeaveBalance|Sep064) 414 passed, 0 failed, 1 min 18 s. Written to reports/plan71-baseline.md;
+  the inventories' notes under artifacts/plan71/baseline/.
+- Disk during P0: 35 GB free at 06:24Z, 15 GB at 06:40Z, 11 GB at 06:46Z — the other project's build is filling the disk (not touched).
+  Docker holds 8 images (the owner's dev containers only): no HRM image or base image is left locally; the P6 build pulls its bases.
+- Findings that change the plan's assumptions (each recorded as a decision):
+  1. The acceptance seed already writes the five leave policies per agency and an annual 2026 balance per payable employee
+     (DemoContractsSeeder run per agency): P-13's «the acceptance seed gains the leave policies» needs no new seed data.
+  2. IEmployeeCreated has no hire date and HR.Core has no route that lists an agency's in-service employees with hire dates: the event
+     gains an optional ServiceStartDate (v7), and HR.Core gains one internal read route (no model change), under the service-record
+     policy's callers (hr-contracts, payroll). Not a Stop condition (no change to HR.Core's model).
+  3. A rehire republishes IEmployeeCreated and keeps the old HireDate: the event's service start is the new appointment's start.
+  4. «In service» (who the job opens a year for): Active, OnLeave, Seconded, Suspended. On the demo that adds 50 balances for 2026
+     (the 25 OnLeave and 25 Seconded the seed skipped).
+  5. The outbox cannot tell whether an ILeaveApproved was published; Payroll's leave consumers are idempotent by message only: the
+     integrity report has no «no event» kind and the repair publishes nothing (both recorded for LVA-E).
+  6. No branch-scoped persona can open HR.Contracts (acc-br1-mgr gets 403): AC-LVA-71g's scope negative is that 403 on every page,
+     plus the scoped query's integration test.
+  7. The demo's HR.Contracts has 0 employee snapshots: the job must read in-service employees from HR.Core, never from snapshots.
+- Finished (UTC): 2026-12-12T06:50Z
+
+## Next step
+P1 — the ledger (work in progress in the tree: entity, enums, LeaveBalanceLedger, approval/cancellation through it, the migration
+scaffold LVA071_BalanceLedger without its data step yet). Next: the migration's data step and RLS, the reconciliation job and page, the
+architecture test, the tests; then build, the filters, commit P1.
