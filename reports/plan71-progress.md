@@ -140,8 +140,24 @@ Main folder: /home/omar/HRManagement (the owner's Linux notebook). Branch: featu
 - Results: build -warnaserror 0; unit 469/469 in the leave/guard filters; architecture 447/447; integration Lva071 14/14, Iam052 3/3.
 - Finished (UTC): 2026-12-12T09:35Z
 
+## P5 — The acceptance seed, the older tests, AC-LVA-71, the server checks (commit e3bb1d48)
+
+- The acceptance seed already writes the five policies per agency (found in P0); with PLAN-71 the seed sets UsesBalance/MaxDaysPerRequest
+  and writes its balances through the ledger. scripts/acceptance-verify.ps1 now expects 15 policies, 3 balance-using annual policies, and
+  0 balances that differ from their lines.
+- AcceptanceLeaveBalances (new helper): read; wait for the accrual; Create page; adjust to a number by two people (maker records, checker
+  approves); EnsureRemaining. AcceptanceLeaverFixture.RequestsAsync (63b/63e) and .Settlement.LeaveBalanceAsync (64a) adapted (accrual or
+  Create, then two people); AC-SEP-64a asserts > 30 when the year before exists, else > 0; AcPol49 49b final form; AcOps38's server leave
+  check declares LeaveBalanceEntries and asserts its Debit/Credit lines net to zero; AcPol49VpsChecks declares LeaveBalanceEntries.
+- AcLva71LeaveBalancesTests a..h (prodLike main, required), fixture AC-LVA-71-approved-without-transaction (+ scripts/acceptance-lva071-
+  integrity.ps1, index, README; AcV1T68's fixture list), ac-ownership row; AcLva71VpsChecks (three read-only checks).
+- Documents: HCM_002_ATTENDANCE.md leave section; HCM_002_LEAVE_OPENING_BALANCES.md (Arabic guide).
+- Results: build -warnaserror 0; guards (AcceptanceCiScope|CiStepsParity|VpsCheckWrite|AcceptanceScriptSqlWrite|ScriptInvocation|
+  AcceptanceSkipPattern|Qa066|Lva071|AcOwnership|Fixture) 270/270; gitleaks over the branch: no leaks (14 commits).
+- A read-only reference check of the new acceptance code is running (subagent).
+- Finished (UTC): 2026-12-12T10:55Z
+
 ## Next step
-P5 — acceptance: verify the acceptance seed's policies/ledger expectations in scripts/acceptance-verify.ps1; adapt AcceptanceLeaverFixture
-(RequestsAsync, Settlement.LeaveBalanceAsync), AcPol49 49b (final form), AcSep63/64 users, AcOps38 VPS leave check; write
-AcLva71LeaveBalancesTests (a..h) with its fixture AC-LVA-71-approved-without-transaction.sql in the fixtures' index, ci-scope.json
-(prodLike main, required), ac-ownership.json, AcLva71VpsChecks.cs; the documents of P-16 that can be written now.
+P6 — images: check disk/load; build the 16 service images and hr-migrate:local (base images are gone from this machine: pull mcr's
+sdk 10.0.400 / build); then the prod-like stack (acceptance-job.ps1 -Stage prodLike:journey,prodLike:main with -KeepStack or the class
+filters), AcLva71 first after journey; the classes that hire in two orders; cycle and settlement stacks; migration on demo-shaped data.
