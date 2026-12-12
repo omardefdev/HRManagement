@@ -44,6 +44,8 @@ public static class ContractsOrgScopeKeys
             .Key(ByEmployee<LeaveBalance>(b => b.EmployeeId))
             // PLAN-71 (P-7): an adjustment is its balance's employee's.
             .Key(ByEmployee<LeaveBalanceAdjustment>(a => a.EmployeeId))
+            // PLAN-71 (P-10): a repair is its request's employee's.
+            .Key(ByEmployee<LeaveRequestRepair>(r => r.EmployeeId))
             .Key(ByEmployee<LeaveRequest>(r => r.EmployeeId))
             .Key(ByEmployee<AdvanceRequest>(r => r.EmployeeId))
             .Key(ByEmployee<CommencementRecord>(r => r.EmployeeId))

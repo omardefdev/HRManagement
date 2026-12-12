@@ -25,6 +25,7 @@ public class ContractsRepository(ContractsDbContext db) : IContractsRepository
     public IQueryable<LeaveYearRun> LeaveYearRuns => db.LeaveYearRuns;
     public IQueryable<LeaveBalanceAdjustment> LeaveBalanceAdjustments => db.LeaveBalanceAdjustments;
     public IQueryable<LeaveOpeningImport> LeaveOpeningImports => db.LeaveOpeningImports;
+    public IQueryable<LeaveRequestRepair> LeaveRequestRepairs => db.LeaveRequestRepairs;
 
     public bool IsInTransaction => db.Database.CurrentTransaction is not null || !db.Database.IsRelational();
 

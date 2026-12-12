@@ -23,7 +23,8 @@ public class Lva071LedgerArchitectureTests
 
     /// <summary>
     /// The migration's own proof: it writes balances by SQL of the schema before the ledger (no ledger existed then), as the demo's seed
-    /// did, and proves the migration explains each of them. It belongs to «the migrations» of the rule; no other file is excepted.
+    /// did, and proves the migration explains each of them; and it writes, as the older images write after a rollback, a used day with no
+    /// line, to prove the reconciliation and the repair see it. It belongs to «the migrations» of the rule; no other file is excepted.
     /// </summary>
     private const string MigrationProofFile = "src/Tests/HRManagement.IntegrationTests/Lva071LedgerMigrationPostgresTests.cs";
 

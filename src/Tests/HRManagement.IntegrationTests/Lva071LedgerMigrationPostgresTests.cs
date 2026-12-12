@@ -153,4 +153,61 @@ public sealed class Lva071LedgerMigrationPostgresTests(PostgreSqlFixture fixture
         Assert.Equal(0, await Lva071Pg.AsTenantAsync(provider, Lva071Pg.TenantB, sp =>
             LeaveBalanceReconciliation.CountAsync(sp.GetRequiredService<IContractsRepository>(), Lva071Pg.TenantB, CancellationToken.None)));
     }
+
+    /// <summary>
+    /// PLAN-71 (P-10, P-15): after a rollback, the older images approve a leave by moving the balance's used days with no line (written here
+    /// by the superuser as those images wrote it). The reconciliation counts the balance; the integrity report lists the request (no Debit
+    /// line); a repair recorded by one person and approved by another writes only its Debit line — the used days already hold the request —
+    /// and the balance equals its lines again.
+    /// </summary>
+    [Trait("Category", "Testcontainers")]
+    [SkippableFact]
+    public async Task A_leave_approved_by_the_older_images_after_a_rollback_is_shown_and_repaired_by_two_people()
+    {
+        Skip.IfNot(RealInfra.IsEnabled);
+        var admin = await Lva071Pg.MigratedAsync(fixture, "rollback");
+        var app = await Lva071Pg.ForcedAppAsync(fixture, admin);
+        var services = Lva071Pg.AppServices(app);
+        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton<HRManagement.ServiceDefaults.CodeGeneration.ICodeGenerationClient>(new HRManagement.TestSupport.CodeGeneration.FakeCodeGenerationClient());
+        services.AddScoped<LeaveIntegrityService>();
+        await using var provider = services.BuildServiceProvider();
+        var employee = Guid.NewGuid();
+        var sunday = new DateOnly(2027, 3, 7);
+        var (balanceId, leaveId) = await Lva071Pg.AsTenantAsync(provider, Lva071Pg.TenantA, async sp =>
+        {
+            var db = sp.GetRequiredService<ContractsDbContext>();
+            db.LeavePolicies.Add(new HR.Contracts.Domain.Entities.LeavePolicy { LeaveType = LeaveType.Annual, MaxDaysPerYear = 30, UsesBalance = true });
+            var balance = await LeaveBalanceLedger.CreateAsync(sp.GetRequiredService<IContractsRepository>(), new LeaveBalanceOpening(employee, LeaveType.Annual, 2027, 30),
+                LeaveBalanceEntryKind.Accrual, new LeaveBalanceMovement(LeaveBalanceEntrySource.YearRun, "run"), CancellationToken.None);
+            await db.SaveChangesAsync();
+            var (leave, _) = await Lva071Pg.PendingLeaveAsync(sp, employee, sunday, sunday.AddDays(2));
+            return (balance.Id, leave);
+        });
+
+        // The older images' approval: the request approved, its transaction completed, the used days moved — and no line.
+        await Pol047Pg.ExecAsync(admin, $"""
+            UPDATE "LeaveRequests" SET "Status" = 'Approved' WHERE "Id" = '{leaveId}';
+            UPDATE "ServiceTransactions" SET "State" = 'Completed' WHERE "Id" = (SELECT "ServiceTransactionId" FROM "LeaveRequests" WHERE "Id" = '{leaveId}');
+            UPDATE "LeaveBalances" SET "Used" = "Used" + 3 WHERE "Id" = '{balanceId}';
+            """);
+
+        Assert.Equal(1, await Lva071Pg.AsTenantAsync(provider, Lva071Pg.TenantA, sp =>
+            LeaveBalanceReconciliation.CountAsync(sp.GetRequiredService<IContractsRepository>(), Lva071Pg.TenantA, CancellationToken.None)));
+        var report = await Lva071Pg.AsTenantAsync(provider, Lva071Pg.TenantA, sp => sp.GetRequiredService<LeaveIntegrityService>().ReportAsync(null, 1, 50, CancellationToken.None));
+        Assert.Equal([LeaveIntegrityKind.NoDebitLine], Assert.Single(report.Items).Kinds);
+
+        var maker = Guid.NewGuid();
+        var (repair, _) = await Lva071Pg.AsTenantAsync(provider, Lva071Pg.TenantA, sp => sp.GetRequiredService<LeaveIntegrityService>()
+            .RecordAsync(leaveId, LeaveIntegrityKind.NoDebitLine, "اعتُمد بالإصدار السابق بعد التراجع", maker, CancellationToken.None));
+        Assert.Equal((true, (string?)null), await Lva071Pg.AsTenantAsync(provider, Lva071Pg.TenantA, sp => sp.GetRequiredService<LeaveIntegrityService>()
+            .ApproveAsync(repair!.Value, Guid.NewGuid(), CancellationToken.None)));
+
+        Assert.Equal(3, await Pol047Pg.ScalarAsync<int>(admin, $"""SELECT "Used" FROM "LeaveBalances" WHERE "Id" = '{balanceId}'"""));
+        Assert.Equal("Debit|Repair|3", await Pol047Pg.ScalarAsync<string>(admin,
+            $"""SELECT "Kind" || '|' || "Source" || '|' || "Days" FROM "LeaveBalanceEntries" WHERE "LeaveBalanceId" = '{balanceId}' AND "Kind" = 'Debit'"""));
+        Assert.Equal(0, await Lva071Pg.AsTenantAsync(provider, Lva071Pg.TenantA, sp =>
+            LeaveBalanceReconciliation.CountAsync(sp.GetRequiredService<IContractsRepository>(), Lva071Pg.TenantA, CancellationToken.None)));
+        Assert.Equal(0, (await Lva071Pg.AsTenantAsync(provider, Lva071Pg.TenantA, sp => sp.GetRequiredService<LeaveIntegrityService>().ReportAsync(null, 1, 50, CancellationToken.None))).Total);
+    }
 }

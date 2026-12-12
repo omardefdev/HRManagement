@@ -34,6 +34,8 @@ public static class DependencyInjection
         services.AddOptions<Services.LeaveOpeningImportOptions>();
         services.AddScoped<Services.LeaveAdjustmentService>();
         services.AddScoped<Services.LeaveOpeningBalanceImport>();
+        // PLAN-71 (P-10): the integrity report of approved leave requests, and their repair by two people.
+        services.AddScoped<Services.LeaveIntegrityService>();
         return services;
     }
 }

@@ -29,6 +29,9 @@ public interface IContractsRepository
     /// <summary>PLAN-71 (P-7): the opening files. None by default (test doubles).</summary>
     IQueryable<LeaveOpeningImport> LeaveOpeningImports => Enumerable.Empty<LeaveOpeningImport>().AsQueryable();
 
+    /// <summary>PLAN-71 (P-10): the repairs of broken approved leave requests. None by default (test doubles).</summary>
+    IQueryable<LeaveRequestRepair> LeaveRequestRepairs => Enumerable.Empty<LeaveRequestRepair>().AsQueryable();
+
     /// <summary>
     /// PLAN-71 (P-4): whether a database transaction is open on the context. The ledger changes a balance by a row count that commits at
     /// once outside a transaction, so it refuses to run outside one: the change and its line commit together or not at all.

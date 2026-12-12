@@ -122,3 +122,19 @@ public enum LeaveOpeningImportState
     [Display(Name = "مطبَّق")]
     Applied
 }
+
+/// <summary>PLAN-71 (P-10): what is broken in an approved leave request.</summary>
+public enum LeaveIntegrityKind
+{
+    /// <summary>Approved with no service transaction of its own.</summary>
+    [Display(Name = "معتمد بلا معاملة خدمة")]
+    NoTransaction,
+
+    /// <summary>Approved, its transaction not completed.</summary>
+    [Display(Name = "معاملته غير مكتملة")]
+    TransactionNotCompleted,
+
+    /// <summary>Approved, of a type that uses a balance, with no Debit line (its days are not in the ledger).</summary>
+    [Display(Name = "لا قيد خصم له في سجل الرصيد")]
+    NoDebitLine
+}

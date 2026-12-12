@@ -60,6 +60,8 @@ public class ContractsDbContext : TenantAwareDbContext
     public DbSet<LeaveBalanceAdjustment> LeaveBalanceAdjustments => Set<LeaveBalanceAdjustment>();
     /// <summary>PLAN-71 (P-7): opening files, their dry runs and applies.</summary>
     public DbSet<LeaveOpeningImport> LeaveOpeningImports => Set<LeaveOpeningImport>();
+    /// <summary>PLAN-71 (P-10): repairs of broken approved leave requests, by two people.</summary>
+    public DbSet<LeaveRequestRepair> LeaveRequestRepairs => Set<LeaveRequestRepair>();
     public DbSet<LeavePolicy> LeavePolicies => Set<LeavePolicy>();
     public DbSet<AdvanceInstallmentPlan> AdvanceInstallmentPlans => Set<AdvanceInstallmentPlan>();
     public DbSet<SeparationChecklist> SeparationChecklists => Set<SeparationChecklist>();
@@ -349,6 +351,17 @@ public class ContractsDbContext : TenantAwareDbContext
             entity.HasOne<LeaveBalance>().WithMany().HasForeignKey(e => e.LeaveBalanceId).OnDelete(DeleteBehavior.Restrict);
             entity.HasIndex(e => new { e.TenantId, e.State, e.CreatedAt });
             entity.HasIndex(e => e.LeaveBalanceId);
+        });
+
+        // PLAN-71 (P-10): one pending repair per request and kind.
+        modelBuilder.Entity<LeaveRequestRepair>(entity =>
+        {
+            entity.Property(e => e.Kind).HasConversion<string>().HasMaxLength(30);
+            entity.Property(e => e.State).HasConversion<string>().HasMaxLength(20);
+            entity.Property(e => e.Reason).HasMaxLength(LeaveRequestRepair.TextMaxLength);
+            entity.Property(e => e.Result).HasMaxLength(LeaveRequestRepair.TextMaxLength);
+            entity.HasIndex(e => new { e.LeaveRequestId, e.Kind }).IsUnique().HasFilter("\"State\" = 'Pending'");
+            entity.HasIndex(e => new { e.TenantId, e.State, e.CreatedAt });
         });
 
         // PLAN-71 (P-7): an agency's year has at most one applied opening file.

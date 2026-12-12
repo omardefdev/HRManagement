@@ -278,10 +278,22 @@ public sealed class Iam052ServiceScopeHttpTests(PostgreSqlFixture postgres, ITes
             MakerId = Guid.NewGuid()
         };
         db.LeaveBalanceAdjustments.Add(adjustment);
+        // PLAN-71 (P-10): a repair of the employee's leave request, pending.
+        var repair = new LeaveRequestRepair
+        {
+            TenantId = Tenant,
+            LeaveRequestId = records.OfType<LeaveRequest>().Single().Id,
+            EmployeeId = employee.EmployeeId,
+            Kind = HR.Contracts.Domain.Enums.LeaveIntegrityKind.NoTransaction,
+            Reason = "إصلاح",
+            MakerId = Guid.NewGuid()
+        };
+        db.LeaveRequestRepairs.Add(repair);
         await db.SaveChangesAsync();
         var result = records.Where(r => r is not ContractType).ToDictionary(r => r.GetType(), r => r.Id);
         result[typeof(LeaveBalance)] = balance.Id;
         result[typeof(LeaveBalanceAdjustment)] = adjustment.Id;
+        result[typeof(LeaveRequestRepair)] = repair.Id;
         result[typeof(EmployeeOrgUnitSnapshot)] = employee.EmployeeId;
         return result;
     }
