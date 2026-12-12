@@ -36,12 +36,18 @@ public static class LeaveBalanceReconciliation
         () => LastCountByTenant.Select(p => new Measurement<int>(p.Value, new KeyValuePair<string, object?>("tenant", p.Key.ToString("D")))),
         description: "PLAN-71: leave balances whose numbers differ from their ledger lines, by agency, at the reconciliation's last run.");
 
-    /// <summary>The balances of the agency in the session whose numbers differ from their lines, by employee, type and year.</summary>
-    public static IQueryable<LeaveBalanceDifference> Differences(IContractsRepository repository)
+    /// <summary>
+    /// The balances of the agency in the session whose numbers differ from their lines, by employee, type and year;
+    /// <paramref name="onlyEmployees"/> (a restricted caller's employees) filters before the projection, where the database can.
+    /// </summary>
+    public static IQueryable<LeaveBalanceDifference> Differences(IContractsRepository repository, IQueryable<Guid>? onlyEmployees = null)
     {
         ArgumentNullException.ThrowIfNull(repository);
         var entries = repository.LeaveBalanceEntries;
-        return from b in repository.LeaveBalances.AsNoTracking()
+        var balances = repository.LeaveBalances.AsNoTracking();
+        if (onlyEmployees is not null)
+            balances = balances.Where(b => onlyEmployees.Contains(b.EmployeeId));
+        return from b in balances
                let entitlementLines = entries.Where(e => e.LeaveBalanceId == b.Id && e.Side == LeaveBalanceSide.Entitlement).Sum(e => (int?)e.Days) ?? 0
                let usedLines = entries.Where(e => e.LeaveBalanceId == b.Id && e.Side == LeaveBalanceSide.Used).Sum(e => (int?)e.Days) ?? 0
                where entitlementLines != b.TotalEntitlement || usedLines != b.Used

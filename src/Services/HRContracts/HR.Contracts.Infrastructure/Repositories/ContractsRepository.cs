@@ -23,6 +23,8 @@ public class ContractsRepository(ContractsDbContext db) : IContractsRepository
     public IQueryable<LeavePolicy> LeavePolicies => db.LeavePolicies;
     public IQueryable<LeaveBalanceEntry> LeaveBalanceEntries => db.LeaveBalanceEntries;
     public IQueryable<LeaveYearRun> LeaveYearRuns => db.LeaveYearRuns;
+    public IQueryable<LeaveBalanceAdjustment> LeaveBalanceAdjustments => db.LeaveBalanceAdjustments;
+    public IQueryable<LeaveOpeningImport> LeaveOpeningImports => db.LeaveOpeningImports;
 
     public bool IsInTransaction => db.Database.CurrentTransaction is not null || !db.Database.IsRelational();
 

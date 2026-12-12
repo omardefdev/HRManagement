@@ -33,8 +33,11 @@ public sealed record ServiceRecordDto(
     private static string Show(DateOnly? date) => date?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) ?? "—";
 }
 
-/// <summary>PLAN-71 (P-5): one employee in service in his agency, with the hire date HR.Core holds (none when it holds none).</summary>
-public sealed record InServiceEmployee(Guid EmployeeId, DateOnly? HireDate, string Status);
+/// <summary>
+/// PLAN-71 (P-5, P-7): one employee in service in his agency, with the hire date HR.Core holds (none when it holds none) and his national
+/// number's hash (the opening file may name him by it; never the number itself).
+/// </summary>
+public sealed record InServiceEmployee(Guid EmployeeId, DateOnly? HireDate, string Status, string? NationalIdHash = null);
 
 /// <summary>PLAN-71 (P-5): a page of an agency's employees in service, in the order of their ids.</summary>
 public sealed record InServiceEmployeesPage(IReadOnlyList<InServiceEmployee> Items, int Total, int Skip, int Take);

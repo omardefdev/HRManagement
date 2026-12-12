@@ -29,6 +29,11 @@ public static class DependencyInjection
         services.AddScoped<Services.LeaveEntitlementService>();
         services.AddScoped<Services.LeaveYearClosingService>();
         services.AddScoped<Services.LeaveYearRunner>();
+        // PLAN-71 (P-7): corrections and the opening file, each by two people.
+        services.AddOptions<Services.LeaveAdjustmentOptions>();
+        services.AddOptions<Services.LeaveOpeningImportOptions>();
+        services.AddScoped<Services.LeaveAdjustmentService>();
+        services.AddScoped<Services.LeaveOpeningBalanceImport>();
         return services;
     }
 }

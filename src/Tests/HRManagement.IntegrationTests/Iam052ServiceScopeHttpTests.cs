@@ -265,8 +265,23 @@ public sealed class Iam052ServiceScopeHttpTests(PostgreSqlFixture postgres, ITes
             new HR.Contracts.Application.Services.LeaveBalanceMovement(HR.Contracts.Domain.Enums.LeaveBalanceEntrySource.SingleCreate, "iam052-test"),
             CancellationToken.None);
         await db.SaveChangesAsync();
+        // PLAN-71 (P-7): an adjustment of that balance (its employee's), pending.
+        var adjustment = new LeaveBalanceAdjustment
+        {
+            TenantId = Tenant,
+            LeaveBalanceId = balance.Id,
+            EmployeeId = employee.EmployeeId,
+            LeaveType = HR.Contracts.Domain.Enums.LeaveType.Annual,
+            Year = 2026,
+            Days = 2,
+            Reason = "تصحيح",
+            MakerId = Guid.NewGuid()
+        };
+        db.LeaveBalanceAdjustments.Add(adjustment);
+        await db.SaveChangesAsync();
         var result = records.Where(r => r is not ContractType).ToDictionary(r => r.GetType(), r => r.Id);
         result[typeof(LeaveBalance)] = balance.Id;
+        result[typeof(LeaveBalanceAdjustment)] = adjustment.Id;
         result[typeof(EmployeeOrgUnitSnapshot)] = employee.EmployeeId;
         return result;
     }

@@ -25,6 +25,10 @@ public class LeaveBalancesController : Controller
     private readonly LeaveEntitlementService _entitlement;
     private readonly Microsoft.Extensions.Options.IOptions<LeaveYearOpeningOptions> _opening;
     private readonly TimeProvider _clock;
+    private readonly LeaveAdjustmentService _adjustments;
+    private readonly Microsoft.Extensions.Options.IOptions<LeaveAdjustmentOptions> _adjustmentOptions;
+    private readonly LeaveOpeningBalanceImport _openingImport;
+    private readonly Microsoft.Extensions.Options.IOptions<LeaveOpeningImportOptions> _openingOptions;
 
     public LeaveBalancesController(
         IContractsRepository repo,
@@ -32,8 +36,16 @@ public class LeaveBalancesController : Controller
         IHrCoreLookupClient hrCoreLookup,
         LeaveEntitlementService entitlement,
         Microsoft.Extensions.Options.IOptions<LeaveYearOpeningOptions> opening,
-        TimeProvider clock)
+        TimeProvider clock,
+        LeaveAdjustmentService adjustments,
+        Microsoft.Extensions.Options.IOptions<LeaveAdjustmentOptions> adjustmentOptions,
+        LeaveOpeningBalanceImport openingImport,
+        Microsoft.Extensions.Options.IOptions<LeaveOpeningImportOptions> openingOptions)
     {
+        _adjustments = adjustments;
+        _adjustmentOptions = adjustmentOptions;
+        _openingImport = openingImport;
+        _openingOptions = openingOptions;
         _repo = repo;
         _db = db;
         _hrCoreLookup = hrCoreLookup;
@@ -96,6 +108,8 @@ public class LeaveBalancesController : Controller
             .OrderBy(e => e.CreatedAt).ThenBy(e => e.Kind)
             .ToListAsync();
         ViewBag.Lines = lines;
+        ViewBag.Adjustments = await _repo.LeaveBalanceAdjustments.AsNoTracking()
+            .Where(a => a.LeaveBalanceId == id).OrderByDescending(a => a.CreatedAt).ToListAsync();
         ViewBag.EmployeeNames = await ResolveEmployeeNamesAsync([balance.EmployeeId]);
         return View(balance);
     }
@@ -111,14 +125,11 @@ public class LeaveBalancesController : Controller
         if (this.ForbidIfOrgScopeDenied(scope) is { } scopeDenied)
             return scopeDenied;
 
-        var query = LeaveBalanceReconciliation.Differences(_repo);
-        if (scope.MustFilter)
-        {
-            var allowedEmployees = _db.EmployeeOrgUnitSnapshots.AsNoTracking()
+        var query = LeaveBalanceReconciliation.Differences(_repo, scope.MustFilter
+            ? _db.EmployeeOrgUnitSnapshots.AsNoTracking()
                 .Where(e => e.PrimaryOrgUnitId.HasValue && scope.AllowedOrgUnitIds.Contains(e.PrimaryOrgUnitId.Value))
-                .Select(e => e.EmployeeId);
-            query = query.Where(d => allowedEmployees.Contains(d.EmployeeId));
-        }
+                .Select(e => e.EmployeeId)
+            : null);
 
         page = Math.Max(1, page);
         var total = await query.CountAsync();
@@ -274,6 +285,168 @@ public class LeaveBalancesController : Controller
         }
 
         return RedirectToAction(nameof(InitializeYear), new { year });
+    }
+
+    // ---- PLAN-71 (§3, P-7): adjustments by two people ----
+
+    public async Task<IActionResult> Adjust(Guid id, CancellationToken ct)
+    {
+        var balance = await _repo.LeaveBalances.AsNoTracking().FirstOrDefaultAsync(b => b.Id == id, ct);
+        if (balance is null) return NotFound();
+        if (await this.ForbidIfEmployeeOutOfScopeAsync(User, balance.EmployeeId, _db.EmployeeOrgUnitSnapshots, _db.OrgUnitSnapshots, ct) is { } denied)
+            return denied;
+        ViewBag.EmployeeNames = await ResolveEmployeeNamesAsync([balance.EmployeeId]);
+        ViewBag.MaxDays = _adjustmentOptions.Value.MaxDays;
+        return View(balance);
+    }
+
+    /// <summary>Records an adjustment (Pending), with a reason; another person decides it.</summary>
+    [Authorize(Policy = HrManagementPolicies.HrContractsWrite)]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Adjust(Guid id, int days, string? reason, CancellationToken ct)
+    {
+        var balance = await _repo.LeaveBalances.AsNoTracking().FirstOrDefaultAsync(b => b.Id == id, ct);
+        if (balance is null) return NotFound();
+        if (await this.ForbidIfEmployeeOutOfScopeAsync(User, balance.EmployeeId, _db.EmployeeOrgUnitSnapshots, _db.OrgUnitSnapshots, ct) is { } denied)
+            return denied;
+        if (ParseUserId(User) is not Guid maker)
+            return Forbid();
+        var (_, error) = await _adjustments.RecordAsync(id, days, reason, maker, ct);
+        if (error is not null)
+        {
+            TempData["Error"] = error;
+            return RedirectToAction(nameof(Adjust), new { id });
+        }
+
+        TempData["Success"] = "سُجّل التعديل وهو بانتظار اعتماد موظف آخر";
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    /// <summary>The adjustments that wait, in the caller's scope, without the caller's own (he cannot decide them), oldest first.</summary>
+    [Authorize(Policy = HrManagementPolicies.HrContractsApprove)]
+    public async Task<IActionResult> Adjustments(CancellationToken ct)
+    {
+        var me = ParseUserId(User);
+        var query = (await _repo.LeaveBalanceAdjustments.AsNoTracking()
+                .Where(a => a.State == LeaveAdjustmentState.Pending && a.MakerId != me)
+                .InOrgScopeAsync(HttpContext, _db))
+            .OrderBy(a => a.CreatedAt);
+        var rows = await query.Take(SearchFilterBase.MaxPageSize).ToListAsync(ct);
+        ViewBag.Total = await query.CountAsync(ct);
+        ViewBag.EmployeeNames = await ResolveEmployeeNamesAsync(rows.Select(r => r.EmployeeId));
+        return View(rows);
+    }
+
+    [Authorize(Policy = HrManagementPolicies.HrContractsApprove)]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [OrgScopeId(typeof(LeaveBalanceAdjustment))]
+    public async Task<IActionResult> ApproveAdjustment(Guid id, CancellationToken ct)
+    {
+        if (ParseUserId(User) is not Guid approver)
+            return Forbid();
+        var (ok, error) = await _adjustments.ApproveAsync(id, approver, ct);
+        if (!ok && error is null) return NotFound();
+        TempData[ok ? "Success" : "Error"] = ok ? "اعتُمد التعديل وأُضيف إلى سجل الرصيد" : error;
+        return RedirectToAction(nameof(Adjustments));
+    }
+
+    [Authorize(Policy = HrManagementPolicies.HrContractsApprove)]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [OrgScopeId(typeof(LeaveBalanceAdjustment))]
+    public async Task<IActionResult> RejectAdjustment(Guid id, string? note, CancellationToken ct)
+    {
+        if (ParseUserId(User) is not Guid decider)
+            return Forbid();
+        var (ok, error) = await _adjustments.RejectAsync(id, decider, note, ct);
+        if (!ok && error is null) return NotFound();
+        TempData[ok ? "Success" : "Error"] = ok ? "رُفض التعديل" : error;
+        return RedirectToAction(nameof(Adjustments));
+    }
+
+    // ---- PLAN-71 (§4, P-7): the opening file, by two people ----
+
+    /// <summary>The agency's opening files (their dry runs and applies) and the upload form.</summary>
+    [Authorize(Policy = HrManagementPolicies.HrContractsWrite)]
+    public async Task<IActionResult> Opening(CancellationToken ct)
+    {
+        var imports = await _repo.LeaveOpeningImports.AsNoTracking().OrderByDescending(i => i.UploadedAt).Take(50).ToListAsync(ct);
+        ViewBag.Me = ParseUserId(User);
+        ViewBag.MaxBytes = _openingOptions.Value.MaxBytes;
+        return View(imports);
+    }
+
+    [Authorize(Policy = HrManagementPolicies.HrContractsWrite)]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> OpeningDryRun(IFormFile? file, CancellationToken ct)
+    {
+        if (ParseUserId(User) is not Guid uploader)
+            return Forbid();
+        var (bytes, error) = await ReadUploadAsync(file, ct);
+        if (bytes is null)
+        {
+            TempData["Error"] = error;
+            return RedirectToAction(nameof(Opening));
+        }
+
+        var result = await _openingImport.DryRunAsync(file!.FileName, bytes, uploader, await InScopeAsync(ct), ct);
+        TempData[result.Clean ? "Success" : "Error"] = result.Refusal
+            ?? (result.Clean
+                ? $"التشغيل التجريبي سليم ({result.Rows} سطراً للسنة {result.Year}): يطبّقه موظف آخر بالملف نفسه."
+                : $"في الملف {result.Errors.Count} خطأً؛ صحّحه وأعد التشغيل التجريبي.");
+        return RedirectToAction(nameof(Opening));
+    }
+
+    [Authorize(Policy = HrManagementPolicies.HrContractsApprove)]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> OpeningApply(Guid importId, IFormFile? file, CancellationToken ct)
+    {
+        if (ParseUserId(User) is not Guid applier)
+            return Forbid();
+        var (bytes, error) = await ReadUploadAsync(file, ct);
+        if (bytes is null)
+        {
+            TempData["Error"] = error;
+            return RedirectToAction(nameof(Opening));
+        }
+
+        var result = await _openingImport.ApplyAsync(importId, bytes, applier, await InScopeAsync(ct), ct);
+        TempData[result.Clean ? "Success" : "Error"] = result.Refusal
+            ?? (result.Clean
+                ? $"طُبّق الملف: أُنشئ {result.Made} رصيداً وعُدّل {result.Adjusted}."
+                : string.Join(" ", result.Errors.Take(5)));
+        return RedirectToAction(nameof(Opening));
+    }
+
+    /// <summary>An uploaded file read as bytes within the limit (never as a path).</summary>
+    private async Task<(byte[]? Bytes, string? Error)> ReadUploadAsync(IFormFile? file, CancellationToken ct)
+    {
+        if (file is null || file.Length == 0)
+            return (null, "اختر ملف CSV.");
+        if (file.Length > _openingOptions.Value.MaxBytes)
+            return (null, LeaveOpeningBalanceImport.TooLarge);
+        using var buffer = new MemoryStream();
+        await file.CopyToAsync(buffer, ct);
+        return (buffer.ToArray(), null);
+    }
+
+    /// <summary>Whether an employee is in the caller's org scope (always, for an unrestricted caller).</summary>
+    private async Task<Func<Guid, bool>> InScopeAsync(CancellationToken ct)
+    {
+        var scope = await OrgScopeResolver.GetAllowedOrgUnitIdsAsync(User, _db.OrgUnitSnapshots, ct: ct);
+        if (scope.IsDenied)
+            return _ => false;
+        if (!scope.MustFilter)
+            return _ => true;
+        var allowed = (await _db.EmployeeOrgUnitSnapshots.AsNoTracking()
+                .Where(e => e.PrimaryOrgUnitId.HasValue && scope.AllowedOrgUnitIds.Contains(e.PrimaryOrgUnitId.Value))
+                .Select(e => e.EmployeeId).ToListAsync(ct))
+            .ToHashSet();
+        return allowed.Contains;
     }
 
     private static Guid? ParseUserId(System.Security.Claims.ClaimsPrincipal user)

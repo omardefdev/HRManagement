@@ -23,6 +23,12 @@ public interface IContractsRepository
     /// <summary>PLAN-71 (P-5): the record of the leave years' openings and closings. None by default (test doubles).</summary>
     IQueryable<LeaveYearRun> LeaveYearRuns => Enumerable.Empty<LeaveYearRun>().AsQueryable();
 
+    /// <summary>PLAN-71 (P-7): the adjustments of balances. None by default (test doubles).</summary>
+    IQueryable<LeaveBalanceAdjustment> LeaveBalanceAdjustments => Enumerable.Empty<LeaveBalanceAdjustment>().AsQueryable();
+
+    /// <summary>PLAN-71 (P-7): the opening files. None by default (test doubles).</summary>
+    IQueryable<LeaveOpeningImport> LeaveOpeningImports => Enumerable.Empty<LeaveOpeningImport>().AsQueryable();
+
     /// <summary>
     /// PLAN-71 (P-4): whether a database transaction is open on the context. The ledger changes a balance by a row count that commits at
     /// once outside a transaction, so it refuses to run outside one: the change and its line commit together or not at all.

@@ -94,3 +94,31 @@ public enum LeaveYearRunOutcome
     [Display(Name = "فشل")]
     Failed
 }
+
+/// <summary>PLAN-71 (P-7): an adjustment's state.</summary>
+public enum LeaveAdjustmentState
+{
+    [Display(Name = "بانتظار الاعتماد")]
+    Pending,
+
+    [Display(Name = "معتمد")]
+    Approved,
+
+    [Display(Name = "مرفوض")]
+    Rejected
+}
+
+/// <summary>PLAN-71 (P-7): an opening file's state.</summary>
+public enum LeaveOpeningImportState
+{
+    /// <summary>The dry run found errors: it can never be applied; a corrected file is a new dry run.</summary>
+    [Display(Name = "مرفوض في التشغيل التجريبي")]
+    Rejected,
+
+    /// <summary>The dry run found no error: a second person may apply it, with the same file.</summary>
+    [Display(Name = "جاهز للتطبيق")]
+    Ready,
+
+    [Display(Name = "مطبَّق")]
+    Applied
+}

@@ -28,6 +28,9 @@ public class ContractsDbContext : TenantAwareDbContext
     /// <summary>PLAN-71 (P-5): the shadow column of <see cref="EmployeeOrgUnitSnapshot"/> that holds the hire's service start date.</summary>
     public const string EmployeeServiceStartDateProperty = HR.Contracts.Application.Services.LeaveEntitlementService.ServiceStartDateProperty;
 
+    /// <summary>PLAN-71 (P-7): one applied opening file per agency and year.</summary>
+    public const string LeaveOpeningImportAppliedIndexName = "IX_LeaveOpeningImports_Tenant_Year_Applied";
+
     /// <summary>PLAN-71 (P-4): one ledger line per balance, kind, side and source item.</summary>
     public const string LeaveBalanceEntryUniqueIndexName = "IX_LeaveBalanceEntries_Balance_Kind_Side_Source";
 
@@ -53,6 +56,10 @@ public class ContractsDbContext : TenantAwareDbContext
     public DbSet<LeaveBalanceEntry> LeaveBalanceEntries => Set<LeaveBalanceEntry>();
     /// <summary>PLAN-71 (P-5): the record of each leave year's opening and closing, by agency.</summary>
     public DbSet<LeaveYearRun> LeaveYearRuns => Set<LeaveYearRun>();
+    /// <summary>PLAN-71 (P-7): corrections of a balance, by two people.</summary>
+    public DbSet<LeaveBalanceAdjustment> LeaveBalanceAdjustments => Set<LeaveBalanceAdjustment>();
+    /// <summary>PLAN-71 (P-7): opening files, their dry runs and applies.</summary>
+    public DbSet<LeaveOpeningImport> LeaveOpeningImports => Set<LeaveOpeningImport>();
     public DbSet<LeavePolicy> LeavePolicies => Set<LeavePolicy>();
     public DbSet<AdvanceInstallmentPlan> AdvanceInstallmentPlans => Set<AdvanceInstallmentPlan>();
     public DbSet<SeparationChecklist> SeparationChecklists => Set<SeparationChecklist>();
@@ -331,6 +338,30 @@ public class ContractsDbContext : TenantAwareDbContext
                   .OnDelete(DeleteBehavior.Restrict);
             entity.HasIndex(e => new { e.LeaveBalanceId, e.Kind, e.Side, e.SourceRef }).IsUnique().HasDatabaseName(LeaveBalanceEntryUniqueIndexName);
             entity.HasIndex(e => new { e.TenantId, e.Source, e.SourceRef });
+        });
+
+        modelBuilder.Entity<LeaveBalanceAdjustment>(entity =>
+        {
+            entity.Property(e => e.LeaveType).HasConversion<string>().HasMaxLength(50);
+            entity.Property(e => e.State).HasConversion<string>().HasMaxLength(20);
+            entity.Property(e => e.Reason).HasMaxLength(LeaveBalanceAdjustment.ReasonMaxLength);
+            entity.Property(e => e.DecisionNote).HasMaxLength(LeaveBalanceAdjustment.ReasonMaxLength);
+            entity.HasOne<LeaveBalance>().WithMany().HasForeignKey(e => e.LeaveBalanceId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(e => new { e.TenantId, e.State, e.CreatedAt });
+            entity.HasIndex(e => e.LeaveBalanceId);
+        });
+
+        // PLAN-71 (P-7): an agency's year has at most one applied opening file.
+        modelBuilder.Entity<LeaveOpeningImport>(entity =>
+        {
+            entity.Property(e => e.State).HasConversion<string>().HasMaxLength(20);
+            entity.Property(e => e.FileName).HasMaxLength(200);
+            entity.Property(e => e.FileSha256).HasMaxLength(64);
+            entity.Property(e => e.Errors).HasMaxLength(LeaveOpeningImport.ErrorsMaxLength);
+            entity.HasIndex(e => new { e.TenantId, e.Year })
+                  .IsUnique()
+                  .HasFilter("\"State\" = 'Applied'")
+                  .HasDatabaseName(LeaveOpeningImportAppliedIndexName);
         });
 
         modelBuilder.Entity<LeaveYearRun>(entity =>

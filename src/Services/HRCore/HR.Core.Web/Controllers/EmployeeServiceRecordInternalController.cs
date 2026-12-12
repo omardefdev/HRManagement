@@ -51,7 +51,8 @@ public class EmployeeServiceRecordInternalController(HRCoreDbContext db) : Contr
     /// <summary>
     /// PLAN-71 (P-5): the employees in service of the caller's agency (the <c>X-Tenant-ID</c> the service client sends; row security keeps
     /// every other agency out) — Active, on leave, seconded or suspended (<see cref="EmploymentStatusInService"/>) — with the hire date
-    /// HR.Core holds, a page at a time in the order of their ids, and the total. HR.Contracts opens each leave year for them. Read-only.
+    /// HR.Core holds and the national number's hash (never the number), a page at a time in the order of their ids, and the total.
+    /// HR.Contracts opens each leave year for them, and matches an opening file's rows to them. Read-only.
     /// </summary>
     [HttpGet("in-service")]
     public async Task<ActionResult<InServiceEmployeesPage>> InService([FromQuery] int skip = 0, [FromQuery] int take = 500, CancellationToken ct = default)
@@ -62,10 +63,10 @@ public class EmployeeServiceRecordInternalController(HRCoreDbContext db) : Contr
         var query = db.Employees.AsNoTracking().Where(e => statuses.Contains(e.CurrentStatus));
         var total = await query.CountAsync(ct);
         var rows = await query.OrderBy(e => e.Id).Skip(skip).Take(take)
-            .Select(e => new { e.Id, e.HireDate, e.CurrentStatus })
+            .Select(e => new { e.Id, e.HireDate, e.CurrentStatus, e.NationalIdHash })
             .ToListAsync(ct);
         var items = rows.Select(r => new InServiceEmployee(
-            r.Id, r.HireDate is DateTime hire ? DateOnly.FromDateTime(hire) : null, r.CurrentStatus.ToString())).ToList();
+            r.Id, r.HireDate is DateTime hire ? DateOnly.FromDateTime(hire) : null, r.CurrentStatus.ToString(), r.NationalIdHash)).ToList();
         return Ok(new InServiceEmployeesPage(items, total, skip, take));
     }
 }

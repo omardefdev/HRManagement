@@ -42,6 +42,8 @@ public static class ContractsOrgScopeKeys
             .Key(ByEmployee<ServiceTransaction>(t => t.EmployeeId))
             .Key(ByEmployee<Contract>(c => c.EmployeeId))
             .Key(ByEmployee<LeaveBalance>(b => b.EmployeeId))
+            // PLAN-71 (P-7): an adjustment is its balance's employee's.
+            .Key(ByEmployee<LeaveBalanceAdjustment>(a => a.EmployeeId))
             .Key(ByEmployee<LeaveRequest>(r => r.EmployeeId))
             .Key(ByEmployee<AdvanceRequest>(r => r.EmployeeId))
             .Key(ByEmployee<CommencementRecord>(r => r.EmployeeId))
@@ -62,6 +64,8 @@ public static class ContractsOrgScopeKeys
             .NotKey("contractTypeId", "reference data: the contract types")
             .NotKey("fileId", "a file of the record the action resolves by its own id")
             .Id("orgUnitId", typeof(OrgScopeUnit))
-            .NotKey("tenantId", "the agency: the tenant filter decides it, not the org scope");
+            .NotKey("tenantId", "the agency: the tenant filter decides it, not the org scope")
+            // PLAN-71 (P-7): an opening file is the agency's; each of its rows is checked against the caller's scope.
+            .NotKey("importId", "an opening file of the agency: each row's employee is checked against the caller's scope");
     }
 }

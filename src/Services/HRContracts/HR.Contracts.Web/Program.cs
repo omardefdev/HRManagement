@@ -82,6 +82,11 @@ builder.Services.Configure<HR.Contracts.Application.Services.LeaveAccrualOptions
 builder.Services.Configure<HR.Contracts.Application.Services.LeaveYearOpeningOptions>(
     builder.Configuration.GetSection(HR.Contracts.Application.Services.LeaveYearOpeningOptions.SectionName));
 builder.Services.AddHostedService<HR.Contracts.Infrastructure.Services.LeaveYearOpeningJob>();
+// PLAN-71 (P-7, D-71-4): the adjustments' ceiling, and the opening file's limits.
+builder.Services.Configure<HR.Contracts.Application.Services.LeaveAdjustmentOptions>(
+    builder.Configuration.GetSection(HR.Contracts.Application.Services.LeaveAdjustmentOptions.SectionName));
+builder.Services.Configure<HR.Contracts.Application.Services.LeaveOpeningImportOptions>(
+    builder.Configuration.GetSection(HR.Contracts.Application.Services.LeaveOpeningImportOptions.SectionName));
 // FUN-029 (F): contract-type fallback switch.
 builder.Services.Configure<HR.Contracts.Application.Features.HireCases.HireContractOptions>(
     builder.Configuration.GetSection(HR.Contracts.Application.Features.HireCases.HireContractOptions.SectionName));

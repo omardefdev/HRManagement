@@ -1,0 +1,42 @@
+@model IList<HR.Contracts.Domain.Entities.LeaveBalanceAdjustment>
+@{
+    ViewData["Title"] = "تعديلات الأرصدة بانتظار الاعتماد";
+    var employeeNames = ViewBag.EmployeeNames as IReadOnlyDictionary<Guid, string> ?? new Dictionary<Guid, string>();
+    var total = (int)(ViewBag.Total ?? 0);
+}
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h3 class="card-title mb-0"><i class="fas fa-user-check"></i> تعديلات الأرصدة بانتظار الاعتماد</h3>
+        <a asp-action="Index" class="btn btn-outline-secondary btn-sm">العودة إلى الأرصدة</a>
+    </div>
+    <div class="card-body">
+        @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+        @if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
+        <p class="mb-0">التعديلات التي سجّلها غيرك ولم يُبتّ فيها، الأقدم أولاً (@total). لا تظهر هنا تعديلاتك أنت: يبتّ فيها موظف آخر.</p>
+    </div>
+    <div class="card-body p-0 border-top">
+        <table class="table table-striped mb-0">
+            <thead>
+                <tr><th>سُجّل</th><th>الموظف</th><th>النوع والسنة</th><th>الأيام</th><th>السبب</th><th>المسجِّل</th><th></th></tr>
+            </thead>
+            <tbody>
+                @foreach (var a in Model)
+                {
+                    <tr>
+                        <td>@Html.HrDateTime(a.CreatedAt)</td>
+                        <td>@await Html.PartialAsync("_EmployeeDisplayName", new EmployeeDisplayNameModel(a.EmployeeId, employeeNames.GetValueOrDefault(a.EmployeeId)))</td>
+                        <td>@Html.HrEnumDisplay(a.LeaveType) — @a.Year</td>
+                        <td>@a.Days</td>
+                        <td>@a.Reason</td>
+                        <td>@Html.HrUserName(a.MakerId)</td>
+                        <td class="text-nowrap">
+                            <form asp-action="ApproveAdjustment" asp-route-id="@a.Id" method="post" class="d-inline">@Html.AntiForgeryToken()<button type="submit" class="btn btn-success btn-xs">اعتماد</button></form>
+                            <form asp-action="RejectAdjustment" asp-route-id="@a.Id" method="post" class="d-inline" data-hr-confirm="رفض التعديل؟" data-hr-confirm-variant="danger">@Html.AntiForgeryToken()<button type="submit" class="btn btn-outline-danger btn-xs">رفض</button></form>
+                        </td>
+                    </tr>
+                }
+                @if (!Model.Any()) { <tr><td colspan="7" class="text-center text-muted py-4">لا توجد تعديلات بانتظار اعتمادك</td></tr> }
+            </tbody>
+        </table>
+    </div>
+</div>
