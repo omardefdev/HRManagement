@@ -35,7 +35,12 @@ public class Lva071LedgerArchitectureTests
     private static readonly Regex AddNew = new(@"\bAdd(?:Async)?\s*\(\s*new\s+LeaveBalance(?:Entry)?\b", RegexOptions.Compiled);
     private static readonly Regex SetUse = new(@"\bLeaveBalance(?:s|Entries)\b", RegexOptions.Compiled);
     private static readonly Regex SetBulk = new(@"\bExecute(?:Update|Delete)(?:Async)?\s*\(", RegexOptions.Compiled);
-    private static readonly Regex SqlWrite = new(@"(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+(?:public\.)?\\?""?(?:LeaveBalances|LeaveBalanceEntries)\b", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex SqlWrite = new(@"(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM|TRUNCATE(?:\s+TABLE)?(?:\s+ONLY)?|MERGE\s+INTO)\s+(?:public\.)?\\?""?(?:LeaveBalances|LeaveBalanceEntries)\b", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+    /// <summary>A tracked balance's numbers written through its entry: <c>Entry(b).Property("Used").CurrentValue = …</c> and the like.</summary>
+    private static readonly Regex EntryPropertyWrite = new(
+        @"\.Property(?:<[^>]+>)?\s*\(\s*(?:""(?:Used|TotalEntitlement)""|nameof\s*\(\s*(?:[\w.]+\.)?(?:Used|TotalEntitlement)\s*\)|\w+\s*=>\s*\w+\.(?:Used|TotalEntitlement))\s*\)\s*\.\s*(?:CurrentValue|IsModified)\s*=(?![=>])",
+        RegexOptions.Compiled);
 
     private static bool IsExcluded(string relative) =>
         relative.Contains("/obj/", StringComparison.Ordinal) || relative.Contains("/bin/", StringComparison.Ordinal)
@@ -69,8 +74,12 @@ public class Lva071LedgerArchitectureTests
         // A test builds a balance in memory only where no database is involved: a test method that saves to a database (or adds to a
         // context) arranges its balances through the ledger.
         var rules = test
-            ? new List<(Regex Rx, string Name)> { (SetWrite, "set write"), (AddNew, "add of a new balance"), (GenericSet, "generic set"), (Construction, "construction in a test that saves") }
-            : [(Construction, "construction"), (MemberAssignment, "assignment"), (SetWrite, "set write"), (GenericSet, "generic set")];
+            ? new List<(Regex Rx, string Name)>
+            {
+                (SetWrite, "set write"), (AddNew, "add of a new balance"), (GenericSet, "generic set"), (Construction, "construction in a test that saves"),
+                (EntryPropertyWrite, "entry write")
+            }
+            : [(Construction, "construction"), (MemberAssignment, "assignment"), (SetWrite, "set write"), (GenericSet, "generic set"), (EntryPropertyWrite, "entry write")];
         foreach (var (rx, name) in rules)
         {
             foreach (Match m in rx.Matches(text))
@@ -193,6 +202,9 @@ public class Lva071LedgerArchitectureTests
     [InlineData("src/Tests/Planted/PlantedTests.cs", "db.LeaveBalances.Add(balance);", "set write")]
     [InlineData("src/Tests/Planted/PlantedTests.cs", "await repo.AddAsync(new LeaveBalance { TotalEntitlement = 30 }, ct);", "add of a new balance")]
     [InlineData("src/Tests/Planted/PlantedTests.cs", "await db.LeaveBalances.Where(b => true).ExecuteDeleteAsync();", "bulk write")]
+    [InlineData("src/Services/Planted/Planted.cs", "db.Entry(balance).Property(\"Used\").CurrentValue = 0;", "entry write")]
+    [InlineData("src/Services/Planted/Planted.cs", "db.Entry(balance).Property(nameof(LeaveBalance.TotalEntitlement)).CurrentValue = 40;", "entry write")]
+    [InlineData("src/Tests/Planted/PlantedTests.cs", "db.Entry(b).Property(x => x.Used).CurrentValue = 2;", "entry write")]
     public void A_planted_write_is_reported_by_file_and_line(string file, string planted, string rule)
     {
         var text = "namespace Planted;\n// db.LeaveBalances.Add(x) in a comment is not a call\nclass C {\n" + planted +
@@ -214,6 +226,8 @@ public class Lva071LedgerArchitectureTests
     [InlineData("scripts/planted.sql", "UPDATE \"LeaveBalances\" SET \"Used\" = 0;")]
     [InlineData("scripts/planted.ps1", "psql -c 'INSERT INTO \"LeaveBalanceEntries\" VALUES (1)'")]
     [InlineData("src/Tests/Planted/PlantedTests.cs", "await Sql(\"DELETE FROM public.\\\"LeaveBalances\\\" WHERE 1=1\");")]
+    [InlineData("scripts/planted.sql", "TRUNCATE TABLE \"LeaveBalanceEntries\";")]
+    [InlineData("scripts/planted.sql", "MERGE INTO \"LeaveBalances\" b USING x ON true WHEN MATCHED THEN UPDATE SET \"Used\" = 0;")]
     public void A_planted_sql_write_is_reported_by_file_and_line(string file, string planted)
     {
         var text = "-- UPDATE \"LeaveBalances\" in a comment is not a write\n" + planted + "\n";

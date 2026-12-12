@@ -113,8 +113,10 @@ public sealed class LeaveIntegrityService(IContractsRepository repository, ICode
                 StartDate = r.StartDate,
                 DurationDays = r.DurationDays,
                 NoTransaction = r.ServiceTransactionId == null,
+                // Archived follows Completed (the archive's ITransactionArchived): an approved leave's transaction ends there.
                 NotCompleted = r.ServiceTransactionId != null
-                    && !transactions.Any(t => t.Id == r.ServiceTransactionId && t.State == ServiceTransactionState.Completed),
+                    && !transactions.Any(t => t.Id == r.ServiceTransactionId
+                        && (t.State == ServiceTransactionState.Completed || t.State == ServiceTransactionState.Archived)),
                 NoDebit = r.DurationDays > 0
                     && (policies.Any(p => p.LeaveType == r.LeaveType && p.UsesBalance)
                         || (r.LeaveType == LeaveType.Annual && !policies.Any(p => p.LeaveType == r.LeaveType)))

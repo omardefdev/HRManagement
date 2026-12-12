@@ -37,7 +37,7 @@ Main folder: /home/omar/HRManagement (the owner's Linux notebook). Branch: featu
   6. No branch-scoped persona can open HR.Contracts (acc-br1-mgr gets 403): AC-LVA-71g's scope negative is that 403 on every page,
      plus the scoped query's integration test.
   7. The demo's HR.Contracts has 0 employee snapshots: the job must read in-service employees from HR.Core, never from snapshots.
-- Finished (UTC): 2026-12-12T06:50Z
+- Finished (UTC): 2026-12-12T06:46Z (commit time)
 
 ## P1 — The ledger, and the approval's own transaction (commit 58d43f4f)
 
@@ -63,7 +63,7 @@ Main folder: /home/omar/HRManagement (the owner's Linux notebook). Branch: featu
 - Results: solution build -warnaserror 0 errors (49 s, incremental); integration (RUN_TESTCONTAINERS) Lva071|Ops038|Data001|Sep063|Iam052|
   OutboxAtomicity 28/28 (1 min 52 s, then the migration test alone after a setup fix: 9 s); unit filters 557 (1 fail fixed: the migration
   proof named) -> Lva071 17/17; architecture project 447/447; format whitespace clean.
-- Finished (UTC): 2026-12-12T07:20Z
+- Finished (UTC): 2026-12-12T07:08Z (commit time)
 
 ## P2 — The entitlement at hire, the year's opening and closing, the settlement's rule (commit 3ffec545)
 
@@ -90,7 +90,7 @@ Main folder: /home/omar/HRManagement (the owner's Linux notebook). Branch: featu
   Lva071YearOpeningPostgresTests: first pass over 2,000 employees in two agencies (2026 and 2027) 9,228 ms, second pass 71 ms (nothing
   made), HR.Core unreachable for agency A: A fails by name with a Failed run, B goes on. Sep064LeaveBalanceTests: every old case unchanged
   plus the exact basis of a whole-year balance and four first-year cases.
-- Finished (UTC): 2026-12-12T07:55Z
+- Finished (UTC): 2026-12-12T07:25Z (commit time)
 
 ## P3 — Adjustments and the opening file, each by two people (commit f5b7875a)
 
@@ -115,7 +115,7 @@ Main folder: /home/omar/HRManagement (the owner's Linux notebook). Branch: featu
 - Results: build -warnaserror 0; unit Lva071 57/57, guards (GatewayApprover|WriteActions|OrgScope|Ops069|Ops070|ProductionWiring|
   Antiforgery) 288/288; architecture 447/447; integration Lva071 (incl. Lva071ControlsPostgresTests: two approvals at once -> one line,
   beside a debit; two applies at once -> one) and Iam052ServiceScope 3/3 (foreign adjustment approve/reject 403; differences 200).
-- Finished (UTC): 2026-12-12T08:40Z
+- Finished (UTC): 2026-12-12T07:42Z (commit time)
 
 ## P4 — Types without a balance, the lists, the integrity report (commits c2c607b2, 096b07d0, and the repair commit)
 
@@ -138,7 +138,7 @@ Main folder: /home/omar/HRManagement (the owner's Linux notebook). Branch: featu
   Tests Lva071IntegrityPostgresTests and the rollback proof (older images move Used without a line → reconciliation 1, report lists it,
   two people repair, reconciliation 0).
 - Results: build -warnaserror 0; unit 469/469 in the leave/guard filters; architecture 447/447; integration Lva071 14/14, Iam052 3/3.
-- Finished (UTC): 2026-12-12T09:35Z
+- Finished (UTC): 2026-12-12T08:10Z (commit time)
 
 ## P5 — The acceptance seed, the older tests, AC-LVA-71, the server checks (commit e3bb1d48)
 
@@ -155,7 +155,84 @@ Main folder: /home/omar/HRManagement (the owner's Linux notebook). Branch: featu
 - Results: build -warnaserror 0; guards (AcceptanceCiScope|CiStepsParity|VpsCheckWrite|AcceptanceScriptSqlWrite|ScriptInvocation|
   AcceptanceSkipPattern|Qa066|Lva071|AcOwnership|Fixture) 270/270; gitleaks over the branch: no leaks (14 commits).
 - A read-only reference check of the new acceptance code is running (subagent).
-- Finished (UTC): 2026-12-12T10:55Z
+- Finished (UTC): 2026-12-12T08:31Z (commit time)
+
+## P6 — The local stacks, then the independent review (in progress)
+
+- Status: images building.
+- Timing: the image build started 08:35:08Z (16 services one at a time, then hr-migrate:local; free 24 GB, load 2.1 of 8). The machine
+  has no .NET base images any more: the build pulls `sdk:10.0.400` and `aspnet:10.0` from mcr (~160–190 KB/s here).
+- **Stand-still 08:41Z–10:27Z (1 h 46 min): the machine's network went down** (DNS `EAI_AGAIN` / `server misbehaving` on 127.0.0.53):
+  the first service's build failed three times (08:42–08:43Z) and the build stopped; the reference-check subagent died on the same
+  outage. Nothing was lost but the pull. Restarted 10:27:38Z with the bases pulled first (`docker pull`, eight tries a minute apart) and
+  five tries per service.
+- The images are built from 26e4fa58 plus uncommitted test-only changes (`-dirty` in their revision label): the two integration test
+  files below and, after the start, the acceptance test files of the reference check. No file a service publishes changed.
+- **The migration on demo-shaped data (P-12):** `Lva071LedgerMigrationPostgresTests` now also writes each agency's policies by SQL of
+  the previous schema (Annual 30, Sick 15), checks the policies' step under FORCE (Annual from a balance, 30 a request; Sick by its limits,
+  15; no carry-over), and after the approval and the cancellation runs the year-opening job on the migrated agencies as the application
+  role (15 December 2026: the five migrated 2026 balances untouched, 2027 opened for them at 30, a hire of 1 July 2026 gets 15 then 30;
+  a second pass adds no line; the reconciliation counts zero in both agencies). 3/3 passed (25 s with the containers).
+- **The reference check (P5 step 2), its findings verified against the source and fixed:**
+  1. `scripts/acceptance-lva071-integrity.ps1` returned the fixture's name only as `fixture`; `AcceptanceFixtureEvidence.Expect` reads
+     `name`/`file`/`sha256`/`role` → the record now has them, as the other fixture scripts do.
+  2. f and h read the refusal from a second GET of the list, but the approval's redirect (which `ScreenSession` follows) already read
+     the TempData message → both assert on the page the POST lands on.
+  3. h looked for the fixture's request on the first page of the integrity report, but the report is oldest start first, 50 a page
+     (the API 100), and the acceptance seed has about a hundred approved requests of agency A without a transaction (all before
+     2026-07-28) → h walks every page of the screen (to «الصفحة N من N») and of the API, before and after the repair, and records
+     the page and the totals.
+  4. g could pick a-contracts-checker's (or the maker's) own employee, whom the approver's queue leaves out by rule → both are left out
+     by their `employee_id` claims.
+  5. a's redelivery published `PrimaryOrgUnitId = null`, which the consumer writes over the hire's unit → the shared helper takes an
+     optional unit (default unchanged) and a's redelivery carries HQ.
+- **The build cache:** each service leaves about 2 GB of build-stage cache (its 732 MB context, `COPY . .` 732 MB, the publish 200–380 MB,
+  the restore 160 MB), so 16 services would fill the disk. A local sweeper (never committed; PID in `artifacts/plan71/cache-sweeper.pid`)
+  deletes by id, one id per call, only this build's finished build-stage entries — regular, not in use, not shared, created after
+  10:27:38Z and before the service now building started; never the NuGet cache mount, never an image's (shared) layers, nothing older.
+  First pass 10:46Z: 1.27 GB freed (admin-logistics-web's). The first service took 520 s (the NuGet restore into the empty cache mount).
+- **P-18's validate scripts** (run while the images built; they read files only): iam050..053, lva057, pay054..056, pay058, pay059,
+  sep060..064, ux067, syr003, pol049 (`-SkipTests`), `vps/lint-compose`, `int037-wiring-check`, `v1-doc-truth-validate`: all exit 0.
+  **syr001-validate failed** — «IEmployeeCreated must be schema version 6»: it pinned the exact version SYR-001 introduced, and this plan
+  raises the event to 7 (the service start). `Syr001LegislationTests.Validate_script_passes` runs it. Rule
+  adapted to «version 6 or later» (SYR-001's meaning: the event carries the regimes it added); PASS after. The rewritten
+  `testdata/syr00{1,3}/out/validate-report.json` restored.
+- **The independent review (P6 step 5; one fresh subagent, read-only, run while the images built; 12 min):** 2 high, 4 medium, 6 low.
+  Each checked against the code before acting (no refuter needed: both highs reproduce from the code alone).
+  - **H1 (fixed):** the integrity report counted a transaction as «not completed» unless Completed — but the archive moves every approved
+    leave's transaction on to Archived (`ITransactionArchived` → `TransactionArchivedConsumer`), so every leave approved through the
+    product would have sat in the report, unrepairable. Archived now counts as complete. `Lva071IntegrityPostgresTests` adds an archived
+    one (not listed).
+  - **H2 (fixed):** applying an opening file set `Used` to the file's number, wiping days the system had debited for approved requests
+    (and their cancellation then failed the ledger's guard). The file's used days now replace only the opening figure; the used-side lines
+    the system wrote for its own requests (debits, credits, repairs) stay on top; a row whose sum passes its entitlement is refused by its
+    line in the dry run. `An_opening_file_sets_the_earlier_used_days_and_keeps_the_days_approved_in_the_system` (PostgreSQL).
+  - **M4 (fixed):** each batch of an apply committed alone (the claim with the first), so a later failure left the file half applied and
+    Applied; any update failure was reported as «applied before». Now the whole file is one transaction; the applied-index violation maps
+    to «applied before», another unique violation to «a balance was made meanwhile — apply again». `A_failure_in_a_later_batch_…` plants a
+    database failure in the second batch: nothing written, the file Ready, a second apply whole.
+  - **M1 (fixed):** the Create page made a past year's balance (30 days, none used) on one person's action, which a settlement would pay.
+    Create now makes only open years; a past year comes by the opening file (two people). The page and the guide say so.
+  - **M3 (fixed):** AC-SEP-64a's copy is hired at M0, so the accrual gives it no year before and its proof had shrunk to «> 0». The year
+    before is now loaded by a one-row opening file (a-contracts-maker's dry run, a-contracts-checker's apply; `AcceptanceLeaveBalances
+    .OpeningRowAsync`), so the carried-over days and «> 30» are proved again on every fresh stack (a rerun on the same stack finds the
+    year taken and records it).
+  - **L2 (fixed):** the approval also refuses a transaction an advance or another request points to. **L5 (fixed):** the yearly limit
+    counts Executed leaves with the Approved. **L3 (partly):** the architecture test now also reports a balance's numbers written through
+    its entry (`Property(…).CurrentValue =`) in code and tests, and `TRUNCATE`/`MERGE` in SQL; planted cases added.
+  - **Not fixed, recorded (open issues):** M2 — the policy page lets one person change `CarryOverMaxDays`, `MaxDaysPerYear`,
+    `UsesBalance`, `MaxDaysPerRequest` (P-8 says the policy page edits them; a two-person policy change is the owner's call, with LVA-D).
+    L1 — a same-year rehire keeps the year's existing (possibly settled) balance (SEP/LVA-D). L3's rest — a `Remove` of a line through a
+    variable is not seen by a text rule, and nothing in the database makes the ledger append-only (a trigger was not added this late: its
+    effect on the restore drill and the retention jobs is untested). L4 — AC-LVA-71g's scope negative is the 403 (no branch-scoped
+    persona holds hr-contracts; the scoped filter is proved on PostgreSQL); 71e on a rerun proves the refusal only. L6 — the opening job
+    pages HR.Core by skip/take: a status change during the read can skip one employee until the next daily pass.
+  - After the fixes: unit filters 333/333, architecture 447/447, integration filters 80/80 (+1 skipped: needs `hr-migrate:local`, built
+    last), format clean on the 14 changed .cs files.
+- **Stand-still 2 (10:58Z–11:06Z):** the other project's Rust build filled the disk (7 GB → 1.6 GB free; its `target` 23 GB); the image
+  build was stopped by PID at 10:58Z before the disk ran out and restarted at 11:06Z when that project emptied its folder (25 GB free).
+  The build now skips images already built from this tree and waits for 12 GB free before each service; `hr-contracts-web` is built
+  last, after the review's fixes.
 
 ## Next step
 P6 — images: check disk/load; build the 16 service images and hr-migrate:local (base images are gone from this machine: pull mcr's

@@ -264,8 +264,11 @@ if (Test-Path $orchestrator) {
 $employeeCreated = Resolve-RepoPath "src/Shared/HRManagement.MessageContracts/Events/IEmployeeCreated.cs"
 if (Test-Path $employeeCreated) {
     $evt = Get-Content -Raw -Path $employeeCreated
-    if ($evt -notmatch "SchemaVersion => 6") {
-        $failures += "IEmployeeCreated must be schema version 6"
+    # SYR-001 raised the event to version 6 (the regimes); later plans raise it further (PLAN-71: 7, the service start). The rule:
+    # version 6 or a later one.
+    $version = [regex]::Match($evt, "SchemaVersion => (\d+)")
+    if (-not $version.Success -or [int]$version.Groups[1].Value -lt 6) {
+        $failures += "IEmployeeCreated must be schema version 6 or later"
     }
 }
 

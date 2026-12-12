@@ -4,6 +4,7 @@ using HR.Contracts.Application.Services;
 using HR.Contracts.Domain.Enums;
 using HR.Contracts.Infrastructure.Data;
 using HR.Contracts.Infrastructure.Migrations;
+using HRManagement.SharedKernel.Employment;
 using HRManagement.TestSupport.Policy;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -19,8 +20,10 @@ namespace HRManagement.IntegrationTests;
 /// (as production's <c>hr_contracts_migrator</c>), with forced row security on every tenant table, in two agencies, on balances shaped like
 /// the demo's (an annual entitlement of 30, used days between 0 and 15, no line). After it every balance has its <c>Opening</c> line and,
 /// when it has used days, one <c>Debit</c> line, in its own agency; every balance equals its lines; FORCE is back; a second run adds
-/// nothing. Then the application, as its own role, approves and cancels a leave on a migrated balance and the balance still equals its
-/// lines.
+/// nothing. The rest of the schema sets the previous policies' balance flag and limits (Annual from a balance, no carry-over). Then the
+/// application, as its own role, approves and cancels a leave on a migrated balance, and runs the year-opening job on the migrated agencies
+/// (the migrated balances untouched, the next year opened, a hire's first year in proportion, a second pass makes nothing); every balance
+/// still equals its lines.
 /// </summary>
 [Collection("PostgreSql")]
 public sealed class Lva071LedgerMigrationPostgresTests(PostgreSqlFixture fixture)
@@ -87,6 +90,12 @@ public sealed class Lva071LedgerMigrationPostgresTests(PostgreSqlFixture fixture
         var used = new[] { 0, 3, 15, 7, 12 };
         foreach (var (tenant, i) in new[] { Lva071Pg.TenantA, Lva071Pg.TenantA, Lva071Pg.TenantA, Lva071Pg.TenantB, Lva071Pg.TenantB }.Select((t, i) => (t, i)))
             rows.Add((await OlderBalanceAsync(admin, tenant, Guid.NewGuid(), 2026, 30, used[i]), tenant, used[i]));
+        // And each agency's policies as the previous schema held them (no balance flag, no limit per request, no carry-over).
+        foreach (var tenant in new[] { Lva071Pg.TenantA, Lva071Pg.TenantB })
+            await Pol047Pg.ExecAsync(admin, $"""
+                INSERT INTO "LeavePolicies" ("Id","TenantId","LeaveType","MaxDaysPerYear","RequiresMedicalCertificate","IsPaid","MinNoticeDays","CreatedAt","UpdatedAt")
+                VALUES ('{Guid.NewGuid()}','{tenant}','Annual',30,false,true,0,now(),now()), ('{Guid.NewGuid()}','{tenant}','Sick',15,true,true,0,now(),now());
+                """);
         var before = await Pol047Pg.ScalarAsync<string>(admin, """SELECT md5(string_agg("Id"::text || '|' || "TotalEntitlement" || '|' || "Used", ';' ORDER BY "Id")) FROM "LeaveBalances" """);
 
         // The control: the owner sees no balance under FORCE, so an insert reading them would have written nothing.
@@ -131,6 +140,9 @@ public sealed class Lva071LedgerMigrationPostgresTests(PostgreSqlFixture fixture
         // The rest of the schema, then the application as its own role: an approval and a cancellation on a migrated balance (used 3).
         await using (var migrator = Db(owner))
             await migrator.Database.MigrateAsync();
+        // The policies' step, under FORCE as the same owner: Annual counts from a balance, Sick is measured by its limits; no carry-over.
+        Assert.Equal("Annual|t|30|-;Annual|t|30|-;Sick|f|15|-;Sick|f|15|-", await Pol047Pg.ScalarAsync<string>(admin,
+            """SELECT string_agg("LeaveType" || '|' || "UsesBalance"::text::char || '|' || coalesce("MaxDaysPerRequest"::text, '-') || '|' || coalesce("CarryOverMaxDays"::text, '-'), ';' ORDER BY "LeaveType") FROM "LeavePolicies" """));
         var app = await fixture.CreateAppConnectionAsync(new NpgsqlConnectionStringBuilder(admin).Database!);
         await using var provider = Lva071Pg.AppProvider(app);
         var migrated = rows[1];
@@ -152,6 +164,38 @@ public sealed class Lva071LedgerMigrationPostgresTests(PostgreSqlFixture fixture
             LeaveBalanceReconciliation.CountAsync(sp.GetRequiredService<IContractsRepository>(), Lva071Pg.TenantA, CancellationToken.None)));
         Assert.Equal(0, await Lva071Pg.AsTenantAsync(provider, Lva071Pg.TenantB, sp =>
             LeaveBalanceReconciliation.CountAsync(sp.GetRequiredService<IContractsRepository>(), Lva071Pg.TenantB, CancellationToken.None)));
+
+        // The year-opening job on the migrated agencies (15 December 2026 in Damascus: 2026 and 2027 open). The five migrated employees
+        // (in service since 2015) keep their 2026 balances as they were and get 2027's from the migrated policy; a hire of 1 July 2026 gets
+        // 2026's in proportion (30 × 184 ÷ 365 = 15) and 2027's whole. A second pass makes nothing; every balance still equals its lines.
+        var directory = new Lva071YearOpeningPostgresTests.FakeDirectory();
+        var hire = Guid.NewGuid();
+        var since2015 = new List<(Guid Employee, Guid Tenant)>();
+        foreach (var row in rows)
+            since2015.Add((Guid.Parse(await Pol047Pg.ScalarAsync<string>(admin, $"""SELECT "EmployeeId"::text FROM "LeaveBalances" WHERE "Id" = '{row.Id}'""")), row.Tenant));
+        foreach (var tenant in new[] { Lva071Pg.TenantA, Lva071Pg.TenantB })
+            directory.ByTenant[tenant] = since2015.Where(x => x.Tenant == tenant).Select(x => new InServiceEmployee(x.Employee, new DateOnly(2015, 1, 1), "Active")).ToList();
+        directory.ByTenant[Lva071Pg.TenantA].Add(new InServiceEmployee(hire, new DateOnly(2026, 7, 1), "Active"));
+        var migratedBefore = await Pol047Pg.ScalarAsync<string>(admin,
+            """SELECT md5(string_agg("Id"::text || '|' || "TotalEntitlement" || '|' || "Used", ';' ORDER BY "Id")) FROM "LeaveBalances" """);
+        await using (var opening = Lva071YearOpeningPostgresTests.Provider(app, directory))
+        {
+            var first = await Lva071YearOpeningPostgresTests.PassAsync(opening);
+            Assert.Empty(first.Failed);
+            Assert.Equal(migratedBefore, await Pol047Pg.ScalarAsync<string>(admin,
+                $"""SELECT md5(string_agg("Id"::text || '|' || "TotalEntitlement" || '|' || "Used", ';' ORDER BY "Id")) FROM "LeaveBalances" WHERE "Year" = 2026 AND "EmployeeId" <> '{hire}'"""));
+            Assert.Equal("2026|15|2026-07-01;2027|30|-", await Pol047Pg.ScalarAsync<string>(admin,
+                $"""SELECT string_agg("Year" || '|' || "TotalEntitlement" || '|' || coalesce("EntitlementFrom"::text, '-'), ';' ORDER BY "Year") FROM "LeaveBalances" WHERE "EmployeeId" = '{hire}'"""));
+            Assert.Equal(5L, await Pol047Pg.ScalarAsync<long>(admin,
+                """SELECT count(*) FROM "LeaveBalances" WHERE "Year" = 2027 AND "TotalEntitlement" = 30 AND "LeaveType" = 'Annual' AND "EntitlementFrom" IS NULL AND "EmployeeId" IN (SELECT "EmployeeId" FROM "LeaveBalances" WHERE "Year" = 2026 AND "EntitlementFrom" IS NULL)"""));
+            var lines = await Pol047Pg.ScalarAsync<long>(admin, """SELECT count(*) FROM "LeaveBalanceEntries" """);
+            var second = await Lva071YearOpeningPostgresTests.PassAsync(opening);
+            Assert.Empty(second.Failed);
+            Assert.Equal(lines, await Pol047Pg.ScalarAsync<long>(admin, """SELECT count(*) FROM "LeaveBalanceEntries" """));
+            foreach (var tenant in new[] { Lva071Pg.TenantA, Lva071Pg.TenantB })
+                Assert.Equal(0, await Lva071Pg.AsTenantAsync(opening, tenant, sp =>
+                    LeaveBalanceReconciliation.CountAsync(sp.GetRequiredService<IContractsRepository>(), tenant, CancellationToken.None)));
+        }
     }
 
     /// <summary>

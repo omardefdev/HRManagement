@@ -29,7 +29,7 @@ public class ContractsDbContext : TenantAwareDbContext
     public const string EmployeeServiceStartDateProperty = HR.Contracts.Application.Services.LeaveEntitlementService.ServiceStartDateProperty;
 
     /// <summary>PLAN-71 (P-7): one applied opening file per agency and year.</summary>
-    public const string LeaveOpeningImportAppliedIndexName = "IX_LeaveOpeningImports_Tenant_Year_Applied";
+    public const string LeaveOpeningImportAppliedIndexName = HR.Contracts.Application.Services.LeaveOpeningBalanceImport.AppliedIndexName;
 
     /// <summary>PLAN-71 (P-4): one ledger line per balance, kind, side and source item.</summary>
     public const string LeaveBalanceEntryUniqueIndexName = "IX_LeaveBalanceEntries_Balance_Kind_Side_Source";

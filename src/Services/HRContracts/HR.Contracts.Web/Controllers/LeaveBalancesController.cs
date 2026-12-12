@@ -182,8 +182,8 @@ public class LeaveBalancesController : Controller
     /// <summary>
     /// PLAN-71 (P-5, P-7): one employee's balance of one type and year, made as the hire and the year's opening make it — the policy's
     /// entitlement in proportion to the service start, through the ledger. No number is typed: a type without a balance, a balance that
-    /// exists, a year outside the previous, current and next (inside the window), an employee outside the caller's scope, or one with no
-    /// hire date is refused.
+    /// exists, a year that is not open (the current, and the next inside the window: a past year comes by the opening file), an employee
+    /// outside the caller's scope, or one with no hire date is refused.
     /// </summary>
     [Authorize(Policy = HrManagementPolicies.HrContractsWrite)]
     [HttpPost]
@@ -196,9 +196,11 @@ public class LeaveBalancesController : Controller
 
         var today = LeaveYearClock.Today(_clock);
         var open = LeaveYearClock.OpenYears(today, _opening.Value.DaysAhead);
-        if (vm.Year < today.Year - 1 || vm.Year > open.Max())
+        // A past year is not made here: its used days are not the system's to know, and its remainder would reach a leaver's settlement
+        // on one person's action. It comes by the opening file (a dry run by one person, the apply by another).
+        if (!open.Contains(vm.Year))
         {
-            ModelState.AddModelError("", "يُنشأ الرصيد للسنة السابقة أو الحالية، أو للسنة التالية خلال نافذة فتحها فقط.");
+            ModelState.AddModelError("", "يُنشأ الرصيد للسنة الحالية، أو للسنة التالية خلال نافذة فتحها؛ ورصيد سنة سابقة يُنقل بملف الأرصدة الافتتاحية.");
             return View(vm);
         }
 

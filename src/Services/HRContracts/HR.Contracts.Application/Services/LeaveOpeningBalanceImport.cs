@@ -4,6 +4,7 @@ using System.Text;
 using HR.Contracts.Application.Abstractions;
 using HR.Contracts.Domain.Entities;
 using HR.Contracts.Domain.Enums;
+using HRManagement.ServiceDefaults;
 using HRManagement.ServiceDefaults.Integration;
 using HRManagement.SharedKernel.Employment;
 using Microsoft.EntityFrameworkCore;
@@ -65,6 +66,18 @@ public sealed class LeaveOpeningBalanceImport(
     public const string NotReady = "لا يُطبَّق إلا ملف خالٍ من الأخطاء في تشغيله التجريبي.";
     public const string DifferentFile = "الملف المرفوع ليس الملف الذي فُحص في التشغيل التجريبي (البصمة مختلفة).";
     public const string HrCoreUnavailable = "تعذّر قراءة موظفي الجهة من الموارد البشرية الأساسية؛ لم يُكتب شيء.";
+    public const string BalanceMadeMeanwhile = "أُنشئ رصيد لأحد موظفي الملف أثناء التطبيق (الاستحقاق التلقائي)؛ لم يُطبَّق شيء — أعد التطبيق.";
+
+    /// <summary>The unique index of an applied file per agency and year (<c>ContractsDbContext</c> names it from here).</summary>
+    public const string AppliedIndexName = "IX_LeaveOpeningImports_Tenant_Year_Applied";
+
+    /// <summary>
+    /// A row whose used days, with what the system recorded on the balance itself (approved and cancelled requests, repairs), pass the
+    /// entitlement.
+    /// </summary>
+    public static string BeyondEntitlement(int line, int used, int inSystem, int entitlement) =>
+        string.Create(CultureInfo.InvariantCulture,
+            $"السطر {line}: المستخدم في الملف ({used}) مع ما اعتُمد في النظام على هذا الرصيد ({inSystem}) يتجاوز الاستحقاق ({entitlement}).");
 
     public static string AlreadyApplied(int year) =>
         string.Create(CultureInfo.InvariantCulture, $"طُبّق ملف أرصدة افتتاحية لهذه الجهة وللسنة {year} من قبل؛ لا يُطبّق ملف ثانٍ، ويُصحَّح الرصيد بتعديل.");
@@ -228,8 +241,49 @@ public sealed class LeaveOpeningBalanceImport(
             checkedRows.Add(new CheckedRow(row.Line, employee, type, year, entitlement, used));
         }
 
+        // The file's used days replace the balance's opening figure; the days the system recorded on the balance itself stay on top of
+        // them, so a row whose sum passes its entitlement is refused by its line.
+        if (checkedRows.Count > 0)
+        {
+            var year = fileYear ?? currentYear;
+            var ids = checkedRows.Select(r => r.EmployeeId).Distinct().ToList();
+            var entries = repository.LeaveBalanceEntries;
+            var recorded = (await repository.LeaveBalances.AsNoTracking()
+                    .Where(b => b.Year == year && ids.Contains(b.EmployeeId))
+                    .Select(b => new
+                    {
+                        b.EmployeeId,
+                        b.LeaveType,
+                        // InSystem's lines, spelled out: a method call does not translate inside a projection.
+                        Days = entries.Where(e => e.LeaveBalanceId == b.Id && e.Side == LeaveBalanceSide.Used
+                                && (e.Source == LeaveBalanceEntrySource.LeaveRequest || e.Source == LeaveBalanceEntrySource.Repair))
+                            .Sum(e => (int?)e.Days) ?? 0
+                    })
+                    .ToListAsync(ct))
+                .ToDictionary(x => (x.EmployeeId, x.LeaveType), x => x.Days);
+            var kept = new List<CheckedRow>(checkedRows.Count);
+            foreach (var r in checkedRows)
+            {
+                var inSystem = recorded.GetValueOrDefault((r.EmployeeId, r.LeaveType));
+                if (r.Used + inSystem > r.Entitlement)
+                    errors.Add(BeyondEntitlement(r.Line, r.Used, inSystem, r.Entitlement));
+                else
+                    kept.Add(r);
+            }
+
+            checkedRows = kept;
+        }
+
         return (checkedRows, fileYear ?? currentYear, errors, null);
     }
+
+    /// <summary>
+    /// The used-side lines the system wrote on a balance for its own requests (their debits and credits, and the repairs' debits): kept
+    /// when an opening file sets the balance's used days.
+    /// </summary>
+    private static IQueryable<LeaveBalanceEntry> InSystem(IContractsRepository repository, Guid balanceId) =>
+        repository.LeaveBalanceEntries.Where(e => e.LeaveBalanceId == balanceId && e.Side == LeaveBalanceSide.Used
+            && (e.Source == LeaveBalanceEntrySource.LeaveRequest || e.Source == LeaveBalanceEntrySource.Repair));
 
     /// <summary>The dry run: every row checked, and the import's record — nothing else written.</summary>
     public async Task<LeaveOpeningResult> DryRunAsync(string fileName, byte[] bytes, Guid uploaderId, Func<Guid, bool> inScope, CancellationToken ct)
@@ -300,55 +354,59 @@ public sealed class LeaveOpeningBalanceImport(
             return new LeaveOpeningResult(record.Id, record.Year, rows.Count, check.Errors, 0, 0, NotReady);
 
         var movement = new LeaveBalanceMovement(LeaveBalanceEntrySource.OpeningImport, record.Id.ToString("D"), applierId);
-        int made = 0, adjusted = 0;
+        int made, adjusted;
         try
         {
-            // The claim of the record first, in its own transaction with the first batch: a second apply (here or beside) meets the
-            // unique index of an applied file for the agency and year, and writes nothing.
-            var batches = check.Rows.Chunk(Math.Max(1, options.Value.BatchSize)).ToList();
-            for (var b = 0; b < batches.Count; b++)
+            // The whole file in one transaction — the claim of the record (a second apply meets the unique index of an applied file for
+            // the agency and year, or finds it no longer Ready), every row, the counts: a failure anywhere writes nothing and leaves the
+            // file Ready to apply again. The rows go in batches only to keep the tracked entities few.
+            (made, adjusted) = await repository.ExecuteAtomicAsync(async token =>
             {
-                var batch = batches[b];
-                var first = b == 0;
-                var (m, a) = await repository.ExecuteAtomicAsync(async token =>
-                {
-                    if (first)
-                    {
-                        var now = clock.GetUtcNow().UtcDateTime;
-                        var claimed = await repository.LeaveOpeningImports
-                            .Where(i => i.Id == record.Id && i.State == LeaveOpeningImportState.Ready)
-                            .ExecuteUpdateAsync(s => s
-                                .SetProperty(i => i.State, LeaveOpeningImportState.Applied)
-                                .SetProperty(i => i.AppliedBy, applierId)
-                                .SetProperty(i => i.AppliedAt, now)
-                                .SetProperty(i => i.UpdatedAt, now), token);
-                        if (claimed == 0)
-                            throw new LeaveOpeningApplyRefusedException(AlreadyApplied(record.Year));
-                    }
+                var now = clock.GetUtcNow().UtcDateTime;
+                var claimed = await repository.LeaveOpeningImports
+                    .Where(i => i.Id == record.Id && i.State == LeaveOpeningImportState.Ready)
+                    .ExecuteUpdateAsync(s => s
+                        .SetProperty(i => i.State, LeaveOpeningImportState.Applied)
+                        .SetProperty(i => i.AppliedBy, applierId)
+                        .SetProperty(i => i.AppliedAt, now)
+                        .SetProperty(i => i.UpdatedAt, now), token);
+                if (claimed == 0)
+                    throw new LeaveOpeningApplyRefusedException(AlreadyApplied(record.Year));
 
-                    var (bm, ba) = (0, 0);
+                var (m, a) = (0, 0);
+                foreach (var batch in check.Rows.Chunk(Math.Max(1, options.Value.BatchSize)))
+                {
                     foreach (var row in batch)
                     {
                         if (await ApplyRowAsync(row, movement, token))
-                            ba++;
+                            a++;
                         else
-                            bm++;
+                            m++;
                     }
 
-                    return (bm, ba);
-                }, ct);
-                repository.ClearTracked();
-                made += m;
-                adjusted += a;
-            }
+                    await repository.SaveChangesAsync(token);
+                    repository.ClearTracked();
+                }
+
+                await repository.LeaveOpeningImports.Where(i => i.Id == record.Id)
+                    .ExecuteUpdateAsync(s => s.SetProperty(i => i.Made, m).SetProperty(i => i.Adjusted, a), token);
+                return (m, a);
+            }, ct);
         }
-        catch (Exception ex) when (ex is LeaveOpeningApplyRefusedException or DbUpdateException)
+        catch (LeaveOpeningApplyRefusedException ex)
         {
-            return Refused(ex is LeaveOpeningApplyRefusedException ? ex.Message : AlreadyApplied(record.Year));
+            return Refused(ex.Message);
+        }
+        catch (Exception ex) when (ConcurrencyExtensions.IsUniqueViolation(ex, AppliedIndexName))
+        {
+            return Refused(AlreadyApplied(record.Year));
+        }
+        catch (Exception ex) when (ConcurrencyExtensions.IsUniqueViolation(ex))
+        {
+            // The accrual (the hire's message or the year's job) made one of the file's balances between its check and its insert.
+            return Refused(BalanceMadeMeanwhile);
         }
 
-        await repository.LeaveOpeningImports.Where(i => i.Id == record.Id)
-            .ExecuteUpdateAsync(s => s.SetProperty(i => i.Made, made).SetProperty(i => i.Adjusted, adjusted), ct);
         return new LeaveOpeningResult(record.Id, record.Year, rows.Count, [], made, adjusted, null);
     }
 
@@ -364,8 +422,10 @@ public sealed class LeaveOpeningBalanceImport(
             return false;
         }
 
+        // The file's used days replace the balance's opening figure; what the system recorded on the balance itself stays on top.
+        var inSystem = await InSystem(repository, existing.Id).SumAsync(e => (int?)e.Days, ct) ?? 0;
         var entitlementDelta = row.Entitlement - existing.TotalEntitlement;
-        var usedDelta = row.Used - existing.Used;
+        var usedDelta = row.Used + inSystem - existing.Used;
         // Lower the used days before the entitlement falls, and raise the entitlement before the used days grow: each step stays inside
         // the ledger's guards (0 ≤ used ≤ entitlement).
         var ok = usedDelta < 0

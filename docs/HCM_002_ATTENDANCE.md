@@ -168,13 +168,16 @@ start of a recruitment hire and of a rehire — and HR.Contracts keeps it on its
   entitlement below the used days or zero is refused with the numbers; a decided adjustment is never decided again. Its approval writes
   one `Adjustment` line in the same transaction. «تعديلات الأرصدة بانتظار الاعتماد» lists those waiting, without the caller's own.
 - **The opening file** («الأرصدة الافتتاحية»; `docs/HCM_002_LEAVE_OPENING_BALANCES.md`): a CSV checked in a dry run (each faulty row
-  named; nothing written but the import's record and its SHA-256), applied by a second person with the same file, once per agency and year.
+  named; nothing written but the import's record and its SHA-256), applied by a second person with the same file, once per agency and year,
+  the whole file in one transaction. Its `used` is the days used outside the system: on a balance the system has already debited for its
+  own requests, those days stay on top (a row whose sum passes the entitlement is refused by its line). It is the only way to a past
+  year's balance: the page «إضافة رصيد» makes the current year's, or the next one's inside the window.
   The API: `POST api/hr-contracts/leave-balances/opening/dry-run` and `…/apply`.
 
 ### Types without a balance
 
 A type whose policy does not use a balance (sick, unpaid, maternity, other) is measured by its policy: the request within
-`MaxDaysPerRequest`, and the employee's approved days of the type in the leave's year with this request within `MaxDaysPerYear`,
+`MaxDaysPerRequest`, and the employee's approved (or executed) days of the type in the leave's year with this request within `MaxDaysPerYear`,
 counted under a lock two approvals of the same employee, type and year cannot both hold. The migration gave every policy the per-request
 limit the approval used to take from code (annual 30, sick 15, maternity 90, unpaid 60, other 30). A type without any policy of the agency
 is refused (the annual type keeps its balance rule). An older balance of such a type stays, shown as «غير مستخدم».
@@ -184,8 +187,9 @@ is refused (the annual type keeps its balance rule). An older balance of such a 
 - The leave list filters, scopes and pages in one query, with the total; «بانتظار اعتمادي» lists the pending requests the caller may
   decide (not his own leave, not what he recorded), oldest first. The balances' list pages too, its scope always applied.
 - **An approval completes its own request's transaction only**: a request without one is refused before anything is claimed («الطلب بلا
-  معاملة خدمة؛ راجع تقرير سلامة الطلبات»). «تقرير سلامة طلبات الإجازة» (and `GET api/hr-contracts/leave-requests/integrity-report`)
-  lists the approved requests without a transaction, with one not completed, or of a balance type without a `Debit` line (those inside the
+  معاملة خدمة؛ راجع تقرير سلامة الطلبات»), and so is one whose transaction an advance or another request also points to. «تقرير سلامة طلبات الإجازة» (and `GET api/hr-contracts/leave-requests/integrity-report`)
+  lists the approved requests without a transaction, with one neither completed nor archived (the archive moves a completed one on), or of
+  a balance type without a `Debit` line (those inside the
   migration's line excepted); each is repaired by two people, one at a time — never in bulk, never by a job. The repair publishes no
   `ILeaveApproved` again: Payroll's leave consumers are idempotent by the message only (LVA-E).
 

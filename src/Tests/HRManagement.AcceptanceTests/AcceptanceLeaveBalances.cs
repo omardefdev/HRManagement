@@ -1,4 +1,8 @@
 using System.Globalization;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Text;
+using System.Text.Json;
 
 namespace HRManagement.AcceptanceTests;
 
@@ -90,6 +94,46 @@ internal static class AcceptanceLeaveBalances
         var after = await ReadAsync(employee, year);
         Assert.True(after is not null && after.Total == target, $"The balance of {year} is {after?.Total} after the adjustment, not {target}.");
         return after!;
+    }
+
+    /// <summary>The opening file's API (<c>dry-run</c> or <c>apply</c>) as <paramref name="persona"/>: its status and JSON answer.</summary>
+    public static async Task<(HttpStatusCode Status, JsonElement Body)> OpeningAsync(string persona, string action, byte[] file, Guid? importId = null)
+    {
+        using var http = await Sep62Api.AntiforgeryClientAsync(persona, "ui/hr-contracts/api/leave-balances/antiforgery");
+        using var form = new MultipartFormDataContent();
+        var content = new ByteArrayContent(file);
+        content.Headers.ContentType = new MediaTypeHeaderValue("text/csv");
+        form.Add(content, "file", "opening.csv");
+        if (importId is Guid id)
+            form.Add(new StringContent(id.ToString("D")), "importId");
+        using var response = await http.PostAsync($"ui/hr-contracts/api/leave-balances/opening/{action}", form);
+        var text = await response.Content.ReadAsStringAsync();
+        return (response.StatusCode, JsonDocument.Parse(string.IsNullOrWhiteSpace(text) ? "{}" : text).RootElement.Clone());
+    }
+
+    /// <summary>
+    /// A past year's annual balance of one employee, loaded as an agency's earlier records are: an opening file of one row (its
+    /// entitlement and used days), checked in a dry run by <paramref name="maker"/> and applied by <paramref name="checker"/>. Answers
+    /// "applied", or "year-taken" when the agency's year took its file before (a second run on the same stack: once per agency and
+    /// year); any other answer fails the caller with the refusal.
+    /// </summary>
+    public static async Task<string> OpeningRowAsync(string maker, string checker, Guid employee, int year, int entitlement, int used)
+    {
+        var file = Encoding.UTF8.GetBytes("employee_id,national_id_hash,leave_type,year,entitlement,used\n" +
+            string.Create(CultureInfo.InvariantCulture, $"{employee:D},,Annual,{year},{entitlement},{used}\n"));
+        var (dryStatus, dry) = await OpeningAsync(maker, "dry-run", file);
+        var errors = dry.TryGetProperty("errors", out var e) ? string.Join(" ", e.EnumerateArray().Select(x => x.GetString())) : string.Empty;
+        if (errors.Contains("لا يُطبّق ملف ثانٍ", StringComparison.Ordinal))
+            return "year-taken";
+        var importId = dry.TryGetProperty("importId", out var idElement) && idElement.ValueKind == JsonValueKind.String ? idElement.GetGuid() : (Guid?)null;
+        Assert.True(dryStatus == HttpStatusCode.OK && importId is not null && errors.Length == 0,
+            $"The opening file's dry run for {employee:D} ({year}): {(int)dryStatus} {dry}");
+        var (applyStatus, applied) = await OpeningAsync(checker, "apply", file, importId);
+        var refusal = applied.TryGetProperty("refusal", out var r) ? r.GetString() ?? string.Empty : string.Empty;
+        if (refusal.Contains("لا يُطبّق ملف ثانٍ", StringComparison.Ordinal))
+            return "year-taken";
+        Assert.True(applyStatus == HttpStatusCode.OK, $"The opening file's apply for {employee:D} ({year}): {(int)applyStatus} {applied}");
+        return "applied";
     }
 
     /// <summary>

@@ -377,6 +377,11 @@ public class ApproveLeaveRequestHandler(
             return (false, NoTransactionError);
         if (transaction.EmployeeId != entity.EmployeeId || !CanComplete(transaction.State))
             return (false, TransactionNotCompletableError);
+        // The transaction is this request's alone: no advance and no other leave request points to it (corrupt data could otherwise let
+        // this approval complete theirs).
+        if (await repository.AdvanceRequests.AnyAsync(a => a.ServiceTransactionId == ownTransactionId, cancellationToken)
+            || await repository.LeaveRequests.AnyAsync(r => r.Id != entity.Id && r.ServiceTransactionId == ownTransactionId, cancellationToken))
+            return (false, TransactionNotCompletableError);
 
         var sod = new SeparationOfDutiesService();
         var sodResult = sod.ValidateAction(
@@ -435,9 +440,12 @@ public class ApproveLeaveRequestHandler(
             await repository.LockLeaveLimitAsync(entity.EmployeeId, entity.LeaveType, year, cancellationToken);
             var from = new DateOnly(year, 1, 1);
             var to = new DateOnly(year, 12, 31);
+            // Approved and Executed (taken) leaves both count.
             var approvedDays = await repository.LeaveRequests.AsNoTracking()
                 .Where(x => x.EmployeeId == entity.EmployeeId && x.LeaveType == entity.LeaveType && x.Id != entity.Id
-                    && x.Status == HRManagement.SharedKernel.Enums.ApprovalStatus.Approved && x.StartDate >= from && x.StartDate <= to)
+                    && (x.Status == HRManagement.SharedKernel.Enums.ApprovalStatus.Approved
+                        || x.Status == HRManagement.SharedKernel.Enums.ApprovalStatus.Executed)
+                    && x.StartDate >= from && x.StartDate <= to)
                 .SumAsync(x => x.DurationDays, cancellationToken);
             var limitError = LeaveAndAdvanceRules.ValidateLeaveLimits(policy, entity.LeaveType, entity.DurationDays, approvedDays, year);
             if (limitError is not null) return (false, limitError);

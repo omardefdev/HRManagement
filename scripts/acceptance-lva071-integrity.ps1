@@ -41,8 +41,9 @@ $applied = & $runner -Fixture "AC-LVA-71-approved-without-transaction" -Database
     }
 if ($LASTEXITCODE -ne 0) { throw "The fixture AC-LVA-71-approved-without-transaction was not applied (see the runner's line above)." }
 
+$fixture = ($applied | Select-Object -Last 1) | ConvertFrom-Json
 $report = [ordered]@{
-    fixture = (($applied | Select-Object -Last 1) | ConvertFrom-Json).fixture
+    fixture = [ordered]@{ name = $fixture.fixture; file = $fixture.file; sha256 = $fixture.sha256; role = $fixture.role }
     approvedId = $ApprovedId
     pendingId = $PendingId
 }

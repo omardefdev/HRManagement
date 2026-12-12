@@ -48,8 +48,10 @@ public sealed class Lva071IntegrityPostgresTests(PostgreSqlFixture fixture)
         if (transactionState is { } state)
         {
             var transaction = new ServiceTransaction { EmployeeId = leave.EmployeeId, TransactionType = ServiceTransactionType.LeaveAdvance };
-            if (state == ServiceTransactionState.Completed)
+            if (state is ServiceTransactionState.Completed or ServiceTransactionState.Archived)
                 ServiceTransactionWorkflowHelper.AdvanceToCompleted(transaction, Guid.NewGuid(), "seed");
+            if (state == ServiceTransactionState.Archived)
+                transaction.MoveTo(ServiceTransactionState.Archived, null, "Archived: the archive's ITransactionArchived");
             db.ServiceTransactions.Add(transaction);
             leave.ServiceTransactionId = transaction.Id;
         }
@@ -68,7 +70,7 @@ public sealed class Lva071IntegrityPostgresTests(PostgreSqlFixture fixture)
         await using var provider = Provider(await Lva071Pg.ForcedAppAsync(fixture, admin));
         var unitA = Guid.NewGuid();
         var unitB = Guid.NewGuid();
-        var (noTransaction, notCompleted, noDebit, debited, sick) = await Lva071Pg.AsTenantAsync(provider, Lva071Pg.TenantA, async sp =>
+        var (noTransaction, notCompleted, noDebit, debited, sick, archived) = await Lva071Pg.AsTenantAsync(provider, Lva071Pg.TenantA, async sp =>
         {
             var db = sp.GetRequiredService<ContractsDbContext>();
             db.LeavePolicies.Add(new LeavePolicy { LeaveType = LeaveType.Annual, MaxDaysPerYear = 30, UsesBalance = true });
@@ -87,7 +89,9 @@ public sealed class Lva071IntegrityPostgresTests(PostgreSqlFixture fixture)
             await repository.ExecuteAtomicAsync(t => LeaveBalanceLedger.TryDebitAsync(repository, balance.Id, 3, d, null, t), CancellationToken.None);
             // A sick leave (no balance type) with its completed transaction: not listed.
             var e = await ApprovedAsync(sp, LeaveType.Sick, unitA, ServiceTransactionState.Completed);
-            return (a, b, c, d, e);
+            // A sick leave whose transaction the archive took after its approval (Completed → Archived): not listed.
+            var f = await ApprovedAsync(sp, LeaveType.Sick, unitA, ServiceTransactionState.Archived);
+            return (a, b, c, d, e, f);
         });
 
         var report = await Lva071Pg.AsTenantAsync(provider, Lva071Pg.TenantA, sp =>
@@ -99,6 +103,7 @@ public sealed class Lva071IntegrityPostgresTests(PostgreSqlFixture fixture)
         Assert.Equal([LeaveIntegrityKind.NoDebitLine], byId[noDebit]);
         Assert.DoesNotContain(debited, byId.Keys);
         Assert.DoesNotContain(sick, byId.Keys);
+        Assert.DoesNotContain(archived, byId.Keys);
         // A restricted caller of unit B sees unit B's only; another agency none.
         var scoped = await Lva071Pg.AsTenantAsync(provider, Lva071Pg.TenantA, sp =>
             sp.GetRequiredService<LeaveIntegrityService>().ReportAsync([unitB], 1, 50, CancellationToken.None));

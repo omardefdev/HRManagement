@@ -24,13 +24,13 @@ namespace HRManagement.IntegrationTests;
 [Collection("PostgreSql")]
 public sealed class Lva071YearOpeningPostgresTests(PostgreSqlFixture fixture, ITestOutputHelper output)
 {
-    private sealed class FixedTime(DateTimeOffset now) : TimeProvider
+    internal sealed class FixedTime(DateTimeOffset now) : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => now;
     }
 
     /// <summary>HR.Core's list, per agency in the caller's flow (what the service client's X-Tenant-ID selects).</summary>
-    private sealed class FakeDirectory : IHrCoreServiceRecordClient
+    internal sealed class FakeDirectory : IHrCoreServiceRecordClient
     {
         public Dictionary<Guid, List<InServiceEmployee>> ByTenant { get; } = [];
         public HashSet<Guid> Unreachable { get; } = [];
@@ -123,7 +123,7 @@ public sealed class Lva071YearOpeningPostgresTests(PostgreSqlFixture fixture, IT
             sp.GetRequiredService<ContractsDbContext>().LeaveYearRuns.CountAsync(r => r.Outcome == LeaveYearRunOutcome.Failed)));
     }
 
-    private static ServiceProvider Provider(string app, FakeDirectory directory)
+    internal static ServiceProvider Provider(string app, FakeDirectory directory)
     {
         var services = Lva071Pg.AppServices(app);
         services.AddSingleton<IHrCoreServiceRecordClient>(directory);
@@ -145,7 +145,7 @@ public sealed class Lva071YearOpeningPostgresTests(PostgreSqlFixture fixture, IT
         return true;
     }
 
-    private static Task<TenantScopeRun> PassAsync(ServiceProvider provider) =>
+    internal static Task<TenantScopeRun> PassAsync(ServiceProvider provider) =>
         TenantScope.RunForTenantsAsync(provider.GetRequiredService<IServiceScopeFactory>(), "leave-year-opening", [Lva071Pg.TenantA, Lva071Pg.TenantB],
             (sp, _, ct) => sp.GetRequiredService<LeaveYearRunner>().RunDailyAsync(ct), CancellationToken.None);
 

@@ -140,6 +140,49 @@ public class AcLva71LeaveBalancesTests
 
     private static Task<string> StatusAsync(Guid leave) => Db($"SELECT \"Status\" FROM \"LeaveRequests\" WHERE \"Id\" = '{leave:D}';");
 
+    /// <summary>The persona's <c>employee_id</c> claim (empty when none).</summary>
+    private static async Task<string> EmployeeClaimAsync(string persona)
+    {
+        var token = await AcceptanceHarness.FetchPasswordGrantTokenAsync(AcceptanceHarness.RequirePersona(persona), Guid.NewGuid().ToString("D"));
+        return AcceptanceHarness.ParseJwt(token).Claims.FirstOrDefault(c => c.Type == "employee_id")?.Value ?? string.Empty;
+    }
+
+    /// <summary>The page of the integrity report (50 a page, oldest start first) that offers the request's repair; 0 when no page does.</summary>
+    private static async Task<int> ReportPageOfAsync(ScreenSession session, Guid leave, string step)
+    {
+        for (var page = 1; page <= 200; page++)
+        {
+            var shown = await session.GetAsync($"{step}-{N(page)}", $"ui/hr-contracts/LeaveRequests/Integrity?page={N(page)}");
+            Assert.True(shown.Status == HttpStatusCode.OK, $"LeaveRequests/Integrity?page={page}: {(int)shown.Status}");
+            if (shown.Says($"LeaveRequests/RecordRepair/{leave:D}"))
+                return page;
+            var of = Regex.Match(shown.Html, @"الصفحة (\d+) من (\d+)");
+            Assert.True(of.Success, $"LeaveRequests/Integrity?page={page} shows no «الصفحة … من …».");
+            if (of.Groups[1].Value == of.Groups[2].Value)
+                return 0;
+        }
+
+        return 0;
+    }
+
+    /// <summary>The integrity report's API read whole (100 a page): its total, and whether the request is in it.</summary>
+    private static async Task<(int Total, bool Listed)> ReportApiListsAsync(Guid leave)
+    {
+        using var api = await AcS2s42TrustBoundaryTests.UiClientAsync(Maker);
+        var total = 0;
+        for (var page = 1; page <= 100; page++)
+        {
+            using var json = JsonDocument.Parse(await api.GetStringAsync($"ui/hr-contracts/api/leave-requests/integrity-report?page={N(page)}&pageSize=100"));
+            total = json.RootElement.GetProperty("total").GetInt32();
+            if (json.RootElement.GetProperty("items").EnumerateArray().Any(i => i.GetProperty("leaveRequestId").GetGuid() == leave))
+                return (total, true);
+            if (page * 100 >= total)
+                break;
+        }
+
+        return (total, false);
+    }
+
     // ------------------------------------------------------------------------------------------------ a
 
     [SkippableFact]
@@ -174,7 +217,7 @@ public class AcLva71LeaveBalancesTests
 
         // Negative: the event again — no second balance, no second line.
         var countBefore = await Db($"SELECT count(*) FROM \"LeaveBalances\" WHERE \"EmployeeId\" = '{employee:D}';");
-        await AcceptanceMessagingHelper.PublishEmployeeCreatedAsync(employee, AcceptanceSeedIds.AgencyAId, $"{Marker}-71a-redelivery");
+        await AcceptanceMessagingHelper.PublishEmployeeCreatedAsync(employee, AcceptanceSeedIds.AgencyAId, $"{Marker}-71a-redelivery", primaryOrgUnitId: Hq);
         await Task.Delay(TimeSpan.FromSeconds(10));
         Assert.Equal(countBefore, await Db($"SELECT count(*) FROM \"LeaveBalances\" WHERE \"EmployeeId\" = '{employee:D}';"));
         Assert.Equal((expected, 0, 1), await AcceptanceLeaveBalances.LinesAsync(balance.Id));
@@ -334,19 +377,8 @@ public class AcLva71LeaveBalancesTests
 
     // ------------------------------------------------------------------------------------------------ e
 
-    private static async Task<(HttpStatusCode Status, JsonElement Body)> OpeningAsync(string persona, string action, byte[] file, Guid? importId = null)
-    {
-        using var http = await Sep62Api.AntiforgeryClientAsync(persona, "ui/hr-contracts/api/leave-balances/antiforgery");
-        using var form = new MultipartFormDataContent();
-        var content = new ByteArrayContent(file);
-        content.Headers.ContentType = new MediaTypeHeaderValue("text/csv");
-        form.Add(content, "file", "opening.csv");
-        if (importId is Guid id)
-            form.Add(new StringContent(id.ToString("D")), "importId");
-        using var response = await http.PostAsync($"ui/hr-contracts/api/leave-balances/opening/{action}", form);
-        var text = await response.Content.ReadAsStringAsync();
-        return (response.StatusCode, JsonDocument.Parse(string.IsNullOrWhiteSpace(text) ? "{}" : text).RootElement.Clone());
-    }
+    private static Task<(HttpStatusCode Status, JsonElement Body)> OpeningAsync(string persona, string action, byte[] file, Guid? importId = null) =>
+        AcceptanceLeaveBalances.OpeningAsync(persona, action, file, importId);
 
     [SkippableFact]
     public async Task Ac71e_An_opening_file_is_checked_in_a_dry_run_and_applied_by_a_second_person_once_per_agency_and_year()
@@ -437,8 +469,7 @@ public class AcLva71LeaveBalancesTests
 
         // Eleven working days: 5 + 11 = 16 past the yearly 15.
         var eleven = await LeaveAsync(maker, employee, "Sick", second, second.AddDays(14), $"{Marker}f: إجازة مرضية تتجاوز الحد", "sick-2");
-        await checker.PostAsync("approve-2", "ui/hr-contracts/LeaveRequests/Pending", $"ui/hr-contracts/LeaveRequests/Approve/{eleven:D}");
-        var shown = await checker.GetAsync("refusal", "ui/hr-contracts/LeaveRequests");
+        var shown = await checker.PostAsync("approve-2", "ui/hr-contracts/LeaveRequests/Pending", $"ui/hr-contracts/LeaveRequests/Approve/{eleven:D}");
         Assert.Equal("Pending", await StatusAsync(eleven));
         Assert.True(shown.Says($"الحد السنوي ({N(yearly)} يوم)"), $"The refusal does not name the yearly limit: {shown.Alerts}");
 
@@ -463,7 +494,8 @@ public class AcLva71LeaveBalancesTests
             .Split(',', StringSplitOptions.RemoveEmptyEntries).Select(Guid.Parse).ToList();
         var busy = (await Db($"SELECT coalesce(string_agg(\"EmployeeId\"::text, ','), '') FROM \"LeaveRequests\" WHERE \"StartDate\" = '{Iso(day)}';"))
             .Split(',', StringSplitOptions.RemoveEmptyEntries).ToHashSet();
-        var chosen = employees.Where(e => !busy.Contains(e.ToString("D"))).Take(150).ToList();
+        var own = new[] { await EmployeeClaimAsync(Maker), await EmployeeClaimAsync(Checker) };
+        var chosen = employees.Where(e => !busy.Contains(e.ToString("D")) && !own.Contains(e.ToString("D"), StringComparer.OrdinalIgnoreCase)).Take(150).ToList();
         AcceptanceGate.RequireData(s.Recorder, chosen.Count == 150, "لا يوجد 150 موظفاً فاعلاً متاحاً", "Fewer than 150 active employees of agency A are free on the day.");
         s.Before(new { day = Iso(day), employees = chosen.Count });
 
@@ -564,21 +596,17 @@ public class AcLva71LeaveBalancesTests
         s.Before(new { employee, approvedId, pendingId, advanceTransaction, fixture, balance = new { balance!.Total, balance.Used } });
 
         // Negative: the pending request without a transaction — refused at its approval before anything is claimed.
-        await checker.PostAsync("approve-without-transaction", "ui/hr-contracts/LeaveRequests/Pending", $"ui/hr-contracts/LeaveRequests/Approve/{pendingId:D}");
-        var refusal = await checker.GetAsync("approve-refusal", "ui/hr-contracts/LeaveRequests");
+        var refusal = await checker.PostAsync("approve-without-transaction", "ui/hr-contracts/LeaveRequests/Pending", $"ui/hr-contracts/LeaveRequests/Approve/{pendingId:D}");
         Assert.Equal("Pending", await StatusAsync(pendingId));
         Assert.True(refusal.Says("الطلب بلا معاملة خدمة؛ راجع تقرير سلامة الطلبات"), $"The refusal is not named: {refusal.Alerts}");
         Assert.Equal(balance.Used, (await AcceptanceLeaveBalances.ReadAsync(employee, pendingStart.Year))!.Used);
         Assert.Equal(advanceTransaction, await Db($"SELECT t.\"Id\" || '|' || t.\"State\" || '|' || t.\"UpdatedAt\"::text FROM \"AdvanceRequests\" a JOIN \"ServiceTransactions\" t ON t.\"Id\" = a.\"ServiceTransactionId\" WHERE a.\"EmployeeId\" = '{employee:D}' LIMIT 1;"));
 
         // The report lists the approved one (page and API).
-        var report = await maker.GetAsync("report", "ui/hr-contracts/LeaveRequests/Integrity");
-        Assert.True(report.Says($"LeaveRequests/RecordRepair/{approvedId:D}"), "The integrity report does not list the approved request without a transaction.");
-        using (var api = await AcS2s42TrustBoundaryTests.UiClientAsync(Maker))
-        {
-            var json = await api.GetStringAsync("ui/hr-contracts/api/leave-requests/integrity-report?pageSize=100");
-            Assert.Contains(approvedId.ToString("D"), json, StringComparison.OrdinalIgnoreCase);
-        }
+        var reportPage = await ReportPageOfAsync(maker, approvedId, "report");
+        Assert.True(reportPage > 0, "The integrity report does not list the approved request without a transaction (every page read).");
+        var (apiTotal, apiListed) = await ReportApiListsAsync(approvedId);
+        Assert.True(apiListed, $"The integrity report's API does not list the approved request without a transaction ({apiTotal} rows read).");
 
         // The repair: the maker records it with a reason; his own approval is refused; the checker approves it.
         await maker.PostAsync("record-repair", "ui/hr-contracts/LeaveRequests/Integrity", $"ui/hr-contracts/LeaveRequests/RecordRepair/{approvedId:D}",
@@ -591,17 +619,18 @@ public class AcLva71LeaveBalancesTests
         var repaired = await Db($"SELECT t.\"State\" || '|' || (t.\"EmployeeId\" = l.\"EmployeeId\")::text FROM \"LeaveRequests\" l JOIN \"ServiceTransactions\" t ON t.\"Id\" = l.\"ServiceTransactionId\" WHERE l.\"Id\" = '{approvedId:D}';");
         Assert.Equal("Completed|true", repaired);
         Assert.Equal("1", await Db($"SELECT count(*) FROM \"ServiceTransactionStateHistories\" h JOIN \"LeaveRequests\" l ON l.\"ServiceTransactionId\" = h.\"TransactionId\" WHERE l.\"Id\" = '{approvedId:D}' AND h.\"Reason\" LIKE '%{repair:D}%' AND h.\"ToState\" = 'Completed';"));
-        var reportAfter = await maker.GetAsync("report-after", "ui/hr-contracts/LeaveRequests/Integrity");
-        Assert.False(reportAfter.Says($"LeaveRequests/RecordRepair/{approvedId:D}"), "The repaired request is still in the report.");
+        Assert.Equal(0, await ReportPageOfAsync(maker, approvedId, "report-after"));
+        var (apiTotalAfter, apiListedAfter) = await ReportApiListsAsync(approvedId);
+        Assert.False(apiListedAfter, "The repaired request is still in the report's API.");
 
         s.Steps($"""
             1. A hire (2020-01-01) with an advance (a-contracts-maker; its LeaveAdvance transaction pending).
             2. The indexed fixture AC-LVA-71-approved-without-transaction (scripts/acceptance-lva071-integrity.ps1, as hr_contracts_migrator): an approved «other» leave and a pending annual leave, neither with a transaction.
             3. Negative: a-contracts-checker approves the pending one → refused «الطلب بلا معاملة خدمة؛ راجع تقرير سلامة الطلبات», still Pending; the balance's used days and the advance's transaction unchanged.
-            4. The integrity report (page and API) lists the approved one; a-contracts-maker records its repair with a reason; his own approval is refused; a-contracts-checker approves it → the request has its own Completed transaction, its history naming the repair; the report no longer lists it.
+            4. The integrity report (page and API, every page read; oldest start first) lists the approved one; a-contracts-maker records its repair with a reason; his own approval is refused; a-contracts-checker approves it → the request has its own Completed transaction, its history naming the repair; the report no longer lists it.
             """);
         await s.AuditAsync(approvedId, pendingId, repair);
-        s.Checks(new { approvedId, pendingId, repair, repaired, advanceTransaction });
+        s.Checks(new { approvedId, pendingId, repair, repaired, advanceTransaction, reportPage, reportRowsBefore = apiTotal, reportRowsAfter = apiTotalAfter });
         s.Recorder.WriteResult("Pass");
     }
 }
