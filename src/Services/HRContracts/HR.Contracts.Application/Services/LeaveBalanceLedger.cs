@@ -113,11 +113,12 @@ public static class LeaveBalanceLedger
     /// <summary>
     /// A cancelled leave's days given back, with a <c>Credit</c> line. A leave approved through the ledger gives back exactly what its
     /// <c>Debit</c> lines took. A leave approved before the ledger (its days are inside the migration's opening debit) gives back what the
-    /// older rule gave — its days, never more than the balance's used days — so the balance still equals its lines. Returns the days given
-    /// back (zero: nothing changed, no line).
+    /// older rule gave — its days, never more than the balance's used days — so the balance still equals its lines; unless
+    /// <paramref name="creditWithoutDebitLine"/> is false (a type that no longer uses a balance). Returns the days given back (zero:
+    /// nothing changed, no line).
     /// </summary>
     public static async Task<int> CreditForCancellationAsync(
-        IContractsRepository repository, Guid balanceId, LeaveRequest request, Guid? actorId, CancellationToken ct)
+        IContractsRepository repository, Guid balanceId, LeaveRequest request, Guid? actorId, CancellationToken ct, bool creditWithoutDebitLine = true)
     {
         ArgumentNullException.ThrowIfNull(request);
         RequireTransaction(repository);
@@ -144,6 +145,10 @@ public static class LeaveBalanceLedger
         }
         else
         {
+            // A type that no longer uses a balance (PLAN-71 P-8) debited nothing for this request: nothing to give back.
+            if (!creditWithoutDebitLine)
+                return 0;
+
             // Before the ledger the cancellation took the days back down to zero at most (Math.Max(0, Used - days)). The same here, by
             // a row count on the value read, so the line says exactly what moved.
             var used = await repository.LeaveBalances.Where(b => b.Id == balanceId).Select(b => b.Used).SingleAsync(ct);

@@ -29,6 +29,24 @@ public class ContractsRepository(ContractsDbContext db) : IContractsRepository
     public bool IsInTransaction => db.Database.CurrentTransaction is not null || !db.Database.IsRelational();
 
     public void ClearTracked() => db.ChangeTracker.Clear();
+
+    public async Task LockLeaveLimitAsync(Guid employeeId, HR.Contracts.Domain.Enums.LeaveType leaveType, int year, CancellationToken ct)
+    {
+        if (!db.Database.IsNpgsql())
+            return;
+        if (db.Database.CurrentTransaction is null)
+            throw new InvalidOperationException("PLAN-71: the leave limit's lock is taken inside the approval's transaction.");
+        var key = LeaveLimitLockKey(db.CurrentTenantId ?? Guid.Empty, employeeId, leaveType, year);
+        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock({key})", ct);
+    }
+
+    /// <summary>A stable 64-bit key for the lock of one agency's employee, type and year.</summary>
+    public static long LeaveLimitLockKey(Guid tenantId, Guid employeeId, HR.Contracts.Domain.Enums.LeaveType leaveType, int year)
+    {
+        var text = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"lva071-limit|{tenantId:D}|{employeeId:D}|{leaveType}|{year}");
+        var hash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text));
+        return BitConverter.ToInt64(hash, 0);
+    }
     public IQueryable<AdvanceInstallmentPlan> AdvanceInstallmentPlans => db.AdvanceInstallmentPlans;
     public IQueryable<SeparationChecklist> SeparationChecklists => db.SeparationChecklists;
     public IQueryable<HireChecklist> HireChecklists => db.HireChecklists;

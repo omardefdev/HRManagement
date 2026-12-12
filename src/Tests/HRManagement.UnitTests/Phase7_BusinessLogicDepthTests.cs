@@ -194,6 +194,11 @@ public class LeavePolicyRules_CalculateWorkingDaysTests
     }
 }
 
+/// <summary>
+/// The longest single request of each type. Until PLAN-71 these were written in code (GetMaxDuration); PLAN-71 (P-8) made them each
+/// policy's <c>MaxDaysPerRequest</c>: the migration's data step gives every existing policy exactly these values, so no approval that passed
+/// before is refused after.
+/// </summary>
 public class LeavePolicyRules_GetMaxDurationTests
 {
     [Theory]
@@ -202,19 +207,27 @@ public class LeavePolicyRules_GetMaxDurationTests
     [InlineData(LeaveType.Maternity, 90)]
     [InlineData(LeaveType.Unpaid, 60)]
     [InlineData(LeaveType.Other, 30)]
-    public void ReturnsCorrectMaxDuration(LeaveType type, int expected) =>
-        Assert.Equal(expected, LeaveAndAdvanceRules.GetMaxDuration(type));
+    public void ReturnsCorrectMaxDuration(LeaveType type, int expected)
+    {
+        var backfill = HR.Contracts.Infrastructure.Migrations.LVA071_PolicyLimits.Backfill;
+        var match = System.Text.RegularExpressions.Regex.Match(backfill, $@"WHEN '{type}' THEN (\d+)|ELSE (\d+) END");
+        var value = type == LeaveType.Other
+            ? System.Text.RegularExpressions.Regex.Match(backfill, @"ELSE (\d+) END").Groups[1].Value
+            : System.Text.RegularExpressions.Regex.Match(backfill, $@"WHEN '{type}' THEN (\d+)").Groups[1].Value;
+        Assert.True(match.Success);
+        Assert.Equal(expected, int.Parse(value, System.Globalization.CultureInfo.InvariantCulture));
+    }
 }
 
 public class LeavePolicyRules_ValidateMaxDurationTests
 {
     [Fact]
     public void WithinLimit_ReturnsNull() =>
-        Assert.Null(LeaveAndAdvanceRules.ValidateMaxDuration(LeaveType.Annual, 25));
+        Assert.Null(LeaveAndAdvanceRules.ValidateRequestLimit(new LeavePolicy { LeaveType = LeaveType.Annual, MaxDaysPerRequest = 30 }, LeaveType.Annual, 25));
 
     [Fact]
     public void ExceedsLimit_ReturnsError() =>
-        Assert.NotNull(LeaveAndAdvanceRules.ValidateMaxDuration(LeaveType.Sick, 20));
+        Assert.NotNull(LeaveAndAdvanceRules.ValidateRequestLimit(new LeavePolicy { LeaveType = LeaveType.Sick, MaxDaysPerRequest = 15 }, LeaveType.Sick, 20));
 }
 
 public class LeavePolicyRules_ValidateLeaveBalanceTests

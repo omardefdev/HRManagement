@@ -35,6 +35,12 @@ public interface IContractsRepository
     /// </summary>
     bool IsInTransaction { get; }
 
+    /// <summary>
+    /// PLAN-71 (P-8): a transaction-level lock on one employee's approved days of one type and year — two approvals of the same employee,
+    /// type and year cannot both count before either claims. Held until the caller's transaction ends; nothing outside PostgreSQL.
+    /// </summary>
+    Task LockLeaveLimitAsync(Guid employeeId, HR.Contracts.Domain.Enums.LeaveType leaveType, int year, CancellationToken ct) => Task.CompletedTask;
+
     /// <summary>PLAN-71 (P-5): forgets every tracked entity (a batch job between its transactions). Nothing by default (test doubles).</summary>
     void ClearTracked()
     {

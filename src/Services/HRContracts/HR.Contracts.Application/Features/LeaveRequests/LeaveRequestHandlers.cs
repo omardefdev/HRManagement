@@ -240,9 +240,14 @@ public static class LeaveCancellation
         // PLAN-38: the claim changed xmin; re-read the entity instead of saving it against the old one.
         await repository.ReloadAsync(entity, cancellationToken);
 
-        // PLAN-71 (P-4): the days come back through the ledger, with their Credit line, in this transaction.
+        // PLAN-71 (P-4): the days come back through the ledger, with their Credit line, in this transaction. A type that no longer uses a
+        // balance (P-8) gives back only what a Debit line of this request took — an older balance of that type is left as it is.
         if (balance is not null && entity.DurationDays > 0)
-            await LeaveBalanceLedger.CreditForCancellationAsync(repository, balance.Id, entity, cancelledBy, cancellationToken);
+        {
+            var policy = await repository.LeavePolicies.AsNoTracking().FirstOrDefaultAsync(p => p.LeaveType == entity.LeaveType, cancellationToken);
+            await LeaveBalanceLedger.CreditForCancellationAsync(repository, balance.Id, entity, cancelledBy, cancellationToken,
+                creditWithoutDebitLine: LeaveAndAdvanceRules.UsesBalance(policy, entity.LeaveType));
+        }
 
         if (entity.ServiceTransactionId.HasValue)
         {
@@ -327,21 +332,45 @@ public class ApproveLeaveRequestHandler(
         if (!policyResult.Allowed)
             return (false, policyResult.Decision.DenyReason ?? LeavePolicyActions.DeniedMessage);
 
-        var maxDurError = LeaveAndAdvanceRules.ValidateMaxDuration(entity.LeaveType, entity.DurationDays);
-        if (maxDurError is not null) return (false, maxDurError);
-
-        var policy = await repository.LeavePolicies
+        // PLAN-71 (P-8): every limit is the agency's policy's — none is written in code.
+        var policy = await repository.LeavePolicies.AsNoTracking()
             .FirstOrDefaultAsync(p => p.LeaveType == entity.LeaveType, cancellationToken);
+        var usesBalance = LeaveAndAdvanceRules.UsesBalance(policy, entity.LeaveType);
+        if (!usesBalance && policy is null)
+            return (false, LeaveAndAdvanceRules.NoPolicyError);
+        var requestLimitError = LeaveAndAdvanceRules.ValidateRequestLimit(policy, entity.LeaveType, entity.DurationDays);
+        if (requestLimitError is not null) return (false, requestLimitError);
+
         var policyError = LeaveAndAdvanceRules.ValidateLeavePolicy(policy, entity.LeaveType, DateOnly.FromDateTime(DateTime.UtcNow), entity.StartDate);
         if (policyError is not null) return (false, policyError);
 
-        var balance = await repository.LeaveBalances
-            .FirstOrDefaultAsync(b => b.EmployeeId == entity.EmployeeId
-                && b.LeaveType == entity.LeaveType
-                && b.Year == entity.StartDate.Year, cancellationToken);
+        LeaveBalance? balance = null;
+        var year = entity.StartDate.Year;
+        if (usesBalance)
+        {
+            balance = await repository.LeaveBalances
+                .FirstOrDefaultAsync(b => b.EmployeeId == entity.EmployeeId
+                    && b.LeaveType == entity.LeaveType
+                    && b.Year == year, cancellationToken);
 
-        var balanceError = LeaveAndAdvanceRules.ValidateLeaveBalance(balance, entity.DurationDays);
-        if (balanceError is not null) return (false, balanceError);
+            var balanceError = LeaveAndAdvanceRules.ValidateLeaveBalance(balance, entity.DurationDays);
+            if (balanceError is not null) return (false, balanceError);
+        }
+        else
+        {
+            // PLAN-71 (P-8, D-71-1): a type without a balance — this request and the year's approved days of the type within the policy's
+            // yearly limit. The count runs under a lock two approvals of the same employee, type and year cannot both hold, so the second
+            // counts the first's days.
+            await repository.LockLeaveLimitAsync(entity.EmployeeId, entity.LeaveType, year, cancellationToken);
+            var from = new DateOnly(year, 1, 1);
+            var to = new DateOnly(year, 12, 31);
+            var approvedDays = await repository.LeaveRequests.AsNoTracking()
+                .Where(x => x.EmployeeId == entity.EmployeeId && x.LeaveType == entity.LeaveType && x.Id != entity.Id
+                    && x.Status == HRManagement.SharedKernel.Enums.ApprovalStatus.Approved && x.StartDate >= from && x.StartDate <= to)
+                .SumAsync(x => x.DurationDays, cancellationToken);
+            var limitError = LeaveAndAdvanceRules.ValidateLeaveLimits(policy, entity.LeaveType, entity.DurationDays, approvedDays, year);
+            if (limitError is not null) return (false, limitError);
+        }
 
         // DATA-001: claim Pending→Approved atomically before debiting balance. The claim also matches the values validated
         // above: an edit committed since the read (another employee, type, dates or duration) leaves it unclaimed instead

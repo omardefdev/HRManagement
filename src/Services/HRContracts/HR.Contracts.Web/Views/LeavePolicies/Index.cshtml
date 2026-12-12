@@ -8,6 +8,7 @@
     </div>
     <div class="card-body">
         @if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
+        <div class="alert alert-info">قيم الإجازات هنا مؤقتة حتى يصدر الكتالوج القانوني للإجازات. النوع الذي يُحتسب من رصيد سنوي يُنشأ رصيده عند التعيين وعند فتح السنة؛ وغيره يُقاس بالحد للطلب الواحد وبالحد السنوي على الطلبات المعتمدة.</div>
         <form method="get" class="row g-2 mb-3">
             <div class="col-auto">
                 <select name="leaveType" class="form-select form-select-sm">
@@ -24,13 +25,16 @@
     <div class="card-body p-0 border-top-0 pt-0">
         <div class="table-responsive">
 <table class="table table-striped mb-0">
-            <thead><tr><th>نوع الإجازة</th><th>الحد الأقصى (أيام/سنة)</th><th>مدفوعة</th><th>شهادة طبية</th><th>إشعار مسبق (أيام)</th><th></th></tr></thead>
+            <thead><tr><th>نوع الإجازة</th><th>الحد الأقصى (أيام/سنة)</th><th>من رصيد سنوي</th><th>الحد للطلب الواحد</th><th>الترحيل</th><th>مدفوعة</th><th>شهادة طبية</th><th>إشعار مسبق (أيام)</th><th></th></tr></thead>
             <tbody>
                 @foreach (var p in Model)
                 {
                     <tr>
                         <td>@Html.HrEnumDisplay(p.LeaveType)</td>
                         <td>@p.MaxDaysPerYear</td>
+                        <td>@(p.UsesBalance ? "نعم" : "لا")</td>
+                        <td>@(p.MaxDaysPerRequest?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "—")</td>
+                        <td>@(p.CarryOverMaxDays?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "لا يُكتب شيء")</td>
                         <td>@(p.IsPaid ? "نعم" : "لا")</td>
                         <td>@(p.RequiresMedicalCertificate ? "نعم" : "لا")</td>
                         <td>@p.MinNoticeDays</td>
@@ -44,7 +48,7 @@
                         </td>
                     </tr>
                 }
-                @if (!Model.Any()) { <tr><td colspan="6" class="text-center text-muted py-4">لا توجد سياسات</td></tr> }
+                @if (!Model.Any()) { <tr><td colspan="9" class="text-center text-muted py-4">لا توجد سياسات</td></tr> }
             </tbody>
         </table>
 </div>
