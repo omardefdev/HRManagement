@@ -117,7 +117,31 @@ Main folder: /home/omar/HRManagement (the owner's Linux notebook). Branch: featu
   beside a debit; two applies at once -> one) and Iam052ServiceScope 3/3 (foreign adjustment approve/reject 403; differences 200).
 - Finished (UTC): 2026-12-12T08:40Z
 
+## P4 — Types without a balance, the lists, the integrity report (commits c2c607b2, 096b07d0, and the repair commit)
+
+- P4.1 (c2c607b2): ValidateRequestLimit/ValidateLeaveLimits/UsesBalance (no policy: Annual alone uses a balance — D-71-1's default — and
+  any other type without a policy is refused); the code's GetMaxDuration/ValidateMaxDuration removed; the approval counts the year's
+  approved days of a non-balance type under pg_advisory_xact_lock keyed (agency, employee, type, year) inside its transaction; a
+  cancellation of a non-balance type gives nothing to an older balance of that type; the policies page edits UsesBalance,
+  MaxDaysPerRequest, CarryOverMaxDays (with the provisional note). Tests Lva071LimitsTests (5), Lva071ConcurrentLimitTests (two approvals
+  at once: one passes the yearly limit); Phase7's max-duration tests adapted (the values are now each policy's, from the migration).
+- P4.2 (096b07d0): GetLeaveRequestsQuery(filter, allowed units, page) and GetPendingForApproverQuery — filters, scope (the request's unit,
+  as its own page checks it) and page in one query with the total; «بانتظار اعتمادي» (HrContractsApprove; not his own leave, not what he
+  recorded; oldest first); the balances list paged, scope always applied (it was skipped when a type filter was set), types not in use
+  marked. Lva071ListsPostgresTests: 6,000 requests (5,000 in agency A over four units), a scoped page = one LIMIT query with the unit
+  inside it plus one count; the queue's first item the oldest, the 5,000th reachable on page 100.
+- P4.3: LeaveIntegrityService (report: no transaction / transaction not completed / no Debit line unless covered by the migration's line;
+  scoped; paged; no «no event» kind — the outbox cannot tell; repair by two people, request by request: a new completed transaction of the
+  request's own with a reference number, or its own completed, or a line-only Debit when the used days include the request — else refused
+  with the numbers; nothing published), LeaveRequestRepair (migration LVA071_IntegrityRepairs, RLS, one pending per request and kind),
+  pages Integrity/Repairs and actions RecordRepair/ApproveRepair/RejectRepair, API GET api/(hr-contracts/)leave-requests/integrity-report.
+  Tests Lva071IntegrityPostgresTests and the rollback proof (older images move Used without a line → reconciliation 1, report lists it,
+  two people repair, reconciliation 0).
+- Results: build -warnaserror 0; unit 469/469 in the leave/guard filters; architecture 447/447; integration Lva071 14/14, Iam052 3/3.
+- Finished (UTC): 2026-12-12T09:35Z
+
 ## Next step
-P4.1 — types without a balance: ValidateLeaveLimits (per request, per year under a transaction-level advisory lock), the code table
-removed, LeavePolicies page edits UsesBalance/MaxDaysPerRequest/CarryOverMaxDays; Lva071LimitsTests, Lva071ConcurrentLimitTests.
-Then P4.2 lists (paged query, Pending, balances index) with the 5,000-request test; P4.3 integrity report and repair.
+P5 — acceptance: verify the acceptance seed's policies/ledger expectations in scripts/acceptance-verify.ps1; adapt AcceptanceLeaverFixture
+(RequestsAsync, Settlement.LeaveBalanceAsync), AcPol49 49b (final form), AcSep63/64 users, AcOps38 VPS leave check; write
+AcLva71LeaveBalancesTests (a..h) with its fixture AC-LVA-71-approved-without-transaction.sql in the fixtures' index, ci-scope.json
+(prodLike main, required), ac-ownership.json, AcLva71VpsChecks.cs; the documents of P-16 that can be written now.
