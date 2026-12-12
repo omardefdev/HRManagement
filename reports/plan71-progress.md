@@ -65,9 +65,34 @@ Main folder: /home/omar/HRManagement (the owner's Linux notebook). Branch: featu
   proof named) -> Lva071 17/17; architecture project 447/447; format whitespace clean.
 - Finished (UTC): 2026-12-12T07:20Z
 
+## P2 — The entitlement at hire, the year's opening and closing, the settlement's rule (commit 3ffec545)
+
+- Built: LeaveEntitlementRules (pure; Floor/HalfUp by Leave:Accrual:Rounding); IEmployeeCreated v7 ServiceStartDate (optional, at the end;
+  REL-004 inventory schemaVersion 7; the matrix row) set by both HR.Core publishers (the Create form/import: HireDate; recruitment hire and
+  rehire: the appointment's expected start); HR.Core GET api/internal/employees/in-service (skip/take, total; Active, OnLeave, Seconded,
+  Suspended — EmploymentStatusInService; policy HrCoreServiceRecordS2S, no model change) and its client method; the snapshot's shadow
+  column ServiceStartDate and LeaveYearRuns (migration LVA071_EmployeeSnapshotDates, RLS); LeavePolicy UsesBalance/MaxDaysPerRequest/
+  CarryOverMaxDays (migration LVA071_PolicyLimits, data step as the migrator: Annual alone uses a balance, MaxDaysPerRequest = the code's
+  old table, carry-over empty) and the seed's policies with the same values; LeaveEntitlementService (EnsureAsync for one employee;
+  OpenYearAsync for an agency: HR.Core's list read whole, a dry run or an apply in batches of 200 with one transaction each, a batch that
+  meets a balance made meanwhile is written again without it; a run record; HR.Core unreachable = Failed run, nothing made, thrown);
+  LeaveYearClosingService (per balance, its own transaction; empty value writes nothing); LeaveYearRunner; LeaveYearOpeningJob (daily,
+  leader lock 4_001_017, TenantScope.RunForEachAsync, hosted list, restore-drill switch Leave__YearOpening__Enabled in both drill overlays
+  and the isolation file); EmployeeCreatedConsumer (snapshot start, this year and next inside the window; HR.Core 404 = refusal logged,
+  unreachable = throw); LeaveBalancesController.Create (no free number: the policy's entitlement through the service; previous/current/
+  next-in-window; scope) and InitializeYear (GET dry run, POST apply, unrestricted scope only, recent runs shown); the settlement's
+  first-year rule (a balance with EntitlementFrom is earned from it; a whole-year balance: same number and same words).
+- Decisions: the leave year's «today» is Damascus's (UTC+3); opening window 31 days (from 1 December); the job reads HR.Core's list, never
+  the snapshots (the demo has none); the event's start wins over HR.Core's hire date (a rehire's new start); the closing per balance in its
+  own transaction, idempotent through the ledger's key (closing-<year>); the run record keeps refused employees by id in its Details.
+- Results: solution build -warnaserror 0 errors; unit filters (Lva071|Sep064|Rel004|Phase6|Ops069|Ops070|Pol049Leave|ProductionWiring|
+  Fun029) 416/416; architecture 447/447 (after the empty-table texts); integration Lva071|Sep063|Ops038 all pass;
+  Lva071YearOpeningPostgresTests: first pass over 2,000 employees in two agencies (2026 and 2027) 9,228 ms, second pass 71 ms (nothing
+  made), HR.Core unreachable for agency A: A fails by name with a Failed run, B goes on. Sep064LeaveBalanceTests: every old case unchanged
+  plus the exact basis of a whole-year balance and four first-year cases.
+- Finished (UTC): 2026-12-12T07:55Z
+
 ## Next step
-P2 — the entitlement at hire and the year's opening/closing (in the tree, uncommitted: LeaveEntitlementRules, the settlement's first-year
-rule and its Sep064 tests). Next: IEmployeeCreated v7 ServiceStartDate (+REL-004 inventory), HR.Core publishers, HR.Core internal
-in-service route + client, snapshot date (shadow property) and LeaveYearRun (migration LVA071_EmployeeSnapshotDates), policy fields
-(migration LVA071_PolicyLimits), LeaveEntitlementService, the consumer, LeaveYearOpeningJob (open + close), the InitializeYear page, Create
-through the service; tests Lva071ProrationTests, Lva071YearClosingTests, Lva071YearOpeningPostgresTests (2,000 employees), consumer twice.
+P3 — adjustments by two people (LeaveBalanceAdjustment, migration LVA071_Adjustments, Adjust/ApproveAdjustment/RejectAdjustment, the
+gateway mapping, pages) and the opening file (LeaveOpeningImport, dry run and apply by a second person, once per agency and year, the API
+under api/hr-contracts/...). Tests Lva071AdjustmentRulesTests, Lva071OpeningImportTests, PostgreSQL as the app role, the guards.
