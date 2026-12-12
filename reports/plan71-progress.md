@@ -92,7 +92,32 @@ Main folder: /home/omar/HRManagement (the owner's Linux notebook). Branch: featu
   plus the exact basis of a whole-year balance and four first-year cases.
 - Finished (UTC): 2026-12-12T07:55Z
 
+## P3 — Adjustments and the opening file, each by two people (commit f5b7875a)
+
+- Built: LeaveBalanceAdjustment and LeaveOpeningImport (migration LVA071_Adjustments, both under RLS; one applied file per agency and year
+  by a filtered unique index); LeaveAdjustmentService (reason required; days non-zero and within Leave:Adjustments:MaxDays = 30 either way,
+  checked at record and again at approval; maker cannot approve or reject; below-used/below-zero refused with the numbers; a claim by row
+  count; one Adjustment line in the same transaction; a ledger refusal after the claim rolls the claim back); LeaveOpeningBalanceImport
+  (CSV read as bytes within Leave:OpeningImport:MaxBytes 2 MB and MaxRows 20,000, never a path, no value logged; employee by employee_id
+  or national_id_hash matched against HR.Core's in-service list of the agency, which now carries the hash; scope per row; type uses a
+  balance; current or previous year, one year per file; 0..366 and used <= entitlement; no duplicate; dry run writes only the record with
+  the SHA-256; apply by a second person, same hash, re-checked, claim + batches of 200; existing accrued balances brought to the file's
+  numbers with Opening lines in guard-safe order); LeaveBalancesController Adjust/Adjustments/ApproveAdjustment/RejectAdjustment
+  (OrgScopeId LeaveBalanceAdjustment) and Opening/OpeningDryRun/OpeningApply; LeaveBalancesApiController (api/leave-balances and
+  api/hr-contracts/leave-balances: antiforgery, opening/dry-run, opening/apply); views Adjust, Adjustments, Opening; the ledger page shows
+  adjustments; ContractsOrgScopeKeys: LeaveBalanceAdjustment by employee, importId NotKey.
+- Decisions/deviations: HR.Core has no employee number at all, so the file names an employee by his id in the system or by the national
+  number's hash (no employee number exists to match); the gateway already maps every mutating hr-contracts path to HrContractsApprove
+  (the deciding paths included) — no mapping change was needed; an apply that fails a row after its first batch leaves the earlier batches
+  (one transaction per batch, as the prompt sets) and names the line.
+- Fixed on the way: the differences page filtered a restricted caller after the projection (500 in IAM-052's scope test): the filter now
+  runs before it.
+- Results: build -warnaserror 0; unit Lva071 57/57, guards (GatewayApprover|WriteActions|OrgScope|Ops069|Ops070|ProductionWiring|
+  Antiforgery) 288/288; architecture 447/447; integration Lva071 (incl. Lva071ControlsPostgresTests: two approvals at once -> one line,
+  beside a debit; two applies at once -> one) and Iam052ServiceScope 3/3 (foreign adjustment approve/reject 403; differences 200).
+- Finished (UTC): 2026-12-12T08:40Z
+
 ## Next step
-P3 — adjustments by two people (LeaveBalanceAdjustment, migration LVA071_Adjustments, Adjust/ApproveAdjustment/RejectAdjustment, the
-gateway mapping, pages) and the opening file (LeaveOpeningImport, dry run and apply by a second person, once per agency and year, the API
-under api/hr-contracts/...). Tests Lva071AdjustmentRulesTests, Lva071OpeningImportTests, PostgreSQL as the app role, the guards.
+P4.1 — types without a balance: ValidateLeaveLimits (per request, per year under a transaction-level advisory lock), the code table
+removed, LeavePolicies page edits UsesBalance/MaxDaysPerRequest/CarryOverMaxDays; Lva071LimitsTests, Lva071ConcurrentLimitTests.
+Then P4.2 lists (paged query, Pending, balances index) with the 5,000-request test; P4.3 integrity report and repair.
