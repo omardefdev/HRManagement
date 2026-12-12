@@ -386,3 +386,21 @@ memory available, load 4.5.
   password on stdin) also answered 404 (presigned-url and metadata) — not a restore defect: on the demo only e2e-file-ops holds
   the file-storage role. It left on the live system one sign-in's gateway audit rows and File.Storage's two denied-access log
   rows. Undo: none (audit rows are kept by design).
+- 00:00Z 5cc904bb29d0 on release/plan-70 (the two drill fixes, the operator's restore command); pushed; GHCR build 48902601424.
+  The PR's CI restarts on it (the run on dfb9b6be had one unit failure: Sep062SagaCompensationTests.A_cancel_after_another_party_
+  faulted… — a MassTransit harness wait on the runner, untouched by this plan, green in every local run; superseded by the push).
+- 00:03-00:11Z picture baseline again (refresh-picture.ps1 -Baseline -DeployTag 5cc904bb29d0 -Label before-redeploy): running dfb9b6be3400, 40 values, 507 tables — the checks' expected tag is the one deployed next; the first reading (before-deploy, before any PLAN-70 deploy) is kept for the final comparison.
+- 00:01:36-00:16:57Z GHCR build 48902601424 (5cc904bb29d0): 18 images, success.
+- 00:17:17-00:28:55Z deploy.ps1 -Tag 5cc904bb29d0: exit 0, 698 s (pull 277 s, up 245 s, bootstrap 95 s, keycloak-reconcile
+  47 s, all healthy 23 s after up); previous is now dfb9b6be3400 (86c218698944's images kept: `deploy.ps1 -Tag 86c218698944`
+  returns to the release before PLAN-70). Smoke: no Fail; backup-offsite Warn (not configured); backup-nightly passes.
+- 00:29:25-00:42:24Z drill attempt 3 (5cc904bb29d0): read/env/volumes/databases/bootstrap ok, start 293 s, verify 16 s; proof:
+  sign-in, 3/3 national numbers equal to live, 5/5 storage hashes, catalog equal to live (1027, 0 different), isolation all
+  zero, notifications unchanged (Expired:1 → Expired:1) — but the API download answered 404 again, now as e2e-file-ops. Read
+  (read-only): every clean document on the demo (33) is Pending, Private, unreferenced, uploaded by hradmin (32, no
+  file-storage role) or svc-hr-core's account (1): File.Storage serves a private document only to its uploader holding the
+  role, so the API serves none of the demo's documents to anyone. The proof now takes a document uploaded by a role holder,
+  and says by name when the system has none (the storage hashes stand; CI's drill proves the API path). Removed again: 0 left.
+- PR CI on 5cc904bb: the same unit failure (Sep062SagaCompensationTests…): QA-034's known cause (MassTransit's harness gives up
+  after its inactivity window under the full run's load; Hcm029CandidateAcceptedV4Tests fixed it the same way): the harness
+  waits 30 s/90 s; the assertions unchanged. Sep062 67/67; the full unit suite 8123/8123 locally.

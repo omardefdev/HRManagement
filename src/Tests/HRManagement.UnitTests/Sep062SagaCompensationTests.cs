@@ -36,6 +36,12 @@ public sealed class Sep062SagaCompensationTests
         });
         var provider = services.BuildServiceProvider(true);
         var harness = provider.GetRequiredService<ITestHarness>();
+        // As QA-034 (D-QA-14) found for Hcm029CandidateAcceptedV4Tests: Published.Any() returns false once the bus has been idle for
+        // the harness's inactivity window, and in the full unit run on a CI runner the in-memory delivery can start later than that
+        // window (failed twice on PLAN-70's PR, green in every local run). The assertions are unchanged; the harness only waits long
+        // enough for a loaded machine.
+        harness.TestInactivityTimeout = TimeSpan.FromSeconds(30);
+        harness.TestTimeout = TimeSpan.FromSeconds(90);
         await harness.Start();
         return (provider, harness);
     }

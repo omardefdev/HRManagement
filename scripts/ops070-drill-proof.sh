@@ -122,14 +122,20 @@ while IFS='|' read -r fid sha bucket key; do
   got="$(docker exec "$dfs" sha256sum "/var/hrm/files/$bucket/$key" 2>/dev/null | cut -d' ' -f1)" || got="missing"
   if [ "$got" = "$sha" ]; then docs_equal=$((docs_equal + 1)); else docs_detail="$docs_detail $fid"; fi
 done < <(psql_ro "$dpg" file_storage_db "SELECT \"Id\" || '|' || \"Sha256\" || '|' || \"Bucket\" || '|' || \"ObjectKey\" FROM \"Files\" WHERE \"ScanStatus\" = 'Clean' AND NOT \"IsDeleted\" AND \"Sha256\" IS NOT NULL ORDER BY \"UploadedAt\" DESC LIMIT 5")
-# One document through the API: the newest clean document, downloaded through the drill's edge by a person of the realm who
-# holds the file-storage role (File.Storage answers 404 to anyone else, the uploader included: the demo's hradmin does not hold
-# it), its bytes' SHA-256 against the one File.Storage stored.
-api_file="" api_status="" api_sha="" api_expected="" api_user=""
-api_user="$(psql_ro "$dpg" keycloak_db "SELECT u.username FROM user_entity u JOIN user_role_mapping m ON m.user_id = u.id JOIN keycloak_role r ON r.id = m.role_id JOIN realm re ON re.id = u.realm_id WHERE r.name = 'file-storage' AND re.name = 'hrmanagement' AND u.username NOT LIKE 'service-account-%' ORDER BY 1 LIMIT 1")"
-IFS='|' read -r api_file api_expected < <(psql_ro "$dpg" file_storage_db "SELECT \"Id\" || '|' || \"Sha256\" FROM \"Files\" WHERE \"ScanStatus\" = 'Clean' AND NOT \"IsDeleted\" AND \"Sha256\" IS NOT NULL ORDER BY \"UploadedAt\" DESC LIMIT 1")
-if [ -z "$api_user" ] || [ -z "$api_file" ]; then
-  api_status="no-user-or-document"
+# One document through the API, by the person who may have it: File.Storage serves a private document only to its uploader
+# holding the file-storage role (anyone else gets 404). The newest clean document uploaded by such a person of the realm (read
+# from the drill's own Keycloak database) is downloaded through the drill's edge and its bytes' SHA-256 compared with the stored
+# one. A demo whose documents were all uploaded by people without that role (the API serves them to no one) says so by name:
+# the storage hashes above stand, and the API path is proved by CI's drill.
+api_file="" api_status="" api_sha="" api_expected="" api_user="" api_applicable=true api_reason=""
+while IFS='|' read -r uid uname; do
+  [ -n "$uid" ] || continue
+  row="$(psql_ro "$dpg" file_storage_db "SELECT \"Id\" || '|' || \"Sha256\" FROM \"Files\" WHERE \"ScanStatus\" = 'Clean' AND NOT \"IsDeleted\" AND \"Sha256\" IS NOT NULL AND \"UploadedBy\" = '$uid' ORDER BY \"UploadedAt\" DESC LIMIT 1")"
+  if [ -n "$row" ]; then api_user="$uname"; IFS='|' read -r api_file api_expected <<< "$row"; break; fi
+done < <(psql_ro "$dpg" keycloak_db "SELECT u.id || '|' || u.username FROM user_entity u JOIN user_role_mapping m ON m.user_id = u.id JOIN keycloak_role r ON r.id = m.role_id JOIN realm re ON re.id = u.realm_id WHERE r.name = 'file-storage' AND re.name = 'hrmanagement' AND u.username NOT LIKE 'service-account-%' ORDER BY 2")
+if [ -z "$api_file" ]; then
+  api_applicable=false
+  api_reason="no clean document was uploaded by a person holding the file-storage role: the API serves none of this system's documents to anyone"
 elif [ "$api_user" != "$DEMO_USER" ] && ! signin drill "$api_user" "$ENV_FILE"; then
   api_status="sign-in-failed"
 else
@@ -144,7 +150,6 @@ else
   fi
 fi
 
-# ---------------------------------------------------------------------------------------------------------------- isolation
 # ------------------------------------------------------------------------------------------------------------- catalog
 # The drill's restored catalog against the live one (roles, memberships, owners, ACLs, row security, FORCE, policies,
 # functions, default privileges), both read as hrm_backup: equal line for line, unless the live system changed since.
@@ -184,13 +189,13 @@ STEP=result
 ok=true
 [ "$national_checked" -gt 0 ] && [ "$national_equal" = "$national_checked" ] || ok=false
 [ "$docs_checked" -gt 0 ] && [ "$docs_equal" = "$docs_checked" ] || ok=false
-[ "$api_status" = "200" ] && [ -n "$api_sha" ] && [ "$api_sha" = "$api_expected" ] || ok=false
+[ "$api_applicable" = false ] || { [ "$api_status" = "200" ] && [ -n "$api_sha" ] && [ "$api_sha" = "$api_expected" ]; } || ok=false
 [ "$catalog_lines" -gt 0 ] && [ "$catalog_diff" = 0 ] || ok=false
 [ "$drill_foreign" = 0 ] && [ "$live_from_drill" = 0 ] && [ "$sent_lines" = 0 ] && [ "$notif_start" = "$notif_later" ] || ok=false
 printf '{"ok":%s,"signInFirstSuccessEpoch":%s,"signInAttempts":%s,"national":{"checked":%s,"equalToLive":%s,"mismatch":"%s"},' \
   "$ok" "$signin_epoch" "$attempts" "$national_checked" "$national_equal" "$(json_escape "$national_detail")"
-printf '"documents":{"checked":%s,"storedHashEqual":%s,"mismatch":"%s","api":{"file":"%s","uploader":"%s","status":"%s","sha256Equal":%s}},' \
-  "$docs_checked" "$docs_equal" "$(json_escape "$docs_detail")" "$api_file" "$(json_escape "$api_user")" "$api_status" "$([ -n "$api_sha" ] && [ "$api_sha" = "$api_expected" ] && echo true || echo false)"
+printf '"documents":{"checked":%s,"storedHashEqual":%s,"mismatch":"%s","api":{"applicable":%s,"reason":"%s","file":"%s","user":"%s","status":"%s","sha256Equal":%s}},' \
+  "$docs_checked" "$docs_equal" "$(json_escape "$docs_detail")" "$api_applicable" "$(json_escape "$api_reason")" "$api_file" "$(json_escape "$api_user")" "$api_status" "$([ -n "$api_sha" ] && [ "$api_sha" = "$api_expected" ] && echo true || echo false)"
 printf '"catalog":{"lines":%s,"differentFromLive":%s,"first":"%s"},' "$catalog_lines" "$catalog_diff" "$(json_escape "$catalog_first")"
 printf '"isolation":{"drillSubnets":"%s","liveSubnets":"%s","drillBrokerForeignPeers":%s,"liveBrokerPeersFromDrill":%s,"sentNotificationLines":%s,"notificationsAtStart":"%s","notificationsLater":"%s"}}\n' \
   "$(json_escape "${drill_nets[*]}")" "$(json_escape "${live_nets[*]}")" "$drill_foreign" "$live_from_drill" "$sent_lines" "$(json_escape "$notif_start")" "$(json_escape "$notif_later")"
