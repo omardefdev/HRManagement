@@ -205,6 +205,8 @@
   - (سالب) توكن `svc-payroll` لا يُقبل على `api-file-storage`. وطلب `/admin` من IP غير مسموح يُرفض.
 
 - **الحالة (2026-11-02، PLAN-39):** ✅ مغلقة للمسار الأحادي: الـ realm كشيفرة من مصدرين لا يتكرران (`docker/keycloak/realm-manifest.json` بلا أسرار + مصفوفة التوصيل)، يولّده `scripts/keycloak/render-realm.ps1` لملفات التعريف Production وDemo وAcceptance (نواب `${NAME}` للأسرار في Production وDemo)، ويُستورد تلقائياً على خادم جديد (`--import-realm` من volume `keycloak_import`)، وتطابقه الخدمة لمرة واحدة `keycloak-reconcile` في كل نشر (العملاء والنطاقات والأسرار والعناوين وحقول الأمان، لا المستخدمين أبداً؛ التشغيل الثاني «0 changes»). `sslRequired=external`، والتخمين بعد 5 محاولات وقفل 15 دقيقة، وسياسة `length(12) and notUsername and passwordHistory(3)`، ولا password grant للبوابة في Production وDemo، ومدير bootstrap واحد بـ `UPDATE_PASSWORD`. Keycloak بدوره الخاص `keycloak` (مالك `keycloak_db`، لا يتصل بغيرها)؛ نُقلت ملكية `keycloak_db` على خادم العرض في مكانه بعد نسخة متحقَّق منها ([OPS_VPS_SINGLE_HOST §13](OPS_VPS_SINGLE_HOST.md)). AC-OPS-39a..e = Pass. المتبقي: تشديد التحقق من الجمهور وإثبات البوابة (PLAN-42)، وتزويد الحسابات (PLAN-62، OPS-G)، وضم realm إلى النسخ المجدولة (OPS-E).
+- **الحالة (2026-12-12، PLAN-70):** `keycloak_db` (الـ realm والمستخدمون) في النسخة الليلية، والـ realm المعروض يُعاد بناؤه
+  من الشيفرة عند الاستعادة بأسماء الهدف؛ دخول ناجح بعد الاستعادة (AC-34، PR #75، التشغيل 48914770213؛ وتمرين خادم العرض عبر حافته).
 
 #### G-OPS-04 — مفاتيح Data Protection غير مستمرة: الرقم الوطني يصبح غير قابل للقراءة
 - **الدليل:**
@@ -231,6 +233,9 @@
   - (سالب) حذف volume الحلقة يمنع الإقلاع برسالة صريحة، ولا يولّد حلقة جديدة بصمت.
 
 - **الحالة (2026-11-02، PLAN-39):** ✅ مغلقة للمسار الأحادي: كل خدمة في Production تحفظ حلقتها في volume مسمّى، و`DataProtectionStartupGuard` يوقفها قبل لمس قاعدتها إن غاب المسار أو تعذّرت الكتابة أو اسم التطبيق؛ و`EmployeePiiKeyRingCanary` يوقف HR.Core قبل الترحيلات والبذور إن لم تُفك الحلقة رقماً وطنياً مخزناً (ولا يولّد حلقة جديدة فوق بيانات محمية)، ومفتاح الطوارئ `DataProtection:AllowKeyRingReset=true` يسجّل `Critical` وعدّاداً. حماية الحلقة بشهادة اختيارية (`make-dp-cert.sh`، معطلة على خادم العرض، D-39-3)، وتصدير مشفر للحلقات (`export-dp-keys.sh`). الكاشف مرّ على 500 رقم وطني محمي في خادم العرض بعد النقل وبعد `--force-recreate` لكل الخدمات. AC-OPS-39f..h = Pass. المتبقي: ضم الحلقات والشهادة إلى النسخ المجدولة واختبار الاستعادة (OPS-E)، وتخزين مشترك للحلقات في k8s (خارج المسار الأحادي).
+- **الحالة (2026-12-12، PLAN-70):** حلقات المفاتيح الخمس عشرة في النسخة الليلية (`hrm-backup`) وتُستعاد بأمر واحد مع
+  القواعد؛ بعد الاستعادة يُعرض الرقم الوطني كاملاً (AC-34، PR #75، التشغيل 48914770213؛ وتمرين خادم العرض: 3/3 أرقام كما في
+  النظام الحي)، وحلقة مفرّغة عند نقطة الاستئناف تمنع HR.Core وتُسمّى (AC-OPS-70e).
 
 #### G-OPS-05 — الوضع الإنتاجي لقاعدة البيانات (أدوار التطبيق + RLS مفروض) لم يُشغَّل قط
 - **الدليل:**
@@ -282,6 +287,13 @@
 - **التحقق المطلوب:**
   - (موجب) نسخ ليلي، ثم استعادة على VPS ثانٍ نظيف، ثم دخول وعرض موظف برقمه الوطني وتنزيل مستند، مع تسجيل `measured_restore_seconds`. AC-34 Pass حي.
   - (سالب) كسر كلمة مرور دور النسخ يطلق تنبيهاً خلال 24 ساعة. وملف dump تالف يُرفض عند التحقق من checksum.
+
+- **الحالة (2026-12-12، PLAN-70):** ✅ مغلقة للمضيف الواحد، ⚠️ النسخة خارج الخادم بانتظار المالك (D-OPS-5). `hrm-backup` في كل
+  نشر: كل قاعدة بالدور `hrm_backup` (`pg_read_all_data` + `BYPASSRLS`) مع عدّ جداولها في لقطة التفريغ نفسها، والأدوار، والوثائق،
+  وحلقات المفاتيح الخمس عشرة، و`.env`؛ لقطة `verified` بعد SHA-256 و`pg_restore --list`؛ مستودع restic مشفّر؛ الفشل سطر في الكتالوج
+  وحاوية غير سليمة و`backup-nightly` FAIL. AC-34 تمرين حي (نسخ، حذف كل volume، استعادة بأمر واحد من النسخة خارج الخادم، دخول ورقم
+  وطني ووثيقة): PR #75، التشغيل 48914770213، `measured_restore_seconds` 160. على خادم العرض: أول تشغيل مجدول `20261212T023000Z`
+  ok، وتمرين على المضيف نفسه RTO 1 000 ث وRPO 6 792 ث (OPS_DR_VERIFICATION). الخادم الثاني بند المالك (D-70-3).
 
 #### G-OPS-07 — استيراد الموظفين لا يستورد موظفاً واحداً، واستيراد الهيكل مسطّح
 - **الدليل:** [DataImportController.cs](../src/Services/HRCore/HR.Core.Web/Controllers/DataImportController.cs) هو المسار الوحيد لاستيراد الموظفين في الخطوة 2 من [PILOT_DEPLOYMENT.md:12](PILOT_DEPLOYMENT.md). أما الهيكل فله مسار ثانٍ هرمي: حزمة التهيئة (`orgStructure.units` مع `parentCode`) عبر [AgencyOrgStructureProvisioner.cs:45-67](../src/Services/HRCore/HR.Core.Infrastructure/Onboarding/AgencyOrgStructureProvisioner.cs)، ومعها تشغيل تجريبي (`dryRun`)، وإعادة استخدام جهة قائمة إذا طابق رمزها ([AgencyProvisioningService.cs:106-121](../src/Services/HRCore/HR.Core.Infrastructure/Onboarding/AgencyProvisioningService.cs)). لكنه لم يُشغَّل (AC-07).

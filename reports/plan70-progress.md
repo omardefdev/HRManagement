@@ -424,3 +424,18 @@ memory available, load 4.5.
   service's image after its project; locally the build quietly succeeded (the manifest exists here). Fix: before a second
   project's restore the tested hrm-acceptance-* images are tagged under its names (as acceptance-job.ps1's Copy-TestedImages
   does for the least-privilege project), and those tags only are removed with the project.
+- 01:44Z 2dc9495ebbe9 pushed (test-only: no image changes, the demo keeps 0367e4ba8ada); the PR's CI restarts.
+- 02:30:00Z the scheduled run (BACKUP_SCHEDULE 02:30 UTC) inside the session: run 20261212T023000Z trigger=schedule ok, snapshot 54d580e1, 18 databases, 16 volumes, 61 s, repository 376,005,828 bytes, retention 37 kept 0 removed, off-site not-configured, check not-run (Saturday; the weekly check is Sunday); backup-nightly OK; health healthy.
+
+## P7 — main, local gates, release branch, PR (status: done)
+- origin/main not moved; local CI steps on 92c4b58e 93 passed + 1 not run; pre-push PASS; release/plan-70 pushed; PR #75.
+- The PR's runs: 48892370132 (92c4b58e, superseded), 48894175099 (dfb9b6be: one unit failure, Sep062), 48902608241 (5cc904bb:
+  Sep062 again), 48908277493 (0367e4ba: AC-OPS-70e/f building images), 48914770213 (2dc9495e): 21 checks GREEN.
+- Finished (UTC): 2026-12-12T02:57:41Z
+
+## P8 — server (status: drill, backups and schedule done; the server checks running from 01:41Z)
+- 02:54Z `ops070-backup.sh --check-now` on the server: restic check --read-data-subset=10%: no errors.
+- 03:00Z the documents with their measured values and the final report committed (5 single-host DR rows, 11 verification
+  items ticked with evidence, the cards' evidence lines, G-OPS-03/04/06 status lines).
+- Next: the PR's checks on this commit → merge (gh pr merge 75 --merge) → main's runs; the server checks finish → the picture
+  compare and the smoke → the merge note on docs/plan-70-merge-note.
