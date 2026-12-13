@@ -157,9 +157,9 @@ Main folder: /home/omar/HRManagement (the owner's Linux notebook). Branch: featu
 - A read-only reference check of the new acceptance code is running (subagent).
 - Finished (UTC): 2026-12-12T08:31Z (commit time)
 
-## P6 — The local stacks, then the independent review (in progress)
+## P6 — The local stacks, then the independent review (commits 3242b194, e46d00d3)
 
-- Status: images building.
+- Status: done.
 - Timing: the image build started 08:35:08Z (16 services one at a time, then hr-migrate:local; free 24 GB, load 2.1 of 8). The machine
   has no .NET base images any more: the build pulls `sdk:10.0.400` and `aspnet:10.0` from mcr (~160–190 KB/s here).
 - **Stand-still 08:41Z–10:27Z (1 h 46 min): the machine's network went down** (DNS `EAI_AGAIN` / `server misbehaving` on 127.0.0.53):
@@ -233,8 +233,64 @@ Main folder: /home/omar/HRManagement (the owner's Linux notebook). Branch: featu
   build was stopped by PID at 10:58Z before the disk ran out and restarted at 11:06Z when that project emptied its folder (25 GB free).
   The build now skips images already built from this tree and waits for 12 GB free before each service; `hr-contracts-web` is built
   last, after the review's fixes.
+- **Stand-still 3 (about 11:43Z–12:38Z): the network went down again** (apt could not reach archive.ubuntu.com; this session lost its
+  connection too). hr-movements-web's build failed three tries (12:10, 12:20, 12:31Z); the fourth started 12:32Z once it was back.
+- **Stand-still 4 (13:10Z–13:18Z):** the other project's build, this time in one of its own worktrees (its usual `target` stayed
+  empty), filled the disk to 660 MB; my build stopped itself before records-archive-web (13:13:45Z, «free 2 G under 12 G») and was
+  restarted at 13:18Z with 21 GB free. Built so far: 14 of 16 services (hr-movements-web took 4,591 s across the outage of stand-still 3).
+- **Stand-still 5 (13:17Z): the other project's cleanup removed every Docker image no container used** — all 14 images built so far
+  and the .NET base images (the build cache and the NuGet cache mount stayed). Full rebuild from 3242b194 (label `3242b194…-dirty`: only
+  this progress file differs, which no image uses), each image now held by a sleeping container (`plan71-hold-<service>`, `--network
+  none`, removed by name at the end) so a cleanup of unused images cannot take it.
+- **Stand-still 6 (about 13:30Z–13:50Z): the network dropped again;** the aspnet pull failed eight tries and the build stopped. Restarted
+  at 13:54Z.
+- **Stand-still 7 (2026-12-12 ~14:00Z – 2026-12-13 13:39Z, about 23.6 h):** the network dropped again at about 14:00Z (dev-analytics-web
+  failed five tries, 14:16–14:42Z), then **the machine was shut down at 14:42Z** (`last -x`: system down 17:42 local) and booted at
+  13:36Z on the 13th. Keep-awake restarted (new PID in `artifacts/plan71/keepawake.pid`). The local helpers (in /tmp) were lost and
+  rewritten; the three images built from 3242b194 survived, their holds restarted; the build resumed at 13:41Z.
+- **The first full image build, done (13:41Z–14:16Z on the 13th for the last 13 services, the first 3 on the 12th, 13:55–13:59Z):** the
+  16 services one at a time, each held by a sleeping container. Times on a warm NuGet cache: 75–458 s each (hr-core-web the longest).
+  Every service image carries `3242b194…-dirty` (HEAD 3242b194 plus `reports/plan71-progress.md`, which no image uses);
+  `hr-rabbitmq:local` sets no revision label (its Dockerfile has none) and was built in the same run. The migrator from 14:16Z.
+- **Stack 1 (prodlike, fresh), 14:45Z:** ready in 970 s; the journey (RecruitmentToHireJourneyProdLikeE2ETests) passed in 41 s;
+  **AC-LVA-71 first run: a–f passed, g and h failed with 429** — g's 150 requests through the screens (a token GET, the POST and its
+  redirect each, then as many for the deletes) passed the gateway's 600 requests a minute for a-contracts-maker, and h met the same
+  window. Not a product defect: the gateway's limit does its job. Fixed in the harness: `ScreenSession` (the shared screen client) now
+  does what any client should and `PayrollCycleDriver` already does — on 429 it waits as long as Retry-After says and sends the same
+  request again (a 429 is refused before any service sees it). g's first run left 22 pending requests (its cleanup met the 429 too):
+  each run of g now tags its requests (`AC-LVA-71g-<run>-nnn`) and counts only its own.
+- **Stack 1, the rest (15:04Z–15:42Z):** s1b main after AC-LVA-71 — AC-LVA-57, AC-POL-49, AC-SEP-60, AC-SEP-61: 30/30 (424 s); s1c
+  isolated, each alone — AC-INT-37 8/8 (152 s), AC-MSG-40 8/8 (158 s), AC-OPS-39 8/8 (321 s), AC-SEP-60 sweep 1/1 (358 s), AC-OPS-69 8/8
+  (34 s); s1d v1 — AC-15, AC-16 2/2 (66 s); **s1e AC-LVA-71 again, after all of them: 8/8 (100 s, g and h included)**; s1f compensation —
+  AC-SEP-63 8/8 (542 s). So the hiring classes ran after AC-LVA-71 (s1b–s1d) and AC-LVA-71 after them (s1e).
+- **Stack 1's end checks (15:42Z, read-only):** the reconciliation counts zero in every agency; 1,571 employees in service, none without
+  an annual balance of 2026 or of 2027; the missing-agency counter: no sample and no warning line in the 15 services (/metrics 200 each;
+  the checker first counted my own hold container `plan71-hold-hr-gateway`, which inherits the project's labels from its image — fixed
+  in the helper); 52 year runs recorded (e.g. agency A: 2026 made 36, skipped 1,102; 2027 made 1,138). The stack-start verification
+  passed 69/69, the new `DATA-LEAVE-POLICY` 15, `DATA-LEAVE-BALANCE-TYPE` 3 and `DATA-LEAVE-LEDGER` 0 among them; the end-of-stack verify
+  fails only on the row counts the tests add (employees, leaves, contracts…), as after every run. Stack down (`acceptance-reset`).
+- **Stack 2 (prodlike, fresh; the cycle), 15:45Z–16:09Z:** ready in 930 s; **AC-PAY-59 (the full monthly cycle) 1/1 (413 s)** — the
+  payroll's results as the class asserts them, unchanged. End checks: reconciliation zero in every agency; 1,531 in service, none
+  without a 2026 or 2027 annual balance; the counter clean in 15 services. The end verify fails only on the runs, jobs, orders and audit
+  rows the cycle writes.
+- **The CI limit (QA-066):** prodlike's stage 80 → 85 and job 105 → 110 (AC-LVA-71 joins its main group: 82–89 s locally); the
+  `Qa066*`/`CiStepsParity` tests 139/139 and `pay059-validate` pass.
+- **Stack 3 (prodlike, fresh; the settlement), 16:09Z–16:31Z:** ready in 962 s; **AC-SEP-64 9/9 (264 s)** — 64a loaded its year before
+  (2025) by the one-row opening file («applied»: a-contracts-maker's dry run, a-contracts-checker's apply), so its leave payout counted
+  the carried-over days and «> 30» held again. End checks: reconciliation zero, no employee in service without a 2026 or 2027 balance,
+  the counter clean in 15 services. Stack down.
+- **Stacks, in all:** three fresh production-like stacks (ready in 970, 930 and 962 s); every class run passed but AC-LVA-71g/h's first
+  run (the gateway's 429, fixed in the harness); AC-LVA-71 passed 8/8 after the hiring classes on the same stack. AC-LVA-71's first-order
+  pass of g and h on a fresh stack is left to the PR's run (no fourth local stack). No committed evidence was rewritten
+  (`git status` clean but my own files).
+- **The full Testcontainers step on the host, CI's command and filter** (`Category=Testcontainers&Category!=ObjectStorage`, coverage
+  settings, 16:31–16:53Z): **414 passed, 1 skipped** (20 min 49 s) — the skipped one needs `HRM_MIGRATE_IMAGE`, which CI does not set;
+  run apart with `HRM_MIGRATE_IMAGE=hr-migrate:local`: passed (the image with the LVA071 migrations bootstraps empty volumes, a second
+  run applies nothing; 1 min 41 s).
+- `origin/main` has not moved (aea4a4cb): no merge.
+- Finished (UTC): 2026-12-13T16:58Z
 
 ## Next step
-P6 — images: check disk/load; build the 16 service images and hr-migrate:local (base images are gone from this machine: pull mcr's
-sdk 10.0.400 / build); then the prod-like stack (acceptance-job.ps1 -Stage prodLike:journey,prodLike:main with -KeepStack or the class
-filters), AcLva71 first after journey; the classes that hire in two orders; cycle and settlement stacks; migration on demo-shaped data.
+P7 — local gates: `dotnet build HRManagement.slnx -c Release -warnaserror`; release/plan-71 from origin/main with `--no-ff`; the PR body
+committed; the local CI steps (`scripts/ci/run-steps.sh --all`) in a fresh clone of the release head (compiler servers and node reuse off,
+`dotnet build-server shutdown` first); `scripts/plan035-prepush.ps1`; push with the owner's token; `gh pr create`; wait for the checks.
