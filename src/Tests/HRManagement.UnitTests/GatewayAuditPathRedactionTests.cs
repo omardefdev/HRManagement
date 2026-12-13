@@ -69,6 +69,10 @@ public class GatewayAuditPathRedactionTests
             })
             .Build());
         Assert.Equal(["/api/files/links/", "/api/portal/invite/"], configured.Prefixes);
+        // A new compiled pattern's first match can pass its 250 ms timeout on a loaded machine, and the redactor then returns the
+        // placeholder alone (by design: never keep what could not be checked); this test is about the prefixes, so the pattern is
+        // warmed first (PLAN-71: it failed two full unit runs in three on the local CI of a loaded machine).
+        configured.Redact("/api/portal/invite/warm");
         Assert.Equal("/api/portal/invite/[redacted]", configured.Redact("/api/portal/invite/OneTimeValue9"));
     }
 
