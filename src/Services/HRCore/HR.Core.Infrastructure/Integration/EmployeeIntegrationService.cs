@@ -51,7 +51,10 @@ public class EmployeeIntegrationService(HRCoreDbContext db, IPublishEndpoint pub
                 NationalIdHash = PiiMask.Sha256Hex(employee.NationalId),
                 EmploymentType = EmploymentType.Permanent.ToString(),
                 TenantId = employee.TenantId,
-                PrimaryOrgUnitId = employee.PrimaryOrgUnitId
+                PrimaryOrgUnitId = employee.PrimaryOrgUnitId,
+                // PLAN-71 (schema 7): the hire date HR.Core holds (none when the form left it empty: HR.Contracts makes no balance then).
+                ServiceStartDate = employee.HireDate is DateTime hire ? DateOnly.FromDateTime(hire) : (DateOnly?)null,
+                SchemaVersion = 7
             }, ct);
         }, cancellationToken);
         return employee;

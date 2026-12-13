@@ -25,6 +25,15 @@ public class ContractsDbContext : TenantAwareDbContext
 
     public const string SeparationRecordSourceIndexFilter = "\"SourceEntityId\" IS NOT NULL";
 
+    /// <summary>PLAN-71 (P-5): the shadow column of <see cref="EmployeeOrgUnitSnapshot"/> that holds the hire's service start date.</summary>
+    public const string EmployeeServiceStartDateProperty = HR.Contracts.Application.Services.LeaveEntitlementService.ServiceStartDateProperty;
+
+    /// <summary>PLAN-71 (P-7): one applied opening file per agency and year.</summary>
+    public const string LeaveOpeningImportAppliedIndexName = HR.Contracts.Application.Services.LeaveOpeningBalanceImport.AppliedIndexName;
+
+    /// <summary>PLAN-71 (P-4): one ledger line per balance, kind, side and source item.</summary>
+    public const string LeaveBalanceEntryUniqueIndexName = "IX_LeaveBalanceEntries_Balance_Kind_Side_Source";
+
     public ContractsDbContext(DbContextOptions<ContractsDbContext> options, ITenantContext? tenantContext = null)
         : base(options, tenantContext)
     {
@@ -43,6 +52,16 @@ public class ContractsDbContext : TenantAwareDbContext
     public DbSet<ServiceTransaction> ServiceTransactions => Set<ServiceTransaction>();
     public DbSet<ServiceTransactionStateHistory> ServiceTransactionStateHistories => Set<ServiceTransactionStateHistory>();
     public DbSet<LeaveBalance> LeaveBalances => Set<LeaveBalance>();
+    /// <summary>PLAN-71 (§1): every movement of a leave balance, written by <c>LeaveBalanceLedger</c> alone.</summary>
+    public DbSet<LeaveBalanceEntry> LeaveBalanceEntries => Set<LeaveBalanceEntry>();
+    /// <summary>PLAN-71 (P-5): the record of each leave year's opening and closing, by agency.</summary>
+    public DbSet<LeaveYearRun> LeaveYearRuns => Set<LeaveYearRun>();
+    /// <summary>PLAN-71 (P-7): corrections of a balance, by two people.</summary>
+    public DbSet<LeaveBalanceAdjustment> LeaveBalanceAdjustments => Set<LeaveBalanceAdjustment>();
+    /// <summary>PLAN-71 (P-7): opening files, their dry runs and applies.</summary>
+    public DbSet<LeaveOpeningImport> LeaveOpeningImports => Set<LeaveOpeningImport>();
+    /// <summary>PLAN-71 (P-10): repairs of broken approved leave requests, by two people.</summary>
+    public DbSet<LeaveRequestRepair> LeaveRequestRepairs => Set<LeaveRequestRepair>();
     public DbSet<LeavePolicy> LeavePolicies => Set<LeavePolicy>();
     public DbSet<AdvanceInstallmentPlan> AdvanceInstallmentPlans => Set<AdvanceInstallmentPlan>();
     public DbSet<SeparationChecklist> SeparationChecklists => Set<SeparationChecklist>();
@@ -305,6 +324,70 @@ public class ContractsDbContext : TenantAwareDbContext
                   .HasMaxLength(50);
             entity.ConfigureOptimisticConcurrency(this);
         });
+
+        // PLAN-71 (§1, P-4): the ledger. A line belongs to one balance (never deleted with it), and the same movement — its kind, its
+        // side and its source item — is written once (a redelivered message or a second run adds nothing).
+        modelBuilder.Entity<LeaveBalanceEntry>(entity =>
+        {
+            entity.Property(e => e.Kind).HasConversion<string>().HasMaxLength(20);
+            entity.Property(e => e.Side).HasConversion<string>().HasMaxLength(20);
+            entity.Property(e => e.Source).HasConversion<string>().HasMaxLength(30);
+            entity.Property(e => e.SourceRef).HasMaxLength(LeaveBalanceEntry.SourceRefMaxLength);
+            entity.Property(e => e.Note).HasMaxLength(300);
+            entity.HasOne<LeaveBalance>()
+                  .WithMany()
+                  .HasForeignKey(e => e.LeaveBalanceId)
+                  .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(e => new { e.LeaveBalanceId, e.Kind, e.Side, e.SourceRef }).IsUnique().HasDatabaseName(LeaveBalanceEntryUniqueIndexName);
+            entity.HasIndex(e => new { e.TenantId, e.Source, e.SourceRef });
+        });
+
+        modelBuilder.Entity<LeaveBalanceAdjustment>(entity =>
+        {
+            entity.Property(e => e.LeaveType).HasConversion<string>().HasMaxLength(50);
+            entity.Property(e => e.State).HasConversion<string>().HasMaxLength(20);
+            entity.Property(e => e.Reason).HasMaxLength(LeaveBalanceAdjustment.ReasonMaxLength);
+            entity.Property(e => e.DecisionNote).HasMaxLength(LeaveBalanceAdjustment.ReasonMaxLength);
+            entity.HasOne<LeaveBalance>().WithMany().HasForeignKey(e => e.LeaveBalanceId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(e => new { e.TenantId, e.State, e.CreatedAt });
+            entity.HasIndex(e => e.LeaveBalanceId);
+        });
+
+        // PLAN-71 (P-10): one pending repair per request and kind.
+        modelBuilder.Entity<LeaveRequestRepair>(entity =>
+        {
+            entity.Property(e => e.Kind).HasConversion<string>().HasMaxLength(30);
+            entity.Property(e => e.State).HasConversion<string>().HasMaxLength(20);
+            entity.Property(e => e.Reason).HasMaxLength(LeaveRequestRepair.TextMaxLength);
+            entity.Property(e => e.Result).HasMaxLength(LeaveRequestRepair.TextMaxLength);
+            entity.HasIndex(e => new { e.LeaveRequestId, e.Kind }).IsUnique().HasFilter("\"State\" = 'Pending'");
+            entity.HasIndex(e => new { e.TenantId, e.State, e.CreatedAt });
+        });
+
+        // PLAN-71 (P-7): an agency's year has at most one applied opening file.
+        modelBuilder.Entity<LeaveOpeningImport>(entity =>
+        {
+            entity.Property(e => e.State).HasConversion<string>().HasMaxLength(20);
+            entity.Property(e => e.FileName).HasMaxLength(200);
+            entity.Property(e => e.FileSha256).HasMaxLength(64);
+            entity.Property(e => e.Errors).HasMaxLength(LeaveOpeningImport.ErrorsMaxLength);
+            entity.HasIndex(e => new { e.TenantId, e.Year })
+                  .IsUnique()
+                  .HasFilter("\"State\" = 'Applied'")
+                  .HasDatabaseName(LeaveOpeningImportAppliedIndexName);
+        });
+
+        modelBuilder.Entity<LeaveYearRun>(entity =>
+        {
+            entity.Property(e => e.Step).HasConversion<string>().HasMaxLength(20);
+            entity.Property(e => e.Outcome).HasConversion<string>().HasMaxLength(20);
+            entity.Property(e => e.Details).HasMaxLength(LeaveYearRun.DetailsMaxLength);
+            entity.HasIndex(e => new { e.TenantId, e.Year, e.Step, e.StartedAt });
+        });
+
+        // PLAN-71 (P-5): the date the hire's service starts, as IEmployeeCreated (v7) carried it — HR.Contracts' own column on its copy of
+        // the employee (the snapshot class is shared with other services, which do not map it).
+        modelBuilder.Entity<EmployeeOrgUnitSnapshot>().Property<DateOnly?>(EmployeeServiceStartDateProperty);
 
         modelBuilder.Entity<LeavePolicy>(entity =>
         {

@@ -12,6 +12,7 @@ using HRManagement.SharedKernel.Enums;
 using HRManagement.ServiceDefaults.Integration;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using HRManagement.SharedKernel.ViewModels;
 
 namespace HR.Contracts.Web.Controllers;
 
@@ -23,15 +24,18 @@ public class LeaveRequestsController : Controller
     private readonly IMediator _mediator;
     private readonly ContractsDbContext _db;
     private readonly IHrCoreLookupClient _hrCoreLookup;
+    private readonly HR.Contracts.Application.Services.LeaveIntegrityService _integrity;
 
     public LeaveRequestsController(
         IMediator mediator,
         ContractsDbContext db,
-        IHrCoreLookupClient hrCoreLookup)
+        IHrCoreLookupClient hrCoreLookup,
+        HR.Contracts.Application.Services.LeaveIntegrityService integrity)
     {
         _mediator = mediator;
         _db = db;
         _hrCoreLookup = hrCoreLookup;
+        _integrity = integrity;
     }
 
     private static Guid? ParseUserId(ClaimsPrincipal user)
@@ -40,28 +44,116 @@ public class LeaveRequestsController : Controller
         return Guid.TryParse(v, out var g) ? g : null;
     }
 
-    public async Task<IActionResult> Index(ApprovalStatus? status, LeaveType? leaveType, Guid? employeeId)
+    /// <summary>PLAN-71 (§6, P-9): the list — filters, scope and page in one query, the total counted there; nothing filtered in memory.</summary>
+    public async Task<IActionResult> Index(ApprovalStatus? status, LeaveType? leaveType, Guid? employeeId, DateOnly? from, DateOnly? to, int page = 1)
     {
         var scope = await OrgScopeResolver.GetAllowedOrgUnitIdsAsync(User, _db.OrgUnitSnapshots);
         if (scope.IsDenied) return Forbid();
-        var items = await _mediator.Send(new GetLeaveRequestsQuery());
-        if (scope.MustFilter)
-            items = items.Where(x => x.OrgUnitId.HasValue && scope.AllowedOrgUnitIds.Contains(x.OrgUnitId.Value)).ToList();
-        if (status.HasValue)
-            items = items.Where(x => x.Status == status.Value).ToList();
-        if (leaveType.HasValue)
-            items = items.Where(x => x.LeaveType == leaveType.Value).ToList();
-        if (employeeId.HasValue)
-            items = items.Where(x => x.EmployeeId == employeeId.Value).ToList();
+        var result = await _mediator.Send(new GetLeaveRequestsQuery(
+            new LeaveRequestFilter(status, leaveType, employeeId, from, to),
+            scope.MustFilter ? scope.AllowedOrgUnitIds.ToList() : null,
+            page,
+            PageSize));
 
         ViewBag.StatusFilter = status;
         ViewBag.LeaveTypeFilter = leaveType;
         ViewBag.EmployeeId = employeeId;
-        var nameIds = items.Select(x => x.EmployeeId).ToList();
+        ViewBag.From = from;
+        ViewBag.To = to;
+        var nameIds = result.Items.Select(x => x.EmployeeId).ToList();
         if (employeeId.HasValue)
             nameIds.Add(employeeId.Value);
         ViewBag.EmployeeNames = await ResolveEmployeeNamesAsync(nameIds);
-        return View(items);
+        return View(result);
+    }
+
+    /// <summary>The list's page size.</summary>
+    public const int PageSize = 50;
+
+    /// <summary>
+    /// PLAN-71 (§6, P-9): «بانتظار اعتمادي» — the pending requests in the caller's scope that he may decide (not his own leave, not one he
+    /// recorded), oldest first, paged in the query.
+    /// </summary>
+    [Authorize(Policy = HrManagementPolicies.HrContractsApprove)]
+    public async Task<IActionResult> Pending(int page = 1)
+    {
+        var scope = await OrgScopeResolver.GetAllowedOrgUnitIdsAsync(User, _db.OrgUnitSnapshots);
+        if (scope.IsDenied) return Forbid();
+        var result = await _mediator.Send(new GetPendingForApproverQuery(
+            ParseUserId(User),
+            HrOrgScopeVisibility.GetEmployeeId(User),
+            scope.MustFilter ? scope.AllowedOrgUnitIds.ToList() : null,
+            page,
+            PageSize));
+        ViewBag.EmployeeNames = await ResolveEmployeeNamesAsync(result.Items.Select(x => x.EmployeeId));
+        return View(result);
+    }
+
+    // ---- PLAN-71 (§1, P-10): the integrity report, and repairs by two people ----
+
+    /// <summary>The approved requests with a broken transaction or no Debit line, in the caller's scope, oldest start first.</summary>
+    [Authorize(Policy = HrManagementPolicies.HrContractsWrite)]
+    public async Task<IActionResult> Integrity(int page = 1, CancellationToken ct = default)
+    {
+        var scope = await OrgScopeResolver.GetAllowedOrgUnitIdsAsync(User, _db.OrgUnitSnapshots);
+        if (scope.IsDenied) return Forbid();
+        var report = await _integrity.ReportAsync(scope.MustFilter ? scope.AllowedOrgUnitIds.ToList() : null, page, PageSize, ct);
+        ViewBag.EmployeeNames = await ResolveEmployeeNamesAsync(report.Items.Select(i => i.EmployeeId));
+        return View(report);
+    }
+
+    /// <summary>Records the repair of one request's problem (Pending), with a reason; another person decides it.</summary>
+    [Authorize(Policy = HrManagementPolicies.HrContractsWrite)]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RecordRepair(Guid id, LeaveIntegrityKind kind, string? reason, CancellationToken ct)
+    {
+        var (denied, _) = await EnsureLeaveInScopeAsync(id);
+        if (denied is not null) return denied;
+        if (ParseUserId(User) is not Guid maker) return Forbid();
+        var (repairId, error) = await _integrity.RecordAsync(id, kind, reason, maker, ct);
+        if (repairId is null && error is null) return NotFound();
+        TempData[error is null ? "Success" : "Error"] = error ?? "سُجّل الإصلاح وهو بانتظار اعتماد موظف آخر";
+        return RedirectToAction(nameof(Integrity));
+    }
+
+    /// <summary>The repairs that wait, in the caller's scope, without the caller's own, oldest first.</summary>
+    [Authorize(Policy = HrManagementPolicies.HrContractsApprove)]
+    public async Task<IActionResult> Repairs(CancellationToken ct)
+    {
+        var me = ParseUserId(User);
+        var rows = await (await _db.LeaveRequestRepairs.AsNoTracking()
+                .Where(r => r.State == LeaveAdjustmentState.Pending && r.MakerId != me)
+                .InOrgScopeAsync(HttpContext, _db))
+            .OrderBy(r => r.CreatedAt).Take(SearchFilterBase.MaxPageSize).ToListAsync(ct);
+        ViewBag.EmployeeNames = await ResolveEmployeeNamesAsync(rows.Select(r => r.EmployeeId));
+        return View(rows);
+    }
+
+    [Authorize(Policy = HrManagementPolicies.HrContractsApprove)]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [OrgScopeId(typeof(HR.Contracts.Domain.Entities.LeaveRequestRepair))]
+    public async Task<IActionResult> ApproveRepair(Guid id, CancellationToken ct)
+    {
+        if (ParseUserId(User) is not Guid approver) return Forbid();
+        var (ok, error) = await _integrity.ApproveAsync(id, approver, ct);
+        if (!ok && error is null) return NotFound();
+        TempData[ok ? "Success" : "Error"] = ok ? "اعتُمد الإصلاح ونُفّذ" : error;
+        return RedirectToAction(nameof(Repairs));
+    }
+
+    [Authorize(Policy = HrManagementPolicies.HrContractsApprove)]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [OrgScopeId(typeof(HR.Contracts.Domain.Entities.LeaveRequestRepair))]
+    public async Task<IActionResult> RejectRepair(Guid id, CancellationToken ct)
+    {
+        if (ParseUserId(User) is not Guid decider) return Forbid();
+        var (ok, error) = await _integrity.RejectAsync(id, decider, ct);
+        if (!ok && error is null) return NotFound();
+        TempData[ok ? "Success" : "Error"] = ok ? "رُفض الإصلاح" : error;
+        return RedirectToAction(nameof(Repairs));
     }
 
     private async Task<Dictionary<Guid, string>> ResolveEmployeeNamesAsync(IEnumerable<Guid> ids)

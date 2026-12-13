@@ -1,3 +1,4 @@
+using HR.Contracts.Application.Services;
 using FluentValidation;
 using HR.Contracts.Application.Abstractions;
 using HR.Contracts.Application.Features.InboundEvents;
@@ -107,7 +108,9 @@ public sealed class Pol049LeaveChannelsTests
 
         public async Task SeedBalanceAsync(int entitlement = 30)
         {
-            Db.LeaveBalances.Add(new LeaveBalance { EmployeeId = Employee, LeaveType = LeaveType.Annual, Year = Tuesday.Year, TotalEntitlement = entitlement });
+            // PLAN-71: through the ledger, as every balance is made (one Opening line).
+            await LeaveBalanceLedger.CreateAsync(Repository, new LeaveBalanceOpening(Employee, LeaveType.Annual, Tuesday.Year, entitlement),
+                LeaveBalanceEntryKind.Opening, new LeaveBalanceMovement(LeaveBalanceEntrySource.SingleCreate, "pol049-test"), CancellationToken.None);
             await Db.SaveChangesAsync();
             Db.ChangeTracker.Clear();
         }

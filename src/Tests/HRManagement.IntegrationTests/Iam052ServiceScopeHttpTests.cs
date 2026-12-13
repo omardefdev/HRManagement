@@ -249,7 +249,6 @@ public sealed class Iam052ServiceScopeHttpTests(PostgreSqlFixture postgres, ITes
             type,
             contract,
             new ServiceTransaction { TenantId = Tenant, EmployeeId = employee.EmployeeId, TransactionType = ServiceTransactionType.Appointment },
-            new LeaveBalance { TenantId = Tenant, EmployeeId = employee.EmployeeId, Year = 2026, TotalEntitlement = 30 },
             new LeaveRequest { TenantId = Tenant, EmployeeId = employee.EmployeeId, StartDate = today, EndDate = today, DurationDays = 1 },
             new AdvanceRequest { TenantId = Tenant, EmployeeId = employee.EmployeeId, Amount = 100 },
             new CommencementRecord { TenantId = Tenant, EmployeeId = employee.EmployeeId, StartDate = today },
@@ -259,8 +258,42 @@ public sealed class Iam052ServiceScopeHttpTests(PostgreSqlFixture postgres, ITes
             new ContractSignature { TenantId = Tenant, ContractId = contract.Id, SignedBy = Guid.NewGuid(), SignedAt = DateTime.UtcNow },
         };
         db.AddRange(records);
+        // PLAN-71: a balance is made through the ledger (its Opening line with it).
+        var balance = await HR.Contracts.Application.Services.LeaveBalanceLedger.CreateAsync(new HR.Contracts.Infrastructure.Repositories.ContractsRepository(db),
+            new HR.Contracts.Application.Services.LeaveBalanceOpening(employee.EmployeeId, HR.Contracts.Domain.Enums.LeaveType.Annual, 2026, 30, TenantId: Tenant),
+            HR.Contracts.Domain.Enums.LeaveBalanceEntryKind.Opening,
+            new HR.Contracts.Application.Services.LeaveBalanceMovement(HR.Contracts.Domain.Enums.LeaveBalanceEntrySource.SingleCreate, "iam052-test"),
+            CancellationToken.None);
+        await db.SaveChangesAsync();
+        // PLAN-71 (P-7): an adjustment of that balance (its employee's), pending.
+        var adjustment = new LeaveBalanceAdjustment
+        {
+            TenantId = Tenant,
+            LeaveBalanceId = balance.Id,
+            EmployeeId = employee.EmployeeId,
+            LeaveType = HR.Contracts.Domain.Enums.LeaveType.Annual,
+            Year = 2026,
+            Days = 2,
+            Reason = "تصحيح",
+            MakerId = Guid.NewGuid()
+        };
+        db.LeaveBalanceAdjustments.Add(adjustment);
+        // PLAN-71 (P-10): a repair of the employee's leave request, pending.
+        var repair = new LeaveRequestRepair
+        {
+            TenantId = Tenant,
+            LeaveRequestId = records.OfType<LeaveRequest>().Single().Id,
+            EmployeeId = employee.EmployeeId,
+            Kind = HR.Contracts.Domain.Enums.LeaveIntegrityKind.NoTransaction,
+            Reason = "إصلاح",
+            MakerId = Guid.NewGuid()
+        };
+        db.LeaveRequestRepairs.Add(repair);
         await db.SaveChangesAsync();
         var result = records.Where(r => r is not ContractType).ToDictionary(r => r.GetType(), r => r.Id);
+        result[typeof(LeaveBalance)] = balance.Id;
+        result[typeof(LeaveBalanceAdjustment)] = adjustment.Id;
+        result[typeof(LeaveRequestRepair)] = repair.Id;
         result[typeof(EmployeeOrgUnitSnapshot)] = employee.EmployeeId;
         return result;
     }

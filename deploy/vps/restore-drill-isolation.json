@@ -192,6 +192,12 @@
       "key": "Recruitment__Jobs__CommencementWatchEnabled"
     },
     {
+      "class": "LeaveYearOpeningJob",
+      "hold": "switch",
+      "service": "hr-contracts-web",
+      "key": "Leave__YearOpening__Enabled"
+    },
+    {
       "class": "PayProfileChangeActivationJob",
       "hold": "switch",
       "service": "payroll-web",
@@ -245,6 +251,11 @@
       "class": "KnownTenantRegistrationService",
       "hold": "in-project",
       "reason": "reads the agency list from the drill's own HR.Core"
+    },
+    {
+      "class": "LeaveBalanceReconciliationJob",
+      "hold": "in-project",
+      "reason": "PLAN-71: reads the drill's own leave balances and ledger lines and logs how many differ; writes nothing"
     },
     {
       "class": "OutboxMetricsHostedService",

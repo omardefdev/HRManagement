@@ -52,7 +52,10 @@ public class LeavePoliciesController : Controller
             RequiresMedicalCertificate = vm.RequiresMedicalCertificate,
             IsPaid = vm.IsPaid,
             MinNoticeDays = vm.MinNoticeDays,
-            Description = vm.Description
+            Description = vm.Description,
+            UsesBalance = vm.UsesBalance,
+            MaxDaysPerRequest = vm.MaxDaysPerRequest,
+            CarryOverMaxDays = vm.CarryOverMaxDays
         }, default);
         await _repo.SaveChangesAsync(default);
         TempData["Success"] = "تم إضافة السياسة";
@@ -71,7 +74,10 @@ public class LeavePoliciesController : Controller
             RequiresMedicalCertificate = policy.RequiresMedicalCertificate,
             IsPaid = policy.IsPaid,
             MinNoticeDays = policy.MinNoticeDays,
-            Description = policy.Description
+            Description = policy.Description,
+            UsesBalance = policy.UsesBalance,
+            MaxDaysPerRequest = policy.MaxDaysPerRequest,
+            CarryOverMaxDays = policy.CarryOverMaxDays
         });
     }
 
@@ -91,6 +97,9 @@ public class LeavePoliciesController : Controller
         entity.IsPaid = vm.IsPaid;
         entity.MinNoticeDays = vm.MinNoticeDays;
         entity.Description = vm.Description;
+        entity.UsesBalance = vm.UsesBalance;
+        entity.MaxDaysPerRequest = vm.MaxDaysPerRequest;
+        entity.CarryOverMaxDays = vm.CarryOverMaxDays;
         await _repo.SaveChangesAsync(default);
         TempData["Success"] = "تم التحديث";
         return RedirectToAction(nameof(Index));

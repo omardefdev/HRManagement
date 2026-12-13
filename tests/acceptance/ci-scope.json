@@ -139,6 +139,7 @@
     { "class": "AcPay56RunStateMachineTests", "required": true, "group": "main" },
     { "class": "AcPay58DisbursementGovernanceTests", "required": true, "group": "main" },
     { "class": "AcLva57AttendancePeriodTests", "required": true, "group": "main" },
+    { "class": "AcLva71LeaveBalancesTests", "required": true, "group": "main" },
     { "class": "AcSep60SeparationGovernanceTests", "required": true, "group": "main" },
     { "class": "AcSep61LegalTypesSingleEntryTests", "required": true, "group": "main" },
     { "class": "Ac12PayrollSodTests", "required": true, "group": "main" },

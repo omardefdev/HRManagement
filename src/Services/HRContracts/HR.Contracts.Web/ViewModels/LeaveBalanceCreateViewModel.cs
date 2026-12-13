@@ -11,6 +11,11 @@ namespace HR.Contracts.Web.ViewModels;
 /// opened with nothing consumed; days are consumed by approving leave, never by typing a number
 /// into a form.
 /// </para>
+/// <para>
+/// PLAN-71 (P-5, P-7): no number at all — the balance gets the policy's entitlement in proportion to the employee's service start, as
+/// the hire and the year's opening give it. A number one person types never enters a balance: a correction is an adjustment that a
+/// second person approves.
+/// </para>
 /// </summary>
 public class LeaveBalanceCreateViewModel
 {
@@ -24,8 +29,4 @@ public class LeaveBalanceCreateViewModel
     [Display(Name = "السنة")]
     [Range(2000, 2200, ErrorMessage = "سنة غير صالحة")]
     public int Year { get; set; } = DateTime.UtcNow.Year;
-
-    [Display(Name = "الاستحقاق الكلي (أيام)")]
-    [Range(0, 365, ErrorMessage = "الاستحقاق يجب أن يكون بين 0 و365 يوماً")]
-    public int TotalEntitlement { get; set; }
 }

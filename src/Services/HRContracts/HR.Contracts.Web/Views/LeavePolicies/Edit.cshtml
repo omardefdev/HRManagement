@@ -34,6 +34,21 @@
                         <label asp-for="RequiresMedicalCertificate" class="form-check-label"></label>
                     </div>
                 </div>
+                <div class="col-md-4 mb-3">
+                    <div class="form-check mt-4">
+                        <input asp-for="UsesBalance" class="form-check-input" type="checkbox" />
+                        <label asp-for="UsesBalance" class="form-check-label"></label>
+                    </div>
+                </div>
+                <div class="col-md-4 mb-3">
+                    <label asp-for="MaxDaysPerRequest" class="form-label"></label>
+                    <input asp-for="MaxDaysPerRequest" class="form-control" type="number" />
+                </div>
+                <div class="col-md-4 mb-3">
+                    <label asp-for="CarryOverMaxDays" class="form-label"></label>
+                    <input asp-for="CarryOverMaxDays" class="form-control" type="number" />
+                    <div class="form-text">فارغ: لا يُكتب شيء عند إقفال السنة (القيمة المؤقتة حتى الكتالوج القانوني)؛ 0: يسقط المتبقي؛ رقم: يُرحّل حتى هذا العدد ويسقط الباقي.</div>
+                </div>
                 <div class="col-md-12 mb-3">
                     <label asp-for="Description" class="form-label"></label>
                     <textarea asp-for="Description" class="form-control" rows="2"></textarea>

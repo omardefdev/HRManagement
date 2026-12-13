@@ -573,6 +573,15 @@ Add-Check "DATA-REQ-POSTING" "Published postings linked to requisitions" 3 $link
 $linkedRecruitmentAppCount = [int](Invoke-Psql -Database "hr_core_db" -Sql 'select count(*)::text from "RecruitmentApplications" where "RequisitionId" is not null;')
 Add-Check "DATA-REC-REQ" "Recruitment applications linked to requisitions" 48 $linkedRecruitmentAppCount ($linkedRecruitmentAppCount -ge 48)
 
+# PLAN-71 (P-13): the seed's leave policies in each agency (five types, the annual one using a balance), and the ledger: every balance
+# equals the sums of its lines (the seed's balances come through the ledger).
+$leavePolicyCount = [int](Invoke-Psql -Database "hr_contracts_db" -Sql 'select count(*)::text from "LeavePolicies";')
+Add-Check "DATA-LEAVE-POLICY" "Leave policies seeded in each agency" 15 $leavePolicyCount ($leavePolicyCount -eq 15)
+$balancePolicyCount = [int](Invoke-Psql -Database "hr_contracts_db" -Sql 'select count(*)::text from "LeavePolicies" where "UsesBalance" and "LeaveType" = ''Annual'';')
+Add-Check "DATA-LEAVE-BALANCE-TYPE" "The annual policy of each agency uses a balance" 3 $balancePolicyCount ($balancePolicyCount -eq 3)
+$ledgerDifferenceCount = [int](Invoke-Psql -Database "hr_contracts_db" -Sql 'select count(*)::text from "LeaveBalances" b where b."TotalEntitlement" <> coalesce((select sum(e."Days") from "LeaveBalanceEntries" e where e."LeaveBalanceId" = b."Id" and e."Side" = ''Entitlement''), 0) or b."Used" <> coalesce((select sum(e."Days") from "LeaveBalanceEntries" e where e."LeaveBalanceId" = b."Id" and e."Side" = ''Used''), 0);')
+Add-Check "DATA-LEAVE-LEDGER" "Every leave balance equals its ledger lines" 0 $ledgerDifferenceCount ($ledgerDifferenceCount -eq 0)
+
 $offerCount = [int](Invoke-Psql -Database "hr_core_db" -Sql 'select count(*)::text from "OfferLetters";')
 Add-Check "DATA-OFFER" "Offer letters seeded" 3 $offerCount ($offerCount -ge 3)
 

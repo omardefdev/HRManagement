@@ -23,6 +23,20 @@ public class LeavePolicyCreateViewModel
 
     [Display(Name = "ملاحظات")]
     public string? Description { get; set; }
+
+    /// <summary>PLAN-71 (D-71-1): the type counts against a yearly balance (otherwise it is measured by the two limits).</summary>
+    [Display(Name = "يُحتسب من رصيد سنوي")]
+    public bool UsesBalance { get; set; }
+
+    /// <summary>PLAN-71 (P-8): the longest single request; empty, no limit per request.</summary>
+    [Display(Name = "الحد الأقصى للطلب الواحد (أيام)")]
+    [Range(1, 366, ErrorMessage = "الحد بين 1 و366 يوماً")]
+    public int? MaxDaysPerRequest { get; set; }
+
+    /// <summary>PLAN-71 (D-71-3): the year's closing — empty writes nothing; 0 expires what remains; n carries up to n days.</summary>
+    [Display(Name = "الحد الأقصى للترحيل إلى السنة التالية (أيام)")]
+    [Range(0, 366, ErrorMessage = "الحد بين 0 و366 يوماً")]
+    public int? CarryOverMaxDays { get; set; }
 }
 
 public class LeavePolicyEditViewModel : LeavePolicyCreateViewModel

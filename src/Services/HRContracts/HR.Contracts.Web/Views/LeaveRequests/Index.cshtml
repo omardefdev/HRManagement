@@ -1,4 +1,4 @@
-@model IReadOnlyList<LeaveRequest>
+@model HR.Contracts.Application.Features.LeaveRequests.LeaveRequestPage
 @using HRManagement.SharedKernel.Enums
 @using HR.Contracts.Domain.Enums
 @{
@@ -8,11 +8,17 @@
     var statusFilter = ViewBag.StatusFilter as ApprovalStatus?;
     var leaveTypeFilter = ViewBag.LeaveTypeFilter as LeaveType?;
     var filterEmployeeId = ViewBag.EmployeeId as Guid?;
+    var from = ViewBag.From as DateOnly?;
+    var to = ViewBag.To as DateOnly?;
 }
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
         <h3 class="card-title mb-0"><i class="fas fa-calendar-alt"></i> طلبات الإجازة</h3>
-        <a asp-action="Create" class="btn btn-primary btn-sm"><i class="fas fa-plus"></i> طلب جديد</a>
+        <div>
+            <a asp-action="Pending" class="btn btn-outline-success btn-sm"><i class="fas fa-user-check"></i> بانتظار اعتمادي</a>
+            <a asp-action="Integrity" class="btn btn-outline-warning btn-sm"><i class="fas fa-stethoscope"></i> تقرير السلامة</a>
+            <a asp-action="Create" class="btn btn-primary btn-sm"><i class="fas fa-plus"></i> طلب جديد</a>
+        </div>
     </div>
     <div class="card-body">
         @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
@@ -45,14 +51,21 @@
                     }
                 </select>
             </div>
+            <div class="col-auto">
+                <input type="date" name="from" value="@(from is DateOnly f ? Html.HrDateInputValue(f) : null)" class="form-control form-control-sm" aria-label="من تاريخ" />
+            </div>
+            <div class="col-auto">
+                <input type="date" name="to" value="@(to is DateOnly t ? Html.HrDateInputValue(t) : null)" class="form-control form-control-sm" aria-label="إلى تاريخ" />
+            </div>
             <div class="col-auto"><button type="submit" class="btn btn-outline-primary btn-sm"><i class="fas fa-filter"></i> تصفية</button></div>
         </form>
+        <p class="mb-0 text-muted">العدد: @Model.Total — الصفحة @Model.Page من @Model.Pages</p>
     </div>
     <div class="card-body p-0 border-top-0 pt-0">
         <table class="table table-striped mb-0">
             <thead><tr><th>الموظف</th><th>النوع</th><th>من</th><th>إلى</th><th>الأيام</th><th>الحالة</th><th></th></tr></thead>
             <tbody>
-                @foreach (var x in Model)
+                @foreach (var x in Model.Items)
                 {
                     <tr>
                         <td>@await Html.PartialAsync("_EmployeeDisplayName", new EmployeeDisplayNameModel(x.EmployeeId, employeeNames.GetValueOrDefault(x.EmployeeId)))</td>
@@ -79,8 +92,23 @@
                         </td>
                     </tr>
                 }
-                @if (!Model.Any()) { <tr><td colspan="7" class="text-center text-muted py-4">لا توجد طلبات</td></tr> }
+                @if (!Model.Items.Any()) { <tr><td colspan="7" class="text-center text-muted py-4">لا توجد طلبات</td></tr> }
             </tbody>
         </table>
     </div>
+    @if (Model.Pages > 1)
+    {
+        <div class="card-footer d-flex gap-2">
+            @if (Model.Page > 1)
+            {
+                <a asp-action="Index" asp-route-page="@(Model.Page - 1)" asp-route-status="@statusFilter" asp-route-leaveType="@leaveTypeFilter" asp-route-employeeId="@filterEmployeeId"
+                   asp-route-from="@(from is DateOnly pf ? Html.HrDateInputValue(pf) : null)" asp-route-to="@(to is DateOnly pt ? Html.HrDateInputValue(pt) : null)" class="btn btn-outline-secondary btn-sm">السابق</a>
+            }
+            @if (Model.Page < Model.Pages)
+            {
+                <a asp-action="Index" asp-route-page="@(Model.Page + 1)" asp-route-status="@statusFilter" asp-route-leaveType="@leaveTypeFilter" asp-route-employeeId="@filterEmployeeId"
+                   asp-route-from="@(from is DateOnly nf ? Html.HrDateInputValue(nf) : null)" asp-route-to="@(to is DateOnly nt ? Html.HrDateInputValue(nt) : null)" class="btn btn-outline-secondary btn-sm">التالي</a>
+            }
+        </div>
+    }
 </div>

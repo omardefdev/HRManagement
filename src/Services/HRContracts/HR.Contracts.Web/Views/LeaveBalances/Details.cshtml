@@ -1,0 +1,105 @@
+@model HR.Contracts.Domain.Entities.LeaveBalance
+@using HR.Contracts.Domain.Entities
+@using HR.Contracts.Domain.Enums
+@{
+    ViewData["Title"] = "سجل رصيد الإجازة";
+    var lines = ViewBag.Lines as IReadOnlyList<LeaveBalanceEntry> ?? new List<LeaveBalanceEntry>();
+    var adjustments = ViewBag.Adjustments as IReadOnlyList<LeaveBalanceAdjustment> ?? new List<LeaveBalanceAdjustment>();
+    var employeeNames = ViewBag.EmployeeNames as IReadOnlyDictionary<Guid, string> ?? new Dictionary<Guid, string>();
+    var entitlementLines = lines.Where(l => l.Side == LeaveBalanceSide.Entitlement).Sum(l => l.Days);
+    var usedLines = lines.Where(l => l.Side == LeaveBalanceSide.Used).Sum(l => l.Days);
+    var equal = entitlementLines == Model.TotalEntitlement && usedLines == Model.Used;
+}
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h3 class="card-title mb-0"><i class="fas fa-book"></i> سجل رصيد الإجازة</h3>
+        <div>
+            <a asp-action="Adjust" asp-route-id="@Model.Id" class="btn btn-outline-primary btn-sm"><i class="fas fa-sliders-h"></i> تعديل</a>
+            <a asp-action="Index" asp-route-year="@Model.Year" class="btn btn-outline-secondary btn-sm">العودة إلى الأرصدة</a>
+        </div>
+    </div>
+    <div class="card-body">
+        <div class="alert alert-info mb-3">قيم الاستحقاق مؤقتة حتى يصدر الكتالوج القانوني للإجازات؛ وهي مأخوذة من سياسة الإجازة لدى الجهة.</div>
+        <dl class="row mb-0">
+            <dt class="col-sm-3">الموظف</dt>
+            <dd class="col-sm-9">@await Html.PartialAsync("_EmployeeDisplayName", new EmployeeDisplayNameModel(Model.EmployeeId, employeeNames.GetValueOrDefault(Model.EmployeeId)))</dd>
+            <dt class="col-sm-3">نوع الإجازة</dt>
+            <dd class="col-sm-9">@Html.HrEnumDisplay(Model.LeaveType)</dd>
+            <dt class="col-sm-3">السنة</dt>
+            <dd class="col-sm-9">@Model.Year</dd>
+            <dt class="col-sm-3">الاستحقاق</dt>
+            <dd class="col-sm-9">@Model.TotalEntitlement</dd>
+            <dt class="col-sm-3">المستخدم</dt>
+            <dd class="col-sm-9">@Model.Used</dd>
+            <dt class="col-sm-3">المتبقي</dt>
+            <dd class="col-sm-9"><strong>@Model.Remaining</strong></dd>
+            @if (Model.EntitlementFrom is DateOnly from)
+            {
+                <dt class="col-sm-3">يُحتسب الاستحقاق من</dt>
+                <dd class="col-sm-9">@Html.HrDate(from)</dd>
+            }
+            <dt class="col-sm-3">مطابقة السجل</dt>
+            <dd class="col-sm-9">
+                @if (equal)
+                {
+                    <span class="badge bg-success">الرصيد يساوي مجموع حركاته</span>
+                }
+                else
+                {
+                    <span class="badge bg-danger">الرصيد لا يساوي مجموع حركاته (الاستحقاق @entitlementLines، المستخدم @usedLines)</span>
+                }
+            </dd>
+        </dl>
+    </div>
+    <div class="card-body p-0 border-top">
+        <h5 class="px-3 pt-3">الحركات</h5>
+        <table class="table table-striped mb-0">
+            <thead>
+                <tr><th>التاريخ</th><th>نوع الحركة</th><th>الجانب</th><th>الأيام</th><th>المصدر</th><th>المنفّذ</th><th>ملاحظة</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var line in lines)
+                {
+                    <tr>
+                        <td>@Html.HrDateTime(line.CreatedAt)</td>
+                        <td>@Html.HrEnumDisplay(line.Kind)</td>
+                        <td>@Html.HrEnumDisplay(line.Side)</td>
+                        <td>@line.Days</td>
+                        <td>
+                            @Html.HrEnumDisplay(line.Source)
+                            @if (line.Source == LeaveBalanceEntrySource.LeaveRequest && Guid.TryParse(line.SourceRef, out var requestId))
+                            {
+                                <a asp-controller="LeaveRequests" asp-action="Edit" asp-route-id="@requestId" class="ms-1">عرض الطلب</a>
+                            }
+                        </td>
+                        <td>@(line.ActorId is Guid actor ? Html.HrUserName(actor) : "النظام")</td>
+                        <td>@line.Note</td>
+                    </tr>
+                }
+                @if (!lines.Any()) { <tr><td colspan="7" class="text-center text-muted py-4">لا توجد حركات لهذا الرصيد</td></tr> }
+            </tbody>
+        </table>
+    </div>
+    <div class="card-body p-0 border-top">
+        <h5 class="px-3 pt-3">التعديلات</h5>
+        <table class="table table-striped mb-0">
+            <thead>
+                <tr><th>سُجّل</th><th>الأيام</th><th>السبب</th><th>المسجِّل</th><th>الحالة</th><th>صاحب القرار</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var a in adjustments)
+                {
+                    <tr>
+                        <td>@Html.HrDateTime(a.CreatedAt)</td>
+                        <td>@a.Days</td>
+                        <td>@a.Reason</td>
+                        <td>@Html.HrUserName(a.MakerId)</td>
+                        <td>@Html.HrEnumDisplay(a.State)</td>
+                        <td>@(a.DeciderId is Guid decider ? Html.HrUserName(decider) : "—")</td>
+                    </tr>
+                }
+                @if (!adjustments.Any()) { <tr><td colspan="6" class="text-center text-muted py-4">لا توجد تعديلات لهذا الرصيد</td></tr> }
+            </tbody>
+        </table>
+    </div>
+</div>

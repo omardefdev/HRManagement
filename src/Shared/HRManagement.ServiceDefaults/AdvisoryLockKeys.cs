@@ -26,4 +26,8 @@ public static class AdvisoryLockKeys
     public const long SeparationApprovalSweep = 4_001_014;
     /// <summary>PLAN-62: Auth.Directory, the daily reconciliation of leavers' Keycloak users (IdentityLeaverReconciliationJob).</summary>
     public const long IdentityLeaverReconciliation = 4_001_015;
+    /// <summary>PLAN-71: HR.Contracts, the daily count of leave balances that differ from their ledger lines.</summary>
+    public const long LeaveBalanceReconciliation = 4_001_016;
+    /// <summary>PLAN-71: HR.Contracts, the daily opening (and closing) of the leave year for every employee in service.</summary>
+    public const long LeaveYearOpening = 4_001_017;
 }

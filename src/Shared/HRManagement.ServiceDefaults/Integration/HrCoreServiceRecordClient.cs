@@ -13,6 +13,19 @@ public interface IHrCoreServiceRecordClient
 {
     /// <summary>The record, or a refusal that names why it could not be read (D-S2S-4: a check that cannot answer refuses).</summary>
     Task<ServiceRecordLookup> GetAsync(Guid employeeId, DateOnly? asOf, CancellationToken ct = default);
+
+    /// <summary>
+    /// PLAN-71 (P-5): a page of the employees in service of the agency in the caller's flow (<c>GET api/internal/employees/in-service</c>),
+    /// or the reason it could not be read. A job reads every page before it acts; one page that fails fails the agency's run.
+    /// </summary>
+    Task<InServiceLookup> ListInServiceAsync(int skip, int take, CancellationToken ct = default) =>
+        Task.FromResult(InServiceLookup.Refused(HrCoreServiceRecordClient.UnavailableMessage));
+}
+
+/// <summary>A page of an agency's employees in service, or the reason it could not be read.</summary>
+public sealed record InServiceLookup(InServiceEmployeesPage? Page, string? Error)
+{
+    public static InServiceLookup Refused(string error) => new(null, error);
 }
 
 /// <summary>The record, or the reason it could not be read.</summary>
@@ -59,6 +72,35 @@ public sealed class HrCoreServiceRecordClient(IHttpClientFactory httpClientFacto
         catch (JsonException)
         {
             return ServiceRecordLookup.Refused(UnavailableMessage);
+        }
+    }
+
+    public async Task<InServiceLookup> ListInServiceAsync(int skip, int take, CancellationToken ct = default)
+    {
+        var client = httpClientFactory.CreateClient(HttpClientName);
+        if (client.BaseAddress is null)
+            throw new InvalidOperationException($"{HttpClientName} has no base address; register it with {nameof(HrCoreEndpoint)} ({HrCoreEndpoint.Key}).");
+
+        var path = string.Create(CultureInfo.InvariantCulture, $"api/internal/employees/in-service?skip={Math.Max(0, skip)}&take={Math.Max(1, take)}");
+        try
+        {
+            using var response = await client.GetAsync(path, ct);
+            if (!response.IsSuccessStatusCode)
+                return InServiceLookup.Refused($"{UnavailableMessage} ({(int)response.StatusCode})");
+            var page = await response.Content.ReadFromJsonAsync<InServiceEmployeesPage>(JsonOptions, ct);
+            return page is null ? InServiceLookup.Refused(UnavailableMessage) : new InServiceLookup(page, null);
+        }
+        catch (HttpRequestException)
+        {
+            return InServiceLookup.Refused(UnavailableMessage);
+        }
+        catch (TaskCanceledException) when (!ct.IsCancellationRequested)
+        {
+            return InServiceLookup.Refused(UnavailableMessage);
+        }
+        catch (JsonException)
+        {
+            return InServiceLookup.Refused(UnavailableMessage);
         }
     }
 }

@@ -4,6 +4,10 @@ using HRManagement.SharedKernel.Entities;
 
 namespace HR.Contracts.Domain.Entities;
 
+/// <summary>
+/// A leave balance of one employee, type and year. PLAN-71 (§1): its two numbers are the sums of its ledger lines (<see cref="LeaveBalanceEntry"/>)
+/// and only <c>LeaveBalanceLedger</c> changes them.
+/// </summary>
 [Display(Name = "رصيد الإجازات")]
 public class LeaveBalance : BaseEntity
 {
@@ -25,4 +29,12 @@ public class LeaveBalance : BaseEntity
 
     [Display(Name = "المتبقي (أيام)")]
     public int Remaining => TotalEntitlement - Used;
+
+    /// <summary>
+    /// PLAN-71 (P-5, P-6): the date this year's entitlement counts from when it was cut to a service start inside the year (the accrual
+    /// sets it); empty means 1 January — a whole year, as for every balance made before the ledger. The settlement earns the entitlement
+    /// from this date.
+    /// </summary>
+    [Display(Name = "يُحتسب الاستحقاق من")]
+    public DateOnly? EntitlementFrom { get; set; }
 }

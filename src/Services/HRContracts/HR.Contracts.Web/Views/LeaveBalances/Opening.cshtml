@@ -1,0 +1,64 @@
+@model IList<HR.Contracts.Domain.Entities.LeaveOpeningImport>
+@using HR.Contracts.Domain.Enums
+@{
+    ViewData["Title"] = "الأرصدة الافتتاحية";
+    Guid? me = ViewBag.Me as Guid?;
+    var maxBytes = (int)(ViewBag.MaxBytes ?? 0);
+}
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h3 class="card-title mb-0"><i class="fas fa-file-import"></i> الأرصدة الافتتاحية</h3>
+        <a asp-action="Index" class="btn btn-outline-secondary btn-sm">العودة إلى الأرصدة</a>
+    </div>
+    <div class="card-body">
+        @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+        @if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
+        <div class="alert alert-info">
+            ملف CSV بترميز UTF-8 وسطر عناوين: <code>employee_id</code> أو <code>national_id_hash</code>، و<code>leave_type</code>، و<code>year</code>، و<code>entitlement</code>، و<code>used</code>.
+            يفحص التشغيل التجريبي كل سطر ولا يكتب إلا سجل الملف؛ ثم يطبّقه موظف آخر غير رافعه بالملف نفسه. يُطبَّق ملف واحد لكل جهة وسنة، وما يُصحَّح بعده يُصحَّح بتعديل.
+            الحد الأقصى لحجم الملف @(maxBytes / 1024) كيلوبايت.
+        </div>
+        <form asp-action="OpeningDryRun" method="post" enctype="multipart/form-data" class="row g-2 mb-3">
+            @Html.AntiForgeryToken()
+            <div class="col-auto"><input type="file" name="file" accept=".csv,text/csv" class="form-control form-control-sm" required /></div>
+            <div class="col-auto"><button type="submit" class="btn btn-outline-primary btn-sm"><i class="fas fa-vial"></i> تشغيل تجريبي</button></div>
+        </form>
+    </div>
+    <div class="card-body p-0 border-top">
+        <table class="table table-striped mb-0">
+            <thead>
+                <tr><th>رُفع</th><th>الملف</th><th>السنة</th><th>الأسطر</th><th>الأخطاء</th><th>الحالة</th><th>رافع الملف</th><th>المطبِّق</th><th></th></tr>
+            </thead>
+            <tbody>
+                @foreach (var i in Model)
+                {
+                    <tr>
+                        <td>@Html.HrDateTime(i.UploadedAt)</td>
+                        <td>@i.FileName</td>
+                        <td>@i.Year</td>
+                        <td>@i.RowCount</td>
+                        <td>
+                            @i.ErrorCount
+                            @if (!string.IsNullOrEmpty(i.Errors)) { <details><summary>عرض</summary><pre class="mb-0">@i.Errors</pre></details> }
+                        </td>
+                        <td>@Html.HrEnumDisplay(i.State)</td>
+                        <td>@Html.HrUserName(i.UploadedBy)</td>
+                        <td>@(i.AppliedBy is Guid by ? Html.HrUserName(by) : "—")</td>
+                        <td>
+                            @if (i.State == LeaveOpeningImportState.Ready && i.UploadedBy != me)
+                            {
+                                <form asp-action="OpeningApply" method="post" enctype="multipart/form-data" class="d-flex gap-1" data-hr-confirm="تطبيق ملف الأرصدة الافتتاحية؟ لا يُطبَّق ملف ثانٍ لهذه السنة." data-hr-confirm-variant="danger">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="importId" value="@i.Id" />
+                                    <input type="file" name="file" accept=".csv,text/csv" class="form-control form-control-sm" required />
+                                    <button type="submit" class="btn btn-success btn-xs">تطبيق</button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+                @if (!Model.Any()) { <tr><td colspan="9" class="text-center text-muted py-4">لا توجد ملفات أرصدة افتتاحية بعد</td></tr> }
+            </tbody>
+        </table>
+    </div>
+</div>

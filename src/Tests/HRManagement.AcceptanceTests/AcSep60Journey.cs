@@ -23,12 +23,36 @@ internal sealed class ScreenSession : IDisposable
 
     public string Persona { get; }
 
+    /// <summary>How many times a request of any session met the gateway's rate limit (429) and waited before it was sent again.</summary>
+    public static int RateLimitWaits => _rateLimitWaits;
+
+    private static int _rateLimitWaits;
+
+    /// <summary>
+    /// PLAN-71: the gateway limits each signed-in user's requests per minute (600); a bulk scenario (AC-LVA-71g's 150 requests) meets 429
+    /// and, as any client should and as <see cref="PayrollCycleDriver"/> does, waits as long as Retry-After says (or a few seconds) and
+    /// sends the same request again. A 429 is the gateway's refusal before the request reaches a service, so sending it again is safe.
+    /// </summary>
+    private static async Task<HttpResponseMessage> PacedAsync(Func<Task<HttpResponseMessage>> send)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            var response = await send();
+            if (response.StatusCode != HttpStatusCode.TooManyRequests || attempt >= 60)
+                return response;
+            var wait = response.Headers.RetryAfter?.Delta ?? TimeSpan.FromSeconds(5);
+            response.Dispose();
+            Interlocked.Increment(ref _rateLimitWaits);
+            await Task.Delay(wait < TimeSpan.FromSeconds(1) ? TimeSpan.FromSeconds(1) : wait);
+        }
+    }
+
     public static async Task<ScreenSession> OpenAsync(string persona, EvidenceRecorder recorder) =>
         new(await AcS2s42TrustBoundaryTests.UiClientAsync(persona), recorder, persona);
 
     public async Task<ScreenPage> GetAsync(string step, string path)
     {
-        using var response = await _http.GetAsync(path);
+        using var response = await PacedAsync(() => _http.GetAsync(path));
         var html = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync());
         _recorder.CaptureHttp($"{step}-{Persona}", "GET", "/" + path.TrimStart('/'), (int)response.StatusCode);
         return new ScreenPage(response.StatusCode, response.Headers.Location?.OriginalString, html, AcS2s42TrustBoundaryTests.Alerts(html));
@@ -42,7 +66,7 @@ internal sealed class ScreenSession : IDisposable
         bool requireToken = true)
     {
         string? token = null;
-        using (var page = await _http.GetAsync(tokenPage))
+        using (var page = await PacedAsync(() => _http.GetAsync(tokenPage)))
         {
             var raw = await page.Content.ReadAsStringAsync();
             if (page.StatusCode == HttpStatusCode.OK)
@@ -73,7 +97,7 @@ internal sealed class ScreenSession : IDisposable
 
     private async Task<(string Url, Dictionary<string, string> Fields)?> FindRenderedAsync(string page, string sepAction, string? item)
     {
-        using var response = await _http.GetAsync(page);
+        using var response = await PacedAsync(() => _http.GetAsync(page));
         var raw = await response.Content.ReadAsStringAsync();
         Assert.True(response.StatusCode == HttpStatusCode.OK, $"GET {page} as {Persona}: {(int)response.StatusCode}");
         foreach (Match form in Regex.Matches(raw, @"<form\b[^>]*>.*?</form>", RegexOptions.Singleline | RegexOptions.IgnoreCase))
@@ -106,13 +130,13 @@ internal sealed class ScreenSession : IDisposable
         if (token is not null)
             form["__RequestVerificationToken"] = token;
         var target = path.StartsWith('/') ? path : "/" + path;
-        using var posted = await _http.PostAsync(target, new FormUrlEncodedContent(form));
+        using var posted = await PacedAsync(() => _http.PostAsync(target, new FormUrlEncodedContent(form)));
         var status = posted.StatusCode;
         var location = posted.Headers.Location?.OriginalString;
         var html = WebUtility.HtmlDecode(await posted.Content.ReadAsStringAsync());
         if ((int)status is >= 300 and < 400 && location is not null)
         {
-            using var landed = await _http.GetAsync(location);
+            using var landed = await PacedAsync(() => _http.GetAsync(location));
             html = WebUtility.HtmlDecode(await landed.Content.ReadAsStringAsync());
         }
 

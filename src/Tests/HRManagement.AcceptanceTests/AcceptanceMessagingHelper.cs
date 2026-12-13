@@ -16,7 +16,8 @@ public static class AcceptanceMessagingHelper
         Guid tenantId,
         string correlationId,
         Guid? messageId = null,
-        int duplicateCount = 1)
+        int duplicateCount = 1,
+        Guid? primaryOrgUnitId = null)
     {
         var (bus, provider) = await ConnectBusAsync();
         try
@@ -35,7 +36,7 @@ public static class AcceptanceMessagingHelper
                     NationalIdHash = hash,
                     EmploymentType = "Permanent",
                     TenantId = tenantId,
-                    PrimaryOrgUnitId = (Guid?)null,
+                    PrimaryOrgUnitId = primaryOrgUnitId,
                     CorrelationId = correlationId
                 }, ctx =>
                 {

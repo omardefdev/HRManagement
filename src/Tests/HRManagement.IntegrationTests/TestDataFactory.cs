@@ -69,17 +69,6 @@ public static class TestDataFactory
             ServiceTransactionId = serviceTransactionId
         };
 
-    public static LeaveBalance CreateLeaveBalance(Guid employeeId, LeaveType leaveType, int year, int totalEntitlement, int used = 0) =>
-        new()
-        {
-            Id = Guid.NewGuid(),
-            EmployeeId = employeeId,
-            LeaveType = leaveType,
-            Year = year,
-            TotalEntitlement = totalEntitlement,
-            Used = used
-        };
-
     public static AdvanceRequest CreatePendingAdvance(Guid employeeId, decimal amount, Guid? serviceTransactionId = null) =>
         new()
         {

@@ -403,9 +403,11 @@ internal static partial class AcceptanceLeaverFixture
             $"SELECT (\"RevokedAt\" IS NOT NULL)::text || '|' || COALESCE(\"RevokedBySeparationId\"::text,'') FROM \"SystemPermissionRecords\" WHERE \"Id\"='{permission:D}';");
 
     /// <summary>
-    /// PLAN-63 (P-10): the copy's requests, by HR.Contracts' maker and checker — an annual balance for the leaves' years (LeaveBalances/Create);
-    /// a leave starting at least fourteen days ahead (the leave policy's notice) approved by the checker, and a later one left pending
-    /// (LeaveRequests/Create; two working days each, Sunday and Monday); an advance left pending (AdvanceRequests/Create).
+    /// PLAN-63 (P-10): the copy's requests, by HR.Contracts' maker and checker — a leave starting at least fourteen days ahead (the leave
+    /// policy's notice) approved by the checker, and a later one left pending (LeaveRequests/Create; two working days each, Sunday and
+    /// Monday); an advance left pending (AdvanceRequests/Create). PLAN-71 (P-13): the approved leave's year has the copy's annual balance from
+    /// the accrual at hire (waited for), or made on the Create page when the accrual did not open that year; when the accrual's proportion
+    /// holds fewer than the leave's days, the maker records an adjustment and the checker approves it — no balance is typed by one person.
     /// </summary>
     public static async Task<LeaverRequests> RequestsAsync(LeaverCopy copy, EvidenceRecorder recorder)
     {
@@ -413,17 +415,12 @@ internal static partial class AcceptanceLeaverFixture
         var pendingStart = approvedStart.AddDays(7);
         const int days = 2;
         using var maker = await ScreenSession.OpenAsync("a-contracts-maker", recorder);
-        foreach (var year in new[] { approvedStart.Year, pendingStart.Year }.Distinct())
+        using (var balanceChecker = await ScreenSession.OpenAsync("a-contracts-checker", recorder))
         {
-            var balance = await maker.PostAsync($"balance-{copy.Label}-{year}", "ui/hr-contracts/LeaveBalances/Create", "ui/hr-contracts/LeaveBalances/Create",
-                new Dictionary<string, string>
-                {
-                    ["EmployeeId"] = copy.EmployeeId.ToString("D"),
-                    ["LeaveType"] = "Annual",
-                    ["Year"] = year.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                    ["TotalEntitlement"] = "30"
-                });
-            Assert.True((int)balance.Status is >= 300 and < 400, $"LeaveBalances/Create: {(int)balance.Status} {balance.Alerts} {SeparationJourney.ValidationErrors(balance.Html)}");
+            var balance = await AcceptanceLeaveBalances.EnsureRemainingAsync(maker, balanceChecker, copy.EmployeeId, approvedStart.Year, days,
+                $"{Marker63}: رصيد يكفي إجازة النسخة", $"balance-{copy.Label}-{approvedStart.Year}");
+            Assert.True(balance is not null, $"{copy.Label} has no annual balance of {approvedStart.Year}.");
+            Assert.Equal(0, balance!.Used);
         }
 
         var approved = await LeaveAsync(maker, copy, approvedStart, approvedStart.AddDays(days - 1), days, "approved");

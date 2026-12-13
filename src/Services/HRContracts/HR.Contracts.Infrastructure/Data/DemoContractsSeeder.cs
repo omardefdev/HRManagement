@@ -1,3 +1,4 @@
+using HR.Contracts.Application.Services;
 using HR.Contracts.Domain.Entities;
 using HR.Contracts.Domain.Enums;
 using HR.Contracts.Domain.Services;
@@ -286,16 +287,18 @@ public static class DemoContractsSeeder
         if (await db.LeavePolicies.AnyAsync(ct))
             return;
 
-        var policies = new (LeaveType Type, int MaxDays, bool Medical, bool Paid, int Notice, string Desc)[]
+        // PLAN-71 (D-71-1, P-8): Annual alone uses a balance; each type's longest request is the limit the approval applied from code
+        // before PLAN-71 (the migration gives an older database the same values); no carry-over until the legal catalog.
+        var policies = new (LeaveType Type, int MaxDays, bool Medical, bool Paid, int Notice, string Desc, bool UsesBalance, int MaxPerRequest)[]
         {
-            (LeaveType.Annual, 30, false, true, 7, "إجازة سنوية اعتيادية"),
-            (LeaveType.Sick, 15, true, true, 0, "إجازة مرضية بتقرير طبي"),
-            (LeaveType.Unpaid, 90, false, false, 14, "إجازة بدون راتب"),
-            (LeaveType.Maternity, 120, true, true, 30, "إجازة أمومة"),
-            (LeaveType.Other, 10, false, true, 3, "إجازات أخرى"),
+            (LeaveType.Annual, 30, false, true, 7, "إجازة سنوية اعتيادية", true, 30),
+            (LeaveType.Sick, 15, true, true, 0, "إجازة مرضية بتقرير طبي", false, 15),
+            (LeaveType.Unpaid, 90, false, false, 14, "إجازة بدون راتب", false, 60),
+            (LeaveType.Maternity, 120, true, true, 30, "إجازة أمومة", false, 90),
+            (LeaveType.Other, 10, false, true, 3, "إجازات أخرى", false, 30),
         };
 
-        foreach (var (type, maxDays, medical, paid, notice, desc) in policies)
+        foreach (var (type, maxDays, medical, paid, notice, desc, usesBalance, maxPerRequest) in policies)
         {
             db.LeavePolicies.Add(new LeavePolicy
             {
@@ -307,6 +310,8 @@ public static class DemoContractsSeeder
                 IsPaid = paid,
                 MinNoticeDays = notice,
                 Description = desc,
+                UsesBalance = usesBalance,
+                MaxDaysPerRequest = maxPerRequest,
                 CreatedAt = now,
                 UpdatedAt = now,
             });
@@ -322,25 +327,24 @@ public static class DemoContractsSeeder
         CancellationToken ct)
     {
         var year = now.Year;
+        var repository = new Repositories.ContractsRepository(db);
 
         for (var i = 0; i < DemoSeedIds.EmployeeCount; i++)
         {
             if (!DemoSeedIds.IsActiveEmployee(i))
                 continue;
 
+            // PLAN-71 (P-5): the seed's balances go through the ledger like every other: an Opening line for the entitlement and, when
+            // the seed gives used days, a Debit line for them (the seed's used days have no leave requests of their own).
             var used = rng.Next(0, 16);
-            db.LeaveBalances.Add(new LeaveBalance
-            {
-                Id = DemoSeedIds.Named($"leave-bal-{i}-{year}"),
-                TenantId = TenantId,
-                EmployeeId = DemoSeedIds.EmployeeId(i),
-                LeaveType = LeaveType.Annual,
-                Year = year,
-                TotalEntitlement = 30,
-                Used = used,
-                CreatedAt = now,
-                UpdatedAt = now,
-            });
+            await LeaveBalanceLedger.CreateAsync(
+                repository,
+                new LeaveBalanceOpening(DemoSeedIds.EmployeeId(i), LeaveType.Annual, year, 30,
+                    TenantId: TenantId, BalanceId: DemoSeedIds.Named($"leave-bal-{i}-{year}"), CreatedAtUtc: now),
+                LeaveBalanceEntryKind.Opening,
+                new LeaveBalanceMovement(LeaveBalanceEntrySource.Seed, "demo-seed"),
+                ct,
+                usedDays: used);
         }
 
         await db.SaveChangesAsync(ct);

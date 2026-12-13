@@ -1,0 +1,48 @@
+@model IList<HR.Contracts.Application.Services.LeaveBalanceDifference>
+@{
+    ViewData["Title"] = "فروقات سجل الأرصدة";
+    var employeeNames = ViewBag.EmployeeNames as IReadOnlyDictionary<Guid, string> ?? new Dictionary<Guid, string>();
+    var total = (int)(ViewBag.Total ?? 0);
+    var page = (int)(ViewBag.Page ?? 1);
+    var pageSize = (int)(ViewBag.PageSize ?? 100);
+}
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h3 class="card-title mb-0"><i class="fas fa-not-equal"></i> فروقات سجل الأرصدة</h3>
+        <a asp-action="Index" class="btn btn-outline-secondary btn-sm">العودة إلى الأرصدة</a>
+    </div>
+    <div class="card-body">
+        <p class="mb-0">الأرصدة التي لا يساوي استحقاقها أو مستخدمها مجموع حركاتها في السجل. لا يصحّح النظام أي فرق تلقائياً: يُفسَّر الفرق بتعديل يسجّله موظف ويعتمده آخر، أو بإصلاح الطلب في تقرير سلامة الطلبات.</p>
+        <p class="mb-0 mt-2">العدد: <strong>@total</strong></p>
+    </div>
+    <div class="card-body p-0 border-top">
+        <table class="table table-striped mb-0">
+            <thead>
+                <tr><th>الموظف</th><th>نوع الإجازة</th><th>السنة</th><th>الاستحقاق</th><th>مجموع حركات الاستحقاق</th><th>المستخدم</th><th>مجموع حركات المستخدم</th><th></th></tr>
+            </thead>
+            <tbody>
+                @foreach (var d in Model)
+                {
+                    <tr>
+                        <td>@await Html.PartialAsync("_EmployeeDisplayName", new EmployeeDisplayNameModel(d.EmployeeId, employeeNames.GetValueOrDefault(d.EmployeeId)))</td>
+                        <td>@Html.HrEnumDisplay(d.LeaveType)</td>
+                        <td>@d.Year</td>
+                        <td>@d.TotalEntitlement</td>
+                        <td>@d.EntitlementLines</td>
+                        <td>@d.Used</td>
+                        <td>@d.UsedLines</td>
+                        <td><a asp-action="Details" asp-route-id="@d.BalanceId">السجل</a></td>
+                    </tr>
+                }
+                @if (!Model.Any()) { <tr><td colspan="8" class="text-center text-muted py-4">لا توجد فروقات: كل رصيد يساوي مجموع حركاته</td></tr> }
+            </tbody>
+        </table>
+    </div>
+    @if (total > pageSize)
+    {
+        <div class="card-footer d-flex gap-2">
+            @if (page > 1) { <a asp-action="Differences" asp-route-page="@(page - 1)" class="btn btn-outline-secondary btn-sm">السابق</a> }
+            @if (page * pageSize < total) { <a asp-action="Differences" asp-route-page="@(page + 1)" class="btn btn-outline-secondary btn-sm">التالي</a> }
+        </div>
+    }
+</div>
