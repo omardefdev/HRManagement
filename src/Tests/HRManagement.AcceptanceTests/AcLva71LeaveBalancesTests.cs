@@ -502,10 +502,12 @@ public class AcLva71LeaveBalancesTests
         using var maker = await ScreenSession.OpenAsync(Maker, s.Recorder);
         using var checker = await ScreenSession.OpenAsync(Checker, s.Recorder);
         var created = new List<Guid>();
+        // This run's own tag: a run stopped before its cleanup leaves its requests, and the next run counts only its own.
+        var run = Guid.NewGuid().ToString("N")[..8];
         try
         {
             foreach (var (employee, i) in chosen.Select((e, i) => (e, i)))
-                created.Add(await LeaveAsync(maker, employee, "Annual", day, day, $"{Marker}g-{i:D3}", $"pending-{i:D3}"));
+                created.Add(await LeaveAsync(maker, employee, "Annual", day, day, $"{Marker}g-{run}-{i:D3}", $"pending-{i:D3}"));
 
             // The approver's queue, oldest first: every one of the 150 is there, in the order they were recorded.
             var positions = new Dictionary<Guid, int>();
@@ -558,7 +560,7 @@ public class AcLva71LeaveBalancesTests
                 await maker.PostAsync($"delete-{id:N}"[..15], "ui/hr-contracts/LeaveRequests", $"ui/hr-contracts/LeaveRequests/Delete/{id:D}");
         }
 
-        Assert.Equal("0", await Db($"SELECT count(*) FROM \"LeaveRequests\" WHERE \"Notes\" LIKE '{Marker}g-%' AND \"Status\" = 'Pending';"));
+        Assert.Equal("0", await Db($"SELECT count(*) FROM \"LeaveRequests\" WHERE \"Notes\" LIKE '{Marker}g-{run}-%' AND \"Status\" = 'Pending';"));
         s.Recorder.WriteResult("Pass");
     }
 
