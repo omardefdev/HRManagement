@@ -215,7 +215,8 @@ public sealed class Ops039KeycloakRealmImportTests : IClassFixture<Ops039Keycloa
 
         var scopes = (await _f.AdminGetAsync("/client-scopes")).EnumerateArray().Select(s => s.GetProperty("name").GetString()).ToHashSet();
         Assert.All(_f.Matrix.Scopes.Keys, s => Assert.Contains(s, scopes));
-        Assert.Equal(9, _f.Matrix.Scopes.Count);
+        // PLAN-72 (D-72-4) added hr-contracts.lookup (HR.Movements reads an open separation from HR.Contracts): ten scopes.
+        Assert.Equal(10, _f.Matrix.Scopes.Count);
     }
 
     [Trait("Category", "Testcontainers")]

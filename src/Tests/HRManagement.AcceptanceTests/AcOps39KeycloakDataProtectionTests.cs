@@ -357,7 +357,8 @@ public class AcOps39KeycloakDataProtectionTests
         foreach (var id in serviceClients.Append("hr-gateway-client").Append("directory-sync"))
             Assert.True(clients.ContainsKey(id), $"client {id} missing");
         Assert.All(matrixScopes, s => Assert.Contains(s, scopes));
-        Assert.Equal(9, matrixScopes.Count);
+        // PLAN-72 (D-72-4) added hr-contracts.lookup (HR.Movements reads an open separation from HR.Contracts): ten scopes.
+        Assert.Equal(10, matrixScopes.Count);
         // The Acceptance exception (the harness signs personas in with the password grant).
         var gatewayPasswordGrantInAcceptance = (bool)clients["hr-gateway-client"]["directAccessGrantsEnabled"]!;
         Assert.True(gatewayPasswordGrantInAcceptance);
