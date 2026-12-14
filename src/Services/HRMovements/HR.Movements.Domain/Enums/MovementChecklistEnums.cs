@@ -6,7 +6,7 @@ public enum MovementKind
 {
     [Display(Name = "نقل")]
     Transfer = 0,
-    [Display(Name = "إعارة")]
+    [Display(Name = "انتداب")]
     Secondment = 1,
     [Display(Name = "إعارة")]
     Loan = 2,

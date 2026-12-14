@@ -34,6 +34,8 @@ public static class ServiceApiAudiences
     public const string AuthDirectory = "api-auth-directory";
     public const string FileStorage = "api-file-storage";
     public const string Payroll = "api-payroll";
+    /// <summary>PLAN-72 (P-6): HR.Contracts as a resource server (its first service route: an employee's open separation).</summary>
+    public const string HrContracts = "api-hr-contracts";
 }
 
 /// <summary>OAuth scopes granted to service accounts for S2S calls (IAM-004).</summary>
@@ -51,6 +53,8 @@ public static class ServiceScopes
     public const string PayrollGradesRead = "payroll.grades.read";
     /// <summary>PLAN-30 (FS-030): HR.Core relays anonymous candidate documents to File.Storage.</summary>
     public const string FileStorageServiceUpload = "file-storage.service-upload";
+    /// <summary>PLAN-72 (P-6): HR.Movements reads whether an employee has an open separation record in HR.Contracts.</summary>
+    public const string HrContractsLookup = "hr-contracts.lookup";
 }
 
 /// <summary>Authorization policy names for service-to-service endpoints (IAM-004).</summary>
@@ -78,4 +82,10 @@ public static class ServicePolicies
 
     /// <summary>PLAN-69 (P-5): HR.Core's list of agencies and their states (<c>GET api/internal/agencies</c>), for each service's registry.</summary>
     public const string HrCoreAgencyDirectory = "Service.HrCoreAgencyDirectory";
+
+    /// <summary>PLAN-72 (P-6): whether an employee may be moved (<c>GET api/internal/employees/{id}/movement-eligibility</c>), for HR.Movements alone.</summary>
+    public const string HrCoreMovementEligibilityS2S = "Service.HrCoreMovementEligibility";
+
+    /// <summary>PLAN-72 (P-6): whether an employee has an open separation record (<c>GET api/internal/employees/{id}/open-separation</c> in HR.Contracts), for HR.Movements alone.</summary>
+    public const string ContractsOpenSeparationS2S = "Service.ContractsOpenSeparation";
 }

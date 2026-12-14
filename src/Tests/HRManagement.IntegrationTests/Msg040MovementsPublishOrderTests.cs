@@ -72,7 +72,7 @@ public sealed class Msg040MovementsPublishOrderTests
         await db.SaveChangesAsync();
         probe.Clear();
 
-        var controller = WithUser(new PromotionRequestsController(db, probe.Publish, Mock.Of<IHrCoreActiveRegimeClient>()), Guid.NewGuid());
+        var controller = WithUser(new PromotionRequestsController(db, probe.Publish, Mock.Of<IHrCoreActiveRegimeClient>(), Mov072GuardForTests.For(db)), Guid.NewGuid());
         var result = await controller.Execute(promotion.Id);
 
         Assert.IsType<RedirectToActionResult>(result);
@@ -99,7 +99,7 @@ public sealed class Msg040MovementsPublishOrderTests
         await db.SaveChangesAsync();
         probe.Clear();
 
-        var controller = WithUser(new DelegationRequestsController(db, probe.Publish), Guid.NewGuid());
+        var controller = WithUser(new DelegationRequestsController(db, probe.Publish, Mov072GuardForTests.For(db)), Guid.NewGuid());
         var result = await controller.Execute(delegation.Id);
 
         Assert.IsType<RedirectToActionResult>(result);

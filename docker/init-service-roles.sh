@@ -39,4 +39,8 @@ while IFS='|' read -r bundle base db prefix; do
   fi
 done < "$BOOTSTRAP_DIR/postgres-roles.conf"
 
+# PLAN-72 (P-5): the extensions hr_movements_db's migrations need and its migrator may not create (the same SQL as
+# bootstrap.sh step 3).
+psql -X -q -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname hr_movements_db -f "$BOOTSTRAP_DIR/ensure-extensions.sql"
+
 echo "IAM-004: PostgreSQL service roles ready."

@@ -26,10 +26,7 @@ public static class MovementRegimeValidationService
     public static string? ValidatePreservingMovement(string movementCode, string? targetRegimeId) =>
         ServiceRegimeMovementRules.ValidateRegimeChangeFields(movementCode, targetRegimeId, null);
 
+    /// <summary>PLAN-72: one definition, shared with the conflict rules (a pending promotion meets a cross-regime transfer).</summary>
     public static bool IsCrossRegimeTransfer(TransferRequest transfer) =>
-        !string.IsNullOrWhiteSpace(transfer.TargetLegalRegimeId)
-        && !string.Equals(
-            transfer.SourceLegalRegimeId,
-            transfer.TargetLegalRegimeId,
-            StringComparison.OrdinalIgnoreCase);
+        HR.Movements.Domain.Services.MovementConflictRules.IsCrossRegime(transfer.SourceLegalRegimeId, transfer.TargetLegalRegimeId);
 }

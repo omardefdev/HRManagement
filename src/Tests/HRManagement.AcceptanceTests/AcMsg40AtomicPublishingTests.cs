@@ -87,9 +87,16 @@ public class AcMsg40AtomicPublishingTests
 
     private static async Task<Guid> OpenEmployeeAsync()
     {
+        // PLAN-72 (P-11): executing a promotion now asks the employee's owners whether he may be moved (D-72-3): the employee is an
+        // active one (his open record as before), and one without an open separation record.
+        var leaving = (await SqlTextAsync("hr_contracts_db",
+            "SELECT COALESCE(string_agg(DISTINCT \"EmployeeId\"::text, ','), '') FROM \"SeparationRecords\" " +
+            "WHERE \"Status\" IN ('Draft', 'PendingApproval', 'Approved', 'Executing', 'AwaitingIntervention', 'Compensating');"))
+            .Split(',', StringSplitOptions.RemoveEmptyEntries).Select(x => $"'{x}'").DefaultIfEmpty("'00000000-0000-0000-0000-000000000000'");
         var text = await SqlTextAsync("hr_core_db",
-            $"SELECT \"EmployeeId\" FROM \"EmploymentRecords\" WHERE \"EndDate\" IS NULL AND \"TenantId\" = '{TenantA:D}' " +
-            "ORDER BY \"EmployeeId\" LIMIT 1;");
+            $"SELECT r.\"EmployeeId\" FROM \"EmploymentRecords\" r JOIN \"Employees\" e ON e.\"Id\" = r.\"EmployeeId\" " +
+            $"WHERE r.\"EndDate\" IS NULL AND r.\"TenantId\" = '{TenantA:D}' AND e.\"CurrentStatus\" = 0 " +
+            $"AND r.\"EmployeeId\"::text NOT IN ({string.Join(",", leaving)}) ORDER BY r.\"EmployeeId\" LIMIT 1;");
         Assert.True(Guid.TryParse(text, out var id), $"No employee with an open employment record in agency A: {text}");
         return id;
     }

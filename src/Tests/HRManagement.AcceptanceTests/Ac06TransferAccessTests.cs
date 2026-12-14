@@ -33,8 +33,9 @@ public class Ac06TransferAccessTests
         var tag = V1Evidence.RunTag("AC-06");
         s.Steps("""
             1. hr_core_db: a seeded employee of BR1's subtree, active, classified law50, not one of the seed's fixed ids, with no
-               movement the execute gate refuses (hr_movements_db: a transfer pending, approved or executed, a secondment or a loan
-               approved or active) and no separation (hr_contracts_db), at random among them: a different one each run.
+               open movement the gate meets (hr_movements_db: a transfer approved and not executed; a secondment, loan or delegation
+               approved or active whose last day is today or later) and no open separation record (hr_contracts_db), at random among
+               them: a different one each run.
             2. Before: br1-mgr's lookup of him -> 200, br2-mgr's -> 403.
             3. a-movements records a transfer BR1 -> BR2 effective today; a-management-approver approves it (another person); a-movements
                executes it.
@@ -131,18 +132,23 @@ public class Ac06TransferAccessTests
             $"WHERE e.\"TenantId\"='{AcceptanceSeedIds.AgencyAId:D}' AND e.\"CurrentStatus\" = 0 AND lower(r.\"Status\") = 'active' AND r.\"LegalRegimeId\" = 'law50' " +
             "AND o.\"MaterializedPath\" LIKE (SELECT COALESCE(NULLIF(\"MaterializedPath\", ''), '/' || \"Id\"::text || '/') FROM \"OrgUnits\" " +
             $"WHERE \"Id\"='{AcceptanceSeedIds.Br1OrgUnitId:D}') || '%' AND e.\"Id\"::text NOT IN ({fixedIds}) ORDER BY random() LIMIT 40) x;");
-        // The execute gate (MovementWorkflowRules.HasConcurrentMovementConflict) refuses an employee with another transfer Approved (1)
-        // or Executed (4), or a secondment or a loan Approved (1) or Active (2), none cancelled; the acceptance seed gives some
-        // employees such movements (DemoMovementsSeeder). A pending transfer (0) is left out too, as before. In main's run 48665817885
-        // the repeat pass's execute redirected, the request stayed Approved and no saga started; this pick did not rule the conflict
-        // out, and the check after the execute names the gate if any refuses again.
+        // PLAN-72 (P-11): the old execute gate counted any other transfer approved or executed, and any secondment or loan approved or
+        // active, with no dates (main's run 48665817885 met it), so this pick left out every employee with a movement. The new gate
+        // refuses only an open movement the transfer meets (D-72-1, D-72-2): a transfer approved and not executed, or a secondment, loan
+        // or delegation approved or active whose last day is on or after today (the transfer's effective date); and an open separation
+        // record or a status that stops a movement (D-72-3; the pick takes active employees only). The pick leaves out exactly those
+        // and nothing more: an employee with an executed transfer, a closed or past temporary movement, or a pending request stays a
+        // candidate, so a conflict the new gate would raise wrongly is not hidden. The check after the execute still names any refusal.
+        var today = DateTime.UtcNow.Date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
         var moving = await V1Evidence.IdsAsync(MovementsDb,
             "SELECT COALESCE(string_agg(DISTINCT x.id, ','), '') FROM (" +
-            "SELECT \"EmployeeId\"::text AS id FROM \"TransferRequests\" WHERE NOT \"IsCancelled\" AND \"Status\" IN (0, 1, 4) " +
-            "UNION SELECT \"EmployeeId\"::text FROM \"SecondmentRequests\" WHERE NOT \"IsCancelled\" AND \"Status\" IN (1, 2) " +
-            "UNION SELECT \"EmployeeId\"::text FROM \"LoanAssignmentRequests\" WHERE NOT \"IsCancelled\" AND \"Status\" IN (1, 2)) x;");
+            "SELECT \"EmployeeId\"::text AS id FROM \"TransferRequests\" WHERE NOT \"IsCancelled\" AND \"Status\" = 1 " +
+            $"UNION SELECT \"EmployeeId\"::text FROM \"SecondmentRequests\" WHERE NOT \"IsCancelled\" AND \"Status\" IN (1, 2) AND \"EndDate\" >= '{today}' " +
+            $"UNION SELECT \"EmployeeId\"::text FROM \"LoanAssignmentRequests\" WHERE NOT \"IsCancelled\" AND \"Status\" IN (1, 2) AND \"EndDate\" >= '{today}' " +
+            $"UNION SELECT \"EmployeeId\"::text FROM \"DelegationRequests\" WHERE NOT \"IsCancelled\" AND \"Status\" IN (1, 2) AND \"EndDate\" >= '{today}') x;");
         var leaving = await V1Evidence.IdsAsync("hr_contracts_db",
-            "SELECT COALESCE(string_agg(DISTINCT \"EmployeeId\"::text, ','), '') FROM \"SeparationRecords\";");
+            "SELECT COALESCE(string_agg(DISTINCT \"EmployeeId\"::text, ','), '') FROM \"SeparationRecords\" " +
+            "WHERE \"Status\" IN ('Draft', 'PendingApproval', 'Approved', 'Executing', 'AwaitingIntervention', 'Compensating');");
         var pick = candidates.Split(',', StringSplitOptions.RemoveEmptyEntries)
             .Select(c => c.Split(':'))
             .Select(p => (Employee: Guid.Parse(p[0]), Unit: Guid.Parse(p[1])))

@@ -182,7 +182,7 @@
 ## FUN-003 — إغلاق النقل والانتداب والإعارة
 
 - **الأولوية/الحجم/المسؤول:** P3 / L / HR Movements + Payroll
-- **الحالة:** Blocked — لا دليل حي (PLAN-65، D-V1-1): AC-06 وAC-IAM-50 يثبتان النقل وحده؛ الانتداب والإعارة والترفيع بلا AC حي. الحالة السابقة: **Done**
+- **الحالة:** Blocked — لا دليل حي لكل النطاق (PLAN-65، D-V1-1): AC-06 وAC-IAM-50 يثبتان النقل؛ AC-MOV-72 (PLAN-72) يثبت النقل المتكرر والانتداب واعتماده وتفعيله وبوابة التعارض وأهلية الموظف؛ الإعارة وتنفيذ الترفيع بلا AC حي، وحزمة UAT بلا توقيع (D-V1-2). الحالة السابقة: **Done**
 - **النطاق:** source/target authority؛ effective date؛ checklist؛ soft-cancel/compensate؛ SoD انتداب/إعارة؛ إنهاء restore؛ conflict gate؛ Loan event-hardened.
 - **معايير القبول:** لا نقل دون صلاحية على المصدر والهدف؛ الأثر المالي والوظيفي متزامنان أو حالة معلقة واضحة؛ لا forged approver؛ انتهاء الانتداب يعيد الحالة الصحيحة؛ تقارير الجهة صحيحة.
 - **التحقق:** cross-tenant/branch tests، concurrent movement، effective-date cases.
@@ -191,7 +191,8 @@
   - ADR + مصفوفة رحلات Transfer/Secondment/Loan (`docs/fun-movements/`)
   - `MovementChecklist` + سلطة مصدر/هدف AND + SoD Secondment/Loan
   - soft-cancel + `ICancel*Saga` + Compensate + interventions Cancel
-  - EffectiveDate/future gate + تعارض حركة + Close/`ILoanAssignmentEnded`
+  - EffectiveDate/future gate + Close/`ILoanAssignmentEnded`
+  - PLAN-72: بوابة تعارض صحيحة للأنواع الخمسة — تعريف واحد للحركة المفتوحة وجدول واحد للتعارض (`MovementConflictRules`)، حارس واحد بقفل لكل موظف عند كل اعتماد وتنفيذ وتفعيل وفي قناة الملحمة (`MovementConflictGuard`)، نقل مفتوح واحد لكل موظف وفترات غير متداخلة لكل نوع مؤقت بقيود قاعدة البيانات (MOV072)، أهلية الموظف من مالكيها (HR.Core وHR.Contracts) ورفض عند تعذّر القراءة، ولوحة ما سيقابله القرار؛ AC-MOV-72a..f Pass في تشغيل الـ PR #78 (ci 49362426659؛ الدليل مجلد AC-MOV-72 في artifact التشغيل، ثم تشغيل `main` الكامل الأول بعد الدمج)، وحيّ على خادم العرض منذ 2026-12-14 (`9aa0aade1d53`؛ الترحيل والفهرس والقيود الثلاثة، وفحصا الخادم Pass) — reports/plan72-final-report.md
   - [FUN_003_RECONCILIATION_CHECKLIST.md](../FUN_003_RECONCILIATION_CHECKLIST.md) + [FUN_003_EXCEPTION_PATHS.md](../FUN_003_EXCEPTION_PATHS.md)
   - [FUN_003_UAT_PACK.md](../FUN_003_UAT_PACK.md) Template (لم توقَّع بعد؛ D-V1-2)؛ [FUN_003_VERIFICATION.md](../FUN_003_VERIFICATION.md)؛ `Fun003*` tests
 

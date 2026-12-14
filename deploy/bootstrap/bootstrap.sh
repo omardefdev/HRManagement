@@ -114,6 +114,11 @@ if [ "${HRM_KEYCLOAK_DB_USER:-}" = "keycloak" ]; then
 else
   log "step 3: keycloak role skipped (HRM_KEYCLOAK_DB_USER is not keycloak: this stack's Keycloak uses the administrator)"
 fi
+# PLAN-72 (P-5): the extensions hr_movements_db's migrations need and its migrator may not create (btree_gist for MOV072's
+# exclusion constraints). Idempotent, as the administrator, before step 4.
+STEP="3-extensions"
+admin_psql -d hr_movements_db -f "$HERE/ensure-extensions.sql"
+log "step 3: extensions ensured in hr_movements_db (btree_gist)"
 STEP="3-roles"
 
 # ---- 4. migrations as <svc>_migrator ----------------------------------------------------------------------------------
