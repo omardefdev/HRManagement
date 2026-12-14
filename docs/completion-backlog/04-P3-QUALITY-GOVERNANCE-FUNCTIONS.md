@@ -192,7 +192,7 @@
   - `MovementChecklist` + سلطة مصدر/هدف AND + SoD Secondment/Loan
   - soft-cancel + `ICancel*Saga` + Compensate + interventions Cancel
   - EffectiveDate/future gate + Close/`ILoanAssignmentEnded`
-  - PLAN-72: بوابة تعارض صحيحة للأنواع الخمسة — تعريف واحد للحركة المفتوحة وجدول واحد للتعارض (`MovementConflictRules`)، حارس واحد بقفل لكل موظف عند كل اعتماد وتنفيذ وتفعيل وفي قناة الملحمة (`MovementConflictGuard`)، نقل مفتوح واحد لكل موظف وفترات غير متداخلة لكل نوع مؤقت بقيود قاعدة البيانات (MOV072)، أهلية الموظف من مالكيها (HR.Core وHR.Contracts) ورفض عند تعذّر القراءة، ولوحة ما سيقابله القرار؛ AC-MOV-72a..f (الدليل في reports/plan72-final-report.md)
+  - PLAN-72: بوابة تعارض صحيحة للأنواع الخمسة — تعريف واحد للحركة المفتوحة وجدول واحد للتعارض (`MovementConflictRules`)، حارس واحد بقفل لكل موظف عند كل اعتماد وتنفيذ وتفعيل وفي قناة الملحمة (`MovementConflictGuard`)، نقل مفتوح واحد لكل موظف وفترات غير متداخلة لكل نوع مؤقت بقيود قاعدة البيانات (MOV072)، أهلية الموظف من مالكيها (HR.Core وHR.Contracts) ورفض عند تعذّر القراءة، ولوحة ما سيقابله القرار؛ AC-MOV-72a..f Pass في تشغيل الـ PR #78 (ci 49362426659؛ الدليل مجلد AC-MOV-72 في artifact التشغيل، ثم تشغيل `main` الكامل الأول بعد الدمج)، وحيّ على خادم العرض منذ 2026-12-14 (`9aa0aade1d53`؛ الترحيل والفهرس والقيود الثلاثة، وفحصا الخادم Pass) — reports/plan72-final-report.md
   - [FUN_003_RECONCILIATION_CHECKLIST.md](../FUN_003_RECONCILIATION_CHECKLIST.md) + [FUN_003_EXCEPTION_PATHS.md](../FUN_003_EXCEPTION_PATHS.md)
   - [FUN_003_UAT_PACK.md](../FUN_003_UAT_PACK.md) Template (لم توقَّع بعد؛ D-V1-2)؛ [FUN_003_VERIFICATION.md](../FUN_003_VERIFICATION.md)؛ `Fun003*` tests
 
