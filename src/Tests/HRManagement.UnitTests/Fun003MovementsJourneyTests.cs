@@ -118,8 +118,24 @@ public class Fun003ChecklistGovernanceTests
             Status = ApprovalStatus.Approved,
             EffectiveDate = DateOnly.FromDateTime(DateTime.UtcNow)
         };
-        Assert.True(MovementWorkflowRules.HasConcurrentMovementConflict(
-            emp, transfer.Id, [transfer], [active], []));
+        // PLAN-72 (D-72-2): an open transfer effective inside an active secondment's period conflicts with it; the same
+        // transfer once executed is a finished movement and conflicts with nothing.
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var conflict = Assert.Single(MovementConflictRules.FindConflicts(
+            OpenMovement.From(transfer), [OpenMovement.From(active)], today));
+        Assert.Equal(MovementConflictRule.TransferMeetsTemporary, conflict.Rule);
+
+        var executed = new TransferRequest
+        {
+            Id = Guid.NewGuid(),
+            EmployeeId = emp,
+            FromOrgUnitId = Guid.NewGuid(),
+            ToOrgUnitId = Guid.NewGuid(),
+            Status = ApprovalStatus.Executed,
+            EffectiveDate = today.AddDays(-10)
+        };
+        Assert.Empty(MovementConflictRules.FindConflicts(
+            OpenMovement.From(transfer), [OpenMovement.From(executed)], today));
     }
 
     [Fact]

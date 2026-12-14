@@ -60,35 +60,6 @@ public static class MovementWorkflowRules
         return gate.All(i => i.IsCompleted && !string.IsNullOrWhiteSpace(i.EvidenceRef));
     }
 
-    /// <summary>Light conflict gate: overlapping active secondment/loan or pending/executed transfer same employee.</summary>
-    public static bool HasConcurrentMovementConflict(
-        Guid employeeId,
-        Guid excludeRequestId,
-        IEnumerable<TransferRequest> transfers,
-        IEnumerable<SecondmentRequest> secondments,
-        IEnumerable<LoanAssignmentRequest> loans)
-    {
-        var activeTransfer = transfers.Any(t =>
-            t.Id != excludeRequestId
-            && t.EmployeeId == employeeId
-            && !t.IsCancelled
-            && t.Status is ApprovalStatus.Approved or ApprovalStatus.Executed);
-        if (activeTransfer) return true;
-
-        var activeSecondment = secondments.Any(s =>
-            s.Id != excludeRequestId
-            && s.EmployeeId == employeeId
-            && !s.IsCancelled
-            && s.Status is SecondmentStatus.Approved or SecondmentStatus.Active);
-        if (activeSecondment) return true;
-
-        return loans.Any(l =>
-            l.Id != excludeRequestId
-            && l.EmployeeId == employeeId
-            && !l.IsCancelled
-            && l.Status is LoanAssignmentStatus.Approved or LoanAssignmentStatus.Active);
-    }
-
     public static void MarkStep(
         MovementChecklist item,
         Guid? by,

@@ -467,9 +467,14 @@ public class SecondmentRequestsController(MovementsDbContext db, IPublishEndpoin
             .Where(x => x.EmployeeId == s.EmployeeId && !x.IsCancelled).ToListAsync();
         var loans = await db.LoanAssignmentRequests.AsNoTracking()
             .Where(x => x.EmployeeId == s.EmployeeId && !x.IsCancelled).ToListAsync();
-        if (MovementWorkflowRules.HasConcurrentMovementConflict(s.EmployeeId, s.Id, transfers, secondments, loans))
+        var candidate = OpenMovement.From(s);
+        var conflicts = MovementConflictRules.FindConflicts(
+            candidate,
+            transfers.Select(OpenMovement.From).Concat(secondments.Select(OpenMovement.From)).Concat(loans.Select(OpenMovement.From)),
+            MovementConflictRules.DecisionDate(candidate, DateOnly.FromDateTime(DateTime.UtcNow)));
+        if (conflicts.Count > 0)
         {
-            TempData["Error"] = "يوجد حركة متزامنة نشطة لنفس الموظف";
+            TempData["Error"] = string.Join(" | ", conflicts.Select(c => c.Message));
             return RedirectToAction(nameof(Details), new { id });
         }
 
@@ -869,9 +874,14 @@ public class LoanAssignmentRequestsController(MovementsDbContext db, IPublishEnd
             .Where(x => x.EmployeeId == s.EmployeeId && !x.IsCancelled).ToListAsync();
         var loans = await db.LoanAssignmentRequests.AsNoTracking()
             .Where(x => x.EmployeeId == s.EmployeeId && !x.IsCancelled).ToListAsync();
-        if (MovementWorkflowRules.HasConcurrentMovementConflict(s.EmployeeId, s.Id, transfers, secondments, loans))
+        var candidate = OpenMovement.From(s);
+        var conflicts = MovementConflictRules.FindConflicts(
+            candidate,
+            transfers.Select(OpenMovement.From).Concat(secondments.Select(OpenMovement.From)).Concat(loans.Select(OpenMovement.From)),
+            MovementConflictRules.DecisionDate(candidate, DateOnly.FromDateTime(DateTime.UtcNow)));
+        if (conflicts.Count > 0)
         {
-            TempData["Error"] = "يوجد حركة متزامنة نشطة لنفس الموظف";
+            TempData["Error"] = string.Join(" | ", conflicts.Select(c => c.Message));
             return RedirectToAction(nameof(Details), new { id });
         }
 

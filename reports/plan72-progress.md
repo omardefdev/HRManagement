@@ -10,8 +10,8 @@ Keep-awake: systemd-inhibit PID in artifacts/plan72/keepawake.pid (378295). Powe
 | Phase | Status | Finished (UTC) |
 |---|---|---|
 | P0 baseline | done | 2026-12-14T12:25:37Z |
-| P1 rules | next | |
-| P2 guard, check points, constraint | pending | |
+| P1 rules | done | 2026-12-14T12:33:49Z |
+| P2 guard, check points, constraint | next | |
 | P3 eligibility, pages | pending | |
 | P4 report, AC-MOV-72, older tests, documents | pending | |
 | P5 local stack, review | pending | |
@@ -31,9 +31,12 @@ Keep-awake: systemd-inhibit PID in artifacts/plan72/keepawake.pid (378295). Powe
 ## Files changed
 
 - reports/plan72-progress.md, reports/plan72-baseline.md, docs/acceptance-plans/execution/PLAN-72-AGENT-PROMPT.md
-- src/Tests/HRManagement.UnitTests/Mov072ConflictRulesTests.cs (the reproduction; red on the old rule)
+- src/Tests/HRManagement.UnitTests/Mov072ConflictRulesTests.cs (P0: the reproduction; P1: the whole table)
+- P1: HR.Movements.Domain/Services/MovementConflictRules.cs (new); MovementWorkflowRules.cs (old gate removed); MovementRegimeValidationService.IsCrossRegimeTransfer (one definition); MovementKind.Secondment display «انتداب» (was «إعارة»); the three old callers use the new rules until P2; Fun003MovementsJourneyTests rewritten
 
 ## Test results
+
+- P1: unit filter (plan filters + Mov072) 233 passed; Mov072|Fun003 94 passed after formatting; solution build 0/0.
 
 - P0: build 0/0 (4 min 35 s); unit filter 147 passed, 1 failed = the reproduction (red on purpose).
 
@@ -58,4 +61,4 @@ Keep-awake: systemd-inhibit PID in artifacts/plan72/keepawake.pid (378295). Powe
 
 ## Next step
 
-P1: write MovementConflictRules (OpenMovement, IsOpen, FindConflicts), the whole table in Mov072ConflictRulesTests, remove HasConcurrentMovementConflict (the three callers keep compiling through the new rules until P2's guard replaces them), rewrite Fun003's test.
+P2: IMovementLedgerQuery + MovementConflictGuard (advisory xact lock, re-read/claim, eligibility hook, FindConflicts, apply, commit) in HR.Movements.Infrastructure/Services; every transition and the two consumers through it; migration MOV072_OneOpenTransfer (partial unique index + three exclusion constraints, btree_gist ensured by deploy/bootstrap as admin); Mov072TransitionArchitectureTests; Mov072ConflictPostgresTests as hr_movements_app.
