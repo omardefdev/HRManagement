@@ -259,6 +259,71 @@ public sealed class Mov072ConflictPostgresTests(PostgreSqlFixture fixture)
         Assert.NotEqual(MovementConflictGuard.LockKey(Mov072Pg.Tenant, held), MovementConflictGuard.LockKey(Mov072Pg.Tenant, free));
         Assert.NotEqual(MovementConflictGuard.LockKey(Mov072Pg.Tenant, held), MovementConflictGuard.LockKey(Guid.NewGuid(), held));
     }
+
+    [Trait("Category", "Testcontainers")]
+    [SkippableFact]
+    public async Task A_decision_joined_to_an_owners_transaction_undoes_only_its_own_work_and_keeps_what_the_owner_staged()
+    {
+        Skip.IfNot(RealInfra.IsEnabled);
+        var (admin, provider) = await Mov072Pg.StackAsync(fixture, "joined");
+        await using var _ = provider;
+        var employee = Guid.NewGuid();
+        var open = await Mov072Pg.PendingTransferAsync(provider, employee, Today.AddDays(3));
+        Assert.Null((await Mov072Pg.ApproveTransferAsync(provider, open)).Error);
+        var refused = await Mov072Pg.PendingTransferAsync(provider, employee, Today.AddDays(6));
+        var raced = await Mov072Pg.PendingTransferAsync(provider, Guid.NewGuid(), Today.AddDays(6));
+
+        // As a consumer under the bus outbox: the owner's transaction is open and it staged a row of its own before the decision.
+        var notices = await Mov072Pg.AsTenantAsync(provider, async sp =>
+        {
+            var db = sp.GetRequiredService<MovementsDbContext>();
+            var guard = sp.GetRequiredService<MovementConflictGuard>();
+            await using var owner = await db.Database.BeginTransactionAsync();
+            db.MovementNotices.Add(new MovementNotice { Title = "owner-1", IssueDate = Today });
+            var first = await guard.ExecuteAtomicAsync(
+                new MovementDecision(MovementKind.Transfer, refused, Mov072Pg.Tenant, employee, MovementDecisionMode.Opening),
+                async ct =>
+                {
+                    var current = await db.TransferRequests.SingleAsync(x => x.Id == refused, ct);
+                    current.Reason = "changed by the decision";
+                    return MovementPreparation.Proceed(OpenMovement.From(current));
+                },
+                _ => Task.FromResult<string?>(null));
+            Assert.False(first.Applied);
+            Assert.Contains("للموظف نقل آخر معتمد لم يُنفّذ", first.Message, StringComparison.Ordinal);
+
+            // A violation inside the joined decision: another writer commits an open transfer for the same employee first.
+            db.MovementNotices.Add(new MovementNotice { Title = "owner-2", IssueDate = Today });
+            var racedEmployee = await db.TransferRequests.AsNoTracking().Where(x => x.Id == raced).Select(x => x.EmployeeId).SingleAsync();
+            TransferRequest? target = null;
+            var second = await guard.ExecuteAtomicAsync(
+                new MovementDecision(MovementKind.Transfer, raced, Mov072Pg.Tenant, racedEmployee, MovementDecisionMode.Opening),
+                async ct =>
+                {
+                    target = await db.TransferRequests.SingleAsync(x => x.Id == raced, ct);
+                    return MovementPreparation.Proceed(OpenMovement.From(target));
+                },
+                async ct =>
+                {
+                    await Pol047Pg.ExecAsync(admin, $"""
+                        INSERT INTO "TransferRequests" ("Id","TenantId","EmployeeId","FromOrgUnitId","ToOrgUnitId","RequestDate","EffectiveDate","Status","IsCancelled","CreatedAt","UpdatedAt")
+                        VALUES ('{Guid.NewGuid()}','{Mov072Pg.Tenant}','{racedEmployee}','{Guid.NewGuid()}','{Guid.NewGuid()}','{Today:yyyy-MM-dd}','{Today:yyyy-MM-dd}',1,false,now(),now());
+                        """);
+                    target!.Status = ApprovalStatus.Approved;
+                    return null;
+                });
+            Assert.False(second.Applied);
+
+            await db.SaveChangesAsync();
+            await owner.CommitAsync();
+            return true;
+        });
+
+        Assert.True(notices);
+        Assert.Equal(2L, await Pol047Pg.ScalarAsync<long>(admin, """SELECT count(*) FROM "MovementNotices" WHERE "Title" IN ('owner-1', 'owner-2')"""));
+        Assert.Equal(1L, await Pol047Pg.ScalarAsync<long>(admin, $"""SELECT count(*) FROM "TransferRequests" WHERE "Id" = '{refused}' AND "Status" = 0 AND "Reason" IS DISTINCT FROM 'changed by the decision'"""));
+        Assert.Equal(1L, await Pol047Pg.ScalarAsync<long>(admin, $"""SELECT count(*) FROM "TransferRequests" WHERE "Id" = '{raced}' AND "Status" = 0"""));
+    }
 }
 
 /// <summary>PLAN-72: hr_movements_db migrated, hardened, and the application role with HR.Movements' interceptors and guard.</summary>

@@ -187,7 +187,7 @@ public class TransferRequestsController : Controller
     public async Task<IActionResult> Edit(Guid id, TransferRequestForm model)
     {
         if (id != model.Id) return BadRequest();
-        var t = await _db.TransferRequests.FindAsync(id);
+        var t = await _db.TransferRequests.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
         if (t == null) return NotFound();
         if (!TransferWorkflowRules.CanEdit(t))
         {
@@ -196,25 +196,45 @@ public class TransferRequestsController : Controller
         }
         if (!ModelState.IsValid) return View(model.ToEntity(id));
         if (await EnsureOrgIdsAssignableAsync(model.FromOrgUnitId, model.ToOrgUnitId) is { } orgDenied) return orgDenied;
-        t.EmployeeId = model.EmployeeId;
-        t.FromOrgUnitId = model.FromOrgUnitId;
-        t.ToOrgUnitId = model.ToOrgUnitId;
-        t.Reason = model.Reason;
-        t.EffectiveDate = model.EffectiveDate == default ? t.EffectiveDate : model.EffectiveDate;
-        t.TargetLegalRegimeId = model.TargetLegalRegimeId;
-        t.TransitionDecisionRef = model.TransitionDecisionRef;
-        t.ConditionCode = model.ConditionCode;
-        t.ConflictNotes = model.ConflictNotes;
-        if (string.IsNullOrWhiteSpace(t.SourceLegalRegimeId))
-            await SnapshotSourceRegimeAsync(t);
-        var regimeError = MovementRegimeValidationService.ValidateTransferRegimeFields(t);
+
+        // HR.Core's regime is read before the lock (for the edited employee when the request has none yet).
+        var regime = string.IsNullOrWhiteSpace(t.SourceLegalRegimeId)
+            ? await SourceRegimeAsync(new TransferRequest { EmployeeId = model.EmployeeId })
+            : t.SourceLegalRegimeId;
+        // PLAN-72 (review): an edit of a pending request takes the employee's lock and re-checks that it is still pending, so an
+        // approval and an edit serialize: an edit never changes the employee or the date of a request approved meanwhile.
+        string? regimeError = null;
+        TransferRequest? current = null;
+        var outcome = await _guard.ExecuteAtomicAsync(
+            MovementDecisionUi.Decision(t, MovementDecisionMode.Closing),
+            async ct =>
+            {
+                current = await _db.TransferRequests.FirstOrDefaultAsync(x => x.Id == id, ct);
+                if (current is null || !TransferWorkflowRules.CanEdit(current))
+                    return MovementPreparation.Stop("لا يمكن تعديل طلب غير معلّق");
+                current.EmployeeId = model.EmployeeId;
+                current.FromOrgUnitId = model.FromOrgUnitId;
+                current.ToOrgUnitId = model.ToOrgUnitId;
+                current.Reason = model.Reason;
+                current.EffectiveDate = model.EffectiveDate == default ? current.EffectiveDate : model.EffectiveDate;
+                current.TargetLegalRegimeId = model.TargetLegalRegimeId;
+                current.TransitionDecisionRef = model.TransitionDecisionRef;
+                current.ConditionCode = model.ConditionCode;
+                current.ConflictNotes = model.ConflictNotes;
+                if (string.IsNullOrWhiteSpace(current.SourceLegalRegimeId))
+                    current.SourceLegalRegimeId = regime;
+                regimeError = MovementRegimeValidationService.ValidateTransferRegimeFields(current);
+                return regimeError is null ? MovementPreparation.ProceedClosing() : MovementPreparation.Stop(regimeError);
+            },
+            _ => Task.FromResult<string?>(null),
+            HttpContext.RequestAborted);
+
         if (regimeError is not null)
         {
             TempData["Error"] = regimeError;
             return View(model.ToEntity(id));
         }
-        await _db.SaveChangesAsync();
-        TempData["Success"] = "تم تحديث طلب النقل";
+        await MovementDecisionUi.AnswerAsync(this, _db, outcome, "تم تحديث طلب النقل");
         return RedirectToAction(nameof(Details), new { id });
     }
 

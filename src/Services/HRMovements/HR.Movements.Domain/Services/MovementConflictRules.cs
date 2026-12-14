@@ -103,7 +103,7 @@ public sealed record OpenMovement(
             2 => MovementState.Active,
             _ => MovementState.Closed,
         },
-        start, end.AddDays(1));
+        start, end == DateOnly.MaxValue ? null : end.AddDays(1));
 }
 
 /// <summary>PLAN-72 (P-4): one conflict — the other movement, the rule that made it one, and its message in Arabic.</summary>

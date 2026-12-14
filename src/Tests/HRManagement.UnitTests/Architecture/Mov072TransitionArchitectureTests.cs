@@ -20,6 +20,8 @@ public class Mov072TransitionArchitectureTests
         "LoanAssignmentStatus.Approved", "LoanAssignmentStatus.Active",
         "DelegationRequestStatus.Approved", "DelegationRequestStatus.Active",
         "PromotionRequestStatus.Approved", "PromotionRequestStatus.Executed",
+        // D-72-1: a promotion is open from its submission, so recording one is an opening decision too.
+        "PromotionRequestStatus.Pending",
     };
 
     /// <summary>The start-up seeders (not decisions); every other file of the service is scanned.</summary>
@@ -62,8 +64,8 @@ public class Mov072TransitionArchitectureTests
         var report = Scan(MovementsSources());
 
         // Transfer approve and execute, the saga's end and the compensation's reopening; secondment approve and activate;
-        // loan approve and execute; promotion approve and execute; delegation approve and execute.
-        Assert.True(report.Guarded >= 12, $"The scanner found only {report.Guarded} guarded sites: it no longer sees the code.");
+        // loan approve and execute; promotion create, approve and execute; delegation approve and execute.
+        Assert.True(report.Guarded >= 13, $"The scanner found only {report.Guarded} guarded sites: it no longer sees the code.");
         Assert.True(report.Violations.Count == 0,
             "A movement's state is set to approved, active or executed outside MovementConflictGuard:\n" + string.Join('\n', report.Violations));
     }

@@ -388,9 +388,10 @@ public class AcMov72ConflictGateTests
         s.Steps($"""
             1. A hire of agency A's HQ, his record classified law50.
             2. a-movements records a promotion (grade 4 -> 5, effective today + 30): pending, an open movement (D-72-1).
-            3. A secondment from today + 1 to today + 30: approved (a pending promotion does not stop a temporary movement).
+            3. A secondment from today + 1 to today + 30: approved (a pending promotion does not stop a temporary movement); then the
+               promotion is approved too (a secondment does not stop it).
             4. A transfer law50 -> law53 with its decision reference, effective today + 40 (after the secondment): its approval is refused
-               with «{PromotionMeetsCrossRegime}» naming the promotion; it stays pending.
+               with «{PromotionMeetsCrossRegime}» naming the promotion (approved, not executed: still open); it stays pending.
             """);
         var employee = await HireAsync(s, "72e");
         using var movements = await ScreenSession.OpenAsync(Movements, s.Recorder);
@@ -414,6 +415,8 @@ public class AcMov72ConflictGateTests
 
         var secondment = await SecondmentAsync(movements, "72e-secondment", employee, Today.AddDays(1), Today.AddDays(30));
         var secondmentApproval = await ApproveAsync(approver, "72e-approve-secondment", "SecondmentRequests", secondment);
+        // Both approved: the promotion's approval meets the approved secondment and passes (D-72-2 names no rule between them).
+        var promotionApproval = await ApproveAsync(approver, "72e-approve-promotion", "PromotionRequests", promotion);
         var cross = await TransferAsync(movements, "72e-transfer-cross", employee, AcceptanceSeedIds.HqOrgUnitId, AcceptanceSeedIds.Br1OrgUnitId,
             Today.AddDays(40), target: "law53", decision: $"MOV72E-T-{Guid.NewGuid():N}"[..20]);
         var refused = await ApproveAsync(approver, "72e-approve-cross", "TransferRequests", cross);
@@ -424,13 +427,14 @@ public class AcMov72ConflictGateTests
             promotion = await StatusAsync("PromotionRequests", promotion),
             secondment = await StatusAsync("SecondmentRequests", secondment),
             secondmentAlerts = secondmentApproval.Alerts,
+            promotionAlerts = promotionApproval.Alerts,
             crossTransfer = await StatusAsync("TransferRequests", cross),
             crossRegimes = await Db(MovementsDb, $"SELECT COALESCE(\"SourceLegalRegimeId\",'') || '->' || COALESCE(\"TargetLegalRegimeId\",'') FROM \"TransferRequests\" WHERE \"Id\"='{cross:D}';"),
             refusal = refused.Alerts,
             promotionReference = Reference(promotion)
         };
         s.Checks(checks);
-        Assert.Equal(("0|false", "1|false", "0|false", "law50->law53"), (checks.promotion, checks.secondment, checks.crossTransfer, checks.crossRegimes));
+        Assert.Equal(("1|false", "1|false", "0|false", "law50->law53"), (checks.promotion, checks.secondment, checks.crossTransfer, checks.crossRegimes));
         Assert.Contains(PromotionMeetsCrossRegime, refused.Alerts, StringComparison.Ordinal);
         Assert.Contains(Reference(promotion), refused.Alerts, StringComparison.Ordinal);
         s.Recorder.WriteResult("Pass");

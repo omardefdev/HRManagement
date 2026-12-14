@@ -105,21 +105,24 @@ public class TransferPartyAckConsumer(MovementsDbContext db, MovementConflictGua
         var transferId = context.Message.TransferRequestId;
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
 
-        // PLAN-72 (P-5): reopening an executed transfer whose date is still ahead makes it open again, so it passes the guard
-        // as an opening decision (eligibility and conflicts); refused, the transfer stays as it is and the steps are cleared.
+        // PLAN-72 (P-5): reverting an executed transfer whose date is still ahead passes the guard. A cancelled one (the compensation
+        // that follows a cancel) does not become open again, so it only takes the lock; one not cancelled becomes an open transfer
+        // again, an opening decision (eligibility and conflicts) — refused, it stays as it is and the steps are cleared.
         var known = await db.TransferRequests.AsNoTracking().FirstOrDefaultAsync(t => t.Id == transferId, context.CancellationToken);
         var reopened = false;
         if (known is not null && known.Status == ApprovalStatus.Executed && known.EffectiveDate > today)
         {
             TransferRequest? current = null;
             var outcome = await guard.ExecuteAtomicAsync(
-                new MovementDecision(MovementKind.Transfer, known.Id, known.TenantId, known.EmployeeId, MovementDecisionMode.Opening),
+                new MovementDecision(MovementKind.Transfer, known.Id, known.TenantId, known.EmployeeId,
+                    known.IsCancelled ? MovementDecisionMode.Closing : MovementDecisionMode.Opening),
                 async ct =>
                 {
                     current = await db.TransferRequests.FirstOrDefaultAsync(t => t.Id == transferId, ct);
-                    return current is not null && current.Status == ApprovalStatus.Executed && current.EffectiveDate > today
-                        ? MovementPreparation.Proceed(OpenMovement.From(current))
-                        : MovementPreparation.Stop("الطلب لم يعد منفّذاً قبل تاريخ نفاذه");
+                    if (current is null || current.Status != ApprovalStatus.Executed || current.EffectiveDate <= today
+                        || current.IsCancelled != known.IsCancelled)
+                        return MovementPreparation.Stop("الطلب لم يعد منفّذاً قبل تاريخ نفاذه");
+                    return current.IsCancelled ? MovementPreparation.ProceedClosing() : MovementPreparation.Proceed(OpenMovement.From(current));
                 },
                 ct =>
                 {

@@ -215,21 +215,49 @@ public sealed class MovementConflictGuard(
         Action<OpenMovement> seen,
         CancellationToken ct)
     {
+        // The context is not the guard's: what the owner staged before (a bus outbox's inbox state, a receipt) stays tracked. Only the
+        // entries the decision itself changed are undone on a refusal, and the database work is undone to the savepoint.
+        var before = db.ChangeTracker.Entries().ToDictionary(e => e.Entity, e => e.State, ReferenceEqualityComparer.Instance);
+        OpenMovement? candidate = null;
         await LockAsync(decision, ct);
         await owner.CreateSavepointAsync(Savepoint, ct);
         try
         {
-            var outcome = await DecideAsync(decision, prepare, apply, seen, ct);
+            var outcome = await DecideAsync(decision, prepare, apply, c => { candidate = c; seen(c); }, ct);
             if (outcome.Applied)
+            {
                 await db.SaveChangesAsync(ct);
-            else
-                await owner.RollbackToSavepointAsync(Savepoint, ct);
+                return outcome;
+            }
+
+            await owner.RollbackToSavepointAsync(Savepoint, ct);
+            Undo(before);
             return outcome;
         }
         catch (Exception ex) when (MovementConstraints.IsViolation(ex))
         {
             await owner.RollbackToSavepointAsync(Savepoint, ct);
-            throw;
+            Undo(before);
+            logger.LogWarning("PLAN-72: a {Kind} decision met a movement constraint in the database; refused", decision.Kind);
+            return await ConstraintRefusalAsync(candidate, ct);
+        }
+    }
+
+    /// <summary>Puts back the entries a refused decision changed in a context it does not own; the owner's own entries stay as they were.</summary>
+    private void Undo(IReadOnlyDictionary<object, EntityState> before)
+    {
+        foreach (var entry in db.ChangeTracker.Entries().ToList())
+        {
+            if (before.TryGetValue(entry.Entity, out var state) && state == entry.State)
+                continue;
+            if (!before.ContainsKey(entry.Entity))
+            {
+                entry.State = EntityState.Detached;
+                continue;
+            }
+
+            entry.CurrentValues.SetValues(entry.OriginalValues);
+            entry.State = state;
         }
     }
 
@@ -258,19 +286,22 @@ public sealed class MovementConflictGuard(
             seen(candidate);
             if (candidate.Id != decision.RequestId || candidate.EmployeeId != decision.EmployeeId || candidate.Kind != decision.Kind)
                 return MovementDecisionOutcome.Refused([ChangedWhileDeciding]);
+            // P-7: a refusal names every reason — the period, the employee's status as its owners answer it, and each conflict.
+            var reasons = new List<string>();
             if (MovementConflictRules.PeriodError(candidate) is { } periodError)
-                return MovementDecisionOutcome.Refused([periodError]);
+                reasons.Add(periodError);
 
             var status = await CheckEligibilityAsync(decision.EmployeeId, ct);
             if (!status.Allowed)
-                return MovementDecisionOutcome.Refused(status.Reasons);
+                reasons.AddRange(status.Reasons);
             notices = status.Notices;
 
             var on = MovementConflictRules.DecisionDate(candidate, Today);
             var conflicts = MovementConflictRules.FindConflicts(
                 candidate, await ledger.OpenMovementsAsync(decision.EmployeeId, on, ct), on, options.Value);
-            if (conflicts.Count > 0)
-                return MovementDecisionOutcome.Refused(conflicts.Select(c => c.Message).ToList(), conflicts);
+            reasons.AddRange(conflicts.Select(c => c.Message));
+            if (reasons.Count > 0)
+                return MovementDecisionOutcome.Refused(reasons, conflicts);
         }
 
         if (await apply(ct) is { } lost)

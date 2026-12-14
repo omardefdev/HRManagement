@@ -290,6 +290,9 @@ public class SecondmentRequestsController(MovementsDbContext db, IPublishEndpoin
     public async Task<IActionResult> Create(SecondmentRequestForm form)
     {
         var model = form.ToEntity();
+        // PLAN-72 (review): a period that ends before it starts is no period (G-MOV-14); the decision refuses it too.
+        if (model.EndDate < model.StartDate)
+            ModelState.AddModelError(nameof(model.EndDate), "فترة الحركة غير صالحة: تاريخ النهاية قبل تاريخ البداية");
         if (!ModelState.IsValid) return View(model);
         // PLAN-50: always the authenticated caller (as for transfers): a client-supplied value would skew the creator check of the approval.
         model.RequestedBy = ParseUserId(User);
@@ -346,21 +349,41 @@ public class SecondmentRequestsController(MovementsDbContext db, IPublishEndpoin
     public async Task<IActionResult> Edit(Guid id, SecondmentRequestForm model)
     {
         if (id != model.Id) return BadRequest();
-        var s = await db.SecondmentRequests.FindAsync(id);
+        var s = await db.SecondmentRequests.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
         if (s == null) return NotFound();
         if (s.IsCancelled || s.Status != SecondmentStatus.Pending)
         {
             TempData["Error"] = "لا يمكن تعديل طلب غير معلّق";
             return RedirectToAction(nameof(Details), new { id });
         }
+        if (model.EndDate < model.StartDate)
+            ModelState.AddModelError(nameof(model.EndDate), "فترة الحركة غير صالحة: تاريخ النهاية قبل تاريخ البداية");
         if (!ModelState.IsValid) return View(model.ToEntity(id));
-        s.EmployeeId = model.EmployeeId;
-        s.HostOrg = model.HostOrg;
-        s.StartDate = model.StartDate;
-        s.EndDate = model.EndDate;
-        s.Terms = model.Terms;
-        await db.SaveChangesAsync();
-        TempData["Success"] = "تم تحديث طلب الانتداب";
+
+        // PLAN-72 (review): an edit of a pending request takes the employee's lock and re-checks that it is still pending, so an
+        // approval and an edit serialize: an edit never changes the employee or the period of a request approved meanwhile.
+        SecondmentRequest? current = null;
+        var outcome = await guard.ExecuteAtomicAsync(
+            MovementDecisionUi.Decision(s, MovementDecisionMode.Closing),
+            async ct =>
+            {
+                current = await db.SecondmentRequests.FirstOrDefaultAsync(x => x.Id == id, ct);
+                return current is null || current.IsCancelled || current.Status != SecondmentStatus.Pending
+                    ? MovementPreparation.Stop("لا يمكن تعديل طلب غير معلّق")
+                    : MovementPreparation.ProceedClosing();
+            },
+            ct =>
+            {
+                current!.EmployeeId = model.EmployeeId;
+                current.HostOrg = model.HostOrg;
+                current.StartDate = model.StartDate;
+                current.EndDate = model.EndDate;
+                current.Terms = model.Terms;
+                return Task.FromResult<string?>(null);
+            },
+            HttpContext.RequestAborted);
+
+        await MovementDecisionUi.AnswerAsync(this, db, outcome, "تم تحديث طلب الانتداب");
         return RedirectToAction(nameof(Details), new { id });
     }
 
@@ -733,6 +756,9 @@ public class LoanAssignmentRequestsController(MovementsDbContext db, IPublishEnd
     public async Task<IActionResult> Create(LoanAssignmentRequestForm form)
     {
         var model = form.ToEntity();
+        // PLAN-72 (review): a period that ends before it starts is no period (G-MOV-14); the decision refuses it too.
+        if (model.EndDate < model.StartDate)
+            ModelState.AddModelError(nameof(model.EndDate), "فترة الحركة غير صالحة: تاريخ النهاية قبل تاريخ البداية");
         if (!ModelState.IsValid) return View(model);
         if (await EnsureOrgIdsAssignableAsync(model.LendingOrgUnitId, model.BorrowingOrgUnitId) is { } denied) return denied;
         // PLAN-50: always the authenticated caller (as for transfers): a client-supplied value would skew the creator check of the approval.
@@ -1059,8 +1085,7 @@ public class PromotionRequestsController(
     [Authorize(Policy = HrManagementPolicies.HrMovementsWrite)]
     public IActionResult Create() => View(new PromotionRequest
     {
-        EffectiveDate = DateOnly.FromDateTime(DateTime.UtcNow),
-        Status = PromotionRequestStatus.Pending
+        EffectiveDate = DateOnly.FromDateTime(DateTime.UtcNow)
     });
 
     [HttpPost]
@@ -1079,21 +1104,36 @@ public class PromotionRequestsController(
         if (!ModelState.IsValid) return View(model);
 
         // PLAN-50: always the authenticated caller (as for transfers): a client-supplied value would skew the creator check of the approval.
-        model.RequestedBy = ParseUserId(User);
-        model.Status = PromotionRequestStatus.Pending;
-        db.PromotionRequests.Add(model);
-        await db.SaveChangesAsync();
+        var by = ParseUserId(User);
+        // PLAN-72 (D-72-1, review): a promotion is open from its submission, so recording one is an opening decision — the employee's
+        // lock, his eligibility and the conflict table (a pending promotion meets an open transfer between two regimes).
+        model.TenantId = db.CurrentTenantId ?? Guid.Empty;
+        var outcome = await guard.ExecuteAtomicAsync(
+            MovementDecisionUi.Decision(model, MovementDecisionMode.Opening),
+            _ => Task.FromResult(MovementPreparation.Proceed(OpenMovement.From(model))),
+            _ =>
+            {
+                model.RequestedBy = by;
+                model.Status = PromotionRequestStatus.Pending;
+                db.PromotionRequests.Add(model);
+                foreach (var step in MovementChecklistDefaults.CreateFor(MovementKind.Promotion, model.Id))
+                {
+                    if (step.Step == MovementChecklistStep.RequestRecorded)
+                        MovementWorkflowRules.MarkStep(step, by, $"promotion:{model.Id}:recorded");
+                    db.MovementChecklists.Add(step);
+                }
+                return Task.FromResult<string?>(null);
+            },
+            HttpContext.RequestAborted);
 
-        foreach (var step in MovementChecklistDefaults.CreateFor(MovementKind.Promotion, model.Id))
-            db.MovementChecklists.Add(step);
-        await db.SaveChangesAsync();
+        await MovementDecisionUi.AnswerAsync(this, db, outcome, "تم تسجيل طلب الترفيع");
+        if (!outcome.Applied)
+        {
+            ModelState.AddModelError(string.Empty, TempData["Error"] as string ?? outcome.Message);
+            TempData.Remove("Error");
+            return View(model);
+        }
 
-        var recorded = await db.MovementChecklists.FirstAsync(c =>
-            c.CorrelationId == model.Id && c.Step == MovementChecklistStep.RequestRecorded);
-        MovementWorkflowRules.MarkStep(recorded, ParseUserId(User), $"promotion:{model.Id}:recorded");
-        await db.SaveChangesAsync();
-
-        TempData["Success"] = "تم تسجيل طلب الترفيع";
         return RedirectToAction(nameof(Index));
     }
 
@@ -1278,6 +1318,9 @@ public class DelegationRequestsController(MovementsDbContext db, IPublishEndpoin
     public async Task<IActionResult> Create(DelegationRequestForm form)
     {
         var model = form.ToEntity();
+        // PLAN-72 (review): a period that ends before it starts is no period (G-MOV-14); the decision refuses it too.
+        if (model.EndDate < model.StartDate)
+            ModelState.AddModelError(nameof(model.EndDate), "فترة الحركة غير صالحة: تاريخ النهاية قبل تاريخ البداية");
         var regimeError = MovementRegimeValidationService.ValidatePreservingMovement("delegation", null);
         if (regimeError is not null)
             ModelState.AddModelError(string.Empty, regimeError);
