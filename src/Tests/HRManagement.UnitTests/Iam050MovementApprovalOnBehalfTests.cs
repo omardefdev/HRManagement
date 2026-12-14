@@ -84,7 +84,7 @@ public class Iam050MovementApprovalOnBehalfTests
     }
 
     private static TransferRequestsController Transfers(MovementsDbContext db, ApprovalActing acting) =>
-        With(new TransferRequestsController(db, Mock.Of<IPublishEndpoint>(), new FakeHrCoreActiveRegimeClient(), new FixedActing(acting)));
+        With(new TransferRequestsController(db, Mock.Of<IPublishEndpoint>(), new FakeHrCoreActiveRegimeClient(), Mov072GuardForTests.For(db), new FixedActing(acting)));
 
     [Fact]
     public async Task A_delegate_approves_a_transfer_on_behalf_and_the_records_name_the_principal()
@@ -92,7 +92,7 @@ public class Iam050MovementApprovalOnBehalfTests
         await using var db = Db();
         var transfer = await TransferAsync(db, Creator);
         var acting = new FixedActing(OnBehalf());
-        var controller = With(new TransferRequestsController(db, Mock.Of<IPublishEndpoint>(), new FakeHrCoreActiveRegimeClient(), acting));
+        var controller = With(new TransferRequestsController(db, Mock.Of<IPublishEndpoint>(), new FakeHrCoreActiveRegimeClient(), Mov072GuardForTests.For(db), acting));
 
         Assert.IsType<RedirectToActionResult>(await controller.Approve(transfer.Id));
 
@@ -215,7 +215,7 @@ public class Iam050MovementApprovalOnBehalfTests
         db.PromotionRequests.Add(promotion);
         await db.SaveChangesAsync();
 
-        var controller = With(new PromotionRequestsController(db, Mock.Of<IPublishEndpoint>(), new FakeHrCoreActiveRegimeClient(), new FixedActing(OnBehalf(principalEmployee: principalEmployee))));
+        var controller = With(new PromotionRequestsController(db, Mock.Of<IPublishEndpoint>(), new FakeHrCoreActiveRegimeClient(), Mov072GuardForTests.For(db), new FixedActing(OnBehalf(principalEmployee: principalEmployee))));
         await controller.Approve(promotion.Id);
         Assert.Equal(MovementApprovalActing.SubjectMessage, controller.TempData["Error"]);
         Assert.Equal(PromotionRequestStatus.Pending, (await db.PromotionRequests.SingleAsync(p => p.Id == promotion.Id)).Status);
@@ -228,11 +228,11 @@ public class Iam050MovementApprovalOnBehalfTests
     {
         await using var db = Db();
         var transfer = await TransferAsync(db, Creator);
-        var noRole = With(new TransferRequestsController(db, Mock.Of<IPublishEndpoint>(), new FakeHrCoreActiveRegimeClient()), HrManagementRoles.HrMovements);
+        var noRole = With(new TransferRequestsController(db, Mock.Of<IPublishEndpoint>(), new FakeHrCoreActiveRegimeClient(), Mov072GuardForTests.For(db)), HrManagementRoles.HrMovements);
         Assert.IsType<ForbidResult>(await noRole.Approve(transfer.Id));
         Assert.Equal(ApprovalStatus.Pending, (await db.TransferRequests.SingleAsync(t => t.Id == transfer.Id)).Status);
 
-        var approver = With(new TransferRequestsController(db, Mock.Of<IPublishEndpoint>(), new FakeHrCoreActiveRegimeClient()), HrManagementRoles.HrManagementApprover);
+        var approver = With(new TransferRequestsController(db, Mock.Of<IPublishEndpoint>(), new FakeHrCoreActiveRegimeClient(), Mov072GuardForTests.For(db)), HrManagementRoles.HrManagementApprover);
         await approver.Approve(transfer.Id);
         Assert.Equal(ApprovalStatus.Approved, (await db.TransferRequests.SingleAsync(t => t.Id == transfer.Id)).Status);
     }
@@ -299,7 +299,7 @@ public class Iam050MovementApprovalOnBehalfTests
 
         LoanAssignmentRequestsController Reader(Guid? principalScope)
         {
-            var controller = With(new LoanAssignmentRequestsController(db, Mock.Of<IPublishEndpoint>(), new FixedActing(Nobody)));
+            var controller = With(new LoanAssignmentRequestsController(db, Mock.Of<IPublishEndpoint>(), Mov072GuardForTests.For(db), new FixedActing(Nobody)));
             controller.HttpContext.Items[ApprovalActingContext.ItemKey] = OnBehalf(principalScope).OnBehalfOf;
             return controller;
         }
@@ -352,13 +352,13 @@ public class Iam050MovementApprovalOnBehalfTests
         await db.SaveChangesAsync();
         var acting = new FixedActing(OnBehalf(principalEmployee: principalEmployee));
 
-        var secondments = With(new SecondmentRequestsController(db, Mock.Of<IPublishEndpoint>(), acting));
+        var secondments = With(new SecondmentRequestsController(db, Mock.Of<IPublishEndpoint>(), Mov072GuardForTests.For(db), acting));
         await secondments.Approve(secondment.Id);
         Assert.Equal(MovementApprovalActing.SubjectMessage, secondments.TempData["Error"]);
-        var loans = With(new LoanAssignmentRequestsController(db, Mock.Of<IPublishEndpoint>(), acting));
+        var loans = With(new LoanAssignmentRequestsController(db, Mock.Of<IPublishEndpoint>(), Mov072GuardForTests.For(db), acting));
         await loans.Approve(loan.Id);
         Assert.Equal(MovementApprovalActing.SubjectMessage, loans.TempData["Error"]);
-        var assignments = With(new DelegationRequestsController(db, Mock.Of<IPublishEndpoint>(), acting));
+        var assignments = With(new DelegationRequestsController(db, Mock.Of<IPublishEndpoint>(), Mov072GuardForTests.For(db), acting));
         await assignments.Approve(assignment.Id);
         Assert.Equal(MovementApprovalActing.SubjectMessage, assignments.TempData["Error"]);
 
@@ -386,7 +386,7 @@ public class Iam050MovementApprovalOnBehalfTests
         await db.SaveChangesAsync();
         var acting = new FixedActing(OnBehalf());
 
-        await With(new SecondmentRequestsController(db, Mock.Of<IPublishEndpoint>(), acting)).Approve(secondment.Id);
+        await With(new SecondmentRequestsController(db, Mock.Of<IPublishEndpoint>(), Mov072GuardForTests.For(db), acting)).Approve(secondment.Id);
 
         Assert.Equal("SecondmentRequest", acting.AskedType);
         Assert.Equal(SecondmentStatus.Approved, (await db.SecondmentRequests.SingleAsync(s => s.Id == secondment.Id)).Status);

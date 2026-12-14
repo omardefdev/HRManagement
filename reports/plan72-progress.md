@@ -11,8 +11,8 @@ Keep-awake: systemd-inhibit PID in artifacts/plan72/keepawake.pid (378295). Powe
 |---|---|---|
 | P0 baseline | done | 2026-12-14T12:25:37Z |
 | P1 rules | done | 2026-12-14T12:33:49Z |
-| P2 guard, check points, constraint | next | |
-| P3 eligibility, pages | pending | |
+| P2 guard, check points, constraint | done | 2026-12-14T12:59:46Z |
+| P3 eligibility, pages | next | |
 | P4 report, AC-MOV-72, older tests, documents | pending | |
 | P5 local stack, review | pending | |
 | P6 PR | pending | |
@@ -20,6 +20,11 @@ Keep-awake: systemd-inhibit PID in artifacts/plan72/keepawake.pid (378295). Powe
 | P8 merge, final report | pending | |
 
 ## Decisions (with reasons)
+
+- P2: the guard's entry is named `ExecuteAtomicAsync`: it is a unit of work in PLAN-40's sense (stages, saves and commits in one transaction) and the outbox scanner reads that name as one — no change to the scanner or its allow-list.
+- P2: the guard joins an open transaction (a consumer under the bus outbox) with a savepoint and leaves the commit to the owner; otherwise it owns the transaction and refuses to start if anything is staged before it (it is the decision's unit of work).
+- P2: a fail-closed placeholder `NoEligibilitySourceYet` (answers «تعذّر التحقق من حالة الموظف») is registered until P3 adds the owners' routes; it is never «movable».
+- P2: the saga's end (`TransferExecutedConsumer`) is a closing decision (lock, no conflict check: the execution was checked when it was decided); the compensation's reopening of an executed transfer before its date is an opening decision (eligibility and conflicts; refused → the transfer stays as it is). Seeders are not decisions (the constraints hold them).
 
 - **The plan file is absent** (no branch, remote or open PR holds PLAN-72-mov-movement-conflict-gate.md): the prompt is the specification (P-1); committed as docs/acceptance-plans/execution/PLAN-72-AGENT-PROMPT.md, extracted from this session's transcript text.
 - PLAN-71's merge note (docs/plan-71-merge-note, 63e4778a) cherry-picked as 350c2cd8; the local branch deleted after checking its diff is on this branch.
@@ -32,9 +37,12 @@ Keep-awake: systemd-inhibit PID in artifacts/plan72/keepawake.pid (378295). Powe
 
 - reports/plan72-progress.md, reports/plan72-baseline.md, docs/acceptance-plans/execution/PLAN-72-AGENT-PROMPT.md
 - src/Tests/HRManagement.UnitTests/Mov072ConflictRulesTests.cs (P0: the reproduction; P1: the whole table)
+- P2: HR.Movements.Infrastructure/Services/{MovementLedgerQuery,MovementConflictGuard,EmployeeMovementEligibility,MovementConflictGuardRegistration}.cs; migration 20261214123803_MOV072_OneOpenTransfer (index + 3 exclusion constraints); MovementsDbContext (filtered unique index); every opening/closing action of the five controllers and the two consumers through the guard; HR.Movements.Web/MovementDecisionUi.cs; deploy/bootstrap/ensure-extensions.sql + bootstrap.sh step 3 + docker/init-service-roles.sh + make-deploy-bundle.ps1; tests: Mov072TransitionArchitectureTests, Mov072ConflictPostgresTests, Mov072MigrationPostgresTests, Mov072GuardForTests (unit + integration), constructors in Iam050/Msg040Movements/SoD tests
 - P1: HR.Movements.Domain/Services/MovementConflictRules.cs (new); MovementWorkflowRules.cs (old gate removed); MovementRegimeValidationService.IsCrossRegimeTransfer (one definition); MovementKind.Secondment display «انتداب» (was «إعارة»); the three old callers use the new rules until P2; Fun003MovementsJourneyTests rewritten
 
 ## Test results
+
+- P2: unit filters of P-10 362 → after the scanner fix all green (Mov072 88); bootstrap/migration guards 151 passed; integration (Testcontainers) Mov072|Fun003|Iam050|Iam052|Msg040|SoD|Data001 96 passed (2 min 38 s); Mov072ConflictPostgresTests 6/6 first run, and **with the lock removed (mutant) the cross-kind race and the two-employee tests fail** (the tests prove the lock); Mov072MigrationPostgresTests 2/2 (as a non-superuser owner under FORCE: refused without the bootstrap's btree_gist step, created after it, no row moved, down/up clean; two open transfers stop it).
 
 - P1: unit filter (plan filters + Mov072) 233 passed; Mov072|Fun003 94 passed after formatting; solution build 0/0.
 
@@ -61,4 +69,4 @@ Keep-awake: systemd-inhibit PID in artifacts/plan72/keepawake.pid (378295). Powe
 
 ## Next step
 
-P2: IMovementLedgerQuery + MovementConflictGuard (advisory xact lock, re-read/claim, eligibility hook, FindConflicts, apply, commit) in HR.Movements.Infrastructure/Services; every transition and the two consumers through it; migration MOV072_OneOpenTransfer (partial unique index + three exclusion constraints, btree_gist ensured by deploy/bootstrap as admin); Mov072TransitionArchitectureTests; Mov072ConflictPostgresTests as hr_movements_app.
+P3.1: HR.Core GET api/internal/employees/{id}/movement-eligibility (ServicePolicies.HrCoreMovementEligibilityS2S, svc-hr-movements alone, scope hr-core.lookup); HR.Contracts GET api/internal/employees/{id}/open-separation (ServicePolicies.ContractsOpenSeparationS2S, new scope hr-contracts.lookup / audience api-hr-contracts, svc-hr-movements alone); HR.Movements clients (timeout 5 s, no cache) replacing NoEligibilitySourceYet; wiring matrix, realm, compose/k8s, docs/SERVICE_WIRING_MATRIX.md; tests.

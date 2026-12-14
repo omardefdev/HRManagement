@@ -257,7 +257,7 @@ public class DistributionPlansController(MovementsDbContext db) : Controller
 [ApprovalEntityType("SecondmentRequest")]
 [OrgScopeCentralOnly("only an employee and no employee snapshot in HR.Movements: central for a restricted user (P-9, G-MOV-10)")]
 [CentralForScopedPrincipal]
-public class SecondmentRequestsController(MovementsDbContext db, IPublishEndpoint publish, IApprovalActingContext? actingContext = null) : Controller
+public class SecondmentRequestsController(MovementsDbContext db, IPublishEndpoint publish, MovementConflictGuard guard, IApprovalActingContext? actingContext = null) : Controller
 {
     private static Guid? ParseUserId(System.Security.Claims.ClaimsPrincipal user)
     {
@@ -365,9 +365,9 @@ public class SecondmentRequestsController(MovementsDbContext db, IPublishEndpoin
     [ValidateAntiForgeryToken]
     [Authorize(Policy = HrManagementPolicies.HrManagementApprove)]
     [ModulePolicyOverride(HrManagementPolicies.HrMovementsApprovalAccess)]
-    public async Task<IActionResult> Approve(Guid id)
+    public async Task<IActionResult> Approve(Guid id, string? shownConflicts = null)
     {
-        var s = await db.SecondmentRequests.FindAsync(id);
+        var s = await db.SecondmentRequests.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
         if (s == null) return NotFound();
         if (s.IsCancelled || s.Status != SecondmentStatus.Pending)
         {
@@ -416,94 +416,94 @@ public class SecondmentRequestsController(MovementsDbContext db, IPublishEndpoin
             return RedirectToAction(nameof(Details), new { id });
         }
 
-        s.Status = SecondmentStatus.Approved;
-        var approved = await db.MovementChecklists.FirstOrDefaultAsync(c =>
-            c.CorrelationId == s.Id && c.Step == MovementChecklistStep.Approved);
-        if (approved is not null && !approved.IsCompleted)
-        {
-            MovementWorkflowRules.MarkStep(approved, by, $"secondment:{s.Id}:approved");
-            MovementApprovalActing.Record(acting, approved);
-        }
-        await db.SaveChangesAsync();
-        TempData["Success"] = "تم اعتماد الانتداب";
+        // PLAN-72 (P-5): the request is re-read and decided under the employee's lock.
+        SecondmentRequest? current = null;
+        var outcome = await guard.ExecuteAtomicAsync(
+            MovementDecisionUi.Decision(s, MovementDecisionMode.Opening),
+            async ct =>
+            {
+                current = await db.SecondmentRequests.FirstOrDefaultAsync(x => x.Id == id, ct);
+                return current is null || current.IsCancelled || current.Status != SecondmentStatus.Pending
+                    ? MovementPreparation.Stop("الطلب ليس قيد الانتظار")
+                    : MovementPreparation.Proceed(OpenMovement.From(current));
+            },
+            async ct =>
+            {
+                current!.Status = SecondmentStatus.Approved;
+                var approved = await db.MovementChecklists.FirstOrDefaultAsync(c =>
+                    c.CorrelationId == current.Id && c.Step == MovementChecklistStep.Approved, ct);
+                if (approved is not null && !approved.IsCompleted)
+                {
+                    MovementWorkflowRules.MarkStep(approved, by, $"secondment:{current.Id}:approved");
+                    MovementApprovalActing.Record(acting, approved);
+                }
+                return null;
+            },
+            HttpContext.RequestAborted);
+
+        MovementDecisionUi.Answer(this, outcome, "تم اعتماد الانتداب", shownConflicts);
         return RedirectToAction(nameof(Details), new { id });
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
     [Authorize(Policy = HrManagementPolicies.HrMovementsWrite)]
-    public async Task<IActionResult> Activate(Guid id)
+    public async Task<IActionResult> Activate(Guid id, string? shownConflicts = null)
     {
-        var s = await db.SecondmentRequests.FindAsync(id);
+        var s = await db.SecondmentRequests.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
         if (s == null) return NotFound();
-        if (s.IsCancelled)
-        {
-            TempData["Error"] = "الطلب ملغى";
-            return RedirectToAction(nameof(Details), new { id });
-        }
-        if (s.Status != SecondmentStatus.Approved)
-        {
-            TempData["Error"] = "يجب اعتماد الطلب قبل التفعيل";
-            return RedirectToAction(nameof(Details), new { id });
-        }
-        if (!MovementWorkflowRules.IsEffectiveDateReached(s.StartDate))
-        {
-            TempData["Error"] = $"لا يمكن تفعيل الانتداب قبل تاريخ البداية {s.StartDate:yyyy-MM-dd}";
-            return RedirectToAction(nameof(Details), new { id });
-        }
 
-        var checklist = await db.MovementChecklists
-            .Where(c => c.CorrelationId == id && c.MovementKind == MovementKind.Secondment)
-            .ToListAsync();
-        if (!MovementWorkflowRules.PreExecuteChecklistComplete(checklist))
-        {
-            TempData["Error"] = "أكمل خطوات الحوكمة الإلزامية قبل التفعيل";
-            return RedirectToAction(nameof(Details), new { id });
-        }
-
-        var transfers = await db.TransferRequests.AsNoTracking()
-            .Where(x => x.EmployeeId == s.EmployeeId && !x.IsCancelled).ToListAsync();
-        var secondments = await db.SecondmentRequests.AsNoTracking()
-            .Where(x => x.EmployeeId == s.EmployeeId && !x.IsCancelled).ToListAsync();
-        var loans = await db.LoanAssignmentRequests.AsNoTracking()
-            .Where(x => x.EmployeeId == s.EmployeeId && !x.IsCancelled).ToListAsync();
-        var candidate = OpenMovement.From(s);
-        var conflicts = MovementConflictRules.FindConflicts(
-            candidate,
-            transfers.Select(OpenMovement.From).Concat(secondments.Select(OpenMovement.From)).Concat(loans.Select(OpenMovement.From)),
-            MovementConflictRules.DecisionDate(candidate, DateOnly.FromDateTime(DateTime.UtcNow)));
-        if (conflicts.Count > 0)
-        {
-            TempData["Error"] = string.Join(" | ", conflicts.Select(c => c.Message));
-            return RedirectToAction(nameof(Details), new { id });
-        }
-
-        s.Status = SecondmentStatus.Active;
-        var executedAt = DateTime.UtcNow;
         var by = ParseUserId(User);
-        db.MovementExecutionRecords.Add(new MovementExecutionRecord
-        {
-            SecondmentRequestId = s.Id,
-            EmployeeId = s.EmployeeId,
-            ExecutedAt = executedAt,
-            Notes = $"تفعيل انتداب لدى {s.HostOrg}"
-        });
-        var executedStep = checklist.FirstOrDefault(c => c.Step == MovementChecklistStep.Executed);
-        if (executedStep is not null && !executedStep.IsCompleted)
-            MovementWorkflowRules.MarkStep(executedStep, by, $"secondment:{s.Id}:executed");
+        var executedAt = DateTime.UtcNow;
+        SecondmentRequest? current = null;
+        List<MovementChecklist> checklist = [];
+        var outcome = await guard.ExecuteAtomicAsync(
+            MovementDecisionUi.Decision(s, MovementDecisionMode.Opening),
+            async ct =>
+            {
+                current = await db.SecondmentRequests.FirstOrDefaultAsync(x => x.Id == id, ct);
+                if (current is null || current.IsCancelled)
+                    return MovementPreparation.Stop("الطلب ملغى");
+                if (current.Status != SecondmentStatus.Approved)
+                    return MovementPreparation.Stop("يجب اعتماد الطلب قبل التفعيل");
+                if (!MovementWorkflowRules.IsEffectiveDateReached(current.StartDate))
+                    return MovementPreparation.Stop($"لا يمكن تفعيل الانتداب قبل تاريخ البداية {current.StartDate:yyyy-MM-dd}");
+                checklist = await db.MovementChecklists
+                    .Where(c => c.CorrelationId == id && c.MovementKind == MovementKind.Secondment)
+                    .ToListAsync(ct);
+                return MovementWorkflowRules.PreExecuteChecklistComplete(checklist)
+                    ? MovementPreparation.Proceed(OpenMovement.From(current))
+                    : MovementPreparation.Stop("أكمل خطوات الحوكمة الإلزامية قبل التفعيل");
+            },
+            async ct =>
+            {
+                current!.Status = SecondmentStatus.Active;
+                db.MovementExecutionRecords.Add(new MovementExecutionRecord
+                {
+                    SecondmentRequestId = current.Id,
+                    EmployeeId = current.EmployeeId,
+                    ExecutedAt = executedAt,
+                    Notes = $"تفعيل انتداب لدى {current.HostOrg}"
+                });
+                var executedStep = checklist.FirstOrDefault(c => c.Step == MovementChecklistStep.Executed);
+                if (executedStep is not null && !executedStep.IsCompleted)
+                    MovementWorkflowRules.MarkStep(executedStep, by, $"secondment:{current.Id}:executed");
 
-        await publish.Publish<IStartSecondmentSaga>(new
-        {
-            SecondmentRequestId = s.Id,
-            s.EmployeeId,
-            ActivatedAt = executedAt,
-            HostOrg = s.HostOrg,
-            EndDate = s.EndDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
-            CorrelationId = CorrelationIdFlow.Get() ?? Guid.NewGuid().ToString("D"),
-            TenantId = TenantIdFlow.Get()
-        });
-        await db.SaveChangesAsync();
-        TempData["Success"] = "تم بدء تنسيق تفعيل الانتداب عبر الأنظمة المرتبطة";
+                await publish.Publish<IStartSecondmentSaga>(new
+                {
+                    SecondmentRequestId = current.Id,
+                    current.EmployeeId,
+                    ActivatedAt = executedAt,
+                    HostOrg = current.HostOrg,
+                    EndDate = current.EndDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
+                    CorrelationId = CorrelationIdFlow.Get() ?? Guid.NewGuid().ToString("D"),
+                    TenantId = TenantIdFlow.Get()
+                }, ct);
+                return null;
+            },
+            HttpContext.RequestAborted);
+
+        MovementDecisionUi.Answer(this, outcome, "تم بدء تنسيق تفعيل الانتداب عبر الأنظمة المرتبطة", shownConflicts);
         return RedirectToAction(nameof(Details), new { id });
     }
 
@@ -512,35 +512,43 @@ public class SecondmentRequestsController(MovementsDbContext db, IPublishEndpoin
     [Authorize(Policy = HrManagementPolicies.HrMovementsWrite)]
     public async Task<IActionResult> Close(Guid id)
     {
-        var s = await db.SecondmentRequests.FindAsync(id);
+        var s = await db.SecondmentRequests.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
         if (s == null) return NotFound();
-        if (s.IsCancelled)
-        {
-            TempData["Error"] = "الطلب ملغى";
-            return RedirectToAction(nameof(Details), new { id });
-        }
-        if (s.Status == SecondmentStatus.Closed)
-        {
-            TempData["Error"] = "الطلب مغلق مسبقاً";
-            return RedirectToAction(nameof(Details), new { id });
-        }
 
-        s.Status = SecondmentStatus.Closed;
-        var ended = await db.MovementChecklists.FirstOrDefaultAsync(c =>
-            c.CorrelationId == s.Id && c.Step == MovementChecklistStep.Ended);
-        if (ended is not null && !ended.IsCompleted)
-            MovementWorkflowRules.MarkStep(ended, ParseUserId(User), $"secondment:{s.Id}:ended");
+        // PLAN-72 (P-5): a close takes the employee's lock and skips the conflict check.
+        SecondmentRequest? current = null;
+        var outcome = await guard.ExecuteAtomicAsync(
+            MovementDecisionUi.Decision(s, MovementDecisionMode.Closing),
+            async ct =>
+            {
+                current = await db.SecondmentRequests.FirstOrDefaultAsync(x => x.Id == id, ct);
+                if (current is null || current.IsCancelled)
+                    return MovementPreparation.Stop("الطلب ملغى");
+                return current.Status == SecondmentStatus.Closed
+                    ? MovementPreparation.Stop("الطلب مغلق مسبقاً")
+                    : MovementPreparation.ProceedClosing();
+            },
+            async ct =>
+            {
+                current!.Status = SecondmentStatus.Closed;
+                var ended = await db.MovementChecklists.FirstOrDefaultAsync(c =>
+                    c.CorrelationId == current.Id && c.Step == MovementChecklistStep.Ended, ct);
+                if (ended is not null && !ended.IsCompleted)
+                    MovementWorkflowRules.MarkStep(ended, ParseUserId(User), $"secondment:{current.Id}:ended");
 
-        // FUN-003-D: light end restore via cancel/compensate for completed parties.
-        await publish.Publish<ICancelSecondmentSaga>(new
-        {
-            SecondmentRequestId = s.Id,
-            Reason = "إنهاء انتداب — استعادة أثر الأطراف",
-            CorrelationId = CorrelationIdFlow.Get(),
-            TenantId = TenantIdFlow.Get()
-        });
-        await db.SaveChangesAsync();
-        TempData["Success"] = "تم إغلاق الانتداب واستعادة أثر الأطراف";
+                // FUN-003-D: light end restore via cancel/compensate for completed parties.
+                await publish.Publish<ICancelSecondmentSaga>(new
+                {
+                    SecondmentRequestId = current.Id,
+                    Reason = "إنهاء انتداب — استعادة أثر الأطراف",
+                    CorrelationId = CorrelationIdFlow.Get(),
+                    TenantId = TenantIdFlow.Get()
+                }, ct);
+                return null;
+            },
+            HttpContext.RequestAborted);
+
+        MovementDecisionUi.Answer(this, outcome, "تم إغلاق الانتداب واستعادة أثر الأطراف");
         return RedirectToAction(nameof(Details), new { id });
     }
 
@@ -549,53 +557,49 @@ public class SecondmentRequestsController(MovementsDbContext db, IPublishEndpoin
     [Authorize(Policy = HrManagementPolicies.HrMovementsWrite)]
     public async Task<IActionResult> Cancel(Guid id, string? reason)
     {
-        var s = await db.SecondmentRequests.FindAsync(id);
+        var s = await db.SecondmentRequests.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
         if (s == null) return NotFound();
-        if (s.IsCancelled)
-        {
-            TempData["Error"] = "الطلب ملغى مسبقاً";
-            return RedirectToAction(nameof(Details), new { id });
-        }
 
-        if (s.Status is SecondmentStatus.Pending or SecondmentStatus.Approved)
-        {
-            MovementWorkflowRules.SoftCancelSecondment(s, reason);
-            await db.SaveChangesAsync();
-            TempData["Success"] = "تم إلغاء طلب الانتداب";
-            return RedirectToAction(nameof(Details), new { id });
-        }
-
-        if (s.Status == SecondmentStatus.Active && !MovementWorkflowRules.IsEffectiveDateReached(s.StartDate))
-        {
-            MovementWorkflowRules.SoftCancelSecondment(s, reason);
-            await publish.Publish<ICancelSecondmentSaga>(new
+        // PLAN-72 (P-5): a cancellation takes the employee's lock and skips the conflict check.
+        SecondmentRequest? current = null;
+        string? sagaReason = null;
+        var success = "تم إلغاء طلب الانتداب";
+        var outcome = await guard.ExecuteAtomicAsync(
+            MovementDecisionUi.Decision(s, MovementDecisionMode.Closing),
+            async ct =>
             {
-                SecondmentRequestId = s.Id,
-                Reason = s.CancellationReason ?? "إلغاء",
-                CorrelationId = CorrelationIdFlow.Get(),
-                TenantId = TenantIdFlow.Get()
-            });
-            await db.SaveChangesAsync();
-            TempData["Success"] = "تم إلغاء الانتداب وتعويض الأطراف";
-            return RedirectToAction(nameof(Details), new { id });
-        }
-
-        if (s.Status == SecondmentStatus.Active)
-        {
-            MovementWorkflowRules.SoftCancelSecondment(s, reason);
-            await publish.Publish<ICancelSecondmentSaga>(new
+                current = await db.SecondmentRequests.FirstOrDefaultAsync(x => x.Id == id, ct);
+                if (current is null || current.IsCancelled)
+                    return MovementPreparation.Stop("الطلب ملغى مسبقاً");
+                if (current.Status is SecondmentStatus.Pending or SecondmentStatus.Approved)
+                    return MovementPreparation.ProceedClosing();
+                if (current.Status == SecondmentStatus.Active)
+                {
+                    var beforeStart = !MovementWorkflowRules.IsEffectiveDateReached(current.StartDate);
+                    sagaReason = beforeStart ? "إلغاء" : "إلغاء نشط";
+                    success = beforeStart ? "تم إلغاء الانتداب وتعويض الأطراف" : "تم إلغاء الانتداب النشط مع تعويض";
+                    return MovementPreparation.ProceedClosing();
+                }
+                return MovementPreparation.Stop("لا يمكن إلغاء الطلب في حالته الحالية");
+            },
+            async ct =>
             {
-                SecondmentRequestId = s.Id,
-                Reason = s.CancellationReason ?? "إلغاء نشط",
-                CorrelationId = CorrelationIdFlow.Get(),
-                TenantId = TenantIdFlow.Get()
-            });
-            await db.SaveChangesAsync();
-            TempData["Success"] = "تم إلغاء الانتداب النشط مع تعويض";
-            return RedirectToAction(nameof(Details), new { id });
-        }
+                MovementWorkflowRules.SoftCancelSecondment(current!, reason);
+                if (sagaReason is not null)
+                {
+                    await publish.Publish<ICancelSecondmentSaga>(new
+                    {
+                        SecondmentRequestId = current!.Id,
+                        Reason = current.CancellationReason ?? sagaReason,
+                        CorrelationId = CorrelationIdFlow.Get(),
+                        TenantId = TenantIdFlow.Get()
+                    }, ct);
+                }
+                return null;
+            },
+            HttpContext.RequestAborted);
 
-        TempData["Error"] = "لا يمكن إلغاء الطلب في حالته الحالية";
+        MovementDecisionUi.Answer(this, outcome, success);
         return RedirectToAction(nameof(Details), new { id });
     }
 }
@@ -657,7 +661,7 @@ public class TransferFinancialImpactsController(MovementsDbContext db) : Control
 // PLAN-50 (§7): a delegation scoped to another entity type does not reach these screens.
 [ApprovalEntityType("LoanAssignmentRequest")]
 [OrgScoped(typeof(HR.Movements.Domain.Entities.LoanAssignmentRequest), OutOfScope = OrgScopeAnswer.Forbid)]
-public class LoanAssignmentRequestsController(MovementsDbContext db, IPublishEndpoint publish, IApprovalActingContext? actingContext = null) : Controller
+public class LoanAssignmentRequestsController(MovementsDbContext db, IPublishEndpoint publish, MovementConflictGuard guard, IApprovalActingContext? actingContext = null) : Controller
 {
     private static Guid? ParseUserId(System.Security.Claims.ClaimsPrincipal user)
     {
@@ -766,9 +770,9 @@ public class LoanAssignmentRequestsController(MovementsDbContext db, IPublishEnd
     [ValidateAntiForgeryToken]
     [Authorize(Policy = HrManagementPolicies.HrManagementApprove)]
     [ModulePolicyOverride(HrManagementPolicies.HrMovementsApprovalAccess)]
-    public async Task<IActionResult> Approve(Guid id)
+    public async Task<IActionResult> Approve(Guid id, string? shownConflicts = null)
     {
-        var s = await db.LoanAssignmentRequests.FindAsync(id);
+        var s = await db.LoanAssignmentRequests.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
         if (s == null) return NotFound();
         if (await EnsureLoanInScopeAsync(s) is { } denied) return denied;
         if (s.IsCancelled || s.Status != LoanAssignmentStatus.Pending)
@@ -822,96 +826,96 @@ public class LoanAssignmentRequestsController(MovementsDbContext db, IPublishEnd
         if (!await MovementApprovalActing.PrincipalScopeAllowsAsync(acting, db.OrgUnitSnapshots, s.LendingOrgUnitId, s.BorrowingOrgUnitId))
             return Forbid();
 
-        s.Status = LoanAssignmentStatus.Approved;
-        var approved = await db.MovementChecklists.FirstOrDefaultAsync(c =>
-            c.CorrelationId == s.Id && c.Step == MovementChecklistStep.Approved);
-        if (approved is not null && !approved.IsCompleted)
-        {
-            MovementWorkflowRules.MarkStep(approved, by, $"loan:{s.Id}:approved");
-            MovementApprovalActing.Record(acting, approved);
-        }
-        await db.SaveChangesAsync();
-        TempData["Success"] = "تم اعتماد الإعارة";
+        // PLAN-72 (P-5): the request is re-read and decided under the employee's lock.
+        LoanAssignmentRequest? current = null;
+        var outcome = await guard.ExecuteAtomicAsync(
+            MovementDecisionUi.Decision(s, MovementDecisionMode.Opening),
+            async ct =>
+            {
+                current = await db.LoanAssignmentRequests.FirstOrDefaultAsync(x => x.Id == id, ct);
+                return current is null || current.IsCancelled || current.Status != LoanAssignmentStatus.Pending
+                    ? MovementPreparation.Stop("الطلب ليس قيد الانتظار")
+                    : MovementPreparation.Proceed(OpenMovement.From(current));
+            },
+            async ct =>
+            {
+                current!.Status = LoanAssignmentStatus.Approved;
+                var approved = await db.MovementChecklists.FirstOrDefaultAsync(c =>
+                    c.CorrelationId == current.Id && c.Step == MovementChecklistStep.Approved, ct);
+                if (approved is not null && !approved.IsCompleted)
+                {
+                    MovementWorkflowRules.MarkStep(approved, by, $"loan:{current.Id}:approved");
+                    MovementApprovalActing.Record(acting, approved);
+                }
+                return null;
+            },
+            HttpContext.RequestAborted);
+
+        MovementDecisionUi.Answer(this, outcome, "تم اعتماد الإعارة", shownConflicts);
         return RedirectToAction(nameof(Details), new { id });
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
     [Authorize(Policy = HrManagementPolicies.HrMovementsWrite)]
-    public async Task<IActionResult> Execute(Guid id)
+    public async Task<IActionResult> Execute(Guid id, string? shownConflicts = null)
     {
-        var s = await db.LoanAssignmentRequests.FindAsync(id);
+        var s = await db.LoanAssignmentRequests.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
         if (s == null) return NotFound();
         if (await EnsureLoanInScopeAsync(s) is { } denied) return denied;
-        if (s.IsCancelled)
-        {
-            TempData["Error"] = "الطلب ملغى";
-            return RedirectToAction(nameof(Details), new { id });
-        }
-        if (s.Status != LoanAssignmentStatus.Approved)
-        {
-            TempData["Error"] = "يجب اعتماد الطلب قبل التنفيذ";
-            return RedirectToAction(nameof(Details), new { id });
-        }
-        if (!MovementWorkflowRules.IsEffectiveDateReached(s.StartDate))
-        {
-            TempData["Error"] = $"لا يمكن تنفيذ الإعارة قبل تاريخ البداية {s.StartDate:yyyy-MM-dd}";
-            return RedirectToAction(nameof(Details), new { id });
-        }
 
-        var checklist = await db.MovementChecklists
-            .Where(c => c.CorrelationId == id && c.MovementKind == MovementKind.Loan)
-            .ToListAsync();
-        if (!MovementWorkflowRules.PreExecuteChecklistComplete(checklist))
-        {
-            TempData["Error"] = "أكمل خطوات الحوكمة الإلزامية قبل التنفيذ";
-            return RedirectToAction(nameof(Details), new { id });
-        }
-
-        var transfers = await db.TransferRequests.AsNoTracking()
-            .Where(x => x.EmployeeId == s.EmployeeId && !x.IsCancelled).ToListAsync();
-        var secondments = await db.SecondmentRequests.AsNoTracking()
-            .Where(x => x.EmployeeId == s.EmployeeId && !x.IsCancelled).ToListAsync();
-        var loans = await db.LoanAssignmentRequests.AsNoTracking()
-            .Where(x => x.EmployeeId == s.EmployeeId && !x.IsCancelled).ToListAsync();
-        var candidate = OpenMovement.From(s);
-        var conflicts = MovementConflictRules.FindConflicts(
-            candidate,
-            transfers.Select(OpenMovement.From).Concat(secondments.Select(OpenMovement.From)).Concat(loans.Select(OpenMovement.From)),
-            MovementConflictRules.DecisionDate(candidate, DateOnly.FromDateTime(DateTime.UtcNow)));
-        if (conflicts.Count > 0)
-        {
-            TempData["Error"] = string.Join(" | ", conflicts.Select(c => c.Message));
-            return RedirectToAction(nameof(Details), new { id });
-        }
-
-        s.Status = LoanAssignmentStatus.Active;
-        var executedAt = DateTime.UtcNow;
         var by = ParseUserId(User);
-        db.MovementExecutionRecords.Add(new MovementExecutionRecord
-        {
-            LoanAssignmentRequestId = s.Id,
-            EmployeeId = s.EmployeeId,
-            ExecutedAt = executedAt,
-            Notes = $"تفعيل إعارة من {s.LendingOrgUnitId} إلى {s.BorrowingOrgUnitId}"
-        });
-        var executedStep = checklist.FirstOrDefault(c => c.Step == MovementChecklistStep.Executed);
-        if (executedStep is not null && !executedStep.IsCompleted)
-            MovementWorkflowRules.MarkStep(executedStep, by, $"loan:{s.Id}:executed");
+        var executedAt = DateTime.UtcNow;
+        LoanAssignmentRequest? current = null;
+        List<MovementChecklist> checklist = [];
+        var outcome = await guard.ExecuteAtomicAsync(
+            MovementDecisionUi.Decision(s, MovementDecisionMode.Opening),
+            async ct =>
+            {
+                current = await db.LoanAssignmentRequests.FirstOrDefaultAsync(x => x.Id == id, ct);
+                if (current is null || current.IsCancelled)
+                    return MovementPreparation.Stop("الطلب ملغى");
+                if (current.Status != LoanAssignmentStatus.Approved)
+                    return MovementPreparation.Stop("يجب اعتماد الطلب قبل التنفيذ");
+                if (!MovementWorkflowRules.IsEffectiveDateReached(current.StartDate))
+                    return MovementPreparation.Stop($"لا يمكن تنفيذ الإعارة قبل تاريخ البداية {current.StartDate:yyyy-MM-dd}");
+                checklist = await db.MovementChecklists
+                    .Where(c => c.CorrelationId == id && c.MovementKind == MovementKind.Loan)
+                    .ToListAsync(ct);
+                return MovementWorkflowRules.PreExecuteChecklistComplete(checklist)
+                    ? MovementPreparation.Proceed(OpenMovement.From(current))
+                    : MovementPreparation.Stop("أكمل خطوات الحوكمة الإلزامية قبل التنفيذ");
+            },
+            async ct =>
+            {
+                current!.Status = LoanAssignmentStatus.Active;
+                db.MovementExecutionRecords.Add(new MovementExecutionRecord
+                {
+                    LoanAssignmentRequestId = current.Id,
+                    EmployeeId = current.EmployeeId,
+                    ExecutedAt = executedAt,
+                    Notes = $"تفعيل إعارة من {current.LendingOrgUnitId} إلى {current.BorrowingOrgUnitId}"
+                });
+                var executedStep = checklist.FirstOrDefault(c => c.Step == MovementChecklistStep.Executed);
+                if (executedStep is not null && !executedStep.IsCompleted)
+                    MovementWorkflowRules.MarkStep(executedStep, by, $"loan:{current.Id}:executed");
 
-        await publish.Publish<ILoanAssignmentExecuted>(new
-        {
-            LoanAssignmentRequestId = s.Id,
-            s.EmployeeId,
-            s.LendingOrgUnitId,
-            s.BorrowingOrgUnitId,
-            StartDate = s.StartDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
-            EndDate = s.EndDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
-            CorrelationId = Guid.NewGuid(),
-            SourceSystem = "HR.Movements"
-        });
-        await db.SaveChangesAsync();
-        TempData["Success"] = "تم تنفيذ الإعارة ونشر الحدث";
+                await publish.Publish<ILoanAssignmentExecuted>(new
+                {
+                    LoanAssignmentRequestId = current.Id,
+                    current.EmployeeId,
+                    current.LendingOrgUnitId,
+                    current.BorrowingOrgUnitId,
+                    StartDate = current.StartDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
+                    EndDate = current.EndDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
+                    CorrelationId = Guid.NewGuid(),
+                    SourceSystem = "HR.Movements"
+                }, ct);
+                return null;
+            },
+            HttpContext.RequestAborted);
+
+        MovementDecisionUi.Answer(this, outcome, "تم تنفيذ الإعارة ونشر الحدث", shownConflicts);
         return RedirectToAction(nameof(Details), new { id });
     }
 
@@ -920,38 +924,46 @@ public class LoanAssignmentRequestsController(MovementsDbContext db, IPublishEnd
     [Authorize(Policy = HrManagementPolicies.HrMovementsWrite)]
     public async Task<IActionResult> Close(Guid id)
     {
-        var s = await db.LoanAssignmentRequests.FindAsync(id);
+        var s = await db.LoanAssignmentRequests.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
         if (s == null) return NotFound();
         if (await EnsureLoanInScopeAsync(s) is { } denied) return denied;
-        if (s.IsCancelled)
-        {
-            TempData["Error"] = "الطلب ملغى";
-            return RedirectToAction(nameof(Details), new { id });
-        }
-        if (s.Status == LoanAssignmentStatus.Closed)
-        {
-            TempData["Error"] = "الطلب مغلق مسبقاً";
-            return RedirectToAction(nameof(Details), new { id });
-        }
 
-        s.Status = LoanAssignmentStatus.Closed;
-        var ended = await db.MovementChecklists.FirstOrDefaultAsync(c =>
-            c.CorrelationId == s.Id && c.Step == MovementChecklistStep.Ended);
-        if (ended is not null && !ended.IsCompleted)
-            MovementWorkflowRules.MarkStep(ended, ParseUserId(User), $"loan:{s.Id}:ended");
+        // PLAN-72 (P-5): a close takes the employee's lock and skips the conflict check.
+        LoanAssignmentRequest? current = null;
+        var outcome = await guard.ExecuteAtomicAsync(
+            MovementDecisionUi.Decision(s, MovementDecisionMode.Closing),
+            async ct =>
+            {
+                current = await db.LoanAssignmentRequests.FirstOrDefaultAsync(x => x.Id == id, ct);
+                if (current is null || current.IsCancelled)
+                    return MovementPreparation.Stop("الطلب ملغى");
+                return current.Status == LoanAssignmentStatus.Closed
+                    ? MovementPreparation.Stop("الطلب مغلق مسبقاً")
+                    : MovementPreparation.ProceedClosing();
+            },
+            async ct =>
+            {
+                current!.Status = LoanAssignmentStatus.Closed;
+                var ended = await db.MovementChecklists.FirstOrDefaultAsync(c =>
+                    c.CorrelationId == current.Id && c.Step == MovementChecklistStep.Ended, ct);
+                if (ended is not null && !ended.IsCompleted)
+                    MovementWorkflowRules.MarkStep(ended, ParseUserId(User), $"loan:{current.Id}:ended");
 
-        await publish.Publish<ILoanAssignmentEnded>(new
-        {
-            LoanAssignmentRequestId = s.Id,
-            s.EmployeeId,
-            s.LendingOrgUnitId,
-            s.BorrowingOrgUnitId,
-            EndedAt = DateTime.UtcNow,
-            CorrelationId = Guid.NewGuid(),
-            SourceSystem = "HR.Movements"
-        });
-        await db.SaveChangesAsync();
-        TempData["Success"] = "تم إغلاق الإعارة واستعادة الحالة عبر ILoanAssignmentEnded";
+                await publish.Publish<ILoanAssignmentEnded>(new
+                {
+                    LoanAssignmentRequestId = current.Id,
+                    current.EmployeeId,
+                    current.LendingOrgUnitId,
+                    current.BorrowingOrgUnitId,
+                    EndedAt = DateTime.UtcNow,
+                    CorrelationId = Guid.NewGuid(),
+                    SourceSystem = "HR.Movements"
+                }, ct);
+                return null;
+            },
+            HttpContext.RequestAborted);
+
+        MovementDecisionUi.Answer(this, outcome, "تم إغلاق الإعارة واستعادة الحالة عبر ILoanAssignmentEnded");
         return RedirectToAction(nameof(Details), new { id });
     }
 
@@ -960,43 +972,53 @@ public class LoanAssignmentRequestsController(MovementsDbContext db, IPublishEnd
     [Authorize(Policy = HrManagementPolicies.HrMovementsWrite)]
     public async Task<IActionResult> Cancel(Guid id, string? reason)
     {
-        var s = await db.LoanAssignmentRequests.FindAsync(id);
+        var s = await db.LoanAssignmentRequests.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
         if (s == null) return NotFound();
         if (await EnsureLoanInScopeAsync(s) is { } denied) return denied;
-        if (s.IsCancelled)
-        {
-            TempData["Error"] = "الطلب ملغى مسبقاً";
-            return RedirectToAction(nameof(Details), new { id });
-        }
 
-        if (s.Status is LoanAssignmentStatus.Pending or LoanAssignmentStatus.Approved)
-        {
-            MovementWorkflowRules.SoftCancelLoan(s, reason);
-            await db.SaveChangesAsync();
-            TempData["Success"] = "تم إلغاء طلب الإعارة";
-            return RedirectToAction(nameof(Details), new { id });
-        }
-
-        if (s.Status == LoanAssignmentStatus.Active)
-        {
-            MovementWorkflowRules.SoftCancelLoan(s, reason);
-            s.Status = LoanAssignmentStatus.Closed;
-            await publish.Publish<ILoanAssignmentEnded>(new
+        // PLAN-72 (P-5): a cancellation takes the employee's lock and skips the conflict check.
+        LoanAssignmentRequest? current = null;
+        var wasActive = false;
+        var outcome = await guard.ExecuteAtomicAsync(
+            MovementDecisionUi.Decision(s, MovementDecisionMode.Closing),
+            async ct =>
             {
-                LoanAssignmentRequestId = s.Id,
-                s.EmployeeId,
-                s.LendingOrgUnitId,
-                s.BorrowingOrgUnitId,
-                EndedAt = DateTime.UtcNow,
-                CorrelationId = Guid.NewGuid(),
-                SourceSystem = "HR.Movements"
-            });
-            await db.SaveChangesAsync();
-            TempData["Success"] = "تم إلغاء الإعارة النشطة مع نشر نهاية الاستعادة";
-            return RedirectToAction(nameof(Details), new { id });
-        }
+                current = await db.LoanAssignmentRequests.FirstOrDefaultAsync(x => x.Id == id, ct);
+                if (current is null || current.IsCancelled)
+                    return MovementPreparation.Stop("الطلب ملغى مسبقاً");
+                if (current.Status is LoanAssignmentStatus.Pending or LoanAssignmentStatus.Approved)
+                    return MovementPreparation.ProceedClosing();
+                if (current.Status == LoanAssignmentStatus.Active)
+                {
+                    wasActive = true;
+                    return MovementPreparation.ProceedClosing();
+                }
+                return MovementPreparation.Stop("لا يمكن إلغاء الطلب في حالته الحالية");
+            },
+            async ct =>
+            {
+                MovementWorkflowRules.SoftCancelLoan(current!, reason);
+                if (wasActive)
+                {
+                    current!.Status = LoanAssignmentStatus.Closed;
+                    await publish.Publish<ILoanAssignmentEnded>(new
+                    {
+                        LoanAssignmentRequestId = current.Id,
+                        current.EmployeeId,
+                        current.LendingOrgUnitId,
+                        current.BorrowingOrgUnitId,
+                        EndedAt = DateTime.UtcNow,
+                        CorrelationId = Guid.NewGuid(),
+                        SourceSystem = "HR.Movements"
+                    }, ct);
+                }
+                return null;
+            },
+            HttpContext.RequestAborted);
 
-        TempData["Error"] = "لا يمكن إلغاء الطلب في حالته الحالية";
+        MovementDecisionUi.Answer(this, outcome, wasActive
+            ? "تم إلغاء الإعارة النشطة مع نشر نهاية الاستعادة"
+            : "تم إلغاء طلب الإعارة");
         return RedirectToAction(nameof(Details), new { id });
     }
 }
@@ -1009,6 +1031,7 @@ public class PromotionRequestsController(
     MovementsDbContext db,
     IPublishEndpoint publish,
     IHrCoreActiveRegimeClient activeRegimeClient,
+    MovementConflictGuard guard,
     IApprovalActingContext? actingContext = null) : Controller
 {
     private static Guid? ParseUserId(ClaimsPrincipal user)
@@ -1087,9 +1110,9 @@ public class PromotionRequestsController(
     [ValidateAntiForgeryToken]
     [Authorize(Policy = HrManagementPolicies.HrManagementApprove)]
     [ModulePolicyOverride(HrManagementPolicies.HrMovementsApprovalAccess)]
-    public async Task<IActionResult> Approve(Guid id)
+    public async Task<IActionResult> Approve(Guid id, string? shownConflicts = null)
     {
-        var item = await db.PromotionRequests.FindAsync(id);
+        var item = await db.PromotionRequests.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
         if (item is null) return NotFound();
         if (item.IsCancelled || item.Status != PromotionRequestStatus.Pending)
         {
@@ -1126,72 +1149,86 @@ public class PromotionRequestsController(
             return RedirectToAction(nameof(Details), new { id });
         }
 
-        var regimeError = PromotionRegimeValidationService.Validate(item);
-        if (regimeError is not null)
-        {
-            TempData["Error"] = regimeError;
-            return RedirectToAction(nameof(Details), new { id });
-        }
+        // PLAN-72 (P-5): the request is re-read and decided under the employee's lock.
+        PromotionRequest? current = null;
+        var outcome = await guard.ExecuteAtomicAsync(
+            MovementDecisionUi.Decision(item, MovementDecisionMode.Opening),
+            async ct =>
+            {
+                current = await db.PromotionRequests.FirstOrDefaultAsync(x => x.Id == id, ct);
+                if (current is null || current.IsCancelled || current.Status != PromotionRequestStatus.Pending)
+                    return MovementPreparation.Stop("الطلب ليس قيد الانتظار");
+                return PromotionRegimeValidationService.Validate(current) is { } regimeError
+                    ? MovementPreparation.Stop(regimeError)
+                    : MovementPreparation.Proceed(OpenMovement.From(current));
+            },
+            async ct =>
+            {
+                current!.Status = PromotionRequestStatus.Approved;
+                var approved = await db.MovementChecklists.FirstOrDefaultAsync(c =>
+                    c.CorrelationId == current.Id && c.Step == MovementChecklistStep.Approved, ct);
+                if (approved is not null && !approved.IsCompleted)
+                {
+                    MovementWorkflowRules.MarkStep(approved, by, $"promotion:{current.Id}:approved");
+                    MovementApprovalActing.Record(acting, approved);
+                }
+                return null;
+            },
+            HttpContext.RequestAborted);
 
-        item.Status = PromotionRequestStatus.Approved;
-        var approved = await db.MovementChecklists.FirstOrDefaultAsync(c =>
-            c.CorrelationId == item.Id && c.Step == MovementChecklistStep.Approved);
-        if (approved is not null && !approved.IsCompleted)
-        {
-            MovementWorkflowRules.MarkStep(approved, by, $"promotion:{item.Id}:approved");
-            MovementApprovalActing.Record(acting, approved);
-        }
-        await db.SaveChangesAsync();
-        TempData["Success"] = "تم اعتماد الترفيع";
+        MovementDecisionUi.Answer(this, outcome, "تم اعتماد الترفيع", shownConflicts);
         return RedirectToAction(nameof(Details), new { id });
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
     [Authorize(Policy = HrManagementPolicies.HrMovementsWrite)]
-    public async Task<IActionResult> Execute(Guid id)
+    public async Task<IActionResult> Execute(Guid id, string? shownConflicts = null)
     {
-        var item = await db.PromotionRequests.FindAsync(id);
+        var item = await db.PromotionRequests.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
         if (item is null) return NotFound();
-        if (item.IsCancelled || item.Status != PromotionRequestStatus.Approved)
-        {
-            TempData["Error"] = "يجب اعتماد الطلب قبل التنفيذ";
-            return RedirectToAction(nameof(Details), new { id });
-        }
-
-        if (!MovementWorkflowRules.IsEffectiveDateReached(item.EffectiveDate))
-        {
-            TempData["Error"] = $"لا يمكن تنفيذ الترفيع قبل تاريخ النفاذ {item.EffectiveDate:yyyy-MM-dd}";
-            return RedirectToAction(nameof(Details), new { id });
-        }
-
-        var checklist = await db.MovementChecklists
-            .Where(c => c.CorrelationId == id && c.MovementKind == MovementKind.Promotion)
-            .ToListAsync();
-        if (!MovementWorkflowRules.PreExecuteChecklistComplete(checklist))
-        {
-            TempData["Error"] = "أكمل خطوات الحوكمة الإلزامية قبل التنفيذ";
-            return RedirectToAction(nameof(Details), new { id });
-        }
 
         var executedAt = DateTime.UtcNow;
         var by = ParseUserId(User);
-        item.Status = PromotionRequestStatus.Executed;
-        db.MovementExecutionRecords.Add(new MovementExecutionRecord
-        {
-            PromotionRequestId = item.Id,
-            EmployeeId = item.EmployeeId,
-            ExecutedAt = executedAt,
-            Notes = $"ترفيع {item.FromGrade}/{item.FromStep} -> {item.ToGrade}/{item.ToStep}"
-        });
-        var executedStep = checklist.FirstOrDefault(c => c.Step == MovementChecklistStep.Executed);
-        if (executedStep is not null && !executedStep.IsCompleted)
-            MovementWorkflowRules.MarkStep(executedStep, by, $"promotion:{item.Id}:executed");
+        PromotionRequest? current = null;
+        List<MovementChecklist> checklist = [];
+        var outcome = await guard.ExecuteAtomicAsync(
+            MovementDecisionUi.Decision(item, MovementDecisionMode.Opening),
+            async ct =>
+            {
+                current = await db.PromotionRequests.FirstOrDefaultAsync(x => x.Id == id, ct);
+                if (current is null || current.IsCancelled || current.Status != PromotionRequestStatus.Approved)
+                    return MovementPreparation.Stop("يجب اعتماد الطلب قبل التنفيذ");
+                if (!MovementWorkflowRules.IsEffectiveDateReached(current.EffectiveDate))
+                    return MovementPreparation.Stop($"لا يمكن تنفيذ الترفيع قبل تاريخ النفاذ {current.EffectiveDate:yyyy-MM-dd}");
+                checklist = await db.MovementChecklists
+                    .Where(c => c.CorrelationId == id && c.MovementKind == MovementKind.Promotion)
+                    .ToListAsync(ct);
+                return MovementWorkflowRules.PreExecuteChecklistComplete(checklist)
+                    ? MovementPreparation.Proceed(OpenMovement.From(current))
+                    : MovementPreparation.Stop("أكمل خطوات الحوكمة الإلزامية قبل التنفيذ");
+            },
+            async ct =>
+            {
+                current!.Status = PromotionRequestStatus.Executed;
+                db.MovementExecutionRecords.Add(new MovementExecutionRecord
+                {
+                    PromotionRequestId = current.Id,
+                    EmployeeId = current.EmployeeId,
+                    ExecutedAt = executedAt,
+                    Notes = $"ترفيع {current.FromGrade}/{current.FromStep} -> {current.ToGrade}/{current.ToStep}"
+                });
+                var executedStep = checklist.FirstOrDefault(c => c.Step == MovementChecklistStep.Executed);
+                if (executedStep is not null && !executedStep.IsCompleted)
+                    MovementWorkflowRules.MarkStep(executedStep, by, $"promotion:{current.Id}:executed");
 
-        // PLAN-40 (class A): published before the single save, so the event commits with the execution.
-        await MovementExecutedEvents.PublishPromotionExecutedAsync(db, publish, item, by);
-        await db.SaveChangesAsync();
-        TempData["Success"] = "تم تنفيذ الترفيع ونشر الحدث";
+                // PLAN-40 (class A): staged in the outbox, so the event commits with the execution in the guard's transaction.
+                await MovementExecutedEvents.PublishPromotionExecutedAsync(db, publish, current, by, ct: ct);
+                return null;
+            },
+            HttpContext.RequestAborted);
+
+        MovementDecisionUi.Answer(this, outcome, "تم تنفيذ الترفيع ونشر الحدث", shownConflicts);
         return RedirectToAction(nameof(Details), new { id });
     }
 }
@@ -1200,7 +1237,7 @@ public class PromotionRequestsController(
 [ApprovalEntityType("DelegationRequest")]
 [OrgScopeCentralOnly("only an employee and no employee snapshot in HR.Movements: central for a restricted user (P-9, G-MOV-10)")]
 [CentralForScopedPrincipal]
-public class DelegationRequestsController(MovementsDbContext db, IPublishEndpoint publish, IApprovalActingContext? actingContext = null) : Controller
+public class DelegationRequestsController(MovementsDbContext db, IPublishEndpoint publish, MovementConflictGuard guard, IApprovalActingContext? actingContext = null) : Controller
 {
     private static Guid? ParseUserId(ClaimsPrincipal user)
     {
@@ -1276,9 +1313,9 @@ public class DelegationRequestsController(MovementsDbContext db, IPublishEndpoin
     [ValidateAntiForgeryToken]
     [Authorize(Policy = HrManagementPolicies.HrManagementApprove)]
     [ModulePolicyOverride(HrManagementPolicies.HrMovementsApprovalAccess)]
-    public async Task<IActionResult> Approve(Guid id)
+    public async Task<IActionResult> Approve(Guid id, string? shownConflicts = null)
     {
-        var item = await db.DelegationRequests.FindAsync(id);
+        var item = await db.DelegationRequests.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
         if (item is null) return NotFound();
         if (item.IsCancelled || item.Status != DelegationRequestStatus.Pending)
         {
@@ -1315,65 +1352,84 @@ public class DelegationRequestsController(MovementsDbContext db, IPublishEndpoin
             return RedirectToAction(nameof(Details), new { id });
         }
 
-        item.Status = DelegationRequestStatus.Approved;
-        var approved = await db.MovementChecklists.FirstOrDefaultAsync(c =>
-            c.CorrelationId == item.Id && c.Step == MovementChecklistStep.Approved);
-        if (approved is not null && !approved.IsCompleted)
-        {
-            MovementWorkflowRules.MarkStep(approved, by, $"delegation:{item.Id}:approved");
-            MovementApprovalActing.Record(acting, approved);
-        }
-        await db.SaveChangesAsync();
-        TempData["Success"] = "تم اعتماد الندب";
+        // PLAN-72 (P-5): the request is re-read and decided under the employee's lock.
+        DelegationRequest? current = null;
+        var outcome = await guard.ExecuteAtomicAsync(
+            MovementDecisionUi.Decision(item, MovementDecisionMode.Opening),
+            async ct =>
+            {
+                current = await db.DelegationRequests.FirstOrDefaultAsync(x => x.Id == id, ct);
+                return current is null || current.IsCancelled || current.Status != DelegationRequestStatus.Pending
+                    ? MovementPreparation.Stop("الطلب ليس قيد الانتظار")
+                    : MovementPreparation.Proceed(OpenMovement.From(current));
+            },
+            async ct =>
+            {
+                current!.Status = DelegationRequestStatus.Approved;
+                var approved = await db.MovementChecklists.FirstOrDefaultAsync(c =>
+                    c.CorrelationId == current.Id && c.Step == MovementChecklistStep.Approved, ct);
+                if (approved is not null && !approved.IsCompleted)
+                {
+                    MovementWorkflowRules.MarkStep(approved, by, $"delegation:{current.Id}:approved");
+                    MovementApprovalActing.Record(acting, approved);
+                }
+                return null;
+            },
+            HttpContext.RequestAborted);
+
+        MovementDecisionUi.Answer(this, outcome, "تم اعتماد الندب", shownConflicts);
         return RedirectToAction(nameof(Details), new { id });
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
     [Authorize(Policy = HrManagementPolicies.HrMovementsWrite)]
-    public async Task<IActionResult> Execute(Guid id)
+    public async Task<IActionResult> Execute(Guid id, string? shownConflicts = null)
     {
-        var item = await db.DelegationRequests.FindAsync(id);
+        var item = await db.DelegationRequests.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
         if (item is null) return NotFound();
-        if (item.IsCancelled || item.Status != DelegationRequestStatus.Approved)
-        {
-            TempData["Error"] = "يجب اعتماد الطلب قبل التنفيذ";
-            return RedirectToAction(nameof(Details), new { id });
-        }
-
-        if (!MovementWorkflowRules.IsEffectiveDateReached(item.StartDate))
-        {
-            TempData["Error"] = $"لا يمكن تنفيذ الندب قبل تاريخ البداية {item.StartDate:yyyy-MM-dd}";
-            return RedirectToAction(nameof(Details), new { id });
-        }
-
-        var checklist = await db.MovementChecklists
-            .Where(c => c.CorrelationId == id && c.MovementKind == MovementKind.Delegation)
-            .ToListAsync();
-        if (!MovementWorkflowRules.PreExecuteChecklistComplete(checklist))
-        {
-            TempData["Error"] = "أكمل خطوات الحوكمة الإلزامية قبل التنفيذ";
-            return RedirectToAction(nameof(Details), new { id });
-        }
 
         var executedAt = DateTime.UtcNow;
         var by = ParseUserId(User);
-        item.Status = DelegationRequestStatus.Active;
-        db.MovementExecutionRecords.Add(new MovementExecutionRecord
-        {
-            DelegationRequestId = item.Id,
-            EmployeeId = item.EmployeeId,
-            ExecutedAt = executedAt,
-            Notes = $"تفعيل ندب لدى {item.HostOrg}"
-        });
-        var executedStep = checklist.FirstOrDefault(c => c.Step == MovementChecklistStep.Executed);
-        if (executedStep is not null && !executedStep.IsCompleted)
-            MovementWorkflowRules.MarkStep(executedStep, by, $"delegation:{item.Id}:executed");
+        DelegationRequest? current = null;
+        List<MovementChecklist> checklist = [];
+        var outcome = await guard.ExecuteAtomicAsync(
+            MovementDecisionUi.Decision(item, MovementDecisionMode.Opening),
+            async ct =>
+            {
+                current = await db.DelegationRequests.FirstOrDefaultAsync(x => x.Id == id, ct);
+                if (current is null || current.IsCancelled || current.Status != DelegationRequestStatus.Approved)
+                    return MovementPreparation.Stop("يجب اعتماد الطلب قبل التنفيذ");
+                if (!MovementWorkflowRules.IsEffectiveDateReached(current.StartDate))
+                    return MovementPreparation.Stop($"لا يمكن تنفيذ الندب قبل تاريخ البداية {current.StartDate:yyyy-MM-dd}");
+                checklist = await db.MovementChecklists
+                    .Where(c => c.CorrelationId == id && c.MovementKind == MovementKind.Delegation)
+                    .ToListAsync(ct);
+                return MovementWorkflowRules.PreExecuteChecklistComplete(checklist)
+                    ? MovementPreparation.Proceed(OpenMovement.From(current))
+                    : MovementPreparation.Stop("أكمل خطوات الحوكمة الإلزامية قبل التنفيذ");
+            },
+            async ct =>
+            {
+                current!.Status = DelegationRequestStatus.Active;
+                db.MovementExecutionRecords.Add(new MovementExecutionRecord
+                {
+                    DelegationRequestId = current.Id,
+                    EmployeeId = current.EmployeeId,
+                    ExecutedAt = executedAt,
+                    Notes = $"تفعيل ندب لدى {current.HostOrg}"
+                });
+                var executedStep = checklist.FirstOrDefault(c => c.Step == MovementChecklistStep.Executed);
+                if (executedStep is not null && !executedStep.IsCompleted)
+                    MovementWorkflowRules.MarkStep(executedStep, by, $"delegation:{current.Id}:executed");
 
-        // PLAN-40 (class A): published before the single save, so the event commits with the execution.
-        await MovementExecutedEvents.PublishDelegationExecutedAsync(db, publish, item, by);
-        await db.SaveChangesAsync();
-        TempData["Success"] = "تم تنفيذ الندب ونشر الحدث";
+                // PLAN-40 (class A): staged in the outbox, so the event commits with the execution in the guard's transaction.
+                await MovementExecutedEvents.PublishDelegationExecutedAsync(db, publish, current, by, ct: ct);
+                return null;
+            },
+            HttpContext.RequestAborted);
+
+        MovementDecisionUi.Answer(this, outcome, "تم تنفيذ الندب ونشر الحدث", shownConflicts);
         return RedirectToAction(nameof(Details), new { id });
     }
 
@@ -1382,21 +1438,32 @@ public class DelegationRequestsController(MovementsDbContext db, IPublishEndpoin
     [Authorize(Policy = HrManagementPolicies.HrMovementsWrite)]
     public async Task<IActionResult> Close(Guid id)
     {
-        var item = await db.DelegationRequests.FindAsync(id);
+        var item = await db.DelegationRequests.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
         if (item is null) return NotFound();
-        if (item.IsCancelled || item.Status == DelegationRequestStatus.Closed)
-        {
-            TempData["Error"] = "الطلب مغلق أو ملغى";
-            return RedirectToAction(nameof(Details), new { id });
-        }
 
-        item.Status = DelegationRequestStatus.Closed;
-        var ended = await db.MovementChecklists.FirstOrDefaultAsync(c =>
-            c.CorrelationId == item.Id && c.Step == MovementChecklistStep.Ended);
-        if (ended is not null && !ended.IsCompleted)
-            MovementWorkflowRules.MarkStep(ended, ParseUserId(User), $"delegation:{item.Id}:ended");
-        await db.SaveChangesAsync();
-        TempData["Success"] = "تم إغلاق الندب";
+        // PLAN-72 (P-5): a close takes the employee's lock and skips the conflict check.
+        DelegationRequest? current = null;
+        var outcome = await guard.ExecuteAtomicAsync(
+            MovementDecisionUi.Decision(item, MovementDecisionMode.Closing),
+            async ct =>
+            {
+                current = await db.DelegationRequests.FirstOrDefaultAsync(x => x.Id == id, ct);
+                return current is null || current.IsCancelled || current.Status == DelegationRequestStatus.Closed
+                    ? MovementPreparation.Stop("الطلب مغلق أو ملغى")
+                    : MovementPreparation.ProceedClosing();
+            },
+            async ct =>
+            {
+                current!.Status = DelegationRequestStatus.Closed;
+                var ended = await db.MovementChecklists.FirstOrDefaultAsync(c =>
+                    c.CorrelationId == current.Id && c.Step == MovementChecklistStep.Ended, ct);
+                if (ended is not null && !ended.IsCompleted)
+                    MovementWorkflowRules.MarkStep(ended, ParseUserId(User), $"delegation:{current.Id}:ended");
+                return null;
+            },
+            HttpContext.RequestAborted);
+
+        MovementDecisionUi.Answer(this, outcome, "تم إغلاق الندب");
         return RedirectToAction(nameof(Details), new { id });
     }
 }

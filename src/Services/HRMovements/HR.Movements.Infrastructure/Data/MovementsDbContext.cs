@@ -65,6 +65,12 @@ public class MovementsDbContext : TenantAwareDbContext
 
             entity.HasIndex(e => new { e.TenantId, e.Status })
                 .HasDatabaseName("IX_TransferRequests_Tenant_Status");
+            // PLAN-72 (P-5): at most one transfer per agency and employee that is approved, not executed and not cancelled
+            // (ApprovalStatus.Approved = 1). The guard's lock refuses the second one first; this is the database's last word.
+            entity.HasIndex(e => new { e.TenantId, e.EmployeeId })
+                .IsUnique()
+                .HasFilter("\"Status\" = 1 AND NOT \"IsCancelled\"")
+                .HasDatabaseName(HR.Movements.Infrastructure.Services.MovementConstraints.OneOpenTransfer);
 
             entity.ConfigureOptimisticConcurrency(this);
         });

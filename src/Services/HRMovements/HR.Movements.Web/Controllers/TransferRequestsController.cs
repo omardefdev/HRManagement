@@ -31,16 +31,19 @@ public class TransferRequestsController : Controller
     private readonly IPublishEndpoint _publish;
     private readonly IHrCoreActiveRegimeClient _activeRegimeClient;
     private readonly IApprovalActingContext? _acting;
+    private readonly MovementConflictGuard _guard;
 
     public TransferRequestsController(
         MovementsDbContext db,
         IPublishEndpoint publish,
         IHrCoreActiveRegimeClient activeRegimeClient,
+        MovementConflictGuard guard,
         IApprovalActingContext? acting = null)
     {
         _db = db;
         _publish = publish;
         _activeRegimeClient = activeRegimeClient;
+        _guard = guard;
         _acting = acting;
     }
 
@@ -216,9 +219,9 @@ public class TransferRequestsController : Controller
     [ValidateAntiForgeryToken]
     [Authorize(Policy = HrManagementPolicies.HrManagementApprove)]
     [ModulePolicyOverride(HrManagementPolicies.HrMovementsApprovalAccess)]
-    public async Task<IActionResult> Approve(Guid id)
+    public async Task<IActionResult> Approve(Guid id, string? shownConflicts = null)
     {
-        var t = await _db.TransferRequests.FirstOrDefaultAsync(x => x.Id == id);
+        var t = await _db.TransferRequests.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
         if (t == null) return NotFound();
         if (await EnsureTransferInScopeAsync(t) is { } denied) return denied;
 
@@ -272,39 +275,50 @@ public class TransferRequestsController : Controller
         if (!await MovementApprovalActing.PrincipalScopeAllowsAsync(acting, _db.OrgUnitSnapshots, t.FromOrgUnitId, t.ToOrgUnitId))
             return Forbid();
 
-        if (string.IsNullOrWhiteSpace(t.SourceLegalRegimeId))
-            await SnapshotSourceRegimeAsync(t);
-        var approveRegimeError = MovementRegimeValidationService.ValidateTransferRegimeFields(t);
-        if (approveRegimeError is not null)
-        {
-            TempData["Error"] = approveRegimeError;
-            return RedirectToAction(nameof(Details), new { id });
-        }
+        // HR.Core's regime is read before the lock; the request is re-read and decided under it (PLAN-72, P-5).
+        var sourceRegime = await SourceRegimeAsync(t);
+        TransferRequest? current = null;
+        var outcome = await _guard.ExecuteAtomicAsync(
+            MovementDecisionUi.Decision(t, MovementDecisionMode.Opening),
+            async ct =>
+            {
+                current = await _db.TransferRequests.FirstOrDefaultAsync(x => x.Id == id, ct);
+                if (current is null || !TransferWorkflowRules.CanApprove(current))
+                    return MovementPreparation.Stop("لا يمكن اعتماد الطلب في حالته الحالية");
+                if (string.IsNullOrWhiteSpace(current.SourceLegalRegimeId))
+                    current.SourceLegalRegimeId = sourceRegime;
+                if (MovementRegimeValidationService.ValidateTransferRegimeFields(current) is { } regimeError)
+                    return MovementPreparation.Stop(regimeError);
+                return MovementPreparation.Proceed(OpenMovement.From(current));
+            },
+            async ct =>
+            {
+                var now = DateTime.UtcNow;
+                current!.Status = ApprovalStatus.Approved;
+                current.ApprovedBy = by;
+                current.ApprovedDate = DateOnly.FromDateTime(now);
+                var approval = new TransferApproval
+                {
+                    TransferRequestId = current.Id,
+                    ApprovedBy = by.Value,
+                    ApprovedAt = now,
+                    Notes = "اعتماد طلب نقل"
+                };
+                MovementApprovalActing.Record(acting, approval);
+                _db.TransferApprovals.Add(approval);
 
-        var now = DateTime.UtcNow;
-        t.Status = ApprovalStatus.Approved;
-        t.ApprovedBy = by;
-        t.ApprovedDate = DateOnly.FromDateTime(now);
-        var approval = new TransferApproval
-        {
-            TransferRequestId = t.Id,
-            ApprovedBy = by.Value,
-            ApprovedAt = now,
-            Notes = "اعتماد طلب نقل"
-        };
-        MovementApprovalActing.Record(acting, approval);
-        _db.TransferApprovals.Add(approval);
+                var approved = await _db.MovementChecklists.FirstOrDefaultAsync(c =>
+                    c.CorrelationId == current.Id && c.Step == MovementChecklistStep.Approved, ct);
+                if (approved is not null && !approved.IsCompleted)
+                {
+                    MovementWorkflowRules.MarkStep(approved, by, $"transfer:{current.Id}:approved");
+                    MovementApprovalActing.Record(acting, approved);
+                }
+                return null;
+            },
+            HttpContext.RequestAborted);
 
-        var approved = await _db.MovementChecklists.FirstOrDefaultAsync(c =>
-            c.CorrelationId == t.Id && c.Step == MovementChecklistStep.Approved);
-        if (approved is not null && !approved.IsCompleted)
-        {
-            MovementWorkflowRules.MarkStep(approved, by, $"transfer:{t.Id}:approved");
-            MovementApprovalActing.Record(acting, approved);
-        }
-
-        await _db.SaveChangesAsync();
-        TempData["Success"] = "تم اعتماد طلب النقل";
+        MovementDecisionUi.Answer(this, outcome, "تم اعتماد طلب النقل", shownConflicts);
         return RedirectToAction(nameof(Details), new { id });
     }
 
@@ -314,7 +328,7 @@ public class TransferRequestsController : Controller
     [ModulePolicyOverride(HrManagementPolicies.HrMovementsApprovalAccess)]
     public async Task<IActionResult> Reject(Guid id, string? notes)
     {
-        var t = await _db.TransferRequests.FirstOrDefaultAsync(x => x.Id == id);
+        var t = await _db.TransferRequests.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
         if (t == null) return NotFound();
         if (await EnsureTransferInScopeAsync(t) is { } denied) return denied;
 
@@ -350,13 +364,29 @@ public class TransferRequestsController : Controller
         if (!await MovementApprovalActing.PrincipalScopeAllowsAsync(acting, _db.OrgUnitSnapshots, t.FromOrgUnitId, t.ToOrgUnitId))
             return Forbid();
 
-        t.Status = ApprovalStatus.Rejected;
-        t.ApprovedBy = by;
-        t.ApprovedDate = DateOnly.FromDateTime(DateTime.UtcNow);
-        await _db.SaveChangesAsync();
-        TempData["Success"] = string.IsNullOrWhiteSpace(notes)
+        // PLAN-72 (P-5): a rejection takes the employee's lock and skips the conflict check.
+        TransferRequest? current = null;
+        var outcome = await _guard.ExecuteAtomicAsync(
+            MovementDecisionUi.Decision(t, MovementDecisionMode.Closing),
+            async ct =>
+            {
+                current = await _db.TransferRequests.FirstOrDefaultAsync(x => x.Id == id, ct);
+                return current is null || !TransferWorkflowRules.CanReject(current)
+                    ? MovementPreparation.Stop("لا يمكن رفض الطلب في حالته الحالية")
+                    : MovementPreparation.ProceedClosing();
+            },
+            ct =>
+            {
+                current!.Status = ApprovalStatus.Rejected;
+                current.ApprovedBy = by;
+                current.ApprovedDate = DateOnly.FromDateTime(DateTime.UtcNow);
+                return Task.FromResult<string?>(null);
+            },
+            HttpContext.RequestAborted);
+
+        MovementDecisionUi.Answer(this, outcome, string.IsNullOrWhiteSpace(notes)
             ? "تم رفض طلب النقل"
-            : $"تم رفض طلب النقل: {notes.Trim()}";
+            : $"تم رفض طلب النقل: {notes.Trim()}");
         return RedirectToAction(nameof(Details), new { id });
     }
 
@@ -364,9 +394,9 @@ public class TransferRequestsController : Controller
     [ValidateAntiForgeryToken]
     [Idempotent]
     [Authorize(Policy = HrManagementPolicies.HrMovementsWrite)]
-    public async Task<IActionResult> Execute(Guid id, decimal? salaryChange, decimal? allowanceChange, string? financialNotes)
+    public async Task<IActionResult> Execute(Guid id, decimal? salaryChange, decimal? allowanceChange, string? financialNotes, string? shownConflicts = null)
     {
-        var t = await _db.TransferRequests.FirstOrDefaultAsync(x => x.Id == id);
+        var t = await _db.TransferRequests.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
         if (t == null) return NotFound();
         if (await EnsureTransferInScopeAsync(t) is { } denied) return denied;
 
@@ -376,128 +406,106 @@ public class TransferRequestsController : Controller
             return RedirectToAction(nameof(Details), new { id });
         }
 
-        if (!MovementWorkflowRules.IsEffectiveDateReached(t.EffectiveDate))
-        {
-            TempData["Error"] = $"لا يمكن بدء النقل قبل تاريخ النفاذ {t.EffectiveDate:yyyy-MM-dd}";
-            return RedirectToAction(nameof(Details), new { id });
-        }
-
-        if (!TransferWorkflowRules.CanExecute(t))
-        {
-            TempData["Error"] = "يجب اعتماد الطلب وبلوغ تاريخ النفاذ قبل التنفيذ";
-            return RedirectToAction(nameof(Details), new { id });
-        }
-
-        var checklist = await _db.MovementChecklists
-            .Where(c => c.CorrelationId == id && c.MovementKind == MovementKind.Transfer)
-            .ToListAsync();
-        if (!MovementWorkflowRules.PreExecuteChecklistComplete(checklist))
-        {
-            TempData["Error"] = "أكمل خطوات الحوكمة الإلزامية (تسجيل + اعتماد بدليل) قبل التنفيذ";
-            return RedirectToAction(nameof(Details), new { id });
-        }
-
-        var transfers = await _db.TransferRequests.AsNoTracking()
-            .Where(x => x.EmployeeId == t.EmployeeId && !x.IsCancelled).ToListAsync();
-        var secondments = await _db.SecondmentRequests.AsNoTracking()
-            .Where(x => x.EmployeeId == t.EmployeeId && !x.IsCancelled).ToListAsync();
-        var loans = await _db.LoanAssignmentRequests.AsNoTracking()
-            .Where(x => x.EmployeeId == t.EmployeeId && !x.IsCancelled).ToListAsync();
-        var candidate = OpenMovement.From(t);
-        var conflicts = MovementConflictRules.FindConflicts(
-            candidate,
-            transfers.Select(OpenMovement.From).Concat(secondments.Select(OpenMovement.From)).Concat(loans.Select(OpenMovement.From)),
-            MovementConflictRules.DecisionDate(candidate, DateOnly.FromDateTime(DateTime.UtcNow)));
-        if (conflicts.Count > 0)
-        {
-            TempData["Error"] = string.Join(" | ", conflicts.Select(c => c.Message));
-            return RedirectToAction(nameof(Details), new { id });
-        }
-
         if (TransferWorkflowRules.IsExecuted(t))
         {
             TempData["Warning"] = "تم تنفيذ هذا الطلب مسبقاً";
             return RedirectToAction(nameof(Details), new { id });
         }
 
-        if (string.IsNullOrWhiteSpace(t.SourceLegalRegimeId))
-            await SnapshotSourceRegimeAsync(t);
-        var regimeError = MovementRegimeValidationService.ValidateTransferRegimeFields(t);
-        if (regimeError is not null)
-        {
-            TempData["Error"] = regimeError;
-            return RedirectToAction(nameof(Details), new { id });
-        }
-        await _db.SaveChangesAsync();
-
+        // HR.Core's regime is read before the lock; every check below is made again under it (PLAN-72, P-5).
+        var sourceRegime = await SourceRegimeAsync(t);
         var executedAt = DateTime.UtcNow;
         var by = ParseUserId(User);
-
-        // PLAN-40 (class B, D-40-2): the compare-and-set runs as its own statement (its row count is the concurrency guard),
-        // so the transition, the execution records and the saga start commit in one explicit transaction.
-        var transitioned = await OutboxUnitOfWork.ExecuteAsync(_db, async ct =>
-        {
-            var rows = await _db.TransferRequests
-                .Where(x => x.Id == id && x.Status == ApprovalStatus.Approved && !x.IsCancelled)
-                .ExecuteUpdateAsync(s => s
-                    .SetProperty(x => x.Status, ApprovalStatus.Executed)
-                    .SetProperty(x => x.UpdatedAt, executedAt), ct);
-            if (rows == 0)
-                return false;
-
-            _db.MovementExecutionRecords.Add(new MovementExecutionRecord
+        TransferRequest? current = null;
+        List<MovementChecklist> checklist = [];
+        var outcome = await _guard.ExecuteAtomicAsync(
+            MovementDecisionUi.Decision(t, MovementDecisionMode.Opening),
+            async ct =>
             {
-                TransferRequestId = t.Id,
-                EmployeeId = t.EmployeeId,
-                ExecutedAt = executedAt,
-                ExecutedBy = by
-            });
+                current = await _db.TransferRequests.FirstOrDefaultAsync(x => x.Id == id, ct);
+                if (current is null || current.IsCancelled)
+                    return MovementPreparation.Stop("الطلب ملغى");
+                if (TransferWorkflowRules.IsExecuted(current))
+                    return MovementPreparation.Stop("تم تنفيذ هذا الطلب مسبقاً", warning: true);
+                if (!MovementWorkflowRules.IsEffectiveDateReached(current.EffectiveDate))
+                    return MovementPreparation.Stop($"لا يمكن بدء النقل قبل تاريخ النفاذ {current.EffectiveDate:yyyy-MM-dd}");
+                if (!TransferWorkflowRules.CanExecute(current))
+                    return MovementPreparation.Stop("يجب اعتماد الطلب وبلوغ تاريخ النفاذ قبل التنفيذ");
 
-            if (salaryChange.GetValueOrDefault() != 0 || allowanceChange.GetValueOrDefault() != 0)
+                checklist = await _db.MovementChecklists
+                    .Where(c => c.CorrelationId == id && c.MovementKind == MovementKind.Transfer)
+                    .ToListAsync(ct);
+                if (!MovementWorkflowRules.PreExecuteChecklistComplete(checklist))
+                    return MovementPreparation.Stop("أكمل خطوات الحوكمة الإلزامية (تسجيل + اعتماد بدليل) قبل التنفيذ");
+
+                if (string.IsNullOrWhiteSpace(current.SourceLegalRegimeId))
+                    current.SourceLegalRegimeId = sourceRegime;
+                if (MovementRegimeValidationService.ValidateTransferRegimeFields(current) is { } regimeError)
+                    return MovementPreparation.Stop(regimeError);
+                // The regime's snapshot is written before the claim: the claim's own statement moves the row's version.
+                await _db.SaveChangesAsync(ct);
+                return MovementPreparation.Proceed(OpenMovement.From(current));
+            },
+            async ct =>
             {
-                _db.TransferFinancialImpacts.Add(new TransferFinancialImpact
+                // PLAN-40 (class B, D-40-2): the compare-and-set runs as its own statement (its row count is the concurrency
+                // guard); the transition, the execution records and the saga start commit in the guard's one transaction.
+                var rows = await _db.TransferRequests
+                    .Where(x => x.Id == id && x.Status == ApprovalStatus.Approved && !x.IsCancelled)
+                    .ExecuteUpdateAsync(s => s
+                        .SetProperty(x => x.Status, ApprovalStatus.Executed)
+                        .SetProperty(x => x.UpdatedAt, executedAt), ct);
+                if (rows == 0)
+                    return "تم تنفيذ هذا الطلب مسبقاً أو حالته لم تعد تسمح بالتنفيذ";
+
+                _db.MovementExecutionRecords.Add(new MovementExecutionRecord
                 {
-                    TransferRequestId = t.Id,
-                    EmployeeId = t.EmployeeId,
-                    SalaryChange = salaryChange ?? 0,
-                    AllowanceChange = allowanceChange ?? 0,
-                    Notes = financialNotes,
-                    CalculatedAt = executedAt
+                    TransferRequestId = current!.Id,
+                    EmployeeId = current.EmployeeId,
+                    ExecutedAt = executedAt,
+                    ExecutedBy = by
                 });
-            }
 
-            var executedStep = checklist.FirstOrDefault(c => c.Step == MovementChecklistStep.Executed);
-            if (executedStep is not null && !executedStep.IsCompleted)
-                MovementWorkflowRules.MarkStep(executedStep, by, $"transfer:{t.Id}:executed");
+                if (salaryChange.GetValueOrDefault() != 0 || allowanceChange.GetValueOrDefault() != 0)
+                {
+                    _db.TransferFinancialImpacts.Add(new TransferFinancialImpact
+                    {
+                        TransferRequestId = current.Id,
+                        EmployeeId = current.EmployeeId,
+                        SalaryChange = salaryChange ?? 0,
+                        AllowanceChange = allowanceChange ?? 0,
+                        Notes = financialNotes,
+                        CalculatedAt = executedAt
+                    });
+                }
 
-            var correlation = CorrelationIdFlow.Get() ?? Guid.NewGuid().ToString("D");
-            await _publish.Publish<IStartTransferSaga>(new
-            {
-                TransferRequestId = t.Id,
-                t.EmployeeId,
-                t.FromOrgUnitId,
-                t.ToOrgUnitId,
-                ExecutedAt = executedAt,
-                SalaryChange = salaryChange,
-                AllowanceChange = allowanceChange,
-                t.SourceLegalRegimeId,
-                t.TargetLegalRegimeId,
-                t.TransitionDecisionRef,
-                t.ConditionCode,
-                t.ConflictNotes,
-                CorrelationId = correlation,
-                TenantId = TenantIdFlow.Get()
-            }, ct);
-            return true;
-        });
+                var executedStep = checklist.FirstOrDefault(c => c.Step == MovementChecklistStep.Executed);
+                if (executedStep is not null && !executedStep.IsCompleted)
+                    MovementWorkflowRules.MarkStep(executedStep, by, $"transfer:{current.Id}:executed");
 
-        if (!transitioned)
-        {
-            TempData["Warning"] = "تم تنفيذ هذا الطلب مسبقاً أو حالته لم تعد تسمح بالتنفيذ";
-            return RedirectToAction(nameof(Details), new { id });
-        }
+                var correlation = CorrelationIdFlow.Get() ?? Guid.NewGuid().ToString("D");
+                await _publish.Publish<IStartTransferSaga>(new
+                {
+                    TransferRequestId = current.Id,
+                    current.EmployeeId,
+                    current.FromOrgUnitId,
+                    current.ToOrgUnitId,
+                    ExecutedAt = executedAt,
+                    SalaryChange = salaryChange,
+                    AllowanceChange = allowanceChange,
+                    current.SourceLegalRegimeId,
+                    current.TargetLegalRegimeId,
+                    current.TransitionDecisionRef,
+                    current.ConditionCode,
+                    current.ConflictNotes,
+                    CorrelationId = correlation,
+                    TenantId = TenantIdFlow.Get()
+                }, ct);
+                return null;
+            },
+            HttpContext.RequestAborted);
 
-        TempData["Success"] = "تم بدء تنسيق النقل عبر الأنظمة المرتبطة";
+        MovementDecisionUi.Answer(this, outcome, "تم بدء تنسيق النقل عبر الأنظمة المرتبطة", shownConflicts);
         return RedirectToAction(nameof(Details), new { id });
     }
 
@@ -506,35 +514,57 @@ public class TransferRequestsController : Controller
     [Authorize(Policy = HrManagementPolicies.HrMovementsWrite)]
     public async Task<IActionResult> Cancel(Guid id, string? reason)
     {
-        var t = await _db.TransferRequests.FirstOrDefaultAsync(x => x.Id == id);
+        var t = await _db.TransferRequests.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
         if (t == null) return NotFound();
         if (await EnsureTransferInScopeAsync(t) is { } denied) return denied;
 
-        if (MovementWorkflowRules.CanCancelTransfer(t))
-        {
-            MovementWorkflowRules.SoftCancelTransfer(t, reason);
-            await _db.SaveChangesAsync();
-            TempData["Success"] = "تم إلغاء طلب النقل (soft-cancel)";
-            return RedirectToAction(nameof(Details), new { id });
-        }
-
-        if (MovementWorkflowRules.CanCancelAfterExecutePreEffective(t))
-        {
-            MovementWorkflowRules.SoftCancelTransfer(t, reason);
-            await _publish.Publish<ICancelTransferSaga>(new
+        // PLAN-72 (P-5): a cancellation takes the employee's lock and skips the conflict check.
+        TransferRequest? current = null;
+        var afterExecution = false;
+        var outcome = await _guard.ExecuteAtomicAsync(
+            MovementDecisionUi.Decision(t, MovementDecisionMode.Closing),
+            async ct =>
             {
-                TransferRequestId = t.Id,
-                Reason = t.CancellationReason ?? "إلغاء قبل النفاذ",
-                CorrelationId = CorrelationIdFlow.Get(),
-                TenantId = TenantIdFlow.Get()
-            });
-            await _db.SaveChangesAsync();
-            TempData["Success"] = "تم إلغاء النقل وتعويض الأطراف المكتملة";
-            return RedirectToAction(nameof(Details), new { id });
-        }
+                current = await _db.TransferRequests.FirstOrDefaultAsync(x => x.Id == id, ct);
+                if (current is not null && MovementWorkflowRules.CanCancelTransfer(current))
+                    return MovementPreparation.ProceedClosing();
+                if (current is not null && MovementWorkflowRules.CanCancelAfterExecutePreEffective(current))
+                {
+                    afterExecution = true;
+                    return MovementPreparation.ProceedClosing();
+                }
+                return MovementPreparation.Stop("لا يمكن إلغاء الطلب في حالته الحالية");
+            },
+            async ct =>
+            {
+                MovementWorkflowRules.SoftCancelTransfer(current!, reason);
+                if (afterExecution)
+                {
+                    await _publish.Publish<ICancelTransferSaga>(new
+                    {
+                        TransferRequestId = current!.Id,
+                        Reason = current.CancellationReason ?? "إلغاء قبل النفاذ",
+                        CorrelationId = CorrelationIdFlow.Get(),
+                        TenantId = TenantIdFlow.Get()
+                    }, ct);
+                }
+                return null;
+            },
+            HttpContext.RequestAborted);
 
-        TempData["Error"] = "لا يمكن إلغاء الطلب في حالته الحالية";
+        MovementDecisionUi.Answer(this, outcome, afterExecution
+            ? "تم إلغاء النقل وتعويض الأطراف المكتملة"
+            : "تم إلغاء طلب النقل (soft-cancel)");
         return RedirectToAction(nameof(Details), new { id });
+    }
+
+    /// <summary>The source regime a decision snapshots: the request's own, or HR.Core's active regime (read before the lock).</summary>
+    private async Task<string?> SourceRegimeAsync(TransferRequest transfer)
+    {
+        if (!string.IsNullOrWhiteSpace(transfer.SourceLegalRegimeId) || transfer.EmployeeId == Guid.Empty)
+            return transfer.SourceLegalRegimeId;
+        var regimes = await _activeRegimeClient.GetActiveRegimesAsync([transfer.EmployeeId]);
+        return regimes.FirstOrDefault()?.LegalRegimeId;
     }
 
     private async Task SnapshotSourceRegimeAsync(TransferRequest transfer)
