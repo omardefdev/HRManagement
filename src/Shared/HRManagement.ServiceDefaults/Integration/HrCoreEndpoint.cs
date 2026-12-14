@@ -121,6 +121,7 @@ public static class ServiceEndpoint
         HrCoreEndpoint.Key => "http://hr-core-web:8080",
         "Integration:PayrollBaseUrl" => "http://payroll-web:8080",
         "Integration:FileStorageBaseUrl" => "http://file-storage-web:8080",
+        "Integration:HrContractsBaseUrl" => "http://hr-contracts-web:8080",
         "Integration:AuthDirectoryBaseUrl" or "Services:AuthDirectory:BaseUrl" => "http://auth-directory-web:8080",
         HrGatewayConfigurationExtensions.InternalBaseUrlKey => "http://hr-gateway:8080",
         _ => developmentDefault ?? "http://<service>:8080"

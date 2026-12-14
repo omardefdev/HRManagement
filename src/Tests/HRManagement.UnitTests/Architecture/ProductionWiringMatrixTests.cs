@@ -110,7 +110,9 @@ public partial class ProductionWiringMatrixTests
             // PLAN-50: the delegations of a user, for the movement approvals only.
             "ServicePolicies.ApprovalDelegationRead",
             // PLAN-64: an employee's service record, for hr-contracts (the execution) and payroll (a recalculation) only.
-            "ServicePolicies.HrCoreServiceRecordS2S"
+            "ServicePolicies.HrCoreServiceRecordS2S",
+            // PLAN-72: whether an employee may be moved (HR.Core) and has an open separation record (HR.Contracts), for HR.Movements only.
+            "ServicePolicies.HrCoreMovementEligibilityS2S", "ServicePolicies.ContractsOpenSeparationS2S"
         };
         var allClients = ServiceClientIds.All.Append(ServiceClientIds.Gateway).ToArray();
         var problems = new List<string>();

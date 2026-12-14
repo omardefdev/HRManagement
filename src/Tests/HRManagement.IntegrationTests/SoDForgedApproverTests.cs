@@ -103,7 +103,7 @@ public class SoDForgedApproverTests
             ["approverId"] = forgedUser.ToString("D")
         });
 
-        var controller = new TransferRequestsController(db, Mock.Of<IPublishEndpoint>(), new HRManagement.TestSupport.Integration.FakeHrCoreActiveRegimeClient())
+        var controller = new TransferRequestsController(db, Mock.Of<IPublishEndpoint>(), new HRManagement.TestSupport.Integration.FakeHrCoreActiveRegimeClient(), Mov072GuardForTests.For(db))
         {
             ControllerContext = new ControllerContext { HttpContext = http },
             TempData = new TempDataDictionary(http, Mock.Of<ITempDataProvider>())

@@ -1,3 +1,4 @@
+using HR.Movements.Infrastructure.Services;
 using HRManagement.ServiceDefaults.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using HRManagement.ServiceDefaults;
@@ -43,6 +44,10 @@ builder.Services.AddScoped<DbContext>(sp => sp.GetRequiredService<MovementsDbCon
 builder.Services.AddHrCoreActiveRegimeClient(builder.Configuration);
 // PLAN-50 (P-7, D-50-3): the movement approvals honour HR.Core's approval delegations (asked with this service's token, cached).
 builder.Services.AddHrCoreApprovalDelegationClient(builder.Configuration);
+// PLAN-72 (P-5): one guard for every change of a movement's state (a lock per employee, the conflict table, the eligibility).
+builder.Services.AddHrCoreMovementEligibilityClient(builder.Configuration);
+builder.Services.AddHrContractsOpenSeparationClient(builder.Configuration);
+builder.Services.AddMovementConflictGuard(builder.Configuration);
 
 builder.Services.Configure<HR.Movements.Infrastructure.Sagas.TransferSagaOptions>(
     builder.Configuration.GetSection(HR.Movements.Infrastructure.Sagas.TransferSagaOptions.SectionName));

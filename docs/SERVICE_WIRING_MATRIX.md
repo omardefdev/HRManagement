@@ -24,7 +24,7 @@ governed policy domain registers it (`PolicyDomainCatalog`), and `Pol049PolicyDo
 | `hr-gateway` | (no service identity; OIDC `hr-gateway-client`) | - | `Integration__HrCoreBaseUrl=http://hr-core-web:8080`, `Integration__AuthDirectoryBaseUrl=http://auth-directory-web:8080` | - | - |
 | `hr-core-web` | `svc-hr-core` | `SVC_HR_CORE_CLIENT_SECRET` | `Integration__PayrollBaseUrl=http://payroll-web:8080`, `Integration__FileStorageBaseUrl=http://file-storage-web:8080` | `file-storage.references`, `payroll.grades.read`, `file-storage.service-upload` | `syr003-service-regimes-v1` |
 | `hr-contracts-web` | `svc-hr-contracts` | `SVC_HR_CONTRACTS_CLIENT_SECRET` | `Integration__HrCoreBaseUrl=http://hr-core-web:8080`, `Integration__FileStorageBaseUrl=http://file-storage-web:8080` | `hr-core.workflow`, `hr-core.lookup`, `file-storage.references` | `syr003-service-regimes-v1` |
-| `hr-movements-web` | `svc-hr-movements` | `SVC_HR_MOVEMENTS_CLIENT_SECRET` | `Integration__HrCoreBaseUrl=http://hr-core-web:8080` | `hr-core.lookup` | `syr003-service-regimes-v1` |
+| `hr-movements-web` | `svc-hr-movements` | `SVC_HR_MOVEMENTS_CLIENT_SECRET` | `Integration__HrCoreBaseUrl=http://hr-core-web:8080`, `Integration__HrContractsBaseUrl=http://hr-contracts-web:8080` | `hr-core.lookup`, `hr-contracts.lookup` | `syr003-service-regimes-v1` |
 | `payroll-web` | `svc-payroll` | `SVC_PAYROLL_CLIENT_SECRET` | `Integration__HrCoreBaseUrl=http://hr-core-web:8080` | `hr-core.lookup` | - |
 | `idcard-web` | `svc-idcard` | `SVC_IDCARD_CLIENT_SECRET` | `Integration__HrCoreBaseUrl=http://hr-core-web:8080`, `Integration__FileStorageBaseUrl=http://file-storage-web:8080` | `hr-core.workflow`, `file-storage.references` | - |
 | `records-archive-web` | `svc-records-archive` | `SVC_RECORDS_ARCHIVE_CLIENT_SECRET` | `Integration__HrCoreBaseUrl=http://hr-core-web:8080`, `Integration__FileStorageBaseUrl=http://file-storage-web:8080` | `hr-core.workflow`, `file-storage.references` | - |
@@ -58,6 +58,8 @@ governed policy domain registers it (`PolicyDomainCatalog`), and `Pol049PolicyDo
 | `hr-movements-web` | `AddHrCoreActiveRegimeClient` | `POST /api/internal/service-regime/active-regimes` | hr-core-web | `ServicePolicies.HrCoreInternalS2S` | `hr-core.lookup` |  |
 | `hr-movements-web` | `AddHrCoreApprovalDelegationClient` | `GET /api/internal/approval-delegations/active` | hr-core-web | `ServicePolicies.ApprovalDelegationRead` | `hr-core.lookup` |  |
 | `hr-movements-web` | `AddHrCoreAgencyDirectory` | `GET /api/internal/agencies` | hr-core-web | `ServicePolicies.HrCoreAgencyDirectory` | `hr-core.lookup` |  |
+| `hr-movements-web` | `AddHrCoreMovementEligibilityClient` | `GET /api/internal/employees/{employeeId}/movement-eligibility` | hr-core-web | `ServicePolicies.HrCoreMovementEligibilityS2S` | `hr-core.lookup` |  |
+| `hr-movements-web` | `AddHrContractsOpenSeparationClient` | `GET /api/internal/employees/{employeeId}/open-separation` | hr-contracts-web | `ServicePolicies.ContractsOpenSeparationS2S` | `hr-contracts.lookup` |  |
 | `payroll-web` | `AddHrCoreLookupClient` | `POST /api/lookup/employees/by-ids` | hr-core-web | `HrManagementPolicies.HrCoreLookup` | `hr-core.lookup` |  |
 | `payroll-web` | `AddHrCoreServiceRegimeClient` | `POST /api/internal/service-regime/payroll-blockers` | hr-core-web | `ServicePolicies.HrCoreInternalS2S` | `hr-core.lookup` |  |
 | `payroll-web` | `AddHrCoreServiceRecordClient` | `GET /api/internal/employees/{employeeId}/service-record` | hr-core-web | `ServicePolicies.HrCoreServiceRecordS2S` | `hr-core.lookup` |  |
@@ -115,6 +117,8 @@ governed policy domain registers it (`PolicyDomainCatalog`), and `Pol049PolicyDo
 | `AddDirectorySyncClient` | `src/Services/ITInfrastructure/IT.Infra.Infrastructure/Integration/HttpDirectoryEntrySyncClient.cs` | `Services__AuthDirectory__BaseUrl` | `it-infra-web` |
 | `AddEmployeeLifecycleGate` | `src/Services/HRContracts/HR.Contracts.Infrastructure/DependencyInjection.cs` | `Integration__HrCoreBaseUrl` | `hr-contracts-web` |
 | `AddHrCoreServiceRecordClient` | `src/Shared/HRManagement.ServiceDefaults/Integration/HrCoreServiceRecordClient.cs` | `Integration__HrCoreBaseUrl` | `hr-contracts-web`, `payroll-web` |
+| `AddHrCoreMovementEligibilityClient` | `src/Services/HRMovements/HR.Movements.Infrastructure/Services/EmployeeMovementEligibilityCheck.cs` | `Integration__HrCoreBaseUrl` | `hr-movements-web` |
+| `AddHrContractsOpenSeparationClient` | `src/Services/HRMovements/HR.Movements.Infrastructure/Services/EmployeeMovementEligibilityCheck.cs` | `Integration__HrContractsBaseUrl` | `hr-movements-web` |
 
 ## Scopes
 
@@ -129,6 +133,7 @@ governed policy domain registers it (`PolicyDomainCatalog`), and `Pol049PolicyDo
 | `file-storage.service-upload` | `api-file-storage` | `svc-hr-core` | HR.Core relays candidate document uploads to File.Storage (S2S, PLAN-30) |
 | `directory.sync` | `api-auth-directory` | `svc-it-infra` | Auth.Directory synchronization (S2S) |
 | `evidence.ingest` | `hr-gateway-client` | - | Gateway evidence ingestion (S2S) |
+| `hr-contracts.lookup` | `api-hr-contracts` | `svc-hr-movements` | HR.Movements reads whether an employee has an open separation record in HR.Contracts (S2S, PLAN-72) |
 
 ## Allow-list entries without a call (not widened; removal is PLAN-42)
 

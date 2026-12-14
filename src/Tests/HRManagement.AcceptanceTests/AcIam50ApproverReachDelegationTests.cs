@@ -85,9 +85,34 @@ public class AcIam50ApproverReachDelegationTests
         Assert.Equal("1", await Sql($"SELECT count(*)::text FROM \"AuditLogs\" WHERE \"EntityId\"='{id}' AND \"Action\"='ApprovalDelegationRevoked';"));
     }
 
+    /// <summary>
+    /// The employee this class's transfers name (effective in 60 days) and two units of agency A. PLAN-72 (P-11): the old pick took the
+    /// same seeded employee every run (OFFSET 7), and 50a and 50e each left a transfer approved on him; the new gate refuses a second
+    /// open transfer (D-72-2), and the seed may give that employee an open one. So the pick is the first active employee in the same
+    /// fixed order with no open movement the gate would meet for a transfer on that date (D-72-1: a transfer approved and not
+    /// executed; a secondment, loan or delegation approved or active whose last day is on or after it), no open separation record
+    /// and none of the seed's fixed ids; and the class cancels what it approves (CancelAsync), so it leaves no open transfer behind.
+    /// </summary>
     private static async Task<(string Employee, string From, string To)> MovementInputsAsync()
     {
-        var employee = await Sql($"SELECT \"Id\" FROM \"Employees\" WHERE \"TenantId\"='{TenantA}' AND \"CurrentStatus\"=0 ORDER BY \"NationalId\", \"Id\" OFFSET 7 LIMIT 1;");
+        var day = DateTime.UtcNow.Date.AddDays(60).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var busy = (await MovementsSql(
+            "SELECT COALESCE(string_agg(DISTINCT x.id, ','), '') FROM (" +
+            "SELECT \"EmployeeId\"::text AS id FROM \"TransferRequests\" WHERE NOT \"IsCancelled\" AND \"Status\" = 1 " +
+            $"UNION SELECT \"EmployeeId\"::text FROM \"SecondmentRequests\" WHERE NOT \"IsCancelled\" AND \"Status\" IN (1, 2) AND \"EndDate\" >= '{day}' " +
+            $"UNION SELECT \"EmployeeId\"::text FROM \"LoanAssignmentRequests\" WHERE NOT \"IsCancelled\" AND \"Status\" IN (1, 2) AND \"EndDate\" >= '{day}' " +
+            $"UNION SELECT \"EmployeeId\"::text FROM \"DelegationRequests\" WHERE NOT \"IsCancelled\" AND \"Status\" IN (1, 2) AND \"EndDate\" >= '{day}') x;"))
+            .Split(',', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var leaving = (await AcceptanceMessagingHelper.QueryAcceptancePostgresTextAsync("hr_contracts_db",
+            "SELECT COALESCE(string_agg(DISTINCT \"EmployeeId\"::text, ','), '') FROM \"SeparationRecords\" " +
+            "WHERE \"Status\" IN ('Draft', 'PendingApproval', 'Approved', 'Executing', 'AwaitingIntervention', 'Compensating');"))
+            .Split(',', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var fixedIds = typeof(HRManagement.ServiceDefaults.AcceptanceSeedIds).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
+            .Where(f => f.FieldType == typeof(Guid)).Select(f => ((Guid)f.GetValue(null)!).ToString("D")).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var employee = (await Sql($"SELECT string_agg(\"Id\"::text, ',' ORDER BY \"NationalId\", \"Id\") FROM \"Employees\" WHERE \"TenantId\"='{TenantA}' AND \"CurrentStatus\"=0;"))
+            .Split(',', StringSplitOptions.RemoveEmptyEntries)
+            .FirstOrDefault(id => !busy.Contains(id) && !leaving.Contains(id) && !fixedIds.Contains(id));
+        Assert.True(employee is not null, "AC-IAM-50: no active employee of agency A is free of an open movement and a separation.");
         var units = (await Sql(
             $"SELECT string_agg(\"Id\"::text, ',' ORDER BY \"Code\") FROM (SELECT \"Id\",\"Code\" FROM \"OrgUnits\" WHERE \"TenantId\"='{TenantA}' LIMIT 2) o;")).Split(',');
         return (employee, units[0], units[^1]);
@@ -111,6 +136,14 @@ public class AcIam50ApproverReachDelegationTests
     }
 
     private static Task<string> TransferStatusAsync(string id) => MovementsSql($"SELECT \"Status\"::text FROM \"TransferRequests\" WHERE \"Id\"='{id}';");
+
+    /// <summary>PLAN-72 (P-11): a-movements cancels a transfer this class created, so no open transfer of the class outlives it.</summary>
+    private static async Task CancelAsync(RecruitmentSession s, string step, string id)
+    {
+        await s[Movements].PostAsync(step, $"ui/hr-movements/TransferRequests/Cancel/{id}", $"ui/hr-movements/TransferRequests/Details/{id}",
+            [new("reason", "AC-IAM-50 cleanup")]);
+        Assert.Equal("true", await MovementsSql($"SELECT \"IsCancelled\"::text FROM \"TransferRequests\" WHERE \"Id\"='{id}';"));
+    }
 
     /// <summary>GET until the expected status answers, within the movement service's cache time.</summary>
     private static async Task<(HttpStatusCode Status, TimeSpan Waited)> UntilAsync(AcceptanceUi ui, string step, string path, HttpStatusCode expected)
@@ -143,50 +176,62 @@ public class AcIam50ApproverReachDelegationTests
             """);
         var approverSub = await ClaimAsync(Approver, "sub");
         var transfer = await TransferAsync(s, "50a-transfer");
-        var employee = await Sql(
-            $"SELECT e.\"Id\" FROM \"Employees\" e JOIN \"EmploymentRecords\" r ON r.\"EmployeeId\"=e.\"Id\" AND r.\"EndDate\" IS NULL " +
-            $"WHERE e.\"TenantId\"='{TenantA}' AND e.\"CurrentStatus\"=0 ORDER BY e.\"NationalId\", e.\"Id\" OFFSET 9 LIMIT 1;");
-        Assert.True(Guid.TryParse(employee, out _), "50a: no active employee with an open employment record in agency A.");
-        await Sql($"UPDATE \"EmploymentRecords\" SET \"LegalRegimeId\"='law50' WHERE \"EmployeeId\"='{employee}' AND \"EndDate\" IS NULL AND \"LegalRegimeId\" IS NULL; SELECT 1;");
-        var day = DateTime.UtcNow.Date.AddDays(60);
-        await s[Movements].PostAsync("50a-promotion", "ui/hr-movements/PromotionRequests/Create", "ui/hr-movements/PromotionRequests/Create",
-        [
-            new("EmployeeId", employee), new("FromGrade", "4"), new("ToGrade", "5"), new("FromStep", "1"), new("ToStep", "1"),
+        string? other = null;
+        try
+        {
+            var employee = await Sql(
+                $"SELECT e.\"Id\" FROM \"Employees\" e JOIN \"EmploymentRecords\" r ON r.\"EmployeeId\"=e.\"Id\" AND r.\"EndDate\" IS NULL " +
+                $"WHERE e.\"TenantId\"='{TenantA}' AND e.\"CurrentStatus\"=0 ORDER BY e.\"NationalId\", e.\"Id\" OFFSET 9 LIMIT 1;");
+            Assert.True(Guid.TryParse(employee, out _), "50a: no active employee with an open employment record in agency A.");
+            await Sql($"UPDATE \"EmploymentRecords\" SET \"LegalRegimeId\"='law50' WHERE \"EmployeeId\"='{employee}' AND \"EndDate\" IS NULL AND \"LegalRegimeId\" IS NULL; SELECT 1;");
+            var day = DateTime.UtcNow.Date.AddDays(60);
+            await s[Movements].PostAsync("50a-promotion", "ui/hr-movements/PromotionRequests/Create", "ui/hr-movements/PromotionRequests/Create",
+            [
+                new("EmployeeId", employee), new("FromGrade", "4"), new("ToGrade", "5"), new("FromStep", "1"), new("ToStep", "1"),
             new("TransitionDecisionRef", "IAM50-DEC-1"), new("EffectiveDate", day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))
-        ]);
-        var promotion = await MovementsSql($"SELECT \"Id\" FROM \"PromotionRequests\" WHERE \"TransitionDecisionRef\"='IAM50-DEC-1' AND \"Status\"=0 ORDER BY \"CreatedAt\" DESC LIMIT 1;");
-        Assert.True(Guid.TryParse(promotion, out _), "50a: the promotion was not created.");
-        s.Recorder.WriteBefore(new { transfer, promotion, transferStatus = await TransferStatusAsync(transfer) });
+            ]);
+            var promotion = await MovementsSql($"SELECT \"Id\" FROM \"PromotionRequests\" WHERE \"TransitionDecisionRef\"='IAM50-DEC-1' AND \"Status\"=0 ORDER BY \"CreatedAt\" DESC LIMIT 1;");
+            Assert.True(Guid.TryParse(promotion, out _), "50a: the promotion was not created.");
+            s.Recorder.WriteBefore(new { transfer, promotion, transferStatus = await TransferStatusAsync(transfer) });
 
-        var list = await s[Approver].GetAsync("50a-list", "ui/hr-movements/TransferRequests");
-        Assert.Contains("بانتظار الاعتماد", list);
-        Assert.Contains(transfer, list, StringComparison.OrdinalIgnoreCase);
-        await s[Approver].GetAsync("50a-details", $"ui/hr-movements/TransferRequests/Details/{transfer}");
-        await s[Approver].PostAsync("50a-approve", $"ui/hr-movements/TransferRequests/Approve/{transfer}",
-            $"ui/hr-movements/TransferRequests/Details/{transfer}", []);
-        Assert.Equal("1", await TransferStatusAsync(transfer));
-        Assert.Equal(approverSub, await MovementsSql($"SELECT \"ApprovedBy\"::text FROM \"TransferApprovals\" WHERE \"TransferRequestId\"='{transfer}';"));
-        await s[Approver].PostAsync("50a-approve-promotion", $"ui/hr-movements/PromotionRequests/Approve/{promotion}",
-            $"ui/hr-movements/PromotionRequests/Details/{promotion}", []);
-        Assert.Equal("1", await MovementsSql($"SELECT \"Status\"::text FROM \"PromotionRequests\" WHERE \"Id\"='{promotion}';"));
+            var list = await s[Approver].GetAsync("50a-list", "ui/hr-movements/TransferRequests");
+            Assert.Contains("بانتظار الاعتماد", list);
+            Assert.Contains(transfer, list, StringComparison.OrdinalIgnoreCase);
+            await s[Approver].GetAsync("50a-details", $"ui/hr-movements/TransferRequests/Details/{transfer}");
+            await s[Approver].PostAsync("50a-approve", $"ui/hr-movements/TransferRequests/Approve/{transfer}",
+                $"ui/hr-movements/TransferRequests/Details/{transfer}", []);
+            Assert.Equal("1", await TransferStatusAsync(transfer));
+            Assert.Equal(approverSub, await MovementsSql($"SELECT \"ApprovedBy\"::text FROM \"TransferApprovals\" WHERE \"TransferRequestId\"='{transfer}';"));
+            await s[Approver].PostAsync("50a-approve-promotion", $"ui/hr-movements/PromotionRequests/Approve/{promotion}",
+                $"ui/hr-movements/PromotionRequests/Details/{promotion}", []);
+            Assert.Equal("1", await MovementsSql($"SELECT \"Status\"::text FROM \"PromotionRequests\" WHERE \"Id\"='{promotion}';"));
 
-        var transfersBefore = await MovementsSql("SELECT count(*)::text FROM \"TransferRequests\";");
-        var (create, _) = await s[Approver].PostWithStatusAsync("50a-create-refused", "ui/hr-movements/TransferRequests/Create",
-            $"ui/hr-movements/TransferRequests/Details/{transfer}", [new("Reason", "AC-IAM-50a refused")]);
-        var (execute, _) = await s[Approver].PostWithStatusAsync("50a-execute-refused", $"ui/hr-movements/TransferRequests/Execute/{transfer}",
-            $"ui/hr-movements/TransferRequests/Details/{transfer}", []);
-        Assert.Equal(HttpStatusCode.Forbidden, create);
-        Assert.Equal(HttpStatusCode.Forbidden, execute);
-        Assert.Equal(transfersBefore, await MovementsSql("SELECT count(*)::text FROM \"TransferRequests\";"));
-        Assert.Equal("1", await TransferStatusAsync(transfer));
+            var transfersBefore = await MovementsSql("SELECT count(*)::text FROM \"TransferRequests\";");
+            var (create, _) = await s[Approver].PostWithStatusAsync("50a-create-refused", "ui/hr-movements/TransferRequests/Create",
+                $"ui/hr-movements/TransferRequests/Details/{transfer}", [new("Reason", "AC-IAM-50a refused")]);
+            var (execute, _) = await s[Approver].PostWithStatusAsync("50a-execute-refused", $"ui/hr-movements/TransferRequests/Execute/{transfer}",
+                $"ui/hr-movements/TransferRequests/Details/{transfer}", []);
+            Assert.Equal(HttpStatusCode.Forbidden, create);
+            Assert.Equal(HttpStatusCode.Forbidden, execute);
+            Assert.Equal(transfersBefore, await MovementsSql("SELECT count(*)::text FROM \"TransferRequests\";"));
+            Assert.Equal("1", await TransferStatusAsync(transfer));
 
-        var other = await TransferByAsync(s, "50a-other", "a-directory-checker");
-        var (creatorApproves, _) = await s[Movements].PostWithStatusAsync("50a-creator-role-refused", $"ui/hr-movements/TransferRequests/Approve/{other}",
-            $"ui/hr-movements/TransferRequests/Details/{other}", []);
-        Assert.Equal(HttpStatusCode.Forbidden, creatorApproves);
-        Assert.Equal("0", await TransferStatusAsync(other));
+            other = await TransferByAsync(s, "50a-other", "a-directory-checker");
+            var (creatorApproves, _) = await s[Movements].PostWithStatusAsync("50a-creator-role-refused", $"ui/hr-movements/TransferRequests/Approve/{other}",
+                $"ui/hr-movements/TransferRequests/Details/{other}", []);
+            Assert.Equal(HttpStatusCode.Forbidden, creatorApproves);
+            Assert.Equal("0", await TransferStatusAsync(other));
 
-        s.Checks(new { transfer, promotion, approvedBy = approverSub, create = (int)create, execute = (int)execute, creatorRoleApprove = (int)creatorApproves });
+            s.Checks(new { transfer, promotion, approvedBy = approverSub, create = (int)create, execute = (int)execute, creatorRoleApprove = (int)creatorApproves });
+        }
+        finally
+        {
+            // PLAN-72 (P-11): the approved transfer would be an open movement of a seeded employee for every later class.
+            await CancelAsync(s, "50a-cancel-transfer", transfer);
+            if (other is not null)
+                await CancelAsync(s, "50a-cancel-other", other);
+        }
+
         s.Recorder.WriteResult("Pass");
     }
 
@@ -430,11 +475,12 @@ public class AcIam50ApproverReachDelegationTests
         var delegateSub = await ClaimAsync(Delegate, "sub");
         var otherType = await DelegateAsync(s, "50e-other-type", Approver, delegateEmployee, "RecruitmentRequisition");
         string? transferDelegation = null;
+        string? transfer = null;
         try
         {
             var (otherTypeList, _) = await s[Delegate].GetWithStatusAsync("50e-other-type-list", "ui/hr-movements/TransferRequests");
             Assert.Equal(HttpStatusCode.Forbidden, otherTypeList);
-            var transfer = await TransferAsync(s, "50e-transfer");
+            transfer = await TransferAsync(s, "50e-transfer");
             Assert.Equal(HttpStatusCode.Forbidden, await BarePostAsync(Delegate, $"ui/hr-movements/TransferRequests/Approve/{transfer}"));
             Assert.Equal("0", await TransferStatusAsync(transfer));
 
@@ -468,6 +514,9 @@ public class AcIam50ApproverReachDelegationTests
             if (transferDelegation is not null)
                 await RevokeAsync(s, "50e-revoke-final", Approver, transferDelegation);
             await RevokeAsync(s, "50e-revoke-other", Approver, otherType);
+            // PLAN-72 (P-11): the approved transfer would be an open movement of a seeded employee for every later class.
+            if (transfer is not null)
+                await CancelAsync(s, "50e-cancel-transfer", transfer);
         }
 
         s.Recorder.WriteResult("Pass");

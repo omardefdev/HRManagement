@@ -93,6 +93,19 @@ public static class ServiceAuthorizationExtensions
                 && ServiceCallerPrincipal.HasScope(ctx.User, ServiceScopes.HrCoreLookup)
                 && IsAllowedClient(ctx.User, ServiceClientIds.HrContracts, ServiceClientIds.Payroll)));
 
+            // PLAN-72 (P-6): whether an employee may be moved, asked at every decision on a movement — HR.Movements alone, with the scope
+            // its service account already holds. Its own policy: the lifecycle and service-record policies are not widened.
+            options.AddPolicy(ServicePolicies.HrCoreMovementEligibilityS2S, p => p.RequireAssertion(ctx =>
+                ServiceCallerPrincipal.IsServiceAccount(ctx.User)
+                && ServiceCallerPrincipal.HasScope(ctx.User, ServiceScopes.HrCoreLookup)
+                && IsAllowedClient(ctx.User, ServiceClientIds.HrMovements)));
+
+            // PLAN-72 (P-6): whether an employee has an open separation record — HR.Contracts' first service route, HR.Movements alone.
+            options.AddPolicy(ServicePolicies.ContractsOpenSeparationS2S, p => p.RequireAssertion(ctx =>
+                ServiceCallerPrincipal.IsServiceAccount(ctx.User)
+                && ServiceCallerPrincipal.HasScope(ctx.User, ServiceScopes.HrContractsLookup)
+                && IsAllowedClient(ctx.User, ServiceClientIds.HrMovements)));
+
             // PLAN-69 (P-5): the agencies' ids and states, for the daily reconciliation of each service's KnownTenants. Read-only; the
             // services whose service account already holds hr-core.lookup (the other services learn their agencies otherwise).
             options.AddPolicy(ServicePolicies.HrCoreAgencyDirectory, p => p.RequireAssertion(ctx =>

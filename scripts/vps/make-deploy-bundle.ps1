@@ -72,6 +72,8 @@ $BundleFiles = @(
     # PLAN-38: the postgres container's first-init scripts are the bootstrap's own idempotent SQL.
     'deploy/bootstrap/ensure-databases.sql',
     'deploy/bootstrap/ensure-roles.sql',
+    # PLAN-72: btree_gist in hr_movements_db, created by the administrator before the migrations.
+    'deploy/bootstrap/ensure-extensions.sql',
     'deploy/bootstrap/postgres-roles.conf',
     # PLAN-38: init-secrets.sh reads the broker users' password variables from the matrix.
     'deploy/bootstrap/rabbitmq-users.json',

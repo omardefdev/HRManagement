@@ -405,7 +405,28 @@ Server changes, each with its undo, as made:
 - P8 step 1 (read-only, 17:02Z): SSH to hrm-vps answers (host key as known); 22 containers up, 44 GB free, load 3.4; the running tag
   0367e4ba8ada is on origin/main.
 
+## P9 — the merge (the merge note)
+Merged by agent on owner instruction (UTC): 2026-12-14T02:44:19Z
+- PR #76 https://github.com/omardefdev/HRManagement/pull/76 (release/plan-71 → main), merged with `gh pr merge 76 --merge` as
+  **fe7b74006fa0** after every check of its last run was green: run 49198780521 on aeaa9610 (the report and the documents; the
+  acceptance stages reused from 49163796340): Acceptance, Acceptance images, Acceptance stage lab-main, lab-rest, leastpriv, meta,
+  prodlike, prodlike-cycle, prodlike-final, prodlike-identity, prodlike-policy, prodlike-restore, prodlike-settlement, prodlike-v1, CI,
+  CodeQL, Dedupe post-merge run, E2E, Gitleaks, Reuse check — 20/20 pass. 49163796340 (6f903e8c) ran every stage in full: 38 checks,
+  72 min; prodLike-main 118/118 with AC-LVA-71a..h on a fresh stack.
+- main = origin/main = fe7b74006fa0. main's push run 49200455498: green (the post-merge dedupe, 67 s).
+- **main's full run 49200530363** (workflow_dispatch on fe7b74006fa0, 02:45:00–03:55:19Z, 70 min): **RED on one older class only —
+  AC-MSG-40d**, and on what follows from it (prodlike-final's AC-V1-65a «every required class passed», and the Acceptance summary).
+  **AC-LVA-71a..h passed in it** (prodLike-main 118/118); every other stage green. The cause is a date in AC-MSG-40d, not this plan:
+  it takes «today + 20 days», and when that falls in the next year it uses 20 December of this year; from 2026-12-14 (UTC) that is
+  six days ahead, inside the seeded annual policy's 7-day notice, which the approval has checked since before PLAN-71 (aea4a4cb's
+  `ValidateLeavePolicy`), so the approval is refused and no outbox row appears («The outbox row must be committed while the broker is
+  down»). It passed on 2026-12-13 (the PR's run and the local stacks: 20 December was then 7 days ahead). It fails every run until the
+  year turns — tonight's nightly too. Fix (its owner, MSG-40/PLAN-40's test): pick a day at least the policy's notice ahead in a year
+  that has the employee's balance. Not fixed here (no second PR); offered as a follow-up.
+- AC-LVA-71's evidence of record: the folder `AC-LVA-71` in the artifact `acceptance-stage-prodlike` of PR run 49163796340, then of
+  main's run 49200530363 (8/8 in both; the run itself red on AC-MSG-40d as above).
+- The network dropped again on 2026-12-14 about 03:10–04:40Z (the run finished meanwhile; read at 04:42Z).
+- After the merge: the `plan71-hold-*` containers (19) removed by name; the local CI clone removed; keep-awake stopped by its PID.
+
 ## Next step
-P9 — commit the report and the documents on release/plan-71, push (owner's token), wait for PR #76's checks, then `gh pr merge 76
---merge`; `git switch main; git pull --ff-only`; main's push run and a full run by hand; the merge note on docs/plan-71-merge-note;
-remove the `plan71-hold-*` containers by name; stop keep-awake by its PID.
+None for PLAN-71. Follow-up: AC-MSG-40d's date (red on main from 2026-12-14 until the year turns).

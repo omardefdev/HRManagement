@@ -653,6 +653,11 @@ namespace HR.Movements.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("TenantId", "EmployeeId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_TransferRequests_OneOpenPerEmployee")
+                        .HasFilter("\"Status\" = 1 AND NOT \"IsCancelled\"");
+
                     b.HasIndex("TenantId", "Status")
                         .HasDatabaseName("IX_TransferRequests_Tenant_Status");
 

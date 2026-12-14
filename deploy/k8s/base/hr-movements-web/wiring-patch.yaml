@@ -13,10 +13,12 @@ spec:
           env:
             - name: Integration__HrCoreBaseUrl
               value: http://hr-core-web:8080
+            - name: Integration__HrContractsBaseUrl
+              value: http://hr-contracts-web:8080
             - name: ServiceIdentity__ClientId
               value: svc-hr-movements
             - name: ServiceIdentity__Scope
-              value: hr-core.lookup
+              value: hr-core.lookup hr-contracts.lookup
             - name: ServiceIdentity__ClientSecret
               valueFrom:
                 secretKeyRef:
