@@ -114,6 +114,7 @@
   - `src/Shared/HRManagement.SharedKernel/Time/ShiftDefinition.cs` (`ShiftType`, `CrossesMidnight`, `ExpectedWorkMinutes`, `IsEffectiveOn()`)
   - [scripts/hcm002-validate.ps1](../../scripts/hcm002-validate.ps1)
   - `Hcm002AttendanceTests`
+  - PLAN-71 (أرصدة الإجازات، يعمل على خادم العرض): [docs/HCM_002_LEAVE_OPENING_BALANCES.md](../HCM_002_LEAVE_OPENING_BALANCES.md)، و`src/Services/HRContracts/HR.Contracts.Application/Services/LeaveBalanceLedger.cs` (الكاتب الوحيد للرصيد)، و`src/Services/HRContracts/HR.Contracts.Domain/Services/LeaveEntitlementRules.cs`، و`Lva071*Tests`، و`AcLva71LeaveBalancesTests` (AC-LVA-71a..h، تشغيل الطلب [49163796340](https://github.com/omardefdev/HRManagement/actions/runs/49163796340))
 
 ## HCM-003 — الأداء والأهداف والكفاءات والتظلم
 

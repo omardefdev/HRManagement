@@ -211,6 +211,11 @@ Main folder: /home/omar/HRManagement (the owner's Linux notebook). Branch: featu
     Applied; any update failure was reported as «applied before». Now the whole file is one transaction; the applied-index violation maps
     to «applied before», another unique violation to «a balance was made meanwhile — apply again». `A_failure_in_a_later_batch_…` plants a
     database failure in the second batch: nothing written, the file Ready, a second apply whole.
+  - **Deviation from P-7 (recorded):** P-7 says the apply runs «one transaction per batch»; the review's M4 showed that with a claim
+    for the agency's year, a later batch's failure leaves the file Applied and half applied, and nothing can finish it (a second file
+    for the year is refused; an adjustment moves the entitlement only). The apply is now one transaction for the whole file (at most
+    20,000 rows), still written in batches of 200 so the tracked entities stay few. Nothing of the plan is deferred; P3's note «an apply
+    that fails a row after its first batch leaves the earlier batches» no longer holds.
   - **M1 (fixed):** the Create page made a past year's balance (30 days, none used) on one person's action, which a settlement would pay.
     Create now makes only open years; a past year comes by the opening file (two people). The page and the guide say so.
   - **M3 (fixed):** AC-SEP-64a's copy is hired at M0, so the accrual gives it no year before and its proof had shrunk to «> 0». The year
@@ -290,7 +295,117 @@ Main folder: /home/omar/HRManagement (the owner's Linux notebook). Branch: featu
 - `origin/main` has not moved (aea4a4cb): no merge.
 - Finished (UTC): 2026-12-13T16:58Z
 
+## P7 — main, the local gates, the release branch, the PR (status: done)
+- `origin/main` not moved (aea4a4cb): no merge.
+- The full Testcontainers step: P6's (16:31–16:53Z, 414 + 1, the 1 passed apart); nothing it builds or tests changed since.
+- `dotnet build HRManagement.slnx -c Release -warnaserror`: 0 warnings, 0 errors (310 s).
+- release/plan-71 = origin/main + the feature branch (`--no-ff`, d92e6f18) + `reports/plan71-pr.md` (378402e5).
+- The local CI steps on 378402e5, from 17:02Z: a fresh `git clone --local` at /home/omar/plan71-ci-clone; `run-steps.sh --all
+  --continue-on-error --skip "Verify Docker builds"` (every image was built from this tree in P6 and CI builds them again; an image build
+  here needs 12 GB the other project keeps taking); compiler servers and node reuse off, `dotnet build-server shutdown` first,
+  `DOTNET_ROOT=$HOME/.dotnet` (the coverage step, as PLAN-64/68/70).
+- **The local CI steps' first run on 378402e5 (17:02–17:58Z, stopped by its PID tree):** the validators, restore, formatting, the
+  build, the EF model check, architecture 447/447 passed; **unit 8,195/8,197**: (1) `Pol049RulesInventoryTests` — the new static rules
+  file `LeaveEntitlementRules.cs` had no row in `docs/policy-rules-inventory.csv` (and no mapping in `scripts/policy-inventory.ps1`):
+  fixed — mapped to `Contracts.Leave` like `LeaveAndAdvanceRules`, the inventory regenerated (6edec440), Pol049 225/225; (2)
+  `GatewayAuditPathRedactionTests.The_prefixes_come_from_the_setting…` — not this plan's code: the redactor's compiled regex has a 250 ms
+  match timeout and under the other project's load (29 on 8 CPUs) its first match timed out and it returned the safe placeholder; alone
+  24/24. The run was stopped (its remaining steps run again on the new head) and **rerun in a fresh clone of 6edec440 from 18:02Z**.
+- **The local CI steps on 6edec440 (18:02–19:04Z, fresh clone):** 91 passed, 1 not run (`Verify Docker builds`, by `--skip`), 2
+  failed: **Unit tests — the test host crashed** after 2,692 tests (vstest printed «Passed!» above «Test Run Aborted»): the kernel
+  logged a segfault inside the .NET runtime (`libcoreclr.so`, a thread-pool worker) at 18:30:41Z, with the machine under the other
+  project's load and 2.9 of 4 GB swap in use — not a test failure; and **Coverage gate** (it reads the unit run's coverage). In
+  between: integration in-memory 718 + 4 skipped, Testcontainers 414 + 1, architecture 447. Both steps rerun alone in the same clone
+  (`--step`, which keeps the other steps' records and rebuilds the summary), with the coverage report, from 19:05Z at load 2.7.
+- **The unit step alone, again on 6edec440:** 19:05Z crashed after 3,372 tests (the runtime fault again, kernel: segfault in
+  `libcoreclr.so` at the same instruction); 19:11–19:21Z the same command by hand with `--blame-crash`: **8,197/8,197 passed**;
+  19:22Z crashed after 786; 19:24–19:36Z completed: 8,196/8,197 — `GatewayAuditPathRedactionTests.The_prefixes_come_from_the_setting…`
+  again (a fresh compiled pattern's first match passed its 250 ms timeout under load, so the redactor returned the placeholder alone,
+  by design). So: an intermittent runtime crash of this machine (5 full unit runs: 3 crashed, 2 completed) and one timing-dependent
+  test (failed in 2 of the 3 completed runs). The test now warms its compiled pattern before it asserts (6f903e8c; its meaning — the
+  configured prefixes — unchanged); 3/3 alone. **The local CI steps run again, in full, on 6f903e8c** (a fresh clone, from 19:43Z).
+- **The full run on 6f903e8c, its unit step (20:06–20:17Z):** no crash, the redaction test passed; 8,196/8,197 — this time
+  `Iam050EvaluatorDelegationTests.The_delegate_of_a_branch_scoped_principal_cannot_approve_outside_that_branch` failed with
+  **`InvalidProgramException: Common Language Runtime detected an invalid program`** inside EF Core's `PropertyAccessorsFactory` (a
+  compiled expression) — another fault of the runtime itself, like the two segfaults in `libcoreclr.so`. No assertion of this plan's
+  code failed in any run; the machine's .NET runtime fails intermittently under load (code generation, the JIT, the thread pool).
+- **The unit step rerun alone on 6f903e8c (20:52–21:02Z, load 3): 8,197/8,197.** The local CI summary of 6f903e8c: **93 passed, 1 not
+  run** (`Verify Docker builds`), `ok: true`. Pre-push (`plan035-prepush.ps1 -AllowNotRun "Verify Docker builds" -Branch
+  release/plan-71`): gitleaks, actionlint, cilocal, forbidden, nonprod, signatures — PASS.
+- 21:05:29Z release/plan-71 pushed (6f903e8c; the owner's token for that command through a local credential helper, the active gh
+  account unchanged); **PR #76** https://github.com/omardefdev/HRManagement/pull/76; its CI run 49163796340.
+- Finished (UTC): 2026-12-13T21:06Z
+
+## P8 — The demo server (status: done)
+Server changes, each with its undo, as made:
+- 21:06:13Z GHCR build of release/plan-71: deploy.yml run 49163831796 (action=build, tag 6f903e8c6d54). Undo: none (images in GHCR).
+- 21:06:50–21:07:34Z the backup by the service (`docker exec hrm-backup backup-now`): ok, **snapshot e57810b6**, 18 databases, 16
+  volumes, restic check (10%) no errors; `verify-backup-catalog.sh`: backup-nightly OK, backup-offsite NOT-CONFIGURED (D-OPS-5). The
+  way back for the data. Undo: none (a backup).
+- 21:09Z the demo's leave numbers again (read-only, `artifacts/plan71/vps/demo-leave-before.txt`): 425 annual 2026 balances, 12,750
+  days, 3,270 used, 401 with used days — as P0; requests Approved 68 (all without a transaction), Executed 33, Pending 33, Cancelled
+  89, **Rejected 33 (P0's table says 32: one request was rejected on the demo since)**; the five policies as P0; 45 separation
+  records, the fingerprint of their frozen leave balances and bases `c1c647148e12581a61129b61e6a4ea4c` (to compare after the deploy).
+  So P-14's predictions stand: 425 Opening + 401 Debit = 826 migration lines; the opening job 50 balances for 2026 and 475 for 2027.
+- 21:07:46–21:21:06Z the picture's baseline (`refresh-picture.ps1 -Baseline -DeployTag 6f903e8c6d54 -Label before-deploy -NoBuild`):
+  running 0367e4ba8ada, 40 values, 507 tables (`artifacts/vps/picture.env`). PLAN-71 changed no picture code, so the older Debug build
+  of the acceptance tests that the tool runs takes the same picture.
+- 21:06:13–21:16:46Z GHCR build 49163831796 (6f903e8c6d54): success, 20 jobs, 10 min 33 s.
+- **21:21:22–21:33:22Z `deploy.ps1 -Tag 6f903e8c6d54`: exit 0, 627 s** (scp 15 s, pull 241 s, up 254 s, bootstrap 89 s,
+  keycloak-reconcile 44 s — 0 changes, all healthy 52 s after up); deployed 6f903e8c6d54 (previous 0367e4ba8ada). The deploy's smoke:
+  51 pass, 0 fail, 2 warn (backup-offsite not configured, D-OPS-5). Undo: `scripts/vps/deploy.ps1 -Rollback` (0367e4ba8ada from GHCR;
+  the older images ignore the new tables and columns; a leave approved under them moves a balance without a line, which the
+  reconciliation shows — a forward deploy then needs the differences explained by adjustments; the data's way back is snapshot
+  e57810b6 by `scripts/ops070-restore.sh`, the owner's call).
+- **The numbers after the deploy (21:34Z, read-only; `artifacts/plan71/vps/demo-leave-after.txt`) — every one as P-14 predicted:**
+  the five LVA071 migrations applied; the migration's lines **425 Opening (12,750 days) + 401 Debit (3,270 days) = 826**; the job's
+  runs 21:31:11Z **2026: Completed, made 50, skipped 425, refused 0** and 21:31:15Z **2027: Completed, made 475** (525 Accrual lines,
+  15,750 days); balances 2026: 475 (14,250 / used 3,270), 2027: 475; **reconciliation 0**; the policies as migrated (Annual from a
+  balance, 30 a request; Maternity 90, Other 30, Sick 15, Unpaid 60; carry-over empty); FORCE on all six tables; **the 45 separation
+  records' frozen leave balances unchanged** (fingerprint `c1c647148e12581a61129b61e6a4ea4c` before and after). No closing (no value).
+- **The PR's run 49163796340 on 6f903e8c (21:05:54–22:17:36Z, 72 min): GREEN** — 38 checks pass, none failing, mergeable CLEAN:
+  Acceptance images 22m26s, lab-main 23m4s, lab-rest 16m13s, leastpriv 10m43s, meta 30m22s, prodlike 45m10s (the stage step 41.8 min
+  of its 85; **prodLike-main 118/118 in 893 s, AC-LVA-71a..h on a fresh stack among them**), prodlike-cycle 18m12s, prodlike-identity
+  28m2s, prodlike-policy 10m38s, prodlike-restore 17m8s, prodlike-settlement 12m36s, prodlike-v1 19m18s, prodlike-final, CI 35m30s,
+  CodeQL 20m19s, E2E 14m26s, Gitleaks 59s. The prodlike limits (85/110) stand.
+- 21:34:42Z the server checks started: 126, one at a time (`artifacts/plan71/vps/list.txt`: the six picture checks first, then this
+  plan's three, then the 117 others; each `dotnet test --filter FullyQualifiedName=… --blame-hang-timeout 20m`, 30 min limit, stdin
+  closed); results in `artifacts/plan71/vps/chain.log`. The six picture checks right after the deploy: **6/6** (70–250 s each); this
+  plan's three: **3/3** (every employee in service has an annual balance of 2026 and 2027; every balance equals its lines and the
+  migration wrote 425 + 401 lines; the job's record holds both completed openings).
+- 21:54–21:58Z four checks failed with a TLS handshake refusal: the chain had not set `VPS_APP_DOMAIN`/`VPS_SSO_DOMAIN`, so they asked
+  the server for the default `hr.hrm.test` (the ops doc lists both as required). Nothing reached the application. The chain stopped by
+  PID at 21:58Z and restarted from AC_CAREERS_REF with `hr.161-97-185-71.sslip.io`/`sso.161-97-185-71.sslip.io`: AC_CAREERS_REF and
+  AC_IAM_50's transfer then passed.
+- **The chain's end (02:03:47Z):** of the 126 — 6 picture checks and this plan's 3 first, then 117 — **117 passed, 5 skipped, 4 failed** (the four
+  TLS refusals of the first pass not counted: they reran): skipped as PLAN-70 recorded them (blocked for data: AC-IAM-50 step two, AC-UX-67 destructive form, AC-WF-43, AC-WF-44;
+  AC-OPS-70 off-site, D-OPS-5); AC-OPS-69 app roles («demo», expected «least-privilege») and readiness (NOT READY: 10,095 + 428 audit rows
+  with an empty agency) — known, as PLAN-70 (D-69-4: the demo's posture is demo; the switch is the owner's); **AC-OPS-38 (the leave
+  check)**: its ID-card part's ssh was reset by the server at the key exchange (`kex_exchange_identification`), after its leave part;
+  **AC-OPS-39f**: its recreation of every service met RabbitMQ unhealthy (the flap my notes record), and its own `up -d` could not start
+  the gateway and admin-logistics-web (left «Created»).
+- **02:05:11Z repair (a server change):** `docker start hrm-hr-gateway hrm-admin-logistics-web` — both healthy, 22 containers running.
+  Keycloak's database settings checked intact (presence and length only). The gateway was down about 10 min (01:55–02:05Z). Undo: none
+  needed (the deploy's own containers, as created by the check's compose call with the deploy's file list).
+- 02:05–02:16Z rerun alone: **AC-OPS-38 passed** (201 s: a leave filed, approved and cancelled; its Debit and Credit lines net to zero)
+  and **AC-OPS-39f passed** (477 s); 22 containers running, all healthy.
+- 02:17–02:25Z the picture after the checks (`-Label plan71-pass1`): running 6f903e8c6d54, 40 values, 512 tables. `-Compare
+  before-deploy plan71-pass1`: 106 tables moved; 6 «outside every declared scope», all six the release's own as P-14 wrote them
+  (`__EFMigrationsHistory` 36 → 41; the three new empty tables; `LeavePolicies`' new columns; `LeaveYearRuns` 6 rows — the job at each of
+  three starts, the four later passes made nothing). Balances 425 → 950 (+525), lines 1,357 (826 + 525 + 6 from three test leaves),
+  requests 256 → 259, reconciliation 0 (`artifacts/plan71/vps/demo-after-checks.txt`).
+- 02:28Z `smoke.ps1 -RequireIntegrationWiring`: 51 pass, 0 fail, 2 warn (backup-offsite, D-OPS-5).
+- The committed `acceptance-evidence/` files the checks rewrote (40) restored from git; their four new summary.md files moved to
+  `artifacts/plan71/vps/evidence-extra/`; a server check's replay file (`reports/msg040-replay-server-*.json`) moved to
+  `artifacts/plan71/vps/`. Nothing of evidence committed.
+- The documents: `docs/OPS_VPS_SINGLE_HOST.md` (what PLAN-71 left on the server, the rollback note), the gap study's «الحالة» lines
+  (G-LVA-01, G-LVA-02, G-LVA-12 in part; naming run 49163796340), card HCM-002's evidence line; `hcm002-validate` and
+  `v1-doc-truth-validate` pass. The final report written (`reports/plan71-final-report.md`).
+- Finished (UTC): 2026-12-14T02:32Z
+- P8 step 1 (read-only, 17:02Z): SSH to hrm-vps answers (host key as known); 22 containers up, 44 GB free, load 3.4; the running tag
+  0367e4ba8ada is on origin/main.
+
 ## Next step
-P7 — local gates: `dotnet build HRManagement.slnx -c Release -warnaserror`; release/plan-71 from origin/main with `--no-ff`; the PR body
-committed; the local CI steps (`scripts/ci/run-steps.sh --all`) in a fresh clone of the release head (compiler servers and node reuse off,
-`dotnet build-server shutdown` first); `scripts/plan035-prepush.ps1`; push with the owner's token; `gh pr create`; wait for the checks.
+P9 — commit the report and the documents on release/plan-71, push (owner's token), wait for PR #76's checks, then `gh pr merge 76
+--merge`; `git switch main; git pull --ff-only`; main's push run and a full run by hand; the merge note on docs/plan-71-merge-note;
+remove the `plan71-hold-*` containers by name; stop keep-awake by its PID.
