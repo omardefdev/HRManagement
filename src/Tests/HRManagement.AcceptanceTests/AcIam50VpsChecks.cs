@@ -49,8 +49,21 @@ public partial class AcOps36VpsBootTests
     private static async Task<string> Iam50CreateTransferAsync(HttpClient creator, string reason)
     {
         var units = Sql("hr_core_db", "select \"Id\" from \"OrgUnits\" order by \"Code\" limit 2");
-        var employee = Sql("hr_core_db", "select \"Id\" from \"Employees\" where \"CurrentStatus\"=0 order by \"NationalId\", \"Id\" offset 3 limit 1").Single();
         var day = DateTime.UtcNow.Date.AddDays(60).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        // PLAN-72 (P-11): the demo's employees hold the seed's and the earlier checks' movements; the new gate refuses an approval that
+        // meets an open one (D-72-1, D-72-2) and an employee with an open separation record (D-72-3). The check takes the first active
+        // employee in the same fixed order with neither, so what it proves (the approver's reach) is not hidden behind a conflict.
+        var busy = Sql("hr_movements_db",
+            "select distinct x.id from (select \"EmployeeId\"::text as id from \"TransferRequests\" where not \"IsCancelled\" and \"Status\" = 1 " +
+            $"union select \"EmployeeId\"::text from \"SecondmentRequests\" where not \"IsCancelled\" and \"Status\" in (1, 2) and \"EndDate\" >= '{day}' " +
+            $"union select \"EmployeeId\"::text from \"LoanAssignmentRequests\" where not \"IsCancelled\" and \"Status\" in (1, 2) and \"EndDate\" >= '{day}' " +
+            $"union select \"EmployeeId\"::text from \"DelegationRequests\" where not \"IsCancelled\" and \"Status\" in (1, 2) and \"EndDate\" >= '{day}') x")
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var leaving = Sql("hr_contracts_db",
+            "select distinct \"EmployeeId\"::text from \"SeparationRecords\" where \"Status\" in ('Draft', 'PendingApproval', 'Approved', 'Executing', 'AwaitingIntervention', 'Compensating')")
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var employee = Sql("hr_core_db", "select \"Id\" from \"Employees\" where \"CurrentStatus\"=0 order by \"NationalId\", \"Id\"")
+            .First(id => !busy.Contains(id) && !leaving.Contains(id));
         var (status, path, _) = await PostFormAsync(creator, "/ui/hr-movements/TransferRequests/Create", new Dictionary<string, string>
         {
             ["__RequestVerificationToken"] = await TokenAsync(creator, "/ui/hr-movements/TransferRequests/Create"),

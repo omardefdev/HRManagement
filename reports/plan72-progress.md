@@ -13,13 +13,16 @@ Keep-awake: systemd-inhibit PID in artifacts/plan72/keepawake.pid (378295). Powe
 | P1 rules | done | 2026-12-14T12:33:49Z |
 | P2 guard, check points, constraint | done | 2026-12-14T12:59:46Z |
 | P3 eligibility, pages | done | 2026-12-14T13:20:14Z |
-| P4 report, AC-MOV-72, older tests, documents | next | |
-| P5 local stack, review | pending | |
+| P4 report, AC-MOV-72, older tests, documents | done | 2026-12-14T14:34:08Z |
+| P5 local stack, review | next | |
 | P6 PR | pending | |
 | P7 demo server | pending | |
 | P8 merge, final report | pending | |
 
 ## Decisions (with reasons)
+
+- P4: AC-MOV-72's employees are its own hires (HR.Core's form, HQ), each record classified law50 through the leaver fixture's named allowance (`AcceptancePayrollRegime.ClassifyEmployeeRecordAsync`) — no screen classifies a new employee's regime; d's separated employee is a seeded Terminated one (no screen ends a service in one step), his refused request cancelled at the end; d's open separation is a leaver copy with a Draft resignation (cancelled by the fixture's clean-up). AC-IAM-50 now cancels what it approves (its old pick left two approved transfers on one seeded employee every run).
+- P4: the server check that writes stops through AcceptanceGate.RequireData (Blocked evidence) when the demo has no active employee with an executed transfer — P0 found none (no transfer was ever executed on the demo); nothing is written then.
 
 - P3.2: the page's reference of a request is the first eight characters of its id (pages showed no number before); shown as «المرجع» on the five details pages and used in every message. The digest posted back (`shownConflicts`) is a hash of the other movements' ids, so a page never carries the reference of a movement outside the caller's scope. Visibility: a transfer by both units, a loan by lending and borrowing units (and a delegate's principal scope); secondment, promotion and delegation are central-only kinds — visible to an unrestricted caller only.
 
@@ -44,12 +47,17 @@ Keep-awake: systemd-inhibit PID in artifacts/plan72/keepawake.pid (378295). Powe
 
 - reports/plan72-progress.md, reports/plan72-baseline.md, docs/acceptance-plans/execution/PLAN-72-AGENT-PROMPT.md
 - src/Tests/HRManagement.UnitTests/Mov072ConflictRulesTests.cs (P0: the reproduction; P1: the whole table)
+- P4: scripts/mov072-blocked-report.ps1; AcMov72ConflictGateTests (a, b, c, d, e, f), AcMov72EligibilityOutageTests (isolated), AcMov72VpsChecks; adapted Ac06TransferAccessTests (pick by the new definition), AcIam50ApproverReachDelegationTests (pick by the new definition, cancels what it approves), AcIam50VpsChecks (pick), AcMsg40AtomicPublishingTests (an active employee without an open separation); ci-scope.json (main + isolated), ac-ownership.json (AC-MOV-72); docs FUN_003_EXCEPTION_PATHS, FUN_003_UAT_PACK (U8), gap study status lines (G-MOV-03, -05, -10, -14), FUN-003 card, policy-rules-inventory.csv
 - P3.2: HR.Movements.Web/MovementConflictVisibility.cs, MovementDecisionUi (panel, AnswerAsync, digest), Views/Shared/_MovementDecisionPanel.cshtml, the five Details views (panel, reference, digest in opening forms), the five Details actions; test Mov072PanelScopeTests
 - P3.1: SharedKernel/Employment/MovementEligibility.cs; ServiceIdentity (scope, audience, two policies) and ServiceAuthorizationExtensions; HR.Core EmployeeMovementEligibilityInternalController; HR.Contracts EmployeeSeparationInternalController + appsettings ApiAudience; HR.Movements EmployeeMovementEligibilityCheck (+ clients, registration), the P2 placeholder removed; wiring matrix, docker-compose.services.yml, k8s hr-movements patch, docs/SERVICE_WIRING_MATRIX.md; HrCoreEndpoint production default list; tests Mov072EligibilityTests, Mov072EligibilityRouteHttpTests, Iam051 A18, ProductionWiringMatrixTests allow-listed policies
 - P2: HR.Movements.Infrastructure/Services/{MovementLedgerQuery,MovementConflictGuard,EmployeeMovementEligibility,MovementConflictGuardRegistration}.cs; migration 20261214123803_MOV072_OneOpenTransfer (index + 3 exclusion constraints); MovementsDbContext (filtered unique index); every opening/closing action of the five controllers and the two consumers through the guard; HR.Movements.Web/MovementDecisionUi.cs; deploy/bootstrap/ensure-extensions.sql + bootstrap.sh step 3 + docker/init-service-roles.sh + make-deploy-bundle.ps1; tests: Mov072TransitionArchitectureTests, Mov072ConflictPostgresTests, Mov072MigrationPostgresTests, Mov072GuardForTests (unit + integration), constructors in Iam050/Msg040Movements/SoD tests
 - P1: HR.Movements.Domain/Services/MovementConflictRules.cs (new); MovementWorkflowRules.cs (old gate removed); MovementRegimeValidationService.IsCrossRegimeTransfer (one definition); MovementKind.Secondment display «انتداب» (was «إعارة»); the three old callers use the new rules until P2; Fun003MovementsJourneyTests rewritten
 
 ## Test results
+
+- P4: the whole unit suite 8322 passed, 1 failed (Pol049RulesInventoryTests: docs/policy-rules-inventory.csv lacked MovementConflictRules.cs — regenerated by scripts/policy-inventory.ps1, row «Movements.Workforce / محلي» like MovementWorkflowRules), 9 min 24 s.
+
+- P4 (in progress): scripts/mov072-blocked-report.ps1 on the demo (read as hrm_backup, before the deploy, 2026-12-14T13:24Z): held 2 (transfer 1, loan 1); free now 1 (loan 5C2A1DEC); still in conflict 1 (transfer 13CA6A33 with TransferMeetsTemporary — an active secondment A3792CE4); temporary movements past their end not closed 10; two open transfers 0; index 0, constraints 0 (not deployed yet). Scope/ownership/skip/VPS-declaration guards green after one fix (a raw Skip.If replaced by AcceptanceGate.RequireData in the server check).
 
 - P3.2: architecture 447/447 (interface text guard, org scope, internal routes), unit 380 (Mov072, Iam050, Fun003, interface/org-scope/write-policy/outbox guards); Mov072PanelScopeTests 3/3 (a branch manager sees a conflict in his scope named and linked, one outside named by kind + «خارج نطاقك» on the panel and in the refusal; «تغيّر الوضع منذ عرض الصفحة» when the posted digest differs).
 
@@ -68,7 +76,7 @@ Keep-awake: systemd-inhibit PID in artifacts/plan72/keepawake.pid (378295). Powe
 
 ## Stops
 
-- none so far.
+- 2026-12-14 ~13:47Z → 14:32Z (about 45 min): this machine's network dropped (DNS EAI_AGAIN); the read-only reference-check agent died on it and the session stood still until the network came back. Resumed the agent at 14:33Z.
 
 ## Server changes and undo commands
 
@@ -82,4 +90,4 @@ Keep-awake: systemd-inhibit PID in artifacts/plan72/keepawake.pid (378295). Powe
 
 ## Next step
 
-P4: scripts/mov072-blocked-report.ps1; adapt Ac06, AcIam50 (50a/50e cancel or pick free employees), AcIam50VpsChecks, AcMsg40 promotions; AcMov72ConflictGateTests + AcMov72EligibilityOutageTests + AcMov72VpsChecks; ci-scope.json, ac-ownership.json; documents (FUN_003_*, gap study status lines, OPS doc draft); reference check by a read-only subagent before the first stack.
+P5: reference check results (agent resumed 14:33Z) → fix test classes; image build of the 16 services one at a time (local bases re-tagged from mcr sdk:10.0.400 and the PLAN-71 gateway image, each image held by a plan72-hold-<service> container), then hr-migrate:local via compose build; then the prod-like stack and P-10's order.

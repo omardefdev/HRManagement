@@ -58,6 +58,7 @@
 "src/Services/HRCore/HR.Core.Web/Services/LegacyPostingClosingDateRules.cs","HRCore","","محلي"
 "src/Services/HRHealth/HR.Health.Domain/Services/HealthPrivacyRules.cs","HRHealth","Health.Insurance","محلي"
 "src/Services/HRHealth/HR.Health.Domain/Services/InsuranceLifecycleRules.cs","HRHealth","Health.Insurance","محلي"
+"src/Services/HRMovements/HR.Movements.Domain/Services/MovementConflictRules.cs","HRMovements","Movements.Workforce","محلي"
 "src/Services/HRMovements/HR.Movements.Domain/Services/MovementWorkflowRules.cs","HRMovements","Movements.Workforce","محلي"
 "src/Services/HRMovements/HR.Movements.Domain/Services/TransferWorkflowRules.cs","HRMovements","Movements.Transfer","محلي"
 "src/Services/HRMovements/HR.Movements.Domain/Services/WorkforceGapAnalysisRules.cs","HRMovements","Movements.Workforce","محلي"
