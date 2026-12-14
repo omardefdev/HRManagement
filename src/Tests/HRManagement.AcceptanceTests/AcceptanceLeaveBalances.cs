@@ -96,6 +96,24 @@ internal static class AcceptanceLeaveBalances
         return after!;
     }
 
+    /// <summary>
+    /// The start of an annual leave a scenario approves: a Sunday (Friday and Saturday are not working days, so a leave of
+    /// <paramref name="lengthDays"/> working days from a Sunday is that many calendar days) at least <paramref name="aheadDays"/> days
+    /// after today in UTC — the approval measures the policy's notice (7 days in the acceptance seed) from the UTC date — with all its
+    /// days inside one leave year: near the year's end that is the next year's first full week, whose balances the year's opening job
+    /// makes 31 days ahead. The balance to read is the start's year. (A fallback to a fixed 20 December fell inside the notice from
+    /// 14 December: AC-MSG-40d, 2026-12-14.)
+    /// </summary>
+    public static DateTime LeaveStart(int aheadDays, int lengthDays = 2)
+    {
+        var day = DateTime.UtcNow.Date.AddDays(aheadDays);
+        while (day.DayOfWeek != DayOfWeek.Sunday)
+            day = day.AddDays(1);
+        if (day.AddDays(lengthDays - 1).Year != day.Year)
+            day = day.AddDays(7);
+        return day;
+    }
+
     /// <summary>The opening file's API (<c>dry-run</c> or <c>apply</c>) as <paramref name="persona"/>: its status and JSON answer.</summary>
     public static async Task<(HttpStatusCode Status, JsonElement Body)> OpeningAsync(string persona, string action, byte[] file, Guid? importId = null)
     {

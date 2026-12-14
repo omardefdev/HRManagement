@@ -259,22 +259,28 @@ public class AcInt37ProductionWiringTests
         AcceptanceEnv.RequireEnabled();
         var s = await RecruitmentAcceptance.StartAsync(Ac, "37d", "Archive reference: positive within 60 s; HR.Core down = retry and _error, replay = one row",
             "a-contracts-maker", "a-contracts-checker");
-        // Approval checks the annual balance of the leave's year: the agency-A employee with the most days left this year.
+        // Two two-day leaves a week apart, each from a Sunday at least 14 days ahead with its days in one leave year (near the year's end,
+        // the next year's); the approval checks the annual balance of each leave's year: the agency-A employee with the most days left
+        // in the first leave's year who also holds two days in the second's.
+        var firstDay = AcceptanceLeaveBalances.LeaveStart(14);
+        var secondDay = AcceptanceLeaveBalances.LeaveStart((firstDay - DateTime.UtcNow.Date).Days + 7);
         var employee = await Db("hr_contracts_db",
-            $"SELECT \"EmployeeId\" FROM \"LeaveBalances\" WHERE \"TenantId\"='{TenantA}' AND \"LeaveType\"='Annual' AND \"Year\"={DateTime.UtcNow.Year} " +
-            "AND \"TotalEntitlement\" - \"Used\" >= 4 ORDER BY \"TotalEntitlement\" - \"Used\" DESC, \"EmployeeId\" LIMIT 1;");
+            $"SELECT b.\"EmployeeId\" FROM \"LeaveBalances\" b WHERE b.\"TenantId\"='{TenantA}' AND b.\"LeaveType\"='Annual' AND b.\"Year\"={firstDay.Year} " +
+            "AND b.\"TotalEntitlement\" - b.\"Used\" >= 4 AND EXISTS (SELECT 1 FROM \"LeaveBalances\" n WHERE n.\"EmployeeId\" = b.\"EmployeeId\" " +
+            $"AND n.\"LeaveType\"='Annual' AND n.\"Year\"={secondDay.Year} AND n.\"TotalEntitlement\" - n.\"Used\" >= 2) " +
+            "ORDER BY b.\"TotalEntitlement\" - b.\"Used\" DESC, b.\"EmployeeId\" LIMIT 1;");
         AcceptanceGate.RequireData(s.Recorder, Guid.TryParse(employee, out _),
-            "لا يوجد رصيد إجازات كافٍ", "No agency-A employee with 4 annual leave days left this year (scripts/acceptance-reset.ps1).");
+            "لا يوجد رصيد إجازات كافٍ", "No agency-A employee with 4 annual leave days left in the leaves' year (scripts/acceptance-reset.ps1).");
 
         // Positive.
-        var first = await CreateLeaveAsync(s, employee, "37d-1", 14);
+        var first = await CreateLeaveAsync(s, employee, "37d-1", firstDay);
         await ApproveLeaveAsync(s, first, "37d-1-approve");
         var archived = await WaitForAsync("archive", TimeSpan.FromSeconds(60), () => ArchiveReferenceAsync(first));
         Assert.False(string.IsNullOrWhiteSpace(archived), "the approved leave was not archived within 60 seconds");
         await AssertIssuedAsync("37d-archive", archived, "ArchiveReference");
 
         // Negative: HR.Core stopped while the approval is archived.
-        var second = await CreateLeaveAsync(s, employee, "37d-2", 18);
+        var second = await CreateLeaveAsync(s, employee, "37d-2", secondDay);
         var hrCore = await AcceptanceMessagingHelper.ResolveAcceptanceContainerAsync("hr-core-web");
         string errorQueue;
         long dead;
@@ -310,14 +316,10 @@ public class AcInt37ProductionWiringTests
         s.Recorder.WriteResult("Pass");
     }
 
-    private static async Task<string> CreateLeaveAsync(RecruitmentSession s, string employee, string step, int offsetDays)
+    /// <summary>A two-day annual leave from <paramref name="day"/> (<see cref="AcceptanceLeaveBalances.LeaveStart"/>: a Sunday, past the notice).</summary>
+    private static async Task<string> CreateLeaveAsync(RecruitmentSession s, string employee, string step, DateTime day)
     {
         var start = DateTime.UtcNow.AddSeconds(-1);
-        // Same calendar year as the balance; past any minimum notice.
-        var day = DateTime.UtcNow.Date.AddDays(offsetDays);
-        if (day.Year != DateTime.UtcNow.Year) day = new DateTime(DateTime.UtcNow.Year, 12, 20).AddDays(offsetDays % 7);
-        // Friday and Saturday are not working days: a two-day leave that starts on a Friday holds none and is refused.
-        if (day.DayOfWeek == DayOfWeek.Friday) day = day.AddDays(2);
         await s["a-contracts-maker"].PostAsync(step, "ui/hr-contracts/LeaveRequests/Create", "ui/hr-contracts/LeaveRequests/Create",
         [
             new("EmployeeId", employee), new("LeaveType", "Annual"), new("StartDate", day.ToString("yyyy-MM-dd")),
