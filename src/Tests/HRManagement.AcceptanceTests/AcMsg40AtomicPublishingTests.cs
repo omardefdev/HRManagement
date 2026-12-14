@@ -391,15 +391,12 @@ public class AcMsg40AtomicPublishingTests
         AcceptanceGate.RequireEnabled(r);
         var used = await SqlTextAsync("hr_contracts_db", """SELECT COALESCE(string_agg(DISTINCT "EmployeeId"::text, ','), '') FROM "LeaveRequests";""");
         var exclude = string.Join(",", used.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(id => $"'{id}'").DefaultIfEmpty("'00000000-0000-0000-0000-000000000000'"));
+        // A Sunday at least 20 days ahead, both days in one leave year; the employee's balance is that year's.
+        var day = AcceptanceLeaveBalances.LeaveStart(20);
         var employee = await SqlTextAsync("hr_contracts_db",
-            $"SELECT \"EmployeeId\" FROM \"LeaveBalances\" WHERE \"TenantId\"='{TenantA:D}' AND \"LeaveType\"='Annual' AND \"Year\"={DateTime.UtcNow.Year} " +
+            $"SELECT \"EmployeeId\" FROM \"LeaveBalances\" WHERE \"TenantId\"='{TenantA:D}' AND \"LeaveType\"='Annual' AND \"Year\"={day.Year} " +
             $"AND \"TotalEntitlement\" - \"Used\" >= 5 AND \"EmployeeId\" NOT IN ({exclude}) ORDER BY \"EmployeeId\" LIMIT 1;");
         AcceptanceGate.RequireData(r, Guid.TryParse(employee, out var employeeId), "لا موظف برصيد بلا طلبات", "No agency-A employee with a free balance left (scripts/acceptance-reset.ps1).");
-
-        var day = DateTime.UtcNow.Date.AddDays(20);
-        if (day.Year != DateTime.UtcNow.Year) day = new DateTime(DateTime.UtcNow.Year, 12, 20);
-        // Friday and Saturday are not working days: a two-day leave that starts on a Friday holds none and is refused.
-        if (day.DayOfWeek == DayOfWeek.Friday) day = day.AddDays(2);
         using var maker = await AcceptanceHarness.CreateAuthorizedClientAsync(AcceptanceHarness.RequirePersona("a-contracts-maker"), Guid.NewGuid().ToString("D"), allowAutoRedirect: false);
         var created = await PostUiFormAsync(maker, "ui/hr-contracts/LeaveRequests/Create", "ui/hr-contracts/LeaveRequests/Create", new Dictionary<string, string>
         {
