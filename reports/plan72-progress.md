@@ -1,0 +1,61 @@
+Started (UTC): 2026-12-14T12:11:00Z
+
+# PLAN-72 progress — a correct conflict gate for employee movements
+
+Main folder: /home/omar/HRManagement (the owner's Linux notebook). Branch: feature/plan-72-mov-conflict-gate from origin/main 4bae4d9f.
+Keep-awake: systemd-inhibit PID in artifacts/plan72/keepawake.pid (378295). Power: AC (online=1).
+
+## Phase status
+
+| Phase | Status | Finished (UTC) |
+|---|---|---|
+| P0 baseline | done | 2026-12-14T12:25:37Z |
+| P1 rules | next | |
+| P2 guard, check points, constraint | pending | |
+| P3 eligibility, pages | pending | |
+| P4 report, AC-MOV-72, older tests, documents | pending | |
+| P5 local stack, review | pending | |
+| P6 PR | pending | |
+| P7 demo server | pending | |
+| P8 merge, final report | pending | |
+
+## Decisions (with reasons)
+
+- **The plan file is absent** (no branch, remote or open PR holds PLAN-72-mov-movement-conflict-gate.md): the prompt is the specification (P-1); committed as docs/acceptance-plans/execution/PLAN-72-AGENT-PROMPT.md, extracted from this session's transcript text.
+- PLAN-71's merge note (docs/plan-71-merge-note, 63e4778a) cherry-picked as 350c2cd8; the local branch deleted after checking its diff is on this branch.
+- **The exclusion constraint fits** (baseline): btree_gist is needed and the migrator has no CREATE on hr_movements_db; the administrator's bootstrap (already before every migration) creates the extension in hr_movements_db, the migration creates the constraints as the migrator. No role gains a privilege.
+- **The open separation lives only in HR.Contracts**: HR.Contracts gains one service route for HR.Movements alone (new scope hr-contracts.lookup, audience api-hr-contracts, through the realm's code and the deploy's reconcile). HR.Core gains the status route.
+- **Conflict semantics** (P-4): a conflict is an overlap of periods between movements in an open state; a decision is checked on the earlier of today and the candidate's first day, so an expired, unclosed temporary movement blocks only a period that reaches back into its own (exactly what the exclusion constraint refuses); it never blocks a movement that starts after its end.
+- Promotion vs promotion: D-72-2 names no rule; no conflict in this plan, noted for PLAN-74.
+
+## Files changed
+
+- reports/plan72-progress.md, reports/plan72-baseline.md, docs/acceptance-plans/execution/PLAN-72-AGENT-PROMPT.md
+- src/Tests/HRManagement.UnitTests/Mov072ConflictRulesTests.cs (the reproduction; red on the old rule)
+
+## Test results
+
+- P0: build 0/0 (4 min 35 s); unit filter 147 passed, 1 failed = the reproduction (red on purpose).
+
+## Timing
+
+- Baseline readings: 12:11Z → 2026-12-14T12:25:37Z (demo SQL ~1 min; two read-only inventories 4 and 6 min in parallel).
+- Build: 4 min 35 s.
+
+## Stops
+
+- none so far.
+
+## Server changes and undo commands
+
+- none (P0 read-only: SELECTs as the database superuser through docker exec, no write).
+
+## Open issues
+
+- AC-IAM-50a/50e leave two Approved transfers on one seeded employee (OFFSET 7): the new gate refuses the second → adapt (P-11).
+- AcIam50VpsChecks picks a demo employee by offset across agencies: pick by the new definition (P-11).
+- No executed transfer exists on the demo: AC-MOV-72's server check must say where it stops if none.
+
+## Next step
+
+P1: write MovementConflictRules (OpenMovement, IsOpen, FindConflicts), the whole table in Mov072ConflictRulesTests, remove HasConcurrentMovementConflict (the three callers keep compiling through the new rules until P2's guard replaces them), rewrite Fun003's test.
