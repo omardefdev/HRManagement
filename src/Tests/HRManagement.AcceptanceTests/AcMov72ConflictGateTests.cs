@@ -132,7 +132,7 @@ public class AcMov72ConflictGateTests
         return secondment;
     }
 
-    /// <summary>The approver's decision on the details page's own form (the token and the panel's digest it renders).</summary>
+    /// <summary>The approver's decision with the token the details page renders (the panel's digest is not posted: no «changed since the page» prefix).</summary>
     internal static Task<ScreenPage> ApproveAsync(ScreenSession approver, string step, string controller, Guid id) =>
         approver.PostAsync(step, $"ui/hr-movements/{controller}/Details/{id:D}", $"ui/hr-movements/{controller}/Approve/{id:D}");
 
@@ -339,8 +339,8 @@ public class AcMov72ConflictGateTests
 
             var copy = await AcceptanceLeaverFixture.CreateAsync(AcceptanceLeaverFixture.TemplatePersona, s.Recorder, Marker);
             using var maker = await ScreenSession.OpenAsync(SeparationJourney.Maker, s.Recorder);
-            var record = await SeparationJourney.CreateAsync(maker, copy, "Resignation", Today.AddDays(SeparationJourney.ResignationNoticeDays), "72d-resignation", records);
-            leaverTransfer = await TransferAsync(movements, "72d-transfer-leaving", copy.EmployeeId, copy.OrgUnitId, AcceptanceSeedIds.HqOrgUnitId, Today.AddDays(5));
+            var record = await SeparationJourney.CreateAsync(maker, copy, "Resignation", SeparationJourney.TodayInDamascus().AddDays(SeparationJourney.ResignationNoticeDays), "72d-resignation", records);
+            leaverTransfer = await TransferAsync(movements, "72d-transfer-leaving", copy.EmployeeId, copy.OrgUnitId, AcceptanceSeedIds.Br1OrgUnitId, Today.AddDays(5));
             var openRefusal = await ApproveAsync(approver, "72d-approve-leaving", "TransferRequests", leaverTransfer.Value);
 
             var checks = new

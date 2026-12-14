@@ -79,8 +79,12 @@ public partial class AcOps36VpsBootTests
             $"union select \"EmployeeId\"::text from \"LoanAssignmentRequests\" where not \"IsCancelled\" and \"Status\" in (1, 2) and \"EndDate\" >= '{day}' " +
             $"union select \"EmployeeId\"::text from \"DelegationRequests\" where not \"IsCancelled\" and \"Status\" in (1, 2) and \"EndDate\" >= '{day}') x")
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var subject = executed.FirstOrDefault(e => !busy.Contains(e)
-            && Sql("hr_core_db", $"select count(*) from \"Employees\" where \"Id\" = '{e}' and \"CurrentStatus\" = 0").Single() == "1");
+        // An open separation record would refuse the request for its own reason (D-72-3) and hide what this check proves.
+        var leaving = Sql("hr_contracts_db",
+            "select distinct \"EmployeeId\"::text from \"SeparationRecords\" where \"Status\" in ('Draft', 'PendingApproval', 'Approved', 'Executing', 'AwaitingIntervention', 'Compensating')")
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var subject = executed.FirstOrDefault(e => !busy.Contains(e) && !leaving.Contains(e)
+            && Sql("hr_core_db", $"select count(*) from \"Employees\" where \"Id\" = '{e}' and \"CurrentStatus\" = 0 and \"TenantId\" = '{HRManagement.SharedKernel.Tenancy.TenantDefaults.DefaultTenantId:D}'").Single() == "1");
         // Where it stops and why when the demo has no such employee: nothing is written (the gate records it as Blocked).
         recorder.WriteScenarioDbChecks(new { executedTransferEmployees = executed.Count, subject, stoppedAt = subject is null ? "choosing the employee" : null });
         AcceptanceGate.RequireData(recorder, subject is not null,
