@@ -21,6 +21,11 @@ Keep-awake: systemd-inhibit PID in artifacts/plan72/keepawake.pid (378295). Powe
 
 ## Decisions (with reasons)
 
+- P3.1: **the open separation is asked of HR.Contracts** (HR.Core learns of a separation only at its execution): HR.Contracts' first service route `GET api/internal/employees/{id}/open-separation` under `ServicePolicies.ContractsOpenSeparationS2S` (svc-hr-movements alone, new scope `hr-contracts.lookup` with audience `api-hr-contracts`; HR.Contracts accepts that audience through `ServiceIdentity:ApiAudience` in its appsettings.json). The realm is rendered from the wiring matrix and the deploy's reconcile creates the scope, its audience mapper and the client's optional scope — no hand edit of a realm.
+- P3.1: HR.Core's route `GET api/internal/employees/{id}/movement-eligibility` under `ServicePolicies.HrCoreMovementEligibilityS2S` (svc-hr-movements alone, scope hr-core.lookup it already holds). The lifecycle and service-record policies are not widened; the lifecycle allow-list exception stays (HR.Movements still does not call lifecycle-flags).
+- P3.1: D-72-3 mapping — Terminated, Retired, Resigned, Deceased, Merged **and Anonymized** (a record only a separated employee becomes) → «الموظف منتهية خدمته»; Suspended → «الموظف موقوف عن العمل»; OnLeave → notice; Active, Seconded, PendingActivation are not stopped by status (D-72-3 does not name them; the conflict table decides their movements). An unknown reason, another employee's answer, a 404 → unreadable.
+- P3.1: both owners are asked in parallel under one 5-second timeout (`Movements:Eligibility:TimeoutSeconds`); the shared service client's resilience (circuit breaker) stays as for every S2S client.
+
 - P2: the guard's entry is named `ExecuteAtomicAsync`: it is a unit of work in PLAN-40's sense (stages, saves and commits in one transaction) and the outbox scanner reads that name as one — no change to the scanner or its allow-list.
 - P2: the guard joins an open transaction (a consumer under the bus outbox) with a savepoint and leaves the commit to the owner; otherwise it owns the transaction and refuses to start if anything is staged before it (it is the decision's unit of work).
 - P2: a fail-closed placeholder `NoEligibilitySourceYet` (answers «تعذّر التحقق من حالة الموظف») is registered until P3 adds the owners' routes; it is never «movable».
@@ -37,10 +42,13 @@ Keep-awake: systemd-inhibit PID in artifacts/plan72/keepawake.pid (378295). Powe
 
 - reports/plan72-progress.md, reports/plan72-baseline.md, docs/acceptance-plans/execution/PLAN-72-AGENT-PROMPT.md
 - src/Tests/HRManagement.UnitTests/Mov072ConflictRulesTests.cs (P0: the reproduction; P1: the whole table)
+- P3.1: SharedKernel/Employment/MovementEligibility.cs; ServiceIdentity (scope, audience, two policies) and ServiceAuthorizationExtensions; HR.Core EmployeeMovementEligibilityInternalController; HR.Contracts EmployeeSeparationInternalController + appsettings ApiAudience; HR.Movements EmployeeMovementEligibilityCheck (+ clients, registration), the P2 placeholder removed; wiring matrix, docker-compose.services.yml, k8s hr-movements patch, docs/SERVICE_WIRING_MATRIX.md; HrCoreEndpoint production default list; tests Mov072EligibilityTests, Mov072EligibilityRouteHttpTests, Iam051 A18, ProductionWiringMatrixTests allow-listed policies
 - P2: HR.Movements.Infrastructure/Services/{MovementLedgerQuery,MovementConflictGuard,EmployeeMovementEligibility,MovementConflictGuardRegistration}.cs; migration 20261214123803_MOV072_OneOpenTransfer (index + 3 exclusion constraints); MovementsDbContext (filtered unique index); every opening/closing action of the five controllers and the two consumers through the guard; HR.Movements.Web/MovementDecisionUi.cs; deploy/bootstrap/ensure-extensions.sql + bootstrap.sh step 3 + docker/init-service-roles.sh + make-deploy-bundle.ps1; tests: Mov072TransitionArchitectureTests, Mov072ConflictPostgresTests, Mov072MigrationPostgresTests, Mov072GuardForTests (unit + integration), constructors in Iam050/Msg040Movements/SoD tests
 - P1: HR.Movements.Domain/Services/MovementConflictRules.cs (new); MovementWorkflowRules.cs (old gate removed); MovementRegimeValidationService.IsCrossRegimeTransfer (one definition); MovementKind.Secondment display «انتداب» (was «إعارة»); the three old callers use the new rules until P2; Fun003MovementsJourneyTests rewritten
 
 ## Test results
+
+- P3.1: wiring/policy/architecture guards 467 unit + 447 architecture green; Mov072EligibilityTests 33/33 (both policies admit svc-hr-movements alone, every status of D-72-3, the client's 11 failure modes refuse within the timeout, no cache); integration Mov072EligibilityRouteHttpTests + Iam051 (A18 added) 37/37 — signed JWTs through the services' own AddKeycloakJwtBearer (HR.Contracts' audience from its appsettings.json).
 
 - P2: unit filters of P-10 362 → after the scanner fix all green (Mov072 88); bootstrap/migration guards 151 passed; integration (Testcontainers) Mov072|Fun003|Iam050|Iam052|Msg040|SoD|Data001 96 passed (2 min 38 s); Mov072ConflictPostgresTests 6/6 first run, and **with the lock removed (mutant) the cross-kind race and the two-employee tests fail** (the tests prove the lock); Mov072MigrationPostgresTests 2/2 (as a non-superuser owner under FORCE: refused without the bootstrap's btree_gist step, created after it, no row moved, down/up clean; two open transfers stop it).
 
@@ -69,4 +77,4 @@ Keep-awake: systemd-inhibit PID in artifacts/plan72/keepawake.pid (378295). Powe
 
 ## Next step
 
-P3.1: HR.Core GET api/internal/employees/{id}/movement-eligibility (ServicePolicies.HrCoreMovementEligibilityS2S, svc-hr-movements alone, scope hr-core.lookup); HR.Contracts GET api/internal/employees/{id}/open-separation (ServicePolicies.ContractsOpenSeparationS2S, new scope hr-contracts.lookup / audience api-hr-contracts, svc-hr-movements alone); HR.Movements clients (timeout 5 s, no cache) replacing NoEligibilitySourceYet; wiring matrix, realm, compose/k8s, docs/SERVICE_WIRING_MATRIX.md; tests.
+P3.2: the details pages of the five kinds — a panel (conflicts with links/kind+reference, «خارج نطاقك» outside scope, eligibility reasons, leave notice) before the buttons, the shownConflicts fingerprint posted with each opening action, a reference row; interface guard and scope guard tests.

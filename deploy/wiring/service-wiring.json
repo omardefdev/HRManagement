@@ -10,7 +10,8 @@
     "payroll.grades.read": { "description": "HR.Core offer salary bounds from Payroll pay grades (S2S, HCM-027)", "audiences": ["api-payroll"] },
     "file-storage.service-upload": { "description": "HR.Core relays candidate document uploads to File.Storage (S2S, PLAN-30)", "audiences": ["api-file-storage"] },
     "directory.sync": { "description": "Auth.Directory synchronization (S2S)", "audiences": ["api-auth-directory"] },
-    "evidence.ingest": { "description": "Gateway evidence ingestion (S2S)", "audiences": ["hr-gateway-client"], "note": "CI evidence publishing; no service client requests it" }
+    "evidence.ingest": { "description": "Gateway evidence ingestion (S2S)", "audiences": ["hr-gateway-client"], "note": "CI evidence publishing; no service client requests it" },
+    "hr-contracts.lookup": { "description": "HR.Movements reads whether an employee has an open separation record in HR.Contracts (S2S, PLAN-72)", "audiences": ["api-hr-contracts"] }
   },
   "endpoints": {
     "hr-core.codes.generate": {
@@ -52,6 +53,16 @@
       "target": "hr-core-web", "method": "GET", "path": "/api/internal/employees/{employeeId}/service-record",
       "controller": "src/Services/HRCore/HR.Core.Web/Controllers/EmployeeServiceRecordInternalController.cs",
       "serverPolicies": ["ServicePolicies.HrCoreServiceRecordS2S"], "scope": "hr-core.lookup"
+    },
+    "hr-core.employees.movement-eligibility": {
+      "target": "hr-core-web", "method": "GET", "path": "/api/internal/employees/{employeeId}/movement-eligibility",
+      "controller": "src/Services/HRCore/HR.Core.Web/Controllers/EmployeeMovementEligibilityInternalController.cs",
+      "serverPolicies": ["ServicePolicies.HrCoreMovementEligibilityS2S"], "scope": "hr-core.lookup"
+    },
+    "hr-contracts.employees.open-separation": {
+      "target": "hr-contracts-web", "method": "GET", "path": "/api/internal/employees/{employeeId}/open-separation",
+      "controller": "src/Services/HRContracts/HR.Contracts.Web/Controllers/EmployeeSeparationInternalController.cs",
+      "serverPolicies": ["ServicePolicies.ContractsOpenSeparationS2S"], "scope": "hr-contracts.lookup"
     },
     "hr-core.workflow-instances.start": {
       "target": "hr-core-web", "method": "POST", "path": "/api/workflow-instances",
@@ -131,7 +142,9 @@
     "AddWorkflowApprovalClient": { "definedIn": "src/Shared/HRManagement.ServiceDefaults/Workflow/CrossService/WorkflowApprovalClientExtensions.cs", "urlKeys": ["Integration__HrCoreBaseUrl"] },
     "AddDirectorySyncClient": { "definedIn": "src/Services/ITInfrastructure/IT.Infra.Infrastructure/Integration/HttpDirectoryEntrySyncClient.cs", "urlKeys": ["Services__AuthDirectory__BaseUrl"] },
     "AddEmployeeLifecycleGate": { "definedIn": "src/Services/HRContracts/HR.Contracts.Infrastructure/DependencyInjection.cs", "urlKeys": ["Integration__HrCoreBaseUrl"] },
-    "AddHrCoreServiceRecordClient": { "definedIn": "src/Shared/HRManagement.ServiceDefaults/Integration/HrCoreServiceRecordClient.cs", "urlKeys": ["Integration__HrCoreBaseUrl"] }
+    "AddHrCoreServiceRecordClient": { "definedIn": "src/Shared/HRManagement.ServiceDefaults/Integration/HrCoreServiceRecordClient.cs", "urlKeys": ["Integration__HrCoreBaseUrl"] },
+    "AddHrCoreMovementEligibilityClient": { "definedIn": "src/Services/HRMovements/HR.Movements.Infrastructure/Services/EmployeeMovementEligibilityCheck.cs", "urlKeys": ["Integration__HrCoreBaseUrl"] },
+    "AddHrContractsOpenSeparationClient": { "definedIn": "src/Services/HRMovements/HR.Movements.Infrastructure/Services/EmployeeMovementEligibilityCheck.cs", "urlKeys": ["Integration__HrContractsBaseUrl"] }
   },
   "registrationsIgnored": {
     "AddServiceIdentityClient": "the token client itself (Keycloak token endpoint, not a service)",
@@ -227,13 +240,15 @@
       "serviceIdentity": true,
       "clientId": "svc-hr-movements",
       "secretEnv": "SVC_HR_MOVEMENTS_CLIENT_SECRET",
-      "urls": { "Integration__HrCoreBaseUrl": "http://hr-core-web:8080" },
-      "scopes": ["hr-core.lookup"],
-      "registrations": ["AddHrCoreActiveRegimeClient", "AddHrCoreApprovalDelegationClient", "AddHrCoreAgencyDirectory"],
+      "urls": { "Integration__HrCoreBaseUrl": "http://hr-core-web:8080", "Integration__HrContractsBaseUrl": "http://hr-contracts-web:8080" },
+      "scopes": ["hr-core.lookup", "hr-contracts.lookup"],
+      "registrations": ["AddHrCoreActiveRegimeClient", "AddHrCoreApprovalDelegationClient", "AddHrCoreAgencyDirectory", "AddHrCoreMovementEligibilityClient", "AddHrContractsOpenSeparationClient"],
       "calls": [
         { "client": "AddHrCoreActiveRegimeClient", "endpoint": "hr-core.service-regime.active-regimes", "scope": "hr-core.lookup" },
         { "client": "AddHrCoreApprovalDelegationClient", "endpoint": "hr-core.approval-delegations.active", "scope": "hr-core.lookup" },
-        { "client": "AddHrCoreAgencyDirectory", "endpoint": "hr-core.agencies.list", "scope": "hr-core.lookup" }
+        { "client": "AddHrCoreAgencyDirectory", "endpoint": "hr-core.agencies.list", "scope": "hr-core.lookup" },
+        { "client": "AddHrCoreMovementEligibilityClient", "endpoint": "hr-core.employees.movement-eligibility", "scope": "hr-core.lookup" },
+        { "client": "AddHrContractsOpenSeparationClient", "endpoint": "hr-contracts.employees.open-separation", "scope": "hr-contracts.lookup" }
       ],
       "legalPacks": ["syr003-service-regimes-v1"]
     },

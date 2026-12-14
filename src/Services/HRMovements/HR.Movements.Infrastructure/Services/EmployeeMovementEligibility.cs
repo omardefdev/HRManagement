@@ -28,13 +28,3 @@ public interface IEmployeeMovementEligibilityCheck
 {
     Task<EmployeeMovementEligibility> CheckAsync(Guid employeeId, CancellationToken ct = default);
 }
-
-/// <summary>
-/// PLAN-72 (P2, replaced in P3 by the owners' routes): no owner can be asked yet, so the status cannot be read and every
-/// opening decision is refused (D-72-4). Never a default of «movable».
-/// </summary>
-internal sealed class NoEligibilitySourceYet : IEmployeeMovementEligibilityCheck
-{
-    public Task<EmployeeMovementEligibility> CheckAsync(Guid employeeId, CancellationToken ct = default) =>
-        Task.FromResult(EmployeeMovementEligibility.CannotRead());
-}
