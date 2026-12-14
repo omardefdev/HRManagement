@@ -439,3 +439,38 @@ memory available, load 4.5.
   items ticked with evidence, the cards' evidence lines, G-OPS-03/04/06 status lines).
 - Next: the PR's checks on this commit → merge (gh pr merge 75 --merge) → main's runs; the server checks finish → the picture
   compare and the smoke → the merge note on docs/plan-70-merge-note.
+- 02:57Z 1f51fe001d08 pushed (the report and the documents). The server checks rewrite committed acceptance-evidence/ files (as recorded in earlier plans): never staged, restored from git when they end.
+- 03:13:26Z PR #75 merged by the agent (gh pr merge 75 --merge) as aea4a4cb339e after its 21 checks were green on 1f51fe001d08 (run 48922296352). main = origin/main. main's push run 48923834188 started.
+- 03:18:53Z main's full run started by hand (gh workflow run ci.yml --ref main): 48924365014 (the next nightly is tomorrow). The CI clone /home/omar/plan70-ci-clone removed. A server check's MSG040 replay file (reports/msg040-replay-server-*.json) moved to artifacts/plan70/vps/ (never committed).
+- 03:18:53-04:32:32Z main's full run 48924365014 (workflow_dispatch on aea4a4cb): GREEN, 20/20 jobs. prodlike-restore: measured_restore_seconds 125, snapshot age 11 s (backup 29, loss 3, restore 122, ready 2, sign-in 1, catalog 2, counts 19); AC-34 Pass; AC-OPS-70 70-before, 70b, 70c, 70-after-national, -documents, -readiness, 70e, 70f: Pass. main's push run 48923834188: green (post-merge dedupe).
+- 01:41:25-05:12:59Z the server checks (117, each alone, after the six picture checks 6/6): 110 passed; 7 known — blocked for
+  data (no vacant funded position): AC-IAM-50 step two, AC-UX-67 destructive form, AC-WF-43, AC-WF-44; D-69-4 (the demo's
+  posture is demo, as its .env says — the deploy honoured it): AC-OPS-69 roles, readiness NOT READY (gateway_audit_entries
+  10,095 rows with an empty agency, as in PLAN-69); D-OPS-5: AC-OPS-70 off-site. AC-OPS-70a (nightly ok, verified, checked,
+  healthy) and the manual snapshots passed; AC-OPS-39f passed (591 s). Table: artifacts/plan70/vps/pass1-chain.log.
+- 05:13-05:22Z the picture after the checks (refresh-picture.ps1 -Label pass1): running 0367e4ba8ada, 40 values, 507 tables;
+  -Compare before-deploy (the reading before any PLAN-70 deploy) → pass1: 97 tables moved, 0 outside every declared scope.
+- 05:23Z scripts/vps/smoke.ps1 -RequireIntegrationWiring: exit 0 — backup-nightly Pass (last ok 20261212T023000Z, 54d580e1),
+  backup-offsite Warn (D-OPS-5), every service and service client Pass.
+- The committed acceptance-evidence/ files the checks rewrote (36) restored from git; their four new summary.md files moved to
+  artifacts/plan70/vps/evidence-extra/. Nothing of evidence committed.
+- Finished (UTC): 2026-12-12T05:23:25Z
+
+## P9 — the merge (the merge note)
+Merged by agent on owner instruction (UTC): 2026-12-12T03:13:26Z
+- PR #75 https://github.com/omardefdev/HRManagement/pull/75 (release/plan-70 → main), merged with `gh pr merge 75 --merge` as
+  **aea4a4cb339e** after every check of its last run was green: run 48922296352 on 1f51fe001d08 (the report and documents;
+  acceptance stages reused from 48914770213): Acceptance, Acceptance images, Acceptance stage lab-main, lab-rest, leastpriv,
+  meta, prodlike, prodlike-cycle, prodlike-final, prodlike-identity, prodlike-policy, prodlike-restore, prodlike-settlement,
+  prodlike-v1, CI, CodeQL, Dedupe post-merge run, E2E, Gitleaks, HARD-001 compliance scan, Reuse check — 21/21 pass.
+  48914770213 (2dc9495e) ran every stage in full: prodlike-restore 20 min 50 s, measured_restore_seconds 160.
+- main = origin/main = aea4a4cb339e. main's push run 48923834188: green (post-merge dedupe). main's full run 48924365014
+  (workflow_dispatch, 03:18:53-04:32:32Z): GREEN, 20/20 jobs; prodlike-restore measured_restore_seconds **125**; AC-34 Pass;
+  AC-OPS-70 70-before, 70b, 70c, 70-after-national, -documents, -readiness, 70e, 70f all Pass.
+- The server checks (the report's §12 says "in the merge note"): six picture checks 6/6 right after the deploy; 117 more each
+  alone 01:41-05:13Z: 110 passed, 7 known (4 blocked for data, 2 D-69-4, 1 D-OPS-5) — see above; the picture: 0 tables moved
+  outside the declared scopes; the smoke green.
+- Wall clock: Started 2026-12-11T08:47:42Z → merged 2026-12-12T03:13:26Z = 18 h 25 min 44 s.
+- `scripts/acceptance-baseline-validate.ps1 -Committed` will say the committed summary is older than the code until the next
+  refresh (PLAN-83), as expected.
+- The keep-awake process (PID 562269) and this session's disk watchdog (PID 3198129) stopped by PID at the end.

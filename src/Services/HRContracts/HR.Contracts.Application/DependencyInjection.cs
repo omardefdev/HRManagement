@@ -23,6 +23,19 @@ public static class DependencyInjection
         services.TryAddSingleton<HRManagement.ServiceDefaults.Localization.ICalendarService>(
             _ => new HRManagement.ServiceDefaults.Localization.DamascusCalendarService());
         services.TryAddSingleton<Features.SeparationRecords.SeparationClock>();
+        // PLAN-71 (P-5, P-6): the year's entitlement, its opening and closing, through the ledger (defaults when the Leave section is absent).
+        services.AddOptions<Services.LeaveAccrualOptions>();
+        services.AddOptions<Services.LeaveYearOpeningOptions>();
+        services.AddScoped<Services.LeaveEntitlementService>();
+        services.AddScoped<Services.LeaveYearClosingService>();
+        services.AddScoped<Services.LeaveYearRunner>();
+        // PLAN-71 (P-7): corrections and the opening file, each by two people.
+        services.AddOptions<Services.LeaveAdjustmentOptions>();
+        services.AddOptions<Services.LeaveOpeningImportOptions>();
+        services.AddScoped<Services.LeaveAdjustmentService>();
+        services.AddScoped<Services.LeaveOpeningBalanceImport>();
+        // PLAN-71 (P-10): the integrity report of approved leave requests, and their repair by two people.
+        services.AddScoped<Services.LeaveIntegrityService>();
         return services;
     }
 }

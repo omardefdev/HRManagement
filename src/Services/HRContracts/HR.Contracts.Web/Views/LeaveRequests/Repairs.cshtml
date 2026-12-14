@@ -1,0 +1,38 @@
+@model IList<HR.Contracts.Domain.Entities.LeaveRequestRepair>
+@{
+    ViewData["Title"] = "إصلاحات طلبات الإجازة بانتظار الاعتماد";
+    var employeeNames = ViewBag.EmployeeNames as IReadOnlyDictionary<Guid, string> ?? new Dictionary<Guid, string>();
+}
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h3 class="card-title mb-0"><i class="fas fa-user-check"></i> إصلاحات طلبات الإجازة بانتظار الاعتماد</h3>
+        <a asp-action="Integrity" class="btn btn-outline-secondary btn-sm">تقرير السلامة</a>
+    </div>
+    <div class="card-body">
+        @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+        @if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
+        <p class="mb-0">الإصلاحات التي سجّلها غيرك ولم يُبتّ فيها، الأقدم أولاً. لا تظهر هنا إصلاحاتك أنت.</p>
+    </div>
+    <div class="card-body p-0 border-top">
+        <table class="table table-striped mb-0">
+            <thead><tr><th>سُجّل</th><th>الموظف</th><th>الخلل</th><th>السبب</th><th>المسجِّل</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var r in Model)
+                {
+                    <tr>
+                        <td>@Html.HrDateTime(r.CreatedAt)</td>
+                        <td>@await Html.PartialAsync("_EmployeeDisplayName", new EmployeeDisplayNameModel(r.EmployeeId, employeeNames.GetValueOrDefault(r.EmployeeId)))</td>
+                        <td>@Html.HrEnumDisplay(r.Kind)</td>
+                        <td>@r.Reason</td>
+                        <td>@Html.HrUserName(r.MakerId)</td>
+                        <td class="text-nowrap">
+                            <form asp-action="ApproveRepair" asp-route-id="@r.Id" method="post" class="d-inline">@Html.AntiForgeryToken()<button type="submit" class="btn btn-success btn-xs">اعتماد</button></form>
+                            <form asp-action="RejectRepair" asp-route-id="@r.Id" method="post" class="d-inline" data-hr-confirm="رفض الإصلاح؟" data-hr-confirm-variant="danger">@Html.AntiForgeryToken()<button type="submit" class="btn btn-outline-danger btn-xs">رفض</button></form>
+                        </td>
+                    </tr>
+                }
+                @if (!Model.Any()) { <tr><td colspan="6" class="text-center text-muted py-4">لا توجد إصلاحات بانتظار اعتمادك</td></tr> }
+            </tbody>
+        </table>
+    </div>
+</div>

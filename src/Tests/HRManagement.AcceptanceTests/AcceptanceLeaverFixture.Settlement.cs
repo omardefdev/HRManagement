@@ -128,21 +128,23 @@ internal static partial class AcceptanceLeaverFixture
     }
 
     /// <summary>
-    /// An annual leave entitlement of <paramref name="days"/> for <paramref name="year"/>, on HR.Contracts' own form (a-contracts-maker): the
-    /// balance the execution prorates (the effective year) or carries over (the year before), PLAN-64's D-SEP-3.
+    /// An annual leave entitlement of <paramref name="days"/> for <paramref name="year"/>: the balance the execution prorates (the effective
+    /// year) or carries over (the year before), PLAN-64's D-SEP-3. PLAN-71 (P-13): the year's balance is the accrual's (waited for) or made on
+    /// HR.Contracts' Create page (the policy's entitlement for the copy's service start: no number typed), then brought to
+    /// <paramref name="days"/> by an adjustment that a-contracts-maker records and a-contracts-checker approves. False, with nothing made, for
+    /// a year the copy was not in service in (hired after it): no balance of that year can exist.
     /// </summary>
-    public static async Task LeaveBalanceAsync(LeaverCopy copy, int year, int days, EvidenceRecorder recorder)
+    public static async Task<bool> LeaveBalanceAsync(LeaverCopy copy, int year, int days, EvidenceRecorder recorder)
     {
         using var maker = await ScreenSession.OpenAsync("a-contracts-maker", recorder);
-        var page = await maker.PostAsync($"balance-{copy.Label}-{year}", "ui/hr-contracts/LeaveBalances/Create", "ui/hr-contracts/LeaveBalances/Create",
-            new Dictionary<string, string>
-            {
-                ["EmployeeId"] = copy.EmployeeId.ToString("D"),
-                ["LeaveType"] = "Annual",
-                ["Year"] = year.ToString(CultureInfo.InvariantCulture),
-                ["TotalEntitlement"] = days.ToString(CultureInfo.InvariantCulture)
-            });
-        Assert.True((int)page.Status is >= 300 and < 400, $"LeaveBalances/Create: {(int)page.Status} {page.Alerts} {SeparationJourney.ValidationErrors(page.Html)}");
+        using var checker = await ScreenSession.OpenAsync("a-contracts-checker", recorder);
+        var balance = await AcceptanceLeaveBalances.WaitAsync(copy.EmployeeId, year, seconds: 60)
+                      ?? await AcceptanceLeaveBalances.CreateAsync(maker, copy.EmployeeId, year, $"balance-{copy.Label}-{year}");
+        if (balance is null)
+            return false;
+        await AcceptanceLeaveBalances.AdjustToAsync(maker, checker, copy.EmployeeId, year, days, $"{Marker64}: رصيد سنة {year} لنسخة التسوية",
+            $"balance-{copy.Label}-{year}");
+        return true;
     }
 
     /// <summary>A verified account (AC-PAY-59's step 2): registered by payroll-processor, verified by payroll-approver. Answers its id.</summary>

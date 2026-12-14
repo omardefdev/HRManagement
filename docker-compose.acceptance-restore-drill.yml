@@ -51,6 +51,8 @@ services:
     environment:
       <<: *drill-app-env
       Recruitment__Jobs__CommencementWatchEnabled: "false"
+      # PLAN-71: the leave year's opening and closing write balances; a drill holds them.
+      Leave__YearOpening__Enabled: "false"
 
   hr-health-web:
     ports: !reset []

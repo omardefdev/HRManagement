@@ -1,0 +1,38 @@
+@model HR.Contracts.Domain.Entities.LeaveBalance
+@{
+    ViewData["Title"] = "تعديل رصيد الإجازة";
+    var employeeNames = ViewBag.EmployeeNames as IReadOnlyDictionary<Guid, string> ?? new Dictionary<Guid, string>();
+    var maxDays = (int)(ViewBag.MaxDays ?? 30);
+}
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h3 class="card-title mb-0"><i class="fas fa-sliders-h"></i> تعديل رصيد الإجازة</h3>
+        <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-outline-secondary btn-sm">سجل الرصيد</a>
+    </div>
+    <div class="card-body">
+        @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+        <div class="alert alert-info">يسجّل التعديلَ موظفٌ ويعتمده موظف آخر؛ لا يعتمد المسجِّل تعديله. السبب مطلوب، ولا يتجاوز التعديل الواحد @maxDays يوماً زيادةً أو نقصاً، ولا يُعتمد تعديل يجعل الاستحقاق أقل من المستخدم.</div>
+        <dl class="row">
+            <dt class="col-sm-3">الموظف</dt>
+            <dd class="col-sm-9">@await Html.PartialAsync("_EmployeeDisplayName", new EmployeeDisplayNameModel(Model.EmployeeId, employeeNames.GetValueOrDefault(Model.EmployeeId)))</dd>
+            <dt class="col-sm-3">نوع الإجازة والسنة</dt>
+            <dd class="col-sm-9">@Html.HrEnumDisplay(Model.LeaveType) — @Model.Year</dd>
+            <dt class="col-sm-3">الاستحقاق والمستخدم</dt>
+            <dd class="col-sm-9">@Model.TotalEntitlement / @Model.Used</dd>
+        </dl>
+        <form asp-action="Adjust" asp-route-id="@Model.Id" method="post">
+            @Html.AntiForgeryToken()
+            <div class="row">
+                <div class="col-md-3 mb-3">
+                    <label for="days" class="form-label">الأيام (موجبة للزيادة، سالبة للنقص)</label>
+                    <input id="days" name="days" type="number" class="form-control" min="-@maxDays" max="@maxDays" required />
+                </div>
+                <div class="col-md-9 mb-3">
+                    <label for="reason" class="form-label">السبب</label>
+                    <input id="reason" name="reason" type="text" class="form-control" maxlength="500" required />
+                </div>
+            </div>
+            <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> تسجيل التعديل</button>
+        </form>
+    </div>
+</div>

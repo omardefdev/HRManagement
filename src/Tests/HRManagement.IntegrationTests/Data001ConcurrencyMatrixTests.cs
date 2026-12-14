@@ -1,3 +1,5 @@
+using HR.Contracts.Infrastructure.Repositories;
+using HR.Contracts.Application.Services;
 using System.Collections.Concurrent;
 using Admin.Logistics.Domain.Entities;
 using Admin.Logistics.Infrastructure.Data;
@@ -167,30 +169,27 @@ public class Data001ConcurrencyMatrixTests : IAsyncLifetime
         await using (var setup = new ContractsDbContext(options, Tenant()))
         {
             await setup.Database.MigrateAsync();
-            var bal = new LeaveBalance
-            {
-                TenantId = TenantId,
-                EmployeeId = Guid.NewGuid(),
-                LeaveType = LeaveType.Annual,
-                Year = 2026,
-                TotalEntitlement = 5,
-                Used = 0
-            };
-            setup.LeaveBalances.Add(bal);
+            // PLAN-71: the balance and every debit through the ledger (each debit a guarded row count and its line, in one transaction).
+            var bal = await LeaveBalanceLedger.CreateAsync(new ContractsRepository(setup),
+                new LeaveBalanceOpening(Guid.NewGuid(), LeaveType.Annual, 2026, 5, TenantId: TenantId), LeaveBalanceEntryKind.Opening,
+                new LeaveBalanceMovement(LeaveBalanceEntrySource.SingleCreate, "data001-test"), CancellationToken.None);
             await setup.SaveChangesAsync();
             balanceId = bal.Id;
         }
 
+        var debited = 0;
         await Parallel.ForEachAsync(Enumerable.Range(0, 10), async (_, ct) =>
         {
             await using var db = new ContractsDbContext(options, Tenant());
-            await db.LeaveBalances
-                .Where(b => b.Id == balanceId && b.Used + 1 <= b.TotalEntitlement)
-                .ExecuteUpdateAsync(s => s.SetProperty(b => b.Used, b => b.Used + 1), ct);
+            var repository = new ContractsRepository(db);
+            if (await repository.ExecuteAtomicAsync(token => LeaveBalanceLedger.TryDebitAsync(repository, balanceId, 1, Guid.NewGuid(), null, token), ct))
+                Interlocked.Increment(ref debited);
         });
 
         await using var verify = new ContractsDbContext(options, Tenant());
+        Assert.Equal(5, debited);
         Assert.Equal(5, await verify.LeaveBalances.Where(b => b.Id == balanceId).Select(b => b.Used).SingleAsync());
+        Assert.Equal(5, await verify.LeaveBalanceEntries.Where(e => e.LeaveBalanceId == balanceId && e.Kind == LeaveBalanceEntryKind.Debit).SumAsync(e => e.Days));
     }
 
     [Trait("Category", "Testcontainers")]

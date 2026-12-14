@@ -20,11 +20,8 @@
                     <label asp-for="Year" class="form-label"></label>
                     <input asp-for="Year" class="form-control" type="number" />
                 </div>
-                <div class="col-md-4 mb-3">
-                    <label asp-for="TotalEntitlement" class="form-label"></label>
-                    <input asp-for="TotalEntitlement" class="form-control" type="number" />
-                </div>
             </div>
+            <div class="alert alert-info">يُنشأ الرصيد بقيمة سياسة الإجازة لدى الجهة، بنسبة ما يقع من السنة بعد تاريخ تعيين الموظف، ولا يُكتب الاستحقاق باليد. القيم مؤقتة حتى يصدر الكتالوج القانوني للإجازات. يُنشأ للسنة الحالية، أو للسنة التالية خلال نافذة فتحها؛ ورصيد سنة سابقة يُنقل بملف الأرصدة الافتتاحية. ويُصحَّح الرصيد بعد ذلك بتعديل يسجّله موظف ويعتمده آخر.</div>
             <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> حفظ</button>
             <a asp-action="Index" class="btn btn-secondary">إلغاء</a>
         </form>

@@ -14,7 +14,35 @@ using HRManagement.SharedKernel.ViewModels;
 
 namespace HR.Contracts.Application.Features.LeaveRequests;
 
-public record GetLeaveRequestsQuery : IRequest<IReadOnlyList<LeaveRequest>>;
+/// <summary>PLAN-71 (§6, P-9): the list's filters.</summary>
+public sealed record LeaveRequestFilter(
+    HRManagement.SharedKernel.Enums.ApprovalStatus? Status = null,
+    LeaveType? LeaveType = null,
+    Guid? EmployeeId = null,
+    DateOnly? From = null,
+    DateOnly? To = null);
+
+/// <summary>A page of leave requests and the total the filters and the scope select.</summary>
+public sealed record LeaveRequestPage(IReadOnlyList<LeaveRequest> Items, int Total, int Page, int PageSize)
+{
+    public int Pages => PageSize <= 0 ? 1 : Math.Max(1, (Total + PageSize - 1) / PageSize);
+}
+
+/// <summary>
+/// PLAN-71 (§6, P-9): the leave list at an agency's scale — the filters, the caller's allowed units (<paramref name="AllowedOrgUnitIds"/>,
+/// null for an unrestricted caller) and the page are all in one database query with a limit, and the total is counted there; nothing is
+/// filtered in memory. Newest start first.
+/// </summary>
+public record GetLeaveRequestsQuery(LeaveRequestFilter Filter, IReadOnlyCollection<Guid>? AllowedOrgUnitIds, int Page = 1, int PageSize = 50)
+    : IRequest<LeaveRequestPage>;
+
+/// <summary>
+/// PLAN-71 (§6, P-9): «بانتظار اعتمادي» — the pending requests in the caller's scope that he may decide: not his own leave
+/// (<paramref name="ApproverEmployeeId"/>) and not one he recorded (<paramref name="ApproverUserId"/>), which the approval would refuse;
+/// oldest first, paged in the query.
+/// </summary>
+public record GetPendingForApproverQuery(Guid? ApproverUserId, Guid? ApproverEmployeeId, IReadOnlyCollection<Guid>? AllowedOrgUnitIds, int Page = 1, int PageSize = 50)
+    : IRequest<LeaveRequestPage>;
 public record GetLeaveRequestByIdQuery(Guid Id) : IRequest<LeaveRequest?>;
 public record CreateLeaveRequestCommand(LeaveRequestDto Model) : IRequest<Guid>;
 public record UpdateLeaveRequestCommand(Guid Id, LeaveRequestDto Model) : IRequest<bool>;
@@ -38,10 +66,53 @@ public class LeaveRequestDtoValidator : AbstractValidator<LeaveRequestDto>
     }
 }
 
-public class GetLeaveRequestsHandler(IContractsRepository repository) : IRequestHandler<GetLeaveRequestsQuery, IReadOnlyList<LeaveRequest>>
+public class GetLeaveRequestsHandler(IContractsRepository repository)
+    : IRequestHandler<GetLeaveRequestsQuery, LeaveRequestPage>, IRequestHandler<GetPendingForApproverQuery, LeaveRequestPage>
 {
-    public async Task<IReadOnlyList<LeaveRequest>> Handle(GetLeaveRequestsQuery request, CancellationToken cancellationToken) =>
-        await repository.LeaveRequests.AsNoTracking().OrderByDescending(x => x.StartDate).Take(SearchFilterBase.MaxPageSize).ToListAsync(cancellationToken);
+    /// <summary>The largest page.</summary>
+    public const int MaxPageSize = SearchFilterBase.MaxPageSize;
+
+    /// <summary>A request is in a restricted caller's scope by its unit (as its own page checks it).</summary>
+    public static IQueryable<LeaveRequest> InScope(IQueryable<LeaveRequest> query, IReadOnlyCollection<Guid>? allowedOrgUnitIds) =>
+        allowedOrgUnitIds is null ? query : query.Where(x => x.OrgUnitId.HasValue && allowedOrgUnitIds.Contains(x.OrgUnitId.Value));
+
+    public async Task<LeaveRequestPage> Handle(GetLeaveRequestsQuery request, CancellationToken cancellationToken)
+    {
+        var f = request.Filter;
+        var query = InScope(repository.LeaveRequests.AsNoTracking(), request.AllowedOrgUnitIds);
+        if (f.Status is { } status)
+            query = query.Where(x => x.Status == status);
+        if (f.LeaveType is { } type)
+            query = query.Where(x => x.LeaveType == type);
+        if (f.EmployeeId is { } employee)
+            query = query.Where(x => x.EmployeeId == employee);
+        if (f.From is { } from)
+            query = query.Where(x => x.EndDate >= from);
+        if (f.To is { } to)
+            query = query.Where(x => x.StartDate <= to);
+        return await PageAsync(query.OrderByDescending(x => x.StartDate).ThenBy(x => x.Id), request.Page, request.PageSize, cancellationToken);
+    }
+
+    public async Task<LeaveRequestPage> Handle(GetPendingForApproverQuery request, CancellationToken cancellationToken)
+    {
+        var query = InScope(repository.LeaveRequests.AsNoTracking(), request.AllowedOrgUnitIds)
+            .Where(x => x.Status == HRManagement.SharedKernel.Enums.ApprovalStatus.Pending);
+        if (request.ApproverEmployeeId is { } own)
+            query = query.Where(x => x.EmployeeId != own);
+        if (request.ApproverUserId is { } recorder)
+            query = query.Where(x => x.CreatedBy == null || x.CreatedBy != recorder);
+        return await PageAsync(query.OrderBy(x => x.CreatedAt).ThenBy(x => x.Id), request.Page, request.PageSize, cancellationToken);
+    }
+
+    private static async Task<LeaveRequestPage> PageAsync(IOrderedQueryable<LeaveRequest> query, int page, int pageSize, CancellationToken ct)
+    {
+        pageSize = Math.Clamp(pageSize, 1, MaxPageSize);
+        var total = await query.CountAsync(ct);
+        var pages = Math.Max(1, (total + pageSize - 1) / pageSize);
+        page = Math.Clamp(page, 1, pages);
+        var items = await query.Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
+        return new LeaveRequestPage(items, total, page, pageSize);
+    }
 }
 
 public class GetLeaveRequestByIdHandler(IContractsRepository repository) : IRequestHandler<GetLeaveRequestByIdQuery, LeaveRequest?>
@@ -240,15 +311,13 @@ public static class LeaveCancellation
         // PLAN-38: the claim changed xmin; re-read the entity instead of saving it against the old one.
         await repository.ReloadAsync(entity, cancellationToken);
 
+        // PLAN-71 (P-4): the days come back through the ledger, with their Credit line, in this transaction. A type that no longer uses a
+        // balance (P-8) gives back only what a Debit line of this request took — an older balance of that type is left as it is.
         if (balance is not null && entity.DurationDays > 0)
         {
-            await repository.LeaveBalances
-                .Where(b => b.Id == balance.Id)
-                .ExecuteUpdateAsync(
-                    s => s
-                        .SetProperty(b => b.Used, b => Math.Max(0, b.Used - entity.DurationDays))
-                        .SetProperty(b => b.UpdatedAt, _ => DateTime.UtcNow),
-                    cancellationToken);
+            var policy = await repository.LeavePolicies.AsNoTracking().FirstOrDefaultAsync(p => p.LeaveType == entity.LeaveType, cancellationToken);
+            await LeaveBalanceLedger.CreditForCancellationAsync(repository, balance.Id, entity, cancelledBy, cancellationToken,
+                creditWithoutDebitLine: LeaveAndAdvanceRules.UsesBalance(policy, entity.LeaveType));
         }
 
         if (entity.ServiceTransactionId.HasValue)
@@ -273,6 +342,19 @@ public class ApproveLeaveRequestHandler(
 {
     public const string LeaveRequestChangedError = "تغيّر طلب الإجازة منذ قراءته؛ أعد فتحه ثم اعتمده.";
 
+    /// <summary>PLAN-71 (P-4): a request with no service transaction of its own is refused before anything is claimed.</summary>
+    public const string NoTransactionError = "الطلب بلا معاملة خدمة؛ راجع تقرير سلامة الطلبات";
+
+    /// <summary>PLAN-71 (P-4): the request's own transaction cannot be completed (it is closed, or it is another employee's).</summary>
+    public const string TransactionNotCompletableError = "معاملة الخدمة المرتبطة بالطلب لا تقبل الإكمال؛ راجع تقرير سلامة الطلبات";
+
+    /// <summary>
+    /// The states from which a leave's transaction can be completed (Completed itself: the completion moves nothing, as before). A
+    /// cancelled, rejected or archived transaction cannot be.
+    /// </summary>
+    public static bool CanComplete(ServiceTransactionState state) =>
+        state is not (ServiceTransactionState.Cancelled or ServiceTransactionState.Rejected or ServiceTransactionState.Archived);
+
     // PLAN-40 (class B): the claim and the debit are ExecuteUpdate row counts, so they, the service transaction and the
     // event commit in one explicit transaction.
     public Task<(bool Success, string? Error)> Handle(ApproveLeaveRequestCommand request, CancellationToken cancellationToken) =>
@@ -284,6 +366,22 @@ public class ApproveLeaveRequestHandler(
         if (entity is null) return (false, null);
         if (entity.Status != HRManagement.SharedKernel.Enums.ApprovalStatus.Pending) return (false, "الطلب ليس قيد الانتظار");
         if (request.ApproverId is null) return (false, "تعذر تحديد المعتمد");
+
+        // PLAN-71 (P-4, G-LVA-01): an approval completes its own request's transaction only. The search for «the employee's newest
+        // LeaveAdvance transaction» could complete an advance's or another leave's; a request without one is refused here, before the
+        // engine is asked and before anything is claimed (the integrity report lists such requests, and two people repair them).
+        if (entity.ServiceTransactionId is not Guid ownTransactionId)
+            return (false, NoTransactionError);
+        var transaction = await repository.GetServiceTransactionAsync(ownTransactionId, cancellationToken);
+        if (transaction is null)
+            return (false, NoTransactionError);
+        if (transaction.EmployeeId != entity.EmployeeId || !CanComplete(transaction.State))
+            return (false, TransactionNotCompletableError);
+        // The transaction is this request's alone: no advance and no other leave request points to it (corrupt data could otherwise let
+        // this approval complete theirs).
+        if (await repository.AdvanceRequests.AnyAsync(a => a.ServiceTransactionId == ownTransactionId, cancellationToken)
+            || await repository.LeaveRequests.AnyAsync(r => r.Id != entity.Id && r.ServiceTransactionId == ownTransactionId, cancellationToken))
+            return (false, TransactionNotCompletableError);
 
         var sod = new SeparationOfDutiesService();
         var sodResult = sod.ValidateAction(
@@ -310,21 +408,48 @@ public class ApproveLeaveRequestHandler(
         if (!policyResult.Allowed)
             return (false, policyResult.Decision.DenyReason ?? LeavePolicyActions.DeniedMessage);
 
-        var maxDurError = LeaveAndAdvanceRules.ValidateMaxDuration(entity.LeaveType, entity.DurationDays);
-        if (maxDurError is not null) return (false, maxDurError);
-
-        var policy = await repository.LeavePolicies
+        // PLAN-71 (P-8): every limit is the agency's policy's — none is written in code.
+        var policy = await repository.LeavePolicies.AsNoTracking()
             .FirstOrDefaultAsync(p => p.LeaveType == entity.LeaveType, cancellationToken);
+        var usesBalance = LeaveAndAdvanceRules.UsesBalance(policy, entity.LeaveType);
+        if (!usesBalance && policy is null)
+            return (false, LeaveAndAdvanceRules.NoPolicyError);
+        var requestLimitError = LeaveAndAdvanceRules.ValidateRequestLimit(policy, entity.LeaveType, entity.DurationDays);
+        if (requestLimitError is not null) return (false, requestLimitError);
+
         var policyError = LeaveAndAdvanceRules.ValidateLeavePolicy(policy, entity.LeaveType, DateOnly.FromDateTime(DateTime.UtcNow), entity.StartDate);
         if (policyError is not null) return (false, policyError);
 
-        var balance = await repository.LeaveBalances
-            .FirstOrDefaultAsync(b => b.EmployeeId == entity.EmployeeId
-                && b.LeaveType == entity.LeaveType
-                && b.Year == entity.StartDate.Year, cancellationToken);
+        LeaveBalance? balance = null;
+        var year = entity.StartDate.Year;
+        if (usesBalance)
+        {
+            balance = await repository.LeaveBalances
+                .FirstOrDefaultAsync(b => b.EmployeeId == entity.EmployeeId
+                    && b.LeaveType == entity.LeaveType
+                    && b.Year == year, cancellationToken);
 
-        var balanceError = LeaveAndAdvanceRules.ValidateLeaveBalance(balance, entity.DurationDays);
-        if (balanceError is not null) return (false, balanceError);
+            var balanceError = LeaveAndAdvanceRules.ValidateLeaveBalance(balance, entity.DurationDays);
+            if (balanceError is not null) return (false, balanceError);
+        }
+        else
+        {
+            // PLAN-71 (P-8, D-71-1): a type without a balance — this request and the year's approved days of the type within the policy's
+            // yearly limit. The count runs under a lock two approvals of the same employee, type and year cannot both hold, so the second
+            // counts the first's days.
+            await repository.LockLeaveLimitAsync(entity.EmployeeId, entity.LeaveType, year, cancellationToken);
+            var from = new DateOnly(year, 1, 1);
+            var to = new DateOnly(year, 12, 31);
+            // Approved and Executed (taken) leaves both count.
+            var approvedDays = await repository.LeaveRequests.AsNoTracking()
+                .Where(x => x.EmployeeId == entity.EmployeeId && x.LeaveType == entity.LeaveType && x.Id != entity.Id
+                    && (x.Status == HRManagement.SharedKernel.Enums.ApprovalStatus.Approved
+                        || x.Status == HRManagement.SharedKernel.Enums.ApprovalStatus.Executed)
+                    && x.StartDate >= from && x.StartDate <= to)
+                .SumAsync(x => x.DurationDays, cancellationToken);
+            var limitError = LeaveAndAdvanceRules.ValidateLeaveLimits(policy, entity.LeaveType, entity.DurationDays, approvedDays, year);
+            if (limitError is not null) return (false, limitError);
+        }
 
         // DATA-001: claim Pending→Approved atomically before debiting balance. The claim also matches the values validated
         // above: an edit committed since the read (another employee, type, dates or duration) leaves it unclaimed instead
@@ -359,37 +484,15 @@ public class ApproveLeaveRequestHandler(
 
         if (balance is not null)
         {
-            // DATA-001: atomic debit — concurrent approvals cannot overdraw.
-            var rows = await repository.LeaveBalances
-                .Where(b => b.Id == balance.Id && b.Used + entity.DurationDays <= b.TotalEntitlement)
-                .ExecuteUpdateAsync(
-                    s => s
-                        .SetProperty(b => b.Used, b => b.Used + entity.DurationDays)
-                        .SetProperty(b => b.UpdatedAt, _ => DateTime.UtcNow),
-                    cancellationToken);
-            if (rows == 0)
+            // DATA-001: atomic debit — concurrent approvals cannot overdraw. PLAN-71 (P-4): through the ledger, with its Debit line, in
+            // this transaction.
+            if (!await LeaveBalanceLedger.TryDebitAsync(repository, balance.Id, entity.DurationDays, entity.Id, request.ApproverId, cancellationToken))
             {
                 // Approval and debit have to succeed or fail together. Returning here without
                 // undoing the claim left the request Approved while no balance had been consumed.
                 await RevertApprovalClaimAsync(repository, entity, cancellationToken);
                 return (false, "الرصيد أو الكمية غير كافية أو حدث تعارض تزامن.");
             }
-        }
-
-        var transaction = entity.ServiceTransactionId.HasValue
-            ? await repository.GetServiceTransactionAsync(entity.ServiceTransactionId.Value, cancellationToken)
-            : await repository.ServiceTransactions
-                .Where(x => x.EmployeeId == entity.EmployeeId && x.TransactionType == ServiceTransactionType.LeaveAdvance)
-                .OrderByDescending(x => x.CreatedAt)
-                .FirstOrDefaultAsync(cancellationToken);
-
-        if (transaction is null)
-        {
-            // Undo both the claim and the debit; otherwise the employee loses balance days for a
-            // leave the workflow never completed.
-            await CreditBalanceBackAsync(repository, balance, entity.DurationDays, cancellationToken);
-            await RevertApprovalClaimAsync(repository, entity, cancellationToken);
-            return (false, "لم يُعثر على معاملة الخدمة المرتبطة بطلب الإجازة.");
         }
 
         var historyBefore = transaction.StateHistory.Count;
@@ -427,23 +530,6 @@ public class ApproveLeaveRequestHandler(
 
         // Same reason as after the claim: re-read rather than modify the tracked entity.
         await repository.ReloadAsync(entity, cancellationToken);
-    }
-
-    private static async Task CreditBalanceBackAsync(
-        IContractsRepository repository,
-        LeaveBalance? balance,
-        int days,
-        CancellationToken cancellationToken)
-    {
-        if (balance is null || days <= 0) return;
-
-        await repository.LeaveBalances
-            .Where(b => b.Id == balance.Id && b.Used >= days)
-            .ExecuteUpdateAsync(
-                s => s
-                    .SetProperty(b => b.Used, b => b.Used - days)
-                    .SetProperty(b => b.UpdatedAt, _ => DateTime.UtcNow),
-                cancellationToken);
     }
 }
 

@@ -176,20 +176,42 @@ public static class LeaveAndAdvanceRules
         return count;
     }
 
-    public static int GetMaxDuration(LeaveType leaveType) => leaveType switch
-    {
-        LeaveType.Annual => 30,
-        LeaveType.Sick => 15,
-        LeaveType.Maternity => 90,
-        LeaveType.Unpaid => 60,
-        _ => 30,
-    };
+    /// <summary>PLAN-71 (P-8): a type without a policy of the agency, other than the annual one (D-71-1's default), is not approved.</summary>
+    public const string NoPolicyError = "لا توجد سياسة لهذا النوع من الإجازة في الجهة؛ لا يُعتمد الطلب.";
 
-    public static string? ValidateMaxDuration(LeaveType leaveType, int durationDays)
+    /// <summary>
+    /// PLAN-71 (D-71-1): whether a type counts against a yearly balance — its policy's <see cref="LeavePolicy.UsesBalance"/>, and with no
+    /// policy, the annual type alone (D-71-1's default).
+    /// </summary>
+    public static bool UsesBalance(LeavePolicy? policy, LeaveType leaveType) => policy?.UsesBalance ?? leaveType == LeaveType.Annual;
+
+    private static string Name(LeaveType leaveType) =>
+        typeof(LeaveType).GetField(leaveType.ToString())?.GetCustomAttributes(typeof(System.ComponentModel.DataAnnotations.DisplayAttribute), false)
+            .OfType<System.ComponentModel.DataAnnotations.DisplayAttribute>().FirstOrDefault()?.Name ?? leaveType.ToString();
+
+    /// <summary>
+    /// PLAN-71 (P-8): the policy's longest single request (<see cref="LeavePolicy.MaxDaysPerRequest"/>, every type); no value, no limit. The
+    /// limits that were written in code (annual 30, sick 15, maternity 90, unpaid 60, other 30) are each policy's value since the migration.
+    /// </summary>
+    public static string? ValidateRequestLimit(LeavePolicy? policy, LeaveType leaveType, int durationDays)
     {
-        var max = GetMaxDuration(leaveType);
-        if (durationDays > max)
-            return $"مدة الإجازة ({durationDays} يوم) تتجاوز الحد الأقصى لنوع {leaveType} ({max} يوم).";
+        if (policy?.MaxDaysPerRequest is int max && durationDays > max)
+            return $"مدة الإجازة ({durationDays} يوم) تتجاوز الحد الأقصى للطلب الواحد من إجازة {Name(leaveType)} ({max} يوم).";
+        return null;
+    }
+
+    /// <summary>
+    /// PLAN-71 (P-8, D-71-1): a type without a balance — this request within the policy's per-request limit, and the employee's approved days
+    /// of the type in the leave's year with this request within the policy's yearly <see cref="LeavePolicy.MaxDaysPerYear"/>.
+    /// </summary>
+    public static string? ValidateLeaveLimits(LeavePolicy? policy, LeaveType leaveType, int durationDays, int approvedDaysInYear, int year)
+    {
+        if (policy is null)
+            return NoPolicyError;
+        if (ValidateRequestLimit(policy, leaveType, durationDays) is { } perRequest)
+            return perRequest;
+        if (approvedDaysInYear + durationDays > policy.MaxDaysPerYear)
+            return $"أيام إجازة {Name(leaveType)} المعتمدة في {year} ({approvedDaysInYear} يوم) مع هذا الطلب ({durationDays} يوم) تتجاوز الحد السنوي ({policy.MaxDaysPerYear} يوم).";
         return null;
     }
 

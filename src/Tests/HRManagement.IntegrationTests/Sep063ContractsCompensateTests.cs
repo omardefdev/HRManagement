@@ -130,17 +130,25 @@ public sealed class Sep063ContractsCompensateTests
         var olderCancelled = Leave(employee, ApprovalStatus.Cancelled, new DateOnly(2026, 3, 1));
         var someoneElses = Leave(Guid.NewGuid(), ApprovalStatus.Pending, new DateOnly(2026, 12, 10));
         var advance = new AdvanceRequest { EmployeeId = employee, Amount = 100_000m, Status = ApprovalStatus.Pending, Reason = "سلفة" };
-        var balance = new LeaveBalance { EmployeeId = employee, LeaveType = LeaveType.Annual, Year = 2026, TotalEntitlement = 30, Used = 8 };
         h.Db.LeaveRequests.AddRange(pending, approvedLater, approvedBefore, olderCancelled, someoneElses);
         h.Db.AdvanceRequests.Add(advance);
-        h.Db.LeaveBalances.Add(balance);
+        // PLAN-71: the balance through the ledger — 30 days, 8 used before the ledger (an Opening and a Debit line, as the migration
+        // writes for an older balance).
+        var balance = await LeaveBalanceLedger.CreateAsync(h.Services.GetRequiredService<IContractsRepository>(),
+            new LeaveBalanceOpening(employee, LeaveType.Annual, 2026, 30), LeaveBalanceEntryKind.Opening,
+            new LeaveBalanceMovement(LeaveBalanceEntrySource.Migration, LeaveBalanceLedger.MigrationSourceRef), CancellationToken.None, usedDays: 8);
         await h.Db.SaveChangesAsync();
         h.Db.ChangeTracker.Clear();
 
         var consumer = new ContractsSeparationPartyConsumer(h.Db, h.Services.GetRequiredService<IContractsRepository>(),
             NullLogger<ContractsSeparationPartyConsumer>.Instance);
         var captured = new Captured();
-        await consumer.Consume(Context(employee, separation, compensate: false, captured));
+        // The bus runs a consumer inside its outbox's database transaction; PLAN-71's ledger credits a balance only inside one.
+        await using (var transaction = await h.Db.Database.BeginTransactionAsync())
+        {
+            await consumer.Consume(Context(employee, separation, compensate: false, captured));
+            await transaction.CommitAsync();
+        }
 
         Assert.Equal("contracts:leave=2:advance=1", Evidence(Assert.Single(captured.Acknowledged)));
         Assert.Single(captured.LeavesCancelled);
@@ -151,6 +159,8 @@ public sealed class Sep063ContractsCompensateTests
         Assert.Equal((ApprovalStatus.Cancelled, (ApprovalStatus?)ApprovalStatus.Approved),
             ((await ReadLeave(approvedLater.Id)).Status, (await ReadLeave(approvedLater.Id)).StatusBeforeSeparation));
         Assert.Equal(3, (await h.Db.LeaveBalances.AsNoTracking().SingleAsync(b => b.Id == balance.Id)).Used);
+        // PLAN-71: the days came back with a Credit line, so the balance still equals its lines (8 − 5).
+        Assert.Equal(3, await h.Db.LeaveBalanceEntries.AsNoTracking().Where(e => e.LeaveBalanceId == balance.Id && e.Side == LeaveBalanceSide.Used).SumAsync(e => e.Days));
         Assert.Equal(ApprovalStatus.Approved, (await ReadLeave(approvedBefore.Id)).Status);
         Assert.Equal((ApprovalStatus.Cancelled, (Guid?)null), ((await ReadLeave(olderCancelled.Id)).Status, (await ReadLeave(olderCancelled.Id)).CancelledBySeparationId));
         Assert.Equal(ApprovalStatus.Pending, (await ReadLeave(someoneElses.Id)).Status);

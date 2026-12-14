@@ -1,0 +1,111 @@
+@using HR.Contracts.Application.Services
+@using HR.Contracts.Domain.Entities
+@{
+    ViewData["Title"] = "فتح سنة الإجازات";
+    var year = (int)(ViewBag.Year ?? DateTime.UtcNow.Year);
+    var openYears = ViewBag.OpenYears as IReadOnlyList<int> ?? new List<int>();
+    var plan = ViewBag.Plan as LeaveYearOpeningResult;
+    var runs = ViewBag.Runs as IReadOnlyList<LeaveYearRun> ?? new List<LeaveYearRun>();
+    var employeeNames = ViewBag.EmployeeNames as IReadOnlyDictionary<Guid, string> ?? new Dictionary<Guid, string>();
+    var error = ViewBag.Error as string;
+}
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h3 class="card-title mb-0"><i class="fas fa-calendar-plus"></i> فتح سنة الإجازات - @year</h3>
+        <a asp-action="Index" asp-route-year="@year" class="btn btn-outline-secondary btn-sm">العودة إلى الأرصدة</a>
+    </div>
+    <div class="card-body">
+        @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+        @if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
+        @if (error is not null) { <div class="alert alert-danger">@error</div> }
+        <div class="alert alert-info">
+            يُنشأ لكل موظف في الخدمة رصيد كل نوع إجازة يُحتسب من رصيد سنوي، بقيمة سياسة الجهة وبنسبة ما يقع من السنة بعد تاريخ تعيينه، ومن لا تاريخ تعيين له لا يُنشأ له رصيد ويُذكر هنا.
+            تفتح المهمة اليومية السنة الحالية، والسنة التالية قبل بدايتها بمدة نافذة الفتح؛ وتشغيلها مرة ثانية لا يُنشئ شيئاً. القيم مؤقتة حتى يصدر الكتالوج القانوني للإجازات.
+        </div>
+        <form method="get" class="row g-2 mb-3">
+            <div class="col-auto">
+                <select name="year" class="form-select form-select-sm">
+                    @foreach (var y in openYears)
+                    {
+                        <option value="@y" selected="@(y == year ? "selected" : null)">@y</option>
+                    }
+                </select>
+            </div>
+            <div class="col-auto">
+                <button type="submit" class="btn btn-outline-primary btn-sm"><i class="fas fa-search"></i> تشغيل تجريبي</button>
+            </div>
+        </form>
+        @if (plan is not null)
+        {
+            <h5>نتيجة التشغيل التجريبي</h5>
+            <dl class="row">
+                <dt class="col-sm-4">الموظفون في الخدمة</dt>
+                <dd class="col-sm-8">@plan.InService</dd>
+                <dt class="col-sm-4">الأرصدة التي ستُنشأ</dt>
+                <dd class="col-sm-8">@plan.Made</dd>
+                <dt class="col-sm-4">الموجودة سلفاً أو قبل بدء الخدمة</dt>
+                <dd class="col-sm-8">@plan.Skipped</dd>
+                <dt class="col-sm-4">لا يمكن إنشاؤها</dt>
+                <dd class="col-sm-8">@plan.Refusals.Count</dd>
+            </dl>
+            @if (plan.Note is not null) { <div class="alert alert-warning">@plan.Note</div> }
+            <table class="table table-sm mb-3">
+                <thead><tr><th>نوع الإجازة</th><th>الأرصدة التي ستُنشأ</th></tr></thead>
+                <tbody>
+                    @foreach (var (type, count) in plan.MadeByType)
+                    {
+                        <tr><td>@Html.HrEnumDisplay(type)</td><td>@count</td></tr>
+                    }
+                    @if (!plan.MadeByType.Any()) { <tr><td colspan="2" class="text-center text-muted">لا توجد أنواع تُحتسب من رصيد سنوي</td></tr> }
+                </tbody>
+            </table>
+            @if (plan.Refusals.Any())
+            {
+                <h6>من لا يمكن إنشاء رصيده</h6>
+                <table class="table table-sm mb-3">
+                    <thead><tr><th>الموظف</th><th>السبب</th></tr></thead>
+                    <tbody>
+                        @foreach (var refusal in plan.Refusals)
+                        {
+                            <tr>
+                                <td>@await Html.PartialAsync("_EmployeeDisplayName", new EmployeeDisplayNameModel(refusal.EmployeeId, employeeNames.GetValueOrDefault(refusal.EmployeeId)))</td>
+                                <td>@refusal.Reason</td>
+                            </tr>
+                        }
+                        @if (!plan.Refusals.Any()) { <tr><td colspan="2" class="text-center text-muted">لا يوجد موظف تعذّر إنشاء رصيده</td></tr> }
+                    </tbody>
+                </table>
+            }
+            <form asp-action="InitializeYear" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="year" value="@year" />
+                <button type="submit" class="btn btn-primary"><i class="fas fa-check"></i> تطبيق فتح السنة @year</button>
+            </form>
+        }
+    </div>
+    <div class="card-body p-0 border-top">
+        <h5 class="px-3 pt-3">سجل التشغيلات</h5>
+        <table class="table table-striped mb-0">
+            <thead>
+                <tr><th>بدأ</th><th>السنة</th><th>الخطوة</th><th>النتيجة</th><th>أُنشئ</th><th>تُرك</th><th>رُفض</th><th>المنفّذ</th><th>التفاصيل</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var run in runs)
+                {
+                    <tr>
+                        <td>@Html.HrDateTime(run.StartedAt)</td>
+                        <td>@run.Year</td>
+                        <td>@Html.HrEnumDisplay(run.Step)</td>
+                        <td>@Html.HrEnumDisplay(run.Outcome)</td>
+                        <td>@run.Made</td>
+                        <td>@run.Skipped</td>
+                        <td>@run.Refused</td>
+                        <td>@(run.ActorId is Guid actor ? Html.HrUserName(actor) : "المهمة اليومية")</td>
+                        <td>@run.Details</td>
+                    </tr>
+                }
+                @if (!runs.Any()) { <tr><td colspan="9" class="text-center text-muted py-4">لا توجد تشغيلات بعد</td></tr> }
+            </tbody>
+        </table>
+    </div>
+</div>

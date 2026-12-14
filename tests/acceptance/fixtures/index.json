@@ -60,6 +60,25 @@
       "appliedBy": "scripts/acceptance-ops069-readiness-probe.ps1",
       "reason": "Takes away the row AC-OPS-69-unknown-agency-row planted, so the stack is ready again after the scenario.",
       "owner": "PLAN-69 (AC-OPS-69h)"
+    },
+    {
+      "name": "AC-LVA-71-approved-without-transaction",
+      "file": "tests/acceptance/fixtures/AC-LVA-71-approved-without-transaction.sql",
+      "sha256": "71c4d5c3d28a6c984b175acf0f5252f3aab8bb3baa877e387adefcc36e33f425",
+      "scenario": "AC-LVA-71h",
+      "database": "hr_contracts_db",
+      "variables": [
+        "approved_id",
+        "approved_start",
+        "employee_id",
+        "org_unit_id",
+        "pending_id",
+        "pending_start",
+        "tenant_id"
+      ],
+      "appliedBy": "scripts/acceptance-lva071-integrity.ps1",
+      "reason": "Leave requests without a service transaction of their own exist only in data from before PLAN-71 (the demo's seed holds 68 approved ones); every interface now creates a request with its own transaction. The integrity report and the repair by two people, and the approval's refusal before any claim, are proved on such requests.",
+      "owner": "PLAN-71 (AC-LVA-71h)"
     }
   ]
 }

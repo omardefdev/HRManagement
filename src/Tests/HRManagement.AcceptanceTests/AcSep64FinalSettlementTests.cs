@@ -574,8 +574,13 @@ public class AcSep64FinalSettlementTests
             await AcceptanceLeaverFixture.EmploymentRecordAsync(a, new DateOnly(2006, 3, 1), month.AddDays(-1), recorder);
             // a's annual entitlement: the effective year's (prorated at the execution) and the year before's (carried over, D-SEP-3).
             var leaveYear = EffectiveOfA(month).Year;
-            await AcceptanceLeaverFixture.LeaveBalanceAsync(a, leaveYear - 1, 30, recorder);
-            await AcceptanceLeaverFixture.LeaveBalanceAsync(a, leaveYear, 30, recorder);
+            // PLAN-71 (P-13): a is hired at M0, so the accrual gives him no year before. That year (30 days, none used) is loaded as an
+            // agency's earlier records are: an opening file of one row, checked by a-contracts-maker and applied by a-contracts-checker
+            // (once per agency and year: a second run on the same stack finds the year taken and goes on without it). The effective
+            // year's balance comes from the accrual and is brought to 30 by two people.
+            var opened = await AcceptanceLeaveBalances.OpeningRowAsync("a-contracts-maker", "a-contracts-checker", a.EmployeeId, leaveYear - 1, 30, 0);
+            recorder.CaptureHttp("copy-year-before-64a", "FIXTURE", "/fixture/opening-row", 200, new { year = leaveYear - 1, opened });
+            Assert.True(await AcceptanceLeaverFixture.LeaveBalanceAsync(a, leaveYear, 30, recorder), $"a has no annual balance of {leaveYear}.");
             var advance = await AcceptanceLeaverFixture.AdvanceAsync(a, 30_000m, recorder);
             Assert.True(advance.Installments.Count >= 4, $"The advance has {advance.Installments.Count} installments; the scenario needs some left after M0.");
             Assert.Equal(3, await InstallmentsDueAllowanceAsync(advance, month, 3, recorder));
@@ -688,7 +693,13 @@ public class AcSep64FinalSettlementTests
 
         Assert.Equal(0, await FinalRecoveriesAsync(month.A.EmployeeId));
         // The leave payout by the balance (the effective year's prorated entitlement and the year before's remaining) and the rule's cap.
-        Assert.True(inputs.GetProperty("leaveDaysBalance").GetDecimal() > 30m, $"a's leave balance: {inputs.GetProperty("leaveDaysBalance").GetDecimal()}");
+        // PLAN-71 (P-13): the year before carries its 30 days (the opening file's row); only a second run on the same stack, where the
+        // agency's year took its file before, has no year before, and the balance is then the effective year's earned part alone.
+        var effectiveYear = EffectiveOfA(month.Month).Year;
+        var yearBefore = await AcceptanceLeaveBalances.ReadAsync(month.A.EmployeeId, effectiveYear - 1);
+        var leaveDays = inputs.GetProperty("leaveDaysBalance").GetDecimal();
+        Assert.True(yearBefore is null ? leaveDays > 0m : leaveDays > 30m,
+            $"a's leave balance: {leaveDays} (a balance of {effectiveYear - 1}: {(yearBefore is null ? "none" : yearBefore.Remaining.ToString(CultureInfo.InvariantCulture))})");
         Assert.Contains(body.GetProperty("lines").EnumerateArray(), l => l.GetProperty("kind").GetString() == "LeavePayout" && l.GetProperty("amount").GetDecimal() > 0);
         checks = new { record, settlement, table, installments = settled, profileFrom, evidence = await ChecklistAsync(record.Value, "PayrollSettled") };
         Assert.Equal(template, await AcceptanceLeaverFixture.TemplateFingerprintAsync());

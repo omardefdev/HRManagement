@@ -615,7 +615,11 @@ public sealed class RecruitmentHireClosureService(
                 FundedPositionId = position?.Id ?? offer?.FundedPositionId,
                 PositionCode = position?.PositionCode,
                 LegalRegimeId = legalRegimeId,
-                PayrollRegimeCode = payrollRegimeCode
+                PayrollRegimeCode = payrollRegimeCode,
+                // PLAN-71 (schema 7): the appointment's start — a new employee's hire date, and a rehire's new start (his hire date stays
+                // the first one).
+                ServiceStartDate = expectedStartDate,
+                SchemaVersion = 7
             }, cancellationToken);
         }
         else
