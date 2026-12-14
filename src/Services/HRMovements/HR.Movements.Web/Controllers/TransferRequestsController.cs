@@ -157,6 +157,9 @@ public class TransferRequestsController : Controller
             .FirstOrDefaultAsync(x => x.Id == id);
         if (t == null) return NotFound();
         if (await EnsureTransferInScopeAsync(t) is { } denied) return denied;
+        // PLAN-72 (P-7): what an approval or an execution would meet now (read without the lock; the decision checks again).
+        if (!t.IsCancelled && t.Status is ApprovalStatus.Pending or ApprovalStatus.Approved)
+            ViewBag.DecisionPanel = await MovementDecisionUi.PanelAsync(this, _db, _guard, OpenMovement.From(t));
         ViewBag.Checklist = await _db.MovementChecklists.AsNoTracking()
             .Where(c => c.CorrelationId == id && c.MovementKind == MovementKind.Transfer)
             .OrderBy(c => c.Step)
@@ -318,7 +321,7 @@ public class TransferRequestsController : Controller
             },
             HttpContext.RequestAborted);
 
-        MovementDecisionUi.Answer(this, outcome, "تم اعتماد طلب النقل", shownConflicts);
+        await MovementDecisionUi.AnswerAsync(this, _db, outcome, "تم اعتماد طلب النقل", shownConflicts);
         return RedirectToAction(nameof(Details), new { id });
     }
 
@@ -384,7 +387,7 @@ public class TransferRequestsController : Controller
             },
             HttpContext.RequestAborted);
 
-        MovementDecisionUi.Answer(this, outcome, string.IsNullOrWhiteSpace(notes)
+        await MovementDecisionUi.AnswerAsync(this, _db, outcome, string.IsNullOrWhiteSpace(notes)
             ? "تم رفض طلب النقل"
             : $"تم رفض طلب النقل: {notes.Trim()}");
         return RedirectToAction(nameof(Details), new { id });
@@ -505,7 +508,7 @@ public class TransferRequestsController : Controller
             },
             HttpContext.RequestAborted);
 
-        MovementDecisionUi.Answer(this, outcome, "تم بدء تنسيق النقل عبر الأنظمة المرتبطة", shownConflicts);
+        await MovementDecisionUi.AnswerAsync(this, _db, outcome, "تم بدء تنسيق النقل عبر الأنظمة المرتبطة", shownConflicts);
         return RedirectToAction(nameof(Details), new { id });
     }
 
@@ -552,7 +555,7 @@ public class TransferRequestsController : Controller
             },
             HttpContext.RequestAborted);
 
-        MovementDecisionUi.Answer(this, outcome, afterExecution
+        await MovementDecisionUi.AnswerAsync(this, _db, outcome, afterExecution
             ? "تم إلغاء النقل وتعويض الأطراف المكتملة"
             : "تم إلغاء طلب النقل (soft-cancel)");
         return RedirectToAction(nameof(Details), new { id });

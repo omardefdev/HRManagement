@@ -317,6 +317,9 @@ public class SecondmentRequestsController(MovementsDbContext db, IPublishEndpoin
             .AsNoTracking()
             .FirstOrDefaultAsync(x => x.Id == id);
         if (s == null) return NotFound();
+        // PLAN-72 (P-7): what an approval or an execution would meet now (read without the lock; the decision checks again).
+        if (!s.IsCancelled && s.Status is SecondmentStatus.Pending or SecondmentStatus.Approved)
+            ViewBag.DecisionPanel = await MovementDecisionUi.PanelAsync(this, db, guard, OpenMovement.From(s));
         ViewBag.Checklist = await db.MovementChecklists.AsNoTracking()
             .Where(c => c.CorrelationId == id && c.MovementKind == MovementKind.Secondment)
             .OrderBy(c => c.Step)
@@ -441,7 +444,7 @@ public class SecondmentRequestsController(MovementsDbContext db, IPublishEndpoin
             },
             HttpContext.RequestAborted);
 
-        MovementDecisionUi.Answer(this, outcome, "تم اعتماد الانتداب", shownConflicts);
+        await MovementDecisionUi.AnswerAsync(this, db, outcome, "تم اعتماد الانتداب", shownConflicts);
         return RedirectToAction(nameof(Details), new { id });
     }
 
@@ -503,7 +506,7 @@ public class SecondmentRequestsController(MovementsDbContext db, IPublishEndpoin
             },
             HttpContext.RequestAborted);
 
-        MovementDecisionUi.Answer(this, outcome, "تم بدء تنسيق تفعيل الانتداب عبر الأنظمة المرتبطة", shownConflicts);
+        await MovementDecisionUi.AnswerAsync(this, db, outcome, "تم بدء تنسيق تفعيل الانتداب عبر الأنظمة المرتبطة", shownConflicts);
         return RedirectToAction(nameof(Details), new { id });
     }
 
@@ -548,7 +551,7 @@ public class SecondmentRequestsController(MovementsDbContext db, IPublishEndpoin
             },
             HttpContext.RequestAborted);
 
-        MovementDecisionUi.Answer(this, outcome, "تم إغلاق الانتداب واستعادة أثر الأطراف");
+        await MovementDecisionUi.AnswerAsync(this, db, outcome, "تم إغلاق الانتداب واستعادة أثر الأطراف");
         return RedirectToAction(nameof(Details), new { id });
     }
 
@@ -599,7 +602,7 @@ public class SecondmentRequestsController(MovementsDbContext db, IPublishEndpoin
             },
             HttpContext.RequestAborted);
 
-        MovementDecisionUi.Answer(this, outcome, success);
+        await MovementDecisionUi.AnswerAsync(this, db, outcome, success);
         return RedirectToAction(nameof(Details), new { id });
     }
 }
@@ -759,6 +762,9 @@ public class LoanAssignmentRequestsController(MovementsDbContext db, IPublishEnd
             .FirstOrDefaultAsync(x => x.Id == id);
         if (s == null) return NotFound();
         if (await EnsureLoanInScopeAsync(s) is { } denied) return denied;
+        // PLAN-72 (P-7): what an approval or an execution would meet now (read without the lock; the decision checks again).
+        if (!s.IsCancelled && s.Status is LoanAssignmentStatus.Pending or LoanAssignmentStatus.Approved)
+            ViewBag.DecisionPanel = await MovementDecisionUi.PanelAsync(this, db, guard, OpenMovement.From(s));
         ViewBag.Checklist = await db.MovementChecklists.AsNoTracking()
             .Where(c => c.CorrelationId == id && c.MovementKind == MovementKind.Loan)
             .OrderBy(c => c.Step)
@@ -851,7 +857,7 @@ public class LoanAssignmentRequestsController(MovementsDbContext db, IPublishEnd
             },
             HttpContext.RequestAborted);
 
-        MovementDecisionUi.Answer(this, outcome, "تم اعتماد الإعارة", shownConflicts);
+        await MovementDecisionUi.AnswerAsync(this, db, outcome, "تم اعتماد الإعارة", shownConflicts);
         return RedirectToAction(nameof(Details), new { id });
     }
 
@@ -915,7 +921,7 @@ public class LoanAssignmentRequestsController(MovementsDbContext db, IPublishEnd
             },
             HttpContext.RequestAborted);
 
-        MovementDecisionUi.Answer(this, outcome, "تم تنفيذ الإعارة ونشر الحدث", shownConflicts);
+        await MovementDecisionUi.AnswerAsync(this, db, outcome, "تم تنفيذ الإعارة ونشر الحدث", shownConflicts);
         return RedirectToAction(nameof(Details), new { id });
     }
 
@@ -963,7 +969,7 @@ public class LoanAssignmentRequestsController(MovementsDbContext db, IPublishEnd
             },
             HttpContext.RequestAborted);
 
-        MovementDecisionUi.Answer(this, outcome, "تم إغلاق الإعارة واستعادة الحالة عبر ILoanAssignmentEnded");
+        await MovementDecisionUi.AnswerAsync(this, db, outcome, "تم إغلاق الإعارة واستعادة الحالة عبر ILoanAssignmentEnded");
         return RedirectToAction(nameof(Details), new { id });
     }
 
@@ -1016,7 +1022,7 @@ public class LoanAssignmentRequestsController(MovementsDbContext db, IPublishEnd
             },
             HttpContext.RequestAborted);
 
-        MovementDecisionUi.Answer(this, outcome, wasActive
+        await MovementDecisionUi.AnswerAsync(this, db, outcome, wasActive
             ? "تم إلغاء الإعارة النشطة مع نشر نهاية الاستعادة"
             : "تم إلغاء طلب الإعارة");
         return RedirectToAction(nameof(Details), new { id });
@@ -1099,6 +1105,9 @@ public class PromotionRequestsController(
             .AsNoTracking()
             .FirstOrDefaultAsync(x => x.Id == id);
         if (item is null) return NotFound();
+        // PLAN-72 (P-7): what an approval or an execution would meet now (read without the lock; the decision checks again).
+        if (!item.IsCancelled && item.Status is PromotionRequestStatus.Pending or PromotionRequestStatus.Approved)
+            ViewBag.DecisionPanel = await MovementDecisionUi.PanelAsync(this, db, guard, OpenMovement.From(item));
         ViewBag.Checklist = await db.MovementChecklists.AsNoTracking()
             .Where(c => c.CorrelationId == id && c.MovementKind == MovementKind.Promotion)
             .OrderBy(c => c.Step)
@@ -1176,7 +1185,7 @@ public class PromotionRequestsController(
             },
             HttpContext.RequestAborted);
 
-        MovementDecisionUi.Answer(this, outcome, "تم اعتماد الترفيع", shownConflicts);
+        await MovementDecisionUi.AnswerAsync(this, db, outcome, "تم اعتماد الترفيع", shownConflicts);
         return RedirectToAction(nameof(Details), new { id });
     }
 
@@ -1228,7 +1237,7 @@ public class PromotionRequestsController(
             },
             HttpContext.RequestAborted);
 
-        MovementDecisionUi.Answer(this, outcome, "تم تنفيذ الترفيع ونشر الحدث", shownConflicts);
+        await MovementDecisionUi.AnswerAsync(this, db, outcome, "تم تنفيذ الترفيع ونشر الحدث", shownConflicts);
         return RedirectToAction(nameof(Details), new { id });
     }
 }
@@ -1302,6 +1311,9 @@ public class DelegationRequestsController(MovementsDbContext db, IPublishEndpoin
             .AsNoTracking()
             .FirstOrDefaultAsync(x => x.Id == id);
         if (item is null) return NotFound();
+        // PLAN-72 (P-7): what an approval or an execution would meet now (read without the lock; the decision checks again).
+        if (!item.IsCancelled && item.Status is DelegationRequestStatus.Pending or DelegationRequestStatus.Approved)
+            ViewBag.DecisionPanel = await MovementDecisionUi.PanelAsync(this, db, guard, OpenMovement.From(item));
         ViewBag.Checklist = await db.MovementChecklists.AsNoTracking()
             .Where(c => c.CorrelationId == id && c.MovementKind == MovementKind.Delegation)
             .OrderBy(c => c.Step)
@@ -1377,7 +1389,7 @@ public class DelegationRequestsController(MovementsDbContext db, IPublishEndpoin
             },
             HttpContext.RequestAborted);
 
-        MovementDecisionUi.Answer(this, outcome, "تم اعتماد الندب", shownConflicts);
+        await MovementDecisionUi.AnswerAsync(this, db, outcome, "تم اعتماد الندب", shownConflicts);
         return RedirectToAction(nameof(Details), new { id });
     }
 
@@ -1429,7 +1441,7 @@ public class DelegationRequestsController(MovementsDbContext db, IPublishEndpoin
             },
             HttpContext.RequestAborted);
 
-        MovementDecisionUi.Answer(this, outcome, "تم تنفيذ الندب ونشر الحدث", shownConflicts);
+        await MovementDecisionUi.AnswerAsync(this, db, outcome, "تم تنفيذ الندب ونشر الحدث", shownConflicts);
         return RedirectToAction(nameof(Details), new { id });
     }
 
@@ -1463,7 +1475,7 @@ public class DelegationRequestsController(MovementsDbContext db, IPublishEndpoin
             },
             HttpContext.RequestAborted);
 
-        MovementDecisionUi.Answer(this, outcome, "تم إغلاق الندب");
+        await MovementDecisionUi.AnswerAsync(this, db, outcome, "تم إغلاق الندب");
         return RedirectToAction(nameof(Details), new { id });
     }
 }

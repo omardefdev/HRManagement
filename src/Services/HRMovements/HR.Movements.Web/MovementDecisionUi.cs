@@ -1,5 +1,6 @@
 using HR.Movements.Domain.Entities;
 using HR.Movements.Domain.Services;
+using HR.Movements.Infrastructure.Data;
 using HR.Movements.Infrastructure.Services;
 using Microsoft.AspNetCore.Mvc;
 
@@ -30,11 +31,23 @@ public static class MovementDecisionUi
     public static MovementDecision Decision(PromotionRequest p, MovementDecisionMode mode) =>
         new(HR.Movements.Domain.Enums.MovementKind.Promotion, p.Id, p.TenantId, p.EmployeeId, mode);
 
-    /// <summary>What a page shows as its conflicts, posted back with the decision: the other movements' references.</summary>
-    public static string Fingerprint(IEnumerable<MovementConflict> conflicts) =>
-        string.Join(',', conflicts.Select(c => c.Other.Reference).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal));
+    /// <summary>
+    /// What a page showed as its conflicts, posted back with the decision: an opaque digest of the other movements' ids (a page
+    /// never carries the reference of a movement outside the caller's scope, not even in a hidden field).
+    /// </summary>
+    public static string Fingerprint(IEnumerable<MovementConflict> conflicts)
+    {
+        var ids = string.Join(',', conflicts.Select(c => c.Other.Id.ToString("N")).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal));
+        return ids.Length == 0 ? "none" : Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(ids)))[..16];
+    }
 
-    public static void Answer(Controller controller, MovementDecisionOutcome outcome, string success, string? shown = null)
+    /// <summary>
+    /// The outcome on the page. A refusal names every reason in Arabic, a conflict outside the caller's scope by its kind and
+    /// «خارج نطاقك» only (<see cref="MovementConflictVisibility"/>); when the page posted what it showed and the decision found
+    /// something else, the answer says so.
+    /// </summary>
+    public static async Task AnswerAsync(
+        Controller controller, MovementsDbContext db, MovementDecisionOutcome outcome, string success, string? shown = null)
     {
         ArgumentNullException.ThrowIfNull(controller);
         ArgumentNullException.ThrowIfNull(outcome);
@@ -46,9 +59,41 @@ public static class MovementDecisionUi
             return;
         }
 
-        var message = outcome.Message;
+        var reasons = outcome.Conflicts.Count > 0
+            ? (await MovementConflictVisibility.ForCallerAsync(controller.HttpContext, db, outcome.Conflicts)).Select(c => c.Text).ToList()
+            : outcome.Reasons;
+        var message = string.Join(" | ", reasons);
         if (shown is not null && outcome.Conflicts.Count > 0 && !string.Equals(shown, Fingerprint(outcome.Conflicts), StringComparison.Ordinal))
             message = ChangedSincePage + message;
         controller.TempData[outcome.IsWarning ? "Warning" : "Error"] = message;
     }
+
+    /// <summary>
+    /// PLAN-72 (P-7): the panel a details page shows before its buttons when an opening decision is still possible — what the
+    /// decision would meet now. Read without the lock: it may be stale, and the decision checks again.
+    /// </summary>
+    public static async Task<MovementDecisionPanel> PanelAsync(
+        Controller controller, MovementsDbContext db, MovementConflictGuard guard, OpenMovement candidate)
+    {
+        ArgumentNullException.ThrowIfNull(controller);
+        ArgumentNullException.ThrowIfNull(guard);
+        var (eligibility, conflicts) = await guard.PreviewAsync(candidate, controller.HttpContext.RequestAborted);
+        var visible = await MovementConflictVisibility.ForCallerAsync(controller.HttpContext, db, conflicts);
+        return new MovementDecisionPanel(
+            MovementConflictRules.ReferenceOf(candidate.Id), eligibility.Reasons, eligibility.Notices, visible, Fingerprint(conflicts));
+    }
 }
+
+/// <summary>PLAN-72 (P-7): what the details page's panel shows.</summary>
+public sealed record MovementDecisionPanel(
+    string Reference,
+    IReadOnlyList<string> Reasons,
+    IReadOnlyList<string> Notices,
+    IReadOnlyList<VisibleConflict> Conflicts,
+    string Fingerprint)
+{
+    public bool Clear => Reasons.Count == 0 && Conflicts.Count == 0;
+}
+
+/// <summary>One conflict as the caller may see it: its text, and a link to the other movement only when it is in his scope.</summary>
+public sealed record VisibleConflict(string Text, string? Controller, Guid? Id);

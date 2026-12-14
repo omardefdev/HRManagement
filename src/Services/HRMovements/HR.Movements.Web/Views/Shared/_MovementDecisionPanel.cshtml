@@ -1,0 +1,33 @@
+@model HR.Movements.Web.MovementDecisionPanel
+@* PLAN-72 (P-7): what the decision would meet — every conflict (with a link to the other movement when it is in the caller's
+   scope, its kind and «خارج نطاقك» otherwise), the employee's status as its owners answer it, a leave's notice. Read without
+   the lock: the decision checks again and says so if the answer changed. *@
+@if (Model is not null)
+{
+    <div class="card card-body mt-3" data-movement-decision-panel="@(Model.Clear ? "clear" : "blocked")">
+        <p class="mb-2 fw-bold">ما سيقابله القرار</p>
+        @foreach (var reason in Model.Reasons)
+        {
+            <div class="alert alert-danger py-2 mb-2" data-movement-eligibility="refused">@reason</div>
+        }
+        @foreach (var conflict in Model.Conflicts)
+        {
+            <div class="alert alert-danger py-2 mb-2" data-movement-conflict="@(conflict.Controller is null ? "out-of-scope" : "in-scope")">
+                @conflict.Text
+                @if (conflict.Controller is not null && conflict.Id is not null)
+                {
+                    <a asp-controller="@conflict.Controller" asp-action="Details" asp-route-id="@conflict.Id" class="alert-link ms-1">عرض الحركة</a>
+                }
+            </div>
+        }
+        @foreach (var notice in Model.Notices)
+        {
+            <div class="alert alert-warning py-2 mb-2" data-movement-notice="leave">@notice</div>
+        }
+        @if (Model.Clear)
+        {
+            <p class="text-success mb-2" data-movement-decision-clear="true"><i class="fas fa-check"></i> لا تعارض مع حركة مفتوحة للموظف، ولا مانع في حالته الآن.</p>
+        }
+        <p class="text-muted small mb-0">تُقرأ هذه المعلومات قبل القرار وقد تتغير؛ يُعاد التحقق منها عند الاعتماد أو التنفيذ أو التفعيل.</p>
+    </div>
+}
