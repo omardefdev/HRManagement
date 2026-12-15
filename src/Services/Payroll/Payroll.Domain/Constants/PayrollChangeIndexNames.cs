@@ -6,6 +6,9 @@ public static class PayrollChangeIndexNames
     /// <summary>D-53-3: one open salary change request (pending or scheduled) per employee and agency.</summary>
     public const string OneOpenPayProfileChange = "IX_PayProfileChangeRequests_OneOpen";
 
+    /// <summary>PLAN-73 (P-4): one pay effect row per movement request and agency.</summary>
+    public const string OneMovementPayEffect = "IX_MovementPayEffects_OnePerRequest";
+
     /// <summary>One open reference change request per scale or grade.</summary>
     public const string OneOpenReferenceChange = "IX_PayrollReferenceChangeRequests_OneOpen";
 

@@ -5,6 +5,7 @@ namespace Payroll.Domain.Services;
 /// <summary>
 /// PLAN-55 (§3): what a source says about the next version of an employee's pay profile. A null salary or grade keeps the value of
 /// the version in force (and is 0 or none when no version is in force); a null unit or regime keeps the employee's.
+/// PLAN-73 (P-7): <see cref="ClearRegimeCode"/> empties the regime code (a compensation restoring a profile that had none).
 /// </summary>
 public sealed record PayProfileVersionChange(
     DateOnly EffectiveFrom,
@@ -13,7 +14,8 @@ public sealed record PayProfileVersionChange(
     Guid? OrgUnitId = null,
     string? RegimeCode = null,
     bool IsActive = true,
-    string HistoryReason = "");
+    string HistoryReason = "",
+    bool ClearRegimeCode = false);
 
 /// <summary>
 /// The outcome of <see cref="EmployeePayProfileVersioning.CreateNextVersion"/>: the new version (to be added), the version it starts
@@ -173,7 +175,9 @@ public static class EmployeePayProfileVersioning
 
         if (change.OrgUnitId is Guid unit)
             next.OrgUnitId = unit;
-        if (regime is not null)
+        if (change.ClearRegimeCode)
+            next.RegimeCode = null;
+        else if (regime is not null)
             next.RegimeCode = regime;
         next.IsActive = change.IsActive;
         return new PayProfileVersionStep(next, previous, history) { PreviousWasInForce = wasInForce };

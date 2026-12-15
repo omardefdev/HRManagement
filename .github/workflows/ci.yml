@@ -644,6 +644,8 @@ jobs:
           # 4 minutes): + 6 by QA-066's rule.
           # PLAN-71: AcLva71LeaveBalancesTests joins prodLike:main (8 scenarios, 82-89 s locally on a running stack, its g scenario 150
           # requests through the screens; about 3 minutes on a runner): + 5 by QA-066's rule.
+          # PLAN-73: AcMov73FinancialEffectTests joins prodLike:main (6 scenarios with six hires, 122 s locally on a running stack; about
+          # 3 minutes on a runner). The prodlike job took 40 min on PR #78: 1.5 times 43 is about 65, under 85 — unchanged.
           - name: prodlike
             stages: prodLike:journey,prodLike:main,prodLike:isolated,prodLike:s2s42
             timeout: 110

@@ -15,9 +15,14 @@ public sealed class PayrollEmployeeCalculationPackage
 
 public static class PayrollEmployeeCalculationUnit
 {
+    /// <summary>
+    /// The version a run's input snapshot records (<c>PayrollRunInputSnapshot.ProfileVersion</c>, 128 characters). A version in force has
+    /// no end, so its text is as before; PLAN-73's run reads a closed version for a month before a later one, and its end is written as a
+    /// date (with the round-trip form the text would pass 128).
+    /// </summary>
     public static string ComputeProfileVersion(EmployeePayProfile profile) =>
         FormattableString.Invariant(
-            $"{profile.UpdatedAt:O}|{profile.BaseSalary:F2}|{profile.PayGradeId:D}|{profile.EffectiveFrom:O}|{profile.EffectiveTo:O}");
+            $"{profile.UpdatedAt:O}|{profile.BaseSalary:F2}|{profile.PayGradeId:D}|{profile.EffectiveFrom:O}|{profile.EffectiveTo:yyyy-MM-dd}");
 
     public static PayrollEmployeeCalculationPackage Build(
         IPayrollEngine engine,

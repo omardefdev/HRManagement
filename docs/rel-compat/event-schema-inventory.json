@@ -123,10 +123,65 @@
     {
       "id": "ITransferExecuted",
       "kind": "event",
-      "schemaVersion": 2,
+      "schemaVersion": 4,
       "namespace": "HRManagement.MessageContracts.Events",
       "publisher": "HR.Movements",
-      "consumers": ["Payroll", "Auth.Directory", "HR.Core", "Admin.Logistics"],
+      "consumers": ["Payroll", "Auth.Directory", "HR.Core", "HR.Contracts", "HR.Health", "HR.Training", "Admin.Logistics", "HR.Movements"],
+      "category": "workflow-integration",
+      "compatRule": "additive-only-minor",
+      "note": "PLAN-73: v4 adds EffectiveDate and TargetPayGradeCode; SalaryChange and AllowanceChange stay, sent empty and read by nobody (Payroll's consumer applies nothing)."
+    },
+    {
+      "id": "IMovementPayEffectApplied",
+      "kind": "event",
+      "schemaVersion": 1,
+      "namespace": "HRManagement.MessageContracts.Events",
+      "publisher": "Payroll",
+      "consumers": ["HR.Movements"],
+      "category": "workflow-integration",
+      "compatRule": "additive-only-minor",
+      "outbox": true,
+      "note": "PLAN-73: what Payroll's party step did with a movement's pay (Applied, NoChange, Compensated)."
+    },
+    {
+      "id": "IExecuteTransferParty",
+      "kind": "command",
+      "schemaVersion": 3,
+      "namespace": "HRManagement.MessageContracts.Commands",
+      "publisher": "HR.Movements",
+      "consumers": ["Payroll", "HR.Core", "Auth.Directory", "Admin.Logistics"],
+      "category": "workflow-integration",
+      "compatRule": "additive-only-minor",
+      "note": "PLAN-73: v3 adds EffectiveDate, TargetPayGradeCode and the approved estimate; an earlier version (no EffectiveDate) is applied from ExecutedAt's day with its amounts ignored and counted."
+    },
+    {
+      "id": "IStartTransferSaga",
+      "kind": "command",
+      "schemaVersion": 3,
+      "namespace": "HRManagement.MessageContracts.Commands",
+      "publisher": "HR.Movements",
+      "consumers": ["HR.Movements"],
+      "category": "workflow-integration",
+      "compatRule": "additive-only-minor"
+    },
+    {
+      "id": "IExecuteSecondmentParty",
+      "kind": "command",
+      "schemaVersion": 2,
+      "namespace": "HRManagement.MessageContracts.Commands",
+      "publisher": "HR.Movements",
+      "consumers": ["Payroll", "Auth.Directory"],
+      "category": "workflow-integration",
+      "compatRule": "additive-only-minor",
+      "note": "PLAN-73: v2 adds StartDate (the period's first day)."
+    },
+    {
+      "id": "IStartSecondmentSaga",
+      "kind": "command",
+      "schemaVersion": 2,
+      "namespace": "HRManagement.MessageContracts.Commands",
+      "publisher": "HR.Movements",
+      "consumers": ["HR.Movements"],
       "category": "workflow-integration",
       "compatRule": "additive-only-minor"
     },

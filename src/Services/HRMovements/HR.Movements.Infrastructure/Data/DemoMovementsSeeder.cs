@@ -175,24 +175,10 @@ public static class DemoMovementsSeeder
                 UpdatedAt = now,
             });
 
-            var salaryChange = rng.Next(-50, 80) * 1000m;
-            var allowanceChange = rng.Next(-20, 40) * 500m;
-
-            db.TransferFinancialImpacts.Add(new TransferFinancialImpact
-            {
-                Id = DemoSeedIds.Named($"transfer-impact-{transfer.Id:N}"),
-                TenantId = TenantId,
-                TransferRequestId = transfer.Id,
-                EmployeeId = transfer.EmployeeId,
-                SalaryChange = salaryChange,
-                AllowanceChange = allowanceChange,
-                Notes = salaryChange >= 0
-                    ? "أثر مالي ضمن سلم الدرجات"
-                    : "انخفاض بدلات مرتبط بالوحدة المصدر",
-                CalculatedAt = approvedAt.AddHours(2),
-                CreatedAt = approvedAt,
-                UpdatedAt = now,
-            });
+            // PLAN-73 (P-9, P-12): a transfer's financial impact is Payroll's read model of what it applied; nobody types one, and the seed
+            // writes none. The two draws stay, so every value the seed draws after them is the same as before.
+            _ = rng.Next(-50, 80);
+            _ = rng.Next(-20, 40);
         }
 
         await db.SaveChangesAsync(ct);

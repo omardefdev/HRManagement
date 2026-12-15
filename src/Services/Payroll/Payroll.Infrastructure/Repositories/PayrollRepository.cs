@@ -1,3 +1,4 @@
+using HRManagement.ServiceDefaults;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Payroll.Application.Abstractions;
@@ -18,6 +19,7 @@ public class PayrollRepository(PayrollDbContext db, IPayrollCalendar? calendar =
     public IQueryable<EmployeePayProfile> EmployeePayProfiles => db.EmployeePayProfiles;
     public IQueryable<EmployeePayProfileHistory> EmployeePayProfileHistories => db.EmployeePayProfileHistories;
     public IQueryable<PayProfileChangeRequest> PayProfileChangeRequests => db.PayProfileChangeRequests;
+    public IQueryable<MovementPayEffect> MovementPayEffects => db.MovementPayEffects;
     public IQueryable<EmployeeBankAccount> EmployeeBankAccounts => db.EmployeeBankAccounts;
     public IQueryable<PayrollReferenceChangeRequest> PayrollReferenceChangeRequests => db.PayrollReferenceChangeRequests;
     public IQueryable<SalaryScale> SalaryScales => db.SalaryScales;
@@ -494,6 +496,48 @@ public class PayrollRepository(PayrollDbContext db, IPayrollCalendar? calendar =
             .ExecuteDeleteAsync(ct);
         var lines = await db.SalaryLines.Where(l => l.PayrollRunId == payrollRunId).ExecuteDeleteAsync(ct);
         return (lines, components);
+    }
+
+    public async Task<MovementPayEffect?> ClaimMovementPayEffectAsync(MovementPayEffect claim, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(claim);
+        var existing = await db.MovementPayEffects.FirstOrDefaultAsync(
+            e => e.MovementType == claim.MovementType && e.MovementRequestId == claim.MovementRequestId, ct);
+        if (existing is not null)
+            return existing;
+
+        db.MovementPayEffects.Add(claim);
+        try
+        {
+            // Inside the consumer's transaction EF Core saves behind its own savepoint, so a lost race leaves the transaction usable.
+            await db.SaveChangesAsync(ct);
+            return null;
+        }
+        catch (DbUpdateException ex) when (ConcurrencyExtensions.IsUniqueViolation(ex))
+        {
+            db.Entry(claim).State = EntityState.Detached;
+            return await db.MovementPayEffects.FirstAsync(
+                e => e.MovementType == claim.MovementType && e.MovementRequestId == claim.MovementRequestId, ct);
+        }
+    }
+
+    public async Task<bool> ClaimMovementPayEffectCompensationAsync(Guid effectId, CancellationToken ct)
+    {
+        if (db.Database.IsRelational())
+        {
+            // A claim by row count: a second compensation at once waits for the first's row lock, then matches nothing.
+            return await db.MovementPayEffects
+                .Where(e => e.Id == effectId && e.Compensation == MovementPayCompensation.None)
+                .ExecuteUpdateAsync(u => u.SetProperty(e => e.Compensation, MovementPayCompensation.Claimed), ct) == 1;
+        }
+
+        // The in-memory provider of the unit tests has no ExecuteUpdate; one test runs one compensation at a time.
+        var effect = await db.MovementPayEffects.FirstOrDefaultAsync(e => e.Id == effectId, ct);
+        if (effect is not { Compensation: MovementPayCompensation.None })
+            return false;
+        effect.Compensation = MovementPayCompensation.Claimed;
+        await db.SaveChangesAsync(ct);
+        return true;
     }
 
     public async Task<bool> TryClaimPartitionAsync(Guid partitionId, string workerId, CancellationToken ct)

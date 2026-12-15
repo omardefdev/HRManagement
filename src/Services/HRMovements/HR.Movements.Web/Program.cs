@@ -47,6 +47,8 @@ builder.Services.AddHrCoreApprovalDelegationClient(builder.Configuration);
 // PLAN-72 (P-5): one guard for every change of a movement's state (a lock per employee, the conflict table, the eligibility).
 builder.Services.AddHrCoreMovementEligibilityClient(builder.Configuration);
 builder.Services.AddHrContractsOpenSeparationClient(builder.Configuration);
+// PLAN-73 (P-8): Payroll's estimate of a transfer's pay effect, before the approval (its own scope and policy).
+builder.Services.AddPayrollMovementPayPreviewClient(builder.Configuration);
 builder.Services.AddMovementConflictGuard(builder.Configuration);
 
 builder.Services.Configure<HR.Movements.Infrastructure.Sagas.TransferSagaOptions>(

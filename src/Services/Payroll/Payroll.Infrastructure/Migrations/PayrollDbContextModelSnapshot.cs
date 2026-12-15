@@ -1915,6 +1915,125 @@ namespace Payroll.Infrastructure.Migrations
                     b.ToTable("LegalDecisionRecords");
                 });
 
+            modelBuilder.Entity("Payroll.Domain.Entities.MovementPayEffect", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("AppliedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly?>("AppliedFrom")
+                        .HasColumnType("date");
+
+                    b.Property<decimal?>("BaseSalaryAfter")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal?>("BaseSalaryBefore")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<Guid?>("ChangeRequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("CompensatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Compensation")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("CompensationChangeRequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("EffectiveDate")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("ExecutedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("FromEarlierVersion")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("MovementRequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("MovementType")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("NoChangeReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<Guid?>("OrgUnitAfterId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("OrgUnitBeforeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Outcome")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("PayGradeAfterId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("PayGradeBeforeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly?>("PendingFrom")
+                        .HasColumnType("date");
+
+                    b.Property<decimal?>("PendingRetroAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<DateOnly?>("PendingTo")
+                        .HasColumnType("date");
+
+                    b.Property<Guid?>("ProfileAfterId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ProfileBeforeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("RegimeCodeAfter")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("RegimeCodeBefore")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("TargetGradeCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmployeeId");
+
+                    b.HasIndex("TenantId", "PendingFrom");
+
+                    b.HasIndex("TenantId", "MovementType", "MovementRequestId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_MovementPayEffects_OnePerRequest");
+
+                    b.ToTable("MovementPayEffects");
+                });
+
             modelBuilder.Entity("Payroll.Domain.Entities.OfficialHoliday", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2041,6 +2160,9 @@ namespace Payroll.Infrastructure.Migrations
                     b.Property<int>("ChangeKind")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("ClearsRegimeCode")
+                        .HasColumnType("boolean");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -2089,8 +2211,15 @@ namespace Payroll.Infrastructure.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 
+                    b.Property<Guid?>("ProposedOrgUnitId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid?>("ProposedPayGradeId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("ProposedRegimeCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
 
                     b.Property<string>("Reason")
                         .IsRequired()

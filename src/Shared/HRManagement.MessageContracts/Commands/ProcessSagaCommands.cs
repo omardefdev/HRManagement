@@ -211,13 +211,29 @@ public interface IExecuteTransferParty
     Guid ToOrgUnitId { get; }
     string Party { get; }
     DateTime ExecutedAt { get; }
+    /// <summary>Sent empty since PLAN-73 and read by nobody: Payroll computes the pay effect from the target grade (D-MOV-5).</summary>
     decimal? SalaryChange { get; }
+
+    /// <summary>Sent empty since PLAN-73 and read by nobody: a transfer applies no allowance (D-73-1).</summary>
     decimal? AllowanceChange { get; }
     string? PayrollRegimeCode => null;
     string? CorrelationId { get; }
     Guid? TenantId { get; }
     bool Compensate { get; }
-    int SchemaVersion => 2;
+
+    /// <summary>PLAN-73: the decision's effective date. Null in an earlier version: Payroll takes <see cref="ExecutedAt"/>'s day.</summary>
+    DateOnly? EffectiveDate => null;
+
+    /// <summary>PLAN-73: the grade the request names (empty: the same grade).</summary>
+    string? TargetPayGradeCode => null;
+
+    /// <summary>PLAN-73 (P-9): the estimate stored with the approval — the new grade, base and start — for Payroll's comparison at the
+    /// execution; never an instruction to pay.</summary>
+    string? ApprovedPayGradeCode => null;
+    decimal? ApprovedBaseSalary => null;
+    DateOnly? ApprovedPayStartsFrom => null;
+
+    int SchemaVersion => 3;
 }
 
 public interface ITransferPartyCompleted
@@ -249,7 +265,11 @@ public interface IStartTransferSaga
     Guid FromOrgUnitId { get; }
     Guid ToOrgUnitId { get; }
     DateTime ExecutedAt { get; }
+
+    /// <summary>Sent empty since PLAN-73 (the execution takes no amount).</summary>
     decimal? SalaryChange { get; }
+
+    /// <summary>Sent empty since PLAN-73 (D-73-1).</summary>
     decimal? AllowanceChange { get; }
     string? SourceLegalRegimeId => null;
     string? TargetLegalRegimeId => null;
@@ -258,7 +278,19 @@ public interface IStartTransferSaga
     string? ConflictNotes => null;
     string? CorrelationId { get; }
     Guid? TenantId { get; }
-    int SchemaVersion => 2;
+
+    /// <summary>PLAN-73: the decision's effective date.</summary>
+    DateOnly? EffectiveDate => null;
+
+    /// <summary>PLAN-73: the grade the request names (empty: the same grade).</summary>
+    string? TargetPayGradeCode => null;
+
+    /// <summary>PLAN-73 (P-9): the estimate stored with the approval, for Payroll's comparison at the execution.</summary>
+    string? ApprovedPayGradeCode => null;
+    decimal? ApprovedBaseSalary => null;
+    DateOnly? ApprovedPayStartsFrom => null;
+
+    int SchemaVersion => 3;
 }
 
 public interface IResumeTransferSaga
@@ -294,7 +326,11 @@ public interface IExecuteSecondmentParty
     string? CorrelationId { get; }
     Guid? TenantId { get; }
     bool Compensate { get; }
-    int SchemaVersion => 1;
+
+    /// <summary>PLAN-73: the secondment period's first day. Null in an earlier version: Payroll takes <see cref="ActivatedAt"/>'s day.</summary>
+    DateOnly? StartDate => null;
+
+    int SchemaVersion => 2;
 }
 
 public interface ISecondmentPartyCompleted
@@ -328,7 +364,11 @@ public interface IStartSecondmentSaga
     DateTime EndDate { get; }
     string? CorrelationId { get; }
     Guid? TenantId { get; }
-    int SchemaVersion => 1;
+
+    /// <summary>PLAN-73: the secondment period's first day, passed to the parties.</summary>
+    DateOnly? StartDate => null;
+
+    int SchemaVersion => 2;
 }
 
 public interface IResumeSecondmentSaga

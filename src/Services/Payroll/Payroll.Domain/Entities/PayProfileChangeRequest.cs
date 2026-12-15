@@ -19,6 +19,7 @@ public class PayProfileChangeRequest : BaseEntity
     public const int SourceReferenceMaxLength = 100;
     public const int NameMaxLength = 200;
     public const int NoteMaxLength = 500;
+    public const int RegimeCodeMaxLength = 50;
 
     /// <summary>The name recorded for a change no person made (an automatic source, the activation job).</summary>
     public const string SystemActorName = "النظام";
@@ -58,6 +59,20 @@ public class PayProfileChangeRequest : BaseEntity
 
     [Display(Name = "الدرجة المقترحة")]
     public Guid? ProposedPayGradeId { get; set; }
+
+    /// <summary>PLAN-73 (P-5): the unit a system change gives the new version (a transfer); null keeps the unit.</summary>
+    [Display(Name = "الوحدة المقترحة")]
+    public Guid? ProposedOrgUnitId { get; set; }
+
+    /// <summary>PLAN-73 (P-5): the regime code a system change gives the new version; null keeps it, unless
+    /// <see cref="ClearsRegimeCode"/>.</summary>
+    [MaxLength(RegimeCodeMaxLength)]
+    [Display(Name = "النظام المقترح")]
+    public string? ProposedRegimeCode { get; set; }
+
+    /// <summary>PLAN-73 (P-7): a compensation restores a regime code that was empty before the transfer.</summary>
+    [Display(Name = "يفرغ النظام")]
+    public bool ClearsRegimeCode { get; set; }
 
     /// <summary>D-53-1: a calendar date, the first day of a month for a manual or API request.</summary>
     [Display(Name = "يسري من")]

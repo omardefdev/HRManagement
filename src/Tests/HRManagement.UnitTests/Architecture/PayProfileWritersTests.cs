@@ -24,7 +24,8 @@ public sealed class PayProfileWritersTests
     {
         ["PayProfileChangeApplier"] = "PLAN-53: the only creator of a pay profile version for a change (an approved request, an automatic source; since PLAN-55 the activation of a contract too)",
         ["HandleEmployeeCreatedHandler"] = "PLAN-55: a new employee's first, inactive, unpriced profile through CreateNextVersion; and a late event fills the empty unit and regime of the employee's current profile, never overwriting one",
-        ["HandleTransferExecutedHandler"] = "PAY-G (wave 2): the transfer writes the unit, the regime and the salary difference in place",
+        // PLAN-73 (P-4): HandleTransferExecutedHandler left the list — a transfer's unit, regime, grade and base are one system change of
+        // the applier, made by MovementPayEffectService for the saga's party step alone (Mov073SingleApplyArchitectureTests).
         ["HandleSeparationCompletedHandler"] = "PLAN-64: the separation closes the profile at the end of service (it changes no salary); PLAN-63: a cancelled separation's compensation reactivates the one profile it closed (its marker), with a history snapshot, never over a newer active profile",
         // PLAN-61 (G-ER-02): HandleDisciplinaryActionHandler left the list — a disciplinary action no longer touches a profile.
         ["RestoreDisciplinaryDeactivationHandler"] = "PLAN-61: a payroll approver restores, case by case and with a reason, a profile a dismissal closed before PLAN-61 (it changes no salary)",
@@ -190,9 +191,12 @@ public sealed class PayProfileWritersTests
 
         Assert.True(stale.Count == 0,
             "These classes no longer write a pay profile: remove them from PayProfileWritersTests.AllowedWriters: " + string.Join(", ", stale));
-        Assert.True(AllowedWriters.Count <= 6, "The named writers never grow: a new writer goes through the applier");
+        Assert.True(AllowedWriters.Count <= 5, "The named writers never grow: a new writer goes through the applier");
         // PLAN-55: the contract activation makes its version through the applier and is no writer any more.
         Assert.DoesNotContain("HandleContractActivatedHandler", AllowedWriters.Keys);
+        // PLAN-73: nor does a movement — and its service is no writer either (it assigns no field of a profile).
+        Assert.DoesNotContain("HandleTransferExecutedHandler", AllowedWriters.Keys);
+        Assert.DoesNotContain("MovementPayEffectService", AllowedWriters.Keys);
         Assert.All(AllowedWriters.Values, reason => Assert.False(string.IsNullOrWhiteSpace(reason)));
     }
 

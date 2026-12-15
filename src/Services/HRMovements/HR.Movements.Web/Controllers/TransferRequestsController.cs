@@ -38,13 +38,34 @@ public class TransferRequestsController : Controller
         IPublishEndpoint publish,
         IHrCoreActiveRegimeClient activeRegimeClient,
         MovementConflictGuard guard,
-        IApprovalActingContext? acting = null)
+        IApprovalActingContext? acting = null,
+        IMovementPayEstimateClient? payEstimates = null)
     {
         _db = db;
         _publish = publish;
         _activeRegimeClient = activeRegimeClient;
         _guard = guard;
         _acting = acting;
+        _payEstimates = payEstimates;
+    }
+
+    /// <summary>PLAN-73 (P-8): Payroll's estimate of the pay effect. A host without it (a unit test) has no estimate: a transfer that
+    /// names a target grade is then not approved, as when Payroll does not answer.</summary>
+    private readonly IMovementPayEstimateClient? _payEstimates;
+
+    private Task<MovementPayEstimate> EstimateAsync(TransferRequest t, CancellationToken ct) =>
+        _payEstimates is null || string.IsNullOrWhiteSpace(t.TargetPayGradeCode)
+            ? Task.FromResult(MovementPayEstimate.Unavailable)
+            : _payEstimates.EstimateAsync(t.EmployeeId, t.TargetPayGradeCode.Trim(), t.EffectiveDate, t.ToOrgUnitId, ct);
+
+    /// <summary>PLAN-73 (P-8): the grades in force for the create and edit pages' list (none when Payroll does not answer).</summary>
+    private async Task LoadPayGradesAsync()
+    {
+        var grades = _payEstimates is null
+            ? null
+            : await _payEstimates.GradesAsync(DateOnly.FromDateTime(DateTime.UtcNow), HttpContext.RequestAborted);
+        ViewBag.PayGrades = grades ?? [];
+        ViewBag.PayGradesUnavailable = grades is null;
     }
 
     /// <summary>FUN-003: source AND target must both be in scope (closes IDOR OR-gap).</summary>
@@ -100,12 +121,16 @@ public class TransferRequestsController : Controller
     }
 
     [Authorize(Policy = HrManagementPolicies.HrMovementsWrite)]
-    public IActionResult Create() => View(new TransferRequest
+    public async Task<IActionResult> Create()
     {
-        RequestDate = DateOnly.FromDateTime(DateTime.UtcNow),
-        EffectiveDate = DateOnly.FromDateTime(DateTime.UtcNow),
-        Status = ApprovalStatus.Pending
-    });
+        await LoadPayGradesAsync();
+        return View(new TransferRequest
+        {
+            RequestDate = DateOnly.FromDateTime(DateTime.UtcNow),
+            EffectiveDate = DateOnly.FromDateTime(DateTime.UtcNow),
+            Status = ApprovalStatus.Pending
+        });
+    }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
@@ -113,7 +138,11 @@ public class TransferRequestsController : Controller
     public async Task<IActionResult> Create(TransferRequestForm form)
     {
         var model = form.ToEntity();
-        if (!ModelState.IsValid) return View(model);
+        if (!ModelState.IsValid)
+        {
+            await LoadPayGradesAsync();
+            return View(model);
+        }
         if (await EnsureOrgIdsAssignableAsync(model.FromOrgUnitId, model.ToOrgUnitId) is { } denied) return denied;
         if (model.EffectiveDate == default)
             model.EffectiveDate = model.RequestDate;
@@ -127,6 +156,7 @@ public class TransferRequestsController : Controller
         if (regimeError is not null)
         {
             ModelState.AddModelError(string.Empty, regimeError);
+            await LoadPayGradesAsync();
             return View(model);
         }
         _db.TransferRequests.Add(model);
@@ -157,9 +187,15 @@ public class TransferRequestsController : Controller
             .FirstOrDefaultAsync(x => x.Id == id);
         if (t == null) return NotFound();
         if (await EnsureTransferInScopeAsync(t) is { } denied) return denied;
+        // PLAN-73 (P-8): the pay effect — Payroll's estimate while the request is pending, the estimate stored with the approval after.
+        var payEstimate = t.Status == ApprovalStatus.Pending && !t.IsCancelled
+            ? TransferPayEstimateView.Live(t, await EstimateAsync(t, HttpContext.RequestAborted))
+            : TransferPayEstimateView.Stored(t);
         // PLAN-72 (P-7): what an approval or an execution would meet now (read without the lock; the decision checks again).
         if (!t.IsCancelled && t.Status is ApprovalStatus.Pending or ApprovalStatus.Approved)
-            ViewBag.DecisionPanel = await MovementDecisionUi.PanelAsync(this, _db, _guard, OpenMovement.From(t));
+            ViewBag.DecisionPanel = await MovementDecisionUi.PanelAsync(this, _db, _guard, OpenMovement.From(t), payEstimate);
+        else
+            ViewBag.PayEstimate = payEstimate;
         ViewBag.Checklist = await _db.MovementChecklists.AsNoTracking()
             .Where(c => c.CorrelationId == id && c.MovementKind == MovementKind.Transfer)
             .OrderBy(c => c.Step)
@@ -178,6 +214,7 @@ public class TransferRequestsController : Controller
             TempData["Error"] = "لا يمكن تعديل طلب غير معلّق";
             return RedirectToAction(nameof(Details), new { id });
         }
+        await LoadPayGradesAsync();
         return View(t);
     }
 
@@ -194,7 +231,11 @@ public class TransferRequestsController : Controller
             TempData["Error"] = "لا يمكن تعديل طلب غير معلّق";
             return RedirectToAction(nameof(Details), new { id });
         }
-        if (!ModelState.IsValid) return View(model.ToEntity(id));
+        if (!ModelState.IsValid)
+        {
+            await LoadPayGradesAsync();
+            return View(model.ToEntity(id));
+        }
         if (await EnsureOrgIdsAssignableAsync(model.FromOrgUnitId, model.ToOrgUnitId) is { } orgDenied) return orgDenied;
 
         // HR.Core's regime is read before the lock (for the edited employee when the request has none yet).
@@ -221,6 +262,8 @@ public class TransferRequestsController : Controller
                 current.TransitionDecisionRef = model.TransitionDecisionRef;
                 current.ConditionCode = model.ConditionCode;
                 current.ConflictNotes = model.ConflictNotes;
+                // PLAN-73 (P-8): the target grade changes only while the request is pending, under the guard like any edit.
+                current.TargetPayGradeCode = TransferRequestForm.NormalizeGrade(model.TargetPayGradeCode);
                 if (string.IsNullOrWhiteSpace(current.SourceLegalRegimeId))
                     current.SourceLegalRegimeId = regime;
                 regimeError = MovementRegimeValidationService.ValidateTransferRegimeFields(current);
@@ -232,6 +275,7 @@ public class TransferRequestsController : Controller
         if (regimeError is not null)
         {
             TempData["Error"] = regimeError;
+            await LoadPayGradesAsync();
             return View(model.ToEntity(id));
         }
         await MovementDecisionUi.AnswerAsync(this, _db, outcome, "تم تحديث طلب النقل");
@@ -301,6 +345,7 @@ public class TransferRequestsController : Controller
         // HR.Core's regime is read before the lock; the request is re-read and decided under it (PLAN-72, P-5).
         var sourceRegime = await SourceRegimeAsync(t);
         TransferRequest? current = null;
+        MovementPayEstimate? estimate = null;
         var outcome = await _guard.ExecuteAtomicAsync(
             MovementDecisionUi.Decision(t, MovementDecisionMode.Opening),
             async ct =>
@@ -312,11 +357,23 @@ public class TransferRequestsController : Controller
                     current.SourceLegalRegimeId = sourceRegime;
                 if (MovementRegimeValidationService.ValidateTransferRegimeFields(current) is { } regimeError)
                     return MovementPreparation.Stop(regimeError);
+                // PLAN-73 (P-8): a transfer that names a grade is approved only with Payroll's estimate, read again here; Payroll not
+                // answering refuses (no guess), and a refusal (the grade's bounds) refuses with its reason. Without a grade the base
+                // does not change and no estimate is needed.
+                if (!string.IsNullOrWhiteSpace(current.TargetPayGradeCode))
+                {
+                    estimate = await EstimateAsync(current, ct);
+                    if (!estimate.Available)
+                        return MovementPreparation.Stop(TransferPayEstimateView.UnavailableText);
+                    if (estimate.Refusal is { } refusal)
+                        return MovementPreparation.Stop(refusal);
+                }
                 return MovementPreparation.Proceed(OpenMovement.From(current));
             },
             async ct =>
             {
                 var now = DateTime.UtcNow;
+                TransferPayEstimateView.StoreWithApproval(current!, estimate, now);
                 current!.Status = ApprovalStatus.Approved;
                 current.ApprovedBy = by;
                 current.ApprovedDate = DateOnly.FromDateTime(now);
@@ -417,7 +474,7 @@ public class TransferRequestsController : Controller
     [ValidateAntiForgeryToken]
     [Idempotent]
     [Authorize(Policy = HrManagementPolicies.HrMovementsWrite)]
-    public async Task<IActionResult> Execute(Guid id, decimal? salaryChange, decimal? allowanceChange, string? financialNotes, string? shownConflicts = null)
+    public async Task<IActionResult> Execute(Guid id, string? shownConflicts = null)
     {
         var t = await _db.TransferRequests.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
         if (t == null) return NotFound();
@@ -489,18 +546,8 @@ public class TransferRequestsController : Controller
                     ExecutedBy = by
                 });
 
-                if (salaryChange.GetValueOrDefault() != 0 || allowanceChange.GetValueOrDefault() != 0)
-                {
-                    _db.TransferFinancialImpacts.Add(new TransferFinancialImpact
-                    {
-                        TransferRequestId = current.Id,
-                        EmployeeId = current.EmployeeId,
-                        SalaryChange = salaryChange ?? 0,
-                        AllowanceChange = allowanceChange ?? 0,
-                        Notes = financialNotes,
-                        CalculatedAt = executedAt
-                    });
-                }
+                // PLAN-73 (P-9): the execution types no amount and writes no financial impact: Payroll computes the effect from the
+                // target grade (again, against the estimate stored with the approval), and its answer fills the read model.
 
                 var executedStep = checklist.FirstOrDefault(c => c.Step == MovementChecklistStep.Executed);
                 if (executedStep is not null && !executedStep.IsCompleted)
@@ -514,15 +561,22 @@ public class TransferRequestsController : Controller
                     current.FromOrgUnitId,
                     current.ToOrgUnitId,
                     ExecutedAt = executedAt,
-                    SalaryChange = salaryChange,
-                    AllowanceChange = allowanceChange,
+                    // PLAN-73: sent empty — the contract keeps them for the earlier versions; nobody reads them.
+                    SalaryChange = (decimal?)null,
+                    AllowanceChange = (decimal?)null,
                     current.SourceLegalRegimeId,
                     current.TargetLegalRegimeId,
                     current.TransitionDecisionRef,
                     current.ConditionCode,
                     current.ConflictNotes,
                     CorrelationId = correlation,
-                    TenantId = TenantIdFlow.Get()
+                    TenantId = TenantIdFlow.Get(),
+                    // PLAN-73 (P-5, P-9): the decision's date, the target grade, and what the approver approved (Payroll compares it).
+                    current.EffectiveDate,
+                    TargetPayGradeCode = TransferRequestForm.NormalizeGrade(current.TargetPayGradeCode),
+                    ApprovedPayGradeCode = current.PayEstimateNewGradeCode,
+                    ApprovedBaseSalary = current.PayEstimateNewBase,
+                    ApprovedPayStartsFrom = current.PayEstimateStartsFrom
                 }, ct);
                 return null;
             },

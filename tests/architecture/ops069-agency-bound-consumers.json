@@ -71,6 +71,7 @@
     "HR.Health.Infrastructure.Consumers.OrgUnitChangedConsumer",
     "HR.Health.Infrastructure.Consumers.TransferExecutedConsumer",
     "HR.Movements.Infrastructure.Consumers.InternalPlacementCompletedConsumer",
+    "HR.Movements.Infrastructure.Consumers.MovementPayEffectAppliedConsumer",
     "HR.Movements.Infrastructure.Consumers.ProcessInterventionRequestedConsumer",
     "HR.Movements.Infrastructure.Consumers.TransferExecutedConsumer",
     "HR.Movements.Web.Consumers.OrgUnitChangedConsumer",
