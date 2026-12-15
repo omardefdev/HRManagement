@@ -523,7 +523,9 @@ public class SecondmentRequestsController(MovementsDbContext db, IPublishEndpoin
                     HostOrg = current.HostOrg,
                     EndDate = current.EndDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
                     CorrelationId = CorrelationIdFlow.Get() ?? Guid.NewGuid().ToString("D"),
-                    TenantId = TenantIdFlow.Get()
+                    TenantId = TenantIdFlow.Get(),
+                    // PLAN-73: the period's first day travels to the parties (Payroll records the secondment's «no change» on it).
+                    current.StartDate
                 }, ct);
                 return null;
             },

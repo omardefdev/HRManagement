@@ -21,6 +21,14 @@ public class TransferSagaState : SagaStateMachineInstance
     public DateTime ExecutedAt { get; set; }
     public decimal? SalaryChange { get; set; }
     public decimal? AllowanceChange { get; set; }
+
+    /// <summary>PLAN-73: the decision's effective date, the target grade and the estimate stored with the approval, passed to the
+    /// parties (Payroll compares the estimate at the execution; it never pays from it).</summary>
+    public DateOnly? EffectiveDate { get; set; }
+    public string? TargetPayGradeCode { get; set; }
+    public string? ApprovedPayGradeCode { get; set; }
+    public decimal? ApprovedBaseSalary { get; set; }
+    public DateOnly? ApprovedPayStartsFrom { get; set; }
     public string? SourceLegalRegimeId { get; set; }
     public string? TargetLegalRegimeId { get; set; }
     public string? TransitionDecisionRef { get; set; }
@@ -88,6 +96,11 @@ public class TransferStateMachine : MassTransitStateMachine<TransferSagaState>
                     ctx.Saga.ExecutedAt = ctx.Message.ExecutedAt;
                     ctx.Saga.SalaryChange = ctx.Message.SalaryChange;
                     ctx.Saga.AllowanceChange = ctx.Message.AllowanceChange;
+                    ctx.Saga.EffectiveDate = ctx.Message.EffectiveDate;
+                    ctx.Saga.TargetPayGradeCode = ctx.Message.TargetPayGradeCode;
+                    ctx.Saga.ApprovedPayGradeCode = ctx.Message.ApprovedPayGradeCode;
+                    ctx.Saga.ApprovedBaseSalary = ctx.Message.ApprovedBaseSalary;
+                    ctx.Saga.ApprovedPayStartsFrom = ctx.Message.ApprovedPayStartsFrom;
                     ctx.Saga.SourceLegalRegimeId = ctx.Message.SourceLegalRegimeId;
                     ctx.Saga.TargetLegalRegimeId = ctx.Message.TargetLegalRegimeId;
                     ctx.Saga.TransitionDecisionRef = ctx.Message.TransitionDecisionRef;
@@ -236,7 +249,12 @@ public class TransferStateMachine : MassTransitStateMachine<TransferSagaState>
                 PayrollRegimeCode = payrollRegimeCode,
                 CorrelationId = ctx.Saga.BusinessCorrelationId,
                 TenantId = ctx.Saga.TenantId == Guid.Empty ? (Guid?)null : ctx.Saga.TenantId,
-                Compensate = false
+                Compensate = false,
+                ctx.Saga.EffectiveDate,
+                ctx.Saga.TargetPayGradeCode,
+                ctx.Saga.ApprovedPayGradeCode,
+                ctx.Saga.ApprovedBaseSalary,
+                ctx.Saga.ApprovedPayStartsFrom
             });
         }
     }
@@ -262,7 +280,9 @@ public class TransferStateMachine : MassTransitStateMachine<TransferSagaState>
                 ctx.Saga.AllowanceChange,
                 CorrelationId = ctx.Saga.BusinessCorrelationId,
                 TenantId = ctx.Saga.TenantId == Guid.Empty ? (Guid?)null : ctx.Saga.TenantId,
-                Compensate = true
+                Compensate = true,
+                ctx.Saga.EffectiveDate,
+                ctx.Saga.TargetPayGradeCode
             });
         }
     }
@@ -287,7 +307,9 @@ public class TransferStateMachine : MassTransitStateMachine<TransferSagaState>
             ConflictNotes = ctx.Saga.ConflictNotes,
             CorrelationId = Guid.TryParse(ctx.Saga.BusinessCorrelationId, out var c) ? c : (Guid?)null,
             SourceSystem = "TransferSaga",
-            TenantId = ctx.Saga.TenantId == Guid.Empty ? (Guid?)null : ctx.Saga.TenantId
+            TenantId = ctx.Saga.TenantId == Guid.Empty ? (Guid?)null : ctx.Saga.TenantId,
+            ctx.Saga.EffectiveDate,
+            ctx.Saga.TargetPayGradeCode
         });
     }
 
@@ -316,6 +338,9 @@ public class SecondmentSagaState : SagaStateMachineInstance
     public Guid SecondmentRequestId { get; set; }
     public Guid EmployeeId { get; set; }
     public DateTime ActivatedAt { get; set; }
+
+    /// <summary>PLAN-73: the secondment period's first day, passed to the parties.</summary>
+    public DateOnly? StartDate { get; set; }
     public string HostOrg { get; set; } = "";
     public DateTime EndDate { get; set; }
     public string? BusinessCorrelationId { get; set; }
@@ -370,6 +395,7 @@ public class SecondmentStateMachine : MassTransitStateMachine<SecondmentSagaStat
                     ctx.Saga.SecondmentRequestId = ctx.Message.SecondmentRequestId;
                     ctx.Saga.EmployeeId = ctx.Message.EmployeeId;
                     ctx.Saga.ActivatedAt = ctx.Message.ActivatedAt;
+                    ctx.Saga.StartDate = ctx.Message.StartDate;
                     ctx.Saga.HostOrg = ctx.Message.HostOrg ?? "";
                     ctx.Saga.EndDate = ctx.Message.EndDate;
                     ctx.Saga.BusinessCorrelationId = ctx.Message.CorrelationId;
@@ -508,7 +534,8 @@ public class SecondmentStateMachine : MassTransitStateMachine<SecondmentSagaStat
                 ctx.Saga.ActivatedAt,
                 CorrelationId = ctx.Saga.BusinessCorrelationId,
                 TenantId = ctx.Saga.TenantId == Guid.Empty ? (Guid?)null : ctx.Saga.TenantId,
-                Compensate = false
+                Compensate = false,
+                ctx.Saga.StartDate
             });
         }
     }
@@ -530,7 +557,8 @@ public class SecondmentStateMachine : MassTransitStateMachine<SecondmentSagaStat
                 ctx.Saga.ActivatedAt,
                 CorrelationId = ctx.Saga.BusinessCorrelationId,
                 TenantId = ctx.Saga.TenantId == Guid.Empty ? (Guid?)null : ctx.Saga.TenantId,
-                Compensate = true
+                Compensate = true,
+                ctx.Saga.StartDate
             });
         }
     }

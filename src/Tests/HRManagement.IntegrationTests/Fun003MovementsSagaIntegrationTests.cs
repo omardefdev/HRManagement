@@ -91,6 +91,83 @@ public class Fun003MovementsSagaIntegrationTests
                  && x.Context.Message.ConflictNotes == "Article 159 note"));
     }
 
+    /// <summary>
+    /// PLAN-73 (P-5, P-9, P-12): the saga carries the decision's effective date, the target grade and the estimate stored with the approval to
+    /// every party (Payroll compares the estimate and never pays from it), and the date and the grade on the final event; the amounts
+    /// are sent empty. Payroll's party here is the stub that acknowledges (it applies no amount); the real party is proved in
+    /// Mov073TransferPayEffectPostgresTests.
+    /// </summary>
+    [Fact]
+    public async Task TransferSaga_CarriesTheDecisionDate_TheTargetGrade_AndTheApprovedEstimate()
+    {
+        await using var env = await CreateTransferEnvAsync(
+            parties: [ProcessParties.Payroll],
+            registerPartyConsumer: true);
+
+        var id = Guid.NewGuid();
+        var effective = DateOnly.FromDateTime(DateTime.UtcNow.Date);
+        var start = new DateOnly(effective.Year, effective.Month, 1).AddMonths(1);
+        await env.Harness.Bus.Publish<IStartTransferSaga>(new
+        {
+            TransferRequestId = id,
+            EmployeeId = Guid.NewGuid(),
+            FromOrgUnitId = Guid.NewGuid(),
+            ToOrgUnitId = Guid.NewGuid(),
+            ExecutedAt = DateTime.UtcNow,
+            SalaryChange = (decimal?)null,
+            AllowanceChange = (decimal?)null,
+            SourceLegalRegimeId = "law50",
+            CorrelationId = "fun003-trf-pay",
+            TenantId = (Guid?)null,
+            EffectiveDate = effective,
+            TargetPayGradeCode = "G4",
+            ApprovedPayGradeCode = "G4",
+            ApprovedBaseSalary = 550_000m,
+            ApprovedPayStartsFrom = start,
+        });
+
+        Assert.True(await env.Harness.Published.Any<IExecuteTransferParty>(
+            x => x.Context.Message.TransferRequestId == id
+                 && x.Context.Message.Party == ProcessParties.Payroll
+                 && x.Context.Message.EffectiveDate == effective
+                 && x.Context.Message.TargetPayGradeCode == "G4"
+                 && x.Context.Message.ApprovedPayGradeCode == "G4"
+                 && x.Context.Message.ApprovedBaseSalary == 550_000m
+                 && x.Context.Message.ApprovedPayStartsFrom == start
+                 && x.Context.Message.SalaryChange == null
+                 && x.Context.Message.AllowanceChange == null));
+        Assert.True(await env.Harness.Published.Any<ITransferExecuted>(
+            x => x.Context.Message.TransferRequestId == id
+                 && x.Context.Message.EffectiveDate == effective
+                 && x.Context.Message.TargetPayGradeCode == "G4"
+                 && x.Context.Message.SalaryChange == null));
+    }
+
+    [Fact]
+    public async Task SecondmentSaga_PassesTheStartDate_ToItsParties()
+    {
+        await using var env = await CreateSecondmentEnvAsync(
+            parties: [ProcessParties.Payroll],
+            registerPartyConsumer: true);
+
+        var id = Guid.NewGuid();
+        var start = DateOnly.FromDateTime(DateTime.UtcNow.Date);
+        await env.Harness.Bus.Publish<IStartSecondmentSaga>(new
+        {
+            SecondmentRequestId = id,
+            EmployeeId = Guid.NewGuid(),
+            ActivatedAt = DateTime.UtcNow,
+            HostOrg = "جهة-مضيفة-اختبار",
+            EndDate = DateTime.UtcNow.Date.AddMonths(4),
+            CorrelationId = "fun003-sec-start",
+            TenantId = (Guid?)null,
+            StartDate = start,
+        });
+
+        Assert.True(await env.Harness.Published.Any<IExecuteSecondmentParty>(
+            x => x.Context.Message.SecondmentRequestId == id && x.Context.Message.StartDate == start && !x.Context.Message.Compensate));
+    }
+
     [Fact]
     public async Task SecondmentSaga_UsesHostOrgAndEndDate_FromStart()
     {

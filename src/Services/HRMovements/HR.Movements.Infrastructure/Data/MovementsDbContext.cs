@@ -47,6 +47,11 @@ public class MovementsDbContext : TenantAwareDbContext
             entity.Property(e => e.TransitionDecisionRef).HasMaxLength(200);
             entity.Property(e => e.ConditionCode).HasMaxLength(100);
             entity.Property(e => e.ConflictNotes).HasMaxLength(1000);
+            // PLAN-73 (P-8): the estimate stored with the approval.
+            entity.Property(e => e.PayEstimateCurrentBase).HasPrecision(18, 2);
+            entity.Property(e => e.PayEstimateNewBase).HasPrecision(18, 2);
+            entity.Property(e => e.PayEstimateDifference).HasPrecision(18, 2);
+            entity.Property(e => e.PayEstimatePendingAmount).HasPrecision(18, 2);
 
             entity.HasMany(e => e.ExecutionRecords)
                   .WithOne(r => r.TransferRequest)
@@ -151,6 +156,14 @@ public class MovementsDbContext : TenantAwareDbContext
         modelBuilder.Entity<TransferFinancialImpact>(entity =>
         {
             entity.HasKey(e => e.Id);
+            // PLAN-73 (P-9): one row of what Payroll applied per transfer request — the read model's consumer upserts it.
+            entity.HasIndex(e => new { e.TenantId, e.TransferRequestId })
+                .IsUnique()
+                .HasDatabaseName("IX_TransferFinancialImpacts_OnePayrollRowPerRequest")
+                .HasFilter("\"Origin\" = 1");
+            entity.Property(e => e.PreviousBaseSalary).HasPrecision(18, 2);
+            entity.Property(e => e.NewBaseSalary).HasPrecision(18, 2);
+            entity.Property(e => e.PendingRetroAmount).HasPrecision(18, 2);
         });
 
         modelBuilder.Entity<MovementChecklist>(entity =>
@@ -182,6 +195,10 @@ public class MovementsDbContext : TenantAwareDbContext
             e.Property(x => x.TransitionDecisionRef).HasMaxLength(200);
             e.Property(x => x.ConditionCode).HasMaxLength(100);
             e.Property(x => x.ConflictNotes).HasMaxLength(1000);
+            // PLAN-73: the decision's date, the target grade and the approved estimate the parties receive.
+            e.Property(x => x.TargetPayGradeCode).HasMaxLength(50);
+            e.Property(x => x.ApprovedPayGradeCode).HasMaxLength(50);
+            e.Property(x => x.ApprovedBaseSalary).HasPrecision(18, 2);
         });
         modelBuilder.Entity<SecondmentSagaState>(e =>
         {
