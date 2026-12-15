@@ -87,12 +87,29 @@ public sealed class Iam053PayrollScopeHttpTests(PostgreSqlFixture postgres, ITes
             CreatedBy = SomeoneElse,
         };
         db.Add(account);
+        // PLAN-73: a transfer's pay effect with a pending retroactive difference — scoped by its employee, as his profile is.
+        var effect = new MovementPayEffect
+        {
+            TenantId = Tenant,
+            MovementType = MovementPayEffectKind.Transfer,
+            MovementRequestId = Guid.NewGuid(),
+            EmployeeId = employee,
+            EffectiveDate = new DateOnly(2026, 1, 10),
+            AppliedFrom = new DateOnly(2026, 2, 1),
+            Outcome = MovementPayEffectOutcome.Applied,
+            PendingRetroAmount = 1_000m,
+            PendingFrom = new DateOnly(2026, 1, 10),
+            PendingTo = new DateOnly(2026, 1, 31),
+            ExecutedAt = new DateTime(2026, 1, 10, 9, 0, 0, DateTimeKind.Utc),
+        };
+        db.Add(effect);
         await db.SaveChangesAsync();
         return new Dictionary<Type, Guid>
         {
             [typeof(EmployeePayProfile)] = employee,
             [typeof(PayProfileChangeRequest)] = request.Id,
             [typeof(EmployeeBankAccount)] = account.Id,
+            [typeof(MovementPayEffect)] = effect.Id,
         };
     }
 
@@ -193,6 +210,8 @@ public sealed class Iam053PayrollScopeHttpTests(PostgreSqlFixture postgres, ITes
                  {
                      "PayProfileChangesController", "PayProfileChangesApiController", "EmployeePayProfilesController",
                      "EmployeeBankAccountsController", "EmployeeBankAccountsApiController",
+                     // PLAN-73: the pending retroactive differences' page and route.
+                     "MovementRetroPendingController", "MovementRetroPendingApiController",
                  })
             Assert.Contains(outcome.Exercised, line => line.StartsWith(controller + ".", StringComparison.Ordinal));
     }
