@@ -55,6 +55,9 @@ public static class ServiceScopes
     public const string FileStorageServiceUpload = "file-storage.service-upload";
     /// <summary>PLAN-72 (P-6): HR.Movements reads whether an employee has an open separation record in HR.Contracts.</summary>
     public const string HrContractsLookup = "hr-contracts.lookup";
+
+    /// <summary>PLAN-73 (P-8): Payroll's estimate of a transfer's pay effect (HR.Movements alone; audience api-payroll).</summary>
+    public const string PayrollMovementPreview = "payroll.movement-preview";
 }
 
 /// <summary>Authorization policy names for service-to-service endpoints (IAM-004).</summary>
@@ -88,4 +91,8 @@ public static class ServicePolicies
 
     /// <summary>PLAN-72 (P-6): whether an employee has an open separation record (<c>GET api/internal/employees/{id}/open-separation</c> in HR.Contracts), for HR.Movements alone.</summary>
     public const string ContractsOpenSeparationS2S = "Service.ContractsOpenSeparation";
+
+    /// <summary>PLAN-73 (P-8): Payroll's estimate of a transfer's pay effect and the agency's grades for the transfer pages — HR.Movements
+    /// alone. The grades' lookup policy (<see cref="PayrollGradeLookup"/>) is not widened.</summary>
+    public const string PayrollMovementPreviewS2S = "Service.PayrollMovementPreview";
 }

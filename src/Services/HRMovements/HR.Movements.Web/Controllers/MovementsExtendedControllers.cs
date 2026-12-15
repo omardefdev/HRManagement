@@ -655,34 +655,28 @@ public class MovementExecutionsController(MovementsDbContext db) : Controller
     }
 }
 
+/// <summary>
+/// PLAN-73 (P-9): the transfers' financial impact — a read page. Since PLAN-73 its rows are what Payroll applied (the read model of
+/// <c>IMovementPayEffectApplied</c>); nobody types one (the free entry's page and POST are gone: 404). The rows entered by hand before stay,
+/// marked so. A row is shown when both units of its transfer are in the caller's scope, as the transfers' list does.
+/// </summary>
+[Authorize(Policy = HrManagementPolicies.ModuleHrMovements)]
+[OrgScoped(typeof(TransferRequest), OutOfScope = OrgScopeAnswer.Forbid)]
 public class TransferFinancialImpactsController(MovementsDbContext db) : Controller
 {
-    public async Task<IActionResult> Index() =>
-        View(await db.TransferFinancialImpacts.AsNoTracking().OrderByDescending(x => x.CalculatedAt).Take(SearchFilterBase.MaxPageSize).ToListAsync());
-
-    public async Task<IActionResult> Create()
+    public async Task<IActionResult> Index()
     {
-        ViewBag.TransferRequests = new SelectList(
-            await db.TransferRequests.AsNoTracking().OrderByDescending(t => t.RequestDate).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(),
-            "Id", "EmployeeId");
-        return View(new TransferFinancialImpact { CalculatedAt = DateTime.UtcNow });
-    }
-
-    [Authorize(Policy = HrManagementPolicies.HrMovementsWrite)]
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(TransferFinancialImpactForm form)
-    {
-        var model = form.ToEntity();
-        if (!ModelState.IsValid)
-        {
-            ViewBag.TransferRequests = new SelectList(await db.TransferRequests.AsNoTracking().Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "EmployeeId");
-            return View(model);
-        }
-        db.TransferFinancialImpacts.Add(model);
-        await db.SaveChangesAsync();
-        TempData["Success"] = "تم تسجيل الأثر المالي";
-        return RedirectToAction(nameof(Index));
+        var scope = await OrgScopeResolver.GetAllowedOrgUnitIdsAsync(User, db.OrgUnitSnapshots);
+        if (scope.IsDenied) return Forbid();
+        var transfers = db.TransferRequests.AsNoTracking();
+        if (scope.MustFilter)
+            transfers = transfers.Where(t => scope.AllowedOrgUnitIds.Contains(t.FromOrgUnitId) && scope.AllowedOrgUnitIds.Contains(t.ToOrgUnitId));
+        var rows = await db.TransferFinancialImpacts.AsNoTracking()
+            .Where(i => transfers.Any(t => t.Id == i.TransferRequestId))
+            .OrderByDescending(x => x.CalculatedAt)
+            .Take(SearchFilterBase.MaxPageSize)
+            .ToListAsync();
+        return View(rows);
     }
 }
 

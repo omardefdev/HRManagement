@@ -1,0 +1,60 @@
+@using HR.Movements.Web
+@model HR.Movements.Web.TransferPayEstimateView
+@* PLAN-73 (P-8): the transfer's pay effect as Payroll computes it — shown to the approver before the decision, stored with the approval and
+   shown from then on. A decrease cannot appear: a transfer never lowers the base. Nobody types it at the execution. *@
+@if (Model is not null)
+{
+    var state = Model.State switch
+    {
+        TransferPayEstimateState.SameGrade => "same-grade",
+        TransferPayEstimateState.Unavailable => "unavailable",
+        TransferPayEstimateState.Refused => "refused",
+        TransferPayEstimateState.Rise => "rise",
+        _ => "no-base-change",
+    };
+    <div class="card card-body mt-2 mb-2" data-movement-pay-estimate="@state">
+        <p class="mb-2 fw-bold">
+            الأثر المالي المقدّر
+            @if (Model.StoredAt is DateTime storedAt)
+            {
+                <span class="badge bg-secondary ms-1" data-movement-pay-estimate-stored>معتمد بتاريخ @Html.HrDateTime(storedAt)</span>
+            }
+        </p>
+        @switch (Model.State)
+        {
+            case TransferPayEstimateState.SameGrade:
+                <p class="mb-2">لا درجة مطلوبة: النقل ضمن الدرجة نفسها، فلا يتغير الراتب الأساسي، وتتغير الوحدة في ملف الأجر فقط.</p>
+                break;
+            case TransferPayEstimateState.Unavailable:
+                <div class="alert alert-danger py-2 mb-2" data-movement-pay-estimate-error>@TransferPayEstimateView.UnavailableText — لا يُعتمد نقل بدرجة مطلوبة دون تقديره.</div>
+                break;
+            case TransferPayEstimateState.Refused:
+                <div class="alert alert-danger py-2 mb-2" data-movement-pay-estimate-error>@Model.Refusal</div>
+                break;
+            default:
+                <table class="table table-sm table-bordered w-auto mb-2">
+                    <tbody>
+                        <tr><th>الدرجة</th><td data-movement-pay-estimate-grade>@(Model.CurrentGradeCode ?? "—") ← @(Model.NewGradeCode ?? "—")</td></tr>
+                        <tr><th>الراتب الأساسي الحالي</th><td data-movement-pay-estimate-current>@(Model.CurrentBase?.ToString("N2") ?? "—")</td></tr>
+                        <tr><th>الراتب الأساسي الجديد</th><td data-movement-pay-estimate-new>@(Model.NewBase?.ToString("N2") ?? "—")</td></tr>
+                        <tr><th>الفرق الشهري</th><td data-movement-pay-estimate-difference>@(Model.Difference?.ToString("N2") ?? "—")</td></tr>
+                        <tr><th>يسري من</th><td data-movement-pay-estimate-start>@Html.HrDate(Model.StartsFrom)</td></tr>
+                        @if (Model.PendingAmount is > 0)
+                        {
+                            <tr><th>فرق رجعي معلّق لا يُدفع الآن</th><td data-movement-pay-estimate-pending>@Model.PendingAmount.Value.ToString("N2")</td></tr>
+                        }
+                    </tbody>
+                </table>
+                @if (Model.State == TransferPayEstimateState.NoBaseChange)
+                {
+                    <p class="mb-2">تتغير الدرجة ولا يتغير الراتب الأساسي: الراتب الحالي لا يقل عن قيمة الدرجة الجديدة في السلم، والنقل لا يخفض الراتب.</p>
+                }
+                @if (Model.SkipsSettledMonth)
+                {
+                    <p class="mb-2">يقع تاريخ النفاذ في شهر سُوّي راتبه للموظف، فيبدأ الأثر من أول شهر مفتوح، ويُسجَّل الفرق السابق معلّقاً.</p>
+                }
+                break;
+        }
+        <p class="text-muted small mb-0" data-movement-pay-estimate-exception>@TransferPayEstimateView.ManualExceptionText — مرجع النقل: <code>@Model.Reference</code></p>
+    </div>
+}

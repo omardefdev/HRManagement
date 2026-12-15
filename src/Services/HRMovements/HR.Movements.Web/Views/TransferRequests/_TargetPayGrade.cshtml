@@ -1,0 +1,27 @@
+@model HR.Movements.Domain.Entities.TransferRequest
+@* PLAN-73 (P-8): the pay grade the transfer moves the employee to, chosen from the agency's grades in force (Payroll's); empty means «the
+   same grade». The approver sees Payroll's estimate of its effect; nobody types an amount. *@
+@{
+    var grades = ViewBag.PayGrades as IReadOnlyList<HRManagement.SharedKernel.Employment.MovementPayGradeOption> ?? [];
+    var unavailable = ViewBag.PayGradesUnavailable is true;
+    var current = Model?.TargetPayGradeCode;
+}
+<div class="mb-3" data-transfer-target-grade>
+    <label for="TargetPayGradeCode" class="form-label">الدرجة المطلوبة (اختياري)</label>
+    <select id="TargetPayGradeCode" name="TargetPayGradeCode" class="form-select">
+        <option value="">الدرجة نفسها — لا يتغير الراتب الأساسي</option>
+        @foreach (var g in grades)
+        {
+            <option value="@g.GradeCode" selected="@(string.Equals(current, g.GradeCode, StringComparison.OrdinalIgnoreCase) ? "selected" : null)">@g.GradeCode — @g.GradeNameAr (@g.BaseSalary.ToString("N0"))</option>
+        }
+        @if (!string.IsNullOrWhiteSpace(current) && !grades.Any(g => string.Equals(g.GradeCode, current, StringComparison.OrdinalIgnoreCase)))
+        {
+            <option value="@current" selected="selected">@current</option>
+        }
+    </select>
+    @if (unavailable)
+    {
+        <div class="form-text text-danger" data-transfer-target-grade-unavailable>تعذّر جلب درجات سلّم الرواتب الآن؛ يمكن حفظ الطلب ضمن الدرجة نفسها أو المحاولة لاحقاً.</div>
+    }
+    <div class="form-text">يحسب نظام الرواتب الأثر المالي من الدرجة المطلوبة ويعرضه على المعتمد قبل القرار؛ لا يخفض النقل الراتب الأساسي.</div>
+</div>

@@ -110,39 +110,6 @@ public sealed class SecondmentRequestForm
     }
 }
 
-public sealed class TransferFinancialImpactForm
-{
-    [Required]
-    [Display(Name = "طلب النقل")]
-    public Guid TransferRequestId { get; set; }
-
-    [Required]
-    [Display(Name = "الموظف")]
-    public Guid EmployeeId { get; set; }
-
-    [Display(Name = "فرق الراتب")]
-    public decimal SalaryChange { get; set; }
-
-    [Display(Name = "فرق البدلات")]
-    public decimal AllowanceChange { get; set; }
-
-    [Display(Name = "ملاحظات")]
-    public string? Notes { get; set; }
-
-    [Display(Name = "تاريخ الحساب")]
-    public DateTime CalculatedAt { get; set; }
-
-    public TransferFinancialImpact ToEntity() => new()
-    {
-        TransferRequestId = TransferRequestId,
-        EmployeeId = EmployeeId,
-        SalaryChange = SalaryChange,
-        AllowanceChange = AllowanceChange,
-        Notes = Notes,
-        CalculatedAt = CalculatedAt
-    };
-}
-
 public sealed class LoanAssignmentRequestForm
 {
     [Required]
@@ -288,6 +255,13 @@ public sealed class TransferRequestForm
     [MaxLength(1000)]
     public string? ConflictNotes { get; set; }
 
+    /// <summary>PLAN-73 (P-8): the pay grade the transfer moves the employee to; empty means «the same grade».</summary>
+    [MaxLength(TransferRequest.PayEstimateCodeMaxLength)]
+    [Display(Name = "الدرجة المطلوبة")]
+    public string? TargetPayGradeCode { get; set; }
+
+    public static string? NormalizeGrade(string? code) => string.IsNullOrWhiteSpace(code) ? null : code.Trim();
+
     public TransferRequest ToEntity() => new()
     {
         EmployeeId = EmployeeId,
@@ -299,7 +273,8 @@ public sealed class TransferRequestForm
         TargetLegalRegimeId = TargetLegalRegimeId,
         TransitionDecisionRef = TransitionDecisionRef,
         ConditionCode = ConditionCode,
-        ConflictNotes = ConflictNotes
+        ConflictNotes = ConflictNotes,
+        TargetPayGradeCode = NormalizeGrade(TargetPayGradeCode)
     };
 
     public TransferRequest ToEntity(Guid id)
