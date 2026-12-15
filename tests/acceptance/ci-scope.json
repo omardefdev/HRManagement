@@ -141,6 +141,7 @@
     { "class": "AcLva57AttendancePeriodTests", "required": true, "group": "main" },
     { "class": "AcLva71LeaveBalancesTests", "required": true, "group": "main" },
     { "class": "AcMov72ConflictGateTests", "required": true, "group": "main" },
+    { "class": "AcMov73FinancialEffectTests", "required": true, "group": "main" },
     { "class": "AcSep60SeparationGovernanceTests", "required": true, "group": "main" },
     { "class": "AcSep61LegalTypesSingleEntryTests", "required": true, "group": "main" },
     { "class": "Ac12PayrollSodTests", "required": true, "group": "main" },

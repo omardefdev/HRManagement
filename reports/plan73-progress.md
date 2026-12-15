@@ -52,6 +52,65 @@ Finished (UTC): 2026-12-15T12:12:00Z
 - **Phase boundaries:** the contract members a party command needs to carry the decision's date and the target grade come in P1 with the service (P1's prescribed Postgres test needs the target grade); P2.1 keeps the earlier-version handling, its counter, the saga's members and the inventory.
 - **No active profile, no target grade:** «no change» with a reason (nothing is paid, so the transfer's HR side is not blocked); with a target grade the estimate refuses (the approval cannot pass) and the party faults.
 
+## P1 — one point of application, through the applier (done)
+
+- Commit `ba8fadb3` (49 files). Payroll: `MovementPayEffect` + `MOV073_MovementPayEffects` (ENABLE+FORCE, unique `(TenantId, MovementType, MovementRequestId)`, request columns `ProposedOrgUnitId`, `ProposedRegimeCode`, `ClearsRegimeCode`); `MovementPayRules`; `MovementPayPlanner`; `MovementPayEffectService`; the applier's `StageSystemChangeAsync` with unit/regime (kind `Placement`); the consumers; old handlers removed; the run's version selection (`PayrollRunProfileSelection`); metrics meter `HRManagement.PayrollMovements`; contracts by addition (IExecuteTransferParty v3, IStartTransferSaga v3, ITransferExecuted v4, IExecuteSecondmentParty v2, IStartSecondmentSaga v2, IMovementPayEffectApplied v1); inventories (publisher, rel-compat, policy rules); `syr003-validate.ps1` accepts v3/v4.
+- **Decisions:** the claim inserts the row first (EF's own savepoint inside the consumer transaction; a lost race reads the winner's committed row); the compensation's claim is by row count (`ExecuteUpdate`, an in-memory fallback for unit tests only); a grade change is never applied without the stored estimate, the same grade or none needs none; no active profile without a target grade → «no change»; the save helper is named `SaveChangesOnceAsync` (it is a `SaveChanges` and the outbox guard reads it so).
+- **Tests:** unit filters 531/531; the whole unit suite: first run's test host crashed after 3,542 passed (load ~17, the summary printed above «Test Run Aborted» — not a result), rerun with `--blame`: 8,366 passed, 2 failed (`Pol049RulesInventoryTests` → inventory regenerated; `Syr003ServiceRegimeTests.Validate_script_passes` → the script pinned v3) — both fixed before the commit; `Mov073TransferPayEffectPostgresTests` 8/8 on PostgreSQL+RabbitMQ (58 s).
+
+Finished (UTC): 2026-12-15T13:00:42Z
+
+## P2 — contracts, the date applied from, the pending difference, the compensation (done)
+
+- `1c3e0295` (P2.1): the saga keeps and passes the decision's date, the target grade and the approved estimate (party commands, final event); the secondment's start date (activation → saga → parties); one `hr_movements_db` migration `MOV073_TransferPayEffect` (saga columns, the request's target grade + stored estimate, the read model's columns with `Origin` 0 for existing rows and the filtered unique index). Fun003 asserts the new members.
+- `57db0713` (P2.2): the pending report — `GET api/payroll/movement-retro-pending` (module read policy, paged, org-scoped by the employee's unit; `PayrollOrgScopeKeys` gains `MovementPayEffect`) and the page «الفروق الرجعية المعلّقة» with its nav link; the configuration page's note on the unused secondment percent. The generated scope walk seeds an effect per branch.
+- P2.3 (the compensation) landed with the service in P1 (`Mov073CompensationTests`, the PostgreSQL class).
+- Tests: unit filters 982/982; integration (Mov073, Fun003, Iam053PayrollScopeHttp, Mov072, MassTransitConsumerTests, Msg040MovementsPublishOrder) 43/43.
+
+## P3 — the estimate before the approval, the execution without amounts (done)
+
+- `3c985b23` (31 files). Payroll's `MovementPayPreviewInternalController` (`api/internal/movement-pay-preview` + `/grades`) under `ServicePolicies.PayrollMovementPreviewS2S` (scope `payroll.movement-preview`, HR.Movements alone); the wiring matrix, compose, k8s, `docs/SERVICE_WIRING_MATRIX.md` (rendered). HR.Movements: `MovementPayEstimateClient` (5 s, no cache), the target grade on create/edit, the estimate stored with the approval (refused when unavailable or out of bounds), the panel's estimate + the manual exception's text, `Execute(id, shownConflicts)` without amounts, `TransferFinancialImpactsController` read-only (Create → 404, scoped, off the org-scope allowlist), the read-model consumer (agency-bound list), the demo seed writes no impact (its draws kept).
+- **Decisions:** the realm import is git-ignored (generated from the wiring matrix by `sync-keycloak-dev-realm.ps1`; the demo's realm by the deploy's reconcile) — the matrix is the source. The estimate client is an optional trailing constructor parameter (tests that build the controller keep working; a missing client = unavailable). HR.Core keeps dating its records by `ExecutedAt` (the decision's date for HR records is MOV-D's).
+- Tests: unit filters 796/796 (wiring, scope, text, policy, gateway guards included); integration 65/65 (incl. `Mov073PreviewRouteHttpTests`, Mov072 PostgreSQL with the new `Execute`).
+
+Finished (UTC): 2026-12-15T13:41:29Z
+
+## P4 — AC-MOV-73, the older tests, the server checks, the documents (done)
+
+- `AcMov73FinancialEffectTests` (3 files: helpers, scenarios a–f, grade/intervention/report helpers) — prodLike **main**, `required: true`; its own hires through the hire saga (`AcceptanceLeaverFixture.HiredAsync`), 6 hires (73c and 73f reuse one employee across their parts, as AC-MOV-72a does).
+- **Decisions:**
+  - one class on the main stack, no `AcMov73SettledMonthTests`: d's settled month is the seed's last posted regular month (2026-07 on every acceptance stack: a regular run covers everyone), by a new registry rule `seed-settled` (read, never run; the class creates no run);
+  - the stale estimate (73c) is made by a **two-person change of the class's own grade** (PayrollReferenceChanges: create M73-…, raise its scale value, delete it at the end) rather than a manual salary change — on prodlike-main AC-IAM-53 may leave the current month frozen (its registry entry), which would refuse a manual change dated this month; the grade path holds in any class order. After the fault the intervention is cancelled (HR.Movements' API) and the grade deleted;
+  - b and f publish the saga's own messages on the broker (`AcceptanceMessagingHelper.PublishMovementMessageAsync`): a resume's resend, the final event again, a late acknowledgement, the compensation command — a transfer cannot be compensated from a page after its execution (the baseline);
+  - the expected start and pending amount are computed by the test from the database (the applier's settled-month definition re-read in SQL), not assumed.
+- `AcMov73VpsChecks.cs` (read-only, 4 checks): migrations + index + forced row security; since the deploy (payroll-web's start) no movement adjustment and every active version has its change request; the missing-effect counter has no sample; the free impact's page 404, the pending report and page 200.
+- Registry entry AC-MOV-73 (`seed-settled`), ci-scope row, ac-ownership row. `pay059-validate.ps1` PASS.
+- Documents: `PAYROLL_SALARY_CHANGE.md` (§13's two bullets, §14, new §15), `FUN_003_EXCEPTION_PATHS.md`, `FUN_003_RECONCILIATION_CHECKLIST.md`, `FUN_003_VERIFICATION.md`, the gap study's «الحالة» lines (G-MOV-04, G-MOV-07 partial, G-MOV-12; journey row 6), `PAY_001_GAP_STUDY.md` (G-PAY-13), the FUN-003 card's PLAN-73 bullet; PAY-001 is one of the sixteen cards — its status/evidence/run lines untouched, one new bullet under «أدلة الإغلاق». Run ids added after CI.
+- Older tests (P-12): no E2E tour posts the removed fields; no server check reads a movement's marker; `acceptance-verify.ps1` has no impact count; `DemoMovementsSeeder` writes no impact (draws kept) — done in P3.
+- Tests so far: acceptance meta 18/18; unit meta 162/163 → the skip-pattern guard wanted the traits on the scenarios file (fixed); the whole unit suite 8,378/8,378.
+- The reference check (subagent) found: M1 — the planner refused a second transfer of one employee in one month (its date before the first one's version, which starts on the next 1st) → the planner's own date refusal removed; the applier's check of the computed start stays; the pending stretch starts on the first day the employee was paid (a version in force or closed, never a placeholder). Two unit tests (`Mov073RunVersionSelectionTests`: two transfers in one month — both apply, the second replaces the first's version on its first day, November follows the chain, pending 1,400 for 10–30 Nov; the pending stretch from the first paid day). M2 — 73c's intervention was read before the fault path wrote it, and `SagaEndAsync` stops at AwaitingIntervention → poll the Open row, then Cancelled itself. R1 — 73b reads the counter's delta (other classes share the process). R2 — the server checks find payroll-web by its compose labels (`ContainerOf`), not by a fixed name. R3 (POST 404) holds.
+- 2026-12-15T14:57Z: the notebook on battery (17 %, discharging) — commit early, no heavy job until on mains.
+
+- 2026-12-15T15:05Z: battery 8 % (still discharging, never on mains since 14:57Z): the unit build (started 14:59Z) stopped by its PID before a power-off; P4 committed (`916a8a8d`) and the §15 line amended in.
+
+- 2026-12-15T15:43Z: the notebook rebooted (power-off at the battery's end); the owner plugged it in («Plugged in, resume»). After the boot: mains 1, battery 36 % charging; keep-awake restarted (PID 21773, `artifacts/plan73/keepawake.pid`); the image helper re-created in the new scratchpad; the owner's dev containers came back on their own (not touched). The unit build restarted at 15:47Z.
+
+- Known limit (for the final report): the pending difference is measured from the active version's base, which makes consecutive transfers add up exactly (each records its own step). A future-dated change of another source (a manual raise from the next 1st) that is active when a back-dated transfer executes would make the transfer's pending under-count that raise's step for the days before it; the report is recorded, never paid, and PAY-H recomputes before paying.
+
+- 15:47–16:05Z after the reboot: unit build 0 errors (4 min 12 s); unit filters (Mov073, Pay059, PayProfileWriters, Iam053, Syr008, Pay055, Fun003) **427/427**; acceptance build 0 errors (27 s); acceptance guards 18/18; unit guards 163/163; `pay059-validate` PASS (the registry entry AC-MOV-73 / rule `seed-settled` had not reached the file before: added); `sep064-validate` PASS. **P4 done** (amended into its commit).
+
 ## Next step
+
+P5 (mains power): disk ≥ 12 GB (free this repository's replaced images by id if short); build 16 service images one at a time + the migrator with the scratchpad helper; start the prod-like stack; journey, AcMov73, Ac06 twice, AcMov72, AcIam50, AcIam53, AcMsg40, AcInt37; acceptance-verify; lab readings; the cycle and settlement stacks (AcPay59, AcSep64); validators; the full Testcontainers step; QA-066 limits; the independent review.
+
+## Next step (old, P3)
+
+P4: `AcMov73FinancialEffectTests` (prodLike main: a, b, c same-grade/bounds/stale-by-own-grade, d via the seed's posted 2026-07, e, f by the saga's own compensation command on the bus, the secondment) + registry entry (new rule `seed-settled`), ci-scope + ownership; `AcMov73VpsChecks.cs`; the older tests/seeds/checks of P-12; documents; the reference check (subagent); unit suite whole.
+
+## Next step (old, P1)
+
+P2: the saga's members (HR.Movements state + `IStartSecondmentSaga.StartDate` at activation — edited, uncommitted), the one `hr_movements_db` migration (saga columns, the request's target grade and stored estimate, the read model's columns), the pending report (`GET api/payroll/movement-retro-pending`) and its page, tests; then P3.
+
+## Next step (old, P0)
 
 P1: `MovementPayEffect` + migration `MOV073_MovementPayEffects` (and the request's unit/regime columns), `MovementPayRules`, the applier's staging path with the unit and the regime (kind `Placement`), `MovementPayPlanner`, `MovementPayEffectService`, the consumers, the old handlers removed, the run's version selection, the tests.

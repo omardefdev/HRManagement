@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Payroll.Application.Features.Movements;
 using Payroll.Application.Features.PayrollRuns;
 using Payroll.Domain.Entities;
+using Payroll.Domain.Enums;
 using Payroll.Infrastructure.Repositories;
 using H = HRManagement.UnitTests.Iam053SalaryChangeHarness;
 
@@ -34,6 +35,73 @@ public sealed class Mov073RunVersionSelectionTests
 
         var december = Assert.Single(await SelectAsync(h, new DateOnly(2026, 12, 31)));
         Assert.Equal((6_500m, new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc)), (december.BaseSalary, december.EffectiveFrom));
+    }
+
+    [Fact]
+    public async Task Two_transfers_of_one_employee_in_one_month_both_apply_and_each_month_reads_its_own_version()
+    {
+        var h = await new H().SeedAsync();
+        var first = Guid.NewGuid();
+        var second = Guid.NewGuid();
+        var secondUnit = Guid.Parse("73000000-0000-4000-8000-0000000000b3");
+
+        // The first: 3 November, to another unit in the same grade — a version from 1 December, no pay change.
+        await h.ApplyAsync(Mov073PayEffectHarness.Transfer(first, new DateOnly(2026, 11, 3)));
+        // The second: 10 November, a date before the first one's version, to G6 — it replaces that version on its first day.
+        await h.ApplyAsync(Mov073PayEffectHarness.Transfer(
+            second, new DateOnly(2026, 11, 10), "G6", to: secondUnit,
+            approved: new ApprovedPayEstimate("G6", 6_500m, new DateOnly(2026, 12, 1))));
+
+        var (profiles, requests, effects, adjustments) = await h.StateAsync();
+        Assert.Equal(2, requests.Count);
+        Assert.Equal(3, profiles.Count);
+        var active = profiles.Active();
+        Assert.Equal((6_500m, h.HigherGradeId, secondUnit, new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc)),
+            (active.BaseSalary, active.PayGradeId!.Value, active.OrgUnitId!.Value, active.EffectiveFrom));
+        var firstEffect = effects.Single(e => e.MovementRequestId == first);
+        var secondEffect = effects.Single(e => e.MovementRequestId == second);
+        Assert.Equal((MovementPayEffectOutcome.Applied, MovementPayEffectOutcome.Applied), (firstEffect.Outcome, secondEffect.Outcome));
+        Assert.Null(firstEffect.PendingRetroAmount);
+        // 10–30 November at 2,000 a month: 21 of 30 days, the days November's run pays at the old base.
+        Assert.Equal((1_400m, new DateOnly(2026, 11, 10), new DateOnly(2026, 11, 30)),
+            (secondEffect.PendingRetroAmount!.Value, secondEffect.PendingFrom!.Value, secondEffect.PendingTo!.Value));
+        Assert.Equal(0, adjustments);
+
+        // November follows the chain back to the version in force on its last day; December reads the second transfer's version.
+        var november = Assert.Single(await SelectAsync(h, new DateOnly(2026, 11, 30)));
+        Assert.Equal((h.ProfileId, 4_500m), (november.Id, november.BaseSalary));
+        var december = Assert.Single(await SelectAsync(h, new DateOnly(2026, 12, 31)));
+        Assert.Equal(active.Id, december.Id);
+    }
+
+    [Fact]
+    public async Task The_pending_stretch_starts_on_the_first_day_the_employee_was_paid()
+    {
+        var h = await new H().SeedAsync();
+        await using (var db = h.Db())
+        {
+            // An employee whose first priced version started on 10 November, after the transfer's date.
+            db.EmployeePayProfiles.Add(new EmployeePayProfile
+            {
+                EmployeeId = H.OtherEmployee,
+                PayGradeId = h.GradeId,
+                BaseSalary = 4_500m,
+                EffectiveFrom = new DateTime(2026, 11, 10, 0, 0, 0, DateTimeKind.Utc),
+                IsActive = true,
+                OrgUnitId = H.Unit,
+                RegimeCode = "law50",
+            });
+            await db.SaveChangesAsync();
+        }
+
+        await h.ApplyAsync(Mov073PayEffectHarness.Transfer(
+            Guid.NewGuid(), new DateOnly(2026, 11, 5), "G6",
+            approved: new ApprovedPayEstimate("G6", 6_500m, new DateOnly(2026, 12, 1)), employee: H.OtherEmployee));
+
+        await using var read = h.Db();
+        var effect = await read.MovementPayEffects.AsNoTracking().SingleAsync();
+        Assert.Equal((MovementPayEffectOutcome.Applied, 1_400m, new DateOnly(2026, 11, 10), new DateOnly(2026, 11, 30)),
+            (effect.Outcome, effect.PendingRetroAmount!.Value, effect.PendingFrom!.Value, effect.PendingTo!.Value));
     }
 
     [Fact]

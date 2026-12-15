@@ -109,8 +109,8 @@ public sealed class MovementPayPlanner(
             .FirstOrDefaultAsync(p => p.EmployeeId == employeeId && p.IsActive, ct);
         if (profile is null)
             return MovementPayPlan.Refuse(PayProfileChangeMessages.NoActiveProfile, effectiveDate, noActiveProfile: true);
-        if (EmployeePayProfileVersioning.StartsBefore(effectiveDate, profile))
-            return MovementPayPlan.Refuse(PayProfileChangeMessages.BeforeCurrentVersion, effectiveDate);
+        // The decision's date itself may fall before the active version: a second transfer in one month finds the first one's version
+        // starting on the next month's first day. The date the new version takes is checked below, by the applier's own rule.
 
         var currentBase = EmployeePayProfileRules.ResolveBaseSalary(profile, profile.PayGrade);
         var code = string.IsNullOrWhiteSpace(targetGradeCode) ? null : targetGradeCode.Trim();
@@ -148,6 +148,18 @@ public sealed class MovementPayPlanner(
             : configuration.RoundMoney;
         var regime = string.IsNullOrWhiteSpace(regimeCode) ? null : regimeCode.Trim();
 
+        // The pending stretch starts on the first day the employee was paid at all (a version in force or closed, never a placeholder):
+        // no difference is owed for days before the employee's first version.
+        var pendingFrom = effectiveDate;
+        if (start > effectiveDate && newPaid != currentBase)
+        {
+            var firstPaid = await repository.EmployeePayProfiles.AsNoTracking()
+                .Where(p => p.EmployeeId == employeeId && (p.IsActive || p.EffectiveTo != null))
+                .MinAsync(p => (DateTime?)p.EffectiveFrom, ct);
+            if (firstPaid is DateTime first && EmployeePayProfileVersioning.ToCalendarDate(first) > pendingFrom)
+                pendingFrom = EmployeePayProfileVersioning.ToCalendarDate(first);
+        }
+
         return new MovementPayPlan
         {
             ProfileId = profile.Id,
@@ -165,7 +177,7 @@ public sealed class MovementPayPlanner(
             NewRegimeCode = regime,
             StartsFrom = start,
             SkipsSettledMonth = start != MovementPayRules.FirstCandidateStart(effectiveDate),
-            Pending = MovementPayRules.PendingDifference(newPaid - currentBase, effectiveDate, start, round),
+            Pending = MovementPayRules.PendingDifference(newPaid - currentBase, pendingFrom, start, round),
         };
     }
 
