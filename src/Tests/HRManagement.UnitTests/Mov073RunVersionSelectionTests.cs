@@ -122,6 +122,31 @@ public sealed class Mov073RunVersionSelectionTests
     }
 
     [Fact]
+    public void The_version_text_a_run_records_fits_its_column_for_a_closed_version_and_is_unchanged_for_one_in_force()
+    {
+        // PayrollRunInputSnapshot.ProfileVersion is 128 characters (PayrollDbContext); the run now records a closed version too.
+        var closed = new EmployeePayProfile
+        {
+            EmployeeId = Guid.NewGuid(),
+            BaseSalary = 9_999_999_999_999_999.99m,
+            PayGradeId = Guid.NewGuid(),
+            EffectiveFrom = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+            EffectiveTo = new DateTime(2026, 11, 30, 0, 0, 0, DateTimeKind.Utc),
+            UpdatedAt = new DateTime(2026, 12, 15, 18, 44, 0, 123, DateTimeKind.Utc).AddTicks(4567),
+            IsActive = false,
+        };
+        var text = Payroll.Application.Services.PayrollEmployeeCalculationUnit.ComputeProfileVersion(closed);
+        Assert.True(text.Length <= 128, $"{text.Length}: {text}");
+        Assert.EndsWith("|2026-11-30", text, StringComparison.Ordinal);
+
+        closed.EffectiveTo = null;
+        closed.IsActive = true;
+        Assert.Equal(
+            FormattableString.Invariant($"{closed.UpdatedAt:O}|{closed.BaseSalary:F2}|{closed.PayGradeId:D}|{closed.EffectiveFrom:O}|"),
+            Payroll.Application.Services.PayrollEmployeeCalculationUnit.ComputeProfileVersion(closed));
+    }
+
+    [Fact]
     public async Task A_version_in_force_in_the_period_and_a_profile_without_a_change_request_are_taken_as_before()
     {
         var h = await new H().SeedAsync();

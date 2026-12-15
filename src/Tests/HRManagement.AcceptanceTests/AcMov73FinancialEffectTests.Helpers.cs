@@ -45,7 +45,7 @@ public partial class AcMov73FinancialEffectTests
     {
         var scale = await ActiveScaleAsync();
         var code = $"M73-{Guid.NewGuid():N}"[..10].ToUpperInvariant();
-        var reason = $"{Ac} {step} {Guid.NewGuid():N}"[..48];
+        var reason = ChangeReason(step);
         var page = await processor.PostAsync($"{step}-request", $"{GradesUi}/Create?scaleId={scale:D}", $"{GradesUi}/Create", GradeForm(scale, code, baseSalary, reason));
         Assert.True(page.Status is HttpStatusCode.OK or HttpStatusCode.Redirect or HttpStatusCode.Found, $"{step}: the grade's request answered {(int)page.Status}: {page.Alerts}");
         await ApproveReferenceAsync(payrollApprover, $"{step}-approve", reason);
@@ -58,7 +58,7 @@ public partial class AcMov73FinancialEffectTests
     private static async Task ChangeOwnGradeAsync(ScreenSession processor, ScreenSession payrollApprover, string step, Grade grade, decimal baseSalary)
     {
         var scale = Guid.Parse(await Pay($"SELECT \"SalaryScaleId\"::text FROM \"PayGrades\" WHERE \"Id\"='{grade.Id:D}';"));
-        var reason = $"{Ac} {step} {Guid.NewGuid():N}"[..48];
+        var reason = ChangeReason(step);
         var form = GradeForm(scale, grade.Code, baseSalary, reason);
         form["Id"] = grade.Id.ToString("D");
         await processor.PostAsync($"{step}-request", $"{GradesUi}/Edit/{grade.Id:D}", $"{GradesUi}/Edit/{grade.Id:D}", form);
@@ -69,7 +69,7 @@ public partial class AcMov73FinancialEffectTests
     /// <summary>The class's grade deleted by the same two-person path (no pay profile names it); true when it is gone.</summary>
     private static async Task<bool> DeleteOwnGradeAsync(ScreenSession processor, ScreenSession payrollApprover, string step, Grade grade)
     {
-        var reason = $"{Ac} {step} {Guid.NewGuid():N}"[..48];
+        var reason = ChangeReason(step);
         await processor.PostAsync($"{step}-request", $"{GradesUi}/Delete/{grade.Id:D}", $"{GradesUi}/Delete/{grade.Id:D}",
             new Dictionary<string, string> { ["Id"] = grade.Id.ToString("D"), ["Reason"] = reason, ["LegalReference"] = LegalReference });
         await ApproveReferenceAsync(payrollApprover, $"{step}-approve", reason);
@@ -100,6 +100,13 @@ public partial class AcMov73FinancialEffectTests
     }
 
     /// <summary>payroll-processor reads Payroll's pending report for the employee (GET api/payroll/movement-retro-pending).</summary>
+    /// <summary>A reference change's reason: the class, the step and a unique part, at most 48 characters.</summary>
+    private static string ChangeReason(string step)
+    {
+        var reason = $"{Ac} {step} {Guid.NewGuid():N}";
+        return reason.Length > 48 ? reason[..48] : reason;
+    }
+
     private static async Task<(HttpStatusCode Status, string Body)> PayrollReportAsync(Sep60Scenario s, Guid employee)
     {
         using var http = await AcceptanceHarness.CreatePayrollClientAsync(AcceptanceHarness.RequirePersona(Processor), Guid.NewGuid().ToString("D"));

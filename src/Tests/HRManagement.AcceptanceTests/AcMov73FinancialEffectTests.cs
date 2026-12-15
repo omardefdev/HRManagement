@@ -170,7 +170,7 @@ public partial class AcMov73FinancialEffectTests
 
     internal static async Task<Guid> TransferAsync(ScreenSession movements, string step, Guid employee, Guid from, Guid to, DateOnly effective, string? grade)
     {
-        var reason = $"{Ac} {step} {Guid.NewGuid():N}"[..48];
+        var reason = ChangeReason(step);
         var fields = new Dictionary<string, string>
         {
             ["EmployeeId"] = employee.ToString("D"),
