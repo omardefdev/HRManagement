@@ -142,6 +142,8 @@ Finished P5 (UTC): 2026-12-15T22:16:00Z
 
 Started (UTC): 2026-12-15T22:16:00Z
 
+- **The local CI steps on 6ec83836** (fresh `git clone --local` at /home/omar/plan73-ci-clone, 22:16:35–23:19:49Z, 63 min; compiler servers and node reuse off, `dotnet build-server shutdown` first): **93 passed, 1 not run** (`Verify Docker builds`, by `--skip`: CI builds every image), `ok: true`, no dirty tracked file before the steps — Release build -warnaserror; unit **8,385/8,385** (9 min 8 s, no abort); architecture 447/447; integration in-memory 726 + 4 skipped; **Testcontainers 432 + 1 skipped** (18 min 56 s; the skip needs `HRM_MIGRATE_IMAGE`, as PLAN-71/72) — with the new PostgreSQL snapshot test, the saga test and the scope pin of 11. The steps rewrite `docs/qa/*registry*.json` and `testdata/*/out` in the clone (generated from runs; not committed). Summary kept in `artifacts/plan73/p6-ci-local-summary.json`; the clone removed (disk 5.3 → 10 GB).
+
 ## Next step
 
 P6: the local CI steps in a fresh `git clone --local` (compiler servers and node reuse off, `dotnet build-server shutdown` first; skip `Verify Docker builds`), then prepush, release/plan-73 = origin/main + this branch `--no-ff` + `reports/plan73-pr.md`, push with the owner's token, `gh pr create`, wait for the checks.
