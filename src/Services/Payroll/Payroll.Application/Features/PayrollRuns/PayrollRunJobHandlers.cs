@@ -225,6 +225,8 @@ public class StartPayrollRunJobHandler(
             .AsNoTracking()
             .OrderBy(p => p.EmployeeId)
             .ToListAsync(cancellationToken);
+        // PLAN-73 (P-6): a month's run reads one version per employee — the one in force in that month, not a later one.
+        profiles = await PayrollRunProfileSelection.ForPeriodAsync(repository, profiles, periodEnd, cancellationToken);
 
         var scopeErr = nationalScopeGuard?.ValidatePayrollPersonCount(profiles.Count);
         if (scopeErr != null)

@@ -10,6 +10,7 @@ public interface IPayrollRepository
     IQueryable<EmployeePayProfile> EmployeePayProfiles { get; }
     IQueryable<EmployeePayProfileHistory> EmployeePayProfileHistories { get; }
     IQueryable<PayProfileChangeRequest> PayProfileChangeRequests { get; }
+    IQueryable<MovementPayEffect> MovementPayEffects { get; }
     IQueryable<EmployeeBankAccount> EmployeeBankAccounts { get; }
     IQueryable<PayrollReferenceChangeRequest> PayrollReferenceChangeRequests { get; }
     IQueryable<SalaryScale> SalaryScales { get; }
@@ -96,6 +97,16 @@ public interface IPayrollRepository
         CancellationToken ct);
 
     /// <summary>PERF-001: atomic claim Pending→Running for a partition.</summary>
+    /// <summary>
+    /// PLAN-73 (P-4): inserts the movement's effect row, or finds the one already there (another delivery of the same request, at once or
+    /// earlier). Returns null when this call won the row (it is saved, in the caller's transaction), else the existing row, tracked. Under
+    /// the unique index <c>(TenantId, MovementType, MovementRequestId)</c> a concurrent insert waits for the first and then finds it.
+    /// </summary>
+    Task<MovementPayEffect?> ClaimMovementPayEffectAsync(MovementPayEffect claim, CancellationToken ct);
+
+    /// <summary>PLAN-73 (P-7): a claim by row count of the effect's compensation (from «none»); false when another compensation has it.</summary>
+    Task<bool> ClaimMovementPayEffectCompensationAsync(Guid effectId, CancellationToken ct);
+
     Task<bool> TryClaimPartitionAsync(Guid partitionId, string workerId, CancellationToken ct);
 
     /// <summary>

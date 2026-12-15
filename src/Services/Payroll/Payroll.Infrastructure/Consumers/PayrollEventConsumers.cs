@@ -5,7 +5,10 @@ using HRManagement.ServiceDefaults.Messaging;
 using MassTransit;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Payroll.Application.Features.InboundEvents;
+using Payroll.Application.Features.Movements;
+using Payroll.Domain.Enums;
 using Payroll.Domain.Services.EndOfService;
 using Payroll.Infrastructure.Data;
 
@@ -99,8 +102,13 @@ public class SeparationPartyConsumer(IMediator mediator, PayrollDbContext db) : 
     }
 }
 
-/// <summary>INT-003: Payroll party for transfer saga.</summary>
-public class TransferPartyConsumer(IMediator mediator) : IConsumer<IExecuteTransferParty>
+/// <summary>
+/// INT-003, PLAN-73 (P-4): Payroll's party in the transfer saga — <b>the one point of application</b> of a transfer's pay effect. The
+/// work is <see cref="MovementPayEffectService"/>: one row per request under a unique index, one system change of the salary-change
+/// applier, no one-off payment. The acknowledgement names the change request (<c>payroll:transfer:{id}</c>) or says there was none; a
+/// refusal faults the party with its reason. A redelivery or a resume finds the row and acknowledges the same evidence again.
+/// </summary>
+public class TransferPartyConsumer(MovementPayEffectService service, ILogger<TransferPartyConsumer> logger) : IConsumer<IExecuteTransferParty>
 {
     public async Task Consume(ConsumeContext<IExecuteTransferParty> context)
     {
@@ -110,10 +118,32 @@ public class TransferPartyConsumer(IMediator mediator) : IConsumer<IExecuteTrans
 
         await PartyAckFlow.RunAsync(context, async () =>
         {
-            if (!m.Compensate)
+            MovementPayEffectResult result;
+            if (m.Compensate)
             {
-                await mediator.Send(new HandleTransferExecutedCommand(
-                    m.EmployeeId, m.FromOrgUnitId, m.ToOrgUnitId, m.ExecutedAt, m.SalaryChange, m.AllowanceChange, m.PayrollRegimeCode),
+                result = await service.CompensateTransferAsync(m.TransferRequestId, m.EmployeeId, m.ExecutedAt, context.CancellationToken);
+            }
+            else
+            {
+                var earlier = m.EffectiveDate is null;
+                if (earlier)
+                    MovementLegacyMessages.Count(logger, "transfer", m.TransferRequestId, m.SalaryChange, m.AllowanceChange);
+                var approved = m.ApprovedBaseSalary is null && m.ApprovedPayGradeCode is null && m.ApprovedPayStartsFrom is null
+                    ? null
+                    : new ApprovedPayEstimate(m.ApprovedPayGradeCode, m.ApprovedBaseSalary, m.ApprovedPayStartsFrom);
+                result = await service.ApplyTransferAsync(
+                    new TransferPayEffectCommand(
+                        m.TransferRequestId,
+                        m.EmployeeId,
+                        m.FromOrgUnitId,
+                        m.ToOrgUnitId,
+                        // An earlier version carries no decision date: its execution's day (and its amounts are not read).
+                        m.EffectiveDate ?? DateOnly.FromDateTime(m.ExecutedAt),
+                        m.TargetPayGradeCode,
+                        m.PayrollRegimeCode,
+                        m.ExecutedAt,
+                        earlier,
+                        approved),
                     context.CancellationToken);
             }
 
@@ -122,7 +152,7 @@ public class TransferPartyConsumer(IMediator mediator) : IConsumer<IExecuteTrans
                 m.TransferRequestId,
                 m.EmployeeId,
                 m.Party,
-                EvidenceRef = m.Compensate ? "payroll:transfer-compensate" : "payroll:transfer",
+                EvidenceRef = result.Evidence,
                 m.CorrelationId,
                 m.TenantId
             });
@@ -159,8 +189,11 @@ public class HirePartyConsumer : IConsumer<IExecuteHireParty>
     }
 }
 
-/// <summary>INT-003: Payroll party for secondment saga.</summary>
-public class SecondmentPartyConsumer(IMediator mediator) : IConsumer<IExecuteSecondmentParty>
+/// <summary>
+/// INT-003, PLAN-73 (D-MOV-6): Payroll's party in the secondment saga. A secondment has no pay effect until it is decided in law: the
+/// request's row records «no change» with its reason, whatever <c>SecondmentAllowancePercent</c> holds, and nothing is paid.
+/// </summary>
+public class SecondmentPartyConsumer(MovementPayEffectService service, ILogger<SecondmentPartyConsumer> logger) : IConsumer<IExecuteSecondmentParty>
 {
     public async Task Consume(ConsumeContext<IExecuteSecondmentParty> context)
     {
@@ -170,9 +203,21 @@ public class SecondmentPartyConsumer(IMediator mediator) : IConsumer<IExecuteSec
 
         await PartyAckFlow.RunAsync(context, async () =>
         {
-            if (!m.Compensate)
+            MovementPayEffectResult result;
+            if (m.Compensate)
             {
-                await mediator.Send(new HandleSecondmentExecutedCommand(m.SecondmentRequestId, m.EmployeeId, ""),
+                result = await service.CompensateSecondmentAsync(m.SecondmentRequestId, m.EmployeeId, m.ActivatedAt, context.CancellationToken);
+            }
+            else
+            {
+                if (m.StartDate is null)
+                    MovementLegacyMessages.Count(logger, "secondment", m.SecondmentRequestId, null, null);
+                result = await service.ApplySecondmentAsync(
+                    m.SecondmentRequestId,
+                    m.EmployeeId,
+                    m.StartDate ?? DateOnly.FromDateTime(m.ActivatedAt),
+                    m.ActivatedAt,
+                    m.StartDate is null,
                     context.CancellationToken);
             }
 
@@ -181,7 +226,7 @@ public class SecondmentPartyConsumer(IMediator mediator) : IConsumer<IExecuteSec
                 m.SecondmentRequestId,
                 m.EmployeeId,
                 m.Party,
-                EvidenceRef = m.Compensate ? "payroll:secondment-compensate" : "payroll:secondment",
+                EvidenceRef = result.Evidence,
                 m.CorrelationId,
                 m.TenantId
             });
@@ -197,14 +242,26 @@ public class SecondmentPartyConsumer(IMediator mediator) : IConsumer<IExecuteSec
     }
 }
 
-public class TransferExecutedConsumer(IMediator mediator) : IConsumer<ITransferExecuted>
+/// <summary>
+/// PLAN-73 (P-4): Payroll's consumer of the transfer's final event. It <b>applies nothing</b> — the party step did, once. It checks that the
+/// request has its effect row; a request without one (or an event without a request id) is counted
+/// (<c>movement_pay_effect_missing_total{kind="transfer"}</c>) and named in a warning.
+/// </summary>
+public class TransferExecutedConsumer(MovementPayEffectService service, ILogger<TransferExecutedConsumer> logger) : IConsumer<ITransferExecuted>
 {
     public async Task Consume(ConsumeContext<ITransferExecuted> context)
     {
         var m = context.Message;
-        await mediator.Send(new HandleTransferExecutedCommand(
-            m.EmployeeId, m.FromOrgUnitId, m.ToOrgUnitId, m.ExecutedAt, m.SalaryChange, m.AllowanceChange, m.PayrollRegimeCode),
-            context.CancellationToken);
+        if (m.EffectiveDate is null)
+            MovementPayEffectMetrics.CountLegacy("transfer", "final-earlier-version");
+        if (m.TransferRequestId is not Guid request
+            || !await service.HasEffectAsync(MovementPayEffectKind.Transfer, request, context.CancellationToken))
+        {
+            MovementPayEffectMetrics.CountMissing("transfer");
+            logger.LogWarning(
+                "Transfer executed for employee {EmployeeId} (request {TransferRequestId}) has no pay effect row in Payroll; nothing is applied from the final event.",
+                m.EmployeeId, m.TransferRequestId);
+        }
     }
 }
 
@@ -267,13 +324,42 @@ public class EmployeeCreatedConsumer(IMediator mediator) : IConsumer<IEmployeeCr
             context.Message.PayrollRegimeCode), context.CancellationToken);
 }
 
-public class SecondmentExecutedConsumer(IMediator mediator) : IConsumer<ISecondmentExecuted>
+/// <summary>
+/// PLAN-73 (P-4): Payroll's consumer of the secondment's final event. It applies nothing; a request without its effect row is counted
+/// (<c>movement_pay_effect_missing_total{kind="secondment"}</c>) and named in a warning.
+/// </summary>
+public class SecondmentExecutedConsumer(MovementPayEffectService service, ILogger<SecondmentExecutedConsumer> logger) : IConsumer<ISecondmentExecuted>
 {
     public async Task Consume(ConsumeContext<ISecondmentExecuted> context)
     {
         var m = context.Message;
-        await mediator.Send(new HandleSecondmentExecutedCommand(m.SecondmentRequestId, m.EmployeeId, m.HostOrg),
-            context.CancellationToken);
+        if (!await service.HasEffectAsync(MovementPayEffectKind.Secondment, m.SecondmentRequestId, context.CancellationToken))
+        {
+            MovementPayEffectMetrics.CountMissing("secondment");
+            logger.LogWarning(
+                "Secondment executed for employee {EmployeeId} (request {SecondmentRequestId}) has no pay effect row in Payroll; nothing is applied from the final event.",
+                m.EmployeeId, m.SecondmentRequestId);
+        }
+    }
+}
+
+/// <summary>
+/// PLAN-73 (P-5): a party command of an earlier version carries no decision date. Its date is the execution's day, its amounts are not
+/// read, and it is counted (<c>movement_legacy_message_total{kind,reason}</c>); a non-zero amount is logged by the request's id only (never
+/// the amount), so a person can make a manual salary-change request if one is needed.
+/// </summary>
+internal static class MovementLegacyMessages
+{
+    public static void Count(ILogger logger, string kind, Guid requestId, decimal? salaryChange, decimal? allowanceChange)
+    {
+        var carriedAmount = salaryChange is not (null or 0m) || allowanceChange is not (null or 0m);
+        MovementPayEffectMetrics.CountLegacy(kind, carriedAmount ? "amount-ignored" : "no-effective-date");
+        if (carriedAmount)
+        {
+            logger.LogWarning(
+                "Movement request {RequestId} ({Kind}) arrived in an earlier message version with an amount; the amount is ignored — a manual salary-change request decides any difference.",
+                requestId, kind);
+        }
     }
 }
 

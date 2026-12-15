@@ -61,6 +61,9 @@ public static class DependencyInjection
         services.AddScoped<Features.PayProfileChanges.PayProfileChangeRules>();
         services.AddScoped<Features.PayProfileChanges.IPayProfileChangeApplier, Features.PayProfileChanges.PayProfileChangeApplier>();
         services.AddScoped<Features.PayProfileChanges.PayProfileChangeActivator>();
+        // PLAN-73: a movement's pay effect — computed by one planner (the estimate and the party step), applied by one service.
+        services.AddScoped<Features.Movements.MovementPayPlanner>();
+        services.AddScoped<Features.Movements.MovementPayEffectService>();
         services.AddScoped<Features.ReferenceChanges.PayrollReferenceChangeApplier>();
 
         // PLAN-55: the employee's bank account (registered by one person, verified by another), and the banks whose local numbers count.

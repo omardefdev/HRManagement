@@ -385,62 +385,6 @@ public class HandleSeparationCompletedHandler(
     }
 }
 
-public record HandleTransferExecutedCommand(
-    Guid EmployeeId,
-    Guid FromOrgUnitId,
-    Guid ToOrgUnitId,
-    DateTime ExecutedAt,
-    decimal? SalaryChange,
-    decimal? AllowanceChange,
-    string? PayrollRegimeCode = null) : IRequest;
-
-public class HandleTransferExecutedHandler(IPayrollRepository repository)
-    : IRequestHandler<HandleTransferExecutedCommand>
-{
-    public async Task Handle(HandleTransferExecutedCommand request, CancellationToken cancellationToken)
-    {
-        var marker = $"Transfer-{request.EmployeeId}-{request.ExecutedAt:yyyyMMdd}";
-        var salaryChange = request.SalaryChange.GetValueOrDefault();
-        var allowanceChange = request.AllowanceChange.GetValueOrDefault();
-        var totalChange = salaryChange + allowanceChange;
-
-        if (totalChange != 0)
-        {
-            await repository.AddAsync(new PayrollAdjustment
-            {
-                EmployeeId = request.EmployeeId,
-                Amount = totalChange,
-                AdjustmentReason = $"نقل من {request.FromOrgUnitId} إلى {request.ToOrgUnitId} — {marker}"
-            }, cancellationToken);
-        }
-
-        var profile = await repository.GetActiveProfileAsync(request.EmployeeId, cancellationToken);
-        if (profile is not null)
-        {
-            profile.OrgUnitId = request.ToOrgUnitId;
-            if (!string.IsNullOrWhiteSpace(request.PayrollRegimeCode))
-                profile.RegimeCode = request.PayrollRegimeCode;
-            if (salaryChange != 0)
-            {
-                await repository.AddAsync(
-                    EmployeePayProfileRules.CreateHistorySnapshot(profile, marker),
-                    cancellationToken);
-
-                profile.BaseSalary += salaryChange;
-            }
-        }
-
-        await repository.AddAsync(new PayrollAdjustment
-        {
-            EmployeeId = request.EmployeeId,
-            Amount = 0,
-            AdjustmentReason = $"تسجيل نقل — {marker}"
-        }, cancellationToken);
-
-        await repository.SaveChangesAsync(cancellationToken);
-    }
-}
-
 public record HandleLeaveApprovedCommand(
     Guid LeaveRequestId,
     Guid EmployeeId,
@@ -610,42 +554,6 @@ public class HandleAdvanceApprovedHandler(IPayrollRepository repository)
             EmployeeId = request.EmployeeId,
             Amount = 0,
             AdjustmentReason = $"تسجيل سلفة معتمدة ({installments} قسط × {monthly}) — {marker} Amount={request.Amount}"
-        }, cancellationToken);
-
-        await repository.SaveChangesAsync(cancellationToken);
-    }
-}
-
-public record HandleSecondmentExecutedCommand(Guid SecondmentRequestId, Guid EmployeeId, string HostOrg) : IRequest;
-
-public class HandleSecondmentExecutedHandler(IPayrollRepository repository)
-    : IRequestHandler<HandleSecondmentExecutedCommand>
-{
-    public async Task Handle(HandleSecondmentExecutedCommand request, CancellationToken cancellationToken)
-    {
-        var config = await repository.GetActiveConfigurationAsync(cancellationToken);
-        var profile = await repository.GetActiveProfileAsync(request.EmployeeId, cancellationToken);
-        var marker = $"Secondment-{request.SecondmentRequestId}";
-
-        decimal amount = 0;
-        if (config != null && config.SecondmentAllowancePercent > 0 && profile != null)
-            amount = decimal.Round(profile.BaseSalary * config.SecondmentAllowancePercent / 100m, 2);
-
-        if (amount != 0)
-        {
-            await repository.AddAsync(new PayrollAdjustment
-            {
-                EmployeeId = request.EmployeeId,
-                Amount = amount,
-                AdjustmentReason = $"بدل انتداب — {marker}"
-            }, cancellationToken);
-        }
-
-        await repository.AddAsync(new PayrollAdjustment
-        {
-            EmployeeId = request.EmployeeId,
-            Amount = 0,
-            AdjustmentReason = $"انتداب لدى {request.HostOrg} — {marker}"
         }, cancellationToken);
 
         await repository.SaveChangesAsync(cancellationToken);

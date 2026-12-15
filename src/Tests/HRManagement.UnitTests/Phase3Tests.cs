@@ -250,7 +250,7 @@ public class Phase3Tests
     // ── Event Contracts ──
 
     [Fact]
-    public void ITransferExecuted_SchemaVersion_Is3()
+    public void ITransferExecuted_SchemaVersion_Is4()
     {
         ITransferExecuted msg = new TransferExecutedStub
         {
@@ -259,7 +259,10 @@ public class Phase3Tests
             ToOrgUnitId = Guid.NewGuid(),
             ExecutedAt = DateTime.UtcNow
         };
-        Assert.Equal(3, msg.SchemaVersion);
+        // PLAN-73: v4 adds the decision's effective date and the target grade (by addition; an earlier event still reads).
+        Assert.Equal(4, msg.SchemaVersion);
+        Assert.Null(msg.EffectiveDate);
+        Assert.Null(msg.TargetPayGradeCode);
     }
 
     [Fact]

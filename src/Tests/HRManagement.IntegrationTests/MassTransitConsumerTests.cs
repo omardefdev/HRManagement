@@ -274,7 +274,7 @@ public class MassTransitConsumerTests
     }
 
     [Fact]
-    public async Task SecondmentExecuted_Creates_PayrollAdjustment()
+    public async Task SecondmentExecuted_makes_no_PayrollAdjustment()
     {
         await using var scope = await CreatePayrollScopeAsync();
         var empId = Guid.NewGuid();
@@ -294,10 +294,10 @@ public class MassTransitConsumerTests
         await IntegrationTestHelpers.AssertConsumedAsync<ISecondmentExecuted>(scope.Harness);
         var db = scope.GetDb<PayrollDbContext>();
         db.ChangeTracker.Clear();
-        var adjustments = await db.PayrollAdjustments
-            .Where(a => a.EmployeeId == empId && a.AdjustmentReason!.Contains($"Secondment-{secondmentId}"))
-            .ToListAsync();
-        Assert.Single(adjustments);
+        // PLAN-73 (P-4, D-MOV-6): the final event applies nothing — before, it made a «انتداب لدى» line (and its percent as a one-off) a
+        // second time after the party step. The secondment's «no change» is the party step's (Mov073TransferPayEffectPostgresTests).
+        Assert.Equal(0, await db.PayrollAdjustments.CountAsync(a => a.EmployeeId == empId));
+        Assert.Equal(0, await db.MovementPayEffects.CountAsync(e => e.MovementRequestId == secondmentId));
     }
 
     [Fact]

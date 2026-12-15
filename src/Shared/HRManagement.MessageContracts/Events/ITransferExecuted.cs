@@ -8,7 +8,11 @@ public interface ITransferExecuted
     DateTime ExecutedAt { get; }
 
     Guid? TransferRequestId => null;
+
+    /// <summary>Sent empty since PLAN-73 and read by nobody (Payroll's final event applies nothing).</summary>
     decimal? SalaryChange => null;
+
+    /// <summary>Sent empty since PLAN-73 (D-73-1).</summary>
     decimal? AllowanceChange => null;
     Guid? CorrelationId => null;
     string? SourceSystem => null;
@@ -30,5 +34,11 @@ public interface ITransferExecuted
 
     string? ConflictNotes => null;
 
-    int SchemaVersion => 3;
+    /// <summary>PLAN-73: the decision's effective date (<see cref="ExecutedAt"/> is the moment of the execution, kept for the audit).</summary>
+    DateOnly? EffectiveDate => null;
+
+    /// <summary>PLAN-73: the grade the request named (empty: the same grade).</summary>
+    string? TargetPayGradeCode => null;
+
+    int SchemaVersion => 4;
 }

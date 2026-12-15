@@ -86,35 +86,28 @@ public class Syr008MovementRegimeTests
     }
 
     [Fact]
-    public async Task PayrollHandler_updates_RegimeCode_on_transfer()
+    public async Task A_transfer_carrying_a_payroll_regime_changes_the_regime_in_its_one_version_through_the_applier()
     {
-        var options = new DbContextOptionsBuilder<PayrollDbContext>()
-            .UseInMemoryDatabase(Guid.NewGuid().ToString())
-            .Options;
-        var db = new PayrollDbContext(options);
-        var employeeId = Guid.NewGuid();
-        db.EmployeePayProfiles.Add(new EmployeePayProfile
+        // PLAN-73 (P-12): before, HandleTransferExecutedHandler set the profile's RegimeCode in place. The regime still changes — in the one
+        // dated version the salary-change applier makes for the transfer, with its change request (source «نقل»).
+        var h = await new Iam053SalaryChangeHarness().SeedAsync();
+        await using (var db = h.Db())
         {
-            EmployeeId = employeeId,
-            BaseSalary = 1000,
-            EffectiveFrom = DateTime.UtcNow.AddMonths(-1),
-            IsActive = true,
-            RegimeCode = ServiceRegimeToPayrollMapper.PayrollLaw50
-        });
-        await db.SaveChangesAsync();
+            var profile = await db.EmployeePayProfiles.SingleAsync(p => p.Id == h.ProfileId);
+            profile.RegimeCode = ServiceRegimeToPayrollMapper.PayrollLaw50;
+            await db.SaveChangesAsync();
+        }
 
-        var repository = new PayrollRepository(db);
-        var handler = new HandleTransferExecutedHandler(repository);
-        await handler.Handle(new HandleTransferExecutedCommand(
-            employeeId,
-            Guid.NewGuid(),
-            Guid.NewGuid(),
-            DateTime.UtcNow,
-            null,
-            null,
-            ServiceRegimeToPayrollMapper.PayrollLaw53), CancellationToken.None);
+        var request = Guid.NewGuid();
+        await h.ApplyAsync(Mov073PayEffectHarness.Transfer(
+            request, new DateOnly(2026, 11, 1), to: Iam053SalaryChangeHarness.Unit, regime: ServiceRegimeToPayrollMapper.PayrollLaw53));
 
-        var profile = await db.EmployeePayProfiles.SingleAsync();
-        Assert.Equal(ServiceRegimeToPayrollMapper.PayrollLaw53, profile.RegimeCode);
+        var (profiles, requests, _, adjustments) = await h.StateAsync();
+        Assert.Equal(ServiceRegimeToPayrollMapper.PayrollLaw53, profiles.Active().RegimeCode);
+        Assert.Equal(ServiceRegimeToPayrollMapper.PayrollLaw50, profiles.Single(p => !p.IsActive).RegimeCode);
+        var change = Assert.Single(requests);
+        Assert.Equal((Payroll.Domain.Enums.PayProfileChangeSource.Transfer, Payroll.Domain.Enums.PayProfileChangeKind.Placement, ServiceRegimeToPayrollMapper.PayrollLaw53),
+            (change.Source, change.ChangeKind, change.ProposedRegimeCode));
+        Assert.Equal(0, adjustments);
     }
 }

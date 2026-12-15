@@ -29,6 +29,10 @@ public sealed partial class Mov073TransferPayEffectPostgresTests(PgRabbitFixture
         Compensate = compensate,
         EffectiveDate = Mov073PayrollHost.FirstOfThisMonth,
         TargetPayGradeCode = "G-UP",
+        // P-9: what the approver approved, for Payroll's comparison (never an instruction to pay).
+        ApprovedPayGradeCode = "G-UP",
+        ApprovedBaseSalary = 450_000m,
+        ApprovedPayStartsFrom = Mov073PayrollHost.FirstOfThisMonth,
     };
 
     private static object FinalEvent(Guid request, Guid employee) => new

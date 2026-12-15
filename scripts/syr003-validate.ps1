@@ -152,8 +152,9 @@ if (-not $syr008Migration) {
 $transferExecuted = Resolve-RepoPath "src/Shared/HRManagement.MessageContracts/Events/ITransferExecuted.cs"
 if (Test-Path $transferExecuted) {
     $evt = Get-Content -Raw -Path $transferExecuted
-    if ($evt -notmatch "SchemaVersion => 3") {
-        $failures += "ITransferExecuted must be schema version 3"
+    # SYR-008 raised it to 3 (the regime members); PLAN-73 to 4 by addition (the decision's date, the target grade).
+    if ($evt -notmatch "SchemaVersion => [34];") {
+        $failures += "ITransferExecuted must be schema version 3 or 4"
     }
     if ($evt -notmatch "FromLegalRegimeId") {
         $failures += "ITransferExecuted must carry FromLegalRegimeId"

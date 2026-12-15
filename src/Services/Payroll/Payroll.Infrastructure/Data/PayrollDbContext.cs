@@ -51,6 +51,7 @@ public class PayrollDbContext : TenantAwareDbContext
     public DbSet<PayrollConfigChangeNotice> PayrollConfigChangeNotices => Set<PayrollConfigChangeNotice>();
     public DbSet<EmployeePayProfileHistory> EmployeePayProfileHistories => Set<EmployeePayProfileHistory>();
     public DbSet<PayProfileChangeRequest> PayProfileChangeRequests => Set<PayProfileChangeRequest>();
+    public DbSet<MovementPayEffect> MovementPayEffects => Set<MovementPayEffect>();
     public DbSet<EmployeeBankAccount> EmployeeBankAccounts => Set<EmployeeBankAccount>();
     public DbSet<PayrollReferenceChangeRequest> PayrollReferenceChangeRequests => Set<PayrollReferenceChangeRequest>();
     public DbSet<PayrollRunApproval> PayrollRunApprovals => Set<PayrollRunApproval>();
@@ -446,6 +447,20 @@ public class PayrollDbContext : TenantAwareDbContext
             // The branch scope of lists.
             entity.HasIndex(e => e.OrgUnitId);
             entity.ConfigureOptimisticConcurrency(this);
+        });
+
+        modelBuilder.Entity<MovementPayEffect>(entity =>
+        {
+            // PLAN-73 (P-4): one row per movement request and agency — the party step's claim; a second delivery finds it.
+            entity.HasIndex(e => new { e.TenantId, e.MovementType, e.MovementRequestId })
+                .IsUnique()
+                .HasDatabaseName(PayrollChangeIndexNames.OneMovementPayEffect);
+            entity.HasIndex(e => e.EmployeeId);
+            // The pending retroactive differences' report (D-MOV-8).
+            entity.HasIndex(e => new { e.TenantId, e.PendingFrom });
+            entity.Property(e => e.BaseSalaryBefore).HasPrecision(18, 2);
+            entity.Property(e => e.BaseSalaryAfter).HasPrecision(18, 2);
+            entity.Property(e => e.PendingRetroAmount).HasPrecision(18, 2);
         });
 
         modelBuilder.Entity<PayrollReferenceChangeRequest>(entity =>

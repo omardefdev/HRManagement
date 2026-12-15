@@ -11,6 +11,11 @@ public enum PayProfileChangeKind
     PayGrade = 1,
     [Display(Name = "الراتب الأساسي والدرجة")]
     BaseSalaryAndGrade = 2,
+
+    /// <summary>PLAN-73 (P-5): a movement's change of the unit or the regime code alone (a transfer inside one grade). A system change
+    /// only; any kind of system change may also carry a unit and a regime.</summary>
+    [Display(Name = "الوحدة أو النظام")]
+    Placement = 3,
 }
 
 /// <summary>
