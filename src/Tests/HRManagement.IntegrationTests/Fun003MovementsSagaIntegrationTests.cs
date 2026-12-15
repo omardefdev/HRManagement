@@ -57,6 +57,56 @@ public class Fun003MovementsSagaIntegrationTests
     }
 
     [Fact]
+    public async Task TransferSaga_Cancel_AlsoCompensatesPayroll_WhoseStepWasSentButNotAcknowledged()
+    {
+        // PLAN-73: Payroll may apply after the saga stopped waiting (its acknowledgement is then ignored); a cancel must reach it.
+        await using var env = await CreateTransferEnvAsync(
+            parties: [ProcessParties.Payroll, "Slow.Party"],
+            registerPartyConsumer: false);
+
+        var id = Guid.NewGuid();
+        await env.Harness.Bus.Publish<IStartTransferSaga>(new
+        {
+            TransferRequestId = id,
+            EmployeeId = Guid.NewGuid(),
+            FromOrgUnitId = Guid.NewGuid(),
+            ToOrgUnitId = Guid.NewGuid(),
+            ExecutedAt = DateTime.UtcNow,
+            SalaryChange = (decimal?)null,
+            AllowanceChange = (decimal?)null,
+            CorrelationId = "mov073-trf-cancel-pending",
+            TenantId = (Guid?)null
+        });
+        Assert.True(await env.Harness.Published.Any<IExecuteTransferParty>(
+            x => x.Context.Message.Party == ProcessParties.Payroll && !x.Context.Message.Compensate && x.Context.Message.TransferRequestId == id));
+
+        await env.Harness.Bus.Publish<ITransferPartyFaulted>(new
+        {
+            TransferRequestId = id,
+            EmployeeId = Guid.Empty,
+            Party = "Slow.Party",
+            Reason = "down",
+            CorrelationId = "mov073-trf-cancel-pending",
+            TenantId = (Guid?)null
+        });
+        Assert.True(await env.Harness.Published.Any<IProcessInterventionRequested>(x => x.Context.Message.CorrelationId == id));
+
+        await env.Harness.Bus.Publish<ICancelTransferSaga>(new
+        {
+            TransferRequestId = id,
+            Reason = "abort",
+            CorrelationId = "mov073-trf-cancel-pending",
+            TenantId = (Guid?)null
+        });
+
+        Assert.True(await env.Harness.Published.Any<IExecuteTransferParty>(
+            x => x.Context.Message.Compensate && x.Context.Message.Party == ProcessParties.Payroll && x.Context.Message.TransferRequestId == id));
+        // The party that faulted applied nothing and was never acknowledged as done: it is not compensated.
+        Assert.False(await env.Harness.Published.Any<IExecuteTransferParty>(
+            x => x.Context.Message.Compensate && x.Context.Message.Party == "Slow.Party" && x.Context.Message.TransferRequestId == id));
+    }
+
+    [Fact]
     public async Task TransferSaga_PublishesRegimeFields_OnComplete()
     {
         await using var env = await CreateTransferEnvAsync(

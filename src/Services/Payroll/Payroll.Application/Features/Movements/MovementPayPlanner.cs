@@ -12,7 +12,8 @@ namespace Payroll.Application.Features.Movements;
 public static class MovementPayMessages
 {
     public const string FutureDate = "تاريخ نفاذ الحركة لم يحن بعد؛ لا يُطبَّق أثرها المالي قبله";
-    public const string TargetGradeNotFound = "الدرجة المطلوبة غير موجودة في سلّم الرواتب النافذ في تاريخ النفاذ";
+    public const string TargetGradeNotFound = "الدرجة المطلوبة غير موجودة في سلّم الرواتب النافذ في بداية سريان الأثر";
+    public const string CompensationInSettledMonth = "التعويض يمس شهراً محسوماً في الرواتب؛ يحتاج مراجعة يدوية";
     public const string StaleEstimate = "التقدير المعتمد لم يعد صحيحاً؛ يلزم اعتماد جديد";
     public const string MissingEstimate = "لا تقدير معتمد للأثر المالي لهذا النقل؛ يلزم اعتماد جديد";
     public const string ChangedSinceTransfer = "تغيّر ملف الأجر بعد النقل؛ التعويض يحتاج مراجعة يدوية";
@@ -112,20 +113,6 @@ public sealed class MovementPayPlanner(
         // The decision's date itself may fall before the active version: a second transfer in one month finds the first one's version
         // starting on the next month's first day. The date the new version takes is checked below, by the applier's own rule.
 
-        var currentBase = EmployeePayProfileRules.ResolveBaseSalary(profile, profile.PayGrade);
-        var code = string.IsNullOrWhiteSpace(targetGradeCode) ? null : targetGradeCode.Trim();
-        PayGrade? target = null;
-        if (code is not null && !string.Equals(code, profile.PayGrade?.GradeCode, StringComparison.OrdinalIgnoreCase))
-        {
-            target = await GradeInForceAsync(code, effectiveDate, ct);
-            if (target is null)
-                return MovementPayPlan.Refuse(MovementPayMessages.TargetGradeNotFound, effectiveDate);
-        }
-
-        var newBase = target is null ? profile.BaseSalary : MovementPayRules.NewBase(currentBase, target.BaseSalary);
-        if (target is not null && await rules.CheckBoundsAsync(newBase, target.Id, ct) is { } outside)
-            return MovementPayPlan.Refuse(outside, effectiveDate);
-
         // P-6: a month's run reads one version; the version starts on a month's first day, after any month settled for the employee.
         var start = MovementPayRules.FirstCandidateStart(effectiveDate);
         var skipped = 0;
@@ -135,6 +122,21 @@ public sealed class MovementPayPlanner(
                 return MovementPayPlan.Refuse(PayProfileChangeMessages.FrozenMonth(start), effectiveDate);
             start = MovementPayRules.FirstOfNextMonth(start);
         }
+
+        var currentBase = EmployeePayProfileRules.ResolveBaseSalary(profile, profile.PayGrade);
+        var code = string.IsNullOrWhiteSpace(targetGradeCode) ? null : targetGradeCode.Trim();
+        PayGrade? target = null;
+        if (code is not null && !string.Equals(code, profile.PayGrade?.GradeCode, StringComparison.OrdinalIgnoreCase))
+        {
+            // The grade the new version holds: the one in force when the version starts (the pages list today's grades).
+            target = await GradeInForceAsync(code, start, ct);
+            if (target is null)
+                return MovementPayPlan.Refuse(MovementPayMessages.TargetGradeNotFound, effectiveDate);
+        }
+
+        var newBase = target is null ? profile.BaseSalary : MovementPayRules.NewBase(currentBase, target.BaseSalary);
+        if (target is not null && await rules.CheckBoundsAsync(newBase, target.Id, ct) is { } outside)
+            return MovementPayPlan.Refuse(outside, effectiveDate);
 
         // The applier's own check of a system change dated so (an active profile it does not start before): read-only.
         var probe = new PayProfileChangeRequest { EmployeeId = employeeId, Source = PayProfileChangeSource.Transfer, EffectiveFrom = start };
@@ -179,6 +181,22 @@ public sealed class MovementPayPlanner(
             SkipsSettledMonth = start != MovementPayRules.FirstCandidateStart(effectiveDate),
             Pending = MovementPayRules.PendingDifference(newPaid - currentBase, pendingFrom, start, round),
         };
+    }
+
+    /// <summary>
+    /// The first month from <paramref name="from"/> to the current one that is settled for the employee (P-6's definition), or null: a
+    /// compensation dated <paramref name="from"/> would rewrite what such a month paid.
+    /// </summary>
+    public async Task<DateOnly?> FirstSettledMonthFromAsync(Guid employeeId, DateOnly from, CancellationToken ct)
+    {
+        var last = MovementPayRules.FirstOfMonth(calendar.Today);
+        for (var month = MovementPayRules.FirstOfMonth(from); month <= last; month = MovementPayRules.FirstOfNextMonth(month))
+        {
+            if (await rules.FindBlockingRunAsync(employeeId, month, ct) is not null)
+                return month;
+        }
+
+        return null;
     }
 
     /// <summary>The grade of that code in the active scale in force on the date (the latest scale first), as the contract's grade is found.</summary>

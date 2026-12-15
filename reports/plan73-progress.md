@@ -99,6 +99,26 @@ Finished (UTC): 2026-12-15T13:41:29Z
 
 - 15:47–16:05Z after the reboot: unit build 0 errors (4 min 12 s); unit filters (Mov073, Pay059, PayProfileWriters, Iam053, Syr008, Pay055, Fun003) **427/427**; acceptance build 0 errors (27 s); acceptance guards 18/18; unit guards 163/163; `pay059-validate` PASS (the registry entry AC-MOV-73 / rule `seed-settled` had not reached the file before: added); `sep064-validate` PASS. **P4 done** (amended into its commit).
 
+## P5 — the local stacks, the validators, the review (in progress)
+
+Started (UTC): 2026-12-15T15:55:00Z
+
+- Mains power, battery charging; load 5.5; no `rustc`; disk 14 GB free. PLAN-72's `hr-migrate:local` (afa32f49-dirty, 5 GB, no container) removed by its id; PLAN-72's 16 service images listed in `artifacts/plan73/p5-old-images.txt` (removed by id once replaced). The build cache (12.6 GB) is left alone.
+- The helper now holds every built image and the two .NET bases with a sleeping container (`plan73-hold-*`, `--network none`), as PLAN-71 learned.
+- 15:54–16:20Z the 16 service images (labelled 74edb8c3-dirty: the progress file was being edited), each held by a sleeping container `plan73-hold-<service>`: 56–183 s each (hr-core 183 s, payroll 122 s). PLAN-72's 16 images removed by id as each was replaced. Disk 14 → 7 GB: this repository's stale Release outputs (3.2 GB) and its Debug outputs except the acceptance project's removed; **the owner approved** «Prune old cache» (asked 16:0xZ, answered before 17:58Z): `docker builder prune --filter until=20h` reclaimed 2.55 GB.
+- The migrator failed three times under `docker build` (the legacy builder: no buildx here; `COPY --exclude` unsupported) → built with `docker compose build` from a one-service file in the scratchpad (SDK `hrm-local-dotnet-sdk:10.0.400`, runtime `mcr.microsoft.com/dotnet/aspnet:10.0`, held by `plan73-hold-base-aspnet`), started 17:58:33Z.
+- Two scope-count pins (`Ops039KeycloakRealmImportTests`, `AcOps39KeycloakDataProtectionTests`) 10 → 11: this plan adds `payroll.movement-preview` (PLAN-72 met the same pin).
+- **The independent review** (one fresh read-only agent, 15:58–16:10Z, given the spec and the diff only). Findings and what was done:
+  1. *High* — a cancel after Payroll's step was sent but not acknowledged (a timeout; a resume's command still queued) compensated only the acknowledged parties: Payroll's late change stayed. **Fixed:** the saga's compensation also sends Payroll its compensation whenever its step was sent (Payroll's row makes either order safe); integration test `TransferSaga_Cancel_AlsoCompensatesPayroll_WhoseStepWasSentButNotAcknowledged`; AC-MOV-73c now reads Payroll's «nothing applied» row after its cancel.
+  2. *Medium* — the compensation would supersede a raise asked for or scheduled on the transfer's version (the applier supersedes open requests of the version it replaces). **Fixed:** such a request is a later change → «تغيّر ملف الأجر بعد النقل…» (unit test). The forward transfer superseding open requests of the version it replaces is the applier's own rule for a system change (PLAN-53) — kept and documented.
+  3. *Medium* — a compensation dated into a month already settled at the transfer's pay would rewrite what was paid. **Fixed:** refused by name «التعويض يمس شهراً محسوماً في الرواتب؛ يحتاج مراجعة يدوية» (unit test).
+  4. *Low–medium* — a profile storing 0 (paid its grade's value) recorded «before 0», and its compensation faulted. **Fixed:** before/after record the paid base; the compensation restores it explicitly (unit test).
+  5. *Low* — the pending amount uses one base for the stretch: kept as a known limit (recorded, never paid; PAY-H recomputes).
+  6. *Low* — after a stale-estimate fault and its cancel the request stays executed: documented (a new request, a new approval).
+  7. *Low (hardening)* — a Pending row is claimable only because the consumer's transaction rolls a refusal back: kept (the consumers always run inside it; PostgreSQL tests cover concurrent delivery); noted for the report.
+  8. *Low* — the target grade was looked up on the decision's date, the pages list today's: **fixed** — the grade in force when the new version starts (unit test).
+  9. *Test* — 73e counted every impact row while other scenarios' rows may land: **fixed** — rows typed by hand only (Origin 0).
+
 ## Next step
 
 P5 (mains power): disk ≥ 12 GB (free this repository's replaced images by id if short); build 16 service images one at a time + the migrator with the scratchpad helper; start the prod-like stack; journey, AcMov73, Ac06 twice, AcMov72, AcIam50, AcIam53, AcMsg40, AcInt37; acceptance-verify; lab readings; the cycle and settlement stacks (AcPay59, AcSep64); validators; the full Testcontainers step; QA-066 limits; the independent review.

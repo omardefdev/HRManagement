@@ -140,7 +140,7 @@ public sealed class MovementPayEffectService(
         effect.AppliedFrom = plan.StartsFrom;
         effect.ProfileAfterId = staged.NewProfileId;
         effect.PayGradeAfterId = plan.NewGradeId;
-        effect.BaseSalaryAfter = plan.ChangesBase ? plan.NewBase : plan.StoredBase;
+        effect.BaseSalaryAfter = plan.ChangesBase ? plan.NewBase : plan.CurrentBase;
         effect.OrgUnitAfterId = plan.ChangesUnit ? plan.NewOrgUnitId : plan.CurrentOrgUnitId;
         effect.RegimeCodeAfter = plan.ChangesRegime ? plan.NewRegimeCode : plan.CurrentRegimeCode;
         effect.PendingRetroAmount = plan.Pending?.Amount;
@@ -242,6 +242,15 @@ public sealed class MovementPayEffectService(
             .FirstOrDefaultAsync(p => p.EmployeeId == effect.EmployeeId && p.IsActive, ct);
         if (active is null || active.Id != effect.ProfileAfterId)
             throw new MovementPayEffectRefusedException(MovementPayMessages.ChangedSinceTransfer);
+        // A change already asked for or approved against the transfer's version (a raise scheduled for a later month) is a later change
+        // too: the applier would supersede it, so the compensation refuses instead.
+        if (await repository.PayProfileChangeRequests.AsNoTracking().AnyAsync(
+                r => r.EmployeeId == effect.EmployeeId && r.CurrentProfileId == effect.ProfileAfterId
+                     && (r.State == PayProfileChangeState.PendingApproval || r.State == PayProfileChangeState.Scheduled), ct))
+            throw new MovementPayEffectRefusedException(MovementPayMessages.ChangedSinceTransfer);
+        // A month already settled at the transfer's pay is never rewritten (P-6): what it paid stays, and a person decides.
+        if (await planner.FirstSettledMonthFromAsync(effect.EmployeeId, effect.AppliedFrom!.Value, ct) is not null)
+            throw new MovementPayEffectRefusedException(MovementPayMessages.CompensationInSettledMonth);
 
         var changesGrade = effect.PayGradeAfterId != effect.PayGradeBeforeId;
         var changesBase = effect.BaseSalaryAfter != effect.BaseSalaryBefore;
@@ -263,7 +272,7 @@ public sealed class MovementPayEffectService(
                 MovementPayEffect.CompensationReferenceOf(effect.MovementType, effect.MovementRequestId),
                 changesBase ? effect.BaseSalaryBefore : null,
                 changesGrade ? effect.PayGradeBeforeId : null,
-                // P-7: the reverse version starts where the forward one started (in a settled month too, as P-6 placed it).
+                // P-7: the reverse version starts where the forward one started (no month from there is settled: checked above).
                 effect.AppliedFrom!.Value)
             {
                 ProposedOrgUnitId = changesUnit ? effect.OrgUnitBeforeId : null,
@@ -320,7 +329,8 @@ public sealed class MovementPayEffectService(
     {
         effect.ProfileBeforeId = plan.ProfileId;
         effect.PayGradeBeforeId = plan.CurrentGradeId;
-        effect.BaseSalaryBefore = plan.ProfileId is null ? null : plan.StoredBase;
+        // The base the employee was paid (a profile storing 0 is paid its grade's scale value): what a compensation restores, explicitly.
+        effect.BaseSalaryBefore = plan.ProfileId is null ? null : plan.CurrentBase;
         effect.OrgUnitBeforeId = plan.CurrentOrgUnitId;
         effect.RegimeCodeBefore = plan.CurrentRegimeCode;
     }

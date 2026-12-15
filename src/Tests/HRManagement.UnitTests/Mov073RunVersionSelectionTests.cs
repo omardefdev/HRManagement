@@ -105,6 +105,23 @@ public sealed class Mov073RunVersionSelectionTests
     }
 
     [Fact]
+    public async Task The_target_grade_is_the_one_in_force_when_the_new_version_starts()
+    {
+        // The scale starts on 1 January 2026; a transfer decided on 15 December 2025 starts its version on 1 January, when G6 is in force.
+        var h = await new H().SeedAsync();
+
+        await h.ApplyAsync(Mov073PayEffectHarness.Transfer(
+            Guid.NewGuid(), new DateOnly(2025, 12, 15), "G6", approved: new ApprovedPayEstimate("G6", 6_500m, new DateOnly(2026, 1, 1))));
+
+        var (profiles, _, effects, _) = await h.StateAsync();
+        var effect = Assert.Single(effects);
+        Assert.Equal((MovementPayEffectOutcome.Applied, new DateOnly(2026, 1, 1)), (effect.Outcome, effect.AppliedFrom!.Value));
+        // No day before the employee's first version is owed.
+        Assert.Null(effect.PendingRetroAmount);
+        Assert.Equal((6_500m, h.HigherGradeId), (profiles.Active().BaseSalary, profiles.Active().PayGradeId!.Value));
+    }
+
+    [Fact]
     public async Task A_version_in_force_in_the_period_and_a_profile_without_a_change_request_are_taken_as_before()
     {
         var h = await new H().SeedAsync();

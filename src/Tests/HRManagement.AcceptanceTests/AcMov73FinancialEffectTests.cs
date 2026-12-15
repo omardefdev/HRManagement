@@ -58,6 +58,7 @@ public partial class AcMov73FinancialEffectTests
     private const int Applied = 1;
     private const int NoChange = 2;
     private const int Compensated = 2;
+    private const int NothingToUndo = 3;
     private const int SourceTransfer = 4;
     private const int SourceCorrection = 5;
 

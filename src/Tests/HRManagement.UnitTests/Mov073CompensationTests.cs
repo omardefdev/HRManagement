@@ -70,6 +70,79 @@ public sealed class Mov073CompensationTests
     }
 
     [Fact]
+    public async Task A_change_asked_for_against_the_transfers_version_is_a_later_change_the_compensation_faults_and_supersedes_nothing()
+    {
+        var h = await new H().SeedAsync();
+        var request = await TransferAsync(h);
+        // A raise from 1 December, asked for after the transfer (on its version) and not decided yet.
+        var raise = await h.SubmitAsync(7_000m, effectiveFrom: new DateOnly(2026, 12, 1));
+        Assert.True(raise.Success, raise.Error);
+
+        var refused = await Assert.ThrowsAsync<MovementPayEffectRefusedException>(() => h.CompensateAsync(request));
+
+        Assert.Equal(MovementPayMessages.ChangedSinceTransfer, refused.Message);
+        var (profiles, requests, effects, _) = await h.StateAsync();
+        Assert.Equal(6_500m, profiles.Active().BaseSalary);
+        Assert.Equal(PayProfileChangeState.PendingApproval, requests.Single(r => r.Source == PayProfileChangeSource.Manual).State);
+        Assert.DoesNotContain(requests, r => r.SourceReference == $"TransferRequest:{request:D}:compensate");
+        // (The claim the refusal leaves here is rolled back with the consumer's transaction on PostgreSQL.)
+        Assert.NotEqual(MovementPayCompensation.Compensated, Assert.Single(effects).Compensation);
+    }
+
+    [Fact]
+    public async Task A_month_settled_at_the_transfers_pay_is_not_rewritten_the_compensation_faults_by_name()
+    {
+        var h = await new H().SeedAsync();
+        var request = await TransferAsync(h);
+        await using (var db = h.Db())
+        {
+            // November's regular run, approved at the new base, before the compensation came.
+            db.PayrollRuns.Add(new Payroll.Domain.Entities.PayrollRun
+            {
+                PeriodStart = new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc),
+                PeriodEnd = new DateTime(2026, 11, 30, 0, 0, 0, DateTimeKind.Utc),
+                RunDate = new DateTime(2026, 11, 14, 0, 0, 0, DateTimeKind.Utc),
+                RunType = PayrollRunType.Regular,
+                Status = PayrollRunStatus.Approved,
+            });
+            await db.SaveChangesAsync();
+        }
+
+        var refused = await Assert.ThrowsAsync<MovementPayEffectRefusedException>(() => h.CompensateAsync(request));
+
+        Assert.Equal(MovementPayMessages.CompensationInSettledMonth, refused.Message);
+        var (profiles, requests, effects, _) = await h.StateAsync();
+        Assert.Equal(6_500m, profiles.Active().BaseSalary);
+        Assert.DoesNotContain(requests, r => r.SourceReference == $"TransferRequest:{request:D}:compensate");
+        // (The claim the refusal leaves here is rolled back with the consumer's transaction on PostgreSQL.)
+        Assert.NotEqual(MovementPayCompensation.Compensated, Assert.Single(effects).Compensation);
+    }
+
+    [Fact]
+    public async Task A_profile_paid_its_grades_value_is_recorded_at_that_value_and_restored_to_it()
+    {
+        var h = await new H().SeedAsync();
+        await using (var db = h.Db())
+        {
+            // The profile stores no base: it is paid G5's scale value, 4,500.
+            var profile = await db.EmployeePayProfiles.SingleAsync(p => p.Id == h.ProfileId);
+            profile.BaseSalary = 0m;
+            await db.SaveChangesAsync();
+        }
+
+        var request = await TransferAsync(h);
+        var compensated = await h.CompensateAsync(request);
+
+        var (profiles, requests, effects, _) = await h.StateAsync();
+        var effect = Assert.Single(effects);
+        Assert.Equal((4_500m, 6_500m, MovementPayCompensation.Compensated), (effect.BaseSalaryBefore!.Value, effect.BaseSalaryAfter!.Value, effect.Compensation));
+        var reverse = requests.Single(r => r.Source == PayProfileChangeSource.Correction);
+        Assert.Equal($"payroll:transfer-compensate:{reverse.Id:D}", compensated.Evidence);
+        var active = profiles.Active();
+        Assert.Equal((4_500m, h.GradeId), (active.BaseSalary, active.PayGradeId!.Value));
+    }
+
+    [Fact]
     public async Task No_row_is_nothing_to_undo_and_a_late_forward_step_then_applies_nothing()
     {
         var h = await new H().SeedAsync();

@@ -215,13 +215,15 @@ public partial class AcMov73FinancialEffectTests
         var staleAfter = await ActiveProfileAsync(stale.EmployeeId);
         var staleEffect = await Pay($"SELECT count(*)::text FROM \"MovementPayEffects\" WHERE \"MovementRequestId\"='{staleTransfer:D}';");
         var cancelled = await CancelInterventionAsync(movements, staleTransfer);
+        // The cancel compensates Payroll too (its step was sent): it records that nothing was applied, so a late command applies nothing.
+        var staleEffectAfterCancel = await EffectAsync(staleTransfer);
         var deleted = await DeleteOwnGradeAsync(processor, payrollApprover, "73c3-delete", own);
 
         var checks = new
         {
             inside = new { saga = insideSaga, effect = string.Join('|', insideEffect), version = insideVersion, before = new { insideBefore.GradeCode, insideBefore.Base }, after = new { insideAfter.GradeCode, insideAfter.Base, insideAfter.Unit } },
             bounds = new { lower = lower.Code, refusedOnPanel = boundsPage.Says("data-movement-pay-estimate=\"refused\""), approvalAlerts = boundsApproval.Alerts, status = boundsStatus },
-            stale = new { grade = own.Code, stored = staleStored, saga = staleSaga, counts = staleCounts, baseAfter = staleAfter.Base, effectRows = staleEffect, interventionCancelled = cancelled, gradeDeleted = deleted },
+            stale = new { grade = own.Code, stored = staleStored, saga = staleSaga, counts = staleCounts, baseAfter = staleAfter.Base, effectRows = staleEffect, interventionCancelled = cancelled, effectAfterCancel = staleEffectAfterCancel, gradeDeleted = deleted },
         };
         s.Checks(checks);
         Assert.StartsWith("Completed", insideSaga, StringComparison.Ordinal);
@@ -235,6 +237,7 @@ public partial class AcMov73FinancialEffectTests
         Assert.Equal(staleCountsBefore, staleCounts);
         Assert.Equal((staleProfile.Base, "0"), (staleAfter.Base, staleEffect));
         Assert.True(cancelled && deleted, $"73c3: the clean-up: intervention {cancelled}, grade {deleted}");
+        Assert.Equal($"{NoChange}||||{NothingToUndo}|0", staleEffectAfterCancel);
         s.Recorder.WriteResult("Pass");
     }
 
@@ -319,11 +322,12 @@ public partial class AcMov73FinancialEffectTests
             """);
         using var movements = await ScreenSession.OpenAsync(Movements, s.Recorder);
         using var approver = await ScreenSession.OpenAsync(Approver, s.Recorder);
-        var impactsBefore = await Mov("SELECT count(*)::text FROM \"TransferFinancialImpacts\";");
+        // Rows typed by hand (Origin 0), the only kind the free page wrote: Payroll's rows of the other scenarios may land meanwhile.
+        var impactsBefore = await Mov("SELECT count(*)::text FROM \"TransferFinancialImpacts\" WHERE \"Origin\" = 0;");
         var getCreate = await movements.GetAsync("73e-get-create", "ui/hr-movements/TransferFinancialImpacts/Create");
         var postCreate = await movements.PostAsync("73e-post-create", "ui/hr-movements/TransferFinancialImpacts", "ui/hr-movements/TransferFinancialImpacts/Create",
             new Dictionary<string, string> { ["TransferRequestId"] = Guid.NewGuid().ToString("D"), ["EmployeeId"] = Guid.NewGuid().ToString("D"), ["SalaryChange"] = "999999" });
-        var impactsAfterPost = await Mov("SELECT count(*)::text FROM \"TransferFinancialImpacts\";");
+        var impactsAfterPost = await Mov("SELECT count(*)::text FROM \"TransferFinancialImpacts\" WHERE \"Origin\" = 0;");
 
         var copy = await HireAsync(s, "e", Today.AddDays(-45));
         var before = await ActiveProfileAsync(copy.EmployeeId);

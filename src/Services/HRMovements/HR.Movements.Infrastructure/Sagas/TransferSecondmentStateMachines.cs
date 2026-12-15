@@ -263,6 +263,14 @@ public class TransferStateMachine : MassTransitStateMachine<TransferSagaState>
     {
         var completed = Split(ctx.Saga.CompletedParties);
         completed.Reverse();
+        // PLAN-73: Payroll's step may have applied the pay change after the saga stopped waiting (a timeout, or a resume's command still
+        // queued) — its acknowledgement then lands in AwaitingIntervention and is ignored. Payroll is compensated whenever its step was
+        // sent: its compensation finds the applied change and undoes it, or records that nothing was applied so a late command applies
+        // nothing (one row per request, either order).
+        var pending = Split(ctx.Saga.PendingParties);
+        if (pending.Contains(ProcessParties.Payroll, StringComparer.OrdinalIgnoreCase)
+            && !completed.Contains(ProcessParties.Payroll, StringComparer.OrdinalIgnoreCase))
+            completed.Insert(0, ProcessParties.Payroll);
         ctx.Saga.PendingParties = string.Join(',', completed);
         ctx.Saga.CompletedParties = "";
         ctx.Saga.UpdatedAt = DateTime.UtcNow;
