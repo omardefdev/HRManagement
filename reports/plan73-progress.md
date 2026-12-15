@@ -99,7 +99,7 @@ Finished (UTC): 2026-12-15T13:41:29Z
 
 - 15:47–16:05Z after the reboot: unit build 0 errors (4 min 12 s); unit filters (Mov073, Pay059, PayProfileWriters, Iam053, Syr008, Pay055, Fun003) **427/427**; acceptance build 0 errors (27 s); acceptance guards 18/18; unit guards 163/163; `pay059-validate` PASS (the registry entry AC-MOV-73 / rule `seed-settled` had not reached the file before: added); `sep064-validate` PASS. **P4 done** (amended into its commit).
 
-## P5 — the local stacks, the validators, the review (in progress)
+## P5 — the local stacks, the validators, the review (done)
 
 Started (UTC): 2026-12-15T15:55:00Z
 
@@ -124,10 +124,27 @@ Started (UTC): 2026-12-15T15:55:00Z
 - Chain try 1 (18:40Z) stopped: the runner had not exported the gateway client's secret and the database passwords from `.env` (as `acceptance-run-all.ps1` does) — every class failed at its first token, nothing written; runner fixed.
 - **Chain try 2 (18:41–18:52Z) on stack 1:** journey 1/1 (40 s); AC-INT-37 8/8 (152 s); **AC-MOV-73 5/6** — 73c failed in the class's own helper (`reason[..48]` on a 47-character text for step «73c3»); AC-06 1/1 twice; AC-MOV-72 6/6 (45 s); AC-IAM-50 5/5 (158 s); **AC-IAM-53 3/5** — 53a «calculating the month's run answered 500», 53d blocked by it; AC-MSG-40 8/8 (109 s).
 - **AC-IAM-53a's 500 is this plan's defect:** `PayrollRunInputSnapshots.ProfileVersion` is varchar(128); the text (`ComputeProfileVersion`) wrote the end date in round-trip form, empty for the active versions a run read before; P1's selection makes a month before a transfer's version read the closed version it replaced → 134 characters → `22001 value too long` → the run's start answered 500 (AC-MOV-73's hires had versions from 1 January). **Fixed:** the end written as a date (a version in force keeps exactly its old text; the longest closed text is 125). Unit test (length, and the old text unchanged) and a PostgreSQL test (`The_month_before_a_transfers_version_snapshots_the_closed_version_it_replaced`). The class's helper fixed too (`ChangeReason`).
+- 18:53Z stack 1 reset (`acceptance-reset.ps1`: its containers and volumes only; the holds are labelled plan73-hold). payroll-web rebuilt from ad1ecaf9 (99 s). This session's first image build's 82 cache records (15:54–16:20Z, nothing else built here since) pruned by id: 3.7 → 11 GB. **Stack 2** (fresh, prod-like, -NoBuild) started 18:55:46Z.
+- **Stack 2 ready 18:55:46 → 19:09:50Z (14 min 4 s), verification 69/69 Pass. Chain 2 (19:11:09–19:22:19Z), every class green: journey 1/1 (45 s); AC-INT-37 8/8 (166 s); AC-MOV-73 6/6 (122 s: a 11 s, b 20 s, c 39 s, d 11 s, e 12 s, f 20 s); AC-06 1/1 (9 s); AC-MOV-72 6/6 (28 s); AC-IAM-50 5/5 (151 s); AC-IAM-53 5/5 (28 s — after AC-MOV-73 on the same stack: the snapshot fix holds); AC-MSG-40 8/8 (108 s); AC-06 again 1/1 (12 s). 41/41.** Evidence under `artifacts/plan73/runs/s2-*` (never committed).
+- Stack 2 end checks (read-only, 19:23Z): 15 services `/health/ready` 200 and `/metrics` 200, no `db_command_without_tenant_total` sample, no «ran with no agency» line; payroll-web: no `movement_pay_effect_missing_total` and no `movement_legacy_message_total` sample. payroll_db: movement adjustments 0; effects Transfer Applied 7 (+1 compensated), NoChange 2 (+1 «nothing to undo» — 73c's cancel), Secondment NoChange 2; applied transfer/correction requests without their version 0; `Transfer-` snapshots 0; pending rows 3 (270,967.73, recorded, unpaid); no effect without an agency (`artifacts/plan73/p5-stack2-*.txt`).
+- `acceptance-verify.ps1` after the runs: 41/69 — as in PLAN-72: the seeded counts differ by the rows the classes add, DATA-EMP-STATUS/SITES/TENANT-VOLUMES from the same rows, BASELINE-02 (the gateway's audit is not empty after runs), and the integrity checks PLAN-68 recorded as pre-existing: TENANT-01/02 = 8 hr_core_db.AuditLogs rows with an empty agency (recruitment's CreateCriteriaVersion ×7 and DeclareCoi ×1: the journey and AC-MOV-73's six hires through recruitment; code this plan does not touch), REF-01 = AC-INT-37c's card requests for its random employee.
+- 19:23Z stack 2 reset. **Stack 3 (the cycle stack: fresh prod-like) 19:23 → 19:37:01Z, verification Pass.** The session then stopped for about two hours (resumed 21:44Z; mains power, the stack still up, disk 9.7 GB); AC-PAY-59 started 21:45Z.
+- **AC-PAY-59 1/1 on the cycle stack (21:44:34–21:51:07Z, 6 min 33 s)**; stack 3 reset. **Stack 4 (settlement) 21:51 → 22:05:21Z, verification Pass; AC-SEP-64 9/9 (22:05:21–22:09:03Z, 3 min 42 s)**; stack 4 reset (no hrm-acceptance container or volume left).
+- QA-066: the prodlike job took 40 min on PR #78; AC-MOV-73 adds about 3 min on a runner: 1.5 × 43 ≈ 65 < 85 — the limits unchanged, a note in `ci.yml` beside PLAN-71's.
+- Validators (files only, 22:10–22:14Z): iam050..053, lva057, pay054, pay055, pay056, pay058, pay059, sep060..064, ux067, syr001, syr003, int037-wiring-check, v1-doc-truth-validate, pol049 (-SkipTests), vps/lint-compose — **all exit 0**; the rewritten testdata/syr00{1,3,8}/out restored.
+- Unit build 0 errors (4 min 20 s); the plan's filters and the guards (Mov073, Pay059, PayProfileWriters, Iam053, Syr008, Pay055, Fun003, Pay003, Pay056, Qa066, CiStepsParity, AcceptanceSkipPattern, ScriptInvocation, VpsCheck, InterfaceTextGuard, GuardSelf, OutboxPublishOrdering, ProductionWiring, Sep063Saga, SagaPartyCompensation) **901/901**.
+- The Release build (-warnaserror) and the full Testcontainers step are steps of the local CI run in P6 (`scripts/ci/steps.json`): run there once, not twice.
+- origin/main 9b551e2a unchanged (contained).
+
+Finished P5 (UTC): 2026-12-15T22:16:00Z
+
+## P6 — CI locally in a fresh clone, the release branch, the PR (in progress)
+
+Started (UTC): 2026-12-15T22:16:00Z
 
 ## Next step
 
-P5 (mains power): disk ≥ 12 GB (free this repository's replaced images by id if short); build 16 service images one at a time + the migrator with the scratchpad helper; start the prod-like stack; journey, AcMov73, Ac06 twice, AcMov72, AcIam50, AcIam53, AcMsg40, AcInt37; acceptance-verify; lab readings; the cycle and settlement stacks (AcPay59, AcSep64); validators; the full Testcontainers step; QA-066 limits; the independent review.
+P6: the local CI steps in a fresh `git clone --local` (compiler servers and node reuse off, `dotnet build-server shutdown` first; skip `Verify Docker builds`), then prepush, release/plan-73 = origin/main + this branch `--no-ff` + `reports/plan73-pr.md`, push with the owner's token, `gh pr create`, wait for the checks.
 
 ## Next step (old, P3)
 
