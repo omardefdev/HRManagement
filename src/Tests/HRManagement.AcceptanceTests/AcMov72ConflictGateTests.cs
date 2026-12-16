@@ -384,14 +384,16 @@ public class AcMov72ConflictGateTests
     [SkippableFact]
     public async Task AcMov72e_a_pending_promotion_meets_a_transfer_between_two_regimes_and_never_a_secondment()
     {
-        var s = await StartAsync("72e", "A pending promotion and a secondment are both approved; a pending promotion and a transfer between two service regimes: the transfer is refused with the reason", Central, Movements, Approver);
+        var s = await StartAsync("72e", "A pending promotion never meets a secondment; a pending promotion and a transfer between two service regimes: the transfer is refused with the reason", Central, Movements, Approver);
         s.Steps($"""
             1. A hire of agency A's HQ, his record classified law50.
-            2. a-movements records a promotion (grade 4 -> 5, effective today + 30): pending, an open movement (D-72-1).
+            2. a-movements records a promotion (to the lowest grade above his in Payroll's scale, effective today + 30 — PLAN-74: the grade
+               is read from Payroll, nothing typed): pending, an open movement (D-72-1).
             3. A secondment from today + 1 to today + 30: approved (a pending promotion does not stop a temporary movement); then the
-               promotion is approved too (a secondment does not stop it).
+               promotion's approval meets no conflict with the secondment (D-72-2 names no rule between them): PLAN-74 refuses it only
+               by its own eligibility (a new hire's time in the grade), never by the secondment; it stays pending.
             4. A transfer law50 -> law53 with its decision reference, effective today + 40 (after the secondment): its approval is refused
-               with «{PromotionMeetsCrossRegime}» naming the promotion (approved, not executed: still open); it stays pending.
+               with «{PromotionMeetsCrossRegime}» naming the promotion (pending: still open); it stays pending.
             """);
         var employee = await HireAsync(s, "72e");
         using var movements = await ScreenSession.OpenAsync(Movements, s.Recorder);
@@ -399,13 +401,17 @@ public class AcMov72ConflictGateTests
         s.Before(new { employee });
 
         var decision = $"MOV72E-{Guid.NewGuid():N}"[..20];
-        var created = await movements.PostAsync("72e-promotion", "ui/hr-movements/PromotionRequests/Create", "ui/hr-movements/PromotionRequests/Create",
+        // PLAN-74 (P-13): the target is a grade Payroll lists above his (the form reads his grade itself; no number is typed).
+        var profile = await AcMov73FinancialEffectTests.ActiveProfileAsync(employee);
+        var grades = await AcMov73FinancialEffectTests.GradesAsync();
+        var current = grades.Single(c => string.Equals(c.Code, profile.GradeCode, StringComparison.OrdinalIgnoreCase)).Base;
+        var higher = grades.Where(g => g.Base > current).OrderBy(g => g.Base).FirstOrDefault();
+        AcceptanceGate.RequireData(s.Recorder, higher is not null, "لا درجة أعلى من درجة الموظف في سلّم الجهة A", "Agency A's scale has no grade above the hire's.");
+        var created = await movements.PostAsync("72e-promotion", $"ui/hr-movements/PromotionRequests/Create?employeeId={employee:D}", "ui/hr-movements/PromotionRequests/Create",
             new Dictionary<string, string>
             {
                 ["EmployeeId"] = employee.ToString("D"),
-                ["FromGrade"] = "4",
-                ["ToGrade"] = "5",
-                ["FromStep"] = "1",
+                ["ToGradeCode"] = higher!.Code,
                 ["ToStep"] = "1",
                 ["TransitionDecisionRef"] = decision,
                 ["EffectiveDate"] = Iso(Today.AddDays(30))
@@ -434,7 +440,11 @@ public class AcMov72ConflictGateTests
             promotionReference = Reference(promotion)
         };
         s.Checks(checks);
-        Assert.Equal(("1|false", "1|false", "0|false", "law50->law53"), (checks.promotion, checks.secondment, checks.crossTransfer, checks.crossRegimes));
+        // PLAN-74: the promotion stays pending — refused by its own eligibility (the time in the grade), never by the approved secondment.
+        Assert.Equal(("0|false", "1|false", "0|false", "law50->law53"), (checks.promotion, checks.secondment, checks.crossTransfer, checks.crossRegimes));
+        Assert.Contains("مدة الإشغال في الدرجة", promotionApproval.Alerts, StringComparison.Ordinal);
+        Assert.DoesNotContain(Reference(secondment), promotionApproval.Alerts, StringComparison.Ordinal);
+        Assert.DoesNotContain(TransferMeetsTemporary, promotionApproval.Alerts, StringComparison.Ordinal);
         Assert.Contains(PromotionMeetsCrossRegime, refused.Alerts, StringComparison.Ordinal);
         Assert.Contains(Reference(promotion), refused.Alerts, StringComparison.Ordinal);
         s.Recorder.WriteResult("Pass");

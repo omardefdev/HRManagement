@@ -167,16 +167,20 @@ public class AcIam50ApproverReachDelegationTests
         var s = await StartAsync(Ac, "50a", "AC-IAM-50a: the approver alone approves a transfer and a promotion through the gateway; refused on create and execute; hr-movements refused on approve",
             Movements, Approver, "a-directory-checker");
         s.Steps("""
-            1. a-movements creates a transfer and a promotion (the creator role). Setup by psql, as AC-S2S-42 does: the promoted
-               employee's active employment record names law50, the regime whose promotion rules the create checks.
+            1. a-movements creates a transfer and a promotion (the creator role; PLAN-74: the target a grade Payroll lists above his). Setup
+               by psql, as AC-S2S-42 does: the promoted employee's active employment record names law50, the regime whose promotion rules
+               the create checks.
             2. a-management-approver (hr-management-approver only) opens the transfers list (pending by default) and the details through the
-               gateway (200), approves the transfer → Approved with a TransferApproval row in his name, and approves the promotion → Approved.
+               gateway (200), approves the transfer → Approved with a TransferApproval row in his name, and decides the promotion — never 403:
+               approved, or refused by the promotion's own eligibility, named (PLAN-74); an approved one is cancelled at the end, so its
+               held position is free again.
             3. Negative: the approver's POST TransferRequests/Create and POST Execute → 403, nothing changes.
             4. Negative: a-movements approves a transfer that another user (a-directory-checker, hr-admin) created → 403, still Pending.
             """);
         var approverSub = await ClaimAsync(Approver, "sub");
         var transfer = await TransferAsync(s, "50a-transfer");
         string? other = null;
+        string? approvedPromotion = null;
         try
         {
             var employee = await Sql(
@@ -185,9 +189,12 @@ public class AcIam50ApproverReachDelegationTests
             Assert.True(Guid.TryParse(employee, out _), "50a: no active employee with an open employment record in agency A.");
             await Sql($"UPDATE \"EmploymentRecords\" SET \"LegalRegimeId\"='law50' WHERE \"EmployeeId\"='{employee}' AND \"EndDate\" IS NULL AND \"LegalRegimeId\" IS NULL; SELECT 1;");
             var day = DateTime.UtcNow.Date.AddDays(60);
-            await s[Movements].PostAsync("50a-promotion", "ui/hr-movements/PromotionRequests/Create", "ui/hr-movements/PromotionRequests/Create",
+            // PLAN-74 (P-13): the target is a grade Payroll lists above his (the form reads his grade itself; no number is typed) — one no
+            // free position of his unit holds, so the approval below holds no seeded position.
+            var target = await PromotionTargetAsync(s, Guid.Parse(employee), DateOnly.FromDateTime(day));
+            await s[Movements].PostAsync("50a-promotion", $"ui/hr-movements/PromotionRequests/Create?employeeId={employee}", "ui/hr-movements/PromotionRequests/Create",
             [
-                new("EmployeeId", employee), new("FromGrade", "4"), new("ToGrade", "5"), new("FromStep", "1"), new("ToStep", "1"),
+                new("EmployeeId", employee), new("ToGradeCode", target), new("ToStep", "1"),
             new("TransitionDecisionRef", "IAM50-DEC-1"), new("EffectiveDate", day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))
             ]);
             var promotion = await MovementsSql($"SELECT \"Id\" FROM \"PromotionRequests\" WHERE \"TransitionDecisionRef\"='IAM50-DEC-1' AND \"Status\"=0 ORDER BY \"CreatedAt\" DESC LIMIT 1;");
@@ -202,9 +209,15 @@ public class AcIam50ApproverReachDelegationTests
                 $"ui/hr-movements/TransferRequests/Details/{transfer}", []);
             Assert.Equal("1", await TransferStatusAsync(transfer));
             Assert.Equal(approverSub, await MovementsSql($"SELECT \"ApprovedBy\"::text FROM \"TransferApprovals\" WHERE \"TransferRequestId\"='{transfer}';"));
-            await s[Approver].PostAsync("50a-approve-promotion", $"ui/hr-movements/PromotionRequests/Approve/{promotion}",
+            var (promotionApproval, promotionHtml) = await s[Approver].PostWithStatusAsync("50a-approve-promotion", $"ui/hr-movements/PromotionRequests/Approve/{promotion}",
                 $"ui/hr-movements/PromotionRequests/Details/{promotion}", []);
-            Assert.Equal("1", await MovementsSql($"SELECT \"Status\"::text FROM \"PromotionRequests\" WHERE \"Id\"='{promotion}';"));
+            // PLAN-74: the approver reaches the promotion's approval (never 403) and the decision is his: approved, or refused by the
+            // promotion's own eligibility, named (the vacancy of a grade no free position holds) — not by who he is.
+            Assert.NotEqual(HttpStatusCode.Forbidden, promotionApproval);
+            var promotionStatus = await MovementsSql($"SELECT \"Status\"::text FROM \"PromotionRequests\" WHERE \"Id\"='{promotion}';");
+            Assert.True(promotionStatus == "1" || promotionHtml.Contains(AcMov74PromotionTests.NoVacancy, StringComparison.Ordinal),
+                $"50a: the promotion's approval was neither made nor refused by its eligibility ({promotionStatus}).");
+            approvedPromotion = promotionStatus == "1" ? promotion : null;
 
             var transfersBefore = await MovementsSql("SELECT count(*)::text FROM \"TransferRequests\";");
             var (create, _) = await s[Approver].PostWithStatusAsync("50a-create-refused", "ui/hr-movements/TransferRequests/Create",
@@ -230,9 +243,34 @@ public class AcIam50ApproverReachDelegationTests
             await CancelAsync(s, "50a-cancel-transfer", transfer);
             if (other is not null)
                 await CancelAsync(s, "50a-cancel-other", other);
+            // PLAN-74: an approved promotion holds a position; cancelled (with its reason), it releases it for every later class.
+            if (approvedPromotion is not null)
+                await s[Movements].PostAsync("50a-cancel-promotion", $"ui/hr-movements/PromotionRequests/Cancel/{approvedPromotion}",
+                    $"ui/hr-movements/PromotionRequests/Details/{approvedPromotion}", [new("reason", "AC-IAM-50a: انتهى الاختبار")]);
         }
 
         s.Recorder.WriteResult("Pass");
+    }
+
+    /// <summary>
+    /// PLAN-74: a grade of Payroll's scale above the employee's, preferably one no free position of his unit or above holds (the approval
+    /// then holds nothing seeded).
+    /// </summary>
+    private static async Task<string> PromotionTargetAsync(RecruitmentSession s, Guid employee, DateOnly effective)
+    {
+        var profile = await AcMov73FinancialEffectTests.ActiveProfileAsync(employee);
+        var grades = await AcMov73FinancialEffectTests.GradesAsync();
+        var current = grades.Single(g => string.Equals(g.Code, profile.GradeCode, StringComparison.OrdinalIgnoreCase)).Base;
+        var unit = Guid.Parse(await Sql($"SELECT \"PrimaryOrgUnitId\"::text FROM \"Employees\" WHERE \"Id\"='{employee:D}';"));
+        var higher = grades.Where(g => g.Base > current).OrderBy(g => g.Base).ToList();
+        AcceptanceGate.RequireData(s.Recorder, higher.Count > 0, "لا درجة أعلى من درجة الموظف في سلّم الجهة A", "Agency A's scale has no grade above the employee's.");
+        foreach (var grade in higher)
+        {
+            if (await AcMov74PromotionTests.FreeInChainAsync(unit, grade.Code, effective.Year) == 0)
+                return grade.Code;
+        }
+
+        return higher[0].Code;
     }
 
     /// <summary>A transfer created by another user who may create one (hr-admin).</summary>

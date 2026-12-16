@@ -175,3 +175,24 @@ Platform MDM rows are read-only; agency overlays are created on the current tena
 - `FundedPositionCodeService` numbers a draft with `TenantId = Guid.Empty` in the session's tenant; the budget year is formatted
   with the invariant culture. Proved on PostgreSQL as a non-owner role under forced row security, many positions at once over two
   budget years (`Ten048FundedPositionRealCodeServiceTests`), and through the change applier (`Est002`).
+
+## «Free», the promotion's hold and the occupancy by a promotion (PLAN-74)
+
+- **One definition of «free»** (`FundedPositionAvailability.IsFree`, and `FreePositions.Query` for readers in bulk): `Vacant`, no
+  occupant, no requisition in a blocking status (`Draft`, `PendingApproval`, `Approved`, `Published`), **no promotion's active
+  hold**, and — when the reader names one — the budget year. Recruitment's picker and requisition form, a separation's
+  compensation, a reinstatement and the promotion all read it.
+- **The hold** (`PromotionPositionHolds`, migration `MOV074_PositionHolds`, a tenant table with `ENABLE` and `FORCE` row
+  security): an approved promotion's command (`IHoldPromotionPosition`, sent through the outbox with the approval) takes the
+  nearest free position of the target grade — the employee's unit, then its ancestors, then by position code — in the budget
+  year of the decision's date, under a lock of the position's row (`FOR UPDATE`, taken by a requisition's save too). Two unique
+  indexes: one hold per request (`UX_PromotionPositionHolds_OnePerRequest`) and one held row per position
+  (`UX_PromotionPositionHolds_OneHeldPerPosition`). No position left → `IPromotionPositionHoldRefused` («لم يعد في الدرجة
+  المستهدفة منصب شاغر») and the request returns to «مقدَّم». A requisition never takes a held position.
+- **The release:** a rejection or a cancellation of the promotion (`IReleasePromotionPosition`) marks the hold `Released`; a
+  release that arrives before its hold leaves a released row, so the late hold takes nothing.
+- **The occupancy by a promotion:** on `IPromotionExecuted` (version 2), HR.Core turns the hold into the employee's occupancy
+  (`Occupied`, the occupant set) and vacates the position the employee held before, in one save — never an employee in two
+  positions or a position held twice. A version 1 message (before PLAN-74) changes no position.
+- **Tests:** `Mov074PositionHoldPostgresTests` (the hold, the race with a requisition, the release before the hold, the
+  occupancy, as `hr_core_app` under forced row security); `AC-MOV-74`.
