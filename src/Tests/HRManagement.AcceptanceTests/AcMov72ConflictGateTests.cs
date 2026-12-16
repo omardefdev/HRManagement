@@ -384,69 +384,68 @@ public class AcMov72ConflictGateTests
     [SkippableFact]
     public async Task AcMov72e_a_pending_promotion_meets_a_transfer_between_two_regimes_and_never_a_secondment()
     {
-        var s = await StartAsync("72e", "A pending promotion never meets a secondment; a pending promotion and a transfer between two service regimes: the transfer is refused with the reason", Central, Movements, Approver);
+        var s = await StartAsync("72e", "A promotion and a secondment are both approved; an open promotion and a transfer between two service regimes: the transfer is refused with the reason", Central, Movements, Approver);
         s.Steps($"""
-            1. A hire of agency A's HQ, his record classified law50.
-            2. a-movements records a promotion (to the lowest grade above his in Payroll's scale, effective today + 30 — PLAN-74: the grade
-               is read from Payroll, nothing typed): pending, an open movement (D-72-1).
+            1. An employee of agency A made by the hire path 25 months ago (PLAN-74: eligible — the time in the grade measured to the
+               decision's date), his record classified law50; central-a adds a vacant funded position of the lowest grade above his
+               in Payroll's scale, in his unit, through the establishment's two-step approval.
+            2. a-movements records a promotion to that grade, effective today (the grade read from Payroll, nothing typed): pending,
+               an open movement (D-72-1).
             3. A secondment from today + 1 to today + 30: approved (a pending promotion does not stop a temporary movement); then the
-               promotion's approval meets no conflict with the secondment (D-72-2 names no rule between them): PLAN-74 refuses it only
-               by its own eligibility (a new hire's time in the grade), never by the secondment; it stays pending.
+               promotion's approval meets the approved secondment and passes (D-72-2 names no rule between them): approved, its
+               position held.
             4. A transfer law50 -> law53 with its decision reference, effective today + 40 (after the secondment): its approval is refused
-               with «{PromotionMeetsCrossRegime}» naming the promotion (pending: still open); it stays pending.
+               with «{PromotionMeetsCrossRegime}» naming the promotion (approved, not executed: still open); it stays pending.
+            5. The promotion is cancelled with its reason at the end (its hold released), so the position is free again.
             """);
-        var employee = await HireAsync(s, "72e");
+        // PLAN-74 (review M2): an employee the promotion's own rules admit, so its approval reaches the conflict table as before.
+        var (copy, _, targets) = await AcMov74PromotionTests.EligibleEmployeeAsync(s.Recorder, "72e", Today);
+        var employee = copy.EmployeeId;
+        // Stated precondition (SQL), as this class's own hire: the record classified law50 (the cross-regime transfer's source).
+        await AcceptancePayrollRegime.ClassifyEmployeeRecordAsync(TenantA, employee, "law50");
+        var position = await AcMov74PromotionTests.PositionAsync(s.Recorder, "72e-position", copy.OrgUnitId, targets[0], Today.Year);
         using var movements = await ScreenSession.OpenAsync(Movements, s.Recorder);
         using var approver = await ScreenSession.OpenAsync(Approver, s.Recorder);
-        s.Before(new { employee });
+        s.Before(new { employee, target = targets[0].Code, position = position.Code });
 
-        var decision = $"MOV72E-{Guid.NewGuid():N}"[..20];
-        // PLAN-74 (P-13): the target is a grade Payroll lists above his (the form reads his grade itself; no number is typed).
-        var profile = await AcMov73FinancialEffectTests.ActiveProfileAsync(employee);
-        var grades = await AcMov73FinancialEffectTests.GradesAsync();
-        var current = grades.Single(c => string.Equals(c.Code, profile.GradeCode, StringComparison.OrdinalIgnoreCase)).Base;
-        var higher = grades.Where(g => g.Base > current).OrderBy(g => g.Base).FirstOrDefault();
-        AcceptanceGate.RequireData(s.Recorder, higher is not null, "لا درجة أعلى من درجة الموظف في سلّم الجهة A", "Agency A's scale has no grade above the hire's.");
-        var created = await movements.PostAsync("72e-promotion", $"ui/hr-movements/PromotionRequests/Create?employeeId={employee:D}", "ui/hr-movements/PromotionRequests/Create",
-            new Dictionary<string, string>
-            {
-                ["EmployeeId"] = employee.ToString("D"),
-                ["ToGradeCode"] = higher!.Code,
-                ["ToStep"] = "1",
-                ["TransitionDecisionRef"] = decision,
-                ["EffectiveDate"] = Iso(Today.AddDays(30))
-            });
-        var promotionText = await Db(MovementsDb, $"SELECT COALESCE((SELECT \"Id\"::text FROM \"PromotionRequests\" WHERE \"TransitionDecisionRef\"='{decision}'), '');");
-        Assert.True(Guid.TryParse(promotionText, out var promotion), $"72e: the promotion was not recorded: {(int)created.Status} {created.Alerts}");
-
-        var secondment = await SecondmentAsync(movements, "72e-secondment", employee, Today.AddDays(1), Today.AddDays(30));
-        var secondmentApproval = await ApproveAsync(approver, "72e-approve-secondment", "SecondmentRequests", secondment);
-        // Both approved: the promotion's approval meets the approved secondment and passes (D-72-2 names no rule between them).
-        var promotionApproval = await ApproveAsync(approver, "72e-approve-promotion", "PromotionRequests", promotion);
-        var cross = await TransferAsync(movements, "72e-transfer-cross", employee, AcceptanceSeedIds.HqOrgUnitId, AcceptanceSeedIds.Br1OrgUnitId,
-            Today.AddDays(40), target: "law53", decision: $"MOV72E-T-{Guid.NewGuid():N}"[..20]);
-        var refused = await ApproveAsync(approver, "72e-approve-cross", "TransferRequests", cross);
-
-        var checks = new
+        var promotion = await AcMov74PromotionTests.RecordedPromotionAsync(movements, "72e-promotion", employee, targets[0].Code, Today);
+        try
         {
-            employee,
-            promotion = await StatusAsync("PromotionRequests", promotion),
-            secondment = await StatusAsync("SecondmentRequests", secondment),
-            secondmentAlerts = secondmentApproval.Alerts,
-            promotionAlerts = promotionApproval.Alerts,
-            crossTransfer = await StatusAsync("TransferRequests", cross),
-            crossRegimes = await Db(MovementsDb, $"SELECT COALESCE(\"SourceLegalRegimeId\",'') || '->' || COALESCE(\"TargetLegalRegimeId\",'') FROM \"TransferRequests\" WHERE \"Id\"='{cross:D}';"),
-            refusal = refused.Alerts,
-            promotionReference = Reference(promotion)
-        };
-        s.Checks(checks);
-        // PLAN-74: the promotion stays pending — refused by its own eligibility (the time in the grade), never by the approved secondment.
-        Assert.Equal(("0|false", "1|false", "0|false", "law50->law53"), (checks.promotion, checks.secondment, checks.crossTransfer, checks.crossRegimes));
-        Assert.Contains("مدة الإشغال في الدرجة", promotionApproval.Alerts, StringComparison.Ordinal);
-        Assert.DoesNotContain(Reference(secondment), promotionApproval.Alerts, StringComparison.Ordinal);
-        Assert.DoesNotContain(TransferMeetsTemporary, promotionApproval.Alerts, StringComparison.Ordinal);
-        Assert.Contains(PromotionMeetsCrossRegime, refused.Alerts, StringComparison.Ordinal);
-        Assert.Contains(Reference(promotion), refused.Alerts, StringComparison.Ordinal);
+            var secondment = await SecondmentAsync(movements, "72e-secondment", employee, Today.AddDays(1), Today.AddDays(30));
+            var secondmentApproval = await ApproveAsync(approver, "72e-approve-secondment", "SecondmentRequests", secondment);
+            // Both approved: the promotion's approval meets the approved secondment and passes (D-72-2 names no rule between them).
+            var (promotionApproval, held) = await AcMov74PromotionTests.ApproveAsync(approver, "72e-approve-promotion", promotion);
+            var to = copy.OrgUnitId == AcceptanceSeedIds.Br1OrgUnitId ? AcceptanceSeedIds.Br2OrgUnitId : AcceptanceSeedIds.Br1OrgUnitId;
+            var cross = await TransferAsync(movements, "72e-transfer-cross", employee, copy.OrgUnitId, to,
+                Today.AddDays(40), target: "law53", decision: $"MOV72E-T-{Guid.NewGuid():N}"[..20]);
+            var refused = await ApproveAsync(approver, "72e-approve-cross", "TransferRequests", cross);
+
+            var checks = new
+            {
+                employee,
+                promotion = await StatusAsync("PromotionRequests", promotion),
+                held,
+                secondment = await StatusAsync("SecondmentRequests", secondment),
+                secondmentAlerts = secondmentApproval.Alerts,
+                promotionAlerts = promotionApproval.Alerts,
+                crossTransfer = await StatusAsync("TransferRequests", cross),
+                crossRegimes = await Db(MovementsDb, $"SELECT COALESCE(\"SourceLegalRegimeId\",'') || '->' || COALESCE(\"TargetLegalRegimeId\",'') FROM \"TransferRequests\" WHERE \"Id\"='{cross:D}';"),
+                refusal = refused.Alerts,
+                promotionReference = Reference(promotion)
+            };
+            s.Checks(checks);
+            Assert.Equal(("1|false", "1|false", "0|false", "law50->law53"), (checks.promotion, checks.secondment, checks.crossTransfer, checks.crossRegimes));
+            Assert.Equal($"{AcMov74PromotionTests.ApprovedState}|{AcMov74PromotionTests.HoldHeld}|{position.Code}|false", held);
+            Assert.DoesNotContain(Reference(secondment), promotionApproval.Alerts, StringComparison.Ordinal);
+            Assert.Contains(PromotionMeetsCrossRegime, refused.Alerts, StringComparison.Ordinal);
+            Assert.Contains(Reference(promotion), refused.Alerts, StringComparison.Ordinal);
+        }
+        finally
+        {
+            // The position is free again for the classes that follow on this stack.
+            await AcMov74PromotionTests.DecideAsync(movements, "72e-cancel-promotion", "PromotionRequests", "Cancel", promotion, $"{Marker} 72e: إلغاء في نهاية السيناريو");
+        }
+
         s.Recorder.WriteResult("Pass");
     }
 

@@ -1380,9 +1380,9 @@ public class PromotionRequestsController(
                 current = await db.PromotionRequests.FirstOrDefaultAsync(x => x.Id == id, ct);
                 if (current is null || current.IsCancelled || current.Status != PromotionRequestStatus.Approved)
                     return MovementPreparation.Stop("يجب اعتماد الطلب قبل التنفيذ");
-                // A second execution of a running or finished attempt does nothing.
-                if (await PromotionExecution.RunningAsync(db, current, ct))
-                    return MovementPreparation.Stop(PromotionExecution.AlreadyRunning);
+                // A second execution of a running or completed attempt does nothing.
+                if (await PromotionExecution.BlockingAsync(db, current, ct) is { } blocking)
+                    return MovementPreparation.Stop(blocking);
                 if (!MovementWorkflowRules.IsEffectiveDateReached(current.EffectiveDate))
                     return MovementPreparation.Stop($"لا يمكن تنفيذ الترفيع قبل تاريخ النفاذ {current.EffectiveDate:yyyy-MM-dd}");
                 // PLAN-74 (P-6): where the regime asks for a vacancy, the execution waits for HR.Core's confirmed hold.
@@ -1395,6 +1395,15 @@ public class PromotionRequestsController(
                 // PLAN-74 (P-4, P-5): the grade read again from Payroll, and every eligibility check of the employee's regime.
                 if (await DecisionRefusalAsync(current, ct) is { } refusal)
                     return MovementPreparation.Stop(refusal);
+                // Review L1: Payroll's estimate read again — a result other than the approved one (a month settled since the approval)
+                // stops here, before Payroll is asked to apply it and refuses.
+                var fresh = await payroll.EstimatePromotionAsync(current.EmployeeId, current.FromGradeCode!, current.ToGradeCode!, current.EffectiveDate, ct);
+                if (!fresh.Available)
+                    return MovementPreparation.Stop(TransferPayEstimateView.UnavailableText);
+                if (fresh.Refusal is { } payRefusal)
+                    return MovementPreparation.Stop(payRefusal);
+                if (!PromotionPayEstimate.MatchesApproval(current, fresh))
+                    return MovementPreparation.Stop(PromotionPayEstimate.ChangedSinceApproval);
                 var checklist = await db.MovementChecklists
                     .Where(c => c.CorrelationId == id && c.MovementKind == MovementKind.Promotion)
                     .ToListAsync(ct);
@@ -1503,9 +1512,12 @@ public class PromotionRequestsController(
                 current = await db.PromotionRequests.FirstOrDefaultAsync(x => x.Id == id, ct);
                 if (current is not { IsCancelled: false, Status: PromotionRequestStatus.Pending or PromotionRequestStatus.Approved })
                     return MovementPreparation.Stop("لا يمكن إلغاء الطلب في حالته الحالية");
-                return await PromotionExecution.RunningAsync(db, current, ct)
-                    ? MovementPreparation.Stop(PromotionClosing.RunningCancelThroughIntervention)
-                    : MovementPreparation.ProceedClosing();
+                return await PromotionExecution.BlockingAsync(db, current, ct) switch
+                {
+                    null => MovementPreparation.ProceedClosing(),
+                    PromotionExecution.Applied => MovementPreparation.Stop(PromotionExecution.Applied),
+                    _ => MovementPreparation.Stop(PromotionClosing.RunningCancelThroughIntervention),
+                };
             },
             async ct =>
             {

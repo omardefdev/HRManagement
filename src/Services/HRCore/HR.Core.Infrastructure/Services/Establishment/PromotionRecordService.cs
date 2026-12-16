@@ -33,6 +33,7 @@ public sealed record PromotionRecordCommand(
 public sealed class PromotionRecordService(HRCoreDbContext db, EstablishmentService establishment, IFundedPositionVersionService versions)
 {
     public const string PositionNotHeld = "المنصب المحجوز للترفيع لم يعد شاغراً؛ يحتاج تدخلاً في الملاك";
+    public const string SupersededReason = "سُجّل للموظف ترفيع أحدث تاريخاً قبل وصول هذا الترفيع؛ أُفرج عن المنصب المحجوز له";
 
     /// <summary>True when something was recorded now; false when a previous delivery had done it.</summary>
     public async Task<bool> RecordAsync(PromotionRecordCommand c, CancellationToken ct)
@@ -46,6 +47,20 @@ public sealed class PromotionRecordService(HRCoreDbContext db, EstablishmentServ
             .Where(r => r.EmployeeId == c.EmployeeId && r.EndDate == null)
             .OrderByDescending(r => r.StartDate)
             .FirstOrDefaultAsync(ct);
+        // Review L2: a promotion decided before the one already recorded (its event arrived late) changes neither the grade nor the
+        // position: its hold is released, so the position is free again.
+        var hold = await db.PromotionPositionHolds.FirstOrDefaultAsync(h => h.PromotionRequestId == c.PromotionRequestId, ct);
+        if (record is { GradeEffectiveFrom: DateOnly recorded } && record.GradePromotionRequestId != c.PromotionRequestId && c.EffectiveDate < recorded)
+        {
+            if (hold is not { State: PromotionPositionHoldState.Held })
+                return false;
+            hold.State = PromotionPositionHoldState.Released;
+            hold.ReleasedAt = DateTime.UtcNow;
+            hold.ReleaseReason = SupersededReason;
+            await db.SaveChangesAsync(ct);
+            return true;
+        }
+
         if (record is not null && record.GradePromotionRequestId != c.PromotionRequestId)
         {
             record.PayGradeCode = c.ToGradeCode.Length > EmploymentRecord.GradeCodeMaxLength ? c.ToGradeCode[..EmploymentRecord.GradeCodeMaxLength] : c.ToGradeCode;
@@ -55,7 +70,6 @@ public sealed class PromotionRecordService(HRCoreDbContext db, EstablishmentServ
             changed = true;
         }
 
-        var hold = await db.PromotionPositionHolds.FirstOrDefaultAsync(h => h.PromotionRequestId == c.PromotionRequestId, ct);
         if (hold is { State: PromotionPositionHoldState.Held, FundedPositionId: Guid held })
         {
             await FreePositions.LockAsync(db, held, ct);

@@ -1,3 +1,4 @@
+using HR.Movements.Domain.Enums;
 using HR.Movements.Infrastructure.Data;
 using HR.Movements.Infrastructure.Messaging;
 using HRManagement.MessageContracts.Commands;
@@ -6,6 +7,7 @@ using HRManagement.ServiceDefaults;
 using HRManagement.ServiceDefaults.Messaging;
 using HRManagement.SharedKernel.Entities;
 using MassTransit;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
 namespace HR.Movements.Infrastructure.Sagas;
@@ -67,6 +69,7 @@ public record PromotionPartyTimeoutMsg
 public class PromotionStateMachine : MassTransitStateMachine<PromotionSagaState>
 {
     public const string TimeoutReason = "انتهت مهلة انتظار إقرار نظام الرواتب لتنفيذ الترفيع";
+    public const string StaleStartReason = "بدء تنفيذ لم يعد المحاولة الجارية للطلب أو الطلب لم يعد معتمداً؛ لم يُرسل شيء إلى الرواتب";
 
     public PromotionStateMachine(IOptions<PromotionSagaOptions> options, SagaMetrics metrics)
     {
@@ -118,11 +121,22 @@ public class PromotionStateMachine : MassTransitStateMachine<PromotionSagaState>
                     ctx.Saga.PendingParties = string.Join(',', opts.MandatoryParties);
                     ctx.Saga.CreatedAt = DateTime.UtcNow;
                     ctx.Saga.UpdatedAt = DateTime.UtcNow;
-                    metrics.Started.Add(1);
                 })
-                .ThenAsync(Dispatch)
-                .Schedule(TimeoutSchedule, ctx => new PromotionPartyTimeoutMsg { ExecutionId = ctx.Saga.CorrelationId })
-                .TransitionTo(AwaitingParties));
+                // Review M3: a start that is no longer the request's current attempt (a later attempt replaced a lost one) or whose request
+                // is no longer approved (cancelled after the start was lost) sends nothing to Payroll.
+                .IfElseAsync(IsCurrentAttemptAsync,
+                    current => current
+                        .Then(_ => metrics.Started.Add(1))
+                        .ThenAsync(Dispatch)
+                        .Schedule(TimeoutSchedule, ctx => new PromotionPartyTimeoutMsg { ExecutionId = ctx.Saga.CorrelationId })
+                        .TransitionTo(AwaitingParties),
+                    stale => stale
+                        .Then(ctx =>
+                        {
+                            ctx.Saga.LastFaultReason = StaleStartReason;
+                            ctx.Saga.UpdatedAt = DateTime.UtcNow;
+                        })
+                        .TransitionTo(Cancelled)));
 
         During(AwaitingParties,
             When(PartyCompleted, ctx => !ctx.Message.Compensated)
@@ -254,6 +268,16 @@ public class PromotionStateMachine : MassTransitStateMachine<PromotionSagaState>
             TenantId = ctx.Saga.TenantId == Guid.Empty ? (Guid?)null : ctx.Saga.TenantId,
             Compensate = compensate,
         });
+
+    /// <summary>Review M3: whether the start is the request's current attempt and the request is still approved (same database, read).</summary>
+    private static async Task<bool> IsCurrentAttemptAsync(BehaviorContext<PromotionSagaState, IStartPromotionSaga> ctx)
+    {
+        var request = await ctx.GetServiceOrCreateInstance<MovementsDbContext>().PromotionRequests.AsNoTracking()
+            .Where(r => r.Id == ctx.Message.PromotionRequestId)
+            .Select(r => new { r.ExecutionId, r.Status, r.IsCancelled })
+            .FirstOrDefaultAsync(ctx.CancellationToken);
+        return request is { IsCancelled: false, Status: PromotionRequestStatus.Approved } && request.ExecutionId == ctx.Message.ExecutionId;
+    }
 
     private static async Task Dispatch(BehaviorContext<PromotionSagaState> ctx)
     {

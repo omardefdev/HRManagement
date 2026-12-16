@@ -5,9 +5,11 @@ using HR.Movements.Domain.Enums;
 using HR.Movements.Domain.Services;
 using HR.Movements.Infrastructure.Data;
 using HR.Movements.Infrastructure.Sagas;
+using HR.Movements.Infrastructure.Services;
 using HR.Movements.Web.Controllers;
 using HRManagement.ServiceDefaults;
 using HRManagement.ServiceDefaults.Delegation;
+using HRManagement.SharedKernel.Employment;
 using HRManagement.SharedKernel.SeparationOfDuties;
 using HRManagement.TestSupport;
 using HRManagement.TestSupport.Integration;
@@ -221,6 +223,93 @@ public sealed class Mov074RejectCancelTests
 
         Assert.Equal(HR.Movements.Infrastructure.Services.PromotionClosing.RunningCancelThroughIntervention, controller.TempData["Error"]);
         Assert.Equal(PromotionRequestStatus.Approved, (await db.PromotionRequests.AsNoTracking().SingleAsync()).Status);
+    }
+
+    /// <summary>
+    /// Review H1: once Payroll has applied (the saga completed) and before the final event marks the request executed, neither a
+    /// cancellation nor a second execution passes — the request stays approved and nothing is released.
+    /// </summary>
+    [Fact]
+    public async Task A_promotion_Payroll_has_applied_is_neither_cancelled_nor_executed_again_before_its_final_event_lands()
+    {
+        var (db, probe, promotion) = await PromotionAsync(PromotionRequestStatus.Approved, PromotionHoldState.Held);
+        await using var _ = db;
+        promotion = await db.PromotionRequests.SingleAsync();
+        promotion.ExecutionId = promotion.Id;
+        promotion.ExecutionAttempt = 1;
+        promotion.ExecutionRequestedAt = DateTime.UtcNow.AddMinutes(-1);
+        db.PromotionSagaStates.Add(new PromotionSagaState { CorrelationId = promotion.Id, CurrentState = "Completed", PromotionRequestId = promotion.Id });
+        await db.SaveChangesAsync();
+        probe.Clear();
+
+        var cancel = Promotions(db, probe, Recorder, HrManagementRoles.HrMovements);
+        await cancel.Cancel(promotion.Id, "سبب");
+        var execute = Promotions(db, probe, Recorder, HrManagementRoles.HrMovements);
+        await execute.Execute(promotion.Id);
+
+        Assert.Equal(PromotionExecution.Applied, cancel.TempData["Error"]);
+        Assert.Equal(PromotionExecution.Applied, execute.TempData["Error"]);
+        var after = await db.PromotionRequests.AsNoTracking().SingleAsync();
+        Assert.Equal((PromotionRequestStatus.Approved, false, PromotionHoldState.Held, 1), (after.Status, after.IsCancelled, after.HoldState, after.ExecutionAttempt));
+        Assert.Empty(probe.Log);
+    }
+
+    /// <summary>
+    /// Review H1 and M3: what blocks a new execution or a cancellation — a staged start within its grace, a running saga, a completed one;
+    /// not a cancelled saga, and not a start whose saga never appeared after the grace (the saga refuses that start if it comes later).
+    /// </summary>
+    [Theory]
+    [InlineData(null, 1, true)]
+    [InlineData(null, 16, false)]
+    [InlineData("AwaitingParties", 60, true)]
+    [InlineData("AwaitingIntervention", 60, true)]
+    [InlineData("Compensating", 60, true)]
+    [InlineData("Completed", 60, true)]
+    [InlineData("Cancelled", 1, false)]
+    public void An_attempt_blocks_until_its_saga_is_cancelled_or_its_start_is_lost(string? state, int minutesAgo, bool blocks)
+    {
+        var now = DateTime.UtcNow;
+        var request = new PromotionRequest { ExecutionId = Guid.NewGuid(), ExecutionAttempt = 1, ExecutionRequestedAt = now.AddMinutes(-minutesAgo) };
+        var saga = state is null ? null : new PromotionSagaState { CorrelationId = request.ExecutionId!.Value, CurrentState = state };
+
+        Assert.Equal(blocks, PromotionExecution.Blocking(request, saga, now) is not null);
+        Assert.Null(PromotionExecution.Blocking(new PromotionRequest(), null, now));
+        if (state == "Completed")
+            Assert.Equal(PromotionExecution.Applied, PromotionExecution.Blocking(request, saga, now));
+    }
+
+    /// <summary>
+    /// Review L1: the execution reads Payroll's estimate again and starts nothing when it is not the approved one (a month settled since the
+    /// approval moved its start): the request stays approved with its hold, and the page names the way out.
+    /// </summary>
+    [Fact]
+    public async Task An_execution_whose_estimate_changed_since_the_approval_starts_nothing()
+    {
+        var (db, probe, promotion) = await PromotionAsync(PromotionRequestStatus.Approved, PromotionHoldState.Held);
+        await using var _ = db;
+        promotion = await db.PromotionRequests.SingleAsync();
+        promotion.EffectiveDate = Today.AddDays(-1);
+        promotion.PayEstimateNewGradeCode = "G4";
+        promotion.PayEstimateNewBase = 550_000m;
+        promotion.PayEstimateStartsFrom = new DateOnly(Today.Year, Today.Month, 1);
+        promotion.PayEstimatedAt = DateTime.UtcNow.AddDays(-2);
+        foreach (var step in await db.MovementChecklists.ToListAsync())
+            MovementWorkflowRules.MarkStep(step, Approver, "test");
+        await db.SaveChangesAsync();
+        probe.Clear();
+        var payroll = Mov074Payroll.For(promotion.EmployeeId);
+        payroll.Estimate = new MovementPayEstimate(true, new MovementPayPreviewAnswer(promotion.EmployeeId, null, "G5", 500_000m, "G4", 550_000m, 50_000m, true,
+            new DateOnly(Today.Year, Today.Month, 1).AddMonths(1), true, 50_000m, new DateOnly(Today.Year, Today.Month, 1), null));
+        var controller = As(new PromotionRequestsController(db, probe.Publish, new FakeHrCoreActiveRegimeClient(), Mov072GuardForTests.For(db), payroll.Source(),
+            Mov074Eligibility.Evaluator(payroll), payroll), Recorder, HrManagementRoles.HrMovements);
+
+        await controller.Execute(promotion.Id);
+
+        Assert.Equal(PromotionPayEstimate.ChangedSinceApproval, controller.TempData["Error"]);
+        var after = await db.PromotionRequests.AsNoTracking().SingleAsync();
+        Assert.Equal((PromotionRequestStatus.Approved, PromotionHoldState.Held, (Guid?)null), (after.Status, after.HoldState, after.ExecutionId));
+        Assert.DoesNotContain(probe.Log, l => l.Contains("IStartPromotionSaga", StringComparison.Ordinal));
+        Assert.True(PromotionPayEstimate.MatchesApproval(after, new MovementPayEstimate(true, payroll.Estimate.Answer! with { StartsFrom = after.PayEstimateStartsFrom })));
     }
 
     [Fact]

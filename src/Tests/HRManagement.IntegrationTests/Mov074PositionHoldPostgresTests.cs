@@ -219,7 +219,7 @@ public sealed class Mov074PositionHoldPostgresTests(PostgreSqlFixture fixture)
         Assert.Equal("HOLD-01:Held", await HoldsAsync(lab));
     }
 
-    private static async Task RecordAsync(Lab lab, Guid request, Guid? held)
+    private static async Task RecordAsync(Lab lab, Guid request, Guid? held, DateOnly? effective = null, string grade = "G4")
     {
         await using var db = Db(lab.App);
         await using var tx = await db.Database.BeginTransactionAsync();
@@ -228,10 +228,10 @@ public sealed class Mov074PositionHoldPostgresTests(PostgreSqlFixture fixture)
         var message = new Mock<IPromotionExecuted>();
         message.SetupGet(m => m.PromotionRequestId).Returns(request);
         message.SetupGet(m => m.EmployeeId).Returns(lab.Employee);
-        message.SetupGet(m => m.ToGradeCode).Returns("G4");
+        message.SetupGet(m => m.ToGradeCode).Returns(grade);
         message.SetupGet(m => m.FromGradeCode).Returns("G5");
         message.SetupGet(m => m.GradeStep).Returns(2);
-        message.SetupGet(m => m.EffectiveDate).Returns(OnDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc));
+        message.SetupGet(m => m.EffectiveDate).Returns((effective ?? OnDate).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc));
         message.SetupGet(m => m.HeldPositionId).Returns(held);
         message.SetupGet(m => m.TransitionDecisionRef).Returns("قرار 74");
         var context = new Mock<ConsumeContext<IPromotionExecuted>>();
@@ -337,5 +337,108 @@ public sealed class Mov074PositionHoldPostgresTests(PostgreSqlFixture fixture)
 
         Assert.Equal("Cancelled", await Pol047Pg.ScalarAsync<string>(lab.Admin, """SELECT "State" FROM "DelegationRecords" """));
         Assert.True(await Pol047Pg.ScalarAsync<bool>(lab.Admin, """SELECT relforcerowsecurity FROM pg_class WHERE relname = 'DelegationRecords'"""));
+    }
+
+    /// <summary>
+    /// Review L2: an older promotion's event that arrives after a newer one was recorded changes neither the grade nor the positions — its
+    /// held position is released (free again), the employee stays in the newer one.
+    /// </summary>
+    [Trait("Category", "Testcontainers")]
+    [SkippableFact]
+    public async Task An_older_promotions_late_event_changes_neither_the_grade_nor_the_position_and_frees_its_hold()
+    {
+        Skip.IfNot(RealInfra.IsEnabled);
+        var lab = await LabAsync("late");
+        await using (var db = Db(lab.App))
+        {
+            db.EmploymentRecords.Add(new EmploymentRecord { EmployeeId = lab.Employee, PositionTitle = "موظف", StartDate = DateTime.UtcNow.AddYears(-3) });
+            await db.SaveChangesAsync();
+        }
+
+        var older = await PositionAsync(lab, "PA-01", lab.Unit, "G4");
+        var newer = await PositionAsync(lab, "PB-01", lab.Unit, "G3");
+        var (first, second) = (Guid.NewGuid(), Guid.NewGuid());
+        Assert.True((await HoldAsync(lab, first, "G4")).Held);
+        Assert.True((await HoldAsync(lab, second, "G3")).Held);
+
+        await RecordAsync(lab, second, newer, OnDate, "G3");
+        await RecordAsync(lab, first, older, OnDate.AddMonths(-1), "G4");
+
+        Assert.Equal("G3|" + OnDate.ToString("yyyy-MM-dd"), await Pol047Pg.ScalarAsync<string>(lab.Admin,
+            $"""SELECT "PayGradeCode" || '|' || "GradeEffectiveFrom"::text FROM "EmploymentRecords" WHERE "EmployeeId" = '{lab.Employee:D}'"""));
+        Assert.Equal($"PA-01:Vacant:none,PB-01:Occupied:{lab.Employee:D}", await Pol047Pg.ScalarAsync<string>(lab.Admin,
+            """SELECT string_agg("PositionCode" || ':' || "Status" || ':' || coalesce("OccupantEmployeeId"::text, 'none'), ',' ORDER BY "PositionCode") FROM "FundedPositions" """));
+        Assert.Equal("PA-01:Released,PB-01:Occupied", await HoldsAsync(lab));
+    }
+
+    /// <summary>
+    /// Review L3: a delegation's end that arrives before its start leaves the record closed; the start then fills in its details and does
+    /// not open it again.
+    /// </summary>
+    [Trait("Category", "Testcontainers")]
+    [SkippableFact]
+    public async Task A_delegations_end_before_its_start_leaves_the_record_closed()
+    {
+        Skip.IfNot(RealInfra.IsEnabled);
+        var lab = await LabAsync("endfirst");
+        var delegation = Guid.NewGuid();
+        await using (var db = Db(lab.App))
+        {
+            var ended = new Mock<IDelegationEnded>();
+            ended.SetupGet(m => m.DelegationRequestId).Returns(delegation);
+            ended.SetupGet(m => m.EmployeeId).Returns(lab.Employee);
+            ended.SetupGet(m => m.Outcome).Returns("Cancelled");
+            ended.SetupGet(m => m.EndedAt).Returns(DateTime.UtcNow);
+            var context = new Mock<ConsumeContext<IDelegationEnded>>();
+            context.SetupGet(c => c.Message).Returns(ended.Object);
+            await new DelegationEndedConsumer(db, NullLogger<DelegationEndedConsumer>.Instance).Consume(context.Object);
+        }
+
+        await using (var db = Db(lab.App))
+        {
+            var message = new Mock<IDelegationExecuted>();
+            message.SetupGet(m => m.DelegationRequestId).Returns(delegation);
+            message.SetupGet(m => m.EmployeeId).Returns(lab.Employee);
+            message.SetupGet(m => m.HostOrg).Returns("جهة مضيفة");
+            message.SetupGet(m => m.StartDate).Returns(OnDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc));
+            message.SetupGet(m => m.EndDate).Returns(OnDate.AddMonths(3).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc));
+            var context = new Mock<ConsumeContext<IDelegationExecuted>>();
+            context.SetupGet(c => c.Message).Returns(message.Object);
+            await new DelegationExecutedConsumer(db, NullLogger<DelegationExecutedConsumer>.Instance).Consume(context.Object);
+        }
+
+        Assert.Equal("Cancelled|جهة مضيفة|" + OnDate.ToString("yyyy-MM-dd") + "|1", await Pol047Pg.ScalarAsync<string>(lab.Admin,
+            """SELECT max("State") || '|' || max("HostOrg") || '|' || max("StartDate")::text || '|' || count(*) FROM "DelegationRecords" """));
+    }
+
+    /// <summary>
+    /// Review M1: the position held for a request answers as its vacancy only while it is still vacant with no occupant — a held position
+    /// frozen under its hold answers «none», so the execution stops before Payroll acts.
+    /// </summary>
+    [Trait("Category", "Testcontainers")]
+    [SkippableFact]
+    public async Task A_held_position_that_is_no_longer_vacant_is_not_the_requests_vacancy()
+    {
+        Skip.IfNot(RealInfra.IsEnabled);
+        var lab = await LabAsync("heldfrozen");
+        var position = await PositionAsync(lab, "HF-01", lab.Unit);
+        var request = Guid.NewGuid();
+        Assert.True((await HoldAsync(lab, request)).Held);
+
+        async Task<HRManagement.SharedKernel.Employment.PromotionVacancyAnswer> AskAsync()
+        {
+            await using var db = Db(lab.App);
+            var answer = await new HR.Core.Web.Controllers.PromotionVacancyInternalController(db, new PromotionPositionFinder(db))
+                .Get(lab.Employee, "G4", OnDate, request, CancellationToken.None);
+            return Assert.IsType<HRManagement.SharedKernel.Employment.PromotionVacancyAnswer>(
+                Assert.IsType<Microsoft.AspNetCore.Mvc.OkObjectResult>(answer.Result).Value);
+        }
+
+        var before = await AskAsync();
+        Assert.Equal((true, (Guid?)position, true), (before.Available, before.PositionId, before.HeldForThisRequest));
+
+        await Pol047Pg.ExecAsync(lab.Admin, $"""UPDATE "FundedPositions" SET "Status" = 'Frozen' WHERE "Id" = '{position:D}'""");
+        var after = await AskAsync();
+        Assert.Equal((false, (Guid?)null, true), (after.Available, after.PositionId, after.HeldForThisRequest));
     }
 }

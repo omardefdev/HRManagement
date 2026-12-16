@@ -1,3 +1,5 @@
+using HR.Movements.Domain.Entities;
+using HR.Movements.Domain.Enums;
 using HR.Movements.Infrastructure.Data;
 using HR.Movements.Infrastructure.Messaging;
 using HR.Movements.Infrastructure.Sagas;
@@ -70,6 +72,33 @@ public sealed class Mov074PromotionSagaTests
         public ISagaStateMachineTestHarness<PromotionStateMachine, PromotionSagaState> Saga =>
             harness.GetSagaStateMachineHarness<PromotionStateMachine, PromotionSagaState>();
 
+        /// <summary>Review M3: the saga's start reads the request (same database) — approved, with this attempt as its current one.</summary>
+        public async Task<(Guid Request, Guid Execution)> SeedAsync(
+            Guid? execution = null, PromotionRequestStatus status = PromotionRequestStatus.Approved, bool cancelled = false, Guid? current = null)
+        {
+            var request = Guid.NewGuid();
+            var attempt = execution ?? Guid.NewGuid();
+            await using var scope = provider.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<MovementsDbContext>();
+            db.PromotionRequests.Add(new PromotionRequest
+            {
+                Id = request,
+                TenantId = Guid.Parse("74000000-0000-4000-8000-0000000000a1"),
+                EmployeeId = Guid.Parse("74000000-0000-4000-8000-0000000000e1"),
+                SourceLegalRegimeId = "law50",
+                FromGradeCode = "G5",
+                ToGradeCode = "G4",
+                TransitionDecisionRef = "قرار ترفيع 74",
+                EffectiveDate = new DateOnly(2026, 12, 1),
+                Status = status,
+                IsCancelled = cancelled,
+                ExecutionId = current ?? attempt,
+                ExecutionAttempt = 1,
+            });
+            await db.SaveChangesAsync();
+            return (request, attempt);
+        }
+
         public async ValueTask DisposeAsync()
         {
             await harness.Stop();
@@ -85,7 +114,9 @@ public sealed class Mov074PromotionSagaTests
         var services = new ServiceCollection();
         services.AddLogging(b => b.SetMinimumLevel(LogLevel.Warning));
         services.AddSingleton<SagaMetrics>();
-        services.AddDbContext<MovementsDbContext>(o => o.UseInMemoryDatabase($"mov074-saga-{Guid.NewGuid():N}"));
+        // One database for every scope (the options action runs per scope): the start reads the request the test seeded.
+        var database = $"mov074-saga-{Guid.NewGuid():N}";
+        services.AddDbContext<MovementsDbContext>(o => o.UseInMemoryDatabase(database));
         services.Configure<PromotionSagaOptions>(o => o.PartyTimeoutMinutes = timeoutMinutes);
         services.AddMassTransitTestHarness(cfg =>
         {
@@ -128,7 +159,7 @@ public sealed class Mov074PromotionSagaTests
     public async Task Payrolls_acknowledgement_publishes_the_final_event_version_2_with_its_deterministic_id()
     {
         await using var env = await StartAsync();
-        var (request, execution) = (Guid.NewGuid(), Guid.NewGuid());
+        var (request, execution) = await env.SeedAsync();
 
         await env.Harness.Bus.Publish<IStartPromotionSaga>(Start(request, execution));
 
@@ -148,7 +179,7 @@ public sealed class Mov074PromotionSagaTests
     public async Task A_fault_opens_an_intervention_with_Payrolls_reason_and_a_resume_sends_the_command_again()
     {
         await using var env = await StartAsync(faults: 1);
-        var (request, execution) = (Guid.NewGuid(), Guid.NewGuid());
+        var (request, execution) = await env.SeedAsync();
 
         await env.Harness.Bus.Publish<IStartPromotionSaga>(Start(request, execution));
         Assert.True(await env.Harness.Published.Any<IProcessInterventionRequested>(x =>
@@ -171,7 +202,7 @@ public sealed class Mov074PromotionSagaTests
     public async Task Payrolls_silence_times_out_into_an_intervention()
     {
         await using var env = await StartAsync(silent: true, timeoutMinutes: 0.05);
-        var (request, execution) = (Guid.NewGuid(), Guid.NewGuid());
+        var (request, execution) = await env.SeedAsync();
 
         await env.Harness.Bus.Publish<IStartPromotionSaga>(Start(request, execution));
 
@@ -187,7 +218,7 @@ public sealed class Mov074PromotionSagaTests
     public async Task A_cancel_compensates_Payroll_even_when_its_step_was_not_acknowledged_and_publishes_no_final_event()
     {
         await using var env = await StartAsync(silentForward: true);
-        var (request, execution) = (Guid.NewGuid(), Guid.NewGuid());
+        var (request, execution) = await env.SeedAsync();
 
         await env.Harness.Bus.Publish<IStartPromotionSaga>(Start(request, execution));
         Assert.True(await env.Harness.Published.Any<IExecutePromotionParty>(x => x.Context.Message.ExecutionId == execution && !x.Context.Message.Compensate));
@@ -200,11 +231,38 @@ public sealed class Mov074PromotionSagaTests
         Assert.False(await env.Harness.Published.Any<IPromotionExecuted>(x => x.Context.Message.PromotionRequestId == request));
     }
 
+    /// <summary>
+    /// Review M3: a start that is no longer the request's current attempt (a lost start replaced by a later one), or whose request was
+    /// cancelled or is no longer approved, sends nothing to Payroll and ends cancelled with its reason.
+    /// </summary>
+    [Theory]
+    [InlineData("replaced")]
+    [InlineData("cancelled")]
+    [InlineData("executed")]
+    public async Task A_start_that_is_not_the_requests_current_attempt_sends_nothing_to_Payroll(string why)
+    {
+        await using var env = await StartAsync();
+        var (request, execution) = why switch
+        {
+            "replaced" => await env.SeedAsync(current: Guid.NewGuid()),
+            "cancelled" => await env.SeedAsync(status: PromotionRequestStatus.Cancelled, cancelled: true),
+            _ => await env.SeedAsync(status: PromotionRequestStatus.Executed),
+        };
+
+        await env.Harness.Bus.Publish<IStartPromotionSaga>(Start(request, execution));
+
+        Assert.NotNull(await env.Saga.Exists(execution, x => x.Cancelled));
+        var saga = env.Saga.Sagas.Contains(execution);
+        Assert.Equal(PromotionStateMachine.StaleStartReason, saga!.LastFaultReason);
+        Assert.False(await env.Harness.Published.Any<IExecutePromotionParty>(x => x.Context.Message.ExecutionId == execution));
+        Assert.False(await env.Harness.Published.Any<IPromotionExecuted>(x => x.Context.Message.PromotionRequestId == request));
+    }
+
     [Fact]
     public async Task A_second_start_of_one_attempt_does_nothing()
     {
         await using var env = await StartAsync(silentForward: true);
-        var (request, execution) = (Guid.NewGuid(), Guid.NewGuid());
+        var (request, execution) = await env.SeedAsync();
 
         await env.Harness.Bus.Publish<IStartPromotionSaga>(Start(request, execution));
         Assert.NotNull(await env.Saga.Exists(execution, x => x.AwaitingParties));

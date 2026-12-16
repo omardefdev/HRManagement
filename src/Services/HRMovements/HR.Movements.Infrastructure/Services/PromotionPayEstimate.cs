@@ -25,6 +25,21 @@ public static class PromotionPayEstimate
         request.PayEstimatedAt = a is null ? null : now;
     }
 
+    /// <summary>Review L1: the execution's refusal when Payroll's result is no longer the approved one (a month settled since the approval).</summary>
+    public const string ChangedSinceApproval =
+        "تغيّر الأثر المالي لهذا الترفيع منذ اعتماده (الدرجة أو الأساس الجديد أو بداية السريان)؛ لا يُنفَّذ بتقديره المعتمد: يُلغى الطلب مع ذكر السبب ويُسجَّل من جديد ليُعتمد بتقدير جديد";
+
+    /// <summary>Whether Payroll's estimate read now is the one the approval stored — the three values Payroll compares before applying.</summary>
+    public static bool MatchesApproval(PromotionRequest request, MovementPayEstimate estimate)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(estimate);
+        return estimate.Usable
+               && string.Equals(request.PayEstimateNewGradeCode, estimate.Answer!.NewGradeCode, StringComparison.OrdinalIgnoreCase)
+               && request.PayEstimateNewBase == estimate.Answer.NewBase
+               && request.PayEstimateStartsFrom == estimate.Answer.StartsFrom;
+    }
+
     /// <summary>An approval undone (a refused hold) leaves no estimate behind.</summary>
     public static void Clear(PromotionRequest request)
     {

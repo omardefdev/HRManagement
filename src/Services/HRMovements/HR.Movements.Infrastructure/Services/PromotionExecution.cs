@@ -7,15 +7,22 @@ using Microsoft.EntityFrameworkCore;
 namespace HR.Movements.Infrastructure.Services;
 
 /// <summary>
-/// PLAN-74 (P-7): a promotion's execution attempts. One runs at a time: an attempt is running from the moment its start is staged until its
-/// saga is cancelled (a completed one executed the request). The first attempt's id is the request's own; a later one (after a cancelled
-/// attempt) is new, so Payroll's one row per attempt holds.
+/// PLAN-74 (P-7): a promotion's execution attempts. One runs at a time: an attempt blocks a new execution and a cancellation from the moment
+/// its start is staged until its saga is cancelled. A completed saga blocks too (review H1): Payroll has applied, and the request becomes
+/// executed when its final event is consumed — never cancelled in between. A start whose saga row never appeared within
+/// <see cref="StartGrace"/> is lost (review M3): it blocks no longer, and the saga refuses such a start if it arrives later (it is no longer
+/// the request's current attempt, or the request is no longer approved). The first attempt's id is the request's own; a later one is new,
+/// so Payroll's one row per attempt holds.
 /// </summary>
 public static class PromotionExecution
 {
     public const string AlreadyRunning = "تنفيذ هذا الترفيع جارٍ؛ يُتابَع أو يُلغى من التدخل";
+    public const string Applied = "طبّق نظام الرواتب أثر هذا الترفيع؛ يصبح «منفَّذاً» عند استقبال حدثه، ولا يُلغى";
     public const string NoEstimate = "لا تقدير معتمد للأثر المالي لهذا الترفيع؛ يلزم اعتماد جديد";
     public const string Started = "بدأ تنفيذ الترفيع؛ يصبح «منفَّذاً» عندما يطبّق نظام الرواتب أثره";
+
+    /// <summary>How long a staged start may wait for its saga row before the attempt counts as lost (the outbox delivers in seconds).</summary>
+    public static readonly TimeSpan StartGrace = TimeSpan.FromMinutes(15);
 
     /// <summary>The attempt's saga state, if its start was consumed.</summary>
     public static Task<PromotionSagaState?> SagaAsync(MovementsDbContext db, PromotionRequest request, CancellationToken ct)
@@ -27,14 +34,29 @@ public static class PromotionExecution
             : Task.FromResult<PromotionSagaState?>(null);
     }
 
-    /// <summary>Whether an attempt runs: staged and not yet started, or its saga in a running state.</summary>
-    public static async Task<bool> RunningAsync(MovementsDbContext db, PromotionRequest request, CancellationToken ct)
+    /// <summary>
+    /// Why the request's last attempt blocks a new execution or a cancellation, or null: <see cref="AlreadyRunning"/> while it is staged
+    /// (within <see cref="StartGrace"/>) or its saga runs, <see cref="Applied"/> once its saga completed; nothing once it was cancelled or
+    /// its start was lost.
+    /// </summary>
+    public static string? Blocking(PromotionRequest request, PromotionSagaState? saga, DateTime now)
     {
+        ArgumentNullException.ThrowIfNull(request);
         if (request.ExecutionId is null)
-            return false;
-        var saga = await SagaAsync(db, request, ct);
-        return saga is null || PromotionStateMachine.RunningStates.Contains(saga.CurrentState);
+            return null;
+        if (saga is null)
+            return request.ExecutionRequestedAt is DateTime staged && now - staged > StartGrace ? null : AlreadyRunning;
+        if (string.Equals(saga.CurrentState, "Cancelled", StringComparison.Ordinal))
+            return null;
+        return string.Equals(saga.CurrentState, "Completed", StringComparison.Ordinal) ? Applied : AlreadyRunning;
     }
+
+    public static async Task<string?> BlockingAsync(MovementsDbContext db, PromotionRequest request, CancellationToken ct) =>
+        Blocking(request, await SagaAsync(db, request, ct), DateTime.UtcNow);
+
+    /// <summary>Whether an attempt blocks (see <see cref="Blocking"/>).</summary>
+    public static async Task<bool> RunningAsync(MovementsDbContext db, PromotionRequest request, CancellationToken ct) =>
+        await BlockingAsync(db, request, ct) is not null;
 
     public static void NextAttempt(PromotionRequest request, DateTime now)
     {
