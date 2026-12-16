@@ -58,8 +58,12 @@ public sealed class Msg040MovementsPublishOrderTests
         var promotion = new PromotionRequest
         {
             EmployeeId = Guid.NewGuid(),
+            SourceLegalRegimeId = "law50",
             FromGradeCode = "G5",
             ToGradeCode = "G4",
+            // PLAN-74 (P-6): HR.Core confirmed the hold the approval asked for.
+            HoldState = PromotionHoldState.Held,
+            HeldPositionCode = "POS-74",
             ToStep = 1,
             TransitionDecisionRef = "DEC-40",
             EffectiveDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-1)),
@@ -71,7 +75,7 @@ public sealed class Msg040MovementsPublishOrderTests
         await db.SaveChangesAsync();
         probe.Clear();
 
-        var controller = WithUser(new PromotionRequestsController(db, probe.Publish, Mock.Of<IHrCoreActiveRegimeClient>(), Mov072GuardForTests.For(db), Mov074Payroll.For(promotion.EmployeeId).Source()), Guid.NewGuid());
+        var controller = WithUser(new PromotionRequestsController(db, probe.Publish, Mock.Of<IHrCoreActiveRegimeClient>(), Mov072GuardForTests.For(db), Mov074Payroll.For(promotion.EmployeeId).Source(), Mov074Eligibility.Evaluator(Mov074Payroll.For(promotion.EmployeeId))), Guid.NewGuid());
         var result = await controller.Execute(promotion.Id);
 
         Assert.IsType<RedirectToActionResult>(result);

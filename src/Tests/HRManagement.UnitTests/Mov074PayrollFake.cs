@@ -1,3 +1,4 @@
+using HR.Movements.Domain.Services;
 using HR.Movements.Infrastructure.Services;
 using HRManagement.SharedKernel.Employment;
 
@@ -40,4 +41,43 @@ internal sealed class Mov074Payroll : IMovementPayEstimateClient
 
     public Task<IReadOnlyList<MovementPayGradeOption>?> GradesAsync(DateOnly asOf, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<MovementPayGradeOption>?>([G3, G4]);
+}
+
+/// <summary>
+/// PLAN-74: HR.Core as HR.Movements asks it for a promotion — the service's start (by default five years back) and a free position of the
+/// target grade (by default «POS-74»). <see cref="Silent"/>: HR.Core does not answer.
+/// </summary>
+internal sealed class Mov074HrCore : IHrCorePromotionFacts
+{
+    public DateOnly? ServiceStart { get; set; } = DateOnly.FromDateTime(DateTime.UtcNow).AddYears(-5);
+
+    public string? FreePosition { get; set; } = "POS-74";
+
+    public bool Silent { get; set; }
+
+    public int VacancyCalls { get; private set; }
+
+    public Task<DateOnly?> ServiceStartAsync(Guid employeeId, CancellationToken ct) =>
+        Silent ? throw new HttpRequestException("HR.Core is silent") : Task.FromResult(ServiceStart);
+
+    public Task<PromotionVacancyAnswer> VacancyAsync(Guid employeeId, string gradeCode, DateOnly onDate, Guid promotionRequestId, CancellationToken ct)
+    {
+        VacancyCalls++;
+        return Silent
+            ? throw new HttpRequestException("HR.Core is silent")
+            : Task.FromResult(new PromotionVacancyAnswer(employeeId, gradeCode, FreePosition is not null, FreePosition is null ? null : Guid.NewGuid(),
+                FreePosition, null, false));
+    }
+}
+
+/// <summary>PLAN-74: the evaluator on the fakes, with the pack's three checks (and any extra one a test registers).</summary>
+internal static class Mov074Eligibility
+{
+    public static PromotionEligibilityEvaluator Evaluator(
+        Mov074Payroll payroll, Mov074HrCore? core = null, bool requireEvaluation = false, params IPromotionEligibilityCheck[] extra) =>
+        new(new PromotionEligibilityService(
+                new IPromotionEligibilityCheck[] { new TenureInGradeCheck(), new VacancyCheck(), new EvaluationCheck(new PromotionOptions { RequireEvaluation = requireEvaluation }) }
+                    .Concat(extra)),
+            payroll.Source(), core ?? new Mov074HrCore(),
+            Microsoft.Extensions.Options.Options.Create(new MovementEligibilityOptions()));
 }

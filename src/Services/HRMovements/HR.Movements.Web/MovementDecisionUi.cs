@@ -97,10 +97,16 @@ public sealed record MovementDecisionPanel(
     IReadOnlyList<VisibleConflict> Conflicts,
     string Fingerprint)
 {
-    public bool Clear => Reasons.Count == 0 && Conflicts.Count == 0;
+    public bool Clear => Reasons.Count == 0 && Conflicts.Count == 0 && (PromotionChecks is null || PromotionChecks.All(c => c.Passed));
 
-    /// <summary>PLAN-73 (P-8): a transfer's pay estimate (null for the other movements).</summary>
+    /// <summary>PLAN-73 (P-8): a transfer's pay estimate (PLAN-74: and a promotion's; null for the other movements).</summary>
     public TransferPayEstimateView? PayEstimate { get; init; }
+
+    /// <summary>PLAN-74 (P-5): a promotion's eligibility checks, each with its measure and its source (null for the other movements).</summary>
+    public IReadOnlyList<HR.Movements.Domain.Services.PromotionCheckOutcome>? PromotionChecks { get; init; }
+
+    /// <summary>PLAN-74 (P-6): a promotion's held position, in the words the page shows (null for the other movements).</summary>
+    public string? HoldText { get; init; }
 }
 
 /// <summary>One conflict as the caller may see it: its text, and a link to the other movement only when it is in his scope.</summary>

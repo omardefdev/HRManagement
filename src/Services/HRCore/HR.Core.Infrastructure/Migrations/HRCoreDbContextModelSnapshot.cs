@@ -4389,6 +4389,73 @@ namespace HR.Core.Infrastructure.Migrations
                     b.ToTable("PolicyWorkflowBindings");
                 });
 
+            modelBuilder.Entity("HR.Core.Domain.Entities.PromotionPositionHold", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("FundedPositionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("HeldAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("OccupiedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PositionCode")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<Guid>("PromotionRequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ReleaseReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("ReleasedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("VacatedPositionId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FundedPositionId");
+
+                    b.HasIndex("TenantId", "EmployeeId");
+
+                    b.HasIndex("TenantId", "FundedPositionId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_PromotionPositionHolds_OneHeldPerPosition")
+                        .HasFilter("\"State\" = 'Held'");
+
+                    b.HasIndex("TenantId", "PromotionRequestId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_PromotionPositionHolds_OnePerRequest");
+
+                    b.ToTable("PromotionPositionHolds", (string)null);
+                });
+
             modelBuilder.Entity("HR.Core.Domain.Entities.PublicJobPosting", b =>
                 {
                     b.Property<Guid>("Id")
@@ -8535,6 +8602,16 @@ namespace HR.Core.Infrastructure.Migrations
                         .HasForeignKey("PolicyTemplateVersionId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("HR.Core.Domain.Entities.PromotionPositionHold", b =>
+                {
+                    b.HasOne("HR.Core.Domain.Entities.FundedPosition", "FundedPosition")
+                        .WithMany()
+                        .HasForeignKey("FundedPositionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("FundedPosition");
                 });
 
             modelBuilder.Entity("HR.Core.Domain.Entities.PublicJobPosting", b =>

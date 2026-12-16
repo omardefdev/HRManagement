@@ -83,6 +83,7 @@ outbox on every receive endpoint.
 | `ILeaveRequested`, `IAdvanceRequested` | `EssPortalController` (HRContracts owns the persistence) | SingleSave |
 | `IExportJobRequested` | `HRCoreExportJobService.EnqueueAsync` | SingleSave |
 | `ISeparationPartyCompleted`, `ISeparationPartyFaulted`, `IHirePartyCompleted`, `IHirePartyFaulted`, `ITransferPartyCompleted` | `ProcessPartyAckConsumers` (PLAN-63: HR.Core's separation party through `PartyAckFlow`: the vacate and its compensation, with the `Compensated` flag) | ConsumerOutbox |
+| `IPromotionPositionHeld`, `IPromotionPositionHoldRefused` | `HoldPromotionPositionConsumer` (PLAN-74 P-6: the nearest free position of the target grade held under the position's lock and the unique indexes, or the reason none was; idempotent by the request) | ConsumerOutbox |
 
 ### HR.Movements
 
@@ -98,6 +99,8 @@ outbox on every receive endpoint.
 | `ILoanAssignmentExecuted`, `ILoanAssignmentEnded` | `LoanAssignmentRequestsController` | SingleSave |
 | `IExecuteTransferParty`, `ITransferExecuted`, `IProcessInterventionRequested`, `TransferPartyTimeoutMsg` | `TransferStateMachine` | ConsumerOutbox |
 | `IExecuteSecondmentParty`, `ISecondmentExecuted`, `IProcessInterventionRequested`, `SecondmentPartyTimeoutMsg` | `SecondmentStateMachine` | ConsumerOutbox |
+| `IHoldPromotionPosition` | `PromotionRequestsController.Approve` (PLAN-74 P-6: in the approval's transaction through the guard, when the regime asks for a vacancy; HR.Core answers held or refused) | SingleSave |
+| `IReleasePromotionPosition` | `PromotionPositionHeldConsumer` (PLAN-74 P-6: a hold confirmed for a request that no longer waits for it is released at once) | ConsumerOutbox |
 
 ### HR.Contracts
 

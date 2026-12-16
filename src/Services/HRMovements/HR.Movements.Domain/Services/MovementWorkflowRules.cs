@@ -75,4 +75,17 @@ public static class MovementWorkflowRules
         if (!string.IsNullOrWhiteSpace(notes))
             item.Notes = notes.Trim();
     }
+
+    /// <summary>PLAN-74 (P-6): a step undone with its decision (a refused hold returns the promotion to «قيد الانتظار»).</summary>
+    public static void ClearStep(MovementChecklist item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        item.IsCompleted = false;
+        item.CompletedAt = null;
+        item.CompletedBy = null;
+        item.CompletedByName = null;
+        item.EvidenceRef = null;
+        item.OnBehalfOfUserId = null;
+        item.OnBehalfOfName = null;
+    }
 }

@@ -1061,8 +1061,22 @@ public class PromotionRequestsController(
     IHrCoreActiveRegimeClient activeRegimeClient,
     MovementConflictGuard guard,
     PromotionGradeSource grades,
+    PromotionEligibilityEvaluator eligibility,
     IApprovalActingContext? actingContext = null) : Controller
 {
+    /// <summary>
+    /// PLAN-74 (P-4, P-5): what refuses a promotion's decision — an old row, a grade that cannot be read or moved since the request, and every
+    /// failed eligibility check (all of them, with the rule's measure and source on the panel). Null: the decision may go on.
+    /// </summary>
+    private async Task<string?> DecisionRefusalAsync(PromotionRequest current, CancellationToken ct)
+    {
+        var (read, gradeRefusal) = await grades.AtDecisionAsync(current, guard.Today, ct);
+        if (gradeRefusal is not null)
+            return gradeRefusal;
+        var result = await eligibility.EvaluateAsync(current, guard.Today, read, ct);
+        return result.Passed ? null : string.Join(" | ", result.Reasons);
+    }
+
     private static string? Truncate(string? value, int max) => value is null || value.Length <= max ? value : value[..max];
 
     /// <summary>PLAN-74 (P-4): the employee's grade and the higher grades for the form (the GET and a refused POST).</summary>
@@ -1163,6 +1177,14 @@ public class PromotionRequestsController(
             HttpContext.RequestAborted);
 
         await MovementDecisionUi.AnswerAsync(this, db, outcome, "تم تسجيل طلب الترفيع");
+        if (outcome.Applied)
+        {
+            // PLAN-74 (P-5): the creation shows the eligibility and does not refuse for it (a request may be recorded ahead of its date);
+            // the approval and the execution refuse on any failed check.
+            var checks = await eligibility.EvaluateAsync(model, guard.Today, read, HttpContext.RequestAborted);
+            if (!checks.Passed)
+                TempData["Warning"] = "سُجّل الطلب، وشروط الترفيع غير المستوفاة الآن: " + string.Join(" | ", checks.Reasons);
+        }
         if (!outcome.Applied)
         {
             ModelState.AddModelError(string.Empty, TempData["Error"] as string ?? outcome.Message);
@@ -1183,7 +1205,17 @@ public class PromotionRequestsController(
         if (item is null) return NotFound();
         // PLAN-72 (P-7): what an approval or an execution would meet now (read without the lock; the decision checks again).
         if (!item.IsCancelled && item.Status is PromotionRequestStatus.Pending or PromotionRequestStatus.Approved)
-            ViewBag.DecisionPanel = await MovementDecisionUi.PanelAsync(this, db, guard, OpenMovement.From(item));
+        {
+            var panel = await MovementDecisionUi.PanelAsync(this, db, guard, OpenMovement.From(item));
+            // PLAN-74 (P-5): each eligibility check, its measure and its source, beside the conflicts (an old row has none to show).
+            ViewBag.DecisionPanel = item.CarriesGrades
+                ? panel with
+                {
+                    PromotionChecks = (await eligibility.EvaluateAsync(item, guard.Today, null, HttpContext.RequestAborted)).Outcomes,
+                    HoldText = PromotionHoldTexts.Of(item),
+                }
+                : panel;
+        }
         // PLAN-74 (P-4): an open request recorded before this plan carries no grade code: it is cancelled and recorded again.
         ViewBag.LegacyNotice = !item.IsCancelled && item.Status is PromotionRequestStatus.Pending or PromotionRequestStatus.Approved && !item.CarriesGrades
             ? PromotionGradeRules.Legacy
@@ -1249,10 +1281,9 @@ public class PromotionRequestsController(
                     return MovementPreparation.Stop("الطلب ليس قيد الانتظار");
                 if (PromotionRegimeValidationService.Validate(current) is { } regimeError)
                     return MovementPreparation.Stop(regimeError);
-                // PLAN-74 (P-4): the grade read again from Payroll; an old row or a grade that moved since the request refuses.
-                var (_, gradeRefusal) = await grades.AtDecisionAsync(current, guard.Today, ct);
-                return gradeRefusal is not null
-                    ? MovementPreparation.Stop(gradeRefusal)
+                // PLAN-74 (P-4, P-5): the grade read again from Payroll, and every eligibility check of the employee's regime.
+                return await DecisionRefusalAsync(current, ct) is { } refusal
+                    ? MovementPreparation.Stop(refusal)
                     : MovementPreparation.Proceed(OpenMovement.From(current));
             },
             async ct =>
@@ -1265,6 +1296,31 @@ public class PromotionRequestsController(
                     MovementWorkflowRules.MarkStep(approved, by, $"promotion:{current.Id}:approved");
                     MovementApprovalActing.Record(acting, approved);
                 }
+
+                // PLAN-74 (P-6): where the regime asks for a vacancy, the position is held through the outbox, in the approval's own
+                // transaction; HR.Core confirms or refuses it.
+                if (ServiceRegimePromotionRules.GetRules(current.SourceLegalRegimeId) is { RequiresVacancy: true })
+                {
+                    current.HoldState = PromotionHoldState.Requested;
+                    current.HeldPositionId = null;
+                    current.HeldPositionCode = null;
+                    current.HoldRefusal = null;
+                    current.HoldUpdatedAt = DateTime.UtcNow;
+                    await publish.Publish<IHoldPromotionPosition>(new
+                    {
+                        PromotionRequestId = current.Id,
+                        current.EmployeeId,
+                        ToGradeCode = current.ToGradeCode!,
+                        current.EffectiveDate,
+                        CorrelationId = CorrelationIdFlow.Get(),
+                        TenantId = TenantIdFlow.Get(),
+                    }, ct);
+                }
+                else
+                {
+                    current.HoldState = PromotionHoldState.None;
+                }
+
                 return null;
             },
             HttpContext.RequestAborted);
@@ -1294,10 +1350,13 @@ public class PromotionRequestsController(
                     return MovementPreparation.Stop("يجب اعتماد الطلب قبل التنفيذ");
                 if (!MovementWorkflowRules.IsEffectiveDateReached(current.EffectiveDate))
                     return MovementPreparation.Stop($"لا يمكن تنفيذ الترفيع قبل تاريخ النفاذ {current.EffectiveDate:yyyy-MM-dd}");
-                // PLAN-74 (P-4): the grade read again from Payroll; an old row or a grade that moved since the request refuses.
-                var (_, gradeRefusal) = await grades.AtDecisionAsync(current, guard.Today, ct);
-                if (gradeRefusal is not null)
-                    return MovementPreparation.Stop(gradeRefusal);
+                // PLAN-74 (P-6): where the regime asks for a vacancy, the execution waits for HR.Core's confirmed hold.
+                if (ServiceRegimePromotionRules.GetRules(current.SourceLegalRegimeId) is { RequiresVacancy: true }
+                    && current.HoldState != PromotionHoldState.Held)
+                    return MovementPreparation.Stop(PromotionHoldTexts.Waiting);
+                // PLAN-74 (P-4, P-5): the grade read again from Payroll, and every eligibility check of the employee's regime.
+                if (await DecisionRefusalAsync(current, ct) is { } refusal)
+                    return MovementPreparation.Stop(refusal);
                 checklist = await db.MovementChecklists
                     .Where(c => c.CorrelationId == id && c.MovementKind == MovementKind.Promotion)
                     .ToListAsync(ct);

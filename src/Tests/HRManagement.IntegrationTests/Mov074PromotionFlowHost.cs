@@ -249,7 +249,7 @@ internal sealed class Mov074PromotionFlowHost : IAsyncDisposable
         {
             var controller = new PromotionRequestsController(
                 sp.GetRequiredService<MovementsDbContext>(), sp.GetRequiredService<IPublishEndpoint>(),
-                new FakeHrCoreActiveRegimeClient(), sp.GetRequiredService<MovementConflictGuard>(), new PromotionGradeSource(GradeAnswers));
+                new FakeHrCoreActiveRegimeClient(), sp.GetRequiredService<MovementConflictGuard>(), new PromotionGradeSource(GradeAnswers), Mov074Eligibility.Evaluator(GradeAnswers));
             var http = new DefaultHttpContext
             {
                 User = new ClaimsPrincipal(new ClaimsIdentity(

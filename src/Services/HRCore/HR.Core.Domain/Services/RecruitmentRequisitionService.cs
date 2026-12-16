@@ -8,7 +8,8 @@ public class RecruitmentRequisitionService(EstablishmentService establishmentSer
 {
     public EstablishmentService Establishment { get; } = establishmentService;
 
-    public string? ValidateCreate(FundedPosition position, bool hasActiveRequisitionOnPosition)
+    /// <param name="heldForPromotion">PLAN-74 (P-6): a promotion holds the position — by the one definition of «free», not requisitioned.</param>
+    public string? ValidateCreate(FundedPosition position, bool hasActiveRequisitionOnPosition, bool heldForPromotion = false)
     {
         if (!RequisitionWorkflowRules.CanCreate(position))
         {
@@ -22,6 +23,9 @@ public class RecruitmentRequisitionService(EstablishmentService establishmentSer
 
         if (hasActiveRequisitionOnPosition)
             return "يوجد طلب شاغر نشط مسبقاً على هذا المنصب الممول.";
+
+        if (heldForPromotion)
+            return FundedPositionAvailability.HeldForPromotion;
 
         if (!RequisitionWorkflowRules.ValidateVacancyCount(1))
             return "عدد الشواغر يجب أن يكون 1 في هذه المرحلة.";

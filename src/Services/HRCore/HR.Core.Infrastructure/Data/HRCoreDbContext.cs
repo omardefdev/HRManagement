@@ -109,6 +109,9 @@ public class HRCoreDbContext : TenantAwareDbContext
     public DbSet<OrgUnitVersion> OrgUnitVersions => Set<OrgUnitVersion>();
     public DbSet<JobCatalogEntry> JobCatalogEntries => Set<JobCatalogEntry>();
     public DbSet<FundedPosition> FundedPositions => Set<FundedPosition>();
+
+    /// <summary>PLAN-74 (P-6): the positions held for approved promotions.</summary>
+    public DbSet<PromotionPositionHold> PromotionPositionHolds => Set<PromotionPositionHold>();
     public DbSet<EstablishmentChangeRequest> EstablishmentChangeRequests => Set<EstablishmentChangeRequest>();
     public DbSet<EstablishmentChangeLog> EstablishmentChangeLogs => Set<EstablishmentChangeLog>();
     public DbSet<JobCatalogVersion> JobCatalogVersions => Set<JobCatalogVersion>();
@@ -1131,6 +1134,20 @@ public class HRCoreDbContext : TenantAwareDbContext
             entity.Property(e => e.DescriptionAr).HasMaxLength(2000);
             entity.Property(e => e.GradeCode).HasMaxLength(20);
             entity.Property(e => e.OccupationalGroup).HasMaxLength(100);
+        });
+
+        // PLAN-74 (P-6): one hold per promotion request, and one held row per position.
+        modelBuilder.Entity<PromotionPositionHold>(entity =>
+        {
+            entity.ToTable("PromotionPositionHolds");
+            entity.HasIndex(e => new { e.TenantId, e.PromotionRequestId }).IsUnique().HasDatabaseName("UX_PromotionPositionHolds_OnePerRequest");
+            entity.HasIndex(e => new { e.TenantId, e.FundedPositionId }).IsUnique()
+                .HasFilter("\"State\" = 'Held'").HasDatabaseName("UX_PromotionPositionHolds_OneHeldPerPosition");
+            entity.HasIndex(e => new { e.TenantId, e.EmployeeId });
+            entity.Property(e => e.State).HasConversion<string>().HasMaxLength(20);
+            entity.Property(e => e.PositionCode).HasMaxLength(30);
+            entity.Property(e => e.ReleaseReason).HasMaxLength(PromotionPositionHold.ReasonMaxLength);
+            entity.HasOne(e => e.FundedPosition).WithMany().HasForeignKey(e => e.FundedPositionId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<FundedPosition>(entity =>
