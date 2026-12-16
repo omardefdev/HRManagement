@@ -49,7 +49,8 @@ public partial class AcOps36VpsBootTests
     {
         var recorder = StartMov73("writers", "Demo server, since MOV073 was applied: no PayrollAdjustment with a movement's reason (نقل من، تسجيل نقل، بدل انتداب، انتداب لدى); every pay profile version created since has its change request (the applier is the one writer), except a new employee's first, inactive profile");
         var created = Sql("payroll_db",
-            "select coalesce(to_char((select min(\"CreatedAt\") from \"MovementPayEffects\"), 'YYYY-MM-DD\"T\"HH24:MI:SS'), '')").Single();
+            // «none» rather than an empty text: the helper drops empty lines, and the demo has no effect row until a movement runs.
+            "select coalesce(to_char((select min(\"CreatedAt\") from \"MovementPayEffects\"), 'YYYY-MM-DD\"T\"HH24:MI:SS'), 'none')").Single();
         var bound = Mov73DeployBound();
         var movementAdjustments = Sql("payroll_db",
             "select count(*) from \"PayrollAdjustments\" where \"CreatedAt\" >= '" + bound + "' and (\"AdjustmentReason\" like 'نقل من%' or \"AdjustmentReason\" like 'تسجيل نقل%' " +
