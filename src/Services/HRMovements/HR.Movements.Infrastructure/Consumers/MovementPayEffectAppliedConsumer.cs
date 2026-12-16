@@ -20,6 +20,12 @@ public sealed class MovementPayEffectAppliedConsumer(MovementsDbContext db, ILog
     public async Task Consume(ConsumeContext<IMovementPayEffectApplied> context)
     {
         var m = context.Message;
+        if (string.Equals(m.MovementType, "Promotion", StringComparison.Ordinal))
+        {
+            await PromotionAsync(m, context.CancellationToken);
+            return;
+        }
+
         if (!string.Equals(m.MovementType, "Transfer", StringComparison.Ordinal))
             return;
 
@@ -73,5 +79,33 @@ public sealed class MovementPayEffectAppliedConsumer(MovementsDbContext db, ILog
             // The same effect consumed twice at once: the bus retries a concurrency failure, and the retry updates the winner's row.
             throw new DbUpdateConcurrencyException($"Transfer {m.MovementRequestId}: the read-model row was written concurrently; retried.", ex);
         }
+    }
+
+    /// <summary>
+    /// PLAN-74 (P-8): what Payroll applied for a promotion (its movement reference is the execution attempt), shown on the promotion's page:
+    /// the outcome, the grade and base, from when, the pending difference. A later event replaces an earlier one; an older one is ignored.
+    /// </summary>
+    private async Task PromotionAsync(IMovementPayEffectApplied m, CancellationToken ct)
+    {
+        var promotion = await db.PromotionRequests.FirstOrDefaultAsync(p => p.ExecutionId == m.MovementRequestId || p.Id == m.MovementRequestId, ct);
+        if (promotion is null)
+        {
+            logger.LogWarning("Payroll's pay effect names promotion execution {ExecutionId}, unknown here; nothing recorded.", m.MovementRequestId);
+            return;
+        }
+
+        if (promotion.PayAppliedAt is DateTime seen && seen > m.OccurredAt)
+            return;
+        promotion.PayAppliedOutcome = m.Outcome.Length > 30 ? m.Outcome[..30] : m.Outcome;
+        promotion.PayAppliedGradeCode = m.PayGradeCodeAfter;
+        promotion.PayAppliedBaseBefore = m.BaseSalaryBefore;
+        promotion.PayAppliedBase = m.BaseSalaryAfter;
+        promotion.PayAppliedFrom = m.AppliedFrom;
+        promotion.PayAppliedPendingAmount = m.PendingRetroAmount;
+        promotion.PayAppliedPendingFrom = m.PendingFrom;
+        promotion.PayAppliedPendingTo = m.PendingTo;
+        promotion.PayAppliedChangeRequestId = m.ChangeRequestId;
+        promotion.PayAppliedAt = m.OccurredAt;
+        await db.SaveChangesAsync(ct);
     }
 }

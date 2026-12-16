@@ -34,6 +34,18 @@ public static class MovementPayMessages
 
     /// <summary>PLAN-74 (P-4): the employee's grade is not in the scale in force, so «higher» cannot be told.</summary>
     public const string GradeNotInForce = "درجة الموظف غير موجودة في سلّم الرواتب النافذ؛ لا تُعرف الدرجات الأعلى منها";
+
+    /// <summary>PLAN-74 (P-8): the employee's grade is no longer the one the request was recorded on.</summary>
+    public const string GradeChangedSinceRequest = "تغيّرت درجة الموظف منذ تقديم الطلب";
+
+    /// <summary>PLAN-74 (P-8): a promotion moves to a higher grade (a scale value above the current grade's).</summary>
+    public const string NotHigher = "الدرجة المستهدفة ليست أعلى من درجة الموظف في سلّم الرواتب النافذ";
+
+    public const string SameGrade = "الترفيع ينقل إلى درجة أعلى؛ زيادة ضمن الدرجة نفسها تُطلب بطلب تغيير راتب يدوي يعتمده شخص ثانٍ";
+
+    public const string MissingPromotionEstimate = "لا تقدير معتمد للأثر المالي لهذا الترفيع؛ يلزم اعتماد جديد";
+
+    public const string ChangedSincePromotion = "تغيّر ملف الأجر بعد الترفيع؛ التعويض يحتاج مراجعة يدوية";
 }
 
 /// <summary>
@@ -108,7 +120,43 @@ public sealed class MovementPayPlanner(
     /// <summary>The months searched for the first open one; a longer run of settled months is refused as no open month.</summary>
     private const int MaxMonthsSkipped = 120;
 
+    /// <summary>
+    /// PLAN-74 (P-8, D-74-4): a promotion's pay effect — the employee's grade in force must still be the request's
+    /// <paramref name="fromGradeCode"/>, the target must be higher (a scale value above the current grade's in the scale in force when the
+    /// version starts), and then PLAN-73's rules unchanged: the base by <see cref="MovementPayRules.NewBase"/> (the larger of the paid base
+    /// and the target's scale value, never lower, inside the target's bounds), the date (a month's first day, after every settled month),
+    /// the pending difference. The unit and the regime do not move. Reads only.
+    /// </summary>
+    public async Task<MovementPayPlan> PlanPromotionAsync(
+        Guid employeeId, DateOnly effectiveDate, string fromGradeCode, string toGradeCode, bool forExecution, CancellationToken ct)
+    {
+        var profile = await repository.EmployeePayProfiles.AsNoTracking()
+            .Include(p => p.PayGrade)
+            .FirstOrDefaultAsync(p => p.EmployeeId == employeeId && p.IsActive, ct);
+        if (profile?.PayGrade is null)
+            return MovementPayPlan.Refuse(MovementPayMessages.NoGrade, effectiveDate, noActiveProfile: profile is null);
+        var current = profile.PayGrade.GradeCode;
+        if (!string.Equals(current, fromGradeCode?.Trim(), StringComparison.OrdinalIgnoreCase))
+            return MovementPayPlan.Refuse(MovementPayMessages.GradeChangedSinceRequest, effectiveDate);
+        if (string.IsNullOrWhiteSpace(toGradeCode) || string.Equals(current, toGradeCode.Trim(), StringComparison.OrdinalIgnoreCase))
+            return MovementPayPlan.Refuse(MovementPayMessages.SameGrade, effectiveDate);
+
+        var plan = await PlanTransferAsync(employeeId, effectiveDate, toGradeCode, null, null, forExecution, ct, PayProfileChangeSource.Promotion);
+        if (plan.Refused)
+            return plan;
+
+        // «Higher» in the scale in force when the version starts: the target's scale value above the current grade's.
+        var currentInForce = await GradeInForceAsync(current, plan.StartsFrom, ct);
+        if (currentInForce is null)
+            return MovementPayPlan.Refuse(MovementPayMessages.GradeNotInForce, effectiveDate);
+        var target = await GradeInForceAsync(toGradeCode, plan.StartsFrom, ct);
+        if (target is null || target.BaseSalary <= currentInForce.BaseSalary)
+            return MovementPayPlan.Refuse(MovementPayMessages.NotHigher, effectiveDate);
+        return plan;
+    }
+
     /// <param name="forExecution">At the execution the decision's date must be reached; the estimate before the approval may be ahead.</param>
+    /// <param name="source">PLAN-74: the source the applier's own check is asked for (a transfer's, or a promotion's).</param>
     public async Task<MovementPayPlan> PlanTransferAsync(
         Guid employeeId,
         DateOnly effectiveDate,
@@ -116,7 +164,8 @@ public sealed class MovementPayPlanner(
         Guid? toOrgUnitId,
         string? regimeCode,
         bool forExecution,
-        CancellationToken ct)
+        CancellationToken ct,
+        PayProfileChangeSource source = PayProfileChangeSource.Transfer)
     {
         if (forExecution && effectiveDate > calendar.Today)
             return MovementPayPlan.Refuse(MovementPayMessages.FutureDate, effectiveDate);
@@ -155,7 +204,7 @@ public sealed class MovementPayPlanner(
             return MovementPayPlan.Refuse(outside, effectiveDate);
 
         // The applier's own check of a system change dated so (an active profile it does not start before): read-only.
-        var probe = new PayProfileChangeRequest { EmployeeId = employeeId, Source = PayProfileChangeSource.Transfer, EffectiveFrom = start };
+        var probe = new PayProfileChangeRequest { EmployeeId = employeeId, Source = source, EffectiveFrom = start };
         if (await applier.CheckAsync(probe, ct) is { } refused)
             return MovementPayPlan.Refuse(refused.Error ?? PayProfileChangeMessages.NoActiveProfile, effectiveDate);
 

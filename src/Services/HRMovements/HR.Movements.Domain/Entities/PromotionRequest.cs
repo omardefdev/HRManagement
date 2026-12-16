@@ -119,6 +119,29 @@ public class PromotionRequest : AuditableEntity
 
     public DateTime? ExecutionRequestedAt { get; set; }
 
+    // PLAN-74 (P-8): what Payroll applied (its IMovementPayEffectApplied), shown on the page — the read model, never a source of pay.
+    [MaxLength(30)]
+    public string? PayAppliedOutcome { get; set; }
+
+    [MaxLength(GradeCodeMaxLength)]
+    public string? PayAppliedGradeCode { get; set; }
+
+    public decimal? PayAppliedBaseBefore { get; set; }
+
+    public decimal? PayAppliedBase { get; set; }
+
+    public DateOnly? PayAppliedFrom { get; set; }
+
+    public decimal? PayAppliedPendingAmount { get; set; }
+
+    public DateOnly? PayAppliedPendingFrom { get; set; }
+
+    public DateOnly? PayAppliedPendingTo { get; set; }
+
+    public Guid? PayAppliedChangeRequestId { get; set; }
+
+    public DateTime? PayAppliedAt { get; set; }
+
     // PLAN-74 (P-10): who rejected, why and when; who cancelled.
     [MaxLength(ReasonMaxLength)]
     [Display(Name = "سبب الرفض")]

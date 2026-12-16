@@ -14,6 +14,7 @@ public static class EstablishmentDependencyInjection
         // PLAN-74 (P-6): the free positions of a grade for a promotion, by the one definition of «free».
         services.AddScoped<PromotionPositionFinder>();
         services.AddScoped<PromotionPositionHoldService>();
+        services.AddScoped<PromotionRecordService>();
         return services;
     }
 

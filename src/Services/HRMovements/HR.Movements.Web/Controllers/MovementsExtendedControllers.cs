@@ -1062,6 +1062,7 @@ public class PromotionRequestsController(
     MovementConflictGuard guard,
     PromotionGradeSource grades,
     PromotionEligibilityEvaluator eligibility,
+    IMovementPayEstimateClient payroll,
     IApprovalActingContext? actingContext = null) : Controller
 {
     /// <summary>
@@ -1208,14 +1209,34 @@ public class PromotionRequestsController(
         {
             var panel = await MovementDecisionUi.PanelAsync(this, db, guard, OpenMovement.From(item));
             // PLAN-74 (P-5): each eligibility check, its measure and its source, beside the conflicts (an old row has none to show).
-            ViewBag.DecisionPanel = item.CarriesGrades
-                ? panel with
+            if (item.CarriesGrades)
+            {
+                // PLAN-74 (P-8): the estimate — Payroll's live answer while pending, the one stored with the approval after.
+                var live = item.Status == PromotionRequestStatus.Pending
+                    ? await payroll.EstimatePromotionAsync(item.EmployeeId, item.FromGradeCode!, item.ToGradeCode!, item.EffectiveDate, HttpContext.RequestAborted)
+                    : null;
+                panel = panel with
                 {
                     PromotionChecks = (await eligibility.EvaluateAsync(item, guard.Today, null, HttpContext.RequestAborted)).Outcomes,
                     HoldText = PromotionHoldTexts.Of(item),
-                }
-                : panel;
+                    PayEstimate = TransferPayEstimateView.ForPromotion(item, live),
+                };
+            }
+
+            ViewBag.DecisionPanel = panel;
         }
+
+        // PLAN-74 (P-7): the execution's attempt — its saga's state and, when it stopped, the reason Payroll gave (the intervention).
+        var saga = await PromotionExecution.SagaAsync(db, item, HttpContext.RequestAborted);
+        ViewBag.PromotionSaga = saga;
+        ViewBag.PromotionRunning = item.Status == PromotionRequestStatus.Approved && await PromotionExecution.RunningAsync(db, item, HttpContext.RequestAborted);
+        ViewBag.PromotionIntervention = item.ExecutionId is Guid execution
+            ? await db.ProcessInterventions.AsNoTracking()
+                .Where(i => i.SagaType == HRManagement.SharedKernel.Entities.SagaTypeNames.Promotion && i.CorrelationId == execution
+                            && i.Status == HRManagement.SharedKernel.Entities.ProcessInterventionStatuses.Open)
+                .Select(i => i.Reason)
+                .FirstOrDefaultAsync(HttpContext.RequestAborted)
+            : null;
         // PLAN-74 (P-4): an open request recorded before this plan carries no grade code: it is cancelled and recorded again.
         ViewBag.LegacyNotice = !item.IsCancelled && item.Status is PromotionRequestStatus.Pending or PromotionRequestStatus.Approved && !item.CarriesGrades
             ? PromotionGradeRules.Legacy
@@ -1272,6 +1293,7 @@ public class PromotionRequestsController(
 
         // PLAN-72 (P-5): the request is re-read and decided under the employee's lock.
         PromotionRequest? current = null;
+        MovementPayEstimate? estimate = null;
         var outcome = await guard.ExecuteAtomicAsync(
             MovementDecisionUi.Decision(item, MovementDecisionMode.Opening),
             async ct =>
@@ -1282,13 +1304,20 @@ public class PromotionRequestsController(
                 if (PromotionRegimeValidationService.Validate(current) is { } regimeError)
                     return MovementPreparation.Stop(regimeError);
                 // PLAN-74 (P-4, P-5): the grade read again from Payroll, and every eligibility check of the employee's regime.
-                return await DecisionRefusalAsync(current, ct) is { } refusal
-                    ? MovementPreparation.Stop(refusal)
-                    : MovementPreparation.Proceed(OpenMovement.From(current));
+                if (await DecisionRefusalAsync(current, ct) is { } refusal)
+                    return MovementPreparation.Stop(refusal);
+                // PLAN-74 (P-8): Payroll's estimate, read again inside the approval and stored with it; unavailable or refused → refused.
+                estimate = await payroll.EstimatePromotionAsync(current.EmployeeId, current.FromGradeCode!, current.ToGradeCode!, current.EffectiveDate, ct);
+                if (!estimate.Available)
+                    return MovementPreparation.Stop(TransferPayEstimateView.UnavailableText);
+                if (estimate.Refusal is { } payRefusal)
+                    return MovementPreparation.Stop(payRefusal);
+                return MovementPreparation.Proceed(OpenMovement.From(current));
             },
             async ct =>
             {
                 current!.Status = PromotionRequestStatus.Approved;
+                PromotionPayEstimate.StoreWithApproval(current, estimate!, DateTime.UtcNow);
                 var approved = await db.MovementChecklists.FirstOrDefaultAsync(c =>
                     c.CorrelationId == current.Id && c.Step == MovementChecklistStep.Approved, ct);
                 if (approved is not null && !approved.IsCompleted)
@@ -1329,6 +1358,11 @@ public class PromotionRequestsController(
         return RedirectToAction(nameof(Details), new { id });
     }
 
+    /// <summary>
+    /// PLAN-74 (P-7): the execution starts a saga with Payroll as its party, through the outbox inside the guard, after the last checks (the
+    /// status, the date reached, the hold confirmed, the grade unchanged, the eligibility, the checklist, no attempt running). The request
+    /// stays «معتمد» while the saga runs; it is executed when Payroll has applied (<c>PromotionExecutedConsumer</c>).
+    /// </summary>
     [HttpPost]
     [ValidateAntiForgeryToken]
     [Authorize(Policy = HrManagementPolicies.HrMovementsWrite)]
@@ -1338,9 +1372,7 @@ public class PromotionRequestsController(
         if (item is null) return NotFound();
 
         var executedAt = DateTime.UtcNow;
-        var by = ParseUserId(User);
         PromotionRequest? current = null;
-        List<MovementChecklist> checklist = [];
         var outcome = await guard.ExecuteAtomicAsync(
             MovementDecisionUi.Decision(item, MovementDecisionMode.Opening),
             async ct =>
@@ -1348,16 +1380,22 @@ public class PromotionRequestsController(
                 current = await db.PromotionRequests.FirstOrDefaultAsync(x => x.Id == id, ct);
                 if (current is null || current.IsCancelled || current.Status != PromotionRequestStatus.Approved)
                     return MovementPreparation.Stop("يجب اعتماد الطلب قبل التنفيذ");
+                // A second execution of a running or finished attempt does nothing.
+                if (await PromotionExecution.RunningAsync(db, current, ct))
+                    return MovementPreparation.Stop(PromotionExecution.AlreadyRunning);
                 if (!MovementWorkflowRules.IsEffectiveDateReached(current.EffectiveDate))
                     return MovementPreparation.Stop($"لا يمكن تنفيذ الترفيع قبل تاريخ النفاذ {current.EffectiveDate:yyyy-MM-dd}");
                 // PLAN-74 (P-6): where the regime asks for a vacancy, the execution waits for HR.Core's confirmed hold.
                 if (ServiceRegimePromotionRules.GetRules(current.SourceLegalRegimeId) is { RequiresVacancy: true }
                     && current.HoldState != PromotionHoldState.Held)
                     return MovementPreparation.Stop(PromotionHoldTexts.Waiting);
+                // PLAN-74 (P-8): the estimate the approval stored is what Payroll compares; without it nothing is applied.
+                if (current.PayEstimatedAt is null)
+                    return MovementPreparation.Stop(PromotionExecution.NoEstimate);
                 // PLAN-74 (P-4, P-5): the grade read again from Payroll, and every eligibility check of the employee's regime.
                 if (await DecisionRefusalAsync(current, ct) is { } refusal)
                     return MovementPreparation.Stop(refusal);
-                checklist = await db.MovementChecklists
+                var checklist = await db.MovementChecklists
                     .Where(c => c.CorrelationId == id && c.MovementKind == MovementKind.Promotion)
                     .ToListAsync(ct);
                 return MovementWorkflowRules.PreExecuteChecklistComplete(checklist)
@@ -1366,25 +1404,13 @@ public class PromotionRequestsController(
             },
             async ct =>
             {
-                current!.Status = PromotionRequestStatus.Executed;
-                db.MovementExecutionRecords.Add(new MovementExecutionRecord
-                {
-                    PromotionRequestId = current.Id,
-                    EmployeeId = current.EmployeeId,
-                    ExecutedAt = executedAt,
-                    Notes = $"ترفيع {current.FromGradeCode} -> {current.ToGradeCode}"
-                });
-                var executedStep = checklist.FirstOrDefault(c => c.Step == MovementChecklistStep.Executed);
-                if (executedStep is not null && !executedStep.IsCompleted)
-                    MovementWorkflowRules.MarkStep(executedStep, by, $"promotion:{current.Id}:executed");
-
-                // PLAN-40 (class A): staged in the outbox, so the event commits with the execution in the guard's transaction.
-                await MovementExecutedEvents.PublishPromotionExecutedAsync(db, publish, current, by, ct: ct);
+                PromotionExecution.NextAttempt(current!, executedAt);
+                await publish.Publish<IStartPromotionSaga>(PromotionExecution.StartMessage(current!, executedAt), ct);
                 return null;
             },
             HttpContext.RequestAborted);
 
-        await MovementDecisionUi.AnswerAsync(this, db, outcome, "تم تنفيذ الترفيع ونشر الحدث", shownConflicts);
+        await MovementDecisionUi.AnswerAsync(this, db, outcome, PromotionExecution.Started, shownConflicts);
         return RedirectToAction(nameof(Details), new { id });
     }
 }
@@ -1605,18 +1631,24 @@ public class DelegationRequestsController(MovementsDbContext db, IPublishEndpoin
 
         // PLAN-72 (P-5): a close takes the employee's lock and skips the conflict check.
         DelegationRequest? current = null;
+        var wasActive = false;
         var outcome = await guard.ExecuteAtomicAsync(
             MovementDecisionUi.Decision(item, MovementDecisionMode.Closing),
             async ct =>
             {
                 current = await db.DelegationRequests.FirstOrDefaultAsync(x => x.Id == id, ct);
-                return current is null || current.IsCancelled || current.Status == DelegationRequestStatus.Closed
-                    ? MovementPreparation.Stop("الطلب مغلق أو ملغى")
-                    : MovementPreparation.ProceedClosing();
+                if (current is null || current.IsCancelled
+                    || current.Status is DelegationRequestStatus.Closed or DelegationRequestStatus.Rejected or DelegationRequestStatus.Cancelled)
+                    return MovementPreparation.Stop("الطلب مغلق أو ملغى");
+                wasActive = current.Status == DelegationRequestStatus.Active;
+                return MovementPreparation.ProceedClosing();
             },
             async ct =>
             {
                 current!.Status = DelegationRequestStatus.Closed;
+                // PLAN-74 (P-9): an active delegation's end reaches HR.Core (its record closes), staged with the close.
+                if (wasActive)
+                    await MovementExecutedEvents.PublishDelegationEndedAsync(db, publish, current, "Closed", ParseUserId(User), ct);
                 var ended = await db.MovementChecklists.FirstOrDefaultAsync(c =>
                     c.CorrelationId == current.Id && c.Step == MovementChecklistStep.Ended, ct);
                 if (ended is not null && !ended.IsCompleted)

@@ -57,6 +57,8 @@ builder.Services.Configure<HR.Movements.Infrastructure.Sagas.TransferSagaOptions
     builder.Configuration.GetSection(HR.Movements.Infrastructure.Sagas.TransferSagaOptions.SectionName));
 builder.Services.Configure<HR.Movements.Infrastructure.Sagas.SecondmentSagaOptions>(
     builder.Configuration.GetSection(HR.Movements.Infrastructure.Sagas.SecondmentSagaOptions.SectionName));
+builder.Services.Configure<HR.Movements.Infrastructure.Sagas.PromotionSagaOptions>(
+    builder.Configuration.GetSection(HR.Movements.Infrastructure.Sagas.PromotionSagaOptions.SectionName));
 builder.Services.AddServiceMassTransit(
     builder.Configuration,
     configureConsumers: x =>
@@ -71,6 +73,14 @@ builder.Services.AddServiceMassTransit(
                 r.UsePostgres();
             });
         x.AddSagaStateMachine<HR.Movements.Infrastructure.Sagas.SecondmentStateMachine, HR.Movements.Infrastructure.Sagas.SecondmentSagaState>()
+            .EntityFrameworkRepository(r =>
+            {
+                r.ConcurrencyMode = ConcurrencyMode.Pessimistic;
+                r.ExistingDbContext<MovementsDbContext>();
+                r.UsePostgres();
+            });
+        // PLAN-74 (P-7): a promotion's execution, with Payroll as its party.
+        x.AddSagaStateMachine<HR.Movements.Infrastructure.Sagas.PromotionStateMachine, HR.Movements.Infrastructure.Sagas.PromotionSagaState>()
             .EntityFrameworkRepository(r =>
             {
                 r.ConcurrencyMode = ConcurrencyMode.Pessimistic;

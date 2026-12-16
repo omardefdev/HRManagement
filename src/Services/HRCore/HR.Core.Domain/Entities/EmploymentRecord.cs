@@ -54,6 +54,22 @@ public class EmploymentRecord : AuditableEntity
     [StringLength(50)]
     public string? LegalRegimeId { get; set; }
 
+    // PLAN-74 (P-9): the last promotion's decision — the grade by its code in Payroll's scale (Payroll stays the grade's source), the step,
+    // the decision's date and the request. An employee never promoted has none.
+    public const int GradeCodeMaxLength = 50;
+
+    [MaxLength(GradeCodeMaxLength)]
+    [Display(Name = "الدرجة (بحسب آخر ترفيع)")]
+    public string? PayGradeCode { get; set; }
+
+    [Display(Name = "المرتبة")]
+    public int? GradeStep { get; set; }
+
+    [Display(Name = "تاريخ نفاذ الدرجة")]
+    public DateOnly? GradeEffectiveFrom { get; set; }
+
+    public Guid? GradePromotionRequestId { get; set; }
+
     public virtual Employee? Employee { get; set; }
     public virtual OrgUnit? OrgUnit { get; set; }
     public virtual HRManagement.SharedKernel.Legal.LegalRegime? LegalRegime { get; set; }

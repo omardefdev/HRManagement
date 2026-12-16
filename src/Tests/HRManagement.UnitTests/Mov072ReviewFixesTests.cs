@@ -106,7 +106,7 @@ public sealed class Mov072ReviewFixesTests
         var cross = Transfer(employee, ApprovalStatus.Approved, Today.AddDays(10), target: "law53");
         db.TransferRequests.Add(cross);
         await db.SaveChangesAsync();
-        var controller = As(new PromotionRequestsController(db, Mock.Of<IPublishEndpoint>(), new FakeHrCoreActiveRegimeClient(), Mov072GuardForTests.For(db), Mov074Payroll.For(employee).Source(), Mov074Eligibility.Evaluator(Mov074Payroll.For(employee))), HrManagementRoles.HrMovements);
+        var controller = As(new PromotionRequestsController(db, Mock.Of<IPublishEndpoint>(), new FakeHrCoreActiveRegimeClient(), Mov072GuardForTests.For(db), Mov074Payroll.For(employee).Source(), Mov074Eligibility.Evaluator(Mov074Payroll.For(employee)), Mov074Payroll.For(employee)), HrManagementRoles.HrMovements);
 
         var result = await controller.Create(new HR.Movements.Web.Models.PromotionRequestForm
         {
@@ -132,7 +132,7 @@ public sealed class Mov072ReviewFixesTests
         var employee = Guid.NewGuid();
         db.TransferRequests.Add(Transfer(employee, ApprovalStatus.Approved, Today.AddDays(10)));
         await db.SaveChangesAsync();
-        var controller = As(new PromotionRequestsController(db, Mock.Of<IPublishEndpoint>(), new FakeHrCoreActiveRegimeClient(), Mov072GuardForTests.For(db), Mov074Payroll.For(employee).Source(), Mov074Eligibility.Evaluator(Mov074Payroll.For(employee))), HrManagementRoles.HrMovements);
+        var controller = As(new PromotionRequestsController(db, Mock.Of<IPublishEndpoint>(), new FakeHrCoreActiveRegimeClient(), Mov072GuardForTests.For(db), Mov074Payroll.For(employee).Source(), Mov074Eligibility.Evaluator(Mov074Payroll.For(employee)), Mov074Payroll.For(employee)), HrManagementRoles.HrMovements);
 
         var result = await controller.Create(new HR.Movements.Web.Models.PromotionRequestForm
         {

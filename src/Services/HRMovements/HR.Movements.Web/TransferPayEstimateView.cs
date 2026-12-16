@@ -102,6 +102,40 @@ public sealed record TransferPayEstimateView
         };
     }
 
+    /// <summary>
+    /// PLAN-74 (P-8): a promotion's estimate — Payroll's live answer while the request is pending (a promotion always changes the grade, so
+    /// one is always asked), the estimate stored with the approval after.
+    /// </summary>
+    public static TransferPayEstimateView ForPromotion(PromotionRequest p, MovementPayEstimate? live)
+    {
+        ArgumentNullException.ThrowIfNull(p);
+        var reference = ReferenceOf(p.Id);
+        if (p.PayEstimatedAt is DateTime storedAt)
+        {
+            return new TransferPayEstimateView
+            {
+                State = p.PayEstimateDifference is > 0 ? TransferPayEstimateState.Rise : TransferPayEstimateState.NoBaseChange,
+                Reference = reference,
+                TargetGradeCode = p.ToGradeCode,
+                CurrentGradeCode = p.PayEstimateCurrentGradeCode,
+                CurrentBase = p.PayEstimateCurrentBase,
+                NewGradeCode = p.PayEstimateNewGradeCode,
+                NewBase = p.PayEstimateNewBase,
+                Difference = p.PayEstimateDifference,
+                StartsFrom = p.PayEstimateStartsFrom,
+                SkipsSettledMonth = p.PayEstimateSkipsSettledMonth,
+                PendingAmount = p.PayEstimatePendingAmount,
+                StoredAt = storedAt,
+            };
+        }
+
+        if (live is null || !live.Available || live.Answer is null)
+            return new TransferPayEstimateView { State = TransferPayEstimateState.Unavailable, Reference = reference, TargetGradeCode = p.ToGradeCode };
+        return live.Answer.Refusal is { } refusal
+            ? new TransferPayEstimateView { State = TransferPayEstimateState.Refused, Reference = reference, TargetGradeCode = p.ToGradeCode, Refusal = refusal }
+            : From(live.Answer, reference, p.ToGradeCode, null);
+    }
+
     private static TransferPayEstimateView From(MovementPayPreviewAnswer a, string reference, string? target, DateTime? storedAt) => new()
     {
         State = a.Difference is > 0 ? TransferPayEstimateState.Rise : TransferPayEstimateState.NoBaseChange,

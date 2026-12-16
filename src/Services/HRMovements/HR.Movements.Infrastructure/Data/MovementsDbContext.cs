@@ -32,6 +32,10 @@ public class MovementsDbContext : TenantAwareDbContext
         Set<HR.Movements.Infrastructure.Sagas.TransferSagaState>();
     public DbSet<HR.Movements.Infrastructure.Sagas.SecondmentSagaState> SecondmentSagaStates =>
         Set<HR.Movements.Infrastructure.Sagas.SecondmentSagaState>();
+
+    /// <summary>PLAN-74 (P-7): the promotion's execution attempts.</summary>
+    public DbSet<HR.Movements.Infrastructure.Sagas.PromotionSagaState> PromotionSagaStates =>
+        Set<HR.Movements.Infrastructure.Sagas.PromotionSagaState>();
     public DbSet<HRManagement.SharedKernel.Entities.EntityAuditLog> AuditLogs => Set<HRManagement.SharedKernel.Entities.EntityAuditLog>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -130,6 +134,9 @@ public class MovementsDbContext : TenantAwareDbContext
             entity.Property(e => e.PayEstimateNewBase).HasPrecision(18, 2);
             entity.Property(e => e.PayEstimateDifference).HasPrecision(18, 2);
             entity.Property(e => e.PayEstimatePendingAmount).HasPrecision(18, 2);
+            entity.Property(e => e.PayAppliedBaseBefore).HasPrecision(18, 2);
+            entity.Property(e => e.PayAppliedBase).HasPrecision(18, 2);
+            entity.Property(e => e.PayAppliedPendingAmount).HasPrecision(18, 2);
             // PLAN-74 (P-7): one execution attempt per id.
             entity.HasIndex(e => new { e.TenantId, e.ExecutionId }).IsUnique().HasFilter("\"ExecutionId\" IS NOT NULL");
             entity.HasKey(e => e.Id);
@@ -215,6 +222,27 @@ public class MovementsDbContext : TenantAwareDbContext
             e.Property(x => x.PendingParties).HasMaxLength(500);
             e.Property(x => x.CompletedParties).HasMaxLength(500);
             e.Property(x => x.HostOrg).HasMaxLength(256);
+        });
+
+        // PLAN-74 (P-7): one row per execution attempt, with its agency (row security by the startup sweep and the migration).
+        modelBuilder.Entity<PromotionSagaState>(e =>
+        {
+            e.ToTable("PromotionSagaStates");
+            e.HasKey(x => x.CorrelationId);
+            e.HasIndex(x => new { x.TenantId, x.PromotionRequestId });
+            e.Property(x => x.CurrentState).HasMaxLength(64);
+            e.Property(x => x.FromGradeCode).HasMaxLength(50);
+            e.Property(x => x.ToGradeCode).HasMaxLength(50);
+            e.Property(x => x.SourceLegalRegimeId).HasMaxLength(50);
+            e.Property(x => x.TransitionDecisionRef).HasMaxLength(200);
+            e.Property(x => x.HeldPositionCode).HasMaxLength(50);
+            e.Property(x => x.ApprovedPayGradeCode).HasMaxLength(50);
+            e.Property(x => x.ApprovedBaseSalary).HasPrecision(18, 2);
+            e.Property(x => x.BusinessCorrelationId).HasMaxLength(128);
+            e.Property(x => x.PendingParties).HasMaxLength(500);
+            e.Property(x => x.CompletedParties).HasMaxLength(500);
+            e.Property(x => x.LastFaultParty).HasMaxLength(100);
+            e.Property(x => x.LastFaultReason).HasMaxLength(1000);
         });
         modelBuilder.ConfigureUtcDateTimeProperties();
         modelBuilder.ConfigureTenantQueryFilters(this);

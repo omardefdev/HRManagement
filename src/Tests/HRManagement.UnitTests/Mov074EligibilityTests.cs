@@ -178,7 +178,7 @@ public sealed class Mov074EligibilityTests
         await db.SaveChangesAsync();
         var payroll = new Mov074Payroll { Standing = Mov074Payroll.InGrade(request.EmployeeId, since: request.EffectiveDate.AddMonths(-12)) };
         var controller = new PromotionRequestsController(db, Mock.Of<IPublishEndpoint>(), new FakeHrCoreActiveRegimeClient(), Mov072GuardForTests.For(db),
-            payroll.Source(), Mov074Eligibility.Evaluator(payroll, new Mov074HrCore { FreePosition = null }));
+            payroll.Source(), Mov074Eligibility.Evaluator(payroll, new Mov074HrCore { FreePosition = null }), payroll);
         var http = new DefaultHttpContext
         {
             User = new ClaimsPrincipal(new ClaimsIdentity(

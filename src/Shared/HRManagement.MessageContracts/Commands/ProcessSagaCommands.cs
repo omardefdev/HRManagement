@@ -404,3 +404,104 @@ public interface IProcessInterventionRequested
     string? FailedParty { get; }
     Guid? TenantId { get; }
 }
+
+/// <summary>
+/// PLAN-74 (P-7): starts a promotion's execution — staged by <c>PromotionRequestsController.Execute</c> through the outbox inside the guard,
+/// after the last checks. One saga per execution attempt (<see cref="ExecutionId"/>; the first attempt is the request's own id). The
+/// request stays «معتمد» while it runs; the saga publishes <c>IPromotionExecuted</c> when Payroll, its one party, has acknowledged.
+/// </summary>
+public interface IStartPromotionSaga
+{
+    Guid PromotionRequestId { get; }
+    Guid ExecutionId { get; }
+    Guid EmployeeId { get; }
+    DateTime ExecutedAt { get; }
+    DateOnly EffectiveDate { get; }
+    string FromGradeCode { get; }
+    string ToGradeCode { get; }
+    int? GradeStep { get; }
+    string? SourceLegalRegimeId { get; }
+    string TransitionDecisionRef { get; }
+    Guid? HeldPositionId { get; }
+    string? HeldPositionCode { get; }
+
+    /// <summary>The estimate stored with the approval, for Payroll's comparison at the execution; never an instruction to pay.</summary>
+    string? ApprovedPayGradeCode { get; }
+    decimal? ApprovedBaseSalary { get; }
+    DateOnly? ApprovedPayStartsFrom { get; }
+    string? CorrelationId { get; }
+    Guid? TenantId { get; }
+    int SchemaVersion => 1;
+}
+
+/// <summary>PLAN-74 (P-7, P-8): the promotion saga's command to a party (Payroll applies, or with <see cref="Compensate"/> undoes).</summary>
+public interface IExecutePromotionParty
+{
+    Guid PromotionRequestId { get; }
+    Guid ExecutionId { get; }
+    Guid EmployeeId { get; }
+    string Party { get; }
+    DateTime ExecutedAt { get; }
+    DateOnly EffectiveDate { get; }
+    string FromGradeCode { get; }
+    string ToGradeCode { get; }
+    string? ApprovedPayGradeCode { get; }
+    decimal? ApprovedBaseSalary { get; }
+    DateOnly? ApprovedPayStartsFrom { get; }
+    string? CorrelationId { get; }
+    Guid? TenantId { get; }
+    bool Compensate { get; }
+    int SchemaVersion => 1;
+}
+
+/// <summary>PLAN-74 (P-7): a party's acknowledgement; <see cref="Compensated"/> says which mode it acknowledges.</summary>
+public interface IPromotionPartyCompleted
+{
+    Guid PromotionRequestId { get; }
+    Guid ExecutionId { get; }
+    Guid EmployeeId { get; }
+    string Party { get; }
+    string? EvidenceRef { get; }
+    bool Compensated { get; }
+    string? CorrelationId { get; }
+    Guid? TenantId { get; }
+    int SchemaVersion => 1;
+}
+
+/// <summary>PLAN-74 (P-7): a party's refusal, with its reason (shown on the request's page through the intervention).</summary>
+public interface IPromotionPartyFaulted
+{
+    Guid PromotionRequestId { get; }
+    Guid ExecutionId { get; }
+    Guid EmployeeId { get; }
+    string Party { get; }
+    string Reason { get; }
+    bool Compensated { get; }
+    string? CorrelationId { get; }
+    Guid? TenantId { get; }
+    int SchemaVersion => 1;
+}
+
+public interface IResumePromotionSaga
+{
+    Guid ExecutionId { get; }
+    string? CorrelationId { get; }
+    Guid? TenantId { get; }
+    int SchemaVersion => 1;
+}
+
+public interface ICancelPromotionSaga
+{
+    Guid ExecutionId { get; }
+    string Reason { get; }
+    string? CorrelationId { get; }
+    Guid? TenantId { get; }
+    int SchemaVersion => 1;
+}
+
+public interface IPromotionPartyTimeout
+{
+    Guid ExecutionId { get; }
+    string Party { get; }
+    int SchemaVersion => 1;
+}

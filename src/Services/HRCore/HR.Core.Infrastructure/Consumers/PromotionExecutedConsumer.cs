@@ -1,45 +1,32 @@
-using HR.Core.Infrastructure.Data;
+using HR.Core.Infrastructure.Services.Establishment;
 using HRManagement.MessageContracts.Events;
-using HRManagement.SharedKernel.Legal;
 using MassTransit;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace HR.Core.Infrastructure.Consumers;
 
-/// <summary>SYR-009: records promotion metadata without EST-001 grade refactor.</summary>
-public sealed class PromotionExecutedConsumer(
-    HRCoreDbContext db,
-    ILogger<PromotionExecutedConsumer> logger) : IConsumer<IPromotionExecuted>
+/// <summary>
+/// PLAN-74 (P-9): an executed promotion (version 2) in HR.Core — the grade, the step and the decision's date on the open employment record,
+/// the held position occupied and the old one vacated (<see cref="PromotionRecordService"/>); no line of notes. Idempotent by the inbox and
+/// by the record's own state. A version 1 message (no grade code) writes nothing and is counted; existing lines of notes stay.
+/// </summary>
+public sealed class PromotionExecutedConsumer(PromotionRecordService records, ILogger<PromotionExecutedConsumer> logger) : IConsumer<IPromotionExecuted>
 {
     public async Task Consume(ConsumeContext<IPromotionExecuted> context)
     {
         var m = context.Message;
-        logger.LogInformation(
-            "HR.Core: PromotionExecuted EmployeeId={EmployeeId} {FromGrade}/{FromStep} -> {ToGrade}/{ToStep}",
-            m.EmployeeId,
-            m.FromGrade,
-            m.FromStep,
-            m.ToGrade,
-            m.ToStep);
-
-        var record = await db.EmploymentRecords
-            .Where(r => r.EmployeeId == m.EmployeeId && r.EndDate == null)
-            .OrderByDescending(r => r.StartDate)
-            .FirstOrDefaultAsync(context.CancellationToken);
-
-        if (record is null)
+        if (string.IsNullOrWhiteSpace(m.ToGradeCode))
+        {
+            HrCoreMovementMetrics.CountLegacy("promotion");
+            logger.LogWarning("HR.Core: promotion {PromotionRequestId} arrived in an earlier message version; nothing is recorded.", m.PromotionRequestId);
             return;
+        }
 
-        var bonusCode = ServiceRegimePromotionRules.GetBonusCode(record.LegalRegimeId ?? m.SourceLegalRegimeId);
-        var note =
-            $"PromotionExecuted {m.FromGrade}/{m.FromStep}->{m.ToGrade}/{m.ToStep} Decision={m.TransitionDecisionRef}"
-            + (bonusCode is null ? "" : $" BonusCode={bonusCode}");
-
-        record.Notes = string.IsNullOrWhiteSpace(record.Notes)
-            ? note
-            : $"{record.Notes}\n{note}";
-
-        await db.SaveChangesAsync(context.CancellationToken);
+        var recorded = await records.RecordAsync(
+            new PromotionRecordCommand(m.PromotionRequestId, m.EmployeeId, m.ToGradeCode, m.GradeStep, DateOnly.FromDateTime(m.EffectiveDate),
+                m.HeldPositionId, m.TransitionDecisionRef),
+            context.CancellationToken);
+        logger.LogInformation("HR.Core: promotion {PromotionRequestId} of employee {EmployeeId} recorded ({Recorded}).",
+            m.PromotionRequestId, m.EmployeeId, recorded);
     }
 }

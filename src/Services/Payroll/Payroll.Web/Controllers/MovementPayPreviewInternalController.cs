@@ -35,6 +35,25 @@ public sealed class MovementPayPreviewInternalController(MovementPayPlanner plan
     }
 
     /// <summary>
+    /// PLAN-74 (P-8): a promotion's pay effect, the same answer as a transfer's with the promotion's checks (the grade still the request's,
+    /// the target higher), computed by the rules Payroll's party step applies.
+    /// </summary>
+    [HttpGet("promotion")]
+    public async Task<ActionResult<MovementPayPreviewAnswer>> Promotion(
+        [FromQuery] Guid employeeId, [FromQuery] string? fromGradeCode, [FromQuery] string? toGradeCode, [FromQuery] DateOnly effectiveDate,
+        CancellationToken ct)
+    {
+        if (employeeId == Guid.Empty || effectiveDate == default || string.IsNullOrWhiteSpace(fromGradeCode) || string.IsNullOrWhiteSpace(toGradeCode))
+            return BadRequest();
+        var plan = await planner.PlanPromotionAsync(employeeId, effectiveDate, fromGradeCode, toGradeCode, forExecution: false, ct);
+        return Ok(plan.Refused
+            ? new MovementPayPreviewAnswer(employeeId, plan.Refusal, null, null, null, null, null, false, null, false, null, null, null)
+            : new MovementPayPreviewAnswer(
+                employeeId, null, plan.CurrentGradeCode, plan.CurrentBase, plan.NewGradeCode, plan.NewBase, plan.Difference, plan.ChangesGrade,
+                plan.StartsFrom, plan.SkipsSettledMonth, plan.Pending?.Amount, plan.Pending?.From, plan.Pending?.To));
+    }
+
+    /// <summary>
     /// PLAN-74 (P-4): the employee's grade for a promotion — its code and name, the day he entered it and whether that day is reliable,
     /// and the higher grades of the scale in force on <paramref name="asOf"/>. No pay amount of the employee is in the answer.
     /// </summary>

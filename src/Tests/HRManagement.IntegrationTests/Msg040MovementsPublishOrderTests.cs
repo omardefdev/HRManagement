@@ -64,6 +64,11 @@ public sealed class Msg040MovementsPublishOrderTests
             // PLAN-74 (P-6): HR.Core confirmed the hold the approval asked for.
             HoldState = PromotionHoldState.Held,
             HeldPositionCode = "POS-74",
+            // PLAN-74 (P-8): the estimate the approval stored, which Payroll compares at the execution.
+            PayEstimateNewGradeCode = "G4",
+            PayEstimateNewBase = 550_000m,
+            PayEstimateStartsFrom = DateOnly.FromDateTime(DateTime.UtcNow),
+            PayEstimatedAt = DateTime.UtcNow,
             ToStep = 1,
             TransitionDecisionRef = "DEC-40",
             EffectiveDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-1)),
@@ -75,12 +80,15 @@ public sealed class Msg040MovementsPublishOrderTests
         await db.SaveChangesAsync();
         probe.Clear();
 
-        var controller = WithUser(new PromotionRequestsController(db, probe.Publish, Mock.Of<IHrCoreActiveRegimeClient>(), Mov072GuardForTests.For(db), Mov074Payroll.For(promotion.EmployeeId).Source(), Mov074Eligibility.Evaluator(Mov074Payroll.For(promotion.EmployeeId))), Guid.NewGuid());
+        var controller = WithUser(new PromotionRequestsController(db, probe.Publish, Mock.Of<IHrCoreActiveRegimeClient>(), Mov072GuardForTests.For(db), Mov074Payroll.For(promotion.EmployeeId).Source(), Mov074Eligibility.Evaluator(Mov074Payroll.For(promotion.EmployeeId)), Mov074Payroll.For(promotion.EmployeeId)), Guid.NewGuid());
         var result = await controller.Execute(promotion.Id);
 
+        // PLAN-74 (P-7): the execution stages the saga's start with the attempt in one save; the request stays approved until Payroll
+        // has applied, and the final event is the saga's.
         Assert.IsType<RedirectToActionResult>(result);
-        Assert.Equal(["publish:IPromotionExecuted", "save"], probe.Log);
-        Assert.Equal(PromotionRequestStatus.Executed, (await db.PromotionRequests.AsNoTracking().SingleAsync()).Status);
+        Assert.Equal(["publish:IStartPromotionSaga", "save"], probe.Log);
+        var executed = await db.PromotionRequests.AsNoTracking().SingleAsync();
+        Assert.Equal((PromotionRequestStatus.Approved, promotion.Id, 1), (executed.Status, executed.ExecutionId, executed.ExecutionAttempt));
     }
 
     [Fact]

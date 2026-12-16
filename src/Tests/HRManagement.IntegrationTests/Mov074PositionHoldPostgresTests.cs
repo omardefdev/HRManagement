@@ -3,9 +3,14 @@ using HR.Core.Domain.Enums;
 using HR.Core.Domain.Services;
 using HR.Core.Infrastructure.Data;
 using HR.Core.Infrastructure.Services.Establishment;
+using HR.Core.Infrastructure.Consumers;
+using HRManagement.MessageContracts.Events;
 using HRManagement.ServiceDefaults;
 using HRManagement.SharedKernel.Enums;
+using MassTransit;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
 
 namespace HRManagement.IntegrationTests;
 
@@ -212,5 +217,125 @@ public sealed class Mov074PositionHoldPostgresTests(PostgreSqlFixture fixture)
         var refused = await HoldAsync(lab, Guid.NewGuid());
         Assert.Equal((false, PromotionPositionHoldService.NoVacancyLeft), (refused.Held, refused.Refusal));
         Assert.Equal("HOLD-01:Held", await HoldsAsync(lab));
+    }
+
+    private static async Task RecordAsync(Lab lab, Guid request, Guid? held)
+    {
+        await using var db = Db(lab.App);
+        await using var tx = await db.Database.BeginTransactionAsync();
+        var consumer = new PromotionExecutedConsumer(
+            new PromotionRecordService(db, new EstablishmentService(), new FundedPositionVersionService(db)), NullLogger<PromotionExecutedConsumer>.Instance);
+        var message = new Mock<IPromotionExecuted>();
+        message.SetupGet(m => m.PromotionRequestId).Returns(request);
+        message.SetupGet(m => m.EmployeeId).Returns(lab.Employee);
+        message.SetupGet(m => m.ToGradeCode).Returns("G4");
+        message.SetupGet(m => m.FromGradeCode).Returns("G5");
+        message.SetupGet(m => m.GradeStep).Returns(2);
+        message.SetupGet(m => m.EffectiveDate).Returns(OnDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc));
+        message.SetupGet(m => m.HeldPositionId).Returns(held);
+        message.SetupGet(m => m.TransitionDecisionRef).Returns("قرار 74");
+        var context = new Mock<ConsumeContext<IPromotionExecuted>>();
+        context.SetupGet(c => c.Message).Returns(message.Object);
+        context.SetupGet(c => c.CancellationToken).Returns(CancellationToken.None);
+        await consumer.Consume(context.Object);
+        await tx.CommitAsync();
+    }
+
+    [Trait("Category", "Testcontainers")]
+    [SkippableFact]
+    public async Task An_executed_promotion_records_the_grade_occupies_the_held_position_and_vacates_the_old_one_once()
+    {
+        Skip.IfNot(RealInfra.IsEnabled);
+        var lab = await LabAsync("occupy");
+        await using (var db = Db(lab.App))
+        {
+            db.EmploymentRecords.Add(new EmploymentRecord { EmployeeId = lab.Employee, PositionTitle = "موظف", StartDate = DateTime.UtcNow.AddYears(-3), Notes = "سطر سابق" });
+            db.FundedPositions.Add(new FundedPosition
+            {
+                PositionCode = "OLD-01",
+                GradeCode = "G5",
+                BudgetYear = OnDate.Year,
+                Status = FundedPositionStatus.Occupied,
+                OccupantEmployeeId = lab.Employee,
+                OrgUnitId = lab.Unit,
+            });
+            await db.SaveChangesAsync();
+        }
+
+        var target = await PositionAsync(lab, "NEW-01", lab.Unit);
+        var request = Guid.NewGuid();
+        Assert.True((await HoldAsync(lab, request)).Held);
+
+        await RecordAsync(lab, request, target);
+        await RecordAsync(lab, request, target);
+
+        Assert.Equal("G4|2|" + OnDate.ToString("yyyy-MM-dd") + "|سطر سابق", await Pol047Pg.ScalarAsync<string>(lab.Admin,
+            $"""SELECT "PayGradeCode" || '|' || "GradeStep" || '|' || "GradeEffectiveFrom"::text || '|' || "Notes" FROM "EmploymentRecords" WHERE "EmployeeId" = '{lab.Employee:D}'"""));
+        Assert.Equal($"NEW-01:Occupied:{lab.Employee:D},OLD-01:Vacant:none", await Pol047Pg.ScalarAsync<string>(lab.Admin,
+            """SELECT string_agg("PositionCode" || ':' || "Status" || ':' || coalesce("OccupantEmployeeId"::text, 'none'), ',' ORDER BY "PositionCode") FROM "FundedPositions" WHERE "PositionCode" IN ('NEW-01', 'OLD-01')"""));
+        Assert.Equal("NEW-01:Occupied", await HoldsAsync(lab));
+        // The establishment's log: one occupancy of the new position, one vacancy of the old one.
+        Assert.Equal("Occupied:1,Vacated:1", await Pol047Pg.ScalarAsync<string>(lab.Admin,
+            """SELECT string_agg(t.op || ':' || t.n, ',' ORDER BY t.op) FROM (SELECT v."OperationType" AS op, count(*) AS n FROM "FundedPositionVersions" v WHERE v."OperationType" IN ('Occupied', 'Vacated') GROUP BY v."OperationType") t"""));
+    }
+
+    [Trait("Category", "Testcontainers")]
+    [SkippableFact]
+    public async Task A_version_1_promotion_writes_nothing_and_the_delegations_record_follows_its_states()
+    {
+        Skip.IfNot(RealInfra.IsEnabled);
+        var lab = await LabAsync("records");
+        await using (var db = Db(lab.App))
+        {
+            db.EmploymentRecords.Add(new EmploymentRecord { EmployeeId = lab.Employee, PositionTitle = "موظف", StartDate = DateTime.UtcNow.AddYears(-3) });
+            await db.SaveChangesAsync();
+        }
+
+        // Version 1: no grade code — nothing written (no note, no grade).
+        await using (var db = Db(lab.App))
+        {
+            var message = new Mock<IPromotionExecuted>();
+            message.SetupGet(m => m.PromotionRequestId).Returns(Guid.NewGuid());
+            message.SetupGet(m => m.EmployeeId).Returns(lab.Employee);
+            var context = new Mock<ConsumeContext<IPromotionExecuted>>();
+            context.SetupGet(c => c.Message).Returns(message.Object);
+            await new PromotionExecutedConsumer(new PromotionRecordService(db, new EstablishmentService(), new FundedPositionVersionService(db)),
+                NullLogger<PromotionExecutedConsumer>.Instance).Consume(context.Object);
+        }
+
+        Assert.Equal("none|none", await Pol047Pg.ScalarAsync<string>(lab.Admin,
+            $"""SELECT coalesce("Notes", 'none') || '|' || coalesce("PayGradeCode", 'none') FROM "EmploymentRecords" WHERE "EmployeeId" = '{lab.Employee:D}'"""));
+
+        var delegation = Guid.NewGuid();
+        for (var i = 0; i < 2; i++)
+        {
+            await using var db = Db(lab.App);
+            var message = new Mock<IDelegationExecuted>();
+            message.SetupGet(m => m.DelegationRequestId).Returns(delegation);
+            message.SetupGet(m => m.EmployeeId).Returns(lab.Employee);
+            message.SetupGet(m => m.HostOrg).Returns("جهة مضيفة");
+            message.SetupGet(m => m.StartDate).Returns(OnDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc));
+            message.SetupGet(m => m.EndDate).Returns(OnDate.AddMonths(3).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc));
+            var context = new Mock<ConsumeContext<IDelegationExecuted>>();
+            context.SetupGet(c => c.Message).Returns(message.Object);
+            await new DelegationExecutedConsumer(db, NullLogger<DelegationExecutedConsumer>.Instance).Consume(context.Object);
+        }
+
+        Assert.Equal("Active:1|none", await Pol047Pg.ScalarAsync<string>(lab.Admin,
+            $"""SELECT string_agg("State", ',') || ':' || count(*) || '|' || (SELECT coalesce("Notes", 'none') FROM "EmploymentRecords" WHERE "EmployeeId" = '{lab.Employee:D}') FROM "DelegationRecords" """));
+
+        await using (var db = Db(lab.App))
+        {
+            var ended = new Mock<IDelegationEnded>();
+            ended.SetupGet(m => m.DelegationRequestId).Returns(delegation);
+            ended.SetupGet(m => m.Outcome).Returns("Cancelled");
+            ended.SetupGet(m => m.EndedAt).Returns(DateTime.UtcNow);
+            var context = new Mock<ConsumeContext<IDelegationEnded>>();
+            context.SetupGet(c => c.Message).Returns(ended.Object);
+            await new DelegationEndedConsumer(db, NullLogger<DelegationEndedConsumer>.Instance).Consume(context.Object);
+        }
+
+        Assert.Equal("Cancelled", await Pol047Pg.ScalarAsync<string>(lab.Admin, """SELECT "State" FROM "DelegationRecords" """));
+        Assert.True(await Pol047Pg.ScalarAsync<bool>(lab.Admin, """SELECT relforcerowsecurity FROM pg_class WHERE relname = 'DelegationRecords'"""));
     }
 }

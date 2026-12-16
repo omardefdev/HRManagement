@@ -43,8 +43,22 @@ internal sealed class Mov073PayrollHost : IAsyncDisposable
     /// <summary>The acknowledgements and faults Payroll published, by request id: «completed:{evidence}» or «faulted:{reason}».</summary>
     public sealed class Acks :
         IConsumer<ITransferPartyCompleted>, IConsumer<ITransferPartyFaulted>,
-        IConsumer<ISecondmentPartyCompleted>, IConsumer<ISecondmentPartyFaulted>
+        IConsumer<ISecondmentPartyCompleted>, IConsumer<ISecondmentPartyFaulted>,
+        IConsumer<IPromotionPartyCompleted>, IConsumer<IPromotionPartyFaulted>
     {
+        // PLAN-74: a promotion's acknowledgements, by the execution attempt.
+        public Task Consume(ConsumeContext<IPromotionPartyCompleted> context)
+        {
+            Add(context.Message.ExecutionId, $"completed:{context.Message.EvidenceRef}");
+            return Task.CompletedTask;
+        }
+
+        public Task Consume(ConsumeContext<IPromotionPartyFaulted> context)
+        {
+            Add(context.Message.ExecutionId, $"faulted:{context.Message.Reason}");
+            return Task.CompletedTask;
+        }
+
         public static readonly ConcurrentDictionary<Guid, ConcurrentQueue<string>> Seen = new();
 
         private static void Add(Guid request, string value) => Seen.GetOrAdd(request, _ => new ConcurrentQueue<string>()).Enqueue(value);
@@ -77,7 +91,8 @@ internal sealed class Mov073PayrollHost : IAsyncDisposable
             Seen.TryGetValue(request, out var queue) ? queue.ToList() : [];
     }
 
-    public static async Task<Mov073PayrollHost> StartAsync(PgRabbitFixture fixture, Action<IServiceCollection>? configure = null)
+    public static async Task<Mov073PayrollHost> StartAsync(
+        PgRabbitFixture fixture, Action<IServiceCollection>? configure = null, Action<IBusRegistrationConfigurator>? consumers = null)
     {
         var name = TestDatabaseNames.Unique("mov073_");
         var admin = await fixture.Postgres.CreateDatabaseAsync(name);
@@ -124,6 +139,7 @@ internal sealed class Mov073PayrollHost : IAsyncDisposable
                 x.AddConsumer<SecondmentPartyConsumer>();
                 x.AddConsumer<SecondmentExecutedConsumer>();
                 x.AddConsumer<Acks>();
+                consumers?.Invoke(x);
             },
             configureOutbox: x => x.AddPostgresOutbox<PayrollDbContext>(consumerOutbox: true));
 

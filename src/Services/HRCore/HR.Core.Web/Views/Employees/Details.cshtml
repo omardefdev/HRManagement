@@ -38,6 +38,27 @@
                 }
                 <h3 class="profile-username mt-3">@emp.FullName</h3>
                 <p class="text-muted">@(emp.PrimaryOrgUnit?.NameAr ?? "بدون وحدة")</p>
+                @{
+                    // PLAN-74 (P-9): the grade HR.Core recorded from the last promotion, and the delegations.
+                    var recordedGrade = ViewBag.RecordedGrade as HR.Core.Web.ViewModels.EmployeeRecordedGrade;
+                    var delegations = ViewBag.Delegations as IReadOnlyList<HR.Core.Domain.Entities.DelegationRecord> ?? [];
+                }
+                @if (recordedGrade is not null)
+                {
+                    <p class="mb-1" data-employee-recorded-grade="@recordedGrade.Code">الدرجة (بحسب آخر ترفيع): <strong>@recordedGrade.Code</strong>@(recordedGrade.Step is int step && step > 0 ? $" / المرتبة {step}" : "") — من @Html.HrDate(recordedGrade.From)</p>
+                }
+                @if (delegations.Count > 0)
+                {
+                    <div class="text-start small mt-2" data-employee-delegations>
+                        <strong>الندب</strong>
+                        <ul class="mb-0">
+                            @foreach (var d in delegations)
+                            {
+                                <li data-employee-delegation="@d.State">@d.HostOrg — @Html.HrDate(d.StartDate) إلى @Html.HrDate(d.EndDate) (@Html.HrEnumDisplay(d.State))</li>
+                            }
+                        </ul>
+                    </div>
+                }
                 <div class="mb-2">
                     @{
                         var empStatusBadge = emp.CurrentStatus switch

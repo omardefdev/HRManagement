@@ -112,6 +112,9 @@ public class HRCoreDbContext : TenantAwareDbContext
 
     /// <summary>PLAN-74 (P-6): the positions held for approved promotions.</summary>
     public DbSet<PromotionPositionHold> PromotionPositionHolds => Set<PromotionPositionHold>();
+
+    /// <summary>PLAN-74 (P-9): the employees' delegations, as HR.Movements executed and ended them.</summary>
+    public DbSet<DelegationRecord> DelegationRecords => Set<DelegationRecord>();
     public DbSet<EstablishmentChangeRequest> EstablishmentChangeRequests => Set<EstablishmentChangeRequest>();
     public DbSet<EstablishmentChangeLog> EstablishmentChangeLogs => Set<EstablishmentChangeLog>();
     public DbSet<JobCatalogVersion> JobCatalogVersions => Set<JobCatalogVersion>();
@@ -1134,6 +1137,17 @@ public class HRCoreDbContext : TenantAwareDbContext
             entity.Property(e => e.DescriptionAr).HasMaxLength(2000);
             entity.Property(e => e.GradeCode).HasMaxLength(20);
             entity.Property(e => e.OccupationalGroup).HasMaxLength(100);
+        });
+
+        // PLAN-74 (P-9): one delegation record per request.
+        modelBuilder.Entity<DelegationRecord>(entity =>
+        {
+            entity.ToTable("DelegationRecords");
+            entity.HasIndex(e => new { e.TenantId, e.DelegationRequestId }).IsUnique().HasDatabaseName("UX_DelegationRecords_OnePerRequest");
+            entity.HasIndex(e => new { e.TenantId, e.EmployeeId });
+            entity.Property(e => e.HostOrg).HasMaxLength(DelegationRecord.HostOrgMaxLength);
+            entity.Property(e => e.State).HasConversion<string>().HasMaxLength(20);
+            entity.HasOne(e => e.Employee).WithMany().HasForeignKey(e => e.EmployeeId).OnDelete(DeleteBehavior.Restrict);
         });
 
         // PLAN-74 (P-6): one hold per promotion request, and one held row per position.

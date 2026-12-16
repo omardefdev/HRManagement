@@ -116,7 +116,7 @@ public sealed class Mov074GradeMappingTests
     private static PromotionRequestsController Controller(MovementsDbContext db, Mov074Payroll payroll)
     {
         var controller = new PromotionRequestsController(
-            db, Mock.Of<IPublishEndpoint>(), new FakeHrCoreActiveRegimeClient(), Mov072GuardForTests.For(db), payroll.Source(), Mov074Eligibility.Evaluator(payroll));
+            db, Mock.Of<IPublishEndpoint>(), new FakeHrCoreActiveRegimeClient(), Mov072GuardForTests.For(db), payroll.Source(), Mov074Eligibility.Evaluator(payroll), payroll);
         var http = new DefaultHttpContext
         {
             User = new ClaimsPrincipal(new ClaimsIdentity(
