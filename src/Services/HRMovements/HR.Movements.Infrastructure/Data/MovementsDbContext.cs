@@ -125,6 +125,13 @@ public class MovementsDbContext : TenantAwareDbContext
 
         modelBuilder.Entity<PromotionRequest>(entity =>
         {
+            // PLAN-74 (P-8): the stored estimate's amounts, as a transfer's.
+            entity.Property(e => e.PayEstimateCurrentBase).HasPrecision(18, 2);
+            entity.Property(e => e.PayEstimateNewBase).HasPrecision(18, 2);
+            entity.Property(e => e.PayEstimateDifference).HasPrecision(18, 2);
+            entity.Property(e => e.PayEstimatePendingAmount).HasPrecision(18, 2);
+            // PLAN-74 (P-7): one execution attempt per id.
+            entity.HasIndex(e => new { e.TenantId, e.ExecutionId }).IsUnique().HasFilter("\"ExecutionId\" IS NOT NULL");
             entity.HasKey(e => e.Id);
             entity.Property(e => e.CancellationReason).HasMaxLength(500);
             entity.Property(e => e.SourceLegalRegimeId).HasMaxLength(50);

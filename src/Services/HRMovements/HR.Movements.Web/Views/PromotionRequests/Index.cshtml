@@ -18,8 +18,9 @@
             {
                 <tr>
                     <td><span data-hr-employee-id="@x.EmployeeId">جاري التحميل...</span></td>
-                    <td>@x.FromGrade/@x.FromStep</td>
-                    <td>@x.ToGrade/@x.ToStep</td>
+                    @* PLAN-74 (P-4): a request carries Payroll's grade codes; an old row shows the numbers it holds. *@
+                    <td>@(x.CarriesGrades ? x.FromGradeCode : $"{x.FromGrade}/{x.FromStep}")</td>
+                    <td>@(x.CarriesGrades ? x.ToGradeCode : $"{x.ToGrade}/{x.ToStep}")</td>
                     <td>@Html.HrDate(x.EffectiveDate)</td>
                     <td>@Html.HrEnumDisplay(x.Status)</td>
                     <td><a asp-action="Details" asp-route-id="@x.Id" class="btn btn-outline-info btn-xs">تفاصيل</a></td>

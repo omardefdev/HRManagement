@@ -26,5 +26,14 @@ Branch: feature/plan-74-mov-promotion from origin/main e383b5c6.
 - Machine: on battery the whole of P0 (72 %); load spikes to 24 come from the owner's restarting hrm-keycloak (java) and my builds; disk 8.6 GB free (below the 12 GB needed for an image build: prune before P6).
 Finished (UTC) P0: 2026-12-16T09:46:40Z
 
+## P1 — the grade from its source (P-4): done
+- Payroll: `MovementPayPlanner.GradeStandingAsync` + `GET api/internal/movement-pay-preview/grade-standing` (PayrollMovementPreviewS2S, no new scope): the grade in force, the day entered (earliest version of the unbroken run by grade code; placeholders excluded), reliable = applied by a change request, the higher grades by scale value; refusals NoGrade / GradeNotInForce.
+- HR.Movements: PromotionRequest gains FromGradeCode/Name, ToGradeCode/Name, the stored estimate, the hold's state (PromotionHoldState), the execution attempt (ExecutionId unique per tenant), rejection/cancel-by members; DelegationRequest gains rejection/cancel-by; PromotionRequestStatus.Rejected=4; DelegationRequestStatus.Rejected=4, Cancelled=5 (added at the end). Migration 20261216095208_MOV074_PromotionGrades (BOM stripped; the snapshot keeps its BOM).
+- `PromotionGradeSource` (Infrastructure) + `PromotionGradeRules` (Domain): the create form reads the grade from Payroll (never posted), the target must be one of Payroll's higher grades, the own grade refused with the manual-request text; approval/execution read it again (legacy row / changed / unavailable refuse).
+- `ServiceRegimePromotionRules.ValidatePromotion(regime, decisionRef)` replaces the numbers' overload (its test adapted).
+- Decision: the scale for «higher» is the one in force on max(effective date, today) (PromotionGradeSource.AsOf): a past date's version starts in the next open month anyway.
+- Tests: Mov074GradeMappingTests (13), Mov074GradeRouteHttpTests (real tokens), the plan's unit filters 516/516, architecture 447/447, Mov073PreviewRoute + Msg040MovementsPublishOrder 5/5.
+Finished (UTC) P1: 2026-12-16T10:16:54Z
+
 ## Next step
-P1 — the grade from its source (P-4): Payroll's grade-standing route beside the preview routes; PromotionRequest grade codes + estimate + hold members + migration MOV074_PromotionGrades; the create form and its refusals; the grade read again at approval/execution; old rows' page; Mov074GradeMappingTests.
+P2.1 — the eligibility (P-5): IPromotionEligibilityCheck + PromotionEligibilityService (Domain), TenureInGradeCheck, VacancyCheck, EvaluationCheck (Promotion:RequireEvaluation=false), the facts from Payroll (standing) and HR.Core (hire date in the eligibility answer; vacancy answer), the panel, approval/execution refusals; Mov074EligibilityTests.

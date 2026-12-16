@@ -38,5 +38,16 @@ public class DelegationRequest : AuditableEntity
 
     public Guid? RequestedBy { get; set; }
 
+    // PLAN-74 (P-10): who rejected, why and when; who cancelled.
+    [MaxLength(500)]
+    [Display(Name = "سبب الرفض")]
+    public string? RejectionReason { get; set; }
+
+    public Guid? RejectedBy { get; set; }
+
+    public DateTime? RejectedAt { get; set; }
+
+    public Guid? CancelledBy { get; set; }
+
     public ICollection<MovementExecutionRecord> ExecutionRecords { get; set; } = [];
 }

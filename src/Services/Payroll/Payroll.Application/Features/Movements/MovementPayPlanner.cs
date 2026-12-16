@@ -28,6 +28,22 @@ public static class MovementPayMessages
     /// approved by a second person (PLAN-53).
     /// </summary>
     public const string ManualException = "فرق لا تبرره الدرجة يُطلب بطلب تغيير راتب يدوي في الرواتب، ويعتمده شخص ثانٍ";
+
+    /// <summary>PLAN-74 (P-4): no grade to promote from — no active profile, or a profile without a grade.</summary>
+    public const string NoGrade = "لا درجة للموظف في الرواتب؛ تُستكمل بطلب تغيير راتب أو بالاستيراد";
+
+    /// <summary>PLAN-74 (P-4): the employee's grade is not in the scale in force, so «higher» cannot be told.</summary>
+    public const string GradeNotInForce = "درجة الموظف غير موجودة في سلّم الرواتب النافذ؛ لا تُعرف الدرجات الأعلى منها";
+}
+
+/// <summary>
+/// PLAN-74 (P-4): where an employee stands in the scale on a date — his grade in force, the day he entered it and whether that day is
+/// reliable (a version applied by a decision, D-74-1), and the higher grades of the scale in force (by scale value).
+/// </summary>
+public sealed record MovementGradeStanding(
+    string? Refusal, PayGrade? Grade, DateOnly? EnteredOn, bool EnteredOnReliable, IReadOnlyList<PayGrade> HigherGrades)
+{
+    public static MovementGradeStanding Refuse(string reason) => new(reason, null, null, false, []);
 }
 
 /// <summary>
@@ -197,6 +213,42 @@ public sealed class MovementPayPlanner(
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// PLAN-74 (P-4): the employee's grade on <paramref name="asOf"/> as Payroll knows it. The grade is the active version's; «higher» is
+    /// a scale value above that grade's in the scale in force on the date (a grade has no rank). The day he entered it is the start of the
+    /// earliest version in the unbroken run of versions with that grade code (a transfer inside the grade makes a new version, the run goes
+    /// on); it is reliable when that version was applied by a change request (a decision), not seeded or imported. Reads only.
+    /// </summary>
+    public async Task<MovementGradeStanding> GradeStandingAsync(Guid employeeId, DateOnly asOf, CancellationToken ct)
+    {
+        // The versions that are service: in force, or closed (a placeholder is neither).
+        var versions = await repository.EmployeePayProfiles.AsNoTracking()
+            .Include(p => p.PayGrade)
+            .Where(p => p.EmployeeId == employeeId && (p.IsActive || p.EffectiveTo != null))
+            .OrderByDescending(p => p.EffectiveFrom)
+            .ToListAsync(ct);
+        var active = versions.FirstOrDefault(p => p.IsActive);
+        if (active?.PayGrade is null)
+            return MovementGradeStanding.Refuse(MovementPayMessages.NoGrade);
+        var grade = await GradeInForceAsync(active.PayGrade.GradeCode, asOf, ct);
+        if (grade is null)
+            return MovementGradeStanding.Refuse(MovementPayMessages.GradeNotInForce);
+
+        var start = active;
+        foreach (var earlier in versions.SkipWhile(v => v.Id != active.Id).Skip(1))
+        {
+            if (!string.Equals(earlier.PayGrade?.GradeCode, active.PayGrade.GradeCode, StringComparison.OrdinalIgnoreCase))
+                break;
+            start = earlier;
+        }
+
+        var startId = start.Id;
+        var reliable = await repository.PayProfileChangeRequests.AsNoTracking()
+            .AnyAsync(r => r.AppliedProfileId == startId && r.State == PayProfileChangeState.Applied, ct);
+        var higher = (await GradesInForceAsync(asOf, ct)).Where(g => g.BaseSalary > grade.BaseSalary).ToList();
+        return new MovementGradeStanding(null, grade, EmployeePayProfileVersioning.ToCalendarDate(start.EffectiveFrom), reliable, higher);
     }
 
     /// <summary>The grade of that code in the active scale in force on the date (the latest scale first), as the contract's grade is found.</summary>

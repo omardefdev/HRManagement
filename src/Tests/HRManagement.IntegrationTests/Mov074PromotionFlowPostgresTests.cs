@@ -19,6 +19,7 @@ public sealed class Mov074PromotionFlowPostgresTests(PgRabbitFixture fixture)
         await using var host = await Mov074PromotionFlowHost.StartAsync(fixture);
         var (employee, _, _) = await host.Payroll.SeedAsync();
         var (_, before, target) = await host.SeedCoreAsync(employee, "G-LOW", "G-UP");
+        host.GradeAnswers.Standing = Mov074Payroll.InGrade(employee, "G-LOW");
         var promotion = await host.ApprovedPromotionAsync(employee);
 
         Assert.Null(await host.ExecuteAsync(promotion));

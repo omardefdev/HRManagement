@@ -1060,8 +1060,19 @@ public class PromotionRequestsController(
     IPublishEndpoint publish,
     IHrCoreActiveRegimeClient activeRegimeClient,
     MovementConflictGuard guard,
+    PromotionGradeSource grades,
     IApprovalActingContext? actingContext = null) : Controller
 {
+    private static string? Truncate(string? value, int max) => value is null || value.Length <= max ? value : value[..max];
+
+    /// <summary>PLAN-74 (P-4): the employee's grade and the higher grades for the form (the GET and a refused POST).</summary>
+    private async Task LoadGradeStandingAsync(Guid employeeId, DateOnly effectiveDate)
+    {
+        ViewBag.GradeRead = employeeId == Guid.Empty
+            ? null
+            : await grades.ReadAsync(employeeId, PromotionGradeSource.AsOf(effectiveDate, guard.Today), HttpContext.RequestAborted);
+    }
+
     private static Guid? ParseUserId(ClaimsPrincipal user)
     {
         var v = user.FindFirstValue(ClaimTypes.NameIdentifier) ?? user.FindFirstValue("sub");
@@ -1078,11 +1089,14 @@ public class PromotionRequestsController(
         return View(await query.OrderByDescending(x => x.EffectiveDate).Take(SearchFilterBase.MaxPageSize).ToListAsync());
     }
 
+    /// <summary>PLAN-74 (P-4): the form shows the employee's grade read from Payroll and offers the higher grades; nothing is typed.</summary>
     [Authorize(Policy = HrManagementPolicies.HrMovementsWrite)]
-    public IActionResult Create() => View(new PromotionRequest
+    public async Task<IActionResult> Create(Guid? employeeId = null)
     {
-        EffectiveDate = DateOnly.FromDateTime(DateTime.UtcNow)
-    });
+        var form = new PromotionRequestForm { EmployeeId = employeeId ?? Guid.Empty, EffectiveDate = guard.Today };
+        await LoadGradeStandingAsync(form.EmployeeId, form.EffectiveDate);
+        return View(form);
+    }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
@@ -1097,7 +1111,33 @@ public class PromotionRequestsController(
         if (regimeError is not null)
             ModelState.AddModelError(string.Empty, regimeError);
 
-        if (!ModelState.IsValid) return View(model);
+        // PLAN-74 (P-4): the current grade is read by the server from Payroll (a posted value is never read); the target must be one of
+        // the grades Payroll lists as higher, never the employee's own.
+        var read = await grades.ReadAsync(model.EmployeeId, PromotionGradeSource.AsOf(model.EffectiveDate, guard.Today), HttpContext.RequestAborted);
+        ViewBag.GradeRead = read;
+        if (!read.Usable)
+        {
+            ModelState.AddModelError(string.Empty, read.Refusal!);
+        }
+        else
+        {
+            var standing = read.Answer!;
+            var higher = standing.HigherGrades.Select(g => g.GradeCode).ToList();
+            if (PromotionGradeRules.ValidateTarget(standing.GradeCode!, higher, model.ToGradeCode) is { } targetError)
+            {
+                ModelState.AddModelError(nameof(PromotionRequestForm.ToGradeCode), targetError);
+            }
+            else
+            {
+                var target = standing.HigherGrades.First(g => string.Equals(g.GradeCode, model.ToGradeCode, StringComparison.OrdinalIgnoreCase));
+                model.FromGradeCode = standing.GradeCode;
+                model.FromGradeNameAr = Truncate(standing.GradeNameAr, PromotionRequest.GradeNameMaxLength);
+                model.ToGradeCode = target.GradeCode;
+                model.ToGradeNameAr = Truncate(target.GradeNameAr, PromotionRequest.GradeNameMaxLength);
+            }
+        }
+
+        if (!ModelState.IsValid) return View(form);
 
         // PLAN-50: always the authenticated caller (as for transfers): a client-supplied value would skew the creator check of the approval.
         var by = ParseUserId(User);
@@ -1127,7 +1167,7 @@ public class PromotionRequestsController(
         {
             ModelState.AddModelError(string.Empty, TempData["Error"] as string ?? outcome.Message);
             TempData.Remove("Error");
-            return View(model);
+            return View(form);
         }
 
         return RedirectToAction(nameof(Index));
@@ -1144,6 +1184,10 @@ public class PromotionRequestsController(
         // PLAN-72 (P-7): what an approval or an execution would meet now (read without the lock; the decision checks again).
         if (!item.IsCancelled && item.Status is PromotionRequestStatus.Pending or PromotionRequestStatus.Approved)
             ViewBag.DecisionPanel = await MovementDecisionUi.PanelAsync(this, db, guard, OpenMovement.From(item));
+        // PLAN-74 (P-4): an open request recorded before this plan carries no grade code: it is cancelled and recorded again.
+        ViewBag.LegacyNotice = !item.IsCancelled && item.Status is PromotionRequestStatus.Pending or PromotionRequestStatus.Approved && !item.CarriesGrades
+            ? PromotionGradeRules.Legacy
+            : null;
         ViewBag.Checklist = await db.MovementChecklists.AsNoTracking()
             .Where(c => c.CorrelationId == id && c.MovementKind == MovementKind.Promotion)
             .OrderBy(c => c.Step)
@@ -1203,8 +1247,12 @@ public class PromotionRequestsController(
                 current = await db.PromotionRequests.FirstOrDefaultAsync(x => x.Id == id, ct);
                 if (current is null || current.IsCancelled || current.Status != PromotionRequestStatus.Pending)
                     return MovementPreparation.Stop("الطلب ليس قيد الانتظار");
-                return PromotionRegimeValidationService.Validate(current) is { } regimeError
-                    ? MovementPreparation.Stop(regimeError)
+                if (PromotionRegimeValidationService.Validate(current) is { } regimeError)
+                    return MovementPreparation.Stop(regimeError);
+                // PLAN-74 (P-4): the grade read again from Payroll; an old row or a grade that moved since the request refuses.
+                var (_, gradeRefusal) = await grades.AtDecisionAsync(current, guard.Today, ct);
+                return gradeRefusal is not null
+                    ? MovementPreparation.Stop(gradeRefusal)
                     : MovementPreparation.Proceed(OpenMovement.From(current));
             },
             async ct =>
@@ -1246,6 +1294,10 @@ public class PromotionRequestsController(
                     return MovementPreparation.Stop("يجب اعتماد الطلب قبل التنفيذ");
                 if (!MovementWorkflowRules.IsEffectiveDateReached(current.EffectiveDate))
                     return MovementPreparation.Stop($"لا يمكن تنفيذ الترفيع قبل تاريخ النفاذ {current.EffectiveDate:yyyy-MM-dd}");
+                // PLAN-74 (P-4): the grade read again from Payroll; an old row or a grade that moved since the request refuses.
+                var (_, gradeRefusal) = await grades.AtDecisionAsync(current, guard.Today, ct);
+                if (gradeRefusal is not null)
+                    return MovementPreparation.Stop(gradeRefusal);
                 checklist = await db.MovementChecklists
                     .Where(c => c.CorrelationId == id && c.MovementKind == MovementKind.Promotion)
                     .ToListAsync(ct);
@@ -1261,7 +1313,7 @@ public class PromotionRequestsController(
                     PromotionRequestId = current.Id,
                     EmployeeId = current.EmployeeId,
                     ExecutedAt = executedAt,
-                    Notes = $"ترفيع {current.FromGrade}/{current.FromStep} -> {current.ToGrade}/{current.ToStep}"
+                    Notes = $"ترفيع {current.FromGradeCode} -> {current.ToGradeCode}"
                 });
                 var executedStep = checklist.FirstOrDefault(c => c.Step == MovementChecklistStep.Executed);
                 if (executedStep is not null && !executedStep.IsCompleted)

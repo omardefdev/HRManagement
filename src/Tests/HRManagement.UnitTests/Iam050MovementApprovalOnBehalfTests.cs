@@ -215,7 +215,7 @@ public class Iam050MovementApprovalOnBehalfTests
         db.PromotionRequests.Add(promotion);
         await db.SaveChangesAsync();
 
-        var controller = With(new PromotionRequestsController(db, Mock.Of<IPublishEndpoint>(), new FakeHrCoreActiveRegimeClient(), Mov072GuardForTests.For(db), new FixedActing(OnBehalf(principalEmployee: principalEmployee))));
+        var controller = With(new PromotionRequestsController(db, Mock.Of<IPublishEndpoint>(), new FakeHrCoreActiveRegimeClient(), Mov072GuardForTests.For(db), new Mov074Payroll().Source(), new FixedActing(OnBehalf(principalEmployee: principalEmployee))));
         await controller.Approve(promotion.Id);
         Assert.Equal(MovementApprovalActing.SubjectMessage, controller.TempData["Error"]);
         Assert.Equal(PromotionRequestStatus.Pending, (await db.PromotionRequests.SingleAsync(p => p.Id == promotion.Id)).Status);

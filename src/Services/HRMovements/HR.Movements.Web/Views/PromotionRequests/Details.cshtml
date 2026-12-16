@@ -18,11 +18,22 @@
     <div class="card-body">
         @if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
         @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+        @if (ViewBag.LegacyNotice is string legacy) { <div class="alert alert-warning" data-promotion-legacy="true">@legacy</div> }
         <table class="table table-borderless table-sm w-auto">
             <tr><th>الموظف</th><td><span data-hr-employee-id="@Model.EmployeeId">جاري التحميل...</span></td></tr>
             <tr><th>نظام الخدمة</th><td>@Html.HrLegalName(Model.SourceLegalRegimeId)</td></tr>
-            <tr><th>من</th><td>@Model.FromGrade / @Model.FromStep</td></tr>
-            <tr><th>إلى</th><td>@Model.ToGrade / @Model.ToStep</td></tr>
+            @if (Model.CarriesGrades)
+            {
+                @* PLAN-74 (P-4): the grades by their codes in Payroll's scale; the step is a number HR.Core records, with no pay meaning. *@
+                <tr><th>من درجة</th><td data-promotion-from-grade="@Model.FromGradeCode">@Model.FromGradeCode — @Model.FromGradeNameAr</td></tr>
+                <tr><th>إلى درجة</th><td data-promotion-to-grade="@Model.ToGradeCode">@Model.ToGradeCode — @Model.ToGradeNameAr</td></tr>
+                @if (Model.ToStep > 0) { <tr><th>المرتبة</th><td>@Model.ToStep</td></tr> }
+            }
+            else
+            {
+                <tr><th>من</th><td>@Model.FromGrade / @Model.FromStep</td></tr>
+                <tr><th>إلى</th><td>@Model.ToGrade / @Model.ToStep</td></tr>
+            }
             <tr><th>مرجع القرار</th><td>@Model.TransitionDecisionRef</td></tr>
             <tr><th>تاريخ النفاذ</th><td>@Html.HrDate(Model.EffectiveDate)</td></tr>
             <tr><th>الحالة</th><td>@Html.HrEnumDisplay(Model.Status)</td></tr>

@@ -44,6 +44,9 @@ internal sealed class Mov074PromotionFlowHost : IAsyncDisposable
     }
 
     public Mov073PayrollHost Payroll { get; }
+
+    /// <summary>Payroll's answer about the employee's grade as HR.Movements reads it (until the route is wired here: a fake).</summary>
+    public Mov074Payroll GradeAnswers { get; } = new();
     public ServiceProvider Core { get; private set; } = null!;
     public string CoreAdmin { get; private set; } = "";
     public ServiceProvider Movements { get; private set; } = null!;
@@ -220,9 +223,8 @@ internal sealed class Mov074PromotionFlowHost : IAsyncDisposable
             {
                 EmployeeId = employee,
                 SourceLegalRegimeId = "law50",
-                FromGrade = 5,
-                ToGrade = 6,
-                FromStep = 1,
+                FromGradeCode = "G-LOW",
+                ToGradeCode = "G-UP",
                 ToStep = 1,
                 TransitionDecisionRef = "قرار ترفيع 74",
                 EffectiveDate = Mov073PayrollHost.FirstOfThisMonth,
@@ -247,7 +249,7 @@ internal sealed class Mov074PromotionFlowHost : IAsyncDisposable
         {
             var controller = new PromotionRequestsController(
                 sp.GetRequiredService<MovementsDbContext>(), sp.GetRequiredService<IPublishEndpoint>(),
-                new FakeHrCoreActiveRegimeClient(), sp.GetRequiredService<MovementConflictGuard>());
+                new FakeHrCoreActiveRegimeClient(), sp.GetRequiredService<MovementConflictGuard>(), new PromotionGradeSource(GradeAnswers));
             var http = new DefaultHttpContext
             {
                 User = new ClaimsPrincipal(new ClaimsIdentity(
