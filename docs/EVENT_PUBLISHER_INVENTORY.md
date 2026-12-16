@@ -104,6 +104,7 @@ outbox on every receive endpoint.
 | `IPromotionExecuted` (replay: v2 from the request's row, v1 for a row recorded before PLAN-74) | `MovementsMessagingRepair` through `MovementExecutedEvents.PublishPromotionExecutedAsync` | OutboxUnitOfWork |
 | `IDelegationEnded` (v1, PLAN-74 P-9) | `DelegationRequestsController.Close` (an active delegation closed) and `.Cancel` (an active delegation cancelled) through `MovementExecutedEvents.PublishDelegationEndedAsync`, with its deterministic id and ledger row | SingleSave |
 | `IHoldPromotionPosition` | `PromotionRequestsController.Approve` (PLAN-74 P-6: in the approval's transaction through the guard, when the regime asks for a vacancy; HR.Core answers held or refused) | SingleSave |
+| `IReleasePromotionPosition` | `PromotionRequestsController.Reject` and `.Cancel` through `PromotionClosing.ReleaseHoldAsync` (PLAN-74 P-10: in the decision's transaction through the guard) | SingleSave |
 | `IReleasePromotionPosition` | `PromotionPositionHeldConsumer` (PLAN-74 P-6: a hold confirmed for a request that no longer waits for it is released at once) | ConsumerOutbox |
 
 ### HR.Contracts

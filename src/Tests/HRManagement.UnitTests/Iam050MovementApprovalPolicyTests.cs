@@ -194,7 +194,8 @@ public class Iam050MovementApprovalPolicyTests
             checkedActions++;
         }
 
-        Assert.Equal(41, checkedActions);
+        // PLAN-74 (P-10): 41 + the promotion's and the delegation's Reject (the approver's) and Cancel (the recorder's).
+        Assert.Equal(45, checkedActions);
     }
 
     [Fact]
@@ -254,7 +255,8 @@ public class Iam050MovementApprovalPolicyTests
             }
         }
 
-        Assert.Equal(16, found);
+        // PLAN-74 (P-10): 16 + the promotion's and the delegation's Reject, under the approval's override like their Approve.
+        Assert.Equal(18, found);
     }
 
     [Fact]
@@ -293,6 +295,9 @@ public class Iam050MovementApprovalPolicyTests
     [InlineData("POST", "/ui/hr-movements/TransferRequests/Approve/{id}")]
     [InlineData("POST", "/ui/hr-movements/TransferRequests/Reject/{id}")]
     [InlineData("POST", "/ui/hr-movements/DelegationRequests/Approve/{id}")]
+    // PLAN-74 (P-10): a promotion's and a delegation's rejection are the approver's too.
+    [InlineData("POST", "/ui/hr-movements/PromotionRequests/Reject/{id}")]
+    [InlineData("POST", "/ui/hr-movements/DelegationRequests/Reject/{id}")]
     [InlineData("GET", "/ui/hr-movements/css/site.css")]
     [InlineData("GET", "/ui/hr-movements/lib/bootstrap/dist/js/bootstrap.bundle.min.js")]
     [InlineData("GET", "/ui/hr-movements/_content/HRManagement.Web.Shared/hr.css")]
@@ -311,6 +316,9 @@ public class Iam050MovementApprovalPolicyTests
     [InlineData("GET", "/ui/hr-movements/TransferRequests/Edit/{id}")]
     [InlineData("POST", "/ui/hr-movements/TransferRequests/Execute/{id}")]
     [InlineData("POST", "/ui/hr-movements/TransferRequests/Cancel/{id}")]
+    // PLAN-74 (P-10): a cancellation is the recorder's, never the gateway's approval reach.
+    [InlineData("POST", "/ui/hr-movements/PromotionRequests/Cancel/{id}")]
+    [InlineData("POST", "/ui/hr-movements/DelegationRequests/Cancel/{id}")]
     [InlineData("POST", "/ui/hr-movements/SecondmentRequests/Activate/{id}")]
     [InlineData("POST", "/ui/hr-movements/LoanAssignmentRequests/Close/{id}")]
     [InlineData("GET", "/ui/hr-movements/TransferRequests/Approve/{id}")]

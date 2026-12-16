@@ -37,6 +37,14 @@
             <tr><th>مرجع القرار</th><td>@Model.TransitionDecisionRef</td></tr>
             <tr><th>تاريخ النفاذ</th><td>@Html.HrDate(Model.EffectiveDate)</td></tr>
             <tr><th>الحالة</th><td>@Html.HrEnumDisplay(Model.Status)</td></tr>
+            @if (Model.RejectionReason is not null)
+            {
+                <tr><th>سبب الرفض</th><td data-promotion-rejection-reason>@Model.RejectionReason (@Html.HrDateTime(Model.RejectedAt))</td></tr>
+            }
+            @if (Model.IsCancelled && Model.CancellationReason is not null)
+            {
+                <tr><th>سبب الإلغاء</th><td data-promotion-cancellation-reason>@Model.CancellationReason (@Html.HrDateTime(Model.CancelledAt))</td></tr>
+            }
             <tr><th>المرجع</th><td>@HR.Movements.Domain.Services.MovementConflictRules.ReferenceOf(Model.Id)</td></tr>
         </table>
         @{
@@ -84,5 +92,26 @@
                 <form asp-action="Execute" asp-route-id="@Model.Id" method="post" class="d-inline">@Html.AntiForgeryToken()@if (decisionPanel is not null) { <input type="hidden" name="shownConflicts" value="@decisionPanel.Fingerprint" /> }<button type="submit" class="btn btn-primary btn-sm">تنفيذ</button></form>
             }
         </div>
+        @* PLAN-74 (P-10): reject (the approver, a pending request) and cancel (the recorder, a pending or approved one whose execution does not run),
+           each with a required reason the server checks again. *@
+        @if (canApprove && Model.Status == PromotionRequestStatus.Pending && !Model.IsCancelled)
+        {
+            <form asp-action="Reject" asp-route-id="@Model.Id" method="post" class="mt-3" data-promotion-reject>
+                @Html.AntiForgeryToken()
+                <label for="reject-reason" class="form-label">سبب الرفض</label>
+                <textarea id="reject-reason" name="reason" class="form-control mb-2" rows="2" maxlength="500" required></textarea>
+                <button type="submit" class="btn btn-danger btn-sm">رفض</button>
+            </form>
+        }
+        @if (canWrite && !Model.IsCancelled && !running && (Model.Status == PromotionRequestStatus.Pending || Model.Status == PromotionRequestStatus.Approved))
+        {
+            <form asp-action="Cancel" asp-route-id="@Model.Id" method="post" class="mt-3" data-promotion-cancel
+                  data-hr-confirm="هل أنت متأكد من إلغاء الطلب؟" data-hr-confirm-title="تأكيد الإلغاء" data-hr-confirm-variant="danger">
+                @Html.AntiForgeryToken()
+                <label for="cancel-reason" class="form-label">سبب الإلغاء</label>
+                <textarea id="cancel-reason" name="reason" class="form-control mb-2" rows="2" maxlength="500" required></textarea>
+                <button type="submit" class="btn btn-outline-danger btn-sm">إلغاء الطلب</button>
+            </form>
+        }
     </div>
 </div>

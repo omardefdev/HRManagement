@@ -1413,6 +1413,112 @@ public class PromotionRequestsController(
         await MovementDecisionUi.AnswerAsync(this, db, outcome, PromotionExecution.Started, shownConflicts);
         return RedirectToAction(nameof(Details), new { id });
     }
+
+    /// <summary>
+    /// PLAN-74 (P-10): the approver rejects a pending promotion with a required reason, stored with who and when — under the approval's policy
+    /// and PLAN-50's acting rules (never the creator, never the subject), through the guard as a closing decision; a hold is released.
+    /// </summary>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [Authorize(Policy = HrManagementPolicies.HrManagementApprove)]
+    [ModulePolicyOverride(HrManagementPolicies.HrMovementsApprovalAccess)]
+    public async Task<IActionResult> Reject(Guid id, string? reason)
+    {
+        var item = await db.PromotionRequests.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
+        if (item is null) return NotFound();
+        if (MovementWorkflowRules.DecisionReason(reason) is not { } stored)
+        {
+            TempData["Error"] = MovementWorkflowRules.RejectionReasonRequired;
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        var acting = await MovementApprovalActing.ResolveAsync(actingContext, User, "PromotionRequest", HttpContext.RequestAborted);
+        if (!acting.MayAct)
+            return Forbid();
+        if (acting.UserId is not Guid by)
+        {
+            TempData["Error"] = "تعذر تحديد هوية المعتمد من التوكن";
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        if ((MovementApprovalActing.CreatorOrPrincipal(acting, item.RequestedBy) ?? MovementApprovalActing.Subject(acting, item.EmployeeId)) is { } onBehalf)
+        {
+            TempData["Error"] = onBehalf;
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        if (item.RequestedBy.HasValue && by == item.RequestedBy.Value)
+        {
+            TempData["Error"] = "لا يمكن للمنشئ رفض عمله الخاص.";
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        PromotionRequest? current = null;
+        var outcome = await guard.ExecuteAtomicAsync(
+            MovementDecisionUi.Decision(item, MovementDecisionMode.Closing),
+            async ct =>
+            {
+                current = await db.PromotionRequests.FirstOrDefaultAsync(x => x.Id == id, ct);
+                return current is { IsCancelled: false, Status: PromotionRequestStatus.Pending }
+                    ? MovementPreparation.ProceedClosing()
+                    : MovementPreparation.Stop("الطلب ليس قيد الانتظار");
+            },
+            async ct =>
+            {
+                MovementWorkflowRules.Reject(current!, by, stored, DateTime.UtcNow);
+                await PromotionClosing.ReleaseHoldAsync(current!, publish, "رُفض طلب الترفيع", ct);
+                MovementWorkflowRules.CloseChecklist(await PromotionClosing.ChecklistAsync(db, current!.Id, ct), "أُغلق برفض الطلب");
+                return null;
+            },
+            HttpContext.RequestAborted);
+
+        await MovementDecisionUi.AnswerAsync(this, db, outcome, "تم رفض طلب الترفيع");
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    /// <summary>
+    /// PLAN-74 (P-10): the recorder cancels a pending or approved promotion with a required reason, through the guard as a closing decision;
+    /// its hold is released in the same transaction. An execution that runs is cancelled through its intervention (P-7); an executed
+    /// promotion has no cancel (undoing it is a new decision).
+    /// </summary>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [Authorize(Policy = HrManagementPolicies.HrMovementsWrite)]
+    public async Task<IActionResult> Cancel(Guid id, string? reason)
+    {
+        var item = await db.PromotionRequests.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
+        if (item is null) return NotFound();
+        if (MovementWorkflowRules.DecisionReason(reason) is not { } stored)
+        {
+            TempData["Error"] = MovementWorkflowRules.CancellationReasonRequired;
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        var by = ParseUserId(User);
+        PromotionRequest? current = null;
+        var outcome = await guard.ExecuteAtomicAsync(
+            MovementDecisionUi.Decision(item, MovementDecisionMode.Closing),
+            async ct =>
+            {
+                current = await db.PromotionRequests.FirstOrDefaultAsync(x => x.Id == id, ct);
+                if (current is not { IsCancelled: false, Status: PromotionRequestStatus.Pending or PromotionRequestStatus.Approved })
+                    return MovementPreparation.Stop("لا يمكن إلغاء الطلب في حالته الحالية");
+                return await PromotionExecution.RunningAsync(db, current, ct)
+                    ? MovementPreparation.Stop(PromotionClosing.RunningCancelThroughIntervention)
+                    : MovementPreparation.ProceedClosing();
+            },
+            async ct =>
+            {
+                MovementWorkflowRules.Cancel(current!, by, stored, DateTime.UtcNow);
+                await PromotionClosing.ReleaseHoldAsync(current!, publish, "أُلغي طلب الترفيع", ct);
+                MovementWorkflowRules.CloseChecklist(await PromotionClosing.ChecklistAsync(db, current!.Id, ct), "أُغلق بإلغاء الطلب");
+                return null;
+            },
+            HttpContext.RequestAborted);
+
+        await MovementDecisionUi.AnswerAsync(this, db, outcome, "تم إلغاء طلب الترفيع");
+        return RedirectToAction(nameof(Details), new { id });
+    }
 }
 
 // PLAN-50 (§7): a delegation scoped to another entity type does not reach these screens.
@@ -1658,6 +1764,113 @@ public class DelegationRequestsController(MovementsDbContext db, IPublishEndpoin
             HttpContext.RequestAborted);
 
         await MovementDecisionUi.AnswerAsync(this, db, outcome, "تم إغلاق الندب");
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    /// <summary>
+    /// PLAN-74 (P-10): the approver rejects a pending delegation with a required reason, stored with who and when — the approval's policy and
+    /// PLAN-50's acting rules, through the guard as a closing decision.
+    /// </summary>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [Authorize(Policy = HrManagementPolicies.HrManagementApprove)]
+    [ModulePolicyOverride(HrManagementPolicies.HrMovementsApprovalAccess)]
+    public async Task<IActionResult> Reject(Guid id, string? reason)
+    {
+        var item = await db.DelegationRequests.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
+        if (item is null) return NotFound();
+        if (MovementWorkflowRules.DecisionReason(reason) is not { } stored)
+        {
+            TempData["Error"] = MovementWorkflowRules.RejectionReasonRequired;
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        var acting = await MovementApprovalActing.ResolveAsync(actingContext, User, "DelegationRequest", HttpContext.RequestAborted);
+        if (!acting.MayAct)
+            return Forbid();
+        if (acting.UserId is not Guid by)
+        {
+            TempData["Error"] = "تعذر تحديد هوية المعتمد من التوكن";
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        if ((MovementApprovalActing.CreatorOrPrincipal(acting, item.RequestedBy) ?? MovementApprovalActing.Subject(acting, item.EmployeeId)) is { } onBehalf)
+        {
+            TempData["Error"] = onBehalf;
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        if (item.RequestedBy.HasValue && by == item.RequestedBy.Value)
+        {
+            TempData["Error"] = "لا يمكن للمنشئ رفض عمله الخاص.";
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        DelegationRequest? current = null;
+        var outcome = await guard.ExecuteAtomicAsync(
+            MovementDecisionUi.Decision(item, MovementDecisionMode.Closing),
+            async ct =>
+            {
+                current = await db.DelegationRequests.FirstOrDefaultAsync(x => x.Id == id, ct);
+                return current is { IsCancelled: false, Status: DelegationRequestStatus.Pending }
+                    ? MovementPreparation.ProceedClosing()
+                    : MovementPreparation.Stop("الطلب ليس قيد الانتظار");
+            },
+            async ct =>
+            {
+                MovementWorkflowRules.Reject(current!, by, stored, DateTime.UtcNow);
+                MovementWorkflowRules.CloseChecklist(await db.MovementChecklists
+                    .Where(c => c.CorrelationId == id && c.MovementKind == MovementKind.Delegation).ToListAsync(ct), "أُغلق برفض الطلب");
+                return null;
+            },
+            HttpContext.RequestAborted);
+
+        await MovementDecisionUi.AnswerAsync(this, db, outcome, "تم رفض طلب الندب");
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    /// <summary>
+    /// PLAN-74 (P-10): the recorder cancels a pending, approved or active delegation with a required reason, through the guard as a closing
+    /// decision; cancelling an active one publishes <c>IDelegationEnded</c> (HR.Core closes its record) in the same transaction.
+    /// </summary>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [Authorize(Policy = HrManagementPolicies.HrMovementsWrite)]
+    public async Task<IActionResult> Cancel(Guid id, string? reason)
+    {
+        var item = await db.DelegationRequests.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
+        if (item is null) return NotFound();
+        if (MovementWorkflowRules.DecisionReason(reason) is not { } stored)
+        {
+            TempData["Error"] = MovementWorkflowRules.CancellationReasonRequired;
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        var by = ParseUserId(User);
+        DelegationRequest? current = null;
+        var wasActive = false;
+        var outcome = await guard.ExecuteAtomicAsync(
+            MovementDecisionUi.Decision(item, MovementDecisionMode.Closing),
+            async ct =>
+            {
+                current = await db.DelegationRequests.FirstOrDefaultAsync(x => x.Id == id, ct);
+                if (current is not { IsCancelled: false, Status: DelegationRequestStatus.Pending or DelegationRequestStatus.Approved or DelegationRequestStatus.Active })
+                    return MovementPreparation.Stop("لا يمكن إلغاء الطلب في حالته الحالية");
+                wasActive = current.Status == DelegationRequestStatus.Active;
+                return MovementPreparation.ProceedClosing();
+            },
+            async ct =>
+            {
+                MovementWorkflowRules.Cancel(current!, by, stored, DateTime.UtcNow);
+                if (wasActive)
+                    await MovementExecutedEvents.PublishDelegationEndedAsync(db, publish, current!, "Cancelled", by, ct);
+                MovementWorkflowRules.CloseChecklist(await db.MovementChecklists
+                    .Where(c => c.CorrelationId == id && c.MovementKind == MovementKind.Delegation).ToListAsync(ct), "أُغلق بإلغاء الطلب");
+                return null;
+            },
+            HttpContext.RequestAborted);
+
+        await MovementDecisionUi.AnswerAsync(this, db, outcome, wasActive ? "تم إلغاء الندب النشط وإغلاق سجله" : "تم إلغاء طلب الندب");
         return RedirectToAction(nameof(Details), new { id });
     }
 }

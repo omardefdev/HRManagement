@@ -53,5 +53,13 @@ Finished (UTC) P2: 2026-12-16T11:13:31Z
 - Commit note: P3's three halves share the controller, the contracts and the tests, so they are one commit with the three subjects.
 Finished (UTC) P3: 2026-12-16T12:03:49Z
 
+## P4 — reject and cancel (P-10): done
+- States added at the end (promotion Rejected 4; delegation Rejected 4, Cancelled 5; the request's rejection/cancel-by members came with P1's migration). MovementConflictRules maps them as closed (Rejected / Cancelled), never open; PLAN-72's constraint (1, 2) and the report's promotion (0, 1) stay right (a test reads each; a PostgreSQL test proves a rejected or cancelled delegation never blocks an approved one).
+- Reject (both controllers): HrManagementApprove + ModulePolicyOverride(HrMovementsApprovalAccess), PLAN-50's acting rules (creator, subject), required reason (server-trimmed, ≤500) with who and when, through the guard (closing); checklist closed (open steps no longer required, the decision as note). Cancel: HrMovementsWrite, required reason; a promotion pending/approved and no attempt running (else «يُلغى من التدخل»), an executed one has none; a delegation pending/approved/active (active → IDelegationEnded "Cancelled"). A promotion's rejection/cancellation releases its hold (IReleasePromotionPosition through PromotionClosing). Delegation Close publishes IDelegationEnded "Closed" when it was active.
+- Gateway: the approver reaches PromotionRequests/Reject and DelegationRequests/Reject (GatewayApprovalPaths), Cancel stays the recorder's. Pinned counts: Iam050 actions 41→45, overrides 16→18, gateway path cases added.
+- Pages: reject/cancel forms with a required reason and the shared confirmation (data-hr-confirm); stored reasons shown.
+- Tests: Mov074RejectCancelTests (13), Mov074StatesPostgresTests (1); unit filters Mov07x|Iam050|policy/gateway guards 404/404; architecture 447/447.
+Finished (UTC) P4: 2026-12-16T18:25:28Z
+
 ## Next step
-P4 — reject and cancel (P-10): Reject (approval policy, acting rules, required reason) and Cancel (HrMovementsWrite, required reason) on both controllers through the guard (closing); a promotion's release of the hold; a delegation's cancel of an active one publishes IDelegationEnded; pages (buttons, reason fields, stored reason); lists' default filters; checklist closes; tests (policies, empty reason, states, constraints).
+P5 — AC-MOV-74 class (AcMov74PromotionTests a..f + extra), its months' registry entry, ci-scope + ac-ownership; AcMov74VpsChecks; P-13 adaptations (AcMsg40 40a, AcMov72 promotion create, AcIam50 promotion create/approve, AcInt37 promotion create, Iam052MovementsDelegateScopeHttpTests, E2E tours none); documents of P-16 as far as possible; then the unit suite whole.

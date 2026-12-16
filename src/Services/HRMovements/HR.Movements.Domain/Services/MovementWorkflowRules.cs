@@ -88,4 +88,70 @@ public static class MovementWorkflowRules
         item.OnBehalfOfUserId = null;
         item.OnBehalfOfName = null;
     }
+
+    // PLAN-74 (P-10): the rejection and the cancellation of a promotion and a delegation, each with a required, stored reason.
+    public const int DecisionReasonMaxLength = 500;
+    public const string RejectionReasonRequired = "سبب الرفض مطلوب";
+    public const string CancellationReasonRequired = "سبب الإلغاء مطلوب";
+
+    /// <summary>The reason as stored (trimmed, bounded), or null when there is none — the server refuses an empty one, whatever was posted.</summary>
+    public static string? DecisionReason(string? reason)
+    {
+        if (string.IsNullOrWhiteSpace(reason))
+            return null;
+        var trimmed = reason.Trim();
+        return trimmed.Length <= DecisionReasonMaxLength ? trimmed : trimmed[..DecisionReasonMaxLength];
+    }
+
+    public static void Reject(PromotionRequest p, Guid? by, string reason, DateTime now)
+    {
+        ArgumentNullException.ThrowIfNull(p);
+        p.Status = HR.Movements.Domain.Enums.PromotionRequestStatus.Rejected;
+        p.RejectionReason = reason;
+        p.RejectedBy = by;
+        p.RejectedAt = now;
+    }
+
+    public static void Cancel(PromotionRequest p, Guid? by, string reason, DateTime now)
+    {
+        ArgumentNullException.ThrowIfNull(p);
+        p.Status = HR.Movements.Domain.Enums.PromotionRequestStatus.Cancelled;
+        p.IsCancelled = true;
+        p.CancelledAt = now;
+        p.CancelledBy = by;
+        p.CancellationReason = reason;
+    }
+
+    public static void Reject(DelegationRequest d, Guid? by, string reason, DateTime now)
+    {
+        ArgumentNullException.ThrowIfNull(d);
+        d.Status = HR.Movements.Domain.Enums.DelegationRequestStatus.Rejected;
+        d.RejectionReason = reason;
+        d.RejectedBy = by;
+        d.RejectedAt = now;
+    }
+
+    public static void Cancel(DelegationRequest d, Guid? by, string reason, DateTime now)
+    {
+        ArgumentNullException.ThrowIfNull(d);
+        d.Status = HR.Movements.Domain.Enums.DelegationRequestStatus.Cancelled;
+        d.IsCancelled = true;
+        d.CancelledAt = now;
+        d.CancelledBy = by;
+        d.CancellationReason = reason;
+    }
+
+    /// <summary>
+    /// PLAN-74 (P-10): the checklist closes with a rejection or a cancellation — every step still open is no longer required, with the
+    /// decision as its note, so nothing waits on a request that is closed.
+    /// </summary>
+    public static void CloseChecklist(IEnumerable<MovementChecklist> steps, string decision)
+    {
+        ArgumentNullException.ThrowIfNull(steps);
+        foreach (var step in steps.Where(s => !s.IsCompleted))
+        {
+            step.IsRequired = false;
+            step.Notes = decision;
+        }
+    }
 }
