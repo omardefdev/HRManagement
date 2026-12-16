@@ -188,11 +188,14 @@ Platform MDM rows are read-only; agency overlays are created on the current tena
   year of the decision's date, under a lock of the position's row (`FOR UPDATE`, taken by a requisition's save too). Two unique
   indexes: one hold per request (`UX_PromotionPositionHolds_OnePerRequest`) and one held row per position
   (`UX_PromotionPositionHolds_OneHeldPerPosition`). No position left → `IPromotionPositionHoldRefused` («لم يعد في الدرجة
-  المستهدفة منصب شاغر») and the request returns to «مقدَّم». A requisition never takes a held position.
+  المستهدفة منصب شاغر») and the request returns to «مقدَّم». A requisition never takes a held position, and the freeze refuses one
+  (`EstablishmentChangeApplier.HeldForPromotionNotFrozen`): the promotion is cancelled or executed first. The vacancy answer for the
+  request's own hold requires the held position still `Vacant` with no occupant, so an execution stops before Payroll otherwise.
 - **The release:** a rejection or a cancellation of the promotion (`IReleasePromotionPosition`) marks the hold `Released`; a
   release that arrives before its hold leaves a released row, so the late hold takes nothing.
 - **The occupancy by a promotion:** on `IPromotionExecuted` (version 2), HR.Core turns the hold into the employee's occupancy
   (`Occupied`, the occupant set) and vacates the position the employee held before, in one save — never an employee in two
-  positions or a position held twice. A version 1 message (before PLAN-74) changes no position.
+  positions or a position held twice. A version 1 message (before PLAN-74) changes no position. An older promotion's event that
+  arrives after a newer one was recorded changes neither the grade nor the position and releases its hold.
 - **Tests:** `Mov074PositionHoldPostgresTests` (the hold, the race with a requisition, the release before the hold, the
   occupancy, as `hr_core_app` under forced row security); `AC-MOV-74`.
