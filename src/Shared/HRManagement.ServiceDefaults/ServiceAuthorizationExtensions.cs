@@ -145,6 +145,13 @@ public static class ServiceAuthorizationExtensions
                 && ServiceCallerPrincipal.HasScope(ctx.User, ServiceScopes.DsarSubjectErase)
                 && IsAllowedClient(ctx.User, ServiceClientIds.Compliance)));
 
+            // PLAN-73 (P-8): the estimate of a transfer's pay effect and the grades in force, before the approval — HR.Movements alone,
+            // with a scope of its own. The grades' lookup below stays HR.Core's.
+            options.AddPolicy(ServicePolicies.PayrollMovementPreviewS2S, p => p.RequireAssertion(ctx =>
+                ServiceCallerPrincipal.IsServiceAccount(ctx.User)
+                && ServiceCallerPrincipal.HasScope(ctx.User, ServiceScopes.PayrollMovementPreview)
+                && IsAllowedClient(ctx.User, ServiceClientIds.HrMovements)));
+
             // HCM-027: HR.Core validates offer salaries against Payroll grade bounds.
             options.AddPolicy(ServicePolicies.PayrollGradeLookup, p => p.RequireAssertion(ctx =>
                 ServiceCallerPrincipal.IsServiceAccount(ctx.User)

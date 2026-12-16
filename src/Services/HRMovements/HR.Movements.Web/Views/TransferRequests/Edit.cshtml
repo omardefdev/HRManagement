@@ -18,6 +18,7 @@
                 <label asp-for="SourceLegalRegimeId" class="form-label">نظام الخدمة الحالي</label>
                 <input asp-for="SourceLegalRegimeId" class="form-control" readonly />
             </div>
+            <partial name="_TargetPayGrade" model="Model" />
             <div class="mb-3">
                 <label asp-for="TargetLegalRegimeId" class="form-label">نظام الخدمة الهدف (اختياري — للنقل بين أنظمة)</label>
                 <input asp-for="TargetLegalRegimeId" class="form-control" placeholder="law50 / law53 / special_*" />

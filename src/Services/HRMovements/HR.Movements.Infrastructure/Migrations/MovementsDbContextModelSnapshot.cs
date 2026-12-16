@@ -533,8 +533,14 @@ namespace HR.Movements.Infrastructure.Migrations
                     b.Property<decimal>("AllowanceChange")
                         .HasColumnType("numeric");
 
+                    b.Property<DateOnly?>("AppliedFrom")
+                        .HasColumnType("date");
+
                     b.Property<DateTime>("CalculatedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ChangeRequestId")
+                        .HasColumnType("uuid");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -542,8 +548,45 @@ namespace HR.Movements.Infrastructure.Migrations
                     b.Property<Guid>("EmployeeId")
                         .HasColumnType("uuid");
 
+                    b.Property<decimal?>("NewBaseSalary")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("NewGradeCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("NoChangeReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
                     b.Property<string>("Notes")
                         .HasColumnType("text");
+
+                    b.Property<int>("Origin")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("PayrollOutcome")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<DateOnly?>("PendingFrom")
+                        .HasColumnType("date");
+
+                    b.Property<decimal?>("PendingRetroAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<DateOnly?>("PendingTo")
+                        .HasColumnType("date");
+
+                    b.Property<decimal?>("PreviousBaseSalary")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("PreviousGradeCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
 
                     b.Property<decimal>("SalaryChange")
                         .HasColumnType("numeric");
@@ -560,6 +603,11 @@ namespace HR.Movements.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("TransferRequestId");
+
+                    b.HasIndex("TenantId", "TransferRequestId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_TransferFinancialImpacts_OnePayrollRowPerRequest")
+                        .HasFilter("\"Origin\" = 1");
 
                     b.ToTable("TransferFinancialImpacts");
                 });
@@ -609,6 +657,39 @@ namespace HR.Movements.Infrastructure.Migrations
                     b.Property<bool>("IsCancelled")
                         .HasColumnType("boolean");
 
+                    b.Property<decimal?>("PayEstimateCurrentBase")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("PayEstimateCurrentGradeCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<decimal?>("PayEstimateDifference")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal?>("PayEstimateNewBase")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("PayEstimateNewGradeCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<decimal?>("PayEstimatePendingAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<bool>("PayEstimateSkipsSettledMonth")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateOnly?>("PayEstimateStartsFrom")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime?>("PayEstimatedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Reason")
                         .HasColumnType("text");
 
@@ -626,6 +707,10 @@ namespace HR.Movements.Infrastructure.Migrations
                         .HasColumnType("integer");
 
                     b.Property<string>("TargetLegalRegimeId")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("TargetPayGradeCode")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
 
@@ -714,6 +799,9 @@ namespace HR.Movements.Infrastructure.Migrations
                     b.Property<Guid>("SecondmentRequestId")
                         .HasColumnType("uuid");
 
+                    b.Property<DateOnly?>("StartDate")
+                        .HasColumnType("date");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid");
 
@@ -736,6 +824,17 @@ namespace HR.Movements.Infrastructure.Migrations
 
                     b.Property<decimal?>("AllowanceChange")
                         .HasColumnType("numeric");
+
+                    b.Property<decimal?>("ApprovedBaseSalary")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("ApprovedPayGradeCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<DateOnly?>("ApprovedPayStartsFrom")
+                        .HasColumnType("date");
 
                     b.Property<string>("BusinessCorrelationId")
                         .HasColumnType("text");
@@ -760,6 +859,9 @@ namespace HR.Movements.Infrastructure.Migrations
                         .IsRequired()
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
+
+                    b.Property<DateOnly?>("EffectiveDate")
+                        .HasColumnType("date");
 
                     b.Property<Guid>("EmployeeId")
                         .HasColumnType("uuid");
@@ -789,6 +891,10 @@ namespace HR.Movements.Infrastructure.Migrations
                         .HasColumnType("character varying(50)");
 
                     b.Property<string>("TargetLegalRegimeId")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("TargetPayGradeCode")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
 

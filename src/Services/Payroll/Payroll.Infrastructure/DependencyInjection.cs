@@ -18,6 +18,7 @@ public static class DependencyInjection
         services.AddScoped<IPayrollRepository, PayrollRepository>();
         services.AddScoped<IPayrollEventPublisher, PayrollEventPublisher>();
         services.AddScoped<IPayProfileChangeEventPublisher, PayProfileChangeEventPublisher>();
+        services.AddScoped<IMovementPayEffectEventPublisher, MovementPayEffectEventPublisher>();
         services.AddScoped<IEmployeeLookup, EmployeeLookupService>();
         services.AddScoped<IPayrollNationalScopeGuard, PayrollNationalScopeGuard>();
         services.AddScoped<IPaymentDisbursementGate, Services.PaymentDisbursementGate>();

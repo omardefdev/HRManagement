@@ -171,6 +171,14 @@ public static class AcceptanceMessagingHelper
             SourceSystem = "HR.Core"
         }, tenantId, correlationId, messageId, duplicateCount);
 
+    /// <summary>
+    /// PLAN-73 (AC-MOV-73b, f): a movement message as the saga sends it — a party's command (a resume's resend, a compensation), the final
+    /// event again, a late acknowledgement — with the agency's header and a message id of its own (the inbox does not stop it).
+    /// </summary>
+    public static Task<Guid> PublishMovementMessageAsync<T>(object values, Guid tenantId, Guid? messageId = null)
+        where T : class =>
+        PublishAsync<T>(values, tenantId, Guid.NewGuid().ToString("D"), messageId, 1);
+
     /// <summary>Publishes a message to the live broker with the tenant and correlation headers, the given number of times under one message id.</summary>
     private static async Task<Guid> PublishAsync<T>(object values, Guid tenantId, string correlationId, Guid? messageId, int duplicateCount)
         where T : class

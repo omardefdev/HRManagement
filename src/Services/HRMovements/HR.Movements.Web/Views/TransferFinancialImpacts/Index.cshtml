@@ -1,16 +1,61 @@
+@using HR.Movements.Domain.Entities
 @model IReadOnlyList<HR.Movements.Domain.Entities.TransferFinancialImpact>
 @{ ViewData["Title"] = "الأثر المالي للنقل"; }
-<div class="card">
-    <div class="card-header d-flex justify-content-between align-items-center">
+@functions {
+    private static string OutcomeText(string? outcome) => outcome switch
+    {
+        "Applied" => "طُبّق",
+        "NoChange" => "لا أثر مالي",
+        "Compensated" => "عُوّض",
+        _ => "—",
+    };
+}
+<div class="card" data-transfer-financial-impacts>
+    <div class="card-header">
         <h3 class="card-title mb-0">الأثر المالي للنقل</h3>
-        <a asp-action="Create" class="btn btn-primary btn-sm">تسجيل</a>
     </div>
-    <div class="card-body p-0">
+    <div class="card-body">
+        <p class="text-muted mb-0">
+            تعرض هذه الصفحة ما طبّقه نظام الرواتب على أجر الموظف عند تنفيذ النقل، كما أبلغ به. لا يُدخل الأثر المالي يدوياً: يحسبه نظام الرواتب من الدرجة
+            المطلوبة في طلب النقل. السجلات التي أُدخلت يدوياً قبل ذلك باقية كما هي ومعلَّمة بمصدرها.
+        </p>
+    </div>
+    <div class="card-body p-0 border-top-0 pt-0">
         <table class="table table-striped mb-0">
-            <thead><tr><th>طلب النقل</th><th>موظف</th><th>فرق راتب</th><th>فرق بدلات</th><th>التاريخ</th></tr></thead>
+            <thead>
+                <tr>
+                    <th>طلب النقل</th>
+                    <th>الموظف</th>
+                    <th>المصدر</th>
+                    <th>نتيجة الرواتب</th>
+                    <th>الدرجة</th>
+                    <th>الراتب قبل</th>
+                    <th>الراتب بعد</th>
+                    <th>فرق الراتب</th>
+                    <th>يسري من</th>
+                    <th>فرق رجعي معلّق</th>
+                    <th>التاريخ</th>
+                </tr>
+            </thead>
             <tbody>
-            @foreach (var x in Model) { <tr><td><a asp-controller="TransferRequests" asp-action="Details" asp-route-id="@x.TransferRequestId">عرض طلب النقل</a></td><td><span data-hr-employee-id="@x.EmployeeId">جاري التحميل...</span></td><td>@x.SalaryChange</td><td>@x.AllowanceChange</td><td>@Html.HrDate(x.CalculatedAt)</td></tr> }
-            @if (!Model.Any()) { <tr><td colspan="5" class="text-center text-muted py-3">لا توجد سجلات</td></tr> }
+            @foreach (var x in Model)
+            {
+                var payroll = x.Origin == TransferFinancialImpactOrigin.AppliedByPayroll;
+                <tr data-transfer-impact-origin="@(payroll ? "payroll" : "by-hand")">
+                    <td><a asp-controller="TransferRequests" asp-action="Details" asp-route-id="@x.TransferRequestId">عرض طلب النقل</a></td>
+                    <td><span data-hr-employee-id="@x.EmployeeId">جاري التحميل...</span></td>
+                    <td>@Html.HrEnumDisplay(x.Origin)</td>
+                    <td>@(payroll ? OutcomeText(x.PayrollOutcome) : "—")</td>
+                    <td>@(payroll && x.NewGradeCode is not null ? (x.PreviousGradeCode == x.NewGradeCode ? x.NewGradeCode : $"{x.PreviousGradeCode} ← {x.NewGradeCode}") : "—")</td>
+                    <td>@(x.PreviousBaseSalary?.ToString("N2") ?? "—")</td>
+                    <td>@(x.NewBaseSalary?.ToString("N2") ?? "—")</td>
+                    <td>@x.SalaryChange.ToString("N2")</td>
+                    <td>@Html.HrDate(x.AppliedFrom)</td>
+                    <td>@(x.PendingRetroAmount is > 0 ? x.PendingRetroAmount.Value.ToString("N2") : "—")</td>
+                    <td>@Html.HrDate(x.CalculatedAt)</td>
+                </tr>
+            }
+            @if (!Model.Any()) { <tr><td colspan="11" class="text-center text-muted py-3">لا توجد سجلات</td></tr> }
             </tbody>
         </table>
     </div>

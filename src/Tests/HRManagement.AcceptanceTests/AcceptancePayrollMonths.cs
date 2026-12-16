@@ -71,6 +71,16 @@ internal static class AcceptancePayrollMonths
 
     public static DateOnly CurrentMonth => new(Today.Year, Today.Month, 1);
 
+    /// <summary>
+    /// PLAN-73 (the <c>seed-settled</c> rule, AC-MOV-73d): the seed's last month of posted regular runs — settled for every employee of agency
+    /// A (a regular run covers everyone). Read, never run.
+    /// </summary>
+    public static DateOnly SeedSettledMonth()
+    {
+        Assert.Contains(Registry.Value, e => e.Owner == "AC-MOV-73" && e.Rule == "seed-settled");
+        return Registry.Value.Single(e => e.Owner == "seed").Months.Max();
+    }
+
     /// <summary>The window an entry gives its class (AC-21, AC-22).</summary>
     public static IReadOnlyList<DateOnly> WindowOf(string owner) => Registry.Value.Single(e => e.Owner == owner).Months;
 

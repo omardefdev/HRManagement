@@ -90,6 +90,8 @@ public static class PayProfileChangeMessages
     public const string ManualSourceOnly = "مصدر الطلب يجب أن يكون يدوياً أو من الواجهة البرمجية";
     public const string AutomaticSourceOnly = "التغيير الآلي لا يكون مصدره يدوياً ولا من الواجهة البرمجية";
     public const string ApplyFailed = "تعذّر تطبيق التغيير لخطأ داخلي؛ سيُعاد في الدورة القادمة";
+    public const string PlacementForMovementsOnly = "الوحدة والنظام لا يقترحهما إلا تغيير آلي لحركة، لا تفعيل عقد";
+    public const string RegimeCodeTooLong = "رمز النظام أطول من 50 حرفاً";
 
     // Numbers and the month are written with the invariant culture: the same text whatever the request's culture (an Arabic culture
     // would put its own separator and a direction mark inside "2026/12").

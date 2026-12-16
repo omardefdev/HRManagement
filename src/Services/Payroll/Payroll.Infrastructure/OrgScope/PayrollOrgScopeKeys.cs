@@ -37,6 +37,12 @@ public static class PayrollOrgScopeKeys
                 db => a => db.EmployeePayProfiles
                     .Where(active => active.EmployeeId == a.EmployeeId && active.IsActive)
                     .Select(active => active.OrgUnitId)
+                    .FirstOrDefault())
+            // PLAN-73: a movement's pay effect (the pending differences' report) is reached by its employee too.
+            .Key<PayrollDbContext, MovementPayEffect>(
+                db => e => db.EmployeePayProfiles
+                    .Where(active => active.EmployeeId == e.EmployeeId && active.IsActive)
+                    .Select(active => active.OrgUnitId)
                     .FirstOrDefault());
 
         registry

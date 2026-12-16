@@ -17,7 +17,7 @@ Keep-awake: systemd-inhibit PID in artifacts/plan72/keepawake.pid (378295). Powe
 | P5 local stack, review | done | 2026-12-14T17:29:00Z |
 | P6 PR | done | 2026-12-14T18:37:18Z |
 | P7 demo server | done | 2026-12-14T22:58:30Z |
-| P8 merge, final report | in progress | |
+| P8 merge, final report | done | 2026-12-14T23:25:17Z (merged); main's full run ci 49419422675 success at 2026-12-15T00:35:32Z, AC-MOV-72 7/7 |
 
 ## Decisions (with reasons)
 
@@ -141,6 +141,27 @@ Keep-awake: systemd-inhibit PID in artifacts/plan72/keepawake.pid (378295). Powe
 - AcIam50VpsChecks picks a demo employee by offset across agencies: pick by the new definition (P-11).
 - No executed transfer exists on the demo: AC-MOV-72's server check must say where it stops if none.
 
+## The merge note
+
+Merged by agent on owner instruction (UTC): 2026-12-14T23:25:17Z
+
+- **PR #78** https://github.com/omardefdev/HRManagement/pull/78 — release/plan-72 → main.
+- **Its runs:** on 9aa0aade — ci 49362426659 (18:37:21–19:54:46Z, 77 min) **green**, 39 checks pass, 2 skipped; hardening-check
+  49362426595 success. On 5c4a2746 (the final report and the documents, pushed 23:08:43Z) — ci 49416256233 and hardening-check
+  49416256227: **21 of 21 checks pass** (16 min; the reuse check served the acceptance stages from 49362426659, same tree but the docs),
+  mergeable, CLEAN, base = main 4bae4d9f.
+- **The merge:** `gh pr merge 78 --merge` at 23:25:17Z → **merge commit 9b551e2a64fb84b9a7716ecc91d55ed160ede73a**; local main pulled
+  `--ff-only`, main = origin/main = 9b551e2a.
+- **main after the merge:** the push run ci 49419142300 (23:25:19Z) success — deduplicated post-merge run (Gitleaks and the dedupe job ran;
+  the PR's run had tested the same tree); hardening-check 49419142084. **The full run by hand: ci 49419422675** (`gh workflow run ci.yml
+  --ref main`, 23:26:58Z; a manual run never reuses): **success** at 00:35:32Z (68 min 34 s): 20 of 20 jobs success — Gitleaks, the dedupe job, the reuse check (`[reuse] reuse=false scope=full: event workflow_dispatch: only a pull request run reuses`), CodeQL, CI, E2E, Acceptance images, the twelve acceptance stages and Acceptance. In its prodlike stage (job 152125264547) **AC-MOV-72 passed**: prodLike-main 124 of 124, among them the six AcMov72ConflictGateTests (a–f), read from the stage's `Tests prodLike-main.trx`; and the isolated class AcMov72EligibilityOutageTests 1 of 1 (HR.Core stopped: the approval refused, nothing saved).
+- AC-MOV-72's evidence of record: the folder AC-MOV-72 in the artifact of ci 49362426659 (the PR's last full green run) and of
+  ci 49419422675 (main's first full run after the merge, success, AC-MOV-72 7 of 7).
+- `scripts/plan-timing.ps1 -From 72 -To 72` after the merge: `PLAN-72 12 commits, Started 2026-12-14 15:11 (+03:00), first commit 15:12,
+  End 20:29, Merged True, Span 5:17` — the script takes the release branch's own `--no-ff` merge (924fb9ce, 17:30Z) as the plan's merge;
+  the PR's merge into main was 23:25:17Z, so the wall-clock from Started (12:11:00Z) to the merge is **11 h 14 min**.
+- Clean-up: the keep-awake process (PID 378295) stopped by its PID and the 19 `plan72-hold-*` containers removed — done at 00:39Z; no `hrm-acceptance` compose project and no Testcontainers left; this plan's local images kept (nothing pruned); the owner's dev containers (compose project `hrmanagement`) untouched; the demo: 22 containers up, 21 healthy (`hrm-seq-1` has no health check), disk 79%.
+
 ## Next step
 
-P8: commit the final report and the documents on release/plan-72, push it (the owner's token for that command), wait for PR #78's checks on that head; when every check is green `gh pr merge 78 --merge`; then main's push run and a full run; the merge note on `docs/plan-72-merge-note`; stop keep-awake (PID 378295) and remove `plan72-hold-*`.
+None for PLAN-72: main's full run is read and recorded above.

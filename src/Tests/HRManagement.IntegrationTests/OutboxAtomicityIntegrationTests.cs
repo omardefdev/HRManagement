@@ -42,6 +42,7 @@ public class OutboxAtomicityIntegrationTests
         public IQueryable<EmployeePayProfile> EmployeePayProfiles => _inner.EmployeePayProfiles;
         public IQueryable<EmployeePayProfileHistory> EmployeePayProfileHistories => _inner.EmployeePayProfileHistories;
         public IQueryable<PayProfileChangeRequest> PayProfileChangeRequests => _inner.PayProfileChangeRequests;
+        public IQueryable<MovementPayEffect> MovementPayEffects => _inner.MovementPayEffects;
         public IQueryable<EmployeeBankAccount> EmployeeBankAccounts => _inner.EmployeeBankAccounts;
         public IQueryable<PayrollReferenceChangeRequest> PayrollReferenceChangeRequests => _inner.PayrollReferenceChangeRequests;
         public IQueryable<SalaryScale> SalaryScales => _inner.SalaryScales;
@@ -140,6 +141,12 @@ public class OutboxAtomicityIntegrationTests
 
         public Task<bool> TryClaimPartitionAsync(Guid partitionId, string workerId, CancellationToken ct) =>
             _inner.TryClaimPartitionAsync(partitionId, workerId, ct);
+
+        public Task<MovementPayEffect?> ClaimMovementPayEffectAsync(MovementPayEffect claim, CancellationToken ct) =>
+            _inner.ClaimMovementPayEffectAsync(claim, ct);
+
+        public Task<bool> ClaimMovementPayEffectCompensationAsync(Guid effectId, CancellationToken ct) =>
+            _inner.ClaimMovementPayEffectCompensationAsync(effectId, ct);
 
         public Task<(int Saved, int AlreadyExists)?> SaveEmployeePackagesForJobAsync(
             Guid payrollRunId, Guid jobId, IReadOnlyList<Payroll.Application.Services.PayrollEmployeeCalculationPackage> packages, CancellationToken ct) =>

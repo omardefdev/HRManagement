@@ -24,6 +24,10 @@
         {
             <div class="alert alert-warning py-2 mb-2" data-movement-notice="leave">@notice</div>
         }
+        @if (Model.PayEstimate is not null)
+        {
+            <partial name="_TransferPayEstimate" model="Model.PayEstimate" />
+        }
         @if (Model.Clear)
         {
             <p class="text-success mb-2" data-movement-decision-clear="true"><i class="fas fa-check"></i> لا تعارض مع حركة مفتوحة للموظف، ولا مانع في حالته الآن.</p>

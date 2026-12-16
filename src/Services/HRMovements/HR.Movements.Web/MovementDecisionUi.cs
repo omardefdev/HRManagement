@@ -72,15 +72,20 @@ public static class MovementDecisionUi
     /// PLAN-72 (P-7): the panel a details page shows before its buttons when an opening decision is still possible — what the
     /// decision would meet now. Read without the lock: it may be stale, and the decision checks again.
     /// </summary>
+    /// <param name="payEstimate">PLAN-73 (P-8): a transfer's pay estimate, shown beside the conflicts and the eligibility.</param>
     public static async Task<MovementDecisionPanel> PanelAsync(
-        Controller controller, MovementsDbContext db, MovementConflictGuard guard, OpenMovement candidate)
+        Controller controller, MovementsDbContext db, MovementConflictGuard guard, OpenMovement candidate,
+        TransferPayEstimateView? payEstimate = null)
     {
         ArgumentNullException.ThrowIfNull(controller);
         ArgumentNullException.ThrowIfNull(guard);
         var (eligibility, conflicts) = await guard.PreviewAsync(candidate, controller.HttpContext.RequestAborted);
         var visible = await MovementConflictVisibility.ForCallerAsync(controller.HttpContext, db, conflicts);
         return new MovementDecisionPanel(
-            MovementConflictRules.ReferenceOf(candidate.Id), eligibility.Reasons, eligibility.Notices, visible, Fingerprint(conflicts));
+            MovementConflictRules.ReferenceOf(candidate.Id), eligibility.Reasons, eligibility.Notices, visible, Fingerprint(conflicts))
+        {
+            PayEstimate = payEstimate,
+        };
     }
 }
 
@@ -93,6 +98,9 @@ public sealed record MovementDecisionPanel(
     string Fingerprint)
 {
     public bool Clear => Reasons.Count == 0 && Conflicts.Count == 0;
+
+    /// <summary>PLAN-73 (P-8): a transfer's pay estimate (null for the other movements).</summary>
+    public TransferPayEstimateView? PayEstimate { get; init; }
 }
 
 /// <summary>One conflict as the caller may see it: its text, and a link to the other movement only when it is in his scope.</summary>

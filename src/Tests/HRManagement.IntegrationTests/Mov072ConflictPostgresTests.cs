@@ -491,7 +491,7 @@ internal static class Mov072Pg
         RunAsync(provider, id, TransferController, HrManagementRoles.HrManagementApprover, c => c.Approve(id));
 
     public static Task<(Guid Id, string? Error)> ExecuteTransferAsync(ServiceProvider provider, Guid id) =>
-        RunAsync(provider, id, TransferController, HrManagementRoles.HrMovements, c => c.Execute(id, null, null, null));
+        RunAsync(provider, id, TransferController, HrManagementRoles.HrMovements, c => c.Execute(id));
 
     public static Task<(Guid Id, string? Error)> ApproveSecondmentAsync(ServiceProvider provider, Guid id) =>
         RunAsync(provider, id, sp => new SecondmentRequestsController(

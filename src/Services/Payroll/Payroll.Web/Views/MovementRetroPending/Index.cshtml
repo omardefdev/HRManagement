@@ -1,0 +1,91 @@
+@model Payroll.Application.Features.Movements.MovementRetroPendingPage
+@{
+    ViewData["Title"] = "الفروق الرجعية المعلّقة للحركات";
+    var employeeId = ViewData["EmployeeId"] as Guid?;
+    var lastPage = Math.Max(1, (int)Math.Ceiling(Model.Total / (double)Model.PageSize));
+}
+
+<div class="card" data-movement-retro-pending>
+    <div class="card-header">
+        <h3 class="card-title mb-0"><i class="fas fa-hourglass-half"></i> الفروق الرجعية المعلّقة للحركات</h3>
+    </div>
+
+    <div class="card-body">
+        <p class="text-muted mb-3">
+            حين يقع تاريخ نفاذ نقل في شهر سُوّي راتبه للموظف، أو في منتصف شهر، يبدأ أثره من أول يوم من الشهر المفتوح التالي، ويُسجَّل فرق الأيام السابقة هنا
+            معلّقاً. هذه الفروق لا تُدفع من هذه الصفحة ولا تدخل أي تشغيل رواتب؛ يقرر صرفها لاحقاً.
+        </p>
+        <form method="get" class="row g-2 mb-3">
+            <div class="col-md-5">
+                <label class="form-label" for="employeeId">الموظف</label>
+                <select id="employeeId" name="employeeId" class="form-select form-select-sm" data-hr-picker="employee" data-placeholder="كل الموظفين">
+                    <option value="">كل الموظفين</option>
+                    @if (employeeId is Guid selectedEmployee)
+                    {
+                        <option value="@selectedEmployee" selected="selected" data-hr-employee-id="@selectedEmployee">الموظف المحدد</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2 d-flex align-items-end gap-1">
+                <button type="submit" class="btn btn-outline-primary btn-sm"><i class="fas fa-filter"></i> تصفية</button>
+                <a asp-action="Index" class="btn btn-outline-secondary btn-sm" title="مسح الفلاتر" aria-label="مسح الفلاتر"><i aria-hidden="true" class="fas fa-times"></i></a>
+            </div>
+        </form>
+        <p class="mb-0">
+            عدد الفروق: <strong data-movement-retro-count>@Model.Total</strong> —
+            مجموعها: <strong data-movement-retro-total>@Model.TotalAmount.ToString("N2")</strong>
+        </p>
+    </div>
+
+    <div class="card-body p-0 border-top-0 pt-0">
+        <table class="table table-striped mb-0">
+            <thead>
+                <tr>
+                    <th>الموظف</th>
+                    <th>الحركة</th>
+                    <th>مرجع الطلب</th>
+                    <th>تاريخ النفاذ</th>
+                    <th>يسري الأثر من</th>
+                    <th>الفترة المعلّقة</th>
+                    <th>الراتب قبل</th>
+                    <th>الراتب بعد</th>
+                    <th>الفرق المعلّق</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Model.Items)
+                {
+                    <tr data-movement-retro-row="@item.Reference">
+                        <td>@Html.HrEmployeeName(item.EmployeeId)</td>
+                        <td>@(item.MovementType == "Transfer" ? "نقل" : "انتداب")</td>
+                        <td><code>@item.Reference</code></td>
+                        <td>@Html.HrDate(item.EffectiveDate)</td>
+                        <td>@Html.HrDate(item.AppliedFrom)</td>
+                        <td>@Html.HrDate(item.PendingFrom) — @Html.HrDate(item.PendingTo)</td>
+                        <td>@(item.BaseSalaryBefore?.ToString("N2") ?? "—")</td>
+                        <td>@(item.BaseSalaryAfter?.ToString("N2") ?? "—")</td>
+                        <td data-movement-retro-amount>@item.PendingAmount.ToString("N2")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        @if (Model.Items.Count == 0)
+        {
+            @await Html.PartialAsync("_HrEmptyState", "لا توجد فروق رجعية معلّقة")
+        }
+        @if (lastPage > 1)
+        {
+            <nav class="d-flex justify-content-between align-items-center p-2" aria-label="صفحات الفروق">
+                @if (Model.Page > 1)
+                {
+                    <a asp-action="Index" asp-route-employeeId="@employeeId" asp-route-page="@(Model.Page - 1)" class="btn btn-outline-secondary btn-sm">السابق</a>
+                }
+                <span class="text-muted">صفحة @Model.Page من @lastPage</span>
+                @if (Model.Page < lastPage)
+                {
+                    <a asp-action="Index" asp-route-employeeId="@employeeId" asp-route-page="@(Model.Page + 1)" class="btn btn-outline-secondary btn-sm">التالي</a>
+                }
+            </nav>
+        }
+    </div>
+</div>

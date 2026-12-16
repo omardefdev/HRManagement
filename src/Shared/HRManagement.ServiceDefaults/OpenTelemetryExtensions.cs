@@ -70,6 +70,9 @@ public static class OpenTelemetryExtensions
                         "HRManagement.IdentityLifecycle",
                         // PLAN-68: tenant_header_resolution_total{caller} (ServiceDefaults TenantResolution).
                         TenantResolution.MeterName,
+                        // PLAN-73: movement_pay_effect_missing_total{kind}, movement_legacy_message_total{kind,reason}
+                        // (Payroll.Application MovementPayEffectMetrics).
+                        "HRManagement.PayrollMovements",
                         "MassTransit")
                     .AddPrometheusExporter();
 

@@ -112,7 +112,9 @@ public partial class ProductionWiringMatrixTests
             // PLAN-64: an employee's service record, for hr-contracts (the execution) and payroll (a recalculation) only.
             "ServicePolicies.HrCoreServiceRecordS2S",
             // PLAN-72: whether an employee may be moved (HR.Core) and has an open separation record (HR.Contracts), for HR.Movements only.
-            "ServicePolicies.HrCoreMovementEligibilityS2S", "ServicePolicies.ContractsOpenSeparationS2S"
+            "ServicePolicies.HrCoreMovementEligibilityS2S", "ServicePolicies.ContractsOpenSeparationS2S",
+            // PLAN-73: Payroll's estimate of a transfer's pay effect and the grades in force, for HR.Movements only.
+            "ServicePolicies.PayrollMovementPreviewS2S"
         };
         var allClients = ServiceClientIds.All.Append(ServiceClientIds.Gateway).ToArray();
         var problems = new List<string>();

@@ -102,9 +102,10 @@ services:
       # (ProductionWiringMatrixTests); the production file adds only the mandatory secret.
       Integration__HrCoreBaseUrl: http://hr-core-web:8080
       Integration__HrContractsBaseUrl: http://hr-contracts-web:8080
+      Integration__PayrollBaseUrl: http://payroll-web:8080
       ServiceIdentity__ClientId: svc-hr-movements
       ServiceIdentity__ClientSecret: ${SVC_HR_MOVEMENTS_CLIENT_SECRET:-dev-svc-secret-local-only}
-      ServiceIdentity__Scope: hr-core.lookup hr-contracts.lookup
+      ServiceIdentity__Scope: hr-core.lookup hr-contracts.lookup payroll.movement-preview
     depends_on:
       postgresql:
         condition: service_healthy
