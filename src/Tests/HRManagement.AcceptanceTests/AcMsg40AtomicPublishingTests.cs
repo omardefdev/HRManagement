@@ -206,7 +206,10 @@ public class AcMsg40AtomicPublishingTests
         };
         r.WriteScenarioDbChecks(checks);
         Assert.Equal(HttpStatusCode.Redirect, execute.StatusCode);
-        Assert.Equal($"1|{promotionId:D}", attempt);
+        // The first attempt's id is the request's own. Read after the redirect, the request is still approved (1) or already executed
+        // (2): on a quick stack Payroll's acknowledgement and the final event land within the round trip. That the execution's own save
+        // leaves it approved is proven where it can be observed (Msg040MovementsPublishOrderTests).
+        Assert.Matches($"^[12]\\|{promotionId:D}$", attempt);
         Assert.Equal(2, status);
         Assert.True(sequenceAfter > sequenceBefore, $"No OutboxMessage row was written in hr_movements_db ({sequenceBefore} -> {sequenceAfter}).");
         Assert.Equal(1, receipts);

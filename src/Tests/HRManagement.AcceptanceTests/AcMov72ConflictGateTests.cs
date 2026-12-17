@@ -396,7 +396,7 @@ public class AcMov72ConflictGateTests
                position held.
             4. A transfer law50 -> law53 with its decision reference, effective today + 40 (after the secondment): its approval is refused
                with «{PromotionMeetsCrossRegime}» naming the promotion (approved, not executed: still open); it stays pending.
-            5. The promotion is cancelled with its reason at the end (its hold released), so the position is free again.
+            5. The promotion stays approved with its position held at the end; a position left free by an early stop is frozen.
             """);
         // PLAN-74 (review M2): an employee the promotion's own rules admit, so its approval reaches the conflict table as before.
         var (copy, _, targets) = await AcMov74PromotionTests.EligibleEmployeeAsync(s.Recorder, "72e", Today);
@@ -442,8 +442,9 @@ public class AcMov72ConflictGateTests
         }
         finally
         {
-            // The position is free again for the classes that follow on this stack.
-            await AcMov74PromotionTests.DecideAsync(movements, "72e-cancel-promotion", "PromotionRequests", "Cancel", promotion, $"{Marker} 72e: إلغاء في نهاية السيناريو");
+            // The promotion stays approved with its position held (a held position is not free, so no class's targets change); a position
+            // left free by an early stop is frozen through the establishment's flow.
+            await AcMov74PromotionTests.RetireMadeAsync("AC-MOV-72");
         }
 
         s.Recorder.WriteResult("Pass");

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net.Http.Json;
 using HRManagement.ServiceDefaults;
@@ -34,8 +35,13 @@ namespace HRManagement.AcceptanceTests;
 [Trait("Plan", "74")]
 [Trait("Wave", "2")]
 [RequiredAcceptance]
-public partial class AcMov74PromotionTests
+public partial class AcMov74PromotionTests : IAsyncLifetime
 {
+    /// <summary>Each scenario's own positions that are still free when it ends are retired (see <see cref="RetireMadeAsync"/>).</summary>
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public Task DisposeAsync() => RetireMadeAsync(Ac);
+
     internal const string Ac = "AC-MOV-74";
     internal const string Movements = "a-movements";
     internal const string Approver = "a-management-approver";
@@ -188,7 +194,48 @@ public partial class AcMov74PromotionTests
                              "ORDER BY \"CreatedAt\" DESC LIMIT 1), '');");
         var parts = row.Split('|');
         Assert.True(parts.Length == 2 && Guid.TryParse(parts[0], out _), $"{step}: the applied change made no vacant {target.Code} position in {unit:D}.");
+        Made[Guid.Parse(parts[0])] = (Path.GetFileName(recorder.Folder), recorder);
         return (Guid.Parse(parts[0]), parts[1]);
+    }
+
+    /// <summary>The positions <see cref="PositionAsync"/> made, with the AC (evidence folder) and the recorder of the scenario that made them.</summary>
+    private static readonly ConcurrentDictionary<Guid, (string Ac, EvidenceRecorder Recorder)> Made = new();
+
+    /// <summary>
+    /// A position an AC made that is still free when its scenario ends (vacant, no occupant, no hold — an approval was refused, or the
+    /// scenario stopped early) is frozen through the establishment's own flow: central-a's freeze from the position's page, submitted
+    /// with law50 as its source, approved in two steps. So no grade keeps a free position an AC left behind, and a later run on the same
+    /// stack still finds its targets (grades with no free position in the employee's chain). A held or occupied position is left alone.
+    /// </summary>
+    internal static async Task RetireMadeAsync(string ac)
+    {
+        foreach (var (id, made) in Made.Where(m => m.Value.Ac == ac).ToList())
+        {
+            Made.TryRemove(id, out _);
+            var free = await Core($"SELECT count(*)::text FROM \"FundedPositions\" p WHERE p.\"Id\"='{id:D}' AND p.\"Status\"='Vacant' AND p.\"OccupantEmployeeId\" IS NULL " +
+                                  "AND NOT EXISTS (SELECT 1 FROM \"PromotionPositionHolds\" h WHERE h.\"FundedPositionId\" = p.\"Id\" AND h.\"State\" = 'Held');");
+            if (free != "1")
+                continue;
+            var step = $"retire-{id:N}"[..15];
+            using (var central = await ScreenSession.OpenAsync(Central, made.Recorder))
+            {
+                await central.PostAsync($"{step}-freeze", $"ui/hr-core/FundedPositions/Details/{id:D}", $"ui/hr-core/FundedPositions/Freeze/{id:D}",
+                    new Dictionary<string, string> { ["FreezeReason"] = $"{ac}: منصب أنشأه سيناريو القبول ولم يعد لازماً" });
+            }
+
+            var change = await Core("SELECT COALESCE((SELECT \"Id\"::text FROM \"EstablishmentChangeRequests\" WHERE " +
+                                    $"\"TenantId\"='{TenantA}' AND \"Status\"='Draft' AND \"TargetEntityId\"='{id:D}' ORDER BY \"CreatedAt\" DESC LIMIT 1), '');");
+            Assert.True(Guid.TryParse(change, out var changeId), $"{step}: central-a's freeze made no draft change for position {id:D}.");
+            using (var http = await AcceptanceHarness.CreateAuthorizedClientAsync(AcceptanceHarness.RequirePersona(Central), Guid.NewGuid().ToString("D")))
+            {
+                var url = $"api/hr-core/api/establishment/changes/{changeId:D}/submit";
+                using var submit = await http.PostAsJsonAsync(url, new { legalSourceId = Syr001LegislationIds.Law50_2004, decisionReference = $"{ac} {step}" });
+                Assert.True(submit.IsSuccessStatusCode, $"{step}: the freeze was not submitted: {await submit.Content.ReadAsStringAsync()}");
+            }
+
+            await EstablishmentChangeFlow.ApproveBothStepsAsync(changeId, Guid.NewGuid().ToString("D"), made.Recorder);
+            Assert.Equal("Frozen", await Core($"SELECT \"Status\" FROM \"FundedPositions\" WHERE \"Id\"='{id:D}';"));
+        }
     }
 
     // ---------------------------------------------------------------- the promotion, on the screens

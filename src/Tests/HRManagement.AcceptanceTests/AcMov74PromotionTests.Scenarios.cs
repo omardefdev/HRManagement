@@ -391,29 +391,31 @@ public partial class AcMov74PromotionTests
         s.Steps("""
             The grade changes in force by another promotion of the same employee, executed through the product (a manual change of the current
             month is refused once another class froze the month, and one of a later month is only scheduled, not in force).
-            1. Employee 1, two higher grades with a position each: request 1 to the lower one recorded (pending); request 2 to the higher one
-               approved and executed — his grade in Payroll is now request 2's; a-management-approver approves request 1 → «تغيّرت درجة
-               الموظف منذ تقديم الطلب», request 1 stays pending.
-            2. Employee 2, the same: request 3 approved (its position held); request 4 approved and executed; a-movements executes request 3 →
-               refused with the same text; request 3 stays approved, no change request of it in Payroll, no effect row.
+            1. Employee 1, the lowest higher grade with no free position in his unit chain, one position of it added: request 1 to it
+               recorded (pending); request 2 to it approved and executed — his grade in Payroll is now that grade, not request 1's «from»;
+               a-management-approver approves request 1 → «تغيّرت درجة الموظف منذ تقديم الطلب», request 1 stays pending.
+            2. Employee 2, the same: request 3 approved (the first position held); request 4 approved (the second held) and executed;
+               a-movements executes request 3 → refused with the same text; request 3 stays approved, no change request of it in Payroll,
+               no effect row. (One target grade is enough: the refusal is the «from» grade that changed, not the target.)
             """);
         using var movements = await ScreenSession.OpenAsync(Movements, s.Recorder);
         using var approver = await ScreenSession.OpenAsync(Approver, s.Recorder);
-        var (one, _, oneTargets) = await EligibleEmployeeAsync(s.Recorder, "e1", Today, count: 2);
-        var onePositions = new[] { await PositionAsync(s.Recorder, "74e-p1", one.OrgUnitId, oneTargets[0], Today.Year), await PositionAsync(s.Recorder, "74e-p2", one.OrgUnitId, oneTargets[1], Today.Year) };
-        var (two, _, twoTargets) = await EligibleEmployeeAsync(s.Recorder, "e2", Today, count: 2);
-        var twoPositions = new[] { await PositionAsync(s.Recorder, "74e-p3", two.OrgUnitId, twoTargets[0], Today.Year), await PositionAsync(s.Recorder, "74e-p4", two.OrgUnitId, twoTargets[1], Today.Year) };
+        var (one, _, oneTargets) = await EligibleEmployeeAsync(s.Recorder, "e1", Today);
+        // Request 1's approval is refused before any hold: one position for request 2 is all employee 1 needs.
+        var onePositions = new[] { await PositionAsync(s.Recorder, "74e-p1", one.OrgUnitId, oneTargets[0], Today.Year) };
+        var (two, _, twoTargets) = await EligibleEmployeeAsync(s.Recorder, "e2", Today);
+        var twoPositions = new[] { await PositionAsync(s.Recorder, "74e-p3", two.OrgUnitId, twoTargets[0], Today.Year), await PositionAsync(s.Recorder, "74e-p4", two.OrgUnitId, twoTargets[0], Today.Year) };
         s.Before(new { one = one.EmployeeId, oneTargets = oneTargets.Select(t => t.Code), two = two.EmployeeId, twoTargets = twoTargets.Select(t => t.Code) });
 
         var request1 = await RecordedPromotionAsync(movements, "74e-r1", one.EmployeeId, oneTargets[0].Code, Today);
-        var request2 = await RecordedPromotionAsync(movements, "74e-r2", one.EmployeeId, oneTargets[1].Code, Today);
+        var request2 = await RecordedPromotionAsync(movements, "74e-r2", one.EmployeeId, oneTargets[0].Code, Today);
         await ApproveAsync(approver, "74e-approve-r2", request2);
         var (_, executed2) = await ExecuteAsync(movements, "74e-execute-r2", request2);
         var (refusal1, state1) = await ApproveAsync(approver, "74e-approve-r1", request1);
 
         var request3 = await RecordedPromotionAsync(movements, "74e-r3", two.EmployeeId, twoTargets[0].Code, Today);
         var (_, held3) = await ApproveAsync(approver, "74e-approve-r3", request3);
-        var request4 = await RecordedPromotionAsync(movements, "74e-r4", two.EmployeeId, twoTargets[1].Code, Today);
+        var request4 = await RecordedPromotionAsync(movements, "74e-r4", two.EmployeeId, twoTargets[0].Code, Today);
         await ApproveAsync(approver, "74e-approve-r4", request4);
         var (_, executed4) = await ExecuteAsync(movements, "74e-execute-r4", request4);
         var execute3 = await movements.PostAsync("74e-execute-r3", $"ui/hr-movements/PromotionRequests/Details/{request3:D}", $"ui/hr-movements/PromotionRequests/Execute/{request3:D}");
