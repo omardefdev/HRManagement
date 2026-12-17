@@ -45,6 +45,12 @@ public sealed class Mov073TransferEstimateTests
 
         public Task<IReadOnlyList<MovementPayGradeOption>?> GradesAsync(DateOnly asOf, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<MovementPayGradeOption>?>([new MovementPayGradeOption("G4", "الرابعة", 550_000m, 450_000m, 650_000m)]);
+
+        public Task<MovementGradeStandingAnswer?> GradeStandingAsync(Guid employeeId, DateOnly asOf, CancellationToken ct) =>
+            Task.FromResult<MovementGradeStandingAnswer?>(null);
+
+        public Task<MovementPayEstimate> EstimatePromotionAsync(
+            Guid employeeId, string fromGradeCode, string toGradeCode, DateOnly effectiveDate, CancellationToken ct) => Task.FromResult(answer);
     }
 
     private sealed class Direct : IApprovalActingContext

@@ -24,9 +24,41 @@
         {
             <div class="alert alert-warning py-2 mb-2" data-movement-notice="leave">@notice</div>
         }
+        @if (Model.PromotionChecks is not null)
+        {
+            @* PLAN-74 (P-5): every check of the employee's regime, its measure found and required, and its source in the legal pack. *@
+            <table class="table table-sm table-bordered mb-2" data-promotion-checks>
+                <thead><tr><th>الشرط</th><th>النتيجة</th><th>القيمة</th><th>المطلوب</th><th>المصدر</th></tr></thead>
+                <tbody>
+                @foreach (var check in Model.PromotionChecks)
+                {
+                    <tr data-promotion-check="@(check.Passed ? "passed" : "failed")">
+                        <td>@check.Rule</td>
+                        <td>@(check.Passed ? "مستوفى" : "غير مستوفى")</td>
+                        <td>@check.Found@if (check.Notice is not null) { <span class="badge bg-warning text-dark ms-1" data-promotion-check-notice>@check.Notice</span> }</td>
+                        <td>@check.Required</td>
+                        <td class="small">@check.Source</td>
+                    </tr>
+                }
+                @if (Model.PromotionChecks.Count == 0)
+                {
+                    <tr><td colspan="5" class="text-center text-muted">لا توجد شروط مسجلة</td></tr>
+                }
+                </tbody>
+            </table>
+            @foreach (var check in Model.PromotionChecks.Where(c => !c.Passed))
+            {
+                <div class="alert alert-danger py-2 mb-2" data-movement-eligibility="refused">@check.Refusal</div>
+            }
+        }
+        @if (Model.HoldText is not null)
+        {
+            <div class="alert alert-info py-2 mb-2" data-promotion-hold>@Model.HoldText</div>
+        }
         @if (Model.PayEstimate is not null)
         {
-            <partial name="_TransferPayEstimate" model="Model.PayEstimate" />
+            @* PLAN-74 (P-8): a promotion's estimate has its own words; a transfer's keeps PLAN-73's. *@
+            <partial name="@(Model.PromotionChecks is not null ? "_PromotionPayEstimate" : "_TransferPayEstimate")" model="Model.PayEstimate" />
         }
         @if (Model.Clear)
         {

@@ -2,8 +2,19 @@ using HRManagement.SharedKernel.Enums;
 
 namespace HRManagement.SharedKernel.Employment;
 
-/// <summary>PLAN-72 (§2, P-6): HR.Core's answer for a movement — the status today, whether it stops a movement and why, and a running leave.</summary>
-public sealed record EmployeeMovementStatusAnswer(Guid EmployeeId, string Status, bool StopsMovement, string? StopReason, bool OnLeave);
+/// <summary>
+/// PLAN-72 (§2, P-6): HR.Core's answer for a movement — the status today, whether it stops a movement and why, and a running leave.
+/// PLAN-74 (D-74-1): and the service's start (the hire date), for a promotion whose grade has no reliable date (null from an older HR.Core).
+/// </summary>
+public sealed record EmployeeMovementStatusAnswer(
+    Guid EmployeeId, string Status, bool StopsMovement, string? StopReason, bool OnLeave, DateOnly? ServiceStartDate = null);
+
+/// <summary>
+/// PLAN-74 (P-5, P-6): HR.Core's answer for a promotion — a free funded position in the target grade, in the employee's unit or an
+/// ancestor (the nearest first, then by code), or the position already held for this request.
+/// </summary>
+public sealed record PromotionVacancyAnswer(
+    Guid EmployeeId, string GradeCode, bool Available, Guid? PositionId, string? PositionCode, Guid? OrgUnitId, bool HeldForThisRequest);
 
 /// <summary>PLAN-72 (§2, P-6): HR.Contracts' answer — whether the employee has an open separation record (PLAN-60's open statuses).</summary>
 public sealed record OpenSeparationAnswer(Guid EmployeeId, bool HasOpenSeparation, Guid? SeparationRecordId);
@@ -27,9 +38,9 @@ public static class EmployeeMovementStatusRules
         _ => null,
     };
 
-    public static EmployeeMovementStatusAnswer Answer(Guid employeeId, EmploymentStatus status)
+    public static EmployeeMovementStatusAnswer Answer(Guid employeeId, EmploymentStatus status, DateOnly? serviceStart = null)
     {
         var reason = StopReason(status);
-        return new EmployeeMovementStatusAnswer(employeeId, status.ToString(), reason is not null, reason, status == EmploymentStatus.OnLeave);
+        return new EmployeeMovementStatusAnswer(employeeId, status.ToString(), reason is not null, reason, status == EmploymentStatus.OnLeave, serviceStart);
     }
 }

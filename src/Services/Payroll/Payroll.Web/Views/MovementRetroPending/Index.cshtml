@@ -57,7 +57,7 @@
                 {
                     <tr data-movement-retro-row="@item.Reference">
                         <td>@Html.HrEmployeeName(item.EmployeeId)</td>
-                        <td>@(item.MovementType == "Transfer" ? "نقل" : "انتداب")</td>
+                        <td>@(item.MovementType switch { "Transfer" => "نقل", "Promotion" => "ترفيع", _ => "انتداب" })</td>
                         <td><code>@item.Reference</code></td>
                         <td>@Html.HrDate(item.EffectiveDate)</td>
                         <td>@Html.HrDate(item.AppliedFrom)</td>

@@ -1,19 +1,64 @@
-@model HR.Movements.Domain.Entities.PromotionRequest
+@model HR.Movements.Web.Models.PromotionRequestForm
 @{ ViewData["Title"] = "طلب ترفيع"; }
-<div class="card">
-    <form asp-action="Create" method="post">
-        @Html.AntiForgeryToken()
+@* PLAN-74 (P-4): the employee's grade is read from Payroll and shown, never typed; the target is chosen from the grades Payroll lists as
+   higher (a scale value above his grade's). A raise inside the grade is a manual salary-change request, not a promotion. *@
+@{
+    var read = ViewBag.GradeRead as HR.Movements.Infrastructure.Services.PromotionGradeRead;
+    var standing = read?.Usable == true ? read.Answer : null;
+}
+<div class="card mb-3">
+    <form asp-action="Create" method="get" data-promotion-employee-form>
         <div class="card-body">
-            <div class="mb-3"><label asp-for="EmployeeId" class="form-label"></label><select asp-for="EmployeeId" class="form-control form-select" data-hr-picker="employee" data-placeholder="ابحث عن موظف..."><option value="">— اختر موظف —</option></select><span asp-validation-for="EmployeeId" class="text-danger"></span></div>
-            <div class="row">
-                <div class="col-md-3 mb-3"><label asp-for="FromGrade" class="form-label"></label><input asp-for="FromGrade" class="form-control" type="number" /></div>
-                <div class="col-md-3 mb-3"><label asp-for="FromStep" class="form-label"></label><input asp-for="FromStep" class="form-control" type="number" /></div>
-                <div class="col-md-3 mb-3"><label asp-for="ToGrade" class="form-label"></label><input asp-for="ToGrade" class="form-control" type="number" /></div>
-                <div class="col-md-3 mb-3"><label asp-for="ToStep" class="form-label"></label><input asp-for="ToStep" class="form-control" type="number" /></div>
-            </div>
-            <div class="mb-3"><label asp-for="TransitionDecisionRef" class="form-label"></label><input asp-for="TransitionDecisionRef" class="form-control" /><span asp-validation-for="TransitionDecisionRef" class="text-danger"></span></div>
-            <div class="mb-3"><label asp-for="EffectiveDate" class="form-label"></label><input asp-for="EffectiveDate" class="form-control" type="date" /></div>
+            <div class="mb-3"><label for="employeeId" class="form-label">الموظف</label><select id="employeeId" name="employeeId" class="form-control form-select" data-hr-picker="employee" data-placeholder="ابحث عن موظف..."><option value="">— اختر موظف —</option></select></div>
+            @if (Model.EmployeeId != Guid.Empty)
+            {
+                <p class="mb-3">الموظف المختار: <span data-hr-employee-id="@Model.EmployeeId">جاري التحميل...</span></p>
+            }
+            <button type="submit" class="btn btn-outline-primary btn-sm">عرض درجة الموظف</button>
         </div>
-        <div class="card-footer"><button type="submit" class="btn btn-primary">حفظ</button> <a asp-action="Index" class="btn btn-secondary">إلغاء</a></div>
     </form>
 </div>
+<div asp-validation-summary="ModelOnly" class="text-danger"></div>
+@if (Model.EmployeeId != Guid.Empty && read is not null && !read.Usable && ViewContext.ViewData.ModelState.IsValid)
+{
+    <div class="alert alert-danger" data-promotion-grade="refused">@read.Refusal</div>
+}
+@if (standing is not null)
+{
+    <div class="card">
+        <form asp-action="Create" method="post">
+            @Html.AntiForgeryToken()
+            <input type="hidden" asp-for="EmployeeId" />
+            <div class="card-body">
+                <div class="mb-3" data-promotion-current-grade="@standing.GradeCode">
+                    <span class="form-label d-block">الدرجة الحالية (من نظام الرواتب)</span>
+                    <span class="form-control-plaintext fw-bold">@standing.GradeCode — @standing.GradeNameAr</span>
+                    @if (standing.GradeEnteredOn is DateOnly entered)
+                    {
+                        <span class="form-text d-block">فيها منذ @Html.HrDate(entered)@(standing.GradeEnteredOnReliable ? "" : " (تاريخ غير موثّق بقرار: تُحسب المدة من تاريخ التعيين)")</span>
+                    }
+                </div>
+                <div class="mb-3" data-promotion-target-grade>
+                    <label asp-for="ToGradeCode" class="form-label"></label>
+                    <select asp-for="ToGradeCode" class="form-select">
+                        <option value="">— اختر درجة أعلى —</option>
+                        @foreach (var g in standing.HigherGrades)
+                        {
+                            <option value="@g.GradeCode">@g.GradeCode — @g.GradeNameAr</option>
+                        }
+                    </select>
+                    <span asp-validation-for="ToGradeCode" class="text-danger"></span>
+                    @if (standing.HigherGrades.Count == 0)
+                    {
+                        <div class="form-text text-danger">لا درجة أعلى من درجة الموظف في سلّم الرواتب النافذ.</div>
+                    }
+                    <div class="form-text">الترفيع ينقل إلى درجة أعلى؛ زيادة ضمن الدرجة نفسها تُطلب بطلب تغيير راتب يدوي يعتمده شخص ثانٍ.</div>
+                </div>
+                <div class="mb-3"><label asp-for="ToStep" class="form-label"></label><input asp-for="ToStep" class="form-control" type="number" min="0" max="99" /><span asp-validation-for="ToStep" class="text-danger"></span></div>
+                <div class="mb-3"><label asp-for="TransitionDecisionRef" class="form-label"></label><input asp-for="TransitionDecisionRef" class="form-control" /><span asp-validation-for="TransitionDecisionRef" class="text-danger"></span></div>
+                <div class="mb-3"><label asp-for="EffectiveDate" class="form-label"></label><input asp-for="EffectiveDate" class="form-control" type="date" /></div>
+            </div>
+            <div class="card-footer"><button type="submit" class="btn btn-primary">حفظ</button> <a asp-action="Index" class="btn btn-secondary">إلغاء</a></div>
+        </form>
+    </div>
+}

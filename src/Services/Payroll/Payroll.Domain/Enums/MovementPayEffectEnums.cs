@@ -10,6 +10,10 @@ public enum MovementPayEffectKind
 
     [Display(Name = "انتداب")]
     Secondment = 1,
+
+    /// <summary>PLAN-74 (P-8): a promotion; the row's movement reference is the execution attempt (the first is the request's id).</summary>
+    [Display(Name = "ترفيع")]
+    Promotion = 2,
 }
 
 /// <summary>PLAN-73: what the party step did with the movement's pay.</summary>

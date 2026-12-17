@@ -42,4 +42,7 @@ public static class SagaTypeNames
     public const string Hire = "Hire";
     public const string Transfer = "Transfer";
     public const string Secondment = "Secondment";
+
+    /// <summary>PLAN-74 (P-7): a promotion's execution (its correlation is the execution attempt's id).</summary>
+    public const string Promotion = "Promotion";
 }

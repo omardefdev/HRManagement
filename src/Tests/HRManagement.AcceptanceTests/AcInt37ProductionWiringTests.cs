@@ -503,9 +503,16 @@ public class AcInt37ProductionWiringTests
         ]);
         Assert.Equal(1, await DbCount("hr_movements_db",
             $"SELECT COUNT(*) FROM \"TransferRequests\" WHERE \"EmployeeId\"='{employee}' AND \"CreatedAt\" >= '{Since(start)}';"));
-        var promotionHtml = await s["a-movements"].PostAsync("promotion", "ui/hr-movements/PromotionRequests/Create", "ui/hr-movements/PromotionRequests/Create",
+        // PLAN-74 (P-13): the target is a grade Payroll lists above his (the form reads his grade from Payroll through the wiring; no number
+        // is typed) — the creation proves HR.Movements reaches Payroll's grade route on this stack.
+        var profile = await AcMov73FinancialEffectTests.ActiveProfileAsync(Guid.Parse(employee));
+        var grades = await AcMov73FinancialEffectTests.GradesAsync();
+        var current = grades.Single(g => string.Equals(g.Code, profile.GradeCode, StringComparison.OrdinalIgnoreCase)).Base;
+        var target = grades.Where(g => g.Base > current).OrderBy(g => g.Base).Select(g => g.Code).FirstOrDefault();
+        Assert.True(target is not null, $"37e: the employee's grade {profile.GradeCode} has no higher grade in agency A's scale.");
+        var promotionHtml = await s["a-movements"].PostAsync("promotion", $"ui/hr-movements/PromotionRequests/Create?employeeId={employee}", "ui/hr-movements/PromotionRequests/Create",
         [
-            new("EmployeeId", employee), new("FromGrade", "4"), new("ToGrade", "5"), new("FromStep", "1"), new("ToStep", "1"),
+            new("EmployeeId", employee), new("ToGradeCode", target!), new("ToStep", "1"),
             new("TransitionDecisionRef", "INT37-DEC-1"), new("EffectiveDate", day.ToString("yyyy-MM-dd"))
         ]);
         Assert.True(1 == await DbCount("hr_movements_db",

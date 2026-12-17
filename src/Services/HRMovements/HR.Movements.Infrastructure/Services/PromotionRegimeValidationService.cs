@@ -7,11 +7,5 @@ namespace HR.Movements.Infrastructure.Services;
 public static class PromotionRegimeValidationService
 {
     public static string? Validate(PromotionRequest request) =>
-        ServiceRegimePromotionRules.ValidatePromotion(
-            request.SourceLegalRegimeId,
-            request.FromGrade,
-            request.ToGrade,
-            request.FromStep,
-            request.ToStep,
-            request.TransitionDecisionRef);
+        ServiceRegimePromotionRules.ValidatePromotion(request.SourceLegalRegimeId, request.TransitionDecisionRef);
 }

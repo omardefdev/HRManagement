@@ -12,8 +12,8 @@ public static class GatewayApprovalPaths
     public const string MovementsModule = "hr-movements";
 
     /// <summary>
-    /// The four approval screens of the five movement types (D-50-3): the list and the details on GET, approve (and reject, which only
-    /// transfers have) on POST. A controller's root is its <c>Index</c>, and the module's root is the default route
+    /// The four approval screens of the five movement types (D-50-3): the list and the details on GET, approve (and reject: transfers, and
+    /// since PLAN-74 promotions and delegations) on POST. A controller's root is its <c>Index</c>, and the module's root is the default route
     /// (<c>TransferRequests/Index</c>).
     /// </summary>
     public static readonly IReadOnlyDictionary<string, IReadOnlyList<(string Action, string Method)>> MovementApprovalActions =
@@ -22,8 +22,8 @@ public static class GatewayApprovalPaths
             ["TransferRequests"] = [("Index", HttpMethods.Get), ("Details", HttpMethods.Get), ("Approve", HttpMethods.Post), ("Reject", HttpMethods.Post)],
             ["SecondmentRequests"] = [("Index", HttpMethods.Get), ("Details", HttpMethods.Get), ("Approve", HttpMethods.Post)],
             ["LoanAssignmentRequests"] = [("Index", HttpMethods.Get), ("Details", HttpMethods.Get), ("Approve", HttpMethods.Post)],
-            ["PromotionRequests"] = [("Index", HttpMethods.Get), ("Details", HttpMethods.Get), ("Approve", HttpMethods.Post)],
-            ["DelegationRequests"] = [("Index", HttpMethods.Get), ("Details", HttpMethods.Get), ("Approve", HttpMethods.Post)],
+            ["PromotionRequests"] = [("Index", HttpMethods.Get), ("Details", HttpMethods.Get), ("Approve", HttpMethods.Post), ("Reject", HttpMethods.Post)],
+            ["DelegationRequests"] = [("Index", HttpMethods.Get), ("Details", HttpMethods.Get), ("Approve", HttpMethods.Post), ("Reject", HttpMethods.Post)],
         };
 
     private const string MovementsDefaultController = "TransferRequests";

@@ -646,6 +646,9 @@ jobs:
           # requests through the screens; about 3 minutes on a runner): + 5 by QA-066's rule.
           # PLAN-73: AcMov73FinancialEffectTests joins prodLike:main (6 scenarios with six hires, 122 s locally on a running stack; about
           # 3 minutes on a runner). The prodlike job took 40 min on PR #78: 1.5 times 43 is about 65, under 85 — unchanged.
+          # PLAN-74: AcMov74PromotionTests joins prodLike:main (7 scenarios, eight hires and their positions, 2.5-3.2 min locally on a
+          # running stack, twice; about 5 minutes on a runner), and AC-MOV-72e and AC-MSG-40a now hire an eligible employee (about 1 more
+          # minute each): about 47 min, 1.5 times that is about 70, under 85 — unchanged; looked at again after the PR's first run.
           - name: prodlike
             stages: prodLike:journey,prodLike:main,prodLike:isolated,prodLike:s2s42
             timeout: 110

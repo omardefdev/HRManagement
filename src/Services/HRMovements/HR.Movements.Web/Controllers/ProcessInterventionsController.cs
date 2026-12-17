@@ -59,6 +59,16 @@ public class ProcessInterventionsController(MovementsDbContext db, IPublishEndpo
                 TenantId = TenantIdFlow.Get()
             }, ct);
         }
+        else if (item.SagaType == SagaTypeNames.Promotion)
+        {
+            // PLAN-74 (P-7): resume sends Payroll's command again (the intervention's correlation is the execution attempt).
+            await publish.Publish<IResumePromotionSaga>(new
+            {
+                ExecutionId = item.CorrelationId,
+                CorrelationId = CorrelationIdFlow.Get(),
+                TenantId = TenantIdFlow.Get()
+            }, ct);
+        }
         else
             return BadRequest("نوع الرحلة غير مدعوم");
 
@@ -94,6 +104,17 @@ public class ProcessInterventionsController(MovementsDbContext db, IPublishEndpo
             await publish.Publish<ICancelSecondmentSaga>(new
             {
                 SecondmentRequestId = item.CorrelationId,
+                Reason = reason,
+                CorrelationId = CorrelationIdFlow.Get(),
+                TenantId = TenantIdFlow.Get()
+            }, ct);
+        }
+        else if (item.SagaType == SagaTypeNames.Promotion)
+        {
+            // PLAN-74 (P-7): cancel compensates Payroll (PLAN-73's four cases); the request stays approved with its hold.
+            await publish.Publish<ICancelPromotionSaga>(new
+            {
+                ExecutionId = item.CorrelationId,
                 Reason = reason,
                 CorrelationId = CorrelationIdFlow.Get(),
                 TenantId = TenantIdFlow.Get()

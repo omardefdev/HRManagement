@@ -22,12 +22,14 @@ public class EmployeeMovementEligibilityInternalController(HRCoreDbContext db) :
     [HttpGet("{employeeId:guid}/movement-eligibility")]
     public async Task<ActionResult<EmployeeMovementStatusAnswer>> Get(Guid employeeId, CancellationToken ct)
     {
-        var status = await db.Employees.AsNoTracking()
+        var employee = await db.Employees.AsNoTracking()
             .Where(e => e.Id == employeeId)
-            .Select(e => (HRManagement.SharedKernel.Enums.EmploymentStatus?)e.CurrentStatus)
+            .Select(e => new { e.CurrentStatus, e.HireDate })
             .FirstOrDefaultAsync(ct);
-        return status is { } current
-            ? Ok(EmployeeMovementStatusRules.Answer(employeeId, current))
-            : NotFound();
+        // PLAN-74 (D-74-1): the service's start comes with the answer, for a promotion whose grade has no reliable date.
+        return employee is null
+            ? NotFound()
+            : Ok(EmployeeMovementStatusRules.Answer(employeeId, employee.CurrentStatus,
+                employee.HireDate is { } hired ? DateOnly.FromDateTime(hired) : null));
     }
 }

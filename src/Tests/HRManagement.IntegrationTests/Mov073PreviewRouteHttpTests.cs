@@ -37,10 +37,10 @@ namespace HRManagement.IntegrationTests;
 public sealed class Mov073PreviewRouteHttpTests
 {
     private const string Issuer = "https://sso.mov073.test/realms/hrmanagement";
-    private static readonly Guid Tenant = Guid.Parse("a0000073-0000-4000-8000-0000000000c1");
+    internal static readonly Guid Tenant = Guid.Parse("a0000073-0000-4000-8000-0000000000c1");
     private static readonly RsaSecurityKey Key = new(RSA.Create(2048)) { KeyId = "mov073" };
 
-    private static string Token(string clientId, string audience, string? scope, bool user = false)
+    internal static string Token(string clientId, string audience, string? scope, bool user = false)
     {
         var claims = new List<Claim>
         {
@@ -69,7 +69,7 @@ public sealed class Mov073PreviewRouteHttpTests
         }
     }
 
-    private static async Task<(WebApplication App, HttpClient Client)> HostAsync(string database)
+    internal static async Task<(WebApplication App, HttpClient Client)> HostAsync(string database)
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Production" });
         builder.WebHost.UseTestServer();
@@ -113,7 +113,7 @@ public sealed class Mov073PreviewRouteHttpTests
         return (app, app.GetTestClient());
     }
 
-    private static async Task<HttpResponseMessage> GetAsync(HttpClient client, string path, string token)
+    internal static async Task<HttpResponseMessage> GetAsync(HttpClient client, string path, string token)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, path);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);

@@ -18,29 +18,43 @@ namespace HRManagement.UnitTests.Architecture;
 /// <item><b>M4</b> a final event's consumer (<c>ITransferExecuted</c>, <c>ISecondmentExecuted</c>) reaches no applier and no mediator
 /// command: it checks and counts.</item>
 /// </list>
+/// PLAN-74 (P-8): the promotion is the third kind — <c>PromotionPartyConsumer</c> is the third caller, only the service (and the planner's
+/// probe) names the source <c>PayProfileChangeSource.Promotion</c>, and <c>IPromotionExecuted</c>'s consumer applies nothing.
 /// A planted violation is reported by file and line.
 /// </summary>
 public sealed class Mov073SingleApplyArchitectureTests
 {
-    private static readonly HashSet<string> PartySteps = new(StringComparer.Ordinal) { "TransferPartyConsumer", "SecondmentPartyConsumer" };
+    private static readonly HashSet<string> PartySteps = new(StringComparer.Ordinal)
+    {
+        "TransferPartyConsumer", "SecondmentPartyConsumer", "PromotionPartyConsumer",
+    };
 
     private static readonly HashSet<string> ApplyMethods = new(StringComparer.Ordinal)
     {
         "ApplyTransferAsync", "CompensateTransferAsync", "ApplySecondmentAsync", "CompensateSecondmentAsync",
+        "ApplyPromotionAsync", "CompensatePromotionAsync",
     };
 
     private static readonly HashSet<string> MovementMessages = new(StringComparer.Ordinal)
     {
         "IExecuteTransferParty", "ITransferExecuted", "IExecuteSecondmentParty", "ISecondmentExecuted",
+        "IExecutePromotionParty", "IPromotionExecuted",
     };
 
-    private static readonly HashSet<string> FinalEvents = new(StringComparer.Ordinal) { "ITransferExecuted", "ISecondmentExecuted" };
+    private static readonly HashSet<string> FinalEvents = new(StringComparer.Ordinal) { "ITransferExecuted", "ISecondmentExecuted", "IPromotionExecuted" };
 
     /// <summary>The classes allowed to name the source «نقل», each with its reason.</summary>
     private static readonly IReadOnlyDictionary<string, string> TransferSourceNamers = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["MovementPayEffectService"] = "PLAN-73: the one point of application",
         ["MovementPayPlanner"] = "PLAN-73: the applier's CheckAsync of a transfer's date, read-only (the estimate and the party step)",
+    };
+
+    /// <summary>PLAN-74: the classes allowed to name the source «ترفيع», each with its reason.</summary>
+    private static readonly IReadOnlyDictionary<string, string> PromotionSourceNamers = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["MovementPayEffectService"] = "PLAN-74: the one point of application of a promotion's pay",
+        ["MovementPayPlanner"] = "PLAN-74: the applier's CheckAsync of a promotion's date, read-only (the estimate and the party step)",
     };
 
     private static readonly HashSet<string> AppliersAndCommands = new(StringComparer.Ordinal)
@@ -92,6 +106,11 @@ public sealed class Mov073SingleApplyArchitectureTests
                             violations.Add(new Violation("M2", path, line, $"{name} names PayProfileChangeSource.Transfer: only MovementPayEffectService applies a transfer"));
                             break;
 
+                        case MemberAccessExpressionSyntax { Expression: IdentifierNameSyntax { Identifier.Text: "PayProfileChangeSource" }, Name.Identifier.Text: "Promotion" }
+                            when !PromotionSourceNamers.ContainsKey(name):
+                            violations.Add(new Violation("M2", path, line, $"{name} names PayProfileChangeSource.Promotion: only MovementPayEffectService applies a promotion"));
+                            break;
+
                         case IdentifierNameSyntax { Identifier.Text: "PayrollAdjustment" or "PayrollAdjustments" } when movementCode:
                             violations.Add(new Violation("M3", path, line, $"{name} touches a PayrollAdjustment: a movement makes no one-off payment"));
                             break;
@@ -135,6 +154,9 @@ public sealed class Mov073SingleApplyArchitectureTests
         var consumers = sources.Single(s => s.Path.EndsWith("PayrollEventConsumers.cs", StringComparison.Ordinal)).Text;
         Assert.Contains("class TransferExecutedConsumer(MovementPayEffectService service", consumers, StringComparison.Ordinal);
         Assert.Contains("class SecondmentExecutedConsumer(MovementPayEffectService service", consumers, StringComparison.Ordinal);
+        Assert.Contains("class PromotionExecutedConsumer(MovementPayEffectService service", consumers, StringComparison.Ordinal);
+        Assert.Contains("class PromotionPartyConsumer(MovementPayEffectService service)", consumers, StringComparison.Ordinal);
+        Assert.All(PromotionSourceNamers.Values, reason => Assert.False(string.IsNullOrWhiteSpace(reason)));
         Assert.DoesNotContain("HandleTransferExecutedCommand", consumers, StringComparison.Ordinal);
         Assert.DoesNotContain("HandleSecondmentExecutedCommand", consumers, StringComparison.Ordinal);
     }
@@ -169,5 +191,35 @@ public sealed class Mov073SingleApplyArchitectureTests
         Assert.Contains(violations, v => v is { Rule: "M3", Line: 7 });
         Assert.Contains(violations, v => v is { Rule: "M2", Line: 14 });
         Assert.All(violations, v => Assert.Contains("planted/Planted.cs:", v.ToString(), StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_planted_second_application_of_a_promotion_is_reported_by_file_and_line()
+    {
+        const string planted = """
+            public class PromotionExecutedConsumer(MovementPayEffectService service, IPayProfileChangeApplier applier) : IConsumer<IPromotionExecuted>
+            {
+                public async Task Consume(ConsumeContext<IPromotionExecuted> context)
+                {
+                    await service.ApplyPromotionAsync(null!, context.CancellationToken);
+                    await applier.StageSystemChangeAsync(new PayProfileSystemChange(default, default, PayProfileChangeSource.Promotion, null, 1m, null, default), default);
+                    await repository.AddAsync(new PayrollAdjustment { Amount = 1m }, default);
+                }
+            }
+
+            public class PromotionShortcut
+            {
+                public Task Run(MovementPayEffectService service) => service.CompensatePromotionAsync(default, default, default, default);
+            }
+            """;
+
+        var violations = Scan([("planted/Promotion.cs", planted)]);
+
+        Assert.Contains(violations, v => v is { Rule: "M1", File: "planted/Promotion.cs", Line: 5 });
+        Assert.Contains(violations, v => v is { Rule: "M4", Line: 5 });
+        Assert.Contains(violations, v => v is { Rule: "M4", Line: 6 });
+        Assert.Contains(violations, v => v is { Rule: "M2", Line: 6 });
+        Assert.Contains(violations, v => v is { Rule: "M3", Line: 7 });
+        Assert.Contains(violations, v => v is { Rule: "M1", Line: 13 });
     }
 }

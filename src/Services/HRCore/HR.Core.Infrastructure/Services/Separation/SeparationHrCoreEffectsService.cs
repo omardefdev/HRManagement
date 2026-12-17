@@ -102,10 +102,10 @@ public sealed class SeparationHrCoreEffectsService(
 
         var position = await db.FundedPositions.FirstOrDefaultAsync(p => p.Id == positionId, ct)
             ?? throw new SeparationEffectException(PositionTakenMessage);
-        var blocking = RequisitionWorkflowRules.BlockingStatuses;
-        var requisitionOpen = await db.RecruitmentRequisitions
-            .AnyAsync(r => r.FundedPositionId == positionId && blocking.Contains(r.Status), ct);
-        if (position.Status != FundedPositionStatus.Vacant || position.OccupantEmployeeId is not null || requisitionOpen)
+        // PLAN-74 (P-6): the one definition of «free» — vacant, no occupant, no blocking requisition, no promotion's hold — under the
+        // position's lock (a hold or a requisition deciding at the same time waits).
+        await HR.Core.Infrastructure.Services.Establishment.FreePositions.LockAsync(db, positionId, ct);
+        if (!await HR.Core.Infrastructure.Services.Establishment.FreePositions.IsFreeAsync(db, position, budgetYear: null, ct))
             throw new SeparationEffectException(PositionTakenMessage);
 
         var assign = establishment.AssignEmployee(position, effect.EmployeeId);

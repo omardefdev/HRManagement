@@ -83,12 +83,12 @@ outbox on every receive endpoint.
 | `ILeaveRequested`, `IAdvanceRequested` | `EssPortalController` (HRContracts owns the persistence) | SingleSave |
 | `IExportJobRequested` | `HRCoreExportJobService.EnqueueAsync` | SingleSave |
 | `ISeparationPartyCompleted`, `ISeparationPartyFaulted`, `IHirePartyCompleted`, `IHirePartyFaulted`, `ITransferPartyCompleted` | `ProcessPartyAckConsumers` (PLAN-63: HR.Core's separation party through `PartyAckFlow`: the vacate and its compensation, with the `Compensated` flag) | ConsumerOutbox |
+| `IPromotionPositionHeld`, `IPromotionPositionHoldRefused` | `HoldPromotionPositionConsumer` (PLAN-74 P-6: the nearest free position of the target grade held under the position's lock and the unique indexes, or the reason none was; idempotent by the request) | ConsumerOutbox |
 
 ### HR.Movements
 
 | Event | Publisher | Pattern |
 |-------|-----------|---------|
-| `IPromotionExecuted` | `PromotionRequestsController.Execute` through `MovementExecutedEvents` | SingleSave |
 | `IDelegationExecuted` | `DelegationRequestsController.Execute` through `MovementExecutedEvents` | SingleSave |
 | `IStartTransferSaga` | `TransferRequestsController.Execute` | OutboxUnitOfWork |
 | `ICancelTransferSaga` | `TransferRequestsController.Cancel`, `ProcessInterventionsController` | SingleSave |
@@ -98,6 +98,14 @@ outbox on every receive endpoint.
 | `ILoanAssignmentExecuted`, `ILoanAssignmentEnded` | `LoanAssignmentRequestsController` | SingleSave |
 | `IExecuteTransferParty`, `ITransferExecuted`, `IProcessInterventionRequested`, `TransferPartyTimeoutMsg` | `TransferStateMachine` | ConsumerOutbox |
 | `IExecuteSecondmentParty`, `ISecondmentExecuted`, `IProcessInterventionRequested`, `SecondmentPartyTimeoutMsg` | `SecondmentStateMachine` | ConsumerOutbox |
+| `IStartPromotionSaga` | `PromotionRequestsController.Execute` (PLAN-74 P-7: in the guard's transaction after the last checks; the request stays «معتمد» while the saga runs) | SingleSave |
+| `IResumePromotionSaga`, `ICancelPromotionSaga` | `ProcessInterventionsController` (PLAN-74 P-7: the promotion's intervention; its correlation is the execution attempt) | SingleSave |
+| `IExecutePromotionParty`, `IPromotionExecuted` (v2: the grade codes, the step, the held position, the attempt; the deterministic id and the ledger row staged in the saga's save), `IProcessInterventionRequested`, `PromotionPartyTimeoutMsg` | `PromotionStateMachine` | ConsumerOutbox |
+| `IPromotionExecuted` (replay: v2 from the request's row, v1 for a row recorded before PLAN-74) | `MovementsMessagingRepair` through `MovementExecutedEvents.PublishPromotionExecutedAsync` | OutboxUnitOfWork |
+| `IDelegationEnded` (v1, PLAN-74 P-9) | `DelegationRequestsController.Close` (an active delegation closed) and `.Cancel` (an active delegation cancelled) through `MovementExecutedEvents.PublishDelegationEndedAsync`, with its deterministic id and ledger row | SingleSave |
+| `IHoldPromotionPosition` | `PromotionRequestsController.Approve` (PLAN-74 P-6: in the approval's transaction through the guard, when the regime asks for a vacancy; HR.Core answers held or refused) | SingleSave |
+| `IReleasePromotionPosition` | `PromotionRequestsController.Reject` and `.Cancel` through `PromotionClosing.ReleaseHoldAsync` (PLAN-74 P-10: in the decision's transaction through the guard) | SingleSave |
+| `IReleasePromotionPosition` | `PromotionPositionHeldConsumer` (PLAN-74 P-6: a hold confirmed for a request that no longer waits for it is released at once) | ConsumerOutbox |
 
 ### HR.Contracts
 
@@ -135,7 +143,8 @@ outbox on every receive endpoint.
 | `IPayProfileChangeDecided` | `DecidePayProfileChangeHandler` (rejected, or approved and scheduled) and `PayProfileChangeApplier.ApplyAsync` (approved and applied at once) → `PayProfileChangeEventPublisher.PublishDecidedAsync` | SingleSave |
 | `IPayProfileChangeApplied` | `PayProfileChangeApplier.ApplyAsync` (an approval that is due, or the activation of a scheduled request) and `PayProfileChangeApplier.ApplySystemChangeAsync` (an automatic source) → `PayProfileChangeEventPublisher.PublishAppliedAsync`: the closed version, the new version, the request and the message in one save. PLAN-73: `StageSystemChangeAsync` stages the same without saving, for the movement service's one save | SingleSave |
 | `ISeparationPartyCompleted`, `ISeparationPartyFaulted`, `ITransferPartyCompleted`, `ITransferPartyFaulted`, `IHirePartyCompleted`, `ISecondmentPartyCompleted`, `ISecondmentPartyFaulted` | `PayrollEventConsumers` (PLAN-73: the transfer's and the secondment's party acknowledge with the effect's evidence — `payroll:transfer:{changeRequestId}`, `payroll:transfer:no-change`, `payroll:secondment:no-change`, `payroll:transfer-compensate:{id}` or `:none` — in the transaction of the work) | ConsumerOutbox |
-| `IMovementPayEffectApplied` (v1, PLAN-73) | `MovementPayEffectService` (called by `TransferPartyConsumer` and `SecondmentPartyConsumer` only) → `MovementPayEffectEventPublisher.PublishAppliedAsync`: the request's `MovementPayEffect` row, the applier's staged version and change request (`StageSystemChangeAsync`) and the message in one save, inside the consumer's transaction | ConsumerOutbox |
+| `IPromotionPartyCompleted`, `IPromotionPartyFaulted` | `PromotionPartyConsumer` (PLAN-74 P-8: the promotion's party — `payroll:promotion:{changeRequestId}`, `payroll:promotion-compensate:{id}` or `:none`, with the mode — in the transaction of the work) | ConsumerOutbox |
+| `IMovementPayEffectApplied` (v1, PLAN-73) | `MovementPayEffectService` (called by `TransferPartyConsumer`, `SecondmentPartyConsumer` and — PLAN-74 — `PromotionPartyConsumer` only) → `MovementPayEffectEventPublisher.PublishAppliedAsync`: the request's `MovementPayEffect` row, the applier's staged version and change request (`StageSystemChangeAsync`) and the message in one save, inside the consumer's transaction | ConsumerOutbox |
 
 ### HR.Health, HR.Training, IDCard, Compliance
 

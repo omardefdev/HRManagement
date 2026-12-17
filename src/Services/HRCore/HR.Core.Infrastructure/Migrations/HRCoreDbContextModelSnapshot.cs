@@ -1654,6 +1654,59 @@ namespace HR.Core.Infrastructure.Migrations
                     b.ToTable("DailyAttendanceRecords");
                 });
 
+            modelBuilder.Entity("HR.Core.Domain.Entities.DelegationRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("DelegationRequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("EndDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime?>("EndedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("HostOrg")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmployeeId");
+
+                    b.HasIndex("TenantId", "DelegationRequestId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_DelegationRecords_OnePerRequest");
+
+                    b.HasIndex("TenantId", "EmployeeId");
+
+                    b.ToTable("DelegationRecords", (string)null);
+                });
+
             modelBuilder.Entity("HR.Core.Domain.Entities.DiwanCorrespondence", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2066,6 +2119,15 @@ namespace HR.Core.Infrastructure.Migrations
                     b.Property<DateTime?>("EndDate")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateOnly?>("GradeEffectiveFrom")
+                        .HasColumnType("date");
+
+                    b.Property<Guid?>("GradePromotionRequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("GradeStep")
+                        .HasColumnType("integer");
+
                     b.Property<string>("JobClassificationCode")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
@@ -2079,6 +2141,10 @@ namespace HR.Core.Infrastructure.Migrations
 
                     b.Property<Guid?>("OrgUnitId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("PayGradeCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
 
                     b.Property<string>("PositionCode")
                         .HasMaxLength(50)
@@ -4387,6 +4453,73 @@ namespace HR.Core.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("PolicyWorkflowBindings");
+                });
+
+            modelBuilder.Entity("HR.Core.Domain.Entities.PromotionPositionHold", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("FundedPositionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("HeldAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("OccupiedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PositionCode")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<Guid>("PromotionRequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ReleaseReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("ReleasedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("VacatedPositionId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FundedPositionId");
+
+                    b.HasIndex("TenantId", "EmployeeId");
+
+                    b.HasIndex("TenantId", "FundedPositionId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_PromotionPositionHolds_OneHeldPerPosition")
+                        .HasFilter("\"State\" = 'Held'");
+
+                    b.HasIndex("TenantId", "PromotionRequestId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_PromotionPositionHolds_OnePerRequest");
+
+                    b.ToTable("PromotionPositionHolds", (string)null);
                 });
 
             modelBuilder.Entity("HR.Core.Domain.Entities.PublicJobPosting", b =>
@@ -8055,6 +8188,17 @@ namespace HR.Core.Infrastructure.Migrations
                     b.Navigation("Employee");
                 });
 
+            modelBuilder.Entity("HR.Core.Domain.Entities.DelegationRecord", b =>
+                {
+                    b.HasOne("HR.Core.Domain.Entities.Employee", "Employee")
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Employee");
+                });
+
             modelBuilder.Entity("HR.Core.Domain.Entities.DiwanCorrespondence", b =>
                 {
                     b.HasOne("HR.Core.Domain.Entities.OrgUnit", "OrgUnit")
@@ -8535,6 +8679,16 @@ namespace HR.Core.Infrastructure.Migrations
                         .HasForeignKey("PolicyTemplateVersionId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("HR.Core.Domain.Entities.PromotionPositionHold", b =>
+                {
+                    b.HasOne("HR.Core.Domain.Entities.FundedPosition", "FundedPosition")
+                        .WithMany()
+                        .HasForeignKey("FundedPositionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("FundedPosition");
                 });
 
             modelBuilder.Entity("HR.Core.Domain.Entities.PublicJobPosting", b =>

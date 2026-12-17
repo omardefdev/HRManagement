@@ -41,6 +41,17 @@ public sealed class HrCoreMovementEligibilityClient(IHttpClientFactory factory)
         return await response.Content.ReadFromJsonAsync<EmployeeMovementStatusAnswer>(ct)
                ?? throw new InvalidOperationException("HR.Core gave no movement eligibility.");
     }
+
+    /// <summary>PLAN-74 (P-5, P-6): a free funded position of the grade for the employee's promotion, or the one held for this request.</summary>
+    public async Task<PromotionVacancyAnswer> GetVacancyAsync(Guid employeeId, string gradeCode, DateOnly onDate, Guid promotionRequestId, CancellationToken ct)
+    {
+        var path = string.Create(System.Globalization.CultureInfo.InvariantCulture,
+            $"api/internal/employees/{employeeId:D}/promotion-vacancy?gradeCode={Uri.EscapeDataString(gradeCode)}&onDate={onDate:yyyy-MM-dd}&promotionRequestId={promotionRequestId:D}");
+        using var response = await factory.CreateClient(HttpClientName).GetAsync(new Uri(path, UriKind.Relative), ct);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<PromotionVacancyAnswer>(ct)
+               ?? throw new InvalidOperationException("HR.Core gave no vacancy answer.");
+    }
 }
 
 /// <summary>PLAN-72 (P-6): HR.Contracts' answer — whether the employee has an open separation record.</summary>

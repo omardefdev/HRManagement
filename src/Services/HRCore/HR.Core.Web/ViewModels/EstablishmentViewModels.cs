@@ -165,3 +165,6 @@ public class EstablishmentChangeWorkflowActionViewModel
     [StringLength(500)]
     public string? Comments { get; set; }
 }
+
+/// <summary>PLAN-74 (P-9): the grade HR.Core recorded from an employee's last promotion (Payroll stays the grade's source).</summary>
+public sealed record EmployeeRecordedGrade(string Code, int? Step, DateOnly? From);

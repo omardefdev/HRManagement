@@ -25,6 +25,20 @@ public sealed record TransferPayEffectCommand(
     bool FromEarlierVersion,
     ApprovedPayEstimate? Approved);
 
+/// <summary>
+/// PLAN-74 (P-8): a promotion's party step, as the saga sends it — the execution attempt (the row's movement reference), the request, the
+/// decision's date, the two grade codes and the estimate the approval stored.
+/// </summary>
+public sealed record PromotionPayEffectCommand(
+    Guid PromotionRequestId,
+    Guid ExecutionId,
+    Guid EmployeeId,
+    DateOnly EffectiveDate,
+    string FromGradeCode,
+    string ToGradeCode,
+    DateTime ExecutedAt,
+    ApprovedPayEstimate? Approved);
+
 /// <summary>The party step's acknowledgement evidence, and whether the row was already there (a redelivery, a resume).</summary>
 public sealed record MovementPayEffectResult(string Evidence, bool Replayed, Guid? ChangeRequestId = null);
 
@@ -63,6 +77,18 @@ public sealed class MovementPayEffectService(
     public static string TransferEvidence(Guid changeRequestId) => $"payroll:transfer:{changeRequestId:D}";
 
     public static string TransferCompensateEvidence(Guid changeRequestId) => $"payroll:transfer-compensate:{changeRequestId:D}";
+
+    public const string PromotionCompensateNoneEvidence = "payroll:promotion-compensate:none";
+
+    public static string PromotionEvidence(Guid changeRequestId) => $"payroll:promotion:{changeRequestId:D}";
+
+    public static string PromotionCompensateEvidence(Guid changeRequestId) => $"payroll:promotion-compensate:{changeRequestId:D}";
+
+    private static string CompensateEvidence(MovementPayEffectKind kind, Guid changeRequestId) =>
+        kind == MovementPayEffectKind.Promotion ? PromotionCompensateEvidence(changeRequestId) : TransferCompensateEvidence(changeRequestId);
+
+    private static string CompensateNoneEvidence(MovementPayEffectKind kind) =>
+        kind == MovementPayEffectKind.Promotion ? PromotionCompensateNoneEvidence : TransferCompensateNoneEvidence;
 
     /// <summary>The final event's check: whether the party step recorded the request (no path from here reaches the applier).</summary>
     public Task<bool> HasEffectAsync(MovementPayEffectKind kind, Guid requestId, CancellationToken ct) =>
@@ -156,6 +182,105 @@ public sealed class MovementPayEffectService(
         return new MovementPayEffectResult(TransferEvidence(effect.ChangeRequestId!.Value), false, effect.ChangeRequestId);
     }
 
+    /// <summary>
+    /// PLAN-74 (P-8, D-74-4): a promotion's party step — the one point of application of its pay. The row is claimed first (kind Promotion, the
+    /// execution attempt as its reference); the plan is Payroll's own (the grade still the request's, the target higher, PLAN-73's base,
+    /// date and pending difference); a promotion always changes the grade, so it is applied only with the estimate its approval stored and
+    /// only when Payroll's result is the same; one system change (source «ترفيع», the request as its reference) through the applier, the
+    /// row's outcome and <c>IMovementPayEffectApplied</c> saved once with the acknowledgement. A refusal changes nothing and faults the party.
+    /// </summary>
+    public async Task<MovementPayEffectResult> ApplyPromotionAsync(PromotionPayEffectCommand command, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var claim = new MovementPayEffect
+        {
+            MovementType = MovementPayEffectKind.Promotion,
+            MovementRequestId = command.ExecutionId,
+            EmployeeId = command.EmployeeId,
+            EffectiveDate = command.EffectiveDate,
+            ExecutedAt = command.ExecutedAt,
+            TargetGradeCode = command.ToGradeCode.Trim(),
+            Outcome = MovementPayEffectOutcome.Pending,
+        };
+        var existing = await repository.ClaimMovementPayEffectAsync(claim, ct);
+        // A redelivery or a resume of an applied attempt acknowledges the same change; an attempt compensated before anything was applied
+        // never applies (and never acknowledges an execution).
+        if (existing is { Outcome: MovementPayEffectOutcome.Applied })
+            return Replay(existing);
+        if (existing is { Outcome: not MovementPayEffectOutcome.Pending })
+            throw new MovementPayEffectRefusedException(MovementPayMessages.CompensatedBeforeApplied);
+        var effect = existing ?? claim;
+
+        var plan = await planner.PlanPromotionAsync(
+            command.EmployeeId, command.EffectiveDate, command.FromGradeCode, command.ToGradeCode, forExecution: true, ct);
+        if (plan.Refused)
+            throw new MovementPayEffectRefusedException(plan.Refusal!);
+        if (command.Approved?.NewBaseSalary is null)
+            throw new MovementPayEffectRefusedException(MovementPayMessages.MissingPromotionEstimate);
+        if (!string.Equals(command.Approved.NewGradeCode, plan.NewGradeCode, StringComparison.OrdinalIgnoreCase)
+            || command.Approved.NewBaseSalary != plan.NewBase
+            || command.Approved.StartsFrom != plan.StartsFrom)
+            throw new MovementPayEffectRefusedException(MovementPayMessages.StaleEstimate);
+        if (!plan.ChangesGrade)
+            throw new MovementPayEffectRefusedException(MovementPayMessages.SameGrade);
+
+        var staged = await applier.StageSystemChangeAsync(
+            new PayProfileSystemChange(
+                command.EmployeeId,
+                plan.ChangesBase ? PayProfileChangeKind.BaseSalaryAndGrade : PayProfileChangeKind.PayGrade,
+                PayProfileChangeSource.Promotion,
+                MovementPayEffect.ReferenceOf(MovementPayEffectKind.Promotion, command.PromotionRequestId),
+                plan.ChangesBase ? plan.NewBase : null,
+                plan.NewGradeId,
+                plan.StartsFrom),
+            ct);
+        ThrowIfRefused(staged.Result);
+
+        var now = calendar.UtcNow;
+        Before(effect, plan);
+        effect.Outcome = MovementPayEffectOutcome.Applied;
+        effect.ChangeRequestId = staged.Request!.Id;
+        effect.AppliedFrom = plan.StartsFrom;
+        effect.ProfileAfterId = staged.NewProfileId;
+        effect.PayGradeAfterId = plan.NewGradeId;
+        effect.BaseSalaryAfter = plan.ChangesBase ? plan.NewBase : plan.CurrentBase;
+        effect.OrgUnitAfterId = plan.CurrentOrgUnitId;
+        effect.RegimeCodeAfter = plan.CurrentRegimeCode;
+        effect.PendingRetroAmount = plan.Pending?.Amount;
+        effect.PendingFrom = plan.Pending?.From;
+        effect.PendingTo = plan.Pending?.To;
+        effect.AppliedAt = now;
+
+        await events.PublishAppliedAsync(Event(effect, plan.CurrentGradeCode, plan.NewGradeCode, now), ct);
+        await SaveChangesOnceAsync(ct);
+        _logger.LogInformation(
+            "Promotion {PromotionRequestId} (execution {ExecutionId}): pay effect applied for employee {EmployeeId} as change request {ChangeRequestId} from {AppliedFrom}.",
+            command.PromotionRequestId, command.ExecutionId, command.EmployeeId, effect.ChangeRequestId, effect.AppliedFrom);
+        return new MovementPayEffectResult(PromotionEvidence(effect.ChangeRequestId!.Value), false, effect.ChangeRequestId);
+    }
+
+    /// <summary>
+    /// PLAN-74 (P-7, P-8): a promotion's compensation — PLAN-73's four cases for the execution attempt's row: nothing applied (the row is
+    /// claimed as such, so a late forward command applies nothing), one reverse change while the profile is still the promotion's version,
+    /// a named refusal when it changed since or a month from the start is settled, and nothing more the second time.
+    /// </summary>
+    public async Task<MovementPayEffectResult> CompensatePromotionAsync(Guid executionId, Guid employeeId, DateTime executedAt, CancellationToken ct)
+    {
+        var effect = await repository.MovementPayEffects
+            .FirstOrDefaultAsync(e => e.MovementType == MovementPayEffectKind.Promotion && e.MovementRequestId == executionId, ct);
+        if (effect is null)
+        {
+            var claim = NothingApplied(MovementPayEffectKind.Promotion, executionId, employeeId, executedAt);
+            effect = await repository.ClaimMovementPayEffectAsync(claim, ct);
+            if (effect is null)
+                return new MovementPayEffectResult(PromotionCompensateNoneEvidence, false);
+        }
+
+        return effect.Outcome == MovementPayEffectOutcome.Applied
+            ? await CompensateAppliedAsync(effect, ct)
+            : await NothingToUndoAsync(effect, PromotionCompensateNoneEvidence, ct);
+    }
+
     public async Task<MovementPayEffectResult> CompensateTransferAsync(Guid transferRequestId, Guid employeeId, DateTime executedAt, CancellationToken ct)
     {
         var effect = await repository.MovementPayEffects
@@ -226,28 +351,33 @@ public sealed class MovementPayEffectService(
     private async Task<MovementPayEffectResult> CompensateAppliedAsync(MovementPayEffect effect, CancellationToken ct)
     {
         if (effect.Compensation == MovementPayCompensation.Compensated)
-            return new MovementPayEffectResult(TransferCompensateEvidence(effect.CompensationChangeRequestId!.Value), true, effect.CompensationChangeRequestId);
+            return new MovementPayEffectResult(CompensateEvidence(effect.MovementType, effect.CompensationChangeRequestId!.Value), true, effect.CompensationChangeRequestId);
 
         // A claim by row count: of two compensations at once, the second waits for the first and finds the row taken.
         if (!await repository.ClaimMovementPayEffectCompensationAsync(effect.Id, ct))
         {
             var settled = await repository.MovementPayEffects.AsNoTracking().FirstAsync(e => e.Id == effect.Id, ct);
             return new MovementPayEffectResult(
-                settled.CompensationChangeRequestId is Guid reverse ? TransferCompensateEvidence(reverse) : TransferCompensateNoneEvidence, true,
+                settled.CompensationChangeRequestId is Guid reverse
+                    ? CompensateEvidence(effect.MovementType, reverse)
+                    : CompensateNoneEvidence(effect.MovementType), true,
                 settled.CompensationChangeRequestId);
         }
 
         // A later change (a raise, another movement) is never overwritten: the compensation waits for a person.
         var active = await repository.EmployeePayProfiles.AsNoTracking()
             .FirstOrDefaultAsync(p => p.EmployeeId == effect.EmployeeId && p.IsActive, ct);
+        var changedSince = effect.MovementType == MovementPayEffectKind.Promotion
+            ? MovementPayMessages.ChangedSincePromotion
+            : MovementPayMessages.ChangedSinceTransfer;
         if (active is null || active.Id != effect.ProfileAfterId)
-            throw new MovementPayEffectRefusedException(MovementPayMessages.ChangedSinceTransfer);
+            throw new MovementPayEffectRefusedException(changedSince);
         // A change already asked for or approved against the transfer's version (a raise scheduled for a later month) is a later change
         // too: the applier would supersede it, so the compensation refuses instead.
         if (await repository.PayProfileChangeRequests.AsNoTracking().AnyAsync(
                 r => r.EmployeeId == effect.EmployeeId && r.CurrentProfileId == effect.ProfileAfterId
                      && (r.State == PayProfileChangeState.PendingApproval || r.State == PayProfileChangeState.Scheduled), ct))
-            throw new MovementPayEffectRefusedException(MovementPayMessages.ChangedSinceTransfer);
+            throw new MovementPayEffectRefusedException(changedSince);
         // A month already settled at the transfer's pay is never rewritten (P-6): what it paid stays, and a person decides.
         if (await planner.FirstSettledMonthFromAsync(effect.EmployeeId, effect.AppliedFrom!.Value, ct) is not null)
             throw new MovementPayEffectRefusedException(MovementPayMessages.CompensationInSettledMonth);
@@ -294,9 +424,9 @@ public sealed class MovementPayEffectService(
         await events.PublishAppliedAsync(Event(effect, codes.Before, codes.After, now, "Compensated"), ct);
         await SaveChangesOnceAsync(ct);
         _logger.LogInformation(
-            "Transfer {TransferRequestId}: pay effect compensated for employee {EmployeeId} as change request {ChangeRequestId}.",
-            effect.MovementRequestId, effect.EmployeeId, effect.CompensationChangeRequestId);
-        return new MovementPayEffectResult(TransferCompensateEvidence(effect.CompensationChangeRequestId.Value), false, effect.CompensationChangeRequestId);
+            "{Kind} {MovementRequestId}: pay effect compensated for employee {EmployeeId} as change request {ChangeRequestId}.",
+            effect.MovementType, effect.MovementRequestId, effect.EmployeeId, effect.CompensationChangeRequestId);
+        return new MovementPayEffectResult(CompensateEvidence(effect.MovementType, effect.CompensationChangeRequestId.Value), false, effect.CompensationChangeRequestId);
     }
 
     private async Task<MovementPayEffectResult> NothingToUndoAsync(MovementPayEffect effect, string evidence, CancellationToken ct)
@@ -350,8 +480,10 @@ public sealed class MovementPayEffectService(
 
     private static MovementPayEffectResult Replay(MovementPayEffect existing) =>
         existing.Outcome == MovementPayEffectOutcome.Applied && existing.ChangeRequestId is Guid id
-            ? new MovementPayEffectResult(TransferEvidence(id), true, id)
-            : new MovementPayEffectResult(TransferNoChangeEvidence, true);
+            ? new MovementPayEffectResult(
+                existing.MovementType == MovementPayEffectKind.Promotion ? PromotionEvidence(id) : TransferEvidence(id), true, id)
+            : new MovementPayEffectResult(
+                existing.MovementType == MovementPayEffectKind.Promotion ? PromotionCompensateNoneEvidence : TransferNoChangeEvidence, true);
 
     /// <summary>A refusal no retry changes faults the party with its text; a concurrent save is thrown as the transient failure it is.</summary>
     private static void ThrowIfRefused(PayProfileChangeResult result)

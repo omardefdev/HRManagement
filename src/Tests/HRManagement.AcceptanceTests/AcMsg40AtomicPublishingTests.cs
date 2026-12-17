@@ -145,29 +145,33 @@ public class AcMsg40AtomicPublishingTests
     [SkippableFact]
     public async Task Ac40a_promotion_execution_writes_its_outbox_row_and_reaches_hr_core_once()
     {
-        var r = Recorder("40a", "Promotion executed: IPromotionExecuted in the same save, delivered once to HR.Core", "a-movements");
+        var r = Recorder("40a", "Promotion executed: the saga's start in the execution's save, IPromotionExecuted delivered once to HR.Core, its structured record once",
+            "a-movements");
         AcceptanceGate.RequireEnabled(r);
-        var persona = AcceptanceHarness.RequirePersona("a-movements");
 
-        var employeeId = await OpenEmployeeAsync();
-        var promotionId = Guid.NewGuid();
-        var decisionRef = $"MSG40A-{promotionId:N}"[..20];
-        await SqlTextAsync("hr_movements_db", $"""
-            INSERT INTO "PromotionRequests" ("Id","EmployeeId","SourceLegalRegimeId","FromGrade","ToGrade","FromStep","ToStep",
-              "TransitionDecisionRef","EffectiveDate","Status","IsCancelled","TenantId","CreatedAt","UpdatedAt")
-            VALUES ('{promotionId:D}','{employeeId:D}',NULL,5,4,3,1,'{decisionRef}',CURRENT_DATE - 1,1,false,'{TenantA:D}',now(),now());
-            INSERT INTO "MovementChecklists" ("Id","MovementKind","CorrelationId","Step","IsCompleted","IsRequired","CompletedAt",
-              "EvidenceRef","SlaHours","TenantId","CreatedAt","UpdatedAt")
-            VALUES (gen_random_uuid(),3,'{promotionId:D}',0,true,true,now(),'msg40a:recorded',24,'{TenantA:D}',now(),now()),
-                   (gen_random_uuid(),3,'{promotionId:D}',1,true,true,now(),'msg40a:approved',24,'{TenantA:D}',now(),now());
-            SELECT 1;
-            """);
+        // PLAN-74 (P-13): the promotion is made through the product so that it can execute under the rules — an employee hired 25 months
+        // ago (his pay profile's version a decision's), a funded position of a higher grade in his unit, the request recorded and approved
+        // (the position held). The execution then stages the saga's start with its attempt; the final event is the saga's, after Payroll.
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var (copy, _, targets) = await AcMov74PromotionTests.EligibleEmployeeAsync(r, "msg40a", today);
+        var employeeId = copy.EmployeeId;
+        var position = await AcMov74PromotionTests.PositionAsync(r, "40a-position", copy.OrgUnitId, targets[0], today.Year);
+        Guid promotionId;
+        using (var movements = await ScreenSession.OpenAsync("a-movements", r))
+        using (var approver = await ScreenSession.OpenAsync(AcMov74PromotionTests.Approver, r))
+        {
+            promotionId = await AcMov74PromotionTests.RecordedPromotionAsync(movements, "40a-record", employeeId, targets[0].Code, today);
+            var (_, held) = await AcMov74PromotionTests.ApproveAsync(approver, "40a-approve", promotionId);
+            Assert.Equal($"1|2|{position.Code}|false", held);
+        }
 
         var messageId = DeterministicMessageId.For<IPromotionExecuted>(promotionId);
         var sequenceBefore = await OutboxSequenceAsync("hr_movements_db");
         var consumerReceiptsBefore = await ReceiptsForConsumerAsync("hr_core_db", "promotion-executed");
-        r.WriteBefore(new { promotionId, employeeId, decisionRef, messageId, sequenceBefore, consumerReceiptsBefore });
+        var recordBefore = await AcMov74PromotionTests.RecordAsync(employeeId);
+        r.WriteBefore(new { promotionId, employeeId, messageId, sequenceBefore, consumerReceiptsBefore, recordBefore });
 
+        var persona = AcceptanceHarness.RequirePersona("a-movements");
         using var http = await AcceptanceHarness.CreateAuthorizedClientAsync(persona, Guid.NewGuid().ToString("D"), allowAutoRedirect: false);
         var execute = await PostUiFormAsync(http,
             $"ui/hr-movements/PromotionRequests/Details/{promotionId:D}",
@@ -175,58 +179,76 @@ public class AcMsg40AtomicPublishingTests
         r.CaptureHttp("execute", "POST", $"/ui/hr-movements/PromotionRequests/Execute/{promotionId:D}", (int)execute.StatusCode,
             new { location = execute.Headers.Location?.ToString() });
 
-        var status = await SqlScalarAsync("hr_movements_db", $"SELECT \"Status\" FROM \"PromotionRequests\" WHERE \"Id\" = '{promotionId:D}';");
+        // The execution's own save: the saga's start (its outbox row) and the attempt, the request still approved.
         var sequenceAfter = await OutboxSequenceAsync("hr_movements_db");
+        var attempt = await SqlTextAsync("hr_movements_db", $"SELECT \"Status\"::text || '|' || COALESCE(\"ExecutionId\"::text, '') FROM \"PromotionRequests\" WHERE \"Id\" = '{promotionId:D}';");
+        var status = await PollAsync(() => SqlScalarAsync("hr_movements_db", $"SELECT \"Status\" FROM \"PromotionRequests\" WHERE \"Id\" = '{promotionId:D}';"),
+            n => n == 2, DeliveryWindow);
         var receipts = await PollAsync(() => ReceiptsAsync("hr_core_db", messageId), n => n >= 1, DeliveryWindow);
         var consumerReceiptsAfter = await ReceiptsForConsumerAsync("hr_core_db", "promotion-executed");
-        var notes = await NoteOccurrencesAsync(employeeId, decisionRef);
+        var record = await AcMov74PromotionTests.UntilAsync(() => AcMov74PromotionTests.RecordAsync(employeeId),
+            v => v.StartsWith(targets[0].Code + "|", StringComparison.Ordinal));
+        var ledger = await SqlScalarAsync("hr_movements_db",
+            $"SELECT COUNT(*) FROM \"AuditLogs\" WHERE \"EntityType\" = 'MessagingPublished:IPromotionExecuted' AND \"EntityId\" = '{promotionId:D}';");
         var checks = new
         {
             promotionId,
             messageId,
             executeStatus = (int)execute.StatusCode,
+            attemptAfterExecute = attempt,
             promotionStatus = status,
             outboxRowsWritten = sequenceAfter - sequenceBefore,
             receipts,
             consumerReceiptsBefore,
             consumerReceiptsAfter,
-            employmentNotes = notes,
+            record,
+            ledger,
         };
         r.WriteScenarioDbChecks(checks);
         Assert.Equal(HttpStatusCode.Redirect, execute.StatusCode);
+        // The first attempt's id is the request's own. Read after the redirect, the request is still approved (1) or already executed
+        // (2): on a quick stack Payroll's acknowledgement and the final event land within the round trip. That the execution's own save
+        // leaves it approved is proven where it can be observed (Msg040MovementsPublishOrderTests).
+        Assert.Matches($"^[12]\\|{promotionId:D}$", attempt);
         Assert.Equal(2, status);
         Assert.True(sequenceAfter > sequenceBefore, $"No OutboxMessage row was written in hr_movements_db ({sequenceBefore} -> {sequenceAfter}).");
         Assert.Equal(1, receipts);
-        Assert.Equal(1, notes);
+        Assert.Equal(1, ledger);
+        // HR.Core's structured record once: the grade and the decision's date, the same notes (no line of notes).
+        Assert.Equal($"{targets[0].Code}|{today:yyyy-MM-dd}|{recordBefore.Split('|')[2]}", record);
 
-        // Negative: the same message again (deterministic MessageId) is skipped by HR.Core's inbox.
+        // Negative: the same message again (deterministic MessageId) is skipped by HR.Core's inbox; nothing is recorded twice.
         await RedeliverAsync<IPromotionExecuted>(new
         {
             PromotionRequestId = promotionId,
             EmployeeId = employeeId,
-            SourceLegalRegimeId = (string?)null,
-            FromGrade = 5,
-            ToGrade = 4,
-            FromStep = 3,
+            SourceLegalRegimeId = "law50",
+            FromGrade = 0,
+            ToGrade = 0,
+            FromStep = 0,
             ToStep = 1,
-            TransitionDecisionRef = decisionRef,
-            EffectiveDate = DateTime.UtcNow.Date.AddDays(-1),
-            CorrelationId = Guid.NewGuid(),
-            SourceSystem = "HR.Movements"
+            TransitionDecisionRef = "MSG40A",
+            EffectiveDate = DateTime.UtcNow.Date,
+            CorrelationId = promotionId,
+            SourceSystem = "PromotionSaga",
+            FromGradeCode = "redelivered",
+            ToGradeCode = "REDELIVERED",
+            ExecutionId = promotionId,
+            SchemaVersion = 2,
         }, messageId);
         await Task.Delay(TimeSpan.FromSeconds(8));
         var receiptsAfterDuplicate = await ReceiptsAsync("hr_core_db", messageId);
-        var notesAfterDuplicate = await NoteOccurrencesAsync(employeeId, decisionRef);
-        r.WriteAfter(new { receiptsAfterDuplicate, notesAfterDuplicate });
+        var recordAfterDuplicate = await AcMov74PromotionTests.RecordAsync(employeeId);
+        r.WriteAfter(new { receiptsAfterDuplicate, recordAfterDuplicate });
         Assert.Equal(1, receiptsAfterDuplicate);
-        Assert.Equal(1, notesAfterDuplicate);
+        Assert.Equal(record, recordAfterDuplicate);
 
         r.WriteScenarioSteps(
-            "1. SQL: an approved promotion (effective yesterday) with its RequestRecorded and Approved checklist steps, for an employee with an open employment record.\n" +
-            "2. Gateway UI (a-movements): POST PromotionRequests/Execute -> 302; the request is Executed.\n" +
-            "3. hr_movements_db: the OutboxMessage sequence advanced (a row was written with the state).\n" +
-            "4. hr_core_db: one inbox receipt for the deterministic MessageId UUIDv5(IPromotionExecuted:<id>:v1) and one note in the employment record within 60 s.\n" +
-            "5. Negative: the same message published again with the same MessageId -> still one receipt and one note.");
+            "1. Through the product: an employee hired 25 months ago, a funded position of a higher grade made by central-a (approved by central-a2 and a-management-approver), a promotion recorded by a-movements and approved by a-management-approver (the position held).\n" +
+            "2. Gateway UI (a-movements): POST PromotionRequests/Execute -> 302; the same save wrote the saga's start (the OutboxMessage sequence advanced) and the attempt; the request stays approved.\n" +
+            "3. The saga ends when Payroll has applied: the request is Executed and IPromotionExecuted has its ledger row.\n" +
+            "4. hr_core_db: one inbox receipt for the deterministic MessageId UUIDv5(IPromotionExecuted:<id>:v1) and the structured record (the grade, the decision's date, the same notes) within the window.\n" +
+            "5. Negative: the same message published again with the same MessageId -> still one receipt, the record unchanged.");
         r.WriteResult("Pass");
     }
 
@@ -618,9 +640,13 @@ public class AcMsg40AtomicPublishingTests
         var (applyExit, applyOutput, applied) = await RunReplayAsync(token, "replay-2-apply.json", apply: true);
         Assert.True(applyExit == 0, applyOutput);
         Assert.NotNull(applied);
-        var notes = await PollAsync(() => NoteOccurrencesAsync(employeeId, decisionRef), n => n >= 1, DeliveryWindow);
+        // PLAN-74 (P-9): a promotion executed before PLAN-74 carries no grade code: its replay is the version 1 shape, which HR.Core takes
+        // (its inbox receipt for the deterministic id), counts and records nothing for — no line of notes any more.
+        var replayed = await PollAsync(() => ReceiptsAsync("hr_core_db", DeterministicMessageId.For<IPromotionExecuted>(promotionId)), n => n >= 1, DeliveryWindow);
+        var notes = await NoteOccurrencesAsync(employeeId, decisionRef);
         var assignmentStatus = await PollAsync(() => AssignmentStatusAsync(assignment), s => s == 1, DeliveryWindow);
-        Assert.Equal(1, notes);
+        Assert.Equal(1, replayed);
+        Assert.Equal(0, notes);
         Assert.Equal(1, assignmentStatus);
         Assert.Equal(0, await AssetStatusAsync(asset));
 
@@ -644,6 +670,7 @@ public class AcMsg40AtomicPublishingTests
             promotionId,
             instance,
             assignment,
+            replayed,
             notes,
             assignmentStatus,
             audited,
@@ -654,7 +681,7 @@ public class AcMsg40AtomicPublishingTests
         r.WriteScenarioSteps(
             "1. SQL: an executed promotion with its execution record and a completed custody workflow with a pending assignment, none with a ledger row (the state a lost event left).\n" +
             "2. scripts/msg040-replay-lost-events.ps1 -DryRun lists both; nothing changes.\n" +
-            "3. -Apply on this acceptance database: the note reaches HR.Core and the assignment becomes Active; the run is audited.\n" +
+            "3. -Apply on this acceptance database: the promotion's event reaches HR.Core once (its receipt; a row from before PLAN-74 replays in version 1, which records nothing and adds no note) and the assignment becomes Active; the run is audited.\n" +
             "4. Negative: the second dry run lists zero replayable events.\n" +
             "5. Negative: an apply POST with a valid hr-admin bearer token or signed-in session but no antiforgery token is refused with 400 and changes nothing.\n" +
             "6. The script runs with -CookieHeader from a signed-in session, the path where the password grant is off.");

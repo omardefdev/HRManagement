@@ -282,7 +282,7 @@ public class ProcessInterventionRequestedConsumer(
 
         var m = context.Message;
 
-        if (m.SagaType is not (SagaTypeNames.Transfer or SagaTypeNames.Secondment))
+        if (m.SagaType is not (SagaTypeNames.Transfer or SagaTypeNames.Secondment or SagaTypeNames.Promotion))
 
             return;
 

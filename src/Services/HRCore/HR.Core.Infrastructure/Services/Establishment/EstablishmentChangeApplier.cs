@@ -50,6 +50,9 @@ public sealed class EstablishmentChangeApplier(
 
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
 
+    /// <summary>PLAN-74 (review M1): the freeze of a position an approved promotion holds.</summary>
+    public const string HeldForPromotionNotFrozen = "المنصب محجوز لترفيع معتمد؛ يُلغى الترفيع أو يُنفَّذ قبل تجميد المنصب";
+
 
 
     public async Task<(bool Success, string? Error, Guid? EntityId, string EntityType, string? BeforeJson, string? AfterJson)>
@@ -472,6 +475,12 @@ public sealed class EstablishmentChangeApplier(
 
 
         var before = Serialize(position);
+
+        // PLAN-74 (review M1): a position an approved promotion holds is not frozen under it — the promotion would execute in Payroll and
+        // then find no position to occupy. The promotion is cancelled (its hold released) or executed first.
+        if (await db.PromotionPositionHolds.AnyAsync(
+                h => h.FundedPositionId == position.Id && h.State == PromotionPositionHoldState.Held, ct))
+            return (false, HeldForPromotionNotFrozen, null, nameof(FundedPosition), before, null);
 
         // HCM-026 (G-11): an open requisition on the position is cancelled with the freeze, unless an offer is out.
         var blockingRequisitions = await db.RecruitmentRequisitions
