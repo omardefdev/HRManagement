@@ -48,6 +48,12 @@ public interface IMovementPayEstimateClient
 
     /// <summary>The grades in force on the date, or null when Payroll did not answer.</summary>
     Task<IReadOnlyList<MovementPayGradeOption>?> GradesAsync(DateOnly asOf, CancellationToken ct);
+
+    /// <summary>PLAN-74 (P-4): the employee's grade, the day he entered it and the higher grades, or null when Payroll did not answer.</summary>
+    Task<MovementGradeStandingAnswer?> GradeStandingAsync(Guid employeeId, DateOnly asOf, CancellationToken ct);
+
+    /// <summary>PLAN-74 (P-8): Payroll's estimate of a promotion's pay effect (the same answer as a transfer's, with the promotion's checks).</summary>
+    Task<MovementPayEstimate> EstimatePromotionAsync(Guid employeeId, string fromGradeCode, string toGradeCode, DateOnly effectiveDate, CancellationToken ct);
 }
 
 public sealed class MovementPayEstimateClient(
@@ -61,6 +67,20 @@ public sealed class MovementPayEstimateClient(
     {
         var path = string.Create(CultureInfo.InvariantCulture,
             $"api/internal/movement-pay-preview?employeeId={employeeId:D}&targetGradeCode={Uri.EscapeDataString(targetGradeCode)}&effectiveDate={effectiveDate:yyyy-MM-dd}&toOrgUnitId={toOrgUnitId:D}");
+        var answer = await GetAsync<MovementPayPreviewAnswer>(path, employeeId, ct);
+        return answer is null ? MovementPayEstimate.Unavailable : new MovementPayEstimate(true, answer);
+    }
+
+    public Task<MovementGradeStandingAnswer?> GradeStandingAsync(Guid employeeId, DateOnly asOf, CancellationToken ct) =>
+        GetAsync<MovementGradeStandingAnswer>(
+            string.Create(CultureInfo.InvariantCulture, $"api/internal/movement-pay-preview/grade-standing?employeeId={employeeId:D}&asOf={asOf:yyyy-MM-dd}"),
+            employeeId, ct);
+
+    public async Task<MovementPayEstimate> EstimatePromotionAsync(
+        Guid employeeId, string fromGradeCode, string toGradeCode, DateOnly effectiveDate, CancellationToken ct)
+    {
+        var path = string.Create(CultureInfo.InvariantCulture,
+            $"api/internal/movement-pay-preview/promotion?employeeId={employeeId:D}&fromGradeCode={Uri.EscapeDataString(fromGradeCode)}&toGradeCode={Uri.EscapeDataString(toGradeCode)}&effectiveDate={effectiveDate:yyyy-MM-dd}");
         var answer = await GetAsync<MovementPayPreviewAnswer>(path, employeeId, ct);
         return answer is null ? MovementPayEstimate.Unavailable : new MovementPayEstimate(true, answer);
     }
@@ -100,6 +120,8 @@ public static class MovementPayEstimateRegistration
         services.AddOptions<MovementPayEstimateOptions>().Bind(configuration.GetSection(MovementPayEstimateOptions.SectionName));
         services.AddServiceAuthenticatedClient(MovementPayEstimateClient.HttpClientName, PayrollEndpoint.RequireBaseUri(configuration));
         services.AddScoped<IMovementPayEstimateClient, MovementPayEstimateClient>();
+        // PLAN-74 (P-4): a promotion's grade, read from Payroll through the same client.
+        services.AddScoped<PromotionGradeSource>();
         return services;
     }
 }

@@ -28,6 +28,7 @@
     { "owner": "AC-24", "class": "Ac24PartialDisbursementTests", "stacks": [ "lab-main" ], "from": "2027-04", "to": "2027-04" },
     { "owner": "AC-25", "class": "Ac25FraudHoldTests", "stacks": [ "lab-main" ], "from": "2027-08", "to": "2027-08" },
     { "owner": "AC-SEP-64", "class": "AcSep64FinalSettlementTests", "stacks": [ "prodlike-settlement" ], "rule": "D-PAY-22", "what": "AC-SEP-64a and d share the posted regular month M0 (left posted with its pending batch, as AC-PAY-59 leaves its own); a's unpaid days are in M0+1 (no run made there); h's rehire month (rule rehire-month) is calculated, then cancelled" },
-    { "owner": "AC-MOV-73", "class": "AcMov73FinancialEffectTests", "stacks": [ "prodlike-main" ], "rule": "seed-settled", "what": "AC-MOV-73d dates a transfer inside the seed's last posted month: the version starts on the first open month and the rest is pending; the class creates no run" }
+    { "owner": "AC-MOV-73", "class": "AcMov73FinancialEffectTests", "stacks": [ "prodlike-main" ], "rule": "seed-settled", "what": "AC-MOV-73d dates a transfer inside the seed's last posted month: the version starts on the first open month and the rest is pending; the class creates no run" },
+    { "owner": "AC-MOV-74", "class": "AcMov74PromotionTests", "stacks": [ "prodlike-main" ], "rule": "seed-settled", "what": "AC-MOV-74b dates a promotion inside the seed's last posted month: the version starts on the first open month and the rest is pending; the class creates no run" }
   ]
 }

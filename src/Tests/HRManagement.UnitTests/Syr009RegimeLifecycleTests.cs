@@ -140,7 +140,7 @@ public class Syr009RegimeLifecycleTests
     [Fact]
     public void Promotion_requires_decision_ref()
     {
-        var error = ServiceRegimePromotionRules.ValidatePromotion("law50", 3, 4, 1, 2, null);
+        var error = ServiceRegimePromotionRules.ValidatePromotion("law50", null);
         Assert.Equal(ServiceRegimePromotionRules.DecisionRefRequiredMessage, error);
     }
 

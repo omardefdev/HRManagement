@@ -146,23 +146,23 @@ public sealed class LoanAssignmentRequestForm
     };
 }
 
+/// <summary>
+/// PLAN-74 (P-4): what the promotion's form posts. Nothing about the current grade is posted (the server reads it from Payroll); the
+/// target is a grade code Payroll lists as higher; the step is an optional number HR.Core records, with no pay meaning.
+/// </summary>
 public sealed class PromotionRequestForm
 {
     [Required]
     [Display(Name = "الموظف")]
     public Guid EmployeeId { get; set; }
 
-    [Display(Name = "من درجة")]
-    public int FromGrade { get; set; }
+    [Display(Name = "الدرجة المستهدفة")]
+    [MaxLength(PromotionRequest.GradeCodeMaxLength)]
+    public string? ToGradeCode { get; set; }
 
-    [Display(Name = "إلى درجة")]
-    public int ToGrade { get; set; }
-
-    [Display(Name = "من مرتبة")]
-    public int FromStep { get; set; }
-
-    [Display(Name = "إلى مرتبة")]
-    public int ToStep { get; set; }
+    [Display(Name = "المرتبة (اختياري)")]
+    [Range(0, 99, ErrorMessage = "المرتبة رقم من 0 إلى 99")]
+    public int? ToStep { get; set; }
 
     [Required(ErrorMessage = "مرجع القرار مطلوب")]
     [Display(Name = "مرجع القرار")]
@@ -176,10 +176,8 @@ public sealed class PromotionRequestForm
     public PromotionRequest ToEntity() => new()
     {
         EmployeeId = EmployeeId,
-        FromGrade = FromGrade,
-        ToGrade = ToGrade,
-        FromStep = FromStep,
-        ToStep = ToStep,
+        ToGradeCode = string.IsNullOrWhiteSpace(ToGradeCode) ? null : ToGradeCode.Trim(),
+        ToStep = ToStep ?? 0,
         TransitionDecisionRef = TransitionDecisionRef,
         EffectiveDate = EffectiveDate
     };

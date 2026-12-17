@@ -35,6 +35,9 @@ namespace HR.Movements.Infrastructure.Migrations
                     b.Property<DateTime?>("CancelledAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("CancelledBy")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -54,6 +57,16 @@ namespace HR.Movements.Infrastructure.Migrations
 
                     b.Property<bool>("IsCancelled")
                         .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("RejectedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("RejectedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
 
                     b.Property<Guid?>("RequestedBy")
                         .HasColumnType("uuid");
@@ -368,6 +381,9 @@ namespace HR.Movements.Infrastructure.Migrations
                     b.Property<DateTime?>("CancelledAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("CancelledBy")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -380,14 +396,126 @@ namespace HR.Movements.Infrastructure.Migrations
                     b.Property<Guid>("EmployeeId")
                         .HasColumnType("uuid");
 
+                    b.Property<int>("ExecutionAttempt")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("ExecutionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ExecutionRequestedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<int>("FromGrade")
                         .HasColumnType("integer");
+
+                    b.Property<string>("FromGradeCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("FromGradeNameAr")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
 
                     b.Property<int>("FromStep")
                         .HasColumnType("integer");
 
+                    b.Property<string>("HeldPositionCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<Guid?>("HeldPositionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("HoldRefusal")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("HoldState")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("HoldUpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<bool>("IsCancelled")
                         .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("PayAppliedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal?>("PayAppliedBase")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal?>("PayAppliedBaseBefore")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<Guid?>("PayAppliedChangeRequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly?>("PayAppliedFrom")
+                        .HasColumnType("date");
+
+                    b.Property<string>("PayAppliedGradeCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("PayAppliedOutcome")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<decimal?>("PayAppliedPendingAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<DateOnly?>("PayAppliedPendingFrom")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("PayAppliedPendingTo")
+                        .HasColumnType("date");
+
+                    b.Property<decimal?>("PayEstimateCurrentBase")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("PayEstimateCurrentGradeCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<decimal?>("PayEstimateDifference")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal?>("PayEstimateNewBase")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("PayEstimateNewGradeCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<decimal?>("PayEstimatePendingAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<bool>("PayEstimateSkipsSettledMonth")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateOnly?>("PayEstimateStartsFrom")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime?>("PayEstimatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("RejectedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("RejectedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
 
                     b.Property<Guid?>("RequestedBy")
                         .HasColumnType("uuid");
@@ -405,6 +533,14 @@ namespace HR.Movements.Infrastructure.Migrations
                     b.Property<int>("ToGrade")
                         .HasColumnType("integer");
 
+                    b.Property<string>("ToGradeCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("ToGradeNameAr")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<int>("ToStep")
                         .HasColumnType("integer");
 
@@ -420,6 +556,10 @@ namespace HR.Movements.Infrastructure.Migrations
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "ExecutionId")
+                        .IsUnique()
+                        .HasFilter("\"ExecutionId\" IS NOT NULL");
 
                     b.ToTable("PromotionRequests");
                 });
@@ -747,6 +887,110 @@ namespace HR.Movements.Infrastructure.Migrations
                         .HasDatabaseName("IX_TransferRequests_Tenant_Status");
 
                     b.ToTable("TransferRequests");
+                });
+
+            modelBuilder.Entity("HR.Movements.Infrastructure.Sagas.PromotionSagaState", b =>
+                {
+                    b.Property<Guid>("CorrelationId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("ApprovedBaseSalary")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("ApprovedPayGradeCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<DateOnly?>("ApprovedPayStartsFrom")
+                        .HasColumnType("date");
+
+                    b.Property<string>("BusinessCorrelationId")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("CompletedParties")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CurrentState")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateOnly>("EffectiveDate")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("ExecutedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("FromGradeCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<int?>("GradeStep")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("HeldPositionCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<Guid?>("HeldPositionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("LastFaultParty")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("LastFaultReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("PendingParties")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid>("PromotionRequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("SourceLegalRegimeId")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("TimeoutTokenId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ToGradeCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("TransitionDecisionRef")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("CorrelationId");
+
+                    b.HasIndex("TenantId", "PromotionRequestId");
+
+                    b.ToTable("PromotionSagaStates", (string)null);
                 });
 
             modelBuilder.Entity("HR.Movements.Infrastructure.Sagas.SecondmentSagaState", b =>

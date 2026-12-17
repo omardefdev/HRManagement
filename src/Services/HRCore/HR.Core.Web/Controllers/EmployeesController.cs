@@ -163,6 +163,18 @@ public class EmployeesController : Controller
         vm.CanReviewRehire = authorization is not null
                              && (await authorization.AuthorizeAsync(User, HrManagementPolicies.HrManagementApprove)).Succeeded;
 
+        // PLAN-74 (P-9): the grade by the last promotion (Payroll stays its source) and the employee's delegations.
+        ViewBag.RecordedGrade = await _context.EmploymentRecords.AsNoTracking()
+            .Where(r => r.EmployeeId == id && r.EndDate == null && r.PayGradeCode != null)
+            .OrderByDescending(r => r.StartDate)
+            .Select(r => new HR.Core.Web.ViewModels.EmployeeRecordedGrade(r.PayGradeCode!, r.GradeStep, r.GradeEffectiveFrom))
+            .FirstOrDefaultAsync();
+        ViewBag.Delegations = await _context.DelegationRecords.AsNoTracking()
+            .Where(d => d.EmployeeId == id)
+            .OrderByDescending(d => d.StartDate)
+            .Take(20)
+            .ToListAsync();
+
         return View(vm);
     }
 

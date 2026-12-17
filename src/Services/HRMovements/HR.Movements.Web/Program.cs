@@ -49,12 +49,16 @@ builder.Services.AddHrCoreMovementEligibilityClient(builder.Configuration);
 builder.Services.AddHrContractsOpenSeparationClient(builder.Configuration);
 // PLAN-73 (P-8): Payroll's estimate of a transfer's pay effect, before the approval (its own scope and policy).
 builder.Services.AddPayrollMovementPayPreviewClient(builder.Configuration);
+// PLAN-74 (P-5): a promotion's eligibility from the employee's regime in the legal pack (the checks, their service, Promotion:RequireEvaluation).
+builder.Services.AddPromotionEligibility(builder.Configuration);
 builder.Services.AddMovementConflictGuard(builder.Configuration);
 
 builder.Services.Configure<HR.Movements.Infrastructure.Sagas.TransferSagaOptions>(
     builder.Configuration.GetSection(HR.Movements.Infrastructure.Sagas.TransferSagaOptions.SectionName));
 builder.Services.Configure<HR.Movements.Infrastructure.Sagas.SecondmentSagaOptions>(
     builder.Configuration.GetSection(HR.Movements.Infrastructure.Sagas.SecondmentSagaOptions.SectionName));
+builder.Services.Configure<HR.Movements.Infrastructure.Sagas.PromotionSagaOptions>(
+    builder.Configuration.GetSection(HR.Movements.Infrastructure.Sagas.PromotionSagaOptions.SectionName));
 builder.Services.AddServiceMassTransit(
     builder.Configuration,
     configureConsumers: x =>
@@ -69,6 +73,14 @@ builder.Services.AddServiceMassTransit(
                 r.UsePostgres();
             });
         x.AddSagaStateMachine<HR.Movements.Infrastructure.Sagas.SecondmentStateMachine, HR.Movements.Infrastructure.Sagas.SecondmentSagaState>()
+            .EntityFrameworkRepository(r =>
+            {
+                r.ConcurrencyMode = ConcurrencyMode.Pessimistic;
+                r.ExistingDbContext<MovementsDbContext>();
+                r.UsePostgres();
+            });
+        // PLAN-74 (P-7): a promotion's execution, with Payroll as its party.
+        x.AddSagaStateMachine<HR.Movements.Infrastructure.Sagas.PromotionStateMachine, HR.Movements.Infrastructure.Sagas.PromotionSagaState>()
             .EntityFrameworkRepository(r =>
             {
                 r.ConcurrencyMode = ConcurrencyMode.Pessimistic;

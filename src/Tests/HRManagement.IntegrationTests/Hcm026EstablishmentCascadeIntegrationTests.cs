@@ -58,6 +58,39 @@ public class Hcm026EstablishmentCascadeIntegrationTests(Hcm026PostgresFixture fi
         Assert.Equal(RequisitionStatus.Published, (await check.RecruitmentRequisitions.SingleAsync(r => r.Id == requisition.Id)).Status);
     }
 
+    /// <summary>
+    /// PLAN-74 (review M1): a position an approved promotion holds is not frozen under it — the promotion would execute in Payroll and then
+    /// find no position to occupy. The freeze is refused with its reason and changes nothing.
+    /// </summary>
+    [SkippableFact]
+    public async Task Freeze_of_a_position_held_for_a_promotion_fails_and_changes_nothing()
+    {
+        Skip.IfNot(fixture.Available, fixture.UnavailableReason);
+
+        var tenantId = Guid.NewGuid();
+        await using var db = fixture.CreateContext(tenantId);
+        var position = await Hcm026PostgresFixture.SeedVacantPositionAsync(db, tenantId);
+        db.PromotionPositionHolds.Add(new PromotionPositionHold
+        {
+            TenantId = tenantId,
+            PromotionRequestId = Guid.NewGuid(),
+            EmployeeId = Guid.NewGuid(),
+            FundedPositionId = position.Id,
+            PositionCode = position.PositionCode,
+            State = PromotionPositionHoldState.Held,
+            HeldAt = DateTime.UtcNow,
+        });
+        await db.SaveChangesAsync();
+        var request = await AddFreezeRequestAsync(db, tenantId, position.Id, "إعادة هيكلة الوحدة");
+
+        var result = await CreateApplier(db).ApplyAsync(request);
+
+        Assert.False(result.Success);
+        Assert.Equal(EstablishmentChangeApplier.HeldForPromotionNotFrozen, result.Error);
+        await using var check = fixture.CreateContext(tenantId);
+        Assert.Equal(FundedPositionStatus.Vacant, (await check.FundedPositions.SingleAsync(p => p.Id == position.Id)).Status);
+    }
+
     private static async Task<(FundedPosition Position, RecruitmentRequisition Requisition, RecruitmentApplication Application)> SeedPublishedAsync(
         HRCoreDbContext db,
         Guid tenantId,

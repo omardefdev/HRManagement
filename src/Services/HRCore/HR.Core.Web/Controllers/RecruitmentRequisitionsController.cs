@@ -178,7 +178,9 @@ public class RecruitmentRequisitionsController(
         else
         {
             var hasActive = await HasActiveRequisitionOnPositionAsync(position.Id);
-            var error = requisitionService.ValidateCreate(position, hasActive);
+            // PLAN-74 (P-6): a position a promotion holds is not free for a requisition.
+            var error = requisitionService.ValidateCreate(position, hasActive,
+                await HR.Core.Infrastructure.Services.Establishment.FreePositions.IsHeldAsync(db, position.Id, HttpContext.RequestAborted));
             if (error is not null)
                 ModelState.AddModelError(string.Empty, error);
 
@@ -225,7 +227,16 @@ public class RecruitmentRequisitionsController(
         };
 
         db.RecruitmentRequisitions.Add(requisition);
-        await db.SaveChangesAsync();
+        // PLAN-74 (P-6): saved under the position's lock, so a promotion's hold committed meanwhile is seen and refuses it.
+        if (await HR.Core.Infrastructure.Services.Establishment.FreePositions.SaveRequisitionAsync(db, position.Id, HttpContext.RequestAborted) is { } held)
+        {
+            db.RecruitmentRequisitions.Remove(requisition);
+            ModelState.AddModelError(string.Empty, held);
+            await PopulateBranchScopesAsync(vm.ScopeOrgUnitId != Guid.Empty ? vm.ScopeOrgUnitId : null);
+            await PopulateLegalSourcesAsync(vm.LegalSourceId);
+            return View(vm);
+        }
+
         TempData["Success"] = "تم إنشاء طلب الشاغر كمسودة";
         return RedirectToAction(nameof(Details), new { id = requisition.Id });
     }
@@ -579,7 +590,9 @@ public class RecruitmentRequisitionsController(
         else if (vm.FundedPositionId != requisition.FundedPositionId)
         {
             var hasActive = await HasActiveRequisitionOnPositionAsync(position.Id, excludeRequisitionId: requisition.Id);
-            var createError = requisitionService.ValidateCreate(position, hasActive);
+            // PLAN-74 (P-6): a position a promotion holds is not free for a requisition.
+            var createError = requisitionService.ValidateCreate(position, hasActive,
+                await HR.Core.Infrastructure.Services.Establishment.FreePositions.IsHeldAsync(db, position.Id, HttpContext.RequestAborted));
             if (createError is not null)
                 ModelState.AddModelError(string.Empty, createError);
         }
@@ -615,7 +628,13 @@ public class RecruitmentRequisitionsController(
         requisition.MinAge = vm.MinAge;
         requisition.MaxAge = vm.MaxAge;
         requisition.RequiredDocumentTypes = CandidateDocumentTypes.Format(vm.RequiredDocumentTypes);
-        await db.SaveChangesAsync();
+        // PLAN-74 (P-6): saved under the position's lock, so a promotion's hold committed meanwhile is seen and refuses it.
+        if (await HR.Core.Infrastructure.Services.Establishment.FreePositions.SaveRequisitionAsync(db, position.Id, HttpContext.RequestAborted) is { } held)
+        {
+            TempData["Error"] = held;
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
         TempData["Success"] = "تم تحديث طلب الشاغر";
         return RedirectToAction(nameof(Details), new { id });
     }
@@ -647,6 +666,8 @@ public class RecruitmentRequisitionsController(
             .Include(p => p.OrgUnit)
             .Include(p => p.JobCatalogEntry)
             .Where(p => p.Status == FundedPositionStatus.Vacant && p.BudgetYear == budgetYear)
+            // PLAN-74 (P-6): a position a promotion holds is not offered.
+            .Where(p => !db.PromotionPositionHolds.Any(h => h.FundedPositionId == p.Id && h.State == PromotionPositionHoldState.Held))
             .OrderBy(p => p.PositionCode);
 
     private async Task PopulateBranchScopesAsync(Guid? selectedId = null) =>

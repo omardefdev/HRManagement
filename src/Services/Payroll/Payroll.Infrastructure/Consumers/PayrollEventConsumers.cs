@@ -444,3 +444,85 @@ public class AttendanceSummaryPublishedConsumer(PayrollDbContext db) : IConsumer
             context.CancellationToken);
     }
 }
+
+/// <summary>
+/// PLAN-74 (P-7, P-8): Payroll's party in the promotion saga — <b>the only caller</b> of the service for a promotion. The forward step
+/// applies the grade and the base through PLAN-73's service (one row per execution attempt, one change through the applier, source «ترفيع»,
+/// the request as its reference); the compensation undoes it by PLAN-73's four cases. The acknowledgement names the change request
+/// (<c>payroll:promotion:{id}</c>) and its mode; a refusal faults the party with its reason, nothing applied.
+/// </summary>
+public class PromotionPartyConsumer(MovementPayEffectService service) : IConsumer<IExecutePromotionParty>
+{
+    public async Task Consume(ConsumeContext<IExecutePromotionParty> context)
+    {
+        var m = context.Message;
+        if (!string.Equals(m.Party, ProcessParties.Payroll, StringComparison.OrdinalIgnoreCase))
+            return;
+
+        await PartyAckFlow.RunAsync(context, async () =>
+        {
+            var result = m.Compensate
+                ? await service.CompensatePromotionAsync(m.ExecutionId, m.EmployeeId, m.ExecutedAt, context.CancellationToken)
+                : await service.ApplyPromotionAsync(
+                    new PromotionPayEffectCommand(
+                        m.PromotionRequestId,
+                        m.ExecutionId,
+                        m.EmployeeId,
+                        m.EffectiveDate,
+                        m.FromGradeCode,
+                        m.ToGradeCode,
+                        m.ExecutedAt,
+                        m.ApprovedBaseSalary is null && m.ApprovedPayGradeCode is null && m.ApprovedPayStartsFrom is null
+                            ? null
+                            : new ApprovedPayEstimate(m.ApprovedPayGradeCode, m.ApprovedBaseSalary, m.ApprovedPayStartsFrom)),
+                    context.CancellationToken);
+
+            await context.Publish<IPromotionPartyCompleted>(new
+            {
+                m.PromotionRequestId,
+                m.ExecutionId,
+                m.EmployeeId,
+                m.Party,
+                EvidenceRef = result.Evidence,
+                Compensated = m.Compensate,
+                m.CorrelationId,
+                m.TenantId
+            });
+        }, ex => context.Publish<IPromotionPartyFaulted>(new
+        {
+            m.PromotionRequestId,
+            m.ExecutionId,
+            m.EmployeeId,
+            m.Party,
+            Reason = ex.Message,
+            Compensated = m.Compensate,
+            m.CorrelationId,
+            m.TenantId
+        }));
+    }
+}
+
+/// <summary>
+/// PLAN-74 (P-8): the promotion's final event informs and applies nothing — Payroll checks that the attempt has its row and counts
+/// <c>movement_pay_effect_missing{kind="promotion"}</c> when it has none; a version 1 message (no grade code) is counted as legacy.
+/// </summary>
+public class PromotionExecutedConsumer(MovementPayEffectService service, ILogger<PromotionExecutedConsumer> logger) : IConsumer<IPromotionExecuted>
+{
+    public async Task Consume(ConsumeContext<IPromotionExecuted> context)
+    {
+        var m = context.Message;
+        if (m.FromGradeCode is null)
+        {
+            MovementPayEffectMetrics.CountLegacy("promotion", "final-earlier-version");
+            return;
+        }
+
+        if (!await service.HasEffectAsync(MovementPayEffectKind.Promotion, m.ExecutionId ?? m.PromotionRequestId, context.CancellationToken))
+        {
+            MovementPayEffectMetrics.CountMissing("promotion");
+            logger.LogWarning(
+                "Promotion executed for employee {EmployeeId} (request {PromotionRequestId}) has no pay effect row in Payroll; nothing is applied from the final event.",
+                m.EmployeeId, m.PromotionRequestId);
+        }
+    }
+}

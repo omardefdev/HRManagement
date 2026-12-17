@@ -78,8 +78,17 @@ public sealed record OpenMovement(
     public static OpenMovement From(LoanAssignmentRequest l) =>
         Temporary(MovementKind.Loan, l.Id, l.EmployeeId, l.IsCancelled, (int)l.Status, l.StartDate, l.EndDate);
 
+    /// <summary>PLAN-74 (P-10): a delegation's Rejected (4) and Cancelled (5) are closed states, never open.</summary>
     public static OpenMovement From(DelegationRequest d) =>
-        Temporary(MovementKind.Delegation, d.Id, d.EmployeeId, d.IsCancelled, (int)d.Status, d.StartDate, d.EndDate);
+        d.Status switch
+        {
+            DelegationRequestStatus.Rejected => Closed(MovementKind.Delegation, d.Id, d.EmployeeId, MovementState.Rejected, d.StartDate, d.EndDate),
+            DelegationRequestStatus.Cancelled => Closed(MovementKind.Delegation, d.Id, d.EmployeeId, MovementState.Cancelled, d.StartDate, d.EndDate),
+            _ => Temporary(MovementKind.Delegation, d.Id, d.EmployeeId, d.IsCancelled, (int)d.Status, d.StartDate, d.EndDate),
+        };
+
+    private static OpenMovement Closed(MovementKind kind, Guid id, Guid employeeId, MovementState state, DateOnly start, DateOnly end) =>
+        new(kind, id, employeeId, state, start, end == DateOnly.MaxValue ? null : end.AddDays(1));
 
     public static OpenMovement From(PromotionRequest p) => new(
         MovementKind.Promotion, p.Id, p.EmployeeId,
@@ -88,6 +97,8 @@ public sealed record OpenMovement(
             PromotionRequestStatus.Pending => MovementState.Pending,
             PromotionRequestStatus.Approved => MovementState.Approved,
             PromotionRequestStatus.Executed => MovementState.Executed,
+            // PLAN-74 (P-10): rejected is a closed state.
+            PromotionRequestStatus.Rejected => MovementState.Rejected,
             _ => MovementState.Cancelled,
         },
         p.EffectiveDate, null, p.SourceLegalRegimeId, null);

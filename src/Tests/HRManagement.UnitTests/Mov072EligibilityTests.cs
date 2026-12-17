@@ -89,6 +89,8 @@ public sealed class Mov072EligibilityTests
     [Theory]
     [InlineData(typeof(EmployeeMovementEligibilityInternalController), ServicePolicies.HrCoreMovementEligibilityS2S, "{employeeId:guid}/movement-eligibility")]
     [InlineData(typeof(EmployeeSeparationInternalController), ServicePolicies.ContractsOpenSeparationS2S, "{employeeId:guid}/open-separation")]
+    // PLAN-74 (P-5, P-6): the promotion's vacancy, beside the eligibility under its policy.
+    [InlineData(typeof(PromotionVacancyInternalController), ServicePolicies.HrCoreMovementEligibilityS2S, "{employeeId:guid}/promotion-vacancy")]
     public void Each_route_is_its_own_read_only_controller_under_its_policy_with_a_stance(Type controller, string policy, string template)
     {
         Assert.Equal(policy, controller.GetCustomAttribute<AuthorizeAttribute>()?.Policy);

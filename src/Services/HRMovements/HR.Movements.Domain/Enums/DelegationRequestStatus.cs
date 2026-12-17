@@ -11,5 +11,12 @@ public enum DelegationRequestStatus
     [Display(Name = "نشط")]
     Active,
     [Display(Name = "مغلق")]
-    Closed
+    Closed,
+
+    /// <summary>PLAN-74 (P-10): added at the end, so no stored value moves; neither is an open state.</summary>
+    [Display(Name = "مرفوض")]
+    Rejected,
+
+    [Display(Name = "ملغى")]
+    Cancelled
 }

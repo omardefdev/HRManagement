@@ -118,8 +118,12 @@ public class MovementPayEffect : BaseEntity
     public bool ChangedPay => Outcome == MovementPayEffectOutcome.Applied;
 
     /// <summary>The reference of the applier's change request for this movement.</summary>
-    public static string ReferenceOf(MovementPayEffectKind kind, Guid requestId) =>
-        kind == MovementPayEffectKind.Transfer ? $"TransferRequest:{requestId:D}" : $"SecondmentRequest:{requestId:D}";
+    public static string ReferenceOf(MovementPayEffectKind kind, Guid requestId) => kind switch
+    {
+        MovementPayEffectKind.Transfer => $"TransferRequest:{requestId:D}",
+        MovementPayEffectKind.Promotion => $"PromotionRequest:{requestId:D}",
+        _ => $"SecondmentRequest:{requestId:D}",
+    };
 
     /// <summary>The reference of the compensation's reverse change.</summary>
     public static string CompensationReferenceOf(MovementPayEffectKind kind, Guid requestId) => $"{ReferenceOf(kind, requestId)}:compensate";

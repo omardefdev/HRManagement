@@ -8,7 +8,6 @@ public static class ServiceRegimePromotionRules
 {
     public const string DecisionRefRequiredMessage = "مرجع القرار/المرسوم مطلوب للترفيع.";
     public const string RegimeRulesNotFoundMessage = "لا توجد قواعد ترفيع مهيأة لهذا النظام.";
-    public const string InvalidGradeStepMessage = "درجة/مرتبة الهدف يجب أن تكون أعلى من الحالية.";
 
     public sealed record PromotionRule(
         string Regime,
@@ -54,25 +53,16 @@ public static class ServiceRegimePromotionRules
 
     public static string? GetBonusCode(string? regimeId) => GetRules(regimeId)?.BonusCode;
 
-    public static string? ValidatePromotion(
-        string? regimeId,
-        int fromGrade,
-        int toGrade,
-        int fromStep,
-        int toStep,
-        string? transitionDecisionRef)
+    /// <summary>
+    /// The form's checks of a promotion: the decision's reference, and rules for the employee's regime. PLAN-74 (P-4): the grades' order is
+    /// Payroll's (a scale value above the current grade's), not a comparison of two typed numbers, so it is not judged here.
+    /// </summary>
+    public static string? ValidatePromotion(string? regimeId, string? transitionDecisionRef)
     {
         if (string.IsNullOrWhiteSpace(transitionDecisionRef))
             return DecisionRefRequiredMessage;
 
-        var rules = GetRules(regimeId);
-        if (rules is null)
-            return RegimeRulesNotFoundMessage;
-
-        if (toGrade < fromGrade || (toGrade == fromGrade && toStep <= fromStep))
-            return InvalidGradeStepMessage;
-
-        return null;
+        return GetRules(regimeId) is null ? RegimeRulesNotFoundMessage : null;
     }
 
     private static IReadOnlyDictionary<string, PromotionRule> LoadRules() => Parse(ServiceRegimePack.CurrentJson);

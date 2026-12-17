@@ -73,6 +73,8 @@ public static class OpenTelemetryExtensions
                         // PLAN-73: movement_pay_effect_missing_total{kind}, movement_legacy_message_total{kind,reason}
                         // (Payroll.Application MovementPayEffectMetrics).
                         "HRManagement.PayrollMovements",
+                        // PLAN-74: hrcore_movement_legacy_message_total{kind} (HR.Core.Infrastructure HrCoreMovementMetrics).
+                        "HRManagement.HrCoreMovements",
                         "MassTransit")
                     .AddPrometheusExporter();
 

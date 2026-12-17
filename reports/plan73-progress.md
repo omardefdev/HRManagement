@@ -173,15 +173,83 @@ Started (UTC): 2026-12-16T00:30Z
 
 Finished P7 (UTC): 2026-12-16T03:30Z
 
-## P8 — the merge and the final report (in progress)
+## P8 — the merge and the final report (done)
 
 Started (UTC): 2026-12-16T03:30Z
 
 - Actions minutes before the report's push: PR ci 49690821611 403.1, the cancelled ci 49683911131 304.4, the GHCR build 49683944396 53.2, hardening-check 2.7 + 2.1 — about 766 job-minutes.
+- 03:30Z the final report and the documents (`fd948297`) pushed to release/plan-73: **ci 49710559118 (03:30:29–03:53:33Z, 23 min, the PR's reuse of the green run) — GREEN, 21/21**; hardening-check 49710561077 success; merge state CLEAN.
+- **03:54:14Z PR #79 merged by the agent (`gh pr merge 79 --merge`): merge commit `e383b5c65d4bb39a98f567981d4f6a6d7fedb9e4`.** `git switch main; git pull --ff-only`: main = origin/main = e383b5c6.
+- main's push run ci 49713829707 (03:54:17–03:55:06Z): success — deduplicated (the dedupe job and the reuse check run, the rest skipped, as after PR #78); hardening-check 49713829793.
+- **main's full run by hand: ci 49714072602** (`gh workflow run ci.yml --ref main`, 03:56:06Z). **Attempt 1: cancelled** — the «Acceptance images» job hit its 25-minute limit at 04:22Z: building `hr-backup`, the runner's fetch of the Alpine index failed («fetching https://cdn.alpinelinux.org/v3.25/main/x86_64/APKINDEX.tar.gz: TLS: unspecified error», 04:21:19Z), and the build's retry was cut by the limit; every stage then «left no result» and «Acceptance» failed. CI, CodeQL, E2E, Gitleaks passed. Plainly the environment: **`gh run rerun 49714072602 --failed` at 04:30:35Z (attempt 2)**, the same day.
+- **Attempt 2 (04:30:35Z): cancelled again** — «Acceptance images»: the build took 23 min 40 s (04:30:47–04:54:27Z, no network error this time, a slow runner), the images saved, and the upload cut at 04:55:40Z by the 25-minute limit (the job took 17, 16 and 21.7 min on main's last runs, 18 min on PR #79). The session then stopped (~05:05 → 07:54Z). **Attempt 3: `gh run rerun 49714072602 --failed` at 07:55:49Z** (the same day). If the images job is cut again, its limit goes up by QA-066's rule through a small `fix/` PR from main.
+- **Attempt 3 (07:55:49–09:00:51Z): GREEN — main's full run ci 49714072602 success**, every job: Acceptance images 18m47s, CI 32m49s, CodeQL 16m11s, E2E 14m36s, Gitleaks 1m12s, lab-main 24m34s, lab-rest 14m42s, leastpriv 7m55s, meta 8m59s, **prodlike 43m54s — main group 130/130 with AC-MOV-73a..f**, prodlike-cycle 15m15s, prodlike-final 45m22s, prodlike-identity 22m59s, prodlike-policy 16m13s, prodlike-restore 24m25s, prodlike-settlement 17m22s, prodlike-v1 18m25s, Acceptance 0m42s (attempt 3: 344.9 job-minutes). AC-MOV-73's evidence of record: the folder `AC-MOV-73` in this run's prodlike artifact (and PR #79's ci 49690821611).
+- **Actions minutes** in all: before the report's push ~766; the report's PR run ci 49710559118 (reuse) and its hardening-check; main's push run 49713829707 (deduplicated, under a minute) and hardening-check 49713829793; main's full run 49714072602 — attempt 1 (cancelled at the images' limit; CI, CodeQL, E2E, Gitleaks ran), attempt 2 (cancelled at the images' limit), attempt 3 344.9 — roughly 1,500 job-minutes in all.
+- **Total wall-clock:** 2026-12-15T10:28:30Z → the merge 2026-12-16T03:54:14Z = **17 h 26 min**; → main's green full run 09:00:51Z = 22 h 32 min. Stops: the battery power-off (~37 min), the owner's answer on the cache prune (~1 h 38 min), two session stops (19:37 → 21:44Z, 2 h 07 min; ~05:05 → 07:54Z, ~2 h 49 min, during main's run).
+- `pwsh -NoProfile -File scripts/plan-timing.ps1 -From 25 -To 73` after the merge (the script still counts the release branch's merge commit `21cd8976` as PLAN-73's merge; the PR's merge is e383b5c6 at 03:54:14Z):
+
+```
+
+Plan    Commits Started          FirstCommit      End              Merged Span
+----    ------- -------          -----------      ---              ------ ---- 
+PLAN-25      11                  2026-10-29 20:31 2026-10-29 23:21   True 2:50 
+PLAN-26      12                  2026-10-21 13:38 2026-10-21 22:49  False 9:10 
+PLAN-27      11                  2026-10-21 22:57 2026-10-22 09:43  False 10:45
+PLAN-28      13                  2026-10-22 10:03 2026-10-22 15:03  False 5:00 
+PLAN-29      13                  2026-10-22 15:21 2026-10-22 20:36  False 5:15 
+PLAN-30      21                  2026-10-23 00:45 2026-10-29 07:45  False 150:…
+PLAN-31      14                  2026-10-29 10:24 2026-10-29 15:03  False 4:38 
+PLAN-32       9                  2026-10-29 14:12 2026-10-29 16:31   True 2:19 
+PLAN-33      11                  2026-10-29 17:49 2026-10-29 20:18   True 2:28 
+PLAN-34      17 2026-10-30 02:13 2026-10-30 02:24 2026-10-30 16:11   True 13:47
+PLAN-35      49 2026-10-30 16:38 2026-10-30 17:07 2026-10-31 04:21   True 11:13
+PLAN-36      26 2026-10-31 16:32 2026-10-31 16:41 2026-11-01 00:13   True 7:31 
+PLAN-37      23 2026-11-01 01:24 2026-11-01 01:30 2026-11-01 12:27   True 10:57
+PLAN-38      18 2026-11-01 13:24 2026-11-01 13:25 2026-11-02 02:13  False 12:47
+PLAN-39      13 2026-11-02 02:11 2026-11-02 02:13 2026-11-02 11:05  False 8:52 
+PLAN-40      20 2026-11-02 11:01 2026-11-02 11:05 2026-11-04 11:56  False 48:51
+PLAN-41      17 2026-11-04 11:48 2026-11-04 11:56 2026-11-05 15:04  False 27:08
+PLAN-43      14 2026-11-06 10:12 2026-11-06 10:21 2026-11-06 19:03  False 8:42 
+PLAN-44      14 2026-11-06 21:11 2026-11-06 21:20 2026-11-07 16:25  False 19:05
+PLAN-45      13 2026-11-07 16:55 2026-11-07 16:56 2026-11-07 23:11  False 6:15 
+PLAN-46      16 2026-11-07 23:33 2026-11-07 23:34 2026-12-07 00:37  False 697:…
+PLAN-47      15 2026-11-08 15:06 2026-11-08 15:06 2026-11-09 15:30  False 24:23
+PLAN-48      12 2026-11-09 18:27 2026-11-09 18:28 2026-11-10 02:18   True 7:50 
+PLAN-49      11 2026-11-10 11:35 2026-11-10 11:37 2026-11-11 04:35   True 16:58
+PLAN-50      14 2026-11-11 13:00 2026-11-11 13:02 2026-11-11 23:10   True 10:08
+PLAN-51      15 2026-11-12 02:26 2026-11-12 02:30 2026-11-12 20:04   True 17:34
+PLAN-52      12 2026-11-12 23:25 2026-11-12 23:26 2026-11-13 12:40   True 13:13
+PLAN-53      17 2026-11-21 03:15 2026-11-22 15:34 2026-11-23 07:39  False 16:05
+PLAN-54      17 2026-11-23 10:26 2026-11-23 10:27 2026-11-24 06:20  False 19:53
+PLAN-55      15 2026-11-24 08:14 2026-11-24 08:14 2026-11-25 05:51  False 21:36
+PLAN-56      19 2026-11-25 07:53 2026-11-25 07:58 2026-11-25 22:50  False 14:52
+PLAN-57      29 2026-11-25 23:19 2026-11-25 23:21 2026-11-26 12:36  False 13:14
+PLAN-58      18 2026-11-26 14:50 2026-11-26 14:55 2026-11-26 23:12   True 8:17 
+PLAN-59      14 2026-11-27 08:19 2026-11-27 08:25 2026-11-27 14:52   True 6:27 
+PLAN-60      15 2026-11-28 02:18 2026-11-28 02:25 2026-11-28 18:18  False 15:53
+PLAN-61      12 2026-12-03 14:55 2026-12-03 15:02 2026-12-04 02:12  False 11:10
+PLAN-62      16 2026-12-04 11:12 2026-12-04 11:13 2026-12-05 01:45  False 14:32
+PLAN-63      15 2026-12-05 02:23 2026-12-05 02:29 2026-12-05 15:04  False 12:35
+PLAN-64      18 2026-12-05 15:45 2026-12-05 15:51 2026-12-06 00:31   True 8:39 
+PLAN-66      12 2026-11-06 20:46 2026-11-06 21:03 2026-11-07 00:36  False 3:33 
+PLAN-67      15 2026-11-13 11:06 2026-11-13 18:39 2026-11-22 15:34  False 212:…
+PLAN-69      20 2026-12-09 16:18 2026-12-09 16:23 2026-12-10 10:29   True 18:06
+PLAN-70      16 2026-12-11 11:47 2026-12-11 11:53 2026-12-12 00:12   True 12:18
+PLAN-71      22 2026-12-12 09:24 2026-12-12 09:25 2026-12-13 20:01   True 34:35
+PLAN-72      13 2026-12-14 15:11 2026-12-14 15:12 2026-12-14 20:29   True 5:17 
+PLAN-73      14 2026-12-15 13:28 2026-12-15 13:33 2026-12-16 02:20   True 12:46
+
+Span = first commit -> merge (or last commit if not merged). WallClock = "Started (UTC)" in the progress file -> merge.
+Note: without a merge commit, a later commit with the same plan scope (for example a live-run fix) extends that plan's End.
+```
+
+Merged by agent on owner instruction (UTC): 2026-12-16T03:54:14Z — PR #79 https://github.com/omardefdev/HRManagement/pull/79, every check green (PR ci 49690821611 on 257026b2 and ci 49710559118 on fd948297, 21/21 each), merge commit e383b5c65d4bb39a98f567981d4f6a6d7fedb9e4; main's push run ci 49713829707 success (deduplicated); main's full run ci 49714072602 success on attempt 3 (attempts 1 and 2 cut by the images job's 25-minute limit: the Alpine CDN's TLS error, then a slow runner).
+
+Finished P8 (UTC): 2026-12-16T09:05Z
 
 ## Next step
 
-P8: commit the final report and the documents to release/plan-73, push, wait for the checks, `gh pr merge 79 --merge`; then main's push run and a full run by hand; the merge note on `docs/plan-73-merge-note`; stop keep-awake (PID 21773) and remove the plan73-hold containers.
+None: PLAN-73 is merged and main's full run is green. Keep-awake (PID 21773) stopped and the plan73-hold containers removed at the end of P8.
 
 ## Next step (old, P3)
 
