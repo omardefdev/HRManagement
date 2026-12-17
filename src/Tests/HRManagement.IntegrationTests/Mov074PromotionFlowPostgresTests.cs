@@ -10,6 +10,13 @@ namespace HRManagement.IntegrationTests;
 [Collection("PgRabbit")]
 public sealed class Mov074PromotionFlowPostgresTests(PgRabbitFixture fixture)
 {
+    /// <summary>
+    /// How long the messages of one decision may take to land: the execution crosses five hops (the start through the bus outbox, the
+    /// saga, Payroll's party step, its acknowledgement, the final event to HR.Movements and HR.Core). Alone it takes seconds; in the full
+    /// Testcontainers step, beside every other collection, it once took more than 90 s, so the window is wide — the assertions are the same.
+    /// </summary>
+    private const int MessagesWindow = 240;
+
     [Trait("Category", "Testcontainers")]
     [SkippableFact]
     public async Task An_executed_promotion_changes_the_grade_and_the_base_once_and_moves_the_employee_to_the_held_position()
@@ -24,14 +31,14 @@ public sealed class Mov074PromotionFlowPostgresTests(PgRabbitFixture fixture)
         // and HR.Core holds the target position through the outbox.
         Assert.Null(await host.ApproveAsync(promotion));
         Assert.Equal("1|2", await Mov074PromotionFlowHost.WaitForAsync(host.MovementsAdmin,
-            $"""SELECT "Status"::text || '|' || "HoldState"::text FROM "PromotionRequests" WHERE "Id" = '{promotion:D}'""", "1|2"));
+            $"""SELECT "Status"::text || '|' || "HoldState"::text FROM "PromotionRequests" WHERE "Id" = '{promotion:D}'""", "1|2", MessagesWindow));
 
         // The execution starts the saga; the request is executed when Payroll has applied.
         Assert.Null(await host.ExecuteAsync(promotion));
         Assert.Equal("2", await Mov074PromotionFlowHost.WaitForAsync(host.MovementsAdmin,
-            $"""SELECT "Status"::text FROM "PromotionRequests" WHERE "Id" = '{promotion:D}'""", "2"));
+            $"""SELECT "Status"::text FROM "PromotionRequests" WHERE "Id" = '{promotion:D}'""", "2", MessagesWindow));
         Assert.Equal("G-UP", await Mov074PromotionFlowHost.WaitForAsync(host.CoreAdmin,
-            $"""SELECT coalesce("PayGradeCode", 'none') FROM "EmploymentRecords" WHERE "EmployeeId" = '{employee:D}' AND "EndDate" IS NULL""", "G-UP"));
+            $"""SELECT coalesce("PayGradeCode", 'none') FROM "EmploymentRecords" WHERE "EmployeeId" = '{employee:D}' AND "EndDate" IS NULL""", "G-UP", MessagesWindow));
 
         // One comparison of every outcome, so a failure shows them all. Before this plan: the notes gained «PromotionExecuted 5/1->6/1
         // …», Payroll kept one version at 400,000 in G-LOW, the target stayed vacant, the old position occupied, and no grade was kept.
