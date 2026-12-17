@@ -23,9 +23,15 @@
     "policyDoc": "docs/GHCR_RETENTION.md"
   },
   "backupImage": {
-    "comment": "PLAN-70 (P-4): docker/backup/Dockerfile (hr-backup, the nightly backup). Both bases pinned by digest; the ARG defaults of the Dockerfile must equal these (Ops070BackupImageTests). The runtime applies the base OS's security updates (apk upgrade) at build time.",
+    "comment": "PLAN-70 (P-4): docker/backup/Dockerfile (hr-backup, the nightly backup). Both bases pinned by digest; the ARG defaults of the Dockerfile must equal these (Ops070BackupImageTests). The runtime applies the base OS's security updates (apk upgrade) at build time. FIX-BACKUP-RESTIC: restic is built from its signed release source (resticSource: the archive's SHA-256) with the golang builder and golang.org/x/net raised to goXNet, because restic/restic:0.20.0's binary (Go 1.27.4, x/net 0.62.0) fails the release build's Trivy gate.",
     "dockerfile": "docker/backup/Dockerfile",
     "postgres": "postgres:16.16-alpine3.25@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6",
-    "restic": "restic/restic:0.20.0@sha256:93999df80d4ac6cb148e82d2ef1fe6a81996f17ff535e772723538211b31555a"
+    "golang": "golang:1.27.5-alpine3.25@sha256:5f45016684b61f62471a0fb44e9f5db16a4583df2cd2897c8e601123415c124d",
+    "resticSource": {
+      "version": "0.20.0",
+      "url": "https://github.com/restic/restic/releases/download/v0.20.0/restic-0.20.0.tar.gz",
+      "sha256": "7def5bbe05e62640f7b030b865b6f304701fd876f7836f5a6a603b56e1f4e30a"
+    },
+    "goXNet": "v0.64.0"
   }
 }

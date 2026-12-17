@@ -8,7 +8,7 @@ namespace HRManagement.UnitTests;
 /// PLAN-70 (P-3, P-4, P-5): the backup set is complete by construction. Every named volume of the single-host chain is
 /// classified in docs/OPS_BACKUP_TOPOLOGY.md (in-set, in-set-dumps, rebuilt, left-out) — a new volume fails here until it is
 /// classified —, the in-set volumes are exactly hrm-backup's BACKUP_SET_VOLUMES, each mounted read-only where the backup
-/// reads it, and the backup image's two bases are the pinned ones.
+/// reads it, and the backup image's two bases and restic's source are the pinned ones.
 /// </summary>
 [Trait("Plan", "70")]
 public sealed class Ops070BackupSetTests
@@ -106,12 +106,30 @@ public sealed class Ops070BackupSetTests
         using var pins = JsonDocument.Parse(global::System.IO.File.ReadAllText(Path.Combine(Root, "docker", "base-image-pins.json")));
         var backup = pins.RootElement.GetProperty("backupImage");
         var dockerfile = global::System.IO.File.ReadAllText(Path.Combine(Root, "docker", "backup", "Dockerfile"));
-        foreach (var (arg, pin) in new[] { ("POSTGRES_IMAGE", "postgres"), ("RESTIC_IMAGE", "restic") })
+        foreach (var (arg, pin) in new[] { ("POSTGRES_IMAGE", "postgres"), ("GOLANG_IMAGE", "golang") })
         {
             var value = backup.GetProperty(pin).GetString()!;
             Assert.Matches(@"@sha256:[0-9a-f]{64}$", value);
             Assert.Contains($"ARG {arg}={value}", dockerfile);
         }
+
+        // FIX-BACKUP-RESTIC: restic is built from its release source archive, pinned by SHA-256 and checked before use, with
+        // golang.org/x/net raised to the pinned version (and checked in the built binary).
+        var source = backup.GetProperty("resticSource");
+        var version = source.GetProperty("version").GetString()!;
+        var sha256 = source.GetProperty("sha256").GetString()!;
+        Assert.Matches(@"^[0-9a-f]{64}$", sha256);
+        Assert.Equal($"https://github.com/restic/restic/releases/download/v{version}/restic-{version}.tar.gz", source.GetProperty("url").GetString());
+        Assert.Contains($"ARG RESTIC_VERSION={version}", dockerfile);
+        Assert.Contains($"ARG RESTIC_SOURCE_SHA256={sha256}", dockerfile);
+        Assert.Contains("https://github.com/restic/restic/releases/download/v${RESTIC_VERSION}/restic-${RESTIC_VERSION}.tar.gz", dockerfile);
+        Assert.Contains("sha256sum -c -", dockerfile);
+        Assert.Contains($"ARG GOLANG_X_NET_VERSION={backup.GetProperty("goXNet").GetString()}", dockerfile);
+        Assert.Contains("go get \"golang.org/x/net@${GOLANG_X_NET_VERSION}\"", dockerfile);
+        Assert.Contains("GOTOOLCHAIN=local", dockerfile);
+        Assert.Contains("CGO_ENABLED=0", dockerfile);
+        Assert.Contains("COPY --from=restic /out/restic /usr/local/bin/restic", dockerfile);
+        Assert.DoesNotContain("restic/restic:", dockerfile);
 
         Assert.Contains("apk upgrade --no-cache", dockerfile);
         Assert.Contains("HEALTHCHECK", dockerfile);
