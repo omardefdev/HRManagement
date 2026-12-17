@@ -506,16 +506,18 @@ public partial class AcMov74PromotionTests
     public async Task AcMov74g_the_employees_own_grade_is_refused_at_the_creation_and_two_approvals_for_the_last_position_hold_it_once()
     {
         var s = await StartAsync("74g", "Negative: a promotion to the employee's own grade is refused at its creation; two approvals for the last free position: one held, one returned to «قيد الانتظار»",
-            Movements, Approver, Central);
+            Movements, Approver, AcMov72ConflictGateTests.Approver2, Central);
         s.Steps("""
             1. An eligible employee: a-movements records a promotion to his own grade → refused with «الترفيع ينقل إلى درجة أعلى؛ …»
                (a raise inside the grade is a manual request of two people); nothing recorded.
             2. One position of a higher grade made in his unit (the only free one of that grade there); two requests of his to that grade,
-               approved one after the other: HR.Core holds the position for one; the other returns to «قيد الانتظار» with «لم يعد في الدرجة
-               المستهدفة منصب شاغر».
+               approved at the same moment by a-management-approver and a-management-approver-2, each in their own session (one session's
+               two pages at once would race on its antiforgery cookie): HR.Core holds the position for one; the other stays or returns to
+               «قيد الانتظار» — refused at its own check, or by HR.Core's «لم يعد في الدرجة المستهدفة منصب شاغر».
             """);
         using var movements = await ScreenSession.OpenAsync(Movements, s.Recorder);
         using var approver = await ScreenSession.OpenAsync(Approver, s.Recorder);
+        using var approver2 = await ScreenSession.OpenAsync(AcMov72ConflictGateTests.Approver2, s.Recorder);
         var (copy, before, targets) = await EligibleEmployeeAsync(s.Recorder, "g", Today);
         var position = await PositionAsync(s.Recorder, "74g-position", copy.OrgUnitId, targets[0], Today.Year);
         s.Before(new { employee = copy.EmployeeId, grade = before.GradeCode, target = targets[0].Code, position });
@@ -527,7 +529,7 @@ public partial class AcMov74PromotionTests
         // pending) or passes it before HR.Core held the first and is returned by HR.Core's refusal (pending, «لم يعد … منصب شاغر»).
         var approvals = await Task.WhenAll(
             AcMov72ConflictGateTests.ApproveAsync(approver, "74g-approve-first", "PromotionRequests", first),
-            AcMov72ConflictGateTests.ApproveAsync(approver, "74g-approve-second", "PromotionRequests", second));
+            AcMov72ConflictGateTests.ApproveAsync(approver2, "74g-approve-second", "PromotionRequests", second));
         var states = new[]
         {
             await UntilAsync(() => StateAsync(first), v => v.Split('|') is [var st, var h, ..] && (st == "0" || h is "2" or "3")),
@@ -538,6 +540,8 @@ public partial class AcMov74PromotionTests
 
         var checks = new { own = own == Guid.Empty, ownAlerts = ownPage.Alerts, states, approvals = approvals.Select(a => a.Alerts), refusals, heldRows };
         s.Checks(checks);
+        // Both approvals reached the decision (a 4xx page is the transport's, never the decision's refusal).
+        Assert.All(approvals, a => Assert.True((int)a.Status < 400, $"74g: an approval answered {(int)a.Status}."));
         Assert.True(checks.own, "74g: a promotion to the employee's own grade was recorded.");
         Assert.Contains(SameGrade, ownPage.Alerts + ownPage.Html, StringComparison.Ordinal);
         Assert.Single(states, v => v == $"{ApprovedState}|{HoldHeld}|{position.Code}|false");

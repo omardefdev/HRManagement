@@ -5,7 +5,7 @@ Started (UTC): 2026-12-16T09:22:07Z
 Main folder: /home/omar/HRManagement (the owner's Linux notebook).
 Branch: feature/plan-74-mov-promotion from origin/main e383b5c6.
 
-## P0 — timing, keep-awake, preconditions, baseline (in progress)
+## P0 — timing, keep-awake, preconditions, baseline: done
 
 - Keep-awake: systemd-inhibit PID 1971726 (artifacts/plan74/keepawake.pid).
 - Power at start: on battery (ACAD online=0), 72 %. Network: mcr.microsoft.com resolves. Disk: 9.3 GB free of 233 GB (96 %). Load 1.83 on 8 CPUs; RAM 11.7 GB available.
@@ -52,6 +52,11 @@ Finished (UTC) P2: 2026-12-16T11:13:31Z
 - Format check: the earlier `| tail; echo $?` hid the verifier's exit code — now checked by output; P1/P2's files verified clean.
 - Commit note: P3's three halves share the controller, the contracts and the tests, so they are one commit with the three subjects.
 Finished (UTC) P3: 2026-12-16T12:03:49Z
+
+## Stops (from the session's own timestamps)
+- 2026-12-16 12:17:24 → 18:14:18Z (5 h 57 min): the session stopped after P3's commit with the app's «Something went wrong»; it resumed at the owner's «continue from where you left off» (P4 began then).
+- 2026-12-16 19:16:39 → 21:26:56Z (2 h 10 min): the notebook powered off (a clean systemd power-off, no crash in the log) during P5's solution build; resumed at the owner's «اكمل» (keep-awake restarted, PID 21749).
+- Short waits inside the work (builds, stacks, CI) are active time and are timed in each phase.
 
 ## P4 — reject and cancel (P-10): done
 - States added at the end (promotion Rejected 4; delegation Rejected 4, Cancelled 5; the request's rejection/cancel-by members came with P1's migration). MovementConflictRules maps them as closed (Rejected / Cancelled), never open; PLAN-72's constraint (1, 2) and the report's promotion (0, 1) stay right (a test reads each; a PostgreSQL test proves a rejected or cancelled delegation never blocks an approved one).
@@ -110,5 +115,39 @@ Finished (UTC) P5: 2026-12-16T21:29:11Z
 - Phase end: `dotnet build HRManagement.slnx -warnaserror` 0/0 (2 min); format of the changed acceptance files clean; acceptance guards and CI scope/parity/QA-066 163/163.
 Finished (UTC) P6: 2026-12-17T01:00:43Z
 
+## P7 — main, the release branch, the local gates, the PR (in progress)
+- 01:00Z `origin/main` unchanged (e383b5c6): nothing to merge. `release/plan-74` from origin/main, the feature branch merged `--no-ff` (6bf98ab4), the PR's description committed (b021958e). Every gate runs on b021958e.
+- 01:01:25Z the local CI steps in a fresh `git clone --local` of b021958e (/home/omar/plan74-ci-clone), `dotnet build-server shutdown` first, no MSBuild node left, UseSharedCompilation/UseRazorBuildServer false, node reuse and the MSBuild server off; `--skip "Verify Docker builds"` (CI builds every image; the images were built and run here in P6); output `artifacts/plan74/ci-local`.
+
+- 01:01–02:11Z the first local CI run on b021958e: 90 passed, then «Generate coverage report» failed — the global ReportGenerator tool started on the system .NET 9 (`/usr/lib/dotnet`), not the user's .NET 10 — and the two steps after it were skipped; rerun of those three with `DOTNET_ROOT=$HOME/.dotnet` (`--step`, keeps the others' records): **93 passed, 1 not run** (Verify Docker builds), ok. Unit 8,457/8,457 (Release), architecture 447/447, integration InMemory 735 + 4 skipped, **Testcontainers 449 + 1 skipped (22 min 47 s)**.
+- 02:12Z the pre-push check: gitleaks FAILED — `reports/plan74-progress.md:16` (commit ed614d78, P0) read as a `generic-api-key`: the SSH line quoted the demo's host-key fingerprint in full (the machine's notes warn of exactly this). Every other check passed (actionlint, cilocal, forbidden, nonprod, signatures). Gitleaks reads every commit and an allowlist entry is refused, so — nothing being pushed yet — the phrase was rewritten in the 13 unpushed commits (`git filter-branch --tree-filter` on that one file over origin/main..release/plan-74; the tree differs by that line only; the feature branch moved to the rewritten commits, `refs/original` removed): new head **44eb0ce2**; gitleaks alone PASS. The local CI steps run again on 44eb0ce2 in a fresh clone (the pre-push gate wants HEAD's own summary), with `DOTNET_ROOT` set from the start. Cost: about 1 h 10 min.
+
+- 02:18–03:28Z the second local CI run on 44eb0ce2: unit 8,457/8,457, architecture 447, integration InMemory 735 + 4 skipped — and the
+  Testcontainers step **failed one test, this plan's own** `Mov074PromotionFlowPostgresTests` (status 1, not 2, after the 90 s window;
+  1 min 49 s): it passed in the first run on the same code, in P6, and alone three times after (67–83 s with the hosts' start). The
+  saga's five hops (the start through the bus outbox, the saga, Payroll's step, its acknowledgement, the final event) beside every other
+  collection of the step once took more than 90 s → the test's message windows widened to 240 s, the same assertions (`48692bfe`); a
+  GitHub runner, with fewer cores, could have met the same. The local CI steps run a third time, fresh clone of 48692bfe, from 03:42Z.
+
+- 03:42–04:53Z the third local CI run on 48692bfe: **93 passed, 1 not run** (Verify Docker builds), ok — unit 8,457, architecture 447, InMemory 735 (+4), **Testcontainers 449 (+1 skipped), 22 min 35 s**. Pre-push: gitleaks, actionlint, cilocal, forbidden, nonprod, signatures — **all PASS**.
+- **04:55Z pushed once; PR #80** (https://github.com/omardefdev/HRManagement/pull/80), CI run 49979474886. Bound in the app.
+- PR #80's first run: **17 pass, 3 fail** — `Acceptance stage (prodlike)` (41 min 5 s; main group 136/137), `prodlike-final` and the `Acceptance` roll-up follow from it. The one failure: **AC-MOV-74g** (9 s) — its first approval page answered **400** (empty), so the first request was never decided: the two approvals «at once» went through ONE screen session, whose second page load re-issued the antiforgery cookie under the first post (a race of the test, not of the product; it did not happen locally). Fixed: the second approval by `a-management-approver-2` in its own session (as AC-MOV-72f does), and 74g now fails outright on any 4xx approval page. Every other AC-MOV-74 scenario passed in CI (a..f), and every older class of the main group.
+
+## Stop
+- 2026-12-17 05:05 → 08:05Z (3 h): GitHub unreachable at 05:05Z (network), the session then failed («Something went wrong»); the notebook entered hybrid sleep at 06:40:48Z, powered off at 06:43Z, booted at 08:03Z; resumed at 08:05Z on the owner's «continue». Keep-awake restarted (PID 22628); the scratchpad was cleared by the boot.
+
+## P8 — the demo (begun beside P7's local gates; read-only so far)
+### Server changes and undo commands
+- 01:02Z SSH as `hrm` (host key as recorded in P0); the running tag 1b56b51a4c4b is on origin/main (P-15's condition); the demo's disk 25 GB free (≥ 15). Undo: none (read-only).
+- 01:03–01:08Z the picture's baseline (`refresh-picture.ps1 -Baseline -DeployTag b021958e5a03 -Label before-deploy -NoBuild`, RUN_ACCEPTANCE=true): running 1b56b51a4c4b, 40 values, 513 tables (`artifacts/vps/picture.env`). Undo: none (read-only). Retaken for the new head: 02:17–02:23Z `-Baseline -DeployTag 44eb0ce22a4e -Label before-deploy-44eb`: running 1b56b51a4c4b, 40 values, 513 tables.
+- 01:09Z the demo's numbers again with P0's queries (superuser psql over ssh; `artifacts/plan74/vps/demo-before-{mov,core,pay}.txt`): **identical to P0's** in hr_movements_db (0 promotions, delegations as P0), hr_core_db (positions by grade/status/year, occupants, requisitions; 0 free positions in every grade) and payroll_db (scales, grades, profiles). The list for the owner (promotions executed before this plan): **none**; open requests without a grade code: **none**.
+
+- 04:55Z the GHCR build of release/plan-74 (48692bfebbed): deploy.yml run **49979495206** (action=build). Undo: none.
+- 04:55:48–04:56:21Z **the backup by the service** (`docker exec hrm-backup backup-now`): run 20261217T045552Z ok, **snapshot 02397658 (verified)**, 18 databases, 16 volumes; off-site not configured (D-OPS-5); the service's own retention kept 42 and removed 1 (its daily/weekly/monthly rule, as every run). `verify-backup-catalog.sh`: backup-nightly OK (02397658), backup-offsite NOT-CONFIGURED, OK. Undo: none (a backup).
+- 04:56–05:05Z the picture's baseline for 48692bfebbed (`-Label before-deploy-4869`): it reported **331 tables** (513 before) while the network was failing — not trusted; to be retaken before any deploy.
+- **The GHCR build failed — twice** (05:10Z, and its rerun of the failed job at ~08:10Z): `build-and-push (hr-backup)` stops at its **Trivy gate (HIGH/CRITICAL, exit 1): 8 HIGH in `usr/local/bin/restic` (gobinary)** — Go's standard library and `golang.org/x/net` (CVE-2026-97044, -97047, -97048, -97049, -97050, -97053 …; fixed in Go 1.26.12/1.27.5 and x/net 0.64.0). The backup image takes restic from the pinned official `restic/restic:0.20.0` (OPS-070), and **0.20.0 (2026-11-19) is restic's latest release**: there is no fixed restic to pin. Every other image built and passed its scan. This plan does not touch the backup image; the same gate blocks `main`'s next release build too.
+  - **Not deployed: the demo still runs 1b56b51a4c4b, unchanged** (backup taken, nothing else written).
+  - The ways out are the owner's (BLOCKED for the deploy only): (1) rebuild restic 0.20.0 from source in `docker/backup/Dockerfile` with a pinned, patched Go toolchain and x/net 0.64.0 — a change to OPS-070's backup image, tested by its restore drill (prodlike-restore), as its own small PR; (2) wait for restic's next release and re-pin; (3) a dated Trivy exception for these CVEs — an allowlist entry this plan may not add. Not taken: the documented emergency build on the server (it skips the gate).
+
 ## Next step
-P7 — origin/main moved? merge it; release/plan-74 from main (--no-ff merge of the feature branch), commit reports/plan74-pr.md; the Release build; the local CI steps in a fresh clone of the release head (compiler servers and node reuse off); plan035-prepush; push once; gh pr create (owner's token); then P8 beside the checks.
+The 74g fix (second approver's own session) → unit suite + format → commit with this file → push release/plan-74 → PR #80's new run; merge when every check is green (`gh pr merge 80 --merge`), then main's full run, the final report and the merge note. The demo's deploy waits for the owner's choice on the restic CVEs (P8 above); the demo stays on 1b56b51a4c4b.
