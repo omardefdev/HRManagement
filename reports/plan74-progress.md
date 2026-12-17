@@ -153,5 +153,15 @@ Finished (UTC) P6: 2026-12-17T01:00:43Z
 - 08:23Z the fix pushed (469f1adf): PR #80's second run **ci 50009498515 — green, 20/20** at 09:37Z (prodlike 49m53s; main group 137/137; AC-MOV-74a..g Pass in its artifact; AC-MOV-72 and AC-MSG-40 all Pass). Finished (UTC) P7: 2026-12-17T09:37Z.
 - The report (`reports/plan74-final-report.md`) and the documents name that run (the gap study ×3, the verification, the cards PAY-001, FUN-003, EST-001); the runbook says the release is not deployed yet and why.
 
+## The merge (P9)
+Merged by agent on owner instruction (UTC): 2026-12-17T09:59:24Z
+- PR: https://github.com/omardefdev/HRManagement/pull/80 (`release/plan-74` → `main`), merged with `gh pr merge 80 --merge` as **e97f88a9** (main = origin/main checked).
+- Its runs: ci 49979474886 on 48692bfe (17 pass, 3 red from AC-MOV-74g's test race); ci 50009498515 on 469f1adf **green 20/20** (AC-MOV-74a..g Pass; main group 137/137); ci 50022988859 on 52108c3a (the documents) **green 20/20** — Acceptance, Acceptance images, the 12 acceptance stages, CI, CodeQL, the dedupe job, E2E, Gitleaks, the reuse check.
+- main's push run 50026370639: success (the dedupe). **main's full run by hand: ci 50026489036** (`gh workflow run ci.yml --ref main`, 10:00:07 → 11:14Z): **green, 20/20** — AC-MOV-74a..g Pass in its prodlike artifact, the main group 137/137; 363.8 job-minutes (the PR's three runs and the GHCR build's two attempts: about 874 + the documents' run).
+- main's nightly at 08:13Z on e383b5c6 (before this merge) had failed AC-HCM-31b..g on lab-main — «the objecting applicant was marked absent in this run (seating order) — rerun after reset»: that class's known data-order dependency, not this plan's (it passed in both of PR #80's runs).
+- `scripts/plan-timing.ps1 -From 25 -To 74` (artifacts/plan74/plan-timing.txt): PLAN-74 14 commits, 2026-12-16 12:22 → 2026-12-17 04:00 (local time; the script takes the release branch's own merge commit as the end, not PR #80's merge at 09:59Z), Merged True, 15:37.
+- The demo's deploy: **not done** — the GHCR build's Trivy gate fails on restic in the backup image (P8); the demo runs 1b56b51a4c4b, unchanged; the owner chooses the way out.
+- Clean-up: the 21 `plan74-hold-*` containers removed; keep-awake stopped by its PID.
+
 ## Next step
-Commit the report and the documents → push → wait for PR #80's checks → `gh pr merge 80 --merge` → main's push run and a full run (`gh workflow run ci.yml --ref main`) → the merge note on the local branch docs/plan-74-merge-note → remove the holds, stop keep-awake (PID 22628) → the Arabic summary. The demo's deploy waits for the owner's choice (restic).
+None for this plan once main's full run is green, except the owner's choice on the restic CVEs before this release reaches the demo (then: the backup, the picture's baseline, `deploy.ps1 -Tag <sha12>`, the 137 server checks, the comparison, smoke — P8).
