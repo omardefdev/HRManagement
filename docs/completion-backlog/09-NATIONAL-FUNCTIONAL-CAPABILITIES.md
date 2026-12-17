@@ -80,7 +80,7 @@
   - `20260731171000_EST001_Establishment.cs` migration
   - [`EST_001_ESTABLISHMENT.md`](../EST_001_ESTABLISHMENT.md)
   - `scripts/est001-validate.ps1`؛ `Est001EstablishmentTests`
-  - PLAN-74: تعريف واحد لـ«المنصب الحر» (`FundedPositionAvailability`: شاغر، بلا شاغل، بلا طلب تعيين مانع، بلا حجز ترفيع، وسنة الموازنة) يقرؤه التعيين والإنهاء والإعادة والترفيع؛ حجز الترفيع (`PromotionPositionHolds`، حجز واحد لكل طلب ومنصب محجوز مرة واحدة بفهرسين فريدين، وقفل صف المنصب الذي يأخذه طلب التعيين أيضاً)؛ الإشغال بالترفيع يُخلي المنصب السابق في حفظ واحد. الدليل: `Mov074PositionHoldPostgresTests` وAC-MOV-74 = Pass في تشغيل الـ PR (رقمه في [reports/plan74-final-report.md](../../reports/plan74-final-report.md)). ([EST_001_ESTABLISHMENT.md](../EST_001_ESTABLISHMENT.md))
+  - PLAN-74: تعريف واحد لـ«المنصب الحر» (`FundedPositionAvailability`: شاغر، بلا شاغل، بلا طلب تعيين مانع، بلا حجز ترفيع، وسنة الموازنة) يقرؤه التعيين والإنهاء والإعادة والترفيع؛ حجز الترفيع (`PromotionPositionHolds`، حجز واحد لكل طلب ومنصب محجوز مرة واحدة بفهرسين فريدين، وقفل صف المنصب الذي يأخذه طلب التعيين أيضاً)؛ الإشغال بالترفيع يُخلي المنصب السابق في حفظ واحد. الدليل: `Mov074PositionHoldPostgresTests` وAC-MOV-74 = Pass في تشغيل الـ PR [ci 50009498515](https://github.com/omardefdev/HRManagement/actions/runs/50009498515) ([reports/plan74-final-report.md](../../reports/plan74-final-report.md)). ([EST_001_ESTABLISHMENT.md](../EST_001_ESTABLISHMENT.md))
 
 ## HCM-001 — التوظيف والاختيار وتجربة المرشح
 

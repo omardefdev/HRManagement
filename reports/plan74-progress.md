@@ -149,5 +149,9 @@ Finished (UTC) P6: 2026-12-17T01:00:43Z
   - **Not deployed: the demo still runs 1b56b51a4c4b, unchanged** (backup taken, nothing else written).
   - The ways out are the owner's (BLOCKED for the deploy only): (1) rebuild restic 0.20.0 from source in `docker/backup/Dockerfile` with a pinned, patched Go toolchain and x/net 0.64.0 — a change to OPS-070's backup image, tested by its restore drill (prodlike-restore), as its own small PR; (2) wait for restic's next release and re-pin; (3) a dated Trivy exception for these CVEs — an allowlist entry this plan may not add. Not taken: the documented emergency build on the server (it skips the gate).
 
+## P7/P9 — the PR's green run, the documents
+- 08:23Z the fix pushed (469f1adf): PR #80's second run **ci 50009498515 — green, 20/20** at 09:37Z (prodlike 49m53s; main group 137/137; AC-MOV-74a..g Pass in its artifact; AC-MOV-72 and AC-MSG-40 all Pass). Finished (UTC) P7: 2026-12-17T09:37Z.
+- The report (`reports/plan74-final-report.md`) and the documents name that run (the gap study ×3, the verification, the cards PAY-001, FUN-003, EST-001); the runbook says the release is not deployed yet and why.
+
 ## Next step
-The 74g fix (second approver's own session) → unit suite + format → commit with this file → push release/plan-74 → PR #80's new run; merge when every check is green (`gh pr merge 80 --merge`), then main's full run, the final report and the merge note. The demo's deploy waits for the owner's choice on the restic CVEs (P8 above); the demo stays on 1b56b51a4c4b.
+Commit the report and the documents → push → wait for PR #80's checks → `gh pr merge 80 --merge` → main's push run and a full run (`gh workflow run ci.yml --ref main`) → the merge note on the local branch docs/plan-74-merge-note → remove the holds, stop keep-awake (PID 22628) → the Arabic summary. The demo's deploy waits for the owner's choice (restic).
