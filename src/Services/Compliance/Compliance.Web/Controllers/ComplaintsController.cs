@@ -9,6 +9,7 @@ using Compliance.Domain.Entities;
 using Compliance.Domain.Enums;
 using Compliance.Domain.Services;
 using Compliance.Infrastructure.Data;
+using Compliance.Web.Models;
 using HRManagement.SharedKernel.ViewModels;
 
 namespace Compliance.Web.Controllers;
@@ -33,20 +34,32 @@ public class ComplaintsController(ComplianceDbContext db, IPublishEndpoint _publ
             .ToListAsync());
     }
 
-    public IActionResult Create() => View(new Complaint { FiledAt = DateTime.UtcNow });
+    public IActionResult Create() => View(new ComplaintInput { FiledAt = DateTime.UtcNow });
 
+    /// <summary>
+    /// PLAN-75 (P-9, G-ER-08): the form binds <see cref="ComplaintInput"/>. The id, the status, the investigator, the protected reporter's id,
+    /// the resolution and the cancellation fields are the server's; <see cref="Assign"/> with its guard is the only way to assign.
+    /// </summary>
     [Authorize(Policy = HrManagementPolicies.ComplianceWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(Complaint model)
+    public async Task<IActionResult> Create(ComplaintInput input)
     {
         if (!ModelState.IsValid)
-            return View(model);
+            return View(input);
 
-        model.Status = ComplaintStatus.Open;
-        model.Id = Guid.NewGuid();
-        if (model.IsAnonymous && !model.ReporterProtectedId.HasValue)
-            model.ReporterProtectedId = ParseUserId(User);
+        var model = new Complaint
+        {
+            Id = Guid.NewGuid(),
+            FiledBy = input.FiledBy!.Trim(),
+            Against = input.Against,
+            Subject = input.Subject!.Trim(),
+            Description = input.Description,
+            FiledAt = input.FiledAt == default ? DateTime.UtcNow : input.FiledAt,
+            IsAnonymous = input.IsAnonymous,
+            Status = ComplaintStatus.Open,
+            ReporterProtectedId = input.IsAnonymous ? ParseUserId(User) : null
+        };
         db.Complaints.Add(model);
         await db.SaveChangesAsync();
 
