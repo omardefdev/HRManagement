@@ -83,19 +83,24 @@ public class Phase4Tests
         Assert.False(DisciplinaryWorkflowRules.CanIssue(AppealStatus.Decided));
     }
 
+    /// <summary>PLAN-75 (P-8): the flag of PLAN-46 is gone; an appeal is recorded for a notified decision inside its window.</summary>
     [Fact]
-    public void DisciplinaryWorkflow_CanAppeal_OnlyWhenNone()
+    public void DisciplinaryWorkflow_CanAppeal_OnlyANotifiedDecisionInsideItsWindow()
     {
-        Assert.True(DisciplinaryWorkflowRules.CanAppeal(AppealStatus.None, DisciplinaryApprovalStatus.Approved));
-        Assert.False(DisciplinaryWorkflowRules.CanAppeal(AppealStatus.Pending, DisciplinaryApprovalStatus.Approved));
+        var today = new DateOnly(2027, 3, 10);
+        Assert.Null(DisciplinaryDecisionRules.CheckAppealWindow(DisciplinaryDecisionState.Notified, today, today));
+        Assert.NotNull(DisciplinaryDecisionRules.CheckAppealWindow(DisciplinaryDecisionState.AwaitingNotification, null, today));
+        Assert.NotNull(DisciplinaryDecisionRules.CheckAppealWindow(DisciplinaryDecisionState.Appealed, today, today));
     }
 
+    /// <summary>PLAN-75 (P-8): only an appealed decision is decided — final (upheld or modified) or annulled (revoked).</summary>
     [Fact]
-    public void DisciplinaryWorkflow_CanDecide_OnlyWhenPending()
+    public void DisciplinaryWorkflow_CanDecide_OnlyAnAppealedDecision()
     {
-        Assert.True(DisciplinaryWorkflowRules.CanDecide(AppealStatus.Pending, DisciplinaryApprovalStatus.Approved));
-        Assert.False(DisciplinaryWorkflowRules.CanDecide(AppealStatus.None, DisciplinaryApprovalStatus.Approved));
-        Assert.False(DisciplinaryWorkflowRules.CanDecide(AppealStatus.Decided, DisciplinaryApprovalStatus.Approved));
+        Assert.True(DisciplinaryDecisionRules.CanMove(DisciplinaryDecisionState.Appealed, DisciplinaryDecisionState.Final));
+        Assert.True(DisciplinaryDecisionRules.CanMove(DisciplinaryDecisionState.Appealed, DisciplinaryDecisionState.Annulled));
+        Assert.False(DisciplinaryDecisionRules.CanMove(DisciplinaryDecisionState.Notified, DisciplinaryDecisionState.Annulled));
+        Assert.False(DisciplinaryDecisionRules.CanMove(DisciplinaryDecisionState.Final, DisciplinaryDecisionState.Annulled));
     }
 
     [Fact]

@@ -30,4 +30,6 @@ public static class AdvisoryLockKeys
     public const long LeaveBalanceReconciliation = 4_001_016;
     /// <summary>PLAN-71: HR.Contracts, the daily opening (and closing) of the leave year for every employee in service.</summary>
     public const long LeaveYearOpening = 4_001_017;
+    /// <summary>PLAN-75: Compliance, the finality of notified disciplinary decisions whose appeal window has ended.</summary>
+    public const long DisciplinaryFinality = 4_001_018;
 }

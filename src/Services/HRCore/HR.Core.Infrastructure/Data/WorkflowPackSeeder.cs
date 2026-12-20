@@ -81,7 +81,17 @@ public static class WorkflowPackSeeder
             (1, "مراجعة الموارد البشرية", "hr-core"), (2, "اعتماد صاحب الصلاحية", "hr-management-approver")),
         new(Guid.Parse("f0050019-0019-4000-8000-000000000019"), "SEPARATION-APPROVAL-SENSITIVE", "اعتماد إنهاء خدمة حساس", "SeparationRecord",
             "PLAN-60: disciplinary or judicial separation — HR's review, compliance, then the authority; distinct approvers",
-            (1, "مراجعة الموارد البشرية", "hr-core"), (2, "مراجعة الامتثال", "compliance"), (3, "اعتماد صاحب الصلاحية", "hr-management-approver"))
+            (1, "مراجعة الموارد البشرية", "hr-core"), (2, "مراجعة الامتثال", "compliance"), (3, "اعتماد صاحب الصلاحية", "hr-management-approver")),
+        // PLAN-75 (D-75-1): the disciplinary chain follows the penalty, owned by Compliance (DisciplinaryApprovalOutcomeConsumer) as
+        // DISCIPLINARY-APPROVAL is. Seeded as PLAN-60 seeded its second code: version 1 with the full chain, raised back if a later version
+        // loses a role (EnsureCrossServiceChainsAsync).
+        new(Guid.Parse("f0050020-0020-4000-8000-000000000020"), "DISCIPLINARY-APPROVAL-MAJOR", "إجراء تأديبي جسيم", "DisciplinaryAction",
+            "PLAN-75: a suspension (and a penalty with no name of its own) — compliance, the administrative approver, then the final authority; distinct approvers",
+            (1, "مراجعة امتثال", "compliance"), (2, "اعتماد إداري", "hr-management-approver"), (3, "اعتماد السلطة التأديبية", "er-decision-authority")),
+        new(Guid.Parse("f0050021-0021-4000-8000-000000000021"), "DISCIPLINARY-APPROVAL-DISMISSAL", "قرار فصل تأديبي", "DisciplinaryAction",
+            "PLAN-75: a dismissal — compliance, the legal review, the administrative approver, then the final authority; distinct approvers",
+            (1, "مراجعة امتثال", "compliance"), (2, "مراجعة قانونية", "hr-admin"), (3, "اعتماد إداري", "hr-management-approver"),
+            (4, "اعتماد السلطة التأديبية", "er-decision-authority"))
     ];
 
     /// <summary>
@@ -109,7 +119,10 @@ public static class WorkflowPackSeeder
         "DISCIPLINARY-APPROVAL",
         // PLAN-60: one person never takes two steps of one separation.
         "SEPARATION-APPROVAL",
-        "SEPARATION-APPROVAL-SENSITIVE"
+        "SEPARATION-APPROVAL-SENSITIVE",
+        // PLAN-75 (D-75-1): every approver of a suspension's or a dismissal's chain is a different person.
+        "DISCIPLINARY-APPROVAL-MAJOR",
+        "DISCIPLINARY-APPROVAL-DISMISSAL"
     };
 
     public static async Task SeedAsync(HRCoreDbContext db, CancellationToken ct = default)
@@ -385,17 +398,51 @@ public static class WorkflowPackSeeder
         }
     ];
 
+    /// <summary>PLAN-75 (D-75-1): a suspension and «other» — compliance, the administrative approver, then the final authority.</summary>
+    public static IReadOnlyList<WorkflowStepSnapshot> MajorDisciplinaryChain { get; } =
+    [
+        new WorkflowStepSnapshot { Level = 1, Name = "مراجعة امتثال", StepType = WorkflowStepType.Approval, RoleRequired = HrManagementRoles.Compliance },
+        new WorkflowStepSnapshot
+        {
+            Level = 2, Name = "اعتماد إداري", StepType = WorkflowStepType.Approval, RoleRequired = HrManagementRoles.HrManagementApprover
+        },
+        new WorkflowStepSnapshot
+        {
+            Level = 3, Name = "اعتماد السلطة التأديبية", StepType = WorkflowStepType.Approval, RoleRequired = HrManagementRoles.ErDecisionAuthority
+        }
+    ];
+
+    /// <summary>
+    /// PLAN-75 (D-75-1): a dismissal — compliance, the legal review (hr-admin until a legal officer's role exists), the administrative
+    /// approver, then the final authority.
+    /// </summary>
+    public static IReadOnlyList<WorkflowStepSnapshot> DismissalChain { get; } =
+    [
+        new WorkflowStepSnapshot { Level = 1, Name = "مراجعة امتثال", StepType = WorkflowStepType.Approval, RoleRequired = HrManagementRoles.Compliance },
+        new WorkflowStepSnapshot { Level = 2, Name = "مراجعة قانونية", StepType = WorkflowStepType.Approval, RoleRequired = HrManagementRoles.Admin },
+        new WorkflowStepSnapshot
+        {
+            Level = 3, Name = "اعتماد إداري", StepType = WorkflowStepType.Approval, RoleRequired = HrManagementRoles.HrManagementApprover
+        },
+        new WorkflowStepSnapshot
+        {
+            Level = 4, Name = "اعتماد السلطة التأديبية", StepType = WorkflowStepType.Approval, RoleRequired = HrManagementRoles.ErDecisionAuthority
+        }
+    ];
+
     /// <summary>
     /// PLAN-46: raises the card and the discipline to their chains at every start, inside the tenant (a migration sees no row under forced
     /// row security). As with custody, a later version with the same roles is left alone: <c>workflow-admin</c> may have renamed a step.
-    /// PLAN-60 adds the separation's two chains: a later version that lost one of D-SEP-4's roles is raised back.
+    /// PLAN-60 adds the separation's two chains: a later version that lost one of D-SEP-4's roles is raised back. PLAN-75 adds the
+    /// suspension's and the dismissal's chains the same way.
     /// </summary>
     public static async Task EnsureCrossServiceChainsAsync(HRCoreDbContext db, CancellationToken ct = default)
     {
         foreach (var (code, chain) in new[]
                  {
                      ("ID-CARD-ISSUANCE", CardChain), ("DISCIPLINARY-APPROVAL", DisciplinaryChain),
-                     ("SEPARATION-APPROVAL", SeparationChain), ("SEPARATION-APPROVAL-SENSITIVE", SensitiveSeparationChain)
+                     ("SEPARATION-APPROVAL", SeparationChain), ("SEPARATION-APPROVAL-SENSITIVE", SensitiveSeparationChain),
+                     ("DISCIPLINARY-APPROVAL-MAJOR", MajorDisciplinaryChain), ("DISCIPLINARY-APPROVAL-DISMISSAL", DismissalChain)
                  })
         {
             var latest = (await db.WorkflowDefinitions

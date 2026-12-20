@@ -3,6 +3,12 @@
 @{
     ViewData["Title"] = "تفاصيل الإجراء التأديبي";
     var employeeName = ViewBag.EmployeeName as string ?? "غير متاح";
+    var appeal = ViewBag.Appeal as DisciplinaryAppeal;
+    var today = ViewBag.Today as DateOnly? ?? DateOnly.FromDateTime(DateTime.UtcNow);
+    var beforeTheRule = Model.ApprovalStatus == DisciplinaryApprovalStatus.Approved && Model.DecisionState == DisciplinaryDecisionState.None;
+    var executed = Model.OutcomePublishedAt is not null || Model.ApprovedBeforeEngine;
+    var canNotify = DisciplinaryDecisionRules.CanMove(Model.DecisionState, DisciplinaryDecisionState.Notified);
+    var canAppeal = appeal is null && DisciplinaryDecisionRules.CheckAppealWindow(Model.DecisionState, Model.AppealDeadline, today) is null;
 }
 
 <div class="card">
@@ -18,6 +24,11 @@
             <dt class="col-sm-3">حالة الاعتماد</dt>
             <dd class="col-sm-9"><span class="badge text-bg-info" data-approval-status="@Model.ApprovalStatus">@Html.HrEnumDisplay(Model.ApprovalStatus)</span>
                 @if (Model.ApprovedBeforeEngine) { <span class="text-muted small">(صدر قبل ربط الاعتماد)</span> }</dd>
+            @if (!string.IsNullOrWhiteSpace(Model.ApprovalWorkflowCode))
+            {
+                <dt class="col-sm-3">سلسلة الاعتماد</dt>
+                <dd class="col-sm-9" data-approval-chain="@Model.ApprovalWorkflowCode">@DisciplinaryWorkflowRules.ChainLabel(Model.ApprovalWorkflowCode)</dd>
+            }
             @if (!string.IsNullOrWhiteSpace(Model.RejectionReason))
             {
                 <dt class="col-sm-3">سبب الرفض</dt>
@@ -25,27 +36,44 @@
             }
             <dt class="col-sm-3">الموظف</dt>
             <dd class="col-sm-9">@employeeName</dd>
+            <dt class="col-sm-3">التحقيق</dt>
+            <dd class="col-sm-9" data-inquiry-id="@Model.InquiryId">
+                @if (ViewBag.Inquiry is DisciplinaryInquiry inquiry)
+                {
+                    <a asp-controller="DisciplinaryInquiries" asp-action="Details" asp-route-id="@inquiry.Id">@inquiry.Subject</a>
+                    <text> — @Html.HrEnumDisplay(inquiry.Status)</text>
+                    @if (inquiry.Hearing is { } hearing)
+                    {
+                        <text> — @Html.HrEnumDisplay(hearing)</text>
+                    }
+                }
+                else
+                {
+                    <span class="text-muted">لا تحقيق: لا يُقدَّم القرار قبل ربطه بتحقيق مغلق بمحضر</span>
+                }
+            </dd>
             <dt class="col-sm-3">نوع الإجراء</dt>
-            <dd class="col-sm-9">@Html.HrEnumDisplay(Model.ActionType)</dd>
+            <dd class="col-sm-9">@Html.HrEnumDisplay(Model.ActionType)
+                @if (Model.EffectiveActionType is { } effective)
+                {
+                    <span class="badge text-bg-warning" data-effective-type="@effective">عُدّل بالاستئناف إلى: @Html.HrEnumDisplay(effective)</span>
+                }</dd>
             <dt class="col-sm-3">صادر من</dt>
             <dd class="col-sm-9">@Html.HrUserName(Model.IssuedBy)</dd>
             <dt class="col-sm-3">تاريخ الإصدار</dt>
             <dd class="col-sm-9">@Html.HrDate(Model.IssuedAt)</dd>
             <dt class="col-sm-3">ملاحظات</dt>
             <dd class="col-sm-9">@(Model.Notes ?? "—")</dd>
-            <dt class="col-sm-3">حالة الاستئناف</dt>
-            <dd class="col-sm-9">
-                @{
-                    var appealBadge = Model.AppealStatus switch
-                    {
-                        AppealStatus.None => "text-bg-secondary",
-                        AppealStatus.Pending => "text-bg-warning",
-                        AppealStatus.Decided => "text-bg-success",
-                        _ => "text-bg-secondary"
-                    };
-                }
-                <span class="badge @appealBadge">@Html.HrEnumDisplay(Model.AppealStatus)</span>
-            </dd>
+            @if (beforeTheRule)
+            {
+                <dt class="col-sm-3">حالة الاستئناف (قبل القاعدة)</dt>
+                <dd class="col-sm-9">@Html.HrEnumDisplay(Model.AppealStatus)</dd>
+            }
+            @if (Model.ExpeditedExecution)
+            {
+                <dt class="col-sm-3">تنفيذ معجّل</dt>
+                <dd class="col-sm-9" data-expedited="true">@Model.ExpeditedReason</dd>
+            }
             <dt class="col-sm-3">الشكوى المصدر</dt>
             <dd class="col-sm-9">
                 @if (Model.ComplaintId.HasValue)
@@ -79,39 +107,129 @@
     </div>
 </div>
 
-<div class="row">
-    @if (DisciplinaryWorkflowRules.CanAppeal(Model.AppealStatus, Model.ApprovalStatus))
-    {
-        <div class="col-md-6">
-            <div class="card">
-                <div class="card-header"><h5 class="mb-0">تقديم استئناف</h5></div>
-                <div class="card-body">
-                    <form asp-action="Appeal" asp-route-id="@Model.Id" method="post">
-                        @Html.AntiForgeryToken()
-                        <button type="submit" class="btn btn-warning btn-sm">تقديم استئناف</button>
-                    </form>
-                </div>
-            </div>
-        </div>
-    }
-
-    @if (DisciplinaryWorkflowRules.CanDecide(Model.AppealStatus, Model.ApprovalStatus))
-    {
-        <div class="col-md-6">
-            <div class="card">
-                <div class="card-header"><h5 class="mb-0">البت في الاستئناف</h5></div>
-                <div class="card-body">
-                    <form asp-action="DecideAppeal" asp-route-id="@Model.Id" method="post">
-                        @Html.AntiForgeryToken()
-                        <div class="mb-3 mb-2">
-                            <textarea name="decision" class="form-control" rows="3" placeholder="نص القرار" required></textarea>
-                        </div>
-                        <button type="submit" class="btn btn-success btn-sm">إصدار القرار</button>
-                    </form>
-                </div>
-            </div>
-        </div>
-    }
+<div class="card mt-3">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">دورة القرار</h5>
+        <span class="badge text-bg-primary" data-decision-state="@Model.DecisionState">@Html.HrEnumDisplay(Model.DecisionState)</span>
+    </div>
+    <div class="card-body">
+        @if (beforeTheRule)
+        {
+            <p class="text-muted" data-before-rule="true">قرار سابق لقاعدة التبليغ: لا يُعاد نشر أثره ولا يُعاد فتحه.</p>
+        }
+        <dl class="row">
+            <dt class="col-sm-3">التبليغ</dt>
+            <dd class="col-sm-9" data-notified-on="@Html.HrDateInputValue(Model.NotifiedOn)">
+                @if (Model.NotifiedOn is DateOnly notified)
+                {
+                    @Html.HrDate(notified)
+                    <text> — </text>@Html.HrEnumDisplay(Model.NotificationMethod)
+                    @if (Model.NotificationRefused)
+                    {
+                        <text> — امتناع عن الاستلام بشاهدين: @Model.RefusalWitnessOne، @Model.RefusalWitnessTwo</text>
+                    }
+                    else
+                    {
+                        <text> — استلمه الموظف</text>
+                    }
+                }
+                else
+                {
+                    <text>—</text>
+                }
+            </dd>
+            <dt class="col-sm-3">نهاية مهلة الاستئناف</dt>
+            <dd class="col-sm-9" data-appeal-deadline="@Html.HrDateInputValue(Model.AppealDeadline)">
+                @Html.HrDate(Model.AppealDeadline)
+                @if (Model.AppealDeadline is not null)
+                {
+                    <span class="badge text-bg-warning">مؤقتة حتى اعتماد الكتالوج القانوني</span>
+                }
+            </dd>
+            <dt class="col-sm-3">نشر الأثر</dt>
+            <dd class="col-sm-9" data-effect-published="@(executed ? "true" : "false")">@(executed ? "نُشر الأثر للجهات المنفِّذة" : "لا أثر قبل صيرورة القرار نهائياً")</dd>
+        </dl>
+        @if (appeal is not null)
+        {
+            <h6>الاستئناف</h6>
+            <dl class="row" data-appeal-id="@appeal.Id">
+                <dt class="col-sm-3">الأسباب</dt>
+                <dd class="col-sm-9">@appeal.Grounds</dd>
+                <dt class="col-sm-3">النتيجة</dt>
+                <dd class="col-sm-9" data-appeal-outcome="@(appeal.Outcome?.ToString() ?? "")">@Html.HrEnumDisplay(appeal.Outcome, "بانتظار البتّ")</dd>
+                @if (appeal.Reasoning is { } reasoning)
+                {
+                    <dt class="col-sm-3">التعليل</dt>
+                    <dd class="col-sm-9">@reasoning</dd>
+                }
+            </dl>
+            @if (appeal.EffectPublishedBefore && appeal.Outcome is AppealOutcome.Modified or AppealOutcome.Revoked)
+            {
+                <p class="alert alert-warning" data-manual-reversal="true">نُفّذ معجّلاً قبل البتّ في الاستئناف؛ تُعكس آثاره يدوياً لدى الجهات المنفِّذة</p>
+            }
+        }
+    </div>
 </div>
+
+@if (canNotify)
+{
+    ViewData["FileUploadName"] = "DocumentFileId";
+    ViewData["FileUploadLabel"] = "وثيقة التبليغ أو محضر الامتناع";
+    <div class="card mt-3">
+        <div class="card-header"><h5 class="mb-0">تسجيل التبليغ</h5></div>
+        <div class="card-body">
+            <form asp-action="Notify" asp-route-id="@Model.Id" method="post">
+                @Html.AntiForgeryToken()
+                <div class="mb-3">
+                    <label class="form-label" for="NotifiedOn">تاريخ التبليغ</label>
+                    <input type="date" name="NotifiedOn" id="NotifiedOn" class="form-control" max="@Html.HrDateInputValue(today)" required />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="Method">طريقة التبليغ</label>
+                    <select name="Method" id="Method" class="form-select" asp-items="Html.GetEnumSelectList<DisciplinaryNotificationMethod>()"></select>
+                </div>
+                <div class="form-check mb-3">
+                    <input type="checkbox" name="Refused" id="Refused" value="true" class="form-check-input" />
+                    <label class="form-check-label" for="Refused">امتنع الموظف عن الاستلام (يُسجَّل بشاهدين)</label>
+                </div>
+                <div class="row">
+                    <div class="col-md-6 mb-3"><label class="form-label" for="WitnessOne">الشاهد الأول</label><input name="WitnessOne" id="WitnessOne" class="form-control" maxlength="200" /></div>
+                    <div class="col-md-6 mb-3"><label class="form-label" for="WitnessTwo">الشاهد الثاني</label><input name="WitnessTwo" id="WitnessTwo" class="form-control" maxlength="200" /></div>
+                </div>
+                @await Html.PartialAsync("_FileUploadWidget", (Guid?)null)
+                <button type="submit" class="btn btn-primary btn-sm">تسجيل التبليغ</button>
+            </form>
+        </div>
+    </div>
+}
+
+@if (canAppeal)
+{
+    <div class="card mt-3">
+        <div class="card-header"><h5 class="mb-0">تسجيل استئناف عن الموظف (حتى @Html.HrDate(Model.AppealDeadline))</h5></div>
+        <div class="card-body">
+            <form asp-action="Appeal" asp-route-id="@Model.Id" method="post">
+                @Html.AntiForgeryToken()
+                <div class="mb-3">
+                    <label class="form-label" for="Appellant">المستأنِف</label>
+                    <select name="Appellant" id="Appellant" class="form-select" asp-items="Html.GetEnumSelectList<AppealAppellant>()"></select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="RepresentativeName">اسم الوكيل (للوكيل فقط)</label>
+                    <input name="RepresentativeName" id="RepresentativeName" class="form-control" maxlength="200" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="RepresentationProofFileId">معرّف وثيقة الوكالة في مخزن الملفات (للوكيل فقط)</label>
+                    <input name="RepresentationProofFileId" id="RepresentationProofFileId" class="form-control" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="Grounds">أسباب الاستئناف</label>
+                    <textarea name="Grounds" id="Grounds" class="form-control" rows="3" maxlength="2000" required></textarea>
+                </div>
+                <button type="submit" class="btn btn-warning btn-sm">تسجيل الاستئناف</button>
+            </form>
+        </div>
+    </div>
+}
 
 <a asp-action="Index" class="btn btn-secondary mt-3">العودة</a>

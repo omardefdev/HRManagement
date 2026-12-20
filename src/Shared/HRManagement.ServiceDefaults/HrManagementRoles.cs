@@ -64,13 +64,25 @@ public static class HrManagementRoles
     /// <summary>PLAN-47 (D-POL-3): publishes policy versions it did not edit. No default holder; hr-management-approver and admin publish too.</summary>
     public const string PolicyApprover = "policy-approver";
 
+    /// <summary>
+    /// PLAN-75 (D-ER-5): inquires into the disciplinary matters assigned to him (by his employee, the <c>employee_id</c> claim) and closes
+    /// them with the record of the hearing or the waiver. Reaches the inquiries' list, details and closing in Compliance, nothing else.
+    /// </summary>
+    public const string ErInvestigator = "er-investigator";
+
+    /// <summary>
+    /// PLAN-75 (D-ER-5): the final authority of a suspension and a dismissal (the last step of their chains in HR.Core's inbox), and the
+    /// one who decides an appeal he took no part in. Reaches the inbox and Compliance's appeals' pages, nothing else.
+    /// </summary>
+    public const string ErDecisionAuthority = "er-decision-authority";
+
     /// <summary>Every role above: what a workflow step may name (PLAN-43).</summary>
     public static readonly IReadOnlyList<string> All =
     [
         Admin, HrCore, HrCoreSupervisory, HrCoreExecutive, HrContracts, HrHealth, HrHealthClinical, HrMovements, HrTraining,
         Payroll, PayrollProcessor, PayrollApprover, PayrollPoster, PayrollReverser, IdCard, RecordsArchive, AdminLogistics,
         ItInfra, DevAnalytics, Compliance, AuthDirectory, FileStorage, HrManagementApprover, BranchManager, HrEmployee,
-        PlatformAdmin, Auditor, HrExamMarker, WorkflowAdmin, PolicyAuthor, PolicyApprover
+        PlatformAdmin, Auditor, HrExamMarker, WorkflowAdmin, PolicyAuthor, PolicyApprover, ErInvestigator, ErDecisionAuthority
     ];
 }
 
@@ -152,6 +164,22 @@ public static class HrManagementPolicies
     public const string AuthDirectoryApprove = "AuthDirectory.Approve";
     /// <summary>PLAN-62: the leavers' reconciliation on demand and the identity drift report (roles configurable, D-51-2).</summary>
     public const string AuthDirectoryLeaverReconcile = "AuthDirectory.LeaverReconcile";
+
+    /// <summary>
+    /// PLAN-75 (P-5): the disciplinary inquiries' list and details: the module's users, and the investigator, who sees the inquiries
+    /// assigned to his employee only (the controller filters). Used through <see cref="ModulePolicyOverrideAttribute"/>; the gateway opens
+    /// only the named paths (<see cref="GatewayComplianceErPaths"/>).
+    /// </summary>
+    public const string ComplianceInquiryAccess = "Compliance.InquiryAccess";
+
+    /// <summary>PLAN-75 (P-4): closing an inquiry: the investigator, and only the one assigned to it (the controller checks his employee).</summary>
+    public const string ComplianceInquiryClose = "Compliance.InquiryClose";
+
+    /// <summary>PLAN-75 (P-8): the appeals' list and details: the module's users, and the final authority.</summary>
+    public const string ComplianceAppealAccess = "Compliance.AppealAccess";
+
+    /// <summary>PLAN-75 (P-8): deciding an appeal: the final authority, never one who took part in the decision (the service's rule).</summary>
+    public const string ComplianceAppealDecide = "Compliance.AppealDecide";
 
     /// <summary>PLAN-51 (decision 4): the DSAR requests of Compliance, formerly <c>[Authorize(Roles = compliance,platform-admin)]</c>.</summary>
     public const string ComplianceDsar = "Compliance.Dsar";

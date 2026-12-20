@@ -343,6 +343,40 @@
       "enabled": true
     },
     {
+      "id": "a-er-investigator",
+      "username": "acc-a-er-investigator",
+      "passwordEnv": "ACCEPTANCE_A_ER_INVESTIGATOR_PASSWORD",
+      "roles": [
+        "er-investigator"
+      ],
+      "tenantCode": "AGENCY-A",
+      "tenantId": "a0000001-0000-4000-8000-000000000001",
+      "employeeSiteCode": "HQ",
+      "employeeOrdinal": 51,
+      "purpose": "PLAN-75 (D-ER-5): the investigator of AC-ER-75 - closes the inquiries assigned to his employee with the record of the hearing; reaches the inquiries' pages of Compliance and nothing else, and never approves the decision his inquiry backs",
+      "scenarios": [
+        "AC-ER-75"
+      ],
+      "enabled": true
+    },
+    {
+      "id": "a-er-authority",
+      "username": "acc-a-er-authority",
+      "passwordEnv": "ACCEPTANCE_A_ER_AUTHORITY_PASSWORD",
+      "roles": [
+        "er-decision-authority"
+      ],
+      "tenantCode": "AGENCY-A",
+      "tenantId": "a0000001-0000-4000-8000-000000000001",
+      "employeeSiteCode": "HQ",
+      "employeeOrdinal": 52,
+      "purpose": "PLAN-75 (D-ER-5): the final authority of AC-ER-75 - the last step of a suspension's and a dismissal's chain in HR.Core's inbox, and the decider of an appeal he took no part in; reaches the inbox and Compliance's appeals' pages only",
+      "scenarios": [
+        "AC-ER-75"
+      ],
+      "enabled": true
+    },
+    {
       "id": "a-movements",
       "username": "acc-a-movements",
       "passwordEnv": "ACCEPTANCE_A_MOVEMENTS_PASSWORD",

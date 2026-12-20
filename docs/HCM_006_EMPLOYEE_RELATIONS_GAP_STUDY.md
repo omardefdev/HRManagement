@@ -69,6 +69,7 @@
 ### 4.1 عوائق P0
 
 #### G-ER-01 — الإجراء التأديبي يصدر ويُنفَّذ بطلب واحد: لا تحقيق ولا اعتماد ولا فصل واجبات، ومسار `DISCIPLINARY-APPROVAL` يتيم
+- **الحالة:** ✅ أُغلقت في [PLAN-75](acceptance-plans/execution/PLAN-75-AGENT-PROMPT.md) (ER-A) — لا قرار تأديبي بلا تحقيق مغلق على الموظف نفسه بمحضر سماع أقوال أو تنازل موثق، يغلقه المحقق المكلَّف وحده (`er-investigator`)، ولكل تحقيق قرار واحد؛ وسلسلة الاعتماد بحسب الجزاء في المحرك (`DISCIPLINARY-APPROVAL` للإنذار، و`-MAJOR` للإيقاف و«أخرى»، و`-DISMISSAL` للفصل بمراجعة قانونية) تنتهي بالسلطة التأديبية `er-decision-authority`، والمُنشئ والمقدِّم والمحقق مستبعدون؛ والاعتماد لا ينشر شيئاً: تبليغ مسجَّل ثم مهلة استئناف ثم نهائية، ولا أثر قبلها إلا بتنفيذ معجّل مسبَّب اعتمدته السلسلة. الدليل: AC-ER-75a..f في مجلد `AC-ER-75` من تشغيل طلب الدمج.
 - **الدليل:**
   - [ComplianceExtendedControllers.cs:156-224](../src/Services/Compliance/Compliance.Web/Controllers/ComplianceExtendedControllers.cs): `Create` يحفظ الإجراء، ثم ينشر `IDisciplinaryActionTaken` فوراً (`:207-219`). لا حالة مسودة، ولا ربط إلزامي بشكوى محقَّق فيها، ولا سلطة إيقاع.
   - الحارس الوحيد تحصيل حاصل: `model.AppealStatus = AppealStatus.None;` (`:166`) ثم `if (!DisciplinaryWorkflowRules.CanIssue(model.AppealStatus))` (`:167`). و`CanIssue` يعيد `status == AppealStatus.None` ([DisciplinaryWorkflowRules.cs:7-8](../src/Services/Compliance/Compliance.Domain/Services/DisciplinaryWorkflowRules.cs))، فهو صحيح دائماً. أما ادعاء «إصدار تأديب أثناء Appeal Pending ← CanIssue يرفض» ([FUN_004_EXCEPTION_PATHS.md:11](FUN_004_EXCEPTION_PATHS.md)) فلا يفحص استئنافات الموظف السابقة أصلاً.
@@ -156,6 +157,7 @@
 - **التحقق المطلوب:** موجب: المحقق المسند يرى المبلِّغ. سالب: مستخدم `compliance` آخر ← 403 على التفاصيل ولا يرى المبلِّغ. ملف التصدير لا يحوي اسم المبلِّغ المجهول. صف Dev.Analytics وعنوان الأرشيف بلا `Subject/Resolution`. وكل قراءة لتفاصيل الحالة تنتج سطر تدقيق.
 
 #### G-ER-06 — الاستئناف والتعديل بلا ضوابط وبلا أثر
+- **الحالة:** ⚠️ جزء القرار التأديبي في [PLAN-75](acceptance-plans/execution/PLAN-75-AGENT-PROMPT.md) — استئناف مسجَّل ضمن مهلته (15 يوماً مؤقتة) يبتّ فيه صاحب سلطة لم يشارك في القرار، بنتيجة مهيكلة: تأييد أو تعديل إلى جزاء أخف فقط أو إلغاء، وأثرها في النشر (`IDisciplinaryAppealDecided`). الدليل: AC-ER-75d. عكس أثر منفَّذ بعد الاستئناف: PLAN-76؛ واستئناف الشكوى: الموجة 2B.
 - **الدليل:**
   - [ComplianceExtendedControllers.cs:281-294](../src/Services/Compliance/Compliance.Web/Controllers/ComplianceExtendedControllers.cs): `Appeal` يقدّمه موظف `compliance` نيابة عن الموظف، بلا نص ولا مهلة ولا تاريخ.
   - `DecideAppeal` (`:296-310`) يلحق نصاً حراً بالملاحظات (`entity.Notes = … $"\n[قرار الاستئناف]: {decision}"`، `:306`). لا نتيجة مهيكلة (تثبيت/تعديل/إلغاء)، ولا حدث، فيبقى الخصم أو تعطيل ملف الأجر قائماً حتى لو أُلغيت العقوبة. ولا فصل بين مُصدِر القرار ومن يبت في استئنافه.
@@ -171,6 +173,7 @@
 - **التحقق المطلوب:** موجب: استئناف ضمن المهلة ← قرار «إلغاء» من جهة مختلفة ← إلغاء الخصم غير المطبق، أو تسوية بقيمته إن طُبق. سالب: استئناف بعد المهلة ← رفض. البت من المقرِّر نفسه ← رفض. POST `Edit` على قرار `Decided` ← رفض دون تغيير.
 
 #### G-ER-07 — التحقيق في الشكوى: الحالات لا تفرض الخطوات، ولا فصل بين المحقق والمقرِّر، ولا سماع أقوال
+- **الحالة:** ⚠️ جزء القرار التأديبي في [PLAN-75](acceptance-plans/execution/PLAN-75-AGENT-PROMPT.md) — القرار يشترط تحقيقاً مغلقاً على الموظف نفسه، والمحقق موظف غير المحقَّق معه لا يعتمد القرار، ويغلق التحقيق وحده بمحضر سماع الأقوال أو التنازل. الدليل: AC-ER-75a. آلة حالات الشكوى وحق الدفاع الكامل والمواعيد: ER-C (الموجة 2B).
 - **الدليل:**
   - [ComplaintsController.cs:137-152](../src/Services/Compliance/Compliance.Web/Controllers/ComplaintsController.cs): `StartInvestigation` يبدأ من `Open` دون محقق مسند.
   - `Resolve` (`:154-183`) يحلّ دون التحقق من إنجاز الخطوات الإلزامية في القائمة. `EvidenceCollected` مُعلَّمة `IsRequired=true` و`SlaHours=168` ([InvestigationChecklistDefaults.cs:8-15](../src/Services/Compliance/Compliance.Domain/Services/InvestigationChecklistDefaults.cs))، لكن `IsRequired` لا يقرؤه أي سطر. و`Close` (`:185-202`) كذلك.
@@ -187,6 +190,7 @@
 - **التحقق المطلوب:** موجب: تحقيق بمحقق مستقل ← جلسة بمحضر ← توصية ← قرار. سالب: `Resolve` قبل `EvidenceCollected` ← رفض. إسناد المشكو منه أو المبلِّغ محققاً ← رفض. قرار على موظف غير المشكو منه ← رفض.
 
 #### G-ER-08 — ربط الكيانات مباشرة في كل متحكمات Compliance يتجاوز آلات الحالات، واختبار المعمارية لا يراها
+- **الحالة:** ⚠️ جزء التأديب والشكاوى في [PLAN-75](acceptance-plans/execution/PLAN-75-AGENT-PROMPT.md) — `DisciplinaryActions.Create` و`Edit` و`Complaints.Create` بنماذج إدخال، وقائمة Compliance في الاختبار المعماري 8 صفوف (كانت 11)، والمتحكمان الجديدان بنماذج إدخال منذ البداية. الدليل: AC-ER-75e. القضايا والنتائج والإحالات والتوصيات: ER-D (الموجة 2B).
 - **الدليل:**
   - كل إجراءات `Create`/`Edit` تربط كيان EF مباشرة: `Create(Complaint model)` ([ComplaintsController.cs:39](../src/Services/Compliance/Compliance.Web/Controllers/ComplaintsController.cs))، و`Create/Edit(LegalCase …)`، و`Create/Edit(DisciplinaryAction …)`، و`Create/Edit(AuditFinding …)`، و`Create/Edit(LegalReferral …)`، و`Create/Edit(ComplianceRecommendation …)` ([ComplianceExtendedControllers.cs:30, 65, 158, 266, 322, 349, 422, 448, 476, 508](../src/Services/Compliance/Compliance.Web/Controllers/ComplianceExtendedControllers.cs)).
   - أمثلة على أثر ذلك:

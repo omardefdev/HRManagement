@@ -188,6 +188,8 @@ services:
       # PLAN-46: the owner-side sweep of disciplinary approvals runs every minute.
       WorkflowApproval__Sweep__IntervalMinutes: "1"
       WorkflowApproval__Sweep__StaleAfterMinutes: "2"
+      # PLAN-75 (P-10): the disciplinary finality job passes every minute (60 by default); the appeal window itself is never shortened.
+      Discipline__Finality__IntervalMinutes: "1"
 
   auth-directory-web:
     environment:

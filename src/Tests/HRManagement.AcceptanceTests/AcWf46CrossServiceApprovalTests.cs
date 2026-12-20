@@ -77,18 +77,19 @@ internal static class CrossServiceJourney
         return (request, instance);
     }
 
-    /// <summary>A warning created by <paramref name="persona"/> on the Create page: saved as a draft, then submitted.</summary>
-    public static async Task<(Guid Action, Guid Instance)> SubmittedWarningAsync(string persona = "a-compliance")
+    /// <summary>
+    /// A warning created by <paramref name="persona"/> on the Create page: saved as a draft, then submitted. PLAN-75: on a closed inquiry
+    /// about its employee first (opened by a-compliance, closed by a-er-investigator with the record a-file-custodian uploaded).
+    /// </summary>
+    public static async Task<(Guid Action, Guid Instance)> SubmittedWarningAsync(EvidenceRecorder recorder, string persona = "a-compliance")
     {
+        // PLAN-75: the inquiry's subject is an employee of HR.Core's register, hired for the scenario.
+        var tag = $"wf46-{Guid.NewGuid():N}"[..13];
+        var employee = await DisciplineJourney.HireAsync(recorder, tag);
+        var inquiry = await DisciplineJourney.ClosedInquiryAsync(recorder, employee, tag);
         using var http = await AcS2s42TrustBoundaryTests.UiClientAsync(persona);
-        var employee = Guid.NewGuid();
-        var page = await CustodyJourney.PostFormAsync(http, "ui/compliance/DisciplinaryActions/Create", "Create", new Dictionary<string, string>
-        {
-            ["EmployeeId"] = employee.ToString("D"),
-            ["ActionType"] = "0",
-            ["IssuedAt"] = DamascusClock.Input(DateTime.UtcNow),
-            ["Notes"] = Proof
-        });
+        var fields = DisciplineJourney.DecisionFields(inquiry, 0, Proof);
+        var page = await CustodyJourney.PostFormAsync(http, "ui/compliance/DisciplinaryActions/Create", "Create", fields);
         var id = await CustodyJourney.ScalarAsync("compliance_db",
             $"SELECT \"Id\" FROM \"DisciplinaryActions\" WHERE \"EmployeeId\"='{employee:D}' ORDER BY \"CreatedAt\" DESC LIMIT 1;");
         Assert.True(Guid.TryParse(id, out var action), $"No disciplinary action: {AcS2s42TrustBoundaryTests.Alerts(page)}");
@@ -257,13 +258,17 @@ public class AcWf46CrossServiceApprovalTests
         r.WriteResult("Pass");
     }
 
+    /// <summary>
+    /// PLAN-75 (P-12): the engine's outcome is applied once, never by the creator — and now ends at «approved, awaiting notification» with
+    /// nothing in payroll: the effect waits for finality (AC-ER-75c proves it once).
+    /// </summary>
     [SkippableFact]
-    public async Task Ac46d_A_warning_reaches_payroll_only_after_compliance_then_the_authority_approve()
+    public async Task Ac46d_A_warning_is_approved_only_after_compliance_then_the_authority_and_reaches_no_payroll_before_finality()
     {
-        var r = Recorder("46d", "a-compliance creates a warning; a-compliance-2 then a-management-approver approve", "a-compliance");
+        var r = Recorder("46d", "a-compliance creates a warning on a closed inquiry; a-compliance-2 then a-management-approver approve", "a-compliance");
         AcceptanceGate.RequireEnabled(r);
 
-        var (action, instance) = await CrossServiceJourney.SubmittedWarningAsync();
+        var (action, instance) = await CrossServiceJourney.SubmittedWarningAsync(r);
         await Task.Delay(TimeSpan.FromSeconds(5));
         Assert.Equal(0, await CrossServiceJourney.PayrollRecordsAsync(action));
 
@@ -273,13 +278,15 @@ public class AcWf46CrossServiceApprovalTests
         await CustodyJourney.ApproveFromInboxAsync("a-management-approver", instance, r);
 
         Assert.Equal(CrossServiceJourney.ActionApproved, await CustodyJourney.PollAsync(() => CrossServiceJourney.ActionStatusAsync(action), CrossServiceJourney.ActionApproved));
-        Assert.Equal(1, await CustodyJourney.PollAsync(() => CrossServiceJourney.PayrollRecordsAsync(action), 1, PayrollWindow));
+        Assert.Equal(DisciplineJourney.StateAwaitingNotification, await DisciplineJourney.StateAsync(action));
+        await Task.Delay(PayrollWindow);
+        Assert.Equal(0, await CrossServiceJourney.PayrollRecordsAsync(action));
 
-        r.WriteScenarioDbChecks(new { action, instance, actionStatus = "Approved", payrollRecords = 1 });
+        r.WriteScenarioDbChecks(new { action, instance, actionStatus = "Approved", decisionState = "AwaitingNotification", payrollRecords = 0 });
         r.WriteScenarioSteps(
-            "1. a-compliance creates a warning on the Create page: saved as a draft and submitted: PendingApproval with an instance, and no payroll record (psql).\n" +
+            "1. a-compliance creates a warning on the Create page, on a closed inquiry: saved as a draft and submitted: PendingApproval with an instance, and no payroll record (psql).\n" +
             "2. a-compliance-2 approves step 1 from the inbox; still no payroll record.\n" +
-            "3. a-management-approver approves step 2 from the inbox: the action is Approved within 30 s, and Payroll's DisciplinaryActionTakenConsumer writes its record within 60 s (psql).");
+            "3. a-management-approver approves step 2 from the inbox: the action is Approved and awaiting notification (PLAN-75), and after 60 s Payroll still has no record (psql).");
         r.WriteResult("Pass");
     }
 
@@ -289,7 +296,7 @@ public class AcWf46CrossServiceApprovalTests
         var r = Recorder("46e", "The creator, a role outside the step, and the wrong role on step 2", "a-compliance");
         AcceptanceGate.RequireEnabled(r);
 
-        var (_, instance) = await CrossServiceJourney.SubmittedWarningAsync();
+        var (_, instance) = await CrossServiceJourney.SubmittedWarningAsync(r);
         var page = CustodyJourney.ApprovalPage(instance);
         using var checker = await AcS2s42TrustBoundaryTests.UiClientAsync("a-compliance-2");
         var url = await CustodyJourney.ApproveUrlAsync(checker, instance);
@@ -335,7 +342,7 @@ public class AcWf46CrossServiceApprovalTests
         AcceptanceGate.RequireEnabled(r);
         const string reason = "الوقائع غير ثابتة بما يكفي";
 
-        var (action, instance) = await CrossServiceJourney.SubmittedWarningAsync();
+        var (action, instance) = await CrossServiceJourney.SubmittedWarningAsync(r);
         await CustodyJourney.ApproveFromInboxAsync("a-compliance-2", instance, r);
         using var authority = await AcS2s42TrustBoundaryTests.UiClientAsync("a-management-approver");
         await CustodyJourney.PostFormAsync(authority, CustodyJourney.ApprovalPage(instance), CustodyJourney.RejectAction,
@@ -358,7 +365,7 @@ public class AcWf46CrossServiceApprovalTests
         var r = Recorder("46g", "a-compliance withdraws a pending action; editing a pending action is refused", "a-compliance");
         AcceptanceGate.RequireEnabled(r);
 
-        var (action, instance) = await CrossServiceJourney.SubmittedWarningAsync();
+        var (action, instance) = await CrossServiceJourney.SubmittedWarningAsync(r);
         using var http = await AcS2s42TrustBoundaryTests.UiClientAsync("a-compliance");
         var page = CrossServiceJourney.ActionPage(action);
         var employeeBefore = await CustodyJourney.ScalarAsync("compliance_db", $"SELECT \"EmployeeId\" FROM \"DisciplinaryActions\" WHERE \"Id\"='{action:D}';");
@@ -373,7 +380,9 @@ public class AcWf46CrossServiceApprovalTests
         Assert.Equal(CrossServiceJourney.ActionDraft, await CrossServiceJourney.ActionStatusAsync(action));
         var (editOpen, editPage) = await CustodyJourney.OpenAsync(http, $"ui/compliance/DisciplinaryActions/Edit/{action:D}");
         Assert.Equal(HttpStatusCode.OK, editOpen);
-        Assert.Contains("name=\"EmployeeId\"", editPage, StringComparison.Ordinal);
+        // PLAN-75: the form names the inquiry; the employee is the inquiry's and never a field.
+        Assert.Contains("name=\"InquiryId\"", editPage, StringComparison.Ordinal);
+        Assert.DoesNotContain("name=\"EmployeeId\"", editPage, StringComparison.Ordinal);
 
         r.WriteScenarioDbChecks(new { action, instance, instanceStatus = "Cancelled", actionStatus = "Draft" });
         r.WriteScenarioSteps(

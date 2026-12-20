@@ -79,6 +79,21 @@
       "appliedBy": "scripts/acceptance-lva071-integrity.ps1",
       "reason": "Leave requests without a service transaction of their own exist only in data from before PLAN-71 (the demo's seed holds 68 approved ones); every interface now creates a request with its own transaction. The integrity report and the repair by two people, and the approval's refusal before any claim, are proved on such requests.",
       "owner": "PLAN-71 (AC-LVA-71h)"
+    },
+    {
+      "name": "AC-ER-75-notification-aged",
+      "file": "tests/acceptance/fixtures/AC-ER-75-notification-aged.sql",
+      "sha256": "5a9904530fd33364388d3db455cfee81a63e799ea0a28eff053e9415590ccd64",
+      "scenario": "AC-ER-75c",
+      "database": "compliance_db",
+      "variables": [
+        "action_id",
+        "tenant_id",
+        "window_days"
+      ],
+      "appliedBy": "scripts/acceptance-er075-age-notification.ps1",
+      "reason": "The appeal's window is real time (Discipline:AppealWindowDays, 15 days from the notification, stored as a deadline at the notification) and the product neither shortens it nor dates a notification into the past by more than its approval allows. Finality after the window and the late appeal's refusal are proved on the class's own notified decision, moved back by the window and a day; the window's arithmetic itself is proved with an injected clock on PostgreSQL (Er075FinalityPostgresTests).",
+      "owner": "PLAN-75 (AC-ER-75c, AC-ER-75d)"
     }
   ]
 }

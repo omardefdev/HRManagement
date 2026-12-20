@@ -26,6 +26,8 @@ public class ComplianceDbContext : TenantAwareDbContext
     public DbSet<InvestigationChecklist> InvestigationChecklists => Set<InvestigationChecklist>();
     public DbSet<UnionEngagement> UnionEngagements => Set<UnionEngagement>();
     public DbSet<CollectiveGrievance> CollectiveGrievances => Set<CollectiveGrievance>();
+    public DbSet<DisciplinaryInquiry> DisciplinaryInquiries => Set<DisciplinaryInquiry>();
+    public DbSet<DisciplinaryAppeal> DisciplinaryAppeals => Set<DisciplinaryAppeal>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -96,6 +98,38 @@ public class ComplianceDbContext : TenantAwareDbContext
                   .OnDelete(DeleteBehavior.SetNull);
             entity.Property(e => e.RejectionReason).HasMaxLength(1000);
             // PLAN-46: a withdrawal and the outcome of the approval never both win.
+            entity.ConfigureOptimisticConcurrency(this);
+            // PLAN-75 (P-4): one decision per inquiry.
+            entity.HasIndex(e => e.InquiryId).IsUnique().HasFilter("\"InquiryId\" IS NOT NULL");
+            // PLAN-75 (P-7): the finality job reads notified decisions by their deadline.
+            entity.HasIndex(e => new { e.TenantId, e.DecisionState, e.AppealDeadline });
+            entity.Property(e => e.ApprovalWorkflowCode).HasMaxLength(64);
+            entity.Property(e => e.ApprovalDeciders).HasMaxLength(400);
+            entity.Property(e => e.ExpeditedReason).HasMaxLength(1000);
+            entity.Property(e => e.RefusalWitnessOne).HasMaxLength(200);
+            entity.Property(e => e.RefusalWitnessTwo).HasMaxLength(200);
+        });
+
+        // PLAN-75 (P-8): one appeal per decision; a tenant table (ER075_Appeal enables and forces row security).
+        modelBuilder.Entity<DisciplinaryAppeal>(entity =>
+        {
+            entity.ToTable("DisciplinaryAppeals");
+            entity.HasIndex(e => e.DisciplinaryActionId).IsUnique();
+            entity.HasIndex(e => new { e.TenantId, e.DecidedAt });
+            entity.Property(e => e.RepresentativeName).HasMaxLength(200);
+            entity.Property(e => e.Grounds).HasMaxLength(2000);
+            entity.Property(e => e.Reasoning).HasMaxLength(2000);
+            entity.ConfigureOptimisticConcurrency(this);
+        });
+
+        // PLAN-75 (P-4): the inquiry before the decision; a tenant table (ER075_Inquiry enables and forces row security).
+        modelBuilder.Entity<DisciplinaryInquiry>(entity =>
+        {
+            entity.ToTable("DisciplinaryInquiries");
+            entity.Property(e => e.Subject).HasMaxLength(300);
+            entity.Property(e => e.Conclusion).HasMaxLength(2000);
+            entity.HasIndex(e => new { e.TenantId, e.InvestigatorEmployeeId, e.Status });
+            entity.HasIndex(e => new { e.TenantId, e.EmployeeId });
             entity.ConfigureOptimisticConcurrency(this);
         });
 

@@ -407,14 +407,19 @@ public class AcSep61LegalTypesSingleEntryTests
     public async Task Ac61e_An_approved_dismissal_opens_one_disciplinary_draft_and_the_pay_profile_stays_active()
     {
         var s = await StartAsync("61e",
-            "AC-SEP-61e: a-compliance's Dismissal for a-disciplined, approved by a-compliance-2 then a-management-approver → a Disciplinary " +
-            "Draft (SourceKind=Compliance) within 30 seconds; the pay profile unchanged and active, his line in a calculation; negative: " +
+            "AC-SEP-61e: a-compliance's Dismissal for a-disciplined, on a closed inquiry, with an expedited execution and its reason, approved by " +
+            "a-compliance-2, a-directory-checker (legal review), a-management-approver and a-er-authority → a Disciplinary Draft " +
+            "(SourceKind=Compliance) within 30 seconds; the pay profile unchanged and active, his line in a calculation; negative: " +
             "the same action again (a new message id) → no second record",
-            ComplianceStep, Compliance2, Management, Maker, PayrollProcessor);
+            ComplianceStep, Compliance2, Management, Maker, PayrollProcessor, DisciplineJourney.Investigator, DisciplineJourney.LegalReview,
+            DisciplineJourney.Authority, DisciplineJourney.Custodian);
         s.Steps("""
             1. a-disciplined's pay profile: active; its row's checksum.
-            2. a-compliance creates a Dismissal for his employee on DisciplinaryActions/Create (which submits it to DISCIPLINARY-APPROVAL);
-               a-compliance-2 approves step 1 and a-management-approver step 2 from HR.Core's inbox → the action Approved.
+            2. PLAN-75: a-compliance opens an inquiry on his employee; a-er-investigator closes it with the record a-file-custodian uploaded.
+               a-compliance creates a Dismissal on it on DisciplinaryActions/Create, with an expedited execution and its reason (which
+               submits it to DISCIPLINARY-APPROVAL-DISMISSAL); a-compliance-2 approves step 1, a-directory-checker the legal review,
+               a-management-approver step 3 and a-er-authority step 4 from HR.Core's inbox → the action Approved, its effect published at
+               the approval (expedited).
             3. Within 30 seconds of the approval: one separation record of type Disciplinary, Draft, SourceKind Compliance, its source the
                action, «DisciplinaryAction:<id>»; its page flags «تحقق من نهائية القرار».
             4. The pay profile's row unchanged, active. A regular payroll run of the class's month (the months registry's AC-SEP-61 window,
@@ -440,16 +445,15 @@ public class AcSep61LegalTypesSingleEntryTests
         try
         {
             Guid action;
+            // PLAN-75 (P-12): the dismissal rests on a closed inquiry, and its expedited execution (with its reason, approved by the chain)
+            // publishes the effect at the approval, so the separation draft opens as before.
+            var inquiry = await DisciplineJourney.ClosedInquiryAsync(s.Recorder, employee, "61e");
             using (var compliance = await ScreenSession.OpenAsync(ComplianceStep, s.Recorder))
             {
+                var fields = DisciplineJourney.DecisionFields(inquiry, DisciplineJourney.Dismissal, marker, expedited: true,
+                    reason: "خطر جسيم على سير العمل لا يحتمل انتظار مهلة الاستئناف");
                 var page = await compliance.PostAsync("create-dismissal", "ui/compliance/DisciplinaryActions/Create",
-                    "ui/compliance/DisciplinaryActions/Create", new Dictionary<string, string>
-                    {
-                        ["EmployeeId"] = employee.ToString("D"),
-                        ["ActionType"] = "2",
-                        ["IssuedAt"] = DamascusClock.Input(DateTime.UtcNow),
-                        ["Notes"] = marker
-                    });
+                    "ui/compliance/DisciplinaryActions/Create", fields);
                 var id = await ReadAsync(ComplianceDb,
                     $"SELECT \"Id\" FROM \"DisciplinaryActions\" WHERE \"EmployeeId\"='{employee:D}' AND \"Notes\"='{marker}' ORDER BY \"CreatedAt\" DESC LIMIT 1;");
                 Assert.True(Guid.TryParse(id, out action), $"No dismissal: {page.Alerts}");
@@ -457,8 +461,12 @@ public class AcSep61LegalTypesSingleEntryTests
 
             var instance = await CrossServiceJourney.ActionInstanceAsync(action);
             Assert.NotEqual(Guid.Empty, instance);
+            Assert.Equal("DISCIPLINARY-APPROVAL-DISMISSAL", await ReadAsync(ComplianceDb,
+                $"SELECT \"ApprovalWorkflowCode\" FROM \"DisciplinaryActions\" WHERE \"Id\"='{action:D}';"));
             await CustodyJourney.ApproveFromInboxAsync(Compliance2, instance, s.Recorder);
+            await CustodyJourney.ApproveFromInboxAsync(DisciplineJourney.LegalReview, instance, s.Recorder);
             await CustodyJourney.ApproveFromInboxAsync(Management, instance, s.Recorder);
+            await CustodyJourney.ApproveFromInboxAsync(DisciplineJourney.Authority, instance, s.Recorder);
             Assert.True(await PollAsync(async () => await CrossServiceJourney.ActionStatusAsync(action) == CrossServiceJourney.ActionApproved, InboundWindow),
                 "The dismissal is not approved.");
 

@@ -6,6 +6,8 @@
 "src/Services/AdminLogistics/Admin.Logistics.Domain/Services/AssetOriginRules.cs","AdminLogistics","Assets.Custody","محكوم"
 "src/Services/AdminLogistics/Admin.Logistics.Domain/Services/SupplyOrderWorkflowRules.cs","AdminLogistics","Assets.Procurement","محلي"
 "src/Services/AdminLogistics/Admin.Logistics.Domain/Services/SupplyReceiptRules.cs","AdminLogistics","Assets.Procurement","محلي"
+"src/Services/Compliance/Compliance.Domain/Services/DisciplinaryDecisionRules.cs","Compliance","Compliance.Disciplinary","محلي"
+"src/Services/Compliance/Compliance.Domain/Services/DisciplinaryInquiryRules.cs","Compliance","Compliance.Disciplinary","محلي"
 "src/Services/Compliance/Compliance.Domain/Services/DisciplinaryWorkflowRules.cs","Compliance","Compliance.Disciplinary","محلي"
 "src/Services/DevAnalytics/Dev.Analytics.Domain/Services/AnalyticsProjectionRules.cs","DevAnalytics","Analytics.ETL","محلي"
 "src/Services/DevAnalytics/Dev.Analytics.Domain/Services/ETLJobExecutionRules.cs","DevAnalytics","Analytics.ETL","محلي"
