@@ -150,6 +150,9 @@ public class DisciplinaryActionsController(
     Compliance.Infrastructure.Services.DisciplinaryDecisionService decisions) : Controller
 {
     public const string NotEditableMessage = "يُعدَّل الإجراء وهو مسودة أو بعد رفضه فقط.";
+    public const string UnknownTypeMessage = "نوع الإجراء غير معروف.";
+
+    private static bool IsUniqueViolation(DbUpdateException ex) => ex.InnerException is Npgsql.PostgresException { SqlState: "23505" };
 
     private static Guid? ParseUserId(System.Security.Claims.ClaimsPrincipal user)
     {
@@ -192,6 +195,8 @@ public class DisciplinaryActionsController(
                 ModelState.AddModelError(nameof(input.InquiryId), refusal);
             if (DisciplinaryDecisionRules.CheckExpedited(input.ExpeditedExecution, input.ExpeditedReason) is { } expedited)
                 ModelState.AddModelError(nameof(input.ExpeditedReason), expedited);
+            if (!Enum.IsDefined(input.ActionType))
+                ModelState.AddModelError(nameof(input.ActionType), UnknownTypeMessage);
         }
 
         if (!ModelState.IsValid)
@@ -239,7 +244,18 @@ public class DisciplinaryActionsController(
         }
 
         db.DisciplinaryActions.Add(action);
-        await db.SaveChangesAsync();
+        try
+        {
+            await db.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex) when (IsUniqueViolation(ex))
+        {
+            // Two decisions on one inquiry at once: the unique index keeps the first.
+            db.ChangeTracker.Clear();
+            ModelState.AddModelError(nameof(input.InquiryId), DisciplinaryInquiryRules.InquiryUsedMessage);
+            await LoadFormListsAsync(null);
+            return View(input);
+        }
 
         // Then the submission. A failure leaves the draft, which Details submits again.
         if (ParseUserId(User) is Guid submitter)
@@ -400,6 +416,8 @@ public class DisciplinaryActionsController(
                 ModelState.AddModelError(nameof(input.InquiryId), refusal);
             if (DisciplinaryDecisionRules.CheckExpedited(input.ExpeditedExecution, input.ExpeditedReason) is { } expedited)
                 ModelState.AddModelError(nameof(input.ExpeditedReason), expedited);
+            if (!Enum.IsDefined(input.ActionType))
+                ModelState.AddModelError(nameof(input.ActionType), UnknownTypeMessage);
         }
 
         if (!ModelState.IsValid)
@@ -417,7 +435,19 @@ public class DisciplinaryActionsController(
         entity.ComplaintId = input.ComplaintId;
         entity.ExpeditedExecution = input.ExpeditedExecution;
         entity.ExpeditedReason = input.ExpeditedExecution ? input.ExpeditedReason!.Trim() : null;
-        await db.SaveChangesAsync();
+        // PLAN-75 (review): an edited decision is never approved by an instance started for its earlier content (a start whose answer was
+        // lost leaves the draft with its number unspent): the next submission takes a new number, so a new instance.
+        entity.SubmissionNo += 1;
+        try
+        {
+            await db.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex) when (IsUniqueViolation(ex))
+        {
+            TempData["Error"] = DisciplinaryInquiryRules.InquiryUsedMessage;
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
         TempData["Success"] = "تم تحديث الإجراء";
         return RedirectToAction(nameof(Details), new { id });
     }

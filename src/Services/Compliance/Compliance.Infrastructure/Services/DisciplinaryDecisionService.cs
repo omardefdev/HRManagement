@@ -7,6 +7,7 @@ using HRManagement.MessageContracts.Events;
 using HRManagement.ServiceDefaults;
 using HRManagement.ServiceDefaults.Localization;
 using HRManagement.ServiceDefaults.Messaging;
+using HRManagement.ServiceDefaults.Workflow.CrossService;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -47,12 +48,14 @@ public sealed class DisciplinaryDecisionService(
     ComplianceDbContext db,
     IPublishEndpoint publish,
     IFileReferenceClient fileRefs,
+    IWorkflowApprovalClient engine,
     IOptionsMonitor<DisciplineOptions> options,
     TimeProvider clock,
     ILogger<DisciplinaryDecisionService> logger)
 {
     public const string ChangedMessage = "تغيّر القرار أثناء التسجيل: أعد فتح الصفحة وحاول مجدداً.";
     public const string RefusedFileMessage = "رفض مخزن الملفات الوثيقة: ارفعها أولاً ثم أعد المحاولة (FILE-002).";
+    public const string ParticipantsUnknownMessage = "تعذّر التحقق ممن شارك في اعتماد القرار من محرك الاعتماد؛ أعد المحاولة.";
 
     /// <summary>The agency's day (Damascus) of the injected clock.</summary>
     public DateOnly Today() => DayOf(clock.GetUtcNow().UtcDateTime);
@@ -136,6 +139,8 @@ public sealed class DisciplinaryDecisionService(
         DisciplinaryAction action, DisciplinaryAppealRequest request, Guid? actor, CancellationToken ct = default)
     {
         var error = DisciplinaryDecisionRules.CheckAppealWindow(action.DecisionState, action.AppealDeadline, Today());
+        if (error is null && !Enum.IsDefined(request.Appellant))
+            error = DisciplinaryDecisionRules.RepresentativeMessage;
         if (error is null && string.IsNullOrWhiteSpace(request.Grounds))
             error = DisciplinaryDecisionRules.AppealGroundsMessage;
         if (error is null && request.Appellant == AppealAppellant.Representative
@@ -178,7 +183,13 @@ public sealed class DisciplinaryDecisionService(
     /// (the old flag) is recorded first, then decided: the one change such a decision may take.
     /// </summary>
     public async Task<DisciplinaryDecisionResult> DecideAppealAsync(
-        Guid actionId, DisciplinaryAppealDecisionRequest request, Guid? decider, CancellationToken ct = default)
+        Guid actionId, DisciplinaryAppealDecisionRequest request, Guid? decider, CancellationToken ct = default) =>
+        await DecideAppealAsync(actionId, request, decider, deciderEmployee: null, ct);
+
+    /// <param name="deciderEmployee">The decider's employee (his account's <c>employee_id</c>): the inquiry's investigator never decides,
+    /// whichever of his accounts he uses.</param>
+    public async Task<DisciplinaryDecisionResult> DecideAppealAsync(
+        Guid actionId, DisciplinaryAppealDecisionRequest request, Guid? decider, Guid? deciderEmployee, CancellationToken ct = default)
     {
         var action = await db.DisciplinaryActions.FirstOrDefaultAsync(a => a.Id == actionId, ct);
         if (action is null)
@@ -189,7 +200,11 @@ public sealed class DisciplinaryDecisionService(
         if (!oldPending && (appeal is null || appeal.DecidedAt is not null || action.DecisionState != DisciplinaryDecisionState.Appealed))
             return DisciplinaryDecisionResult.Refused(DisciplinaryDecisionRules.NotAppealedMessage);
 
-        var error = DisciplinaryDecisionRules.CheckAppealDecider(decider, await ParticipantsAsync(action, ct))
+        var (participants, verified) = await ParticipantsAsync(action, ct);
+        if (!verified)
+            return DisciplinaryDecisionResult.Refused(ParticipantsUnknownMessage);
+        var error = DisciplinaryDecisionRules.CheckAppealDecider(decider, participants)
+            ?? (deciderEmployee is Guid employee && employee == await InvestigatorEmployeeAsync(action, ct) ? DisciplinaryDecisionRules.ParticipantMessage : null)
             ?? DisciplinaryDecisionRules.CheckAppealOutcome(request.Outcome, action.ActionType, request.SubstituteType, request.Reasoning);
         if (error is not null)
             return DisciplinaryDecisionResult.Refused(error);
@@ -243,6 +258,12 @@ public sealed class DisciplinaryDecisionService(
             db.ChangeTracker.Clear();
             return DisciplinaryDecisionResult.Refused(ChangedMessage);
         }
+        catch (DbUpdateException ex) when (IsUniqueViolation(ex))
+        {
+            // Two authorities deciding an old pending appeal at once: the one appeal per decision keeps the first.
+            db.ChangeTracker.Clear();
+            return DisciplinaryDecisionResult.Refused(DisciplinaryDecisionRules.NotAppealedMessage);
+        }
 
         logger.LogInformation("The appeal of disciplinary action {ActionId} was decided: {Outcome}.", action.Id, appeal.Outcome);
         return DisciplinaryDecisionResult.Ok;
@@ -254,16 +275,38 @@ public sealed class DisciplinaryDecisionService(
         && action.ApprovalStatus == DisciplinaryApprovalStatus.Approved
         && action.AppealStatus == AppealStatus.Pending;
 
-    /// <summary>Everyone who took part in the decision: its creator and issuer, its submitter, its inquiry's investigator, every approver.</summary>
-    public async Task<IReadOnlyList<Guid?>> ParticipantsAsync(DisciplinaryAction action, CancellationToken ct = default)
+    /// <summary>
+    /// Everyone who took part in the decision: its creator and issuer, its submitter, its inquiry's investigator, every submitter and step
+    /// taker of every round (stored since PLAN-75). For a decision approved through the engine before PLAN-75 (no stored participants), the
+    /// engine's own list of its instance's deciders; <c>Verified</c> is false when the engine cannot be read, and then nobody decides.
+    /// </summary>
+    public async Task<(IReadOnlyList<Guid?> Participants, bool Verified)> ParticipantsAsync(DisciplinaryAction action, CancellationToken ct = default)
     {
         var investigator = action.InquiryId is Guid inquiryId
             ? await db.DisciplinaryInquiries.AsNoTracking().Where(i => i.Id == inquiryId).Select(i => i.ClosedBy).FirstOrDefaultAsync(ct)
             : null;
         var participants = new List<Guid?> { action.CreatedBy, action.IssuedBy, action.SubmittedBy, action.DecidedBy, investigator };
         participants.AddRange(DisciplinaryDecisionRules.ParseDeciders(action.ApprovalDeciders).Select(id => (Guid?)id));
-        return participants.Where(p => p is not null && p != Guid.Empty).Distinct().ToList();
+        var verified = true;
+        if (string.IsNullOrWhiteSpace(action.ApprovalDeciders) && action.WorkflowInstanceId is Guid instance)
+        {
+            using var tenant = WorkflowApprovalSubmission.UseTenant(action.TenantId);
+            var status = await engine.GetStatusAsync(instance, ct);
+            if (status is null)
+                verified = false;
+            else
+                participants.AddRange(status.Decisions.Select(d => d.UserId));
+        }
+
+        return (participants.Where(p => p is not null && p != Guid.Empty).Distinct().ToList(), verified);
     }
+
+    private Task<Guid> InvestigatorEmployeeAsync(DisciplinaryAction action, CancellationToken ct) =>
+        action.InquiryId is Guid inquiryId
+            ? db.DisciplinaryInquiries.AsNoTracking().Where(i => i.Id == inquiryId).Select(i => i.InvestigatorEmployeeId).FirstOrDefaultAsync(ct)
+            : Task.FromResult(Guid.Empty);
+
+    private static bool IsUniqueViolation(DbUpdateException ex) => ex.InnerException is Npgsql.PostgresException { SqlState: "23505" };
 
     /// <summary>The effect, once: staged with the state change by the caller's save; a decision already published publishes nothing.</summary>
     [StagesOutboxMessages]

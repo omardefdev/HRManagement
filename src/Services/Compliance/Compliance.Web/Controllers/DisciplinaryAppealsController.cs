@@ -75,12 +75,13 @@ public class DisciplinaryAppealsController(
             ? await db.DisciplinaryInquiries.AsNoTracking().FirstOrDefaultAsync(i => i.Id == inquiryId)
             : null;
         ViewBag.EmployeeName = (await NamesAsync([decision.EmployeeId])).GetValueOrDefault(decision.EmployeeId, "غير متاح");
-        var participants = await decisions.ParticipantsAsync(decision);
+        var (participants, verified) = await decisions.ParticipantsAsync(decision);
         var waiting = appeal is null || appeal.DecidedAt is null;
-        ViewBag.CanDecide = waiting
-            && User.IsInRole(HrManagementRoles.ErDecisionAuthority)
-            && DisciplinaryDecisionRules.CheckAppealDecider(ParseUserId(User), participants) is null;
-        ViewBag.IsParticipant = waiting && DisciplinaryDecisionRules.CheckAppealDecider(ParseUserId(User), participants) is not null;
+        var investigatorEmployee = ViewBag.Inquiry is DisciplinaryInquiry inquiry ? inquiry.InvestigatorEmployeeId : Guid.Empty;
+        var participant = DisciplinaryDecisionRules.CheckAppealDecider(ParseUserId(User), participants) is not null
+            || (HrOrgScopeVisibility.GetEmployeeId(User) is Guid mine && mine == investigatorEmployee);
+        ViewBag.CanDecide = waiting && verified && User.IsInRole(HrManagementRoles.ErDecisionAuthority) && !participant;
+        ViewBag.IsParticipant = waiting && participant;
         return View(decision);
     }
 
@@ -102,7 +103,8 @@ public class DisciplinaryAppealsController(
         }
 
         var result = await decisions.DecideAppealAsync(id,
-            new DisciplinaryAppealDecisionRequest(input.Outcome, input.SubstituteType, input.Reasoning), ParseUserId(User), HttpContext.RequestAborted);
+            new DisciplinaryAppealDecisionRequest(input.Outcome, input.SubstituteType, input.Reasoning), ParseUserId(User),
+            HrOrgScopeVisibility.GetEmployeeId(User), HttpContext.RequestAborted);
         if (result.Success)
             TempData["Success"] = "صدر قرار الاستئناف.";
         else

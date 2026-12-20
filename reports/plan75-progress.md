@@ -73,6 +73,23 @@ Started (UTC): 2026-12-20T07:22:49Z
 - D8 `IDisciplinaryAppealDecided` added to docs/rel-compat/event-schema-inventory.json (consumers: none until PLAN-76).
 - D9 The inquiry Index/Details for an investigator show no complaint link and no reporter; the investigator never reaches Complaints.
 
+## P6 notes
+
+- Older classes adapted: AC-WF-46d..g (closed inquiry first; 46d ends at awaiting notification, no payroll after 60 s), AC-SEP-61e
+  (DISMISSAL chain, four approvers, expedited with its reason), AcWf46VpsChecks (refusal without inquiry, AuditOnly), AcWf43VpsChecks pins.
+- New: AcEr75DisciplinaryDecisionTests (a..f), AcceptanceDisciplineJourney (shared), AcEr75VpsChecks (4 read-only), fixture
+  AC-ER-75-notification-aged + scripts/acceptance-er075-age-notification.ps1 + index entry, ci-scope (prodLike main, required),
+  ac-ownership row, overlay Discipline__Finality__IntervalMinutes=1, prodlike limits 85/110 -> 100/125 (QA-066).
+- Reference check (read-only subagent): no field, route, enum, SQL, text or fixture mismatch. Two vacuous assertions found and fixed by
+  rewording static page texts (the Create page's hint and the participant's notice no longer repeat the refusal messages).
+- D10 `CheckAppealWindow`: after the deadline the answer is «انقضت مهلة الاستئناف» also when the job already made the decision final
+  (removes a race in 75d's late appeal).
+- Images: helper `artifacts/plan75/build-images.ps1` (one service at a time on the local bases, held by `plan75-hold-*` labelled
+  project plan75-hold, own cache records pruned by id). Every service rebuilt: personas.json (embedded, hashed into the seed
+  fingerprint) changed. compliance-web is rebuilt at the end for the view changes made during the run.
+- Unit suite whole: the test host crashed under the image builds' load (3031 passed before the crash); rerun when the load falls.
+- Integration (RUN_TESTCONTAINERS): Er075|Wf046|Wf043|Sep061 38/38 passed, Er075FinalityPostgresTests 5/5.
+
 ## Next step
 
 P6: adapt AC-WF-46's disciplinary scenarios, AC-SEP-61e, AcWf46VpsChecks; write AcEr75DisciplinaryDecisionTests, its fixture and

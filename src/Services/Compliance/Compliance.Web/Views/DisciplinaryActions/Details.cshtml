@@ -53,7 +53,11 @@
                 }
             </dd>
             <dt class="col-sm-3">نوع الإجراء</dt>
-            <dd class="col-sm-9">@Html.HrEnumDisplay(Model.ActionType)</dd>
+            <dd class="col-sm-9">@Html.HrEnumDisplay(Model.ActionType)
+                @if (Model.EffectiveActionType is { } effective)
+                {
+                    <span class="badge text-bg-warning" data-effective-type="@effective">عُدّل بالاستئناف إلى: @Html.HrEnumDisplay(effective)</span>
+                }</dd>
             <dt class="col-sm-3">صادر من</dt>
             <dd class="col-sm-9">@Html.HrUserName(Model.IssuedBy)</dd>
             <dt class="col-sm-3">تاريخ الإصدار</dt>

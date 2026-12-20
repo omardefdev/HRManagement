@@ -1,0 +1,281 @@
+using System.Globalization;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using HRManagement.E2E;
+using HRManagement.ServiceDefaults;
+using HRManagement.ServiceDefaults.Seeding;
+
+namespace HRManagement.AcceptanceTests;
+
+/// <summary>
+/// PLAN-75: the disciplinary decision's procedure through the pages a person uses — an employee hired for the class, an inquiry opened by
+/// compliance and closed by the investigator with the record a file custodian uploaded, a decision made on it, its notification, its
+/// appeal and the authority's decision. Shared by AC-ER-75 and the older classes whose decisions now need their inquiry (AC-WF-46, AC-SEP-61e).
+/// </summary>
+internal static class DisciplineJourney
+{
+    public const string Maker = "a-compliance";
+    public const string Reviewer = "a-compliance-2";
+    public const string Approver = "a-management-approver";
+    public const string Investigator = "a-er-investigator";
+    public const string Authority = "a-er-authority";
+    public const string Custodian = "a-file-custodian";
+    public const string LegalReview = "a-directory-checker";
+    public const string Central = "central-a";
+
+    // Compliance.Domain.Enums.
+    public const int Warning = 0;
+    public const int Suspension = 1;
+    public const int Dismissal = 2;
+    public const int StateNone = 0;
+    public const int StateAwaitingNotification = 1;
+    public const int StateNotified = 2;
+    public const int StateAppealed = 3;
+    public const int StateFinal = 4;
+    public const int StateAnnulled = 5;
+    public const int InquiryClosed = 1;
+    public const int Upheld = 0;
+    public const int Modified = 1;
+    public const int Revoked = 2;
+
+    public const string NoClosedInquiry = "لا يُقدَّم قرار تأديبي بلا تحقيق مغلق بمحضر على الموظف نفسه";
+
+    public static string InquiryPage(Guid inquiry) => $"ui/compliance/DisciplinaryInquiries/Details/{inquiry:D}";
+
+    public static string DecisionPage(Guid action) => $"ui/compliance/DisciplinaryActions/Details/{action:D}";
+
+    public static string AppealPage(Guid action) => $"ui/compliance/DisciplinaryAppeals/Details/{action:D}";
+
+    /// <summary>The investigator's employee (the persona's seeded employee, his account's employee_id).</summary>
+    public static Guid InvestigatorEmployee =>
+        AcceptancePersonaCatalog.Get(Investigator).Employee?.Id ?? throw new InvalidOperationException($"{Investigator} has no employee.");
+
+    /// <summary>Today in Damascus, the agency's day.</summary>
+    public static DateOnly Today()
+    {
+        var zone = TimeZoneInfo.FindSystemTimeZoneById("Asia/Damascus");
+        return DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, zone));
+    }
+
+    public static string Iso(DateOnly day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    public static Task<string> ScalarAsync(string database, string sql) => CustodyJourney.ScalarAsync(database, sql);
+
+    public static Task<long> CountAsync(string database, string sql) => CustodyJourney.CountAsync(database, sql);
+
+    public static Task<long> StateAsync(Guid action) =>
+        CountAsync("compliance_db", $"SELECT \"DecisionState\" FROM \"DisciplinaryActions\" WHERE \"Id\"='{action:D}';");
+
+    public static Task<long> PayrollRecordsAsync(Guid action) => CrossServiceJourney.PayrollRecordsAsync(action);
+
+    public static async Task<long> PollAsync(Func<Task<long>> read, long expected, TimeSpan window)
+    {
+        var deadline = DateTime.UtcNow + window;
+        var value = await read();
+        while (value != expected && DateTime.UtcNow < deadline)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(3));
+            value = await read();
+        }
+
+        return value;
+    }
+
+    /// <summary>An employee of agency A's HQ, hired by HR.Core's form for this class (the redirect names his id).</summary>
+    public static async Task<Guid> HireAsync(EvidenceRecorder recorder, string tag)
+    {
+        var suffix = string.Concat(Guid.NewGuid().ToString("N")[..8].Select(c => (char)('a' + Convert.ToInt32(c.ToString(), 16))));
+        using var central = await ScreenSession.OpenAsync(Central, recorder);
+        var created = await central.PostAsync($"hire-{tag}", "ui/hr-core/Employees/Create", "ui/hr-core/Employees/Create",
+            new Dictionary<string, string>
+            {
+                ["NationalId"] = "97" + string.Concat(Enumerable.Range(0, 9).Select(_ => RandomNumberGenerator.GetInt32(0, 10).ToString(CultureInfo.InvariantCulture))),
+                ["FirstName"] = "مساءلة",
+                ["MiddleName"] = "اختبار",
+                ["LastName"] = $"تأديب-{suffix}",
+                ["BirthDate"] = "1990-03-15",
+                ["Gender"] = "Male",
+                ["MaritalStatus"] = "Single",
+                ["PrimaryOrgUnitId"] = AcceptanceSeedIds.HqOrgUnitId.ToString("D"),
+                ["HireDate"] = Iso(Today().AddYears(-2))
+            });
+        var id = Regex.Match(created.Location ?? "", @"/Employees/Details/([0-9a-fA-F-]{36})");
+        Assert.True(id.Success, $"Employees/Create did not redirect to the new employee: {(int)created.Status} {created.Alerts}");
+        return Guid.Parse(id.Groups[1].Value);
+    }
+
+    /// <summary>A document uploaded by the file custodian (File.Storage's rule: he may upload, the others attach it by id), scanned Clean.</summary>
+    public static async Task<Guid> UploadAsync(EvidenceRecorder recorder, string label)
+    {
+        var persona = AcceptanceHarness.RequirePersona(Custodian);
+        using var http = await AcceptanceHarness.CreateAuthorizedClientAsync(persona, Guid.NewGuid().ToString("D"));
+        var bytes = System.Text.Encoding.UTF8.GetBytes($"%PDF-1.4\n% er075 {label} {Guid.NewGuid():N}\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n");
+        using var form = new MultipartFormDataContent();
+        using var content = new ByteArrayContent(bytes);
+        content.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
+        form.Add(content, "file", $"er075-{label}.pdf");
+        var upload = await http.PostAsync("api/files", form);
+        var body = await upload.Content.ReadAsStringAsync();
+        recorder.CaptureHttp($"upload-{label}", "POST", "/api/files", (int)upload.StatusCode, body);
+        Assert.Equal(HttpStatusCode.Created, upload.StatusCode);
+        Guid id;
+        using (var doc = JsonDocument.Parse(body))
+            id = doc.RootElement.GetProperty("fileId").GetGuid();
+        var scanned = "";
+        for (var i = 0; i < 90 && scanned != "Clean"; i++)
+        {
+            using var meta = JsonDocument.Parse(await http.GetStringAsync($"api/files/{id:D}"));
+            scanned = meta.RootElement.GetProperty("scanStatus").GetString() ?? "";
+            if (scanned != "Clean")
+                await Task.Delay(1000);
+        }
+
+        Assert.Equal("Clean", scanned);
+        return id;
+    }
+
+    /// <summary>An inquiry opened by compliance on <paramref name="employee"/>, assigned to the investigator.</summary>
+    public static async Task<Guid> OpenInquiryAsync(EvidenceRecorder recorder, Guid employee, string tag, string maker = Maker)
+    {
+        using var session = await ScreenSession.OpenAsync(maker, recorder);
+        var page = await session.PostAsync($"inquiry-{tag}", "ui/compliance/DisciplinaryInquiries/Create", "ui/compliance/DisciplinaryInquiries/Create",
+            new Dictionary<string, string>
+            {
+                ["EmployeeId"] = employee.ToString("D"),
+                ["Subject"] = $"تأخر متكرر عن الدوام — {tag}",
+                ["InvestigatorEmployeeId"] = InvestigatorEmployee.ToString("D")
+            });
+        var id = Regex.Match(page.Location ?? "", @"/DisciplinaryInquiries/Details/([0-9a-fA-F-]{36})");
+        Assert.True(id.Success, $"DisciplinaryInquiries/Create did not redirect to the new inquiry: {(int)page.Status} {page.Alerts}");
+        return Guid.Parse(id.Groups[1].Value);
+    }
+
+    /// <summary>The investigator's close: the hearing, the record (an uploaded file's id) and a conclusion.</summary>
+    public static async Task<ScreenPage> CloseInquiryAsync(EvidenceRecorder recorder, Guid inquiry, Guid? record, string tag, string persona = Investigator)
+    {
+        using var session = await ScreenSession.OpenAsync(persona, recorder);
+        var fields = new Dictionary<string, string>
+        {
+            ["Hearing"] = "0",
+            ["Conclusion"] = "ثبت التأخر المتكرر بعد سماع أقوال الموظف"
+        };
+        if (record is Guid file)
+            fields["RecordFileId"] = file.ToString("D");
+        return await session.PostAsync($"close-{tag}", InquiryPage(inquiry), $"ui/compliance/DisciplinaryInquiries/Close/{inquiry:D}", fields);
+    }
+
+    public static Task<long> InquiryStatusAsync(Guid inquiry) =>
+        CountAsync("compliance_db", $"SELECT \"Status\" FROM \"DisciplinaryInquiries\" WHERE \"Id\"='{inquiry:D}';");
+
+    /// <summary>An inquiry on <paramref name="employee"/>, opened and closed with its record.</summary>
+    public static async Task<Guid> ClosedInquiryAsync(EvidenceRecorder recorder, Guid employee, string tag)
+    {
+        var inquiry = await OpenInquiryAsync(recorder, employee, tag);
+        var record = await UploadAsync(recorder, $"record-{tag}");
+        var closed = await CloseInquiryAsync(recorder, inquiry, record, tag);
+        Assert.True(await InquiryStatusAsync(inquiry) == InquiryClosed, $"The inquiry is not closed: {closed.Alerts}");
+        return inquiry;
+    }
+
+    /// <summary>The fields of a decision's Create form.</summary>
+    public static Dictionary<string, string> DecisionFields(Guid? inquiry, int type, string notes, bool expedited = false, string? reason = null)
+    {
+        var fields = new Dictionary<string, string>
+        {
+            ["ActionType"] = type.ToString(CultureInfo.InvariantCulture),
+            ["IssuedAt"] = DamascusClock.Input(DateTime.UtcNow),
+            ["Notes"] = notes
+        };
+        if (inquiry is Guid id)
+            fields["InquiryId"] = id.ToString("D");
+        if (expedited)
+        {
+            fields["ExpeditedExecution"] = "true";
+            if (reason is not null)
+                fields["ExpeditedReason"] = reason;
+        }
+
+        return fields;
+    }
+
+    /// <summary>A decision made on the Create page (saved and submitted); its id and its engine instance.</summary>
+    public static async Task<(Guid Action, Guid Instance)> DecisionAsync(
+        EvidenceRecorder recorder, Guid inquiry, int type, string tag, bool expedited = false, string? reason = null, string maker = Maker)
+    {
+        using var session = await ScreenSession.OpenAsync(maker, recorder);
+        var page = await session.PostAsync($"decision-{tag}", "ui/compliance/DisciplinaryActions/Create", "ui/compliance/DisciplinaryActions/Create",
+            DecisionFields(inquiry, type, $"قرار تأديبي — {tag}", expedited, reason));
+        var id = await ScalarAsync("compliance_db", $"SELECT coalesce(\"Id\"::text, 'none') FROM \"DisciplinaryActions\" WHERE \"InquiryId\"='{inquiry:D}';");
+        Assert.True(Guid.TryParse(id, out var action), $"No decision on the inquiry: {page.Alerts}");
+        var instance = await CrossServiceJourney.ActionInstanceAsync(action);
+        Assert.True(instance != Guid.Empty, $"The decision has no instance: {page.Alerts}");
+        return (action, instance);
+    }
+
+    /// <summary>A decision approved by its whole chain from HR.Core's inbox, the approvers in order.</summary>
+    public static async Task ApproveChainAsync(EvidenceRecorder recorder, Guid action, Guid instance, params string[] approvers)
+    {
+        foreach (var approver in approvers)
+            await CustodyJourney.ApproveFromInboxAsync(approver, instance, recorder);
+        Assert.Equal(CrossServiceJourney.ActionApproved,
+            await CustodyJourney.PollAsync(() => CrossServiceJourney.ActionStatusAsync(action), CrossServiceJourney.ActionApproved, TimeSpan.FromSeconds(240)));
+    }
+
+    /// <summary>The notification recorded on the decision's page.</summary>
+    public static async Task<ScreenPage> NotifyAsync(
+        EvidenceRecorder recorder, Guid action, Guid? document, string tag, bool refused = false, string? witnessOne = null, string? witnessTwo = null)
+    {
+        using var session = await ScreenSession.OpenAsync(Maker, recorder);
+        var fields = new Dictionary<string, string>
+        {
+            ["NotifiedOn"] = Iso(Today()),
+            ["Method"] = "0",
+            ["Refused"] = refused ? "true" : "false"
+        };
+        if (document is Guid file)
+            fields["DocumentFileId"] = file.ToString("D");
+        if (witnessOne is not null)
+            fields["WitnessOne"] = witnessOne;
+        if (witnessTwo is not null)
+            fields["WitnessTwo"] = witnessTwo;
+        return await session.PostAsync($"notify-{tag}", DecisionPage(action), $"ui/compliance/DisciplinaryActions/Notify/{action:D}", fields);
+    }
+
+    /// <summary>An appeal recorded by compliance for the employee.</summary>
+    public static async Task<ScreenPage> AppealAsync(EvidenceRecorder recorder, Guid action, string tag)
+    {
+        using var session = await ScreenSession.OpenAsync(Maker, recorder);
+        return await session.PostAsync($"appeal-{tag}", DecisionPage(action), $"ui/compliance/DisciplinaryActions/Appeal/{action:D}",
+            new Dictionary<string, string> { ["Appellant"] = "0", ["Grounds"] = "لم تُسمع أقوال الشاهد الذي طلبه الموظف" });
+    }
+
+    /// <summary>The appeal's decision posted by <paramref name="persona"/> (a page of the module gives the token, whatever the form shows).</summary>
+    public static async Task<ScreenPage> DecideAppealAsync(
+        EvidenceRecorder recorder, string persona, Guid action, int outcome, string tag, int? substitute = null)
+    {
+        using var session = await ScreenSession.OpenAsync(persona, recorder);
+        var fields = new Dictionary<string, string>
+        {
+            ["Outcome"] = outcome.ToString(CultureInfo.InvariantCulture),
+            ["Reasoning"] = "ثبت أن الإجراء لم يستوفِ سماع الشاهد"
+        };
+        if (substitute is int lighter)
+            fields["SubstituteType"] = lighter.ToString(CultureInfo.InvariantCulture);
+        return await session.PostAsync($"decide-{tag}", AppealPage(action), $"ui/compliance/DisciplinaryAppeals/Decide/{action:D}", fields);
+    }
+
+    /// <summary>The indexed fixture AC-ER-75-notification-aged through its script: the decision's notification and deadline moved back.</summary>
+    public static async Task<object> AgeNotificationAsync(EvidenceRecorder recorder, Guid action)
+    {
+        var (exit, output) = await AcceptanceMessagingHelper.RunScriptAsync("acceptance-er075-age-notification.ps1",
+            ("TenantId", AcceptanceSeedIds.AgencyAId.ToString("D")), ("ActionId", action.ToString("D")), ("WindowDays", "15"),
+            ("EvidenceDir", recorder.Folder));
+        Assert.True(exit == 0, $"acceptance-er075-age-notification.ps1 failed: {output}");
+        using var report = AcceptanceMessagingHelper.TryParseJson(output);
+        Assert.NotNull(report);
+        return AcceptanceFixtureEvidence.Expect(report.RootElement.GetProperty("fixture"), "AC-ER-75-notification-aged");
+    }
+}

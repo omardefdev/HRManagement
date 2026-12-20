@@ -162,6 +162,82 @@ public sealed class Er075InquiryRulesTests
         Assert.Null(refused.OutcomePublishedAt);
     }
 
+    /// <summary>
+    /// Review: an instance started for the decision's earlier type (a start whose answer was lost, then the draft edited to a dismissal)
+    /// never approves it: the outcome's chain must be the type's.
+    /// </summary>
+    [Fact]
+    public async Task An_approval_on_another_chain_than_the_types_is_refused_and_publishes_nothing()
+    {
+        await using var db = NewDb();
+        var employee = Guid.NewGuid();
+        var inquiry = Inquiry(employee);
+        db.DisciplinaryInquiries.Add(inquiry);
+        var action = new DisciplinaryAction
+        {
+            TenantId = Tenant,
+            EmployeeId = employee,
+            InquiryId = inquiry.Id,
+            ActionType = ActionType.Dismissal,
+            IssuedAt = DateTime.UtcNow,
+            ApprovalStatus = DisciplinaryApprovalStatus.PendingApproval,
+            WorkflowInstanceId = Guid.NewGuid(),
+            SubmissionNo = 1,
+            SubmittedBy = Creator,
+            SubmittedAt = DateTime.UtcNow,
+            CreatedBy = Creator,
+            ExpeditedExecution = true,
+            ExpeditedReason = "سبب"
+        };
+        db.DisciplinaryActions.Add(action);
+        await db.SaveChangesAsync();
+        var publish = new Mock<IPublishEndpoint>(MockBehavior.Strict);
+        var service = new DisciplinaryApprovalService(db, new FakeWorkflowApprovalClient(), publish.Object, NullLogger<DisciplinaryApprovalService>.Instance);
+        var outcome = new WorkflowOutcomeDecision(Tenant, "DisciplinaryAction", action.Id, action.WorkflowInstanceId.Value, "DISCIPLINARY-APPROVAL",
+            WorkflowApprovalOutcomes.Approved, Authority, DateTime.UtcNow, null,
+            [new(1, "compliance", Checker, "Approved", DateTime.UtcNow), new(2, "hr-management-approver", Authority, "Approved", DateTime.UtcNow)], null);
+
+        await service.ApplyOutcomeAsync(outcome);
+
+        db.ChangeTracker.Clear();
+        var refused = await db.DisciplinaryActions.SingleAsync();
+        Assert.Equal(DisciplinaryApprovalStatus.Rejected, refused.ApprovalStatus);
+        Assert.Equal(DisciplinaryApprovalService.StaleChainReason, refused.RejectionReason);
+        Assert.Null(refused.OutcomePublishedAt);
+    }
+
+    /// <summary>Review: the participants accumulate over the rounds — a step taker of a rejected round never decides the appeal.</summary>
+    [Fact]
+    public async Task The_participants_of_every_round_are_kept()
+    {
+        await using var db = NewDb();
+        var employee = Guid.NewGuid();
+        var inquiry = Inquiry(employee);
+        db.DisciplinaryInquiries.Add(inquiry);
+        await db.SaveChangesAsync();
+        var draft = await DraftAsync(db, employee, inquiry.Id);
+        var engine = new FakeWorkflowApprovalClient();
+        var service = Service(db, engine);
+        Assert.True((await service.SubmitAsync(draft, Creator, null)).Success);
+        var firstRoundChecker = Guid.NewGuid();
+        await service.ApplyOutcomeAsync(FakeWorkflowApprovalClient.Outcome("DisciplinaryAction", draft.Id, draft.WorkflowInstanceId!.Value,
+            WorkflowApprovalOutcomes.Rejected, Tenant, Authority, "ناقص",
+            [new(1, "compliance", firstRoundChecker, "Approved", DateTime.UtcNow), new(2, "hr-management-approver", Authority, "Rejected", DateTime.UtcNow)]));
+        Assert.True((await service.SubmitAsync(draft, Creator, null)).Success);
+        await service.ApplyOutcomeAsync(FakeWorkflowApprovalClient.Outcome("DisciplinaryAction", draft.Id, draft.WorkflowInstanceId!.Value,
+            WorkflowApprovalOutcomes.Approved, Tenant, Approver(),
+            decisions: [new(1, "compliance", Checker, "Approved", DateTime.UtcNow), new(2, "hr-management-approver", Approver(), "Approved", DateTime.UtcNow)]));
+
+        db.ChangeTracker.Clear();
+        var stored = DisciplinaryDecisionRules.ParseDeciders((await db.DisciplinaryActions.SingleAsync()).ApprovalDeciders);
+        Assert.Contains(firstRoundChecker, stored);
+        Assert.Contains(Authority, stored);
+        Assert.Contains(Checker, stored);
+        Assert.Contains(Creator, stored);
+    }
+
+    private static Guid Approver() => Guid.Parse("75000000-0000-4000-8000-0000000000c9");
+
     [Fact]
     public void Only_the_assigned_investigator_closes_an_open_inquiry()
     {

@@ -207,6 +207,31 @@ public sealed class Er075FinalityPostgresTests(PostgreSqlFixture fixture)
         Assert.Equal(1L, await StagedAsync<IDisciplinaryActionTaken>(admin, id));
     }
 
+    /// <summary>Review: one pass with two due decisions stages both effects, each once (the outbox in one scope, the tracker cleared between).</summary>
+    [Trait("Category", "Testcontainers")]
+    [SkippableFact]
+    public async Task One_pass_makes_two_due_decisions_final_and_stages_each_effect_once()
+    {
+        Skip.IfNot(RealInfra.IsEnabled);
+        var (admin, provider, clock) = await StackAsync("two");
+        await using var _ = provider;
+        var first = await PendingAsync(provider, ActionType.Warning);
+        var second = await PendingAsync(provider, ActionType.Suspension);
+        await ApproveAsync(provider, first, clock);
+        await ApproveAsync(provider, second, clock);
+        Assert.True((await NotifyAsync(provider, first, clock.Day)).Success);
+        Assert.True((await NotifyAsync(provider, second, clock.Day)).Success);
+
+        clock.SetDay(clock.Day.AddDays(16));
+        Assert.Equal(2, await FinalityPassAsync(provider));
+        Assert.Equal(0, await FinalityPassAsync(provider));
+        foreach (var id in new[] { first, second })
+        {
+            Assert.Equal(DisciplinaryDecisionState.Final, (await ReadAsync(provider, id)).DecisionState);
+            Assert.Equal(1L, await StagedAsync<IDisciplinaryActionTaken>(admin, id));
+        }
+    }
+
     [Trait("Category", "Testcontainers")]
     [SkippableFact]
     public async Task An_appeal_on_the_last_day_leaves_the_decision_to_its_authority_and_a_revocation_publishes_no_effect()

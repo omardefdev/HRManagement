@@ -21,6 +21,10 @@ public static class DisciplinaryWorkflowRules
         _ => MajorWorkflowCode
     };
 
+    /// <summary>One of the three disciplinary chains (an outcome of another code is not checked against the type).</summary>
+    public static bool IsDisciplinaryCode(string? workflowCode) =>
+        workflowCode is WarningWorkflowCode or MajorWorkflowCode or DismissalWorkflowCode;
+
     /// <summary>The chain a code names, as the decision's page shows it.</summary>
     public static string ChainLabel(string? workflowCode) => workflowCode switch
     {

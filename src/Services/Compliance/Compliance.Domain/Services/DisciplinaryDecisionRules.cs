@@ -83,11 +83,15 @@ public static class DisciplinaryDecisionRules
         return documentFileId is Guid file && file != Guid.Empty ? null : NotificationDocumentMessage;
     }
 
-    /// <summary>An appeal is recorded for a notified decision, on or before its deadline.</summary>
+    /// <summary>
+    /// An appeal is recorded for a notified decision, on or before its deadline. After the deadline the answer is «the window elapsed»,
+    /// whether or not the finality job has made the decision final yet.
+    /// </summary>
     public static string? CheckAppealWindow(DisciplinaryDecisionState state, DateOnly? deadline, DateOnly today) => state switch
     {
         DisciplinaryDecisionState.None or DisciplinaryDecisionState.AwaitingNotification => NotNotifiedMessage,
-        DisciplinaryDecisionState.Notified when deadline is DateOnly last && WindowElapsed(last, today) => WindowElapsedMessage,
+        DisciplinaryDecisionState.Notified or DisciplinaryDecisionState.Final when deadline is DateOnly last && WindowElapsed(last, today)
+            => WindowElapsedMessage,
         DisciplinaryDecisionState.Notified when deadline is not null => null,
         _ => NotAppealableMessage
     };

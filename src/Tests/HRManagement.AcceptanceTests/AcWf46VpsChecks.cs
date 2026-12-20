@@ -6,7 +6,8 @@ namespace HRManagement.AcceptanceTests;
 /// <summary>
 /// PLAN-46 (P7) on the demo server (<c>VPS_SSH_HOST=hrm-vps</c>) after the deploy, with the AC-OPS-36 helpers. The demo users' password is read
 /// from the server's .env into memory only. Evidence goes under <c>artifacts/plan46/vps</c>: it is never committed. The checks leave, on the
-/// demo server, a processed card request and a withdrawn one, and an approved warning whose notes read as a real note with a short token the check finds it by (PLAN-67, P-11).
+/// demo server, a processed card request and a withdrawn one. PLAN-75: the warning check now proves a decision without a closed inquiry is
+/// refused and leaves nothing (the approved warnings it left before PLAN-75 stay as they are).
 /// </summary>
 [Trait("Plan", "46")]
 [Trait("Wave", "1")]
@@ -15,8 +16,6 @@ public partial class AcOps36VpsBootTests
     private const string Wf46CardMaker = "e2e-idcard-maker";
     private const string Wf46CardChecker = "e2e-idcard-checker";
     private const string Wf46ComplianceMaker = "e2e-compliance";
-    private const string Wf46ComplianceChecker = "e2e-compliance-checker";
-    private const string Wf46Authority = "e2e-checker-mgmt";
 
     private static EvidenceRecorder StartWf46(string key, string scenario)
     {
@@ -132,26 +131,30 @@ public partial class AcOps36VpsBootTests
         }
     }
 
+    /// <summary>
+    /// PLAN-75 (P-12): a warning cannot be made and approved on the demo without an investigator closing an inquiry first (AC-ER-75 does that on
+    /// the acceptance stack). What this check keeps of PLAN-46's meaning — nothing reaches the engine or payroll without the procedure — it
+    /// proves by the refusal: a decision posted with no closed inquiry is refused, and no action, instance or payroll row is written.
+    /// </summary>
     [SkippableFact]
-    [VpsWrites(VpsWriteKind.Data, "an approved warning and its payroll adjustment, kept", "compliance_db.DisciplinaryActions", "payroll_db.PayrollAdjustments", "hr_core_db.WorkflowInstances")]
-    public async Task AC_WF_46_vps_a_warning_through_compliance_and_the_authority_reaches_payroll_once()
+    [VpsWrites(VpsWriteKind.AuditOnly, "a warning posted with no closed inquiry, refused before any write; rows compared before and after", "gateway_audit_db.gateway_audit_entries")]
+    public async Task AC_WF_46_vps_a_warning_without_a_closed_inquiry_is_refused_and_writes_nothing()
     {
-        var recorder = StartWf46("vps-discipline", "Demo server: a warning approved by the second compliance user, then the authority; payroll once");
+        var recorder = StartWf46("vps-discipline", "Demo server: a warning posted with no closed inquiry is refused; no action, instance or payroll row");
         var password = DemoPassword();
-        var employee = Sql("payroll_db", "select \"EmployeeId\" from \"EmployeePayProfiles\" where \"IsActive\" order by \"EmployeeId\" limit 1").SingleOrDefault()
-            ?? Sql("hr_core_db", "select \"Id\" from \"Employees\" order by \"Id\" limit 1").Single();
+        var employee = Sql("hr_core_db", "select \"Id\"::text from \"Employees\" order by \"Id\" limit 1").Single();
+        var token = Guid.NewGuid().ToString("N")[..8];
+        string Count(string database, string sql) => Sql(database, sql).Single();
+        var before = (
+            Actions: Count("compliance_db", "select count(*) from \"DisciplinaryActions\""),
+            Instances: Count("hr_core_db", "select count(*) from \"WorkflowInstances\" where \"EntityType\" = 'DisciplinaryAction'"));
 
         var (maker, _) = await SignInAsync(Wf46ComplianceMaker, password, "/ui/compliance/");
-        var (checker, _) = await SignInAsync(Wf46ComplianceChecker, password, "/ui/compliance/");
-        var (authority, _) = await SignInAsync(Wf46Authority, password);
         using (maker)
-        using (checker)
-        using (authority)
         {
             const string create = "/ui/compliance/DisciplinaryActions/Create";
-            // PLAN-67 (P-11): the notes are shown to staff, so they read as a real note; a short token finds the row.
-            var token = Guid.NewGuid().ToString("N")[..8];
-            await PostFormAsync(maker, create, new Dictionary<string, string>
+            // PLAN-67 (P-11): the notes read as a real note; a short token would find a row, and none must exist.
+            var page = await PostFormAsync(maker, create, new Dictionary<string, string>
             {
                 ["__RequestVerificationToken"] = await TokenAsync(maker, create),
                 ["EmployeeId"] = employee,
@@ -159,31 +162,20 @@ public partial class AcOps36VpsBootTests
                 ["IssuedAt"] = DamascusClock.Input(DateTime.UtcNow),
                 ["Notes"] = $"إنذار خطي لتكرار التأخر عن الدوام — {token}"
             });
-            var row = Sql("compliance_db",
-                $"select \"Id\", \"ApprovalStatus\", \"WorkflowInstanceId\" from \"DisciplinaryActions\" where \"Notes\" like '%{token}' order by \"CreatedAt\" desc limit 1").Single().Split('|');
-            Assert.Equal("1", row[1]);
-            var (action, instance) = (row[0], row[2]);
-            int Payroll() => int.Parse(Sql("payroll_db", $"select count(*) from \"PayrollAdjustments\" where \"AdjustmentReason\" like '%DisciplinaryAction-{action}%'").Single(), System.Globalization.CultureInfo.InvariantCulture);
-            Assert.Equal(0, Payroll());
-
-            Assert.DoesNotContain("/ApproveWorkflow", await Wf45PageAsync(maker, $"/ui/hr-core/WorkflowApprovals/Details/{instance}"), StringComparison.Ordinal);
-            Assert.Contains($"/ui/hr-core/WorkflowApprovals/Details/{instance}", await Wf45PageAsync(checker, "/ui/hr-core/WorkInbox"), StringComparison.OrdinalIgnoreCase);
-            await Wf45PostRenderedAsync(checker, $"/ui/hr-core/WorkflowApprovals/Details/{instance}", "ApproveWorkflow", new Dictionary<string, string> { ["Comments"] = "موافق، المستندات مكتملة" });
-            Assert.Equal(0, Payroll());
-            await Wf45PostRenderedAsync(authority, $"/ui/hr-core/WorkflowApprovals/Details/{instance}", "ApproveWorkflow", new Dictionary<string, string> { ["Comments"] = "موافق، المستندات مكتملة" });
-
-            var status = await Wf45PollAsync(() => Sql("compliance_db", $"select \"ApprovalStatus\" from \"DisciplinaryActions\" where \"Id\" = '{action}'").Single(), s => s == "2");
-            Assert.Equal("2", status);
-            var payroll = await Wf45PollAsync(Payroll, n => n == 1, 60);
-            Assert.Equal(1, payroll);
-
-            recorder.WriteScenarioDbChecks(new { action, instance, status = "Approved", payrollRecords = payroll });
-            recorder.WriteScenarioSteps(
-                $"1. {Wf46ComplianceMaker} creates a warning: PendingApproval with an instance, no payroll record; the creator sees no approve form.\n" +
-                $"2. {Wf46ComplianceChecker} approves step 1 from the inbox: still no payroll record. {Wf46Authority} approves step 2.\n" +
-                "3. The action is Approved, and Payroll's DisciplinaryActionTakenConsumer writes exactly one record within 60 s (psql).");
-            recorder.WriteResult("Pass");
+            Assert.Contains("لا يُقدَّم قرار تأديبي بلا تحقيق", WebUtility.HtmlDecode(page.Body), StringComparison.Ordinal);
         }
+
+        Assert.Equal("0", Count("compliance_db", $"select count(*) from \"DisciplinaryActions\" where \"Notes\" like '%{token}'"));
+        var after = (
+            Actions: Count("compliance_db", "select count(*) from \"DisciplinaryActions\""),
+            Instances: Count("hr_core_db", "select count(*) from \"WorkflowInstances\" where \"EntityType\" = 'DisciplinaryAction'"));
+        Assert.Equal(before, after);
+
+        recorder.WriteScenarioDbChecks(new { before = before.ToString(), after = after.ToString(), token });
+        recorder.WriteScenarioSteps(
+            $"1. {Wf46ComplianceMaker} posts a warning with an employee and no inquiry: the page says «لا يُقدَّم قرار تأديبي بلا تحقيق مغلق بمحضر على الموظف نفسه».\n" +
+            "2. No action carries the check's token, and the counts of disciplinary actions and of their engine instances are unchanged (psql).");
+        recorder.WriteResult("Pass");
     }
 
     [SkippableFact]

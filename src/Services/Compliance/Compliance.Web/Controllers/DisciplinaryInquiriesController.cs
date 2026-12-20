@@ -96,6 +96,8 @@ public class DisciplinaryInquiriesController(
             ModelState.AddModelError(string.Empty, error);
         if (input.ComplaintId is Guid complaintId && !await db.Complaints.AnyAsync(c => c.Id == complaintId && !c.IsCancelled))
             ModelState.AddModelError(nameof(input.ComplaintId), "الشكوى غير موجودة أو ملغاة.");
+        if (ModelState.IsValid && await UnknownEmployeesAsync(input.EmployeeId!.Value, input.InvestigatorEmployeeId!.Value) is { } unknown)
+            ModelState.AddModelError(string.Empty, unknown);
         if (!ModelState.IsValid)
         {
             LoadComplaints();
@@ -128,7 +130,8 @@ public class DisciplinaryInquiriesController(
 
         var error = inquiry.Status != DisciplinaryInquiryStatus.Open
             ? DisciplinaryInquiryRules.NotOpenMessage
-            : DisciplinaryInquiryRules.CheckAssignment(inquiry.EmployeeId, input.InvestigatorEmployeeId ?? Guid.Empty);
+            : DisciplinaryInquiryRules.CheckAssignment(inquiry.EmployeeId, input.InvestigatorEmployeeId ?? Guid.Empty)
+              ?? await UnknownEmployeesAsync(inquiry.EmployeeId, input.InvestigatorEmployeeId!.Value);
         if (error is not null)
         {
             TempData["Error"] = error;
@@ -205,6 +208,24 @@ public class DisciplinaryInquiriesController(
         await db.SaveChangesAsync();
         TempData["Success"] = "أُغلق التحقيق بمحضره: يمكن الآن بناء القرار التأديبي عليه.";
         return RedirectToAction(nameof(Details), new { id });
+    }
+
+    public const string UnknownEmployeeMessage = "الموظف المحقَّق معه أو المحقق غير موجود في سجل الموظفين.";
+    public const string LookupUnavailableMessage = "تعذّر التحقق من الموظفين في سجل الموظفين؛ أعد المحاولة.";
+
+    /// <summary>PLAN-75 (P-4, review): the subject and the investigator are employees of HR.Core's register, checked by its lookup.</summary>
+    private async Task<string?> UnknownEmployeesAsync(Guid subject, Guid investigator)
+    {
+        try
+        {
+            var found = (await hrCoreLookup.GetEmployeesByIdsAsync([subject, investigator])).Select(e => e.Id).ToHashSet();
+            return found.Contains(subject) && found.Contains(investigator) ? null : UnknownEmployeeMessage;
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Employee lookup failed while assigning a disciplinary inquiry.");
+            return LookupUnavailableMessage;
+        }
     }
 
     private bool IsVisibleTo(DisciplinaryInquiry inquiry) =>

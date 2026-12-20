@@ -18,6 +18,9 @@ public sealed class Er075AppealRulesTests
         Assert.Null(DisciplinaryDecisionRules.CheckAppealWindow(DisciplinaryDecisionState.Notified, Deadline, Deadline.AddDays(-14)));
         Assert.Equal(DisciplinaryDecisionRules.WindowElapsedMessage,
             DisciplinaryDecisionRules.CheckAppealWindow(DisciplinaryDecisionState.Notified, Deadline, Deadline.AddDays(1)));
+        // Made final by the job meanwhile: the same answer.
+        Assert.Equal(DisciplinaryDecisionRules.WindowElapsedMessage,
+            DisciplinaryDecisionRules.CheckAppealWindow(DisciplinaryDecisionState.Final, Deadline, Deadline.AddDays(1)));
     }
 
     [Theory]

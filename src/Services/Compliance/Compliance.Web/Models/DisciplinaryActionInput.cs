@@ -10,7 +10,7 @@ namespace Compliance.Web.Models;
 public sealed class DisciplinaryActionInput
 {
     [Display(Name = "التحقيق")]
-    [Required(ErrorMessage = "اختر التحقيق المغلق الذي يُبنى عليه القرار")]
+    [Required(ErrorMessage = Compliance.Domain.Services.DisciplinaryInquiryRules.NoClosedInquiryMessage)]
     public Guid? InquiryId { get; set; }
 
     [Display(Name = "نوع الإجراء")]
