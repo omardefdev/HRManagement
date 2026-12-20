@@ -95,6 +95,16 @@ Started (UTC): 2026-12-20T07:22:49Z
 - 2026-12-20T09:56:33Z — the stack run stopped and the stack brought down (`acceptance-reset.ps1`): on battery, 51 % → 30 % in about 12 minutes
   under the stack's start; the rule is no stack below 30 %. Waiting for mains power (the session waits in the turn).
 
+- 10:06Z mains power back (20 %, charging). Stop: about 11 minutes waiting for power.
+
+## P6 stack result
+
+- First start (10:06Z): the stack came up in 1722 s, its verification failed on DATA-AUTH 73→75 and DATA-DIRECTORY 64→66 (the two
+  personas, as PLAN-61's two did): `scripts/acceptance-verify.ps1` moved; the rest of the verification passed (the baseline was clean).
+- On the running stack (`-SkipStackUp`): prodLike main 14/14 (AC-ER-75a..f, AC-SEP-61a..h, 14 m 41 s), prodLike isolated AC-WF-46a..i
+  9/9 (4 m 28 s), acceptance-guard PASS. Stack down (`acceptance-reset.ps1`), committed evidence restored.
+- The helper's scan wait raised 90 → 240 s (ClamAV is slow under load; no failure seen, a margin).
+
 ## Next step
 
 On mains power (battery >= 30 % or charging): load below 8, then the one prod-like stack, this plan's classes only:

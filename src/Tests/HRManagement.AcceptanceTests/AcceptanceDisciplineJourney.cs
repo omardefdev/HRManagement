@@ -124,8 +124,9 @@ internal static class DisciplineJourney
         Guid id;
         using (var doc = JsonDocument.Parse(body))
             id = doc.RootElement.GetProperty("fileId").GetGuid();
+        // The scan (ClamAV) can take minutes under a loaded stack: the class's 240-second window.
         var scanned = "";
-        for (var i = 0; i < 90 && scanned != "Clean"; i++)
+        for (var i = 0; i < 240 && scanned != "Clean"; i++)
         {
             using var meta = JsonDocument.Parse(await http.GetStringAsync($"api/files/{id:D}"));
             scanned = meta.RootElement.GetProperty("scanStatus").GetString() ?? "";
