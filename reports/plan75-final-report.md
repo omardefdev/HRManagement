@@ -80,6 +80,19 @@ such a decision can take. The demo's list is in the session's reply.
 - Found while building: `ServerAssignedIdentity.ResolveActorEmployeeId` returns the user id (`sub`), not an employee; the investigator's
   close uses the `employee_id` claim (`HrOrgScopeVisibility.GetEmployeeId`).
 
+## Proof before the push (local)
+
+- One prod-like stack (the applications on their roles under forced RLS), this plan's classes only: AC-ER-75a..f and AC-SEP-61a..h
+  14/14 (14 m 41 s), AC-WF-46a..i 9/9, the acceptance guard PASS. The stack's verification needed the two persona counts moved
+  (`DATA-AUTH` 75, `DATA-DIRECTORY` 66). The stack was stopped once and restarted: the notebook ran on battery (51 % → 30 %).
+- PostgreSQL as the app role (`RUN_TESTCONTAINERS`): `Er075FinalityPostgresTests` 6/6 (the window's last day and the day after on an
+  injected clock, two passes and one effect, two due decisions in one pass, an appeal left to its authority, an expedited decision
+  published once, a modified one with its lighter type, one decision per inquiry), with Wf046, Wf043 and Sep061's suites.
+- A read-only reference check of the acceptance code against the source (no mismatch; two vacuous assertions fixed) and one independent
+  review of the diff (no defect of the «Never» list; a stale-instance approval after an edit, participants over earlier rounds, the
+  decider's employee, undefined enum values, the subject's and investigator's existence, unique-index races and the modified type on the
+  page fixed, each with a test where a rule is concerned; the dismissal's step order is already raised back by the start-up check).
+
 ## Older tests adapted (meaning kept)
 
 AC-WF-46d..g: each warning rests on a closed inquiry; 46d now ends at «approved, awaiting notification» with no payroll record after
