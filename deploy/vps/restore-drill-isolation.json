@@ -130,6 +130,10 @@
       "hold": "shared"
     },
     {
+      "class": "DisciplinaryFinalityJob",
+      "hold": "shared"
+    },
+    {
       "class": "WorkflowApprovalSweepJob",
       "hold": "shared"
     },
