@@ -264,8 +264,10 @@ public sealed class Wf045WorkflowApprovalsControllerTests
     [Fact]
     public void The_audience_comes_from_the_registry()
     {
-        // PLAN-46 added the card office and compliance.
-        Assert.Equal([HrManagementRoles.AdminLogistics, HrManagementRoles.IdCard, HrManagementRoles.Compliance], WorkInboxAudience.Roles);
+        // PLAN-46 added the card office and compliance; PLAN-75 the final disciplinary authority.
+        Assert.Equal(
+            [HrManagementRoles.AdminLogistics, HrManagementRoles.IdCard, HrManagementRoles.Compliance, HrManagementRoles.ErDecisionAuthority],
+            WorkInboxAudience.Roles);
         Assert.Equal(
             ExternalApprovalTypes.All.Where(t => t.AudienceRoles.Contains(HrManagementRoles.AdminLogistics)).Select(t => t.EntityType),
             WorkInboxAudience.EntityTypesFor(User(Officer, HrManagementRoles.AdminLogistics)));

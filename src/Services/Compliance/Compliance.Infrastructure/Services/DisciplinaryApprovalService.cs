@@ -12,9 +12,10 @@ using Microsoft.Extensions.Logging;
 namespace Compliance.Infrastructure.Services;
 
 /// <summary>
-/// PLAN-46 (section 4): the disciplinary action's side of the contract. A draft or a rejected action is submitted to
-/// <c>DISCIPLINARY-APPROVAL</c> (compliance, then the authority, two different people, the creator excluded); the approval alone sends it
-/// to payroll, once, in the transaction of the status change. Every call runs under the action's tenant.
+/// PLAN-46 (section 4): the disciplinary action's side of the contract. A draft or a rejected action is submitted to its chain (PLAN-75:
+/// by the penalty — a warning, a suspension or «other», a dismissal), the creator, the submitter and the inquiry's investigator excluded.
+/// PLAN-75: the approval opens the decision's cycle (awaiting notification) and publishes nothing, but an approved expedited execution;
+/// the effect is published at finality (<see cref="DisciplinaryDecisionService"/>). Every call runs under the action's tenant.
 /// </summary>
 public sealed class DisciplinaryApprovalService(
     ComplianceDbContext db,
@@ -23,11 +24,12 @@ public sealed class DisciplinaryApprovalService(
     ILogger<DisciplinaryApprovalService> logger)
 {
     public const string EntityType = "DisciplinaryAction";
-    public const string WorkflowCode = "DISCIPLINARY-APPROVAL";
+    /// <summary>The warning's chain (PLAN-46); a suspension and a dismissal take their own (PLAN-75, <see cref="DisciplinaryWorkflowRules.WorkflowCodeFor"/>).</summary>
+    public const string WorkflowCode = DisciplinaryWorkflowRules.WarningWorkflowCode;
 
     public const string NotSubmittableMessage = "يُقدَّم الإجراء وهو مسودة أو بعد رفضه فقط.";
     public const string NotPendingMessage = "لا يوجد اعتماد جارٍ لهذا الإجراء.";
-    public const string RefusedApprovalReason = "رُفض الاعتماد: سجّله منشئ الإجراء أو مقدّمه نفسه.";
+    public const string RefusedApprovalReason = "رُفض الاعتماد: سجّله منشئ الإجراء أو مقدّمه أو المحقق في تحقيقه.";
 
     /// <param name="employeeName">For the title the inbox shows; never a national number.</param>
     public async Task<WorkflowApprovalSubmitResult> SubmitAsync(
@@ -36,13 +38,21 @@ public sealed class DisciplinaryApprovalService(
         if (!DisciplinaryWorkflowRules.CanSubmit(action.ApprovalStatus))
             return new WorkflowApprovalSubmitResult(false, NotSubmittableMessage);
 
+        // PLAN-75 (P-4): no submission without a closed inquiry, with its record, about the same employee, backing no other decision.
+        var inquiry = await InquiryOfAsync(action, ct);
+        var used = inquiry is not null
+            && await db.DisciplinaryActions.AsNoTracking().AnyAsync(a => a.InquiryId == inquiry.Id && a.Id != action.Id, ct);
+        if (DisciplinaryInquiryRules.CheckBacksDecision(inquiry, action.EmployeeId, used) is { } refusal)
+            return new WorkflowApprovalSubmitResult(false, refusal);
+
         using var tenant = WorkflowApprovalSubmission.UseTenant(action.TenantId);
         return await WorkflowApprovalSubmission.SubmitAsync(client, action.SubmissionNo, new WorkflowApprovalSubmitSteps
         {
-            Request = number => StartRequest(action, submitter, employeeName, number),
+            Request = number => StartRequest(action, inquiry!, submitter, employeeName, number),
             LinkAndSaveAsync = async (instanceId, number, token) =>
             {
                 action.ApprovalStatus = DisciplinaryApprovalStatus.PendingApproval;
+                action.ApprovalWorkflowCode = DisciplinaryWorkflowRules.WorkflowCodeFor(action.ActionType);
                 action.WorkflowInstanceId = instanceId;
                 action.SubmissionNo = number;
                 action.SubmittedBy = submitter;
@@ -82,23 +92,31 @@ public sealed class DisciplinaryApprovalService(
     {
         var action = await db.DisciplinaryActions.FirstOrDefaultAsync(a => a.Id == outcome.EntityId, ct);
         var pending = action is { ApprovalStatus: DisciplinaryApprovalStatus.PendingApproval };
-        if (!WorkflowOutcomeGuard.ShouldApply(action?.WorkflowInstanceId, pending, outcome, logger))
+        if (!WorkflowOutcomeGuard.ShouldApply(action?.WorkflowInstanceId, pending, outcome, logger) || action is null)
             return;
 
         switch (outcome.Outcome)
         {
             case WorkflowApprovalOutcomes.Approved:
-                if (WorkflowOutcomeGuard.HasExcludedDecider(outcome, [action!.CreatedBy, action.SubmittedBy], logger))
+                // PLAN-75 (P-4): the investigator who closed the decision's inquiry joins its creator and its submitter.
+                var investigator = (await InquiryOfAsync(action, ct))?.ClosedBy;
+                if (WorkflowOutcomeGuard.HasExcludedDecider(outcome, [action.CreatedBy, action.SubmittedBy, investigator], logger))
                 {
                     // Back to the authors as rejected, never published: the sweep would otherwise read it again on every cycle.
-                    logger.LogError("Disciplinary action {ActionId}: an approval by its creator or submitter was refused.", action.Id);
+                    logger.LogError("Disciplinary action {ActionId}: an approval by its creator, submitter or investigator was refused.", action.Id);
                     action.ApprovalStatus = DisciplinaryApprovalStatus.Rejected;
                     action.RejectionReason = RefusedApprovalReason;
                     break;
                 }
 
                 action.ApprovalStatus = DisciplinaryApprovalStatus.Approved;
-                if (action.OutcomePublishedAt is null && !action.ApprovedBeforeEngine)
+                // PLAN-75 (P-7, D-ER-3): the approval opens the decision's cycle and publishes nothing; the effect waits for finality.
+                if (action.DecisionState == DisciplinaryDecisionState.None)
+                    action.DecisionState = DisciplinaryDecisionState.AwaitingNotification;
+                action.ApprovalDeciders = Deciders(outcome);
+                // An expedited execution the chain approved with its stored reason is executed now, once; its notification and appeal go on.
+                if (action.ExpeditedExecution && !string.IsNullOrWhiteSpace(action.ExpeditedReason)
+                    && action.OutcomePublishedAt is null && !action.ApprovedBeforeEngine)
                 {
                     await DisciplinaryApprovalOutcomeConsumer.StageActionTakenAsync(publish, action, ct);
                     action.OutcomePublishedAt = DateTime.UtcNow;
@@ -106,12 +124,12 @@ public sealed class DisciplinaryApprovalService(
 
                 break;
             case WorkflowApprovalOutcomes.Rejected:
-                action!.ApprovalStatus = DisciplinaryApprovalStatus.Rejected;
+                action.ApprovalStatus = DisciplinaryApprovalStatus.Rejected;
                 action.RejectionReason = outcome.Reason;
                 break;
             default:
                 // Withdrawn: back to a draft that can be edited and submitted again under the next number.
-                action!.ApprovalStatus = DisciplinaryApprovalStatus.Draft;
+                action.ApprovalStatus = DisciplinaryApprovalStatus.Draft;
                 break;
         }
 
@@ -121,9 +139,33 @@ public sealed class DisciplinaryApprovalService(
         logger.LogInformation("Disciplinary action {ActionId} is {Status} after instance {InstanceId}.", action.Id, action.ApprovalStatus, outcome.InstanceId);
     }
 
-    private static WorkflowApprovalStartRequest StartRequest(DisciplinaryAction action, Guid submitter, string? employeeName, int number)
+    /// <summary>PLAN-75 (P-8): every approver of the request, stored with the approval; none of them decides the appeal.</summary>
+    private static string? Deciders(IWorkflowOutcomeDecided outcome)
     {
-        var excluded = new[] { action.CreatedBy, submitter }
+        var ids = (outcome.Decisions ?? [])
+            .Where(d => string.Equals(d.Action, WorkflowApprovalOutcomes.Approved, StringComparison.OrdinalIgnoreCase))
+            .Select(d => d.UserId)
+            .Append(outcome.DecidedByUserId)
+            .Where(id => id is not null && id != Guid.Empty)
+            .Select(id => id!.Value.ToString("D"))
+            .Distinct()
+            .Take(10)
+            .ToList();
+        return ids.Count == 0 ? null : string.Join(',', ids);
+    }
+
+    private Task<DisciplinaryInquiry?> InquiryOfAsync(DisciplinaryAction action, CancellationToken ct) =>
+        action.InquiryId is Guid inquiryId
+            ? db.DisciplinaryInquiries.AsNoTracking().FirstOrDefaultAsync(i => i.Id == inquiryId, ct)
+            : Task.FromResult<DisciplinaryInquiry?>(null);
+
+    /// <summary>A fact the engine accepts: 200 characters at most.</summary>
+    private static string Fact(string value) => value.Length > 190 ? value[..190] + "…" : value;
+
+    private static WorkflowApprovalStartRequest StartRequest(
+        DisciplinaryAction action, DisciplinaryInquiry inquiry, Guid submitter, string? employeeName, int number)
+    {
+        var excluded = new[] { action.CreatedBy, submitter, inquiry.ClosedBy }
             .Where(id => id is not null && id != Guid.Empty)
             .Select(id => id!.Value)
             .Distinct()
@@ -141,11 +183,22 @@ public sealed class DisciplinaryApprovalService(
         };
         if (action.ComplaintId is Guid complaint)
             facts["complaintId"] = complaint.ToString("D");
+        // PLAN-75 (P-7): an expedited execution is asked for with its reason, which every approver sees.
+        if (action.ExpeditedExecution)
+        {
+            facts["expeditedExecution"] = "تنفيذ معجّل قبل مضي مهلة الاستئناف";
+            facts["expeditedReason"] = Fact(action.ExpeditedReason ?? string.Empty);
+        }
+        // PLAN-75 (P-4): every approver sees the inquiry the decision rests on.
+        facts["inquiryClosedOn"] = (inquiry.ClosedAt ?? inquiry.UpdatedAt).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        facts["inquiryHearing"] = inquiry.Hearing == InquiryHearing.WaivedInWriting ? "تنازل خطياً عن سماع أقواله" : "سُمعت أقواله";
+        facts["inquiryConclusion"] = Fact(inquiry.Conclusion ?? string.Empty);
 
         return new WorkflowApprovalStartRequest(
             EntityType,
             action.Id,
-            WorkflowCode,
+            // PLAN-75 (P-6): the chain follows the penalty.
+            DisciplinaryWorkflowRules.WorkflowCodeFor(action.ActionType),
             $"{EntityType}:{action.Id:D}:{number}",
             excluded,
             null,
@@ -160,6 +213,6 @@ public sealed class DisciplinaryApprovalService(
         ActionType.Warning => "إنذار",
         ActionType.Suspension => "إيقاف",
         ActionType.Dismissal => "فصل",
-        _ => type.ToString()
+        _ => "أخرى"
     };
 }

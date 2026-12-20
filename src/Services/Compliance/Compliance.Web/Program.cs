@@ -1,6 +1,7 @@
 using HRManagement.ServiceDefaults.Tenancy;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using HRManagement.ServiceDefaults;
 using HRManagement.ServiceDefaults.Workflow.CrossService;
 using HRManagement.ServiceDefaults.Messaging;
@@ -47,6 +48,13 @@ builder.Services.AddHrCodeGeneration(builder.Configuration);
 // PLAN-46: the cross-service approval contract (start, withdraw, status) with HR.Core.
 builder.Services.AddWorkflowApprovalClient(builder.Configuration);
 builder.Services.AddScoped<Compliance.Infrastructure.Services.DisciplinaryApprovalService>();
+// PLAN-75 (P-7, P-8): the decision's cycle after its approval — notification, the appeal's window, finality, the appeal — on an injected
+// clock (the system's; tests inject theirs), and the finality job (Discipline:Finality:IntervalMinutes, 60; 1 on the acceptance stacks).
+builder.Services.TryAddSingleton(TimeProvider.System);
+builder.Services.Configure<Compliance.Infrastructure.Services.DisciplineOptions>(
+    builder.Configuration.GetSection(Compliance.Infrastructure.Services.DisciplineOptions.SectionName));
+builder.Services.AddScoped<Compliance.Infrastructure.Services.DisciplinaryDecisionService>();
+builder.Services.AddHostedService<Compliance.Infrastructure.Services.DisciplinaryFinalityJob>();
 builder.Services.AddWorkflowApprovalSweep<Compliance.Infrastructure.Services.DisciplinaryApprovalStore>(builder.Configuration);
 builder.Services.AddHrCoreLookupClient(builder.Configuration);
 builder.Services.AddExportJobInfrastructure(builder.Configuration);

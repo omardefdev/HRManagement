@@ -1,17 +1,19 @@
-@model Compliance.Domain.Entities.DisciplinaryAction
+@model Compliance.Web.Models.DisciplinaryActionInput
+@using Microsoft.AspNetCore.Mvc.Rendering
 @{ ViewData["Title"] = "إجراء تأديبي جديد"; ViewData["FormTitle"] = "إجراء تأديبي جديد"; ViewData["FormIcon"] = "fa-user-slash"; }
 <div class="card">
     <form asp-action="Create" method="post">
         @Html.AntiForgeryToken()
         @await Html.PartialAsync("_HrFormCardHeader")
         <div class="card-body">
-            <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+            <div asp-validation-summary="All" class="alert alert-danger"></div>
+            <p class="text-muted">لا يُقدَّم قرار تأديبي بلا تحقيق مغلق بمحضر على الموظف نفسه؛ الموظف هو موظف التحقيق.</p>
             <div class="mb-3">
-                <label asp-for="EmployeeId" class="form-label">الموظف</label>
-                <select asp-for="EmployeeId" class="form-select" data-hr-picker="employee" data-placeholder="ابحث عن موظف...">
-                    <option value="">— اختر موظف —</option>
+                <label asp-for="InquiryId" class="form-label">التحقيق المغلق</label>
+                <select asp-for="InquiryId" asp-items="ViewBag.Inquiries as SelectList" class="form-select">
+                    <option value="">— اختر تحقيقاً مغلقاً —</option>
                 </select>
-                <span asp-validation-for="EmployeeId" class="text-danger"></span>
+                <span asp-validation-for="InquiryId" class="text-danger"></span>
             </div>
             <div class="mb-3">
                 <label asp-for="ActionType" class="form-label">نوع الإجراء</label>
@@ -23,15 +25,17 @@
             </div>
             <div class="mb-3">
                 <label asp-for="Notes" class="form-label">ملاحظات</label>
-                <textarea asp-for="Notes" class="form-control" rows="3"></textarea>
+                <textarea asp-for="Notes" class="form-control" rows="3" maxlength="2000"></textarea>
             </div>
             <div class="mb-3">
-                <label asp-for="AppealStatus" class="form-label">حالة الاستئناف</label>
-                <select asp-for="AppealStatus" asp-items="Html.GetEnumSelectList<Compliance.Domain.Enums.AppealStatus>()" class="form-select"></select>
+                <label asp-for="ComplaintId" class="form-label">الشكوى المصدر (اختياري)</label>
+                <select asp-for="ComplaintId" asp-items="ViewBag.Complaints as SelectList" class="form-select">
+                    <option value="">— شكوى التحقيق إن وُجدت —</option>
+                </select>
             </div>
         </div>
         <div class="card-footer">
-            <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> حفظ</button>
+            <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> حفظ وتقديم للاعتماد</button>
             <a asp-action="Index" class="btn btn-secondary"><i class="fas fa-times"></i> إلغاء</a>
         </div>
     </form>

@@ -1,49 +1,50 @@
-@model DisciplinaryAction
-@{ ViewData["Title"] = "تعديل الإجراء التأديبي"; }
+@model Compliance.Web.Models.DisciplinaryActionInput
+@using Microsoft.AspNetCore.Mvc.Rendering
+@{
+    ViewData["Title"] = "تعديل الإجراء التأديبي";
+    var actionId = ViewBag.ActionId as Guid?;
+    var employeeName = ViewBag.EmployeeName as string ?? "غير متاح";
+}
 
 <div class="card">
-    <form asp-action="Edit" asp-route-id="@Model.Id" method="post">
+    <form asp-action="Edit" asp-route-id="@actionId" method="post">
         @Html.AntiForgeryToken()
         <div class="card-header"><h3 class="mb-0">تعديل الإجراء التأديبي</h3></div>
         <div class="card-body">
-            <div class="mb-3 mb-3">
-                <label asp-for="EmployeeId" class="form-label"></label>
-                <select asp-for="EmployeeId" class="form-select" data-hr-picker="employee" data-placeholder="ابحث عن موظف..."><option value="">— اختر موظف —</option></select>
-                <span asp-validation-for="EmployeeId" class="text-danger"></span>
+            <div asp-validation-summary="All" class="alert alert-danger"></div>
+            <div class="mb-3">
+                <label class="form-label">الموظف</label>
+                <div class="form-control-plaintext">@employeeName</div>
             </div>
-            <div class="mb-3 mb-3">
-                <label asp-for="ActionType" class="form-label"></label>
-                <select asp-for="ActionType" asp-items="Html.GetEnumSelectList<ActionType>()" class="form-control"></select>
+            <div class="mb-3">
+                <label asp-for="InquiryId" class="form-label">التحقيق المغلق (على الموظف نفسه)</label>
+                <select asp-for="InquiryId" asp-items="ViewBag.Inquiries as SelectList" class="form-select">
+                    <option value="">— اختر تحقيقاً مغلقاً —</option>
+                </select>
+                <span asp-validation-for="InquiryId" class="text-danger"></span>
             </div>
-            <div class="mb-3 mb-3">
-                <label class="form-label">صادر عن</label>
-                <div class="form-control-plaintext">@Html.HrUserName(Model.IssuedBy)</div>
+            <div class="mb-3">
+                <label asp-for="ActionType" class="form-label">نوع الإجراء</label>
+                <select asp-for="ActionType" asp-items="Html.GetEnumSelectList<ActionType>()" class="form-select"></select>
             </div>
-            <div class="mb-3 mb-3">
-                <label asp-for="IssuedAt" class="form-label"></label>
+            <div class="mb-3">
+                <label asp-for="IssuedAt" class="form-label">تاريخ الإصدار</label>
                 <input asp-for="IssuedAt" class="form-control" type="datetime-local" />
             </div>
-            <div class="mb-3 mb-3">
-                <label asp-for="Notes" class="form-label"></label>
-                <textarea asp-for="Notes" class="form-control" rows="3"></textarea>
+            <div class="mb-3">
+                <label asp-for="Notes" class="form-label">ملاحظات</label>
+                <textarea asp-for="Notes" class="form-control" rows="3" maxlength="2000"></textarea>
             </div>
-            <div class="mb-3 mb-3">
-                <label asp-for="ComplaintId" class="form-label">الشكوى المصدر</label>
-                <select asp-for="ComplaintId" class="form-control">
-                    <option value="">— بدون —</option>
-                    @if (ViewBag.Complaints != null)
-                    {
-                        @foreach (SelectListItem item in (SelectList)ViewBag.Complaints)
-                        {
-                            <option value="@item.Value" selected="@(item.Value == Model.ComplaintId?.ToString())">@item.Text</option>
-                        }
-                    }
+            <div class="mb-3">
+                <label asp-for="ComplaintId" class="form-label">الشكوى المصدر (اختياري)</label>
+                <select asp-for="ComplaintId" asp-items="ViewBag.Complaints as SelectList" class="form-select">
+                    <option value="">— بلا شكوى —</option>
                 </select>
             </div>
         </div>
         <div class="card-footer">
             <button type="submit" class="btn btn-primary">حفظ</button>
-            <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-secondary">إلغاء</a>
+            <a asp-action="Details" asp-route-id="@actionId" class="btn btn-secondary">إلغاء</a>
         </div>
     </form>
 </div>

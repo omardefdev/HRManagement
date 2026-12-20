@@ -7,11 +7,11 @@ Started (UTC): 2026-12-20T07:22:49Z
 | Phase | Status |
 |---|---|
 | P0 | done |
-| P1 | in progress |
-| P2 | pending |
-| P3 | pending |
-| P4 | pending |
-| P5 | pending |
+| P1 | done (roles: commit A; inquiry: commit B) |
+| P2 | done (commit B) |
+| P3 | done (commit B) |
+| P4 | done (commit B) |
+| P5 | done (commit C) |
 | P6 | pending |
 | P7 | pending |
 
@@ -58,7 +58,22 @@ Started (UTC): 2026-12-20T07:22:49Z
 - D1 The investigator's identity is the `employee_id` claim, not `ResolveActorEmployeeId` (which is the user id); the user id of
   whoever closed the inquiry is what joins the excluded approvers.
 - D2 The overrides sit on the two new controllers (class level); each write names its own policy.
+- D3 P1.2 to P4 are one commit (B): the decision's entity, service, controller and page carry the inquiry, the chain, the cycle and the
+  appeal together, and splitting them would mean committing intermediate states that never ran. The decision's form moved to its input
+  model in B too (the employee field went away with the inquiry), so B already removes DisciplinaryActions.Create/Edit from the
+  entity-binding list (ceiling 11 -> 9); commit C (P5) moves Complaints.Create (ceiling 8).
+- D4 A per-code last-step role in PLAN-43's guardrail table (`LastStepRoleByCode`, beside PLAN-60's `RequiredRolesByCode`): the
+  disciplinary type kept «last step hr-management-approver»; MAJOR and DISMISSAL now require er-decision-authority last, 3 and 4 steps,
+  the administrative approver, and for a dismissal hr-admin's legal review. A workflow administrator cannot publish a chain that drops them.
+- D5 The appeals' pages are keyed by the decision's id; an appeal pending under PLAN-46's flag is recorded and decided in one act.
+- D6 The approvers of a request are stored with the approval (`ApprovalDeciders`, up to 10 user ids); with the creator, issuer, submitter,
+  last decider and the inquiry's closer they are the participants none of whom decides the appeal.
+- D7 Two extra migrations beside the three named: ER075_ChainByPenalty (the stored chain code). Order: Inquiry, ChainByPenalty,
+  DecisionCycle, Appeal.
+- D8 `IDisciplinaryAppealDecided` added to docs/rel-compat/event-schema-inventory.json (consumers: none until PLAN-76).
+- D9 The inquiry Index/Details for an investigator show no complaint link and no reporter; the investigator never reaches Complaints.
 
 ## Next step
 
-P1.1: the two roles (manifest, constants, policies, gateway paths, personas, demo users).
+P6: adapt AC-WF-46's disciplinary scenarios, AC-SEP-61e, AcWf46VpsChecks; write AcEr75DisciplinaryDecisionTests, its fixture and
+script, ci-scope/ac-ownership rows, the overlay's interval, AcEr75VpsChecks; reference check; images and one prod-like stack.

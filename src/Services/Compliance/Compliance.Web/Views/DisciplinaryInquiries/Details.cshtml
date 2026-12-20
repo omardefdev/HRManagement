@@ -1,0 +1,80 @@
+@model DisciplinaryInquiry
+@{
+    ViewData["Title"] = "تفاصيل التحقيق التأديبي";
+    var names = ViewBag.EmployeeNames as IReadOnlyDictionary<Guid, string> ?? new Dictionary<Guid, string>();
+    var isModuleUser = ViewBag.IsModuleUser as bool? ?? false;
+    var canClose = ViewBag.CanClose as bool? ?? false;
+    var decisionId = ViewBag.DecisionId as Guid?;
+}
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h3 class="mb-0">تحقيق تأديبي</h3>
+        <span class="badge text-bg-info" data-inquiry-status="@Model.Status">@Html.HrEnumDisplay(Model.Status)</span>
+    </div>
+    <div class="card-body">
+        <dl class="row">
+            <dt class="col-sm-3">الموضوع</dt>
+            <dd class="col-sm-9">@Model.Subject</dd>
+            <dt class="col-sm-3">الموظف المحقَّق معه</dt>
+            <dd class="col-sm-9">@names.GetValueOrDefault(Model.EmployeeId, "غير متاح")</dd>
+            <dt class="col-sm-3">المحقق</dt>
+            <dd class="col-sm-9" data-investigator="@Model.InvestigatorEmployeeId">@names.GetValueOrDefault(Model.InvestigatorEmployeeId, "غير متاح")</dd>
+            <dt class="col-sm-3">كُلّف بتاريخ</dt>
+            <dd class="col-sm-9">@Html.HrDate(Model.AssignedAt)</dd>
+            @if (isModuleUser && Model.ComplaintId.HasValue)
+            {
+                <dt class="col-sm-3">الشكوى المصدر</dt>
+                <dd class="col-sm-9"><a asp-controller="Complaints" asp-action="Details" asp-route-id="@Model.ComplaintId">عرض الشكوى</a></dd>
+            }
+            @if (Model.Status == Compliance.Domain.Enums.DisciplinaryInquiryStatus.Closed)
+            {
+                <dt class="col-sm-3">سماع الأقوال</dt>
+                <dd class="col-sm-9" data-inquiry-hearing="@Model.Hearing">@(Model.Hearing is { } hearing ? Html.HrEnumDisplay(hearing) : "—")</dd>
+                <dt class="col-sm-3">المحضر</dt>
+                <dd class="col-sm-9" data-record-file="@Model.RecordFileId">مرفق في مخزن الملفات</dd>
+                <dt class="col-sm-3">الخلاصة</dt>
+                <dd class="col-sm-9">@Model.Conclusion</dd>
+                <dt class="col-sm-3">أُغلق بتاريخ</dt>
+                <dd class="col-sm-9">@Html.HrDate(Model.ClosedAt)</dd>
+            }
+        </dl>
+    </div>
+    <div class="card-footer d-flex flex-wrap gap-2">
+        @if (canClose)
+        {
+            <a asp-action="Close" asp-route-id="@Model.Id" class="btn btn-primary btn-sm">إغلاق التحقيق بالمحضر</a>
+        }
+        @if (isModuleUser && Model.Status == Compliance.Domain.Enums.DisciplinaryInquiryStatus.Closed)
+        {
+            @if (decisionId is Guid decision)
+            {
+                <a asp-controller="DisciplinaryActions" asp-action="Details" asp-route-id="@decision" class="btn btn-outline-info btn-sm">القرار المبني عليه</a>
+            }
+            else
+            {
+                <a asp-controller="DisciplinaryActions" asp-action="Create" asp-route-inquiryId="@Model.Id" class="btn btn-warning btn-sm">قرار تأديبي على هذا التحقيق</a>
+            }
+        }
+    </div>
+</div>
+
+@if (isModuleUser && Model.Status == Compliance.Domain.Enums.DisciplinaryInquiryStatus.Open)
+{
+    <div class="card mt-3">
+        <div class="card-header"><h5 class="mb-0">تكليف محقق آخر</h5></div>
+        <div class="card-body">
+            <form asp-action="Assign" asp-route-id="@Model.Id" method="post">
+                @Html.AntiForgeryToken()
+                <div class="mb-3">
+                    <label class="form-label" for="InvestigatorEmployeeId">المحقق</label>
+                    <select name="InvestigatorEmployeeId" id="InvestigatorEmployeeId" class="form-select" data-hr-picker="employee" data-placeholder="ابحث عن موظف...">
+                        <option value="">— اختر موظفاً —</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-outline-primary btn-sm">تكليف</button>
+            </form>
+        </div>
+    </div>
+}
+
+<a asp-action="Index" class="btn btn-secondary mt-3">العودة</a>

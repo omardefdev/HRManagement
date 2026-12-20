@@ -1,0 +1,110 @@
+@model DisciplinaryAction
+@{
+    ViewData["Title"] = "استئناف قرار تأديبي";
+    var appeal = ViewBag.Appeal as DisciplinaryAppeal;
+    var inquiry = ViewBag.Inquiry as DisciplinaryInquiry;
+    var employeeName = ViewBag.EmployeeName as string ?? "غير متاح";
+    var canDecide = ViewBag.CanDecide as bool? ?? false;
+    var isParticipant = ViewBag.IsParticipant as bool? ?? false;
+}
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h3 class="mb-0">استئناف قرار تأديبي</h3>
+        <span class="badge text-bg-info" data-decision-state="@Model.DecisionState">@Html.HrEnumDisplay(Model.DecisionState)</span>
+    </div>
+    <div class="card-body">
+        <h5>القرار</h5>
+        <dl class="row">
+            <dt class="col-sm-3">الموظف</dt>
+            <dd class="col-sm-9">@employeeName</dd>
+            <dt class="col-sm-3">الجزاء</dt>
+            <dd class="col-sm-9">@Html.HrEnumDisplay(Model.ActionType)</dd>
+            <dt class="col-sm-3">تاريخ الإصدار</dt>
+            <dd class="col-sm-9">@Html.HrDate(Model.IssuedAt)</dd>
+            <dt class="col-sm-3">خلاصة التحقيق</dt>
+            <dd class="col-sm-9">@(inquiry?.Conclusion ?? "لا تحقيق: قرار سابق لقاعدة التحقيق")</dd>
+            <dt class="col-sm-3">التبليغ</dt>
+            <dd class="col-sm-9">
+                @if (Model.NotifiedOn is DateOnly notified)
+                {
+                    @Html.HrDate(notified)
+                    @if (Model.NotificationRefused)
+                    {
+                        <text> — امتنع عن الاستلام (بشاهدين)</text>
+                    }
+                }
+                else
+                {
+                    <text>قرار سابق لقاعدة التبليغ</text>
+                }
+            </dd>
+            <dt class="col-sm-3">نهاية مهلة الاستئناف</dt>
+            <dd class="col-sm-9">@Html.HrDate(Model.AppealDeadline)</dd>
+            @if (Model.OutcomePublishedAt is not null || Model.ApprovedBeforeEngine)
+            {
+                <dt class="col-sm-3">التنفيذ</dt>
+                <dd class="col-sm-9" data-executed="true">@(Model.ExpeditedExecution ? "نُفّذ معجّلاً قبل البتّ في الاستئناف" : "نُفّذ قبل قاعدة الاستئناف")</dd>
+            }
+        </dl>
+        <h5>الاستئناف</h5>
+        <dl class="row">
+            @if (appeal is null)
+            {
+                <dt class="col-sm-3">الأسباب</dt>
+                <dd class="col-sm-9">استئناف مُعلَّق سُجّل قبل قاعدة الاستئناف؛ يُسجَّل عند البتّ فيه.</dd>
+            }
+            else
+            {
+                <dt class="col-sm-3">المستأنِف</dt>
+                <dd class="col-sm-9">@Html.HrEnumDisplay(appeal.Appellant)@(appeal.RepresentativeName is { } rep ? " — " + rep : "")</dd>
+                <dt class="col-sm-3">الأسباب</dt>
+                <dd class="col-sm-9">@appeal.Grounds</dd>
+                <dt class="col-sm-3">سُجّل بتاريخ</dt>
+                <dd class="col-sm-9">@Html.HrDate(appeal.RecordedAt)</dd>
+                @if (appeal.Outcome is { } outcome)
+                {
+                    <dt class="col-sm-3">النتيجة</dt>
+                    <dd class="col-sm-9" data-appeal-outcome="@outcome">@Html.HrEnumDisplay(outcome) @if (appeal.SubstituteType is { } lighter) { <text>— @Html.HrEnumDisplay(lighter)</text> }</dd>
+                    <dt class="col-sm-3">التعليل</dt>
+                    <dd class="col-sm-9">@appeal.Reasoning</dd>
+                }
+            }
+        </dl>
+    </div>
+</div>
+
+@if (canDecide)
+{
+    <div class="card mt-3">
+        <div class="card-header"><h5 class="mb-0">البتّ في الاستئناف</h5></div>
+        <div class="card-body">
+            <form asp-action="Decide" asp-route-id="@Model.Id" method="post">
+                @Html.AntiForgeryToken()
+                <div class="mb-3">
+                    <label class="form-label" for="Outcome">النتيجة</label>
+                    <select name="Outcome" id="Outcome" class="form-select" asp-items="Html.GetEnumSelectList<AppealOutcome>()">
+                        <option value="">— اختر —</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="SubstituteType">الجزاء البديل الأخف (عند التعديل فقط)</label>
+                    <select name="SubstituteType" id="SubstituteType" class="form-select" asp-items="Html.GetEnumSelectList<ActionType>()">
+                        <option value="">—</option>
+                    </select>
+                    <div class="form-text">لا يُشدَّد الجزاء بالاستئناف: إنذار أخف من الإيقاف، والإيقاف أخف من الفصل.</div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="Reasoning">التعليل</label>
+                    <textarea name="Reasoning" id="Reasoning" class="form-control" rows="4" maxlength="2000" required></textarea>
+                </div>
+                <button type="submit" class="btn btn-success">إصدار قرار الاستئناف</button>
+            </form>
+        </div>
+    </div>
+}
+else if (isParticipant)
+{
+    <div class="alert alert-warning mt-3">لا يبتّ في الاستئناف من شارك في القرار.</div>
+}
+
+<a asp-action="Index" class="btn btn-secondary mt-3">العودة</a>

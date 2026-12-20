@@ -35,7 +35,7 @@ public partial class AcOps36VpsBootTests
         // PLAN-60: the separation's two chains are seeded and published (version 1): 12 → 14, and both require distinct approvers.
         var byStatus = Sql("hr_core_db", "select \"Status\", \"IsPublished\", count(*) from \"WorkflowDefinitions\" group by 1, 2 order by 1, 2");
         Assert.Equal(["Published|t|14", "Retired|f|9"], byStatus);
-        Assert.Equal(["ASSET-ASSIGN-APPROVAL", "ASSET-LOSS-APPROVAL", "DISCIPLINARY-APPROVAL", "SEPARATION-APPROVAL", "SEPARATION-APPROVAL-SENSITIVE"], Sql("hr_core_db", "select distinct \"Code\" from \"WorkflowDefinitions\" where \"RequireDistinctApprovers\" order by 1"));
+        Assert.Equal(["ASSET-ASSIGN-APPROVAL", "ASSET-LOSS-APPROVAL", "DISCIPLINARY-APPROVAL", "DISCIPLINARY-APPROVAL-DISMISSAL", "DISCIPLINARY-APPROVAL-MAJOR", "SEPARATION-APPROVAL", "SEPARATION-APPROVAL-SENSITIVE"], Sql("hr_core_db", "select distinct \"Code\" from \"WorkflowDefinitions\" where \"RequireDistinctApprovers\" order by 1"));
 
         // PLAN-46: no published definition fails the validator any more, so the start-up health report names none.
         var (code, logs) = Sh($"docker logs {ContainerOf("hr-core-web")} 2>&1 | grep -a 'fails validation' | grep -ao 'definition [A-Z-]* v[0-9]*' | sort -u; true");

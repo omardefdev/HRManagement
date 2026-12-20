@@ -35,16 +35,17 @@ public sealed class Wf046HrCoreSideTests
 
     [Theory]
     [InlineData("CardRequest", ServiceClientIds.IdCard, HrManagementRoles.IdCard, "/ui/idcard/", "ID-CARD-ISSUANCE")]
-    [InlineData("DisciplinaryAction", ServiceClientIds.Compliance, HrManagementRoles.Compliance, "/ui/compliance/", "DISCIPLINARY-APPROVAL")]
+    // PLAN-75 (D-ER-5): the final authority of a suspension and a dismissal joins compliance in the disciplinary type's audience.
+    [InlineData("DisciplinaryAction", ServiceClientIds.Compliance, HrManagementRoles.Compliance + "," + HrManagementRoles.ErDecisionAuthority, "/ui/compliance/", "DISCIPLINARY-APPROVAL", "DISCIPLINARY-APPROVAL-MAJOR", "DISCIPLINARY-APPROVAL-DISMISSAL")]
     [InlineData("SeparationRecord", ServiceClientIds.HrContracts, HrManagementRoles.Compliance, "/ui/hr-contracts/", "SEPARATION-APPROVAL", "SEPARATION-APPROVAL-SENSITIVE")]
     public void The_three_types_are_registered_with_their_owner(
-        string entityType, string owner, string audience, string prefix, params string[] codes)
+        string entityType, string owner, string audiences, string prefix, params string[] codes)
     {
         var type = ExternalApprovalTypes.Find(entityType)!;
 
         Assert.Equal(owner, type.OwnerClientId);
         Assert.Equal(ExternalOutcomeEvent.Generic, type.OutcomeEvent);
-        Assert.Equal([audience], type.AudienceRoles);
+        Assert.Equal(audiences.Split(','), type.AudienceRoles);
         Assert.Equal(prefix, type.DetailsUrlPrefix);
         Assert.Equal(codes, type.AllowedWorkflowCodes);
         Assert.Equal(codes[0], type.DefaultWorkflowCode);

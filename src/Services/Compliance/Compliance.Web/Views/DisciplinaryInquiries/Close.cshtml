@@ -1,0 +1,33 @@
+@model Compliance.Web.Models.DisciplinaryInquiryCloseInput
+@{
+    ViewData["Title"] = "إغلاق التحقيق التأديبي";
+    var inquiry = ViewBag.Inquiry as DisciplinaryInquiry;
+    var names = ViewBag.EmployeeNames as IReadOnlyDictionary<Guid, string> ?? new Dictionary<Guid, string>();
+    ViewData["FileUploadName"] = "RecordFileId";
+    ViewData["FileUploadLabel"] = "محضر سماع الأقوال أو التنازل الخطي";
+}
+<div class="card">
+    <div class="card-header"><h3 class="mb-0">إغلاق التحقيق: @inquiry?.Subject</h3></div>
+    <form asp-action="Close" asp-route-id="@inquiry?.Id" method="post">
+        @Html.AntiForgeryToken()
+        <div class="card-body">
+            <p class="text-muted">الموظف: @(inquiry is null ? "غير متاح" : names.GetValueOrDefault(inquiry.EmployeeId, "غير متاح"))</p>
+            <p class="alert alert-warning">لا يُغلق التحقيق بلا محضر سماع الأقوال أو تنازل موثق، يقبله مخزن الملفات لهذا التحقيق.</p>
+            <div class="mb-3">
+                <label asp-for="Hearing" class="form-label">سماع الأقوال</label>
+                <select asp-for="Hearing" asp-items="Html.GetEnumSelectList<Compliance.Domain.Enums.InquiryHearing>()" class="form-select">
+                    <option value="">— اختر —</option>
+                </select>
+            </div>
+            @await Html.PartialAsync("_FileUploadWidget", Model.RecordFileId)
+            <div class="mb-3">
+                <label asp-for="Conclusion" class="form-label">خلاصة التحقيق</label>
+                <textarea asp-for="Conclusion" class="form-control" rows="4" maxlength="2000"></textarea>
+            </div>
+        </div>
+        <div class="card-footer">
+            <button type="submit" class="btn btn-primary">إغلاق التحقيق</button>
+            <a asp-action="Details" asp-route-id="@inquiry?.Id" class="btn btn-secondary">العودة</a>
+        </div>
+    </form>
+</div>

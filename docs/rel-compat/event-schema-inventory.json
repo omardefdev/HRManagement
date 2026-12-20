@@ -296,6 +296,17 @@
       "idempotency": "ActionId"
     },
     {
+      "id": "IDisciplinaryAppealDecided",
+      "kind": "event",
+      "schemaVersion": 1,
+      "namespace": "HRManagement.MessageContracts.Events",
+      "publisher": "Compliance",
+      "consumers": [],
+      "category": "domain",
+      "compatRule": "additive-only-minor",
+      "idempotency": "AppealId"
+    },
+    {
       "id": "IMedicalRecommendationIssued",
       "kind": "event",
       "schemaVersion": 2,

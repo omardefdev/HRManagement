@@ -114,7 +114,7 @@ public static class WorkflowDefinitionValidator
         if (definition.Steps.Count > 0 && definition.Steps.MaxBy(s => s.Level)!.Condition is not null)
             errors.Add("الخطوة الأخيرة لا تكون مشروطة.");
 
-        if (guardrail.LastStepRole is { } lastRole
+        if (guardrail.LastStepRoleFor(definition.Code) is { } lastRole
             && definition.Steps.Count > 0
             && !string.Equals(definition.Steps.MaxBy(s => s.Level)!.RoleRequired, lastRole, StringComparison.OrdinalIgnoreCase))
             errors.Add($"الخطوة الأخيرة لهذا النوع يجب أن تكون بدور «{lastRole}».");

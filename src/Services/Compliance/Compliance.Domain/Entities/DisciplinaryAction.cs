@@ -59,4 +59,55 @@ public class DisciplinaryAction : AuditableEntity
 
     /// <summary>An action published to payroll before this plan: approved by the migration, never published again.</summary>
     public bool ApprovedBeforeEngine { get; set; }
+
+    // PLAN-75 (P-4): the closed inquiry the decision rests on (one decision per inquiry). Empty only on decisions made before PLAN-75.
+
+    [Display(Name = "التحقيق")]
+    public Guid? InquiryId { get; set; }
+
+    /// <summary>PLAN-75 (P-6): the approval chain of the last submission, chosen by the penalty's type.</summary>
+    [MaxLength(64)]
+    public string? ApprovalWorkflowCode { get; set; }
+
+    // PLAN-75 (P-7, D-ER-3): the decision's cycle after its approval. None of these is ever bound from a form.
+
+    [Display(Name = "حالة القرار")]
+    public DisciplinaryDecisionState DecisionState { get; set; }
+
+    /// <summary>Every approver of the request (the deciders of IWorkflowOutcomeDecided), stored with the approval: none of them decides the appeal.</summary>
+    [MaxLength(400)]
+    public string? ApprovalDeciders { get; set; }
+
+    /// <summary>Asked for by the maker with its reason, approved with the decision: the effect is published at the approval.</summary>
+    public bool ExpeditedExecution { get; set; }
+
+    [MaxLength(1000)]
+    public string? ExpeditedReason { get; set; }
+
+    public DateOnly? NotifiedOn { get; set; }
+
+    public DisciplinaryNotificationMethod? NotificationMethod { get; set; }
+
+    /// <summary>D-75-3: the employee refused to receive it; two witnesses are recorded, and the window starts from that day.</summary>
+    public bool NotificationRefused { get; set; }
+
+    [MaxLength(200)]
+    public string? RefusalWitnessOne { get; set; }
+
+    [MaxLength(200)]
+    public string? RefusalWitnessTwo { get; set; }
+
+    /// <summary>The notification's document (or the refusal's record), registered in File.Storage for this decision.</summary>
+    public Guid? NotificationFileId { get; set; }
+
+    public Guid? NotifiedBy { get; set; }
+    public DateTime? NotificationRecordedAt { get; set; }
+
+    /// <summary>D-75-2: the notification's day plus <c>Discipline:AppealWindowDays</c>, stored at the notification.</summary>
+    public DateOnly? AppealDeadline { get; set; }
+
+    public DateTime? FinalAt { get; set; }
+
+    /// <summary>PLAN-75 (P-8): the lighter type an appeal modified the decision to; the effect published at finality carries it.</summary>
+    public ActionType? EffectiveActionType { get; set; }
 }

@@ -25,6 +25,8 @@ public sealed class Wf046DisciplinaryApprovalTests
     private static readonly Guid Creator = Guid.Parse("46000000-0000-4000-8000-0000000000c1");
     private static readonly Guid Checker = Guid.Parse("46000000-0000-4000-8000-0000000000c2");
     private static readonly Guid Authority = Guid.Parse("46000000-0000-4000-8000-0000000000c3");
+    /// <summary>PLAN-75: the user who closed the decision's inquiry; excluded like the creator and the submitter.</summary>
+    private static readonly Guid Investigator = Guid.Parse("46000000-0000-4000-8000-0000000000c4");
 
     private static readonly WorkflowStepDecisionDto[] TwoSteps =
     [
@@ -48,16 +50,34 @@ public sealed class Wf046DisciplinaryApprovalTests
     }
 
     private static async Task<DisciplinaryAction> ActionAsync(
-        ComplianceDbContext db, DisciplinaryApprovalStatus status = DisciplinaryApprovalStatus.Draft, bool beforeEngine = false)
+        ComplianceDbContext db, DisciplinaryApprovalStatus status = DisciplinaryApprovalStatus.Draft, bool beforeEngine = false, bool expedited = false)
     {
-        var action = new DisciplinaryAction
+        // PLAN-75 (P-4): every decision rests on a closed inquiry about its employee.
+        var inquiry = new DisciplinaryInquiry
         {
             TenantId = Tenant,
             EmployeeId = Guid.NewGuid(),
+            Subject = "تحقيق",
+            InvestigatorEmployeeId = Guid.NewGuid(),
+            Status = DisciplinaryInquiryStatus.Closed,
+            Hearing = InquiryHearing.Heard,
+            RecordFileId = Guid.NewGuid(),
+            Conclusion = "ثبتت المخالفة",
+            ClosedBy = Investigator,
+            ClosedAt = DateTime.UtcNow
+        };
+        db.DisciplinaryInquiries.Add(inquiry);
+        var action = new DisciplinaryAction
+        {
+            TenantId = Tenant,
+            EmployeeId = inquiry.EmployeeId,
+            InquiryId = inquiry.Id,
             ActionType = ActionType.Warning,
             IssuedAt = DateTime.UtcNow,
             ApprovalStatus = status,
             ApprovedBeforeEngine = beforeEngine,
+            ExpeditedExecution = expedited,
+            ExpeditedReason = expedited ? "خطر على سلامة العمل" : null,
             CreatedBy = Creator
         };
         if (status == DisciplinaryApprovalStatus.PendingApproval)
@@ -74,17 +94,16 @@ public sealed class Wf046DisciplinaryApprovalTests
     }
 
     [Theory]
-    [InlineData(DisciplinaryApprovalStatus.Draft, true, true, false, false)]
-    [InlineData(DisciplinaryApprovalStatus.Rejected, true, true, false, false)]
-    [InlineData(DisciplinaryApprovalStatus.PendingApproval, false, false, true, false)]
-    [InlineData(DisciplinaryApprovalStatus.Approved, false, false, false, true)]
-    public void Each_state_allows_what_the_plan_says(DisciplinaryApprovalStatus status, bool edit, bool submit, bool withdraw, bool appeal)
+    [InlineData(DisciplinaryApprovalStatus.Draft, true, true, false)]
+    [InlineData(DisciplinaryApprovalStatus.Rejected, true, true, false)]
+    [InlineData(DisciplinaryApprovalStatus.PendingApproval, false, false, true)]
+    [InlineData(DisciplinaryApprovalStatus.Approved, false, false, false)]
+    public void Each_state_allows_what_the_plan_says(DisciplinaryApprovalStatus status, bool edit, bool submit, bool withdraw)
     {
+        // PLAN-75: an approved decision is appealed through its own cycle (Er075DecisionStateTests), not the flag of PLAN-46.
         Assert.Equal(edit, DisciplinaryWorkflowRules.CanEdit(status));
         Assert.Equal(submit, DisciplinaryWorkflowRules.CanSubmit(status));
         Assert.Equal(withdraw, DisciplinaryWorkflowRules.CanWithdraw(status));
-        Assert.Equal(appeal, DisciplinaryWorkflowRules.CanAppeal(AppealStatus.None, status));
-        Assert.Equal(appeal, DisciplinaryWorkflowRules.CanDecide(AppealStatus.Pending, status));
     }
 
     [Fact]
@@ -101,7 +120,7 @@ public sealed class Wf046DisciplinaryApprovalTests
         var start = Assert.Single(engine.Starts);
         Assert.Equal("DISCIPLINARY-APPROVAL", start.WorkflowCode);
         Assert.Equal($"DisciplinaryAction:{action.Id:D}:1", start.IdempotencyKey);
-        Assert.Equal([Creator], start.ExcludedApproverUserIds);
+        Assert.Equal([Creator, Investigator], start.ExcludedApproverUserIds);
         Assert.Equal("إجراء تأديبي — سامي الأحمد — إنذار", start.DisplayTitle);
         Assert.Equal(action.EmployeeId, start.SubjectEmployeeId);
         Assert.Empty(published);
@@ -142,11 +161,32 @@ public sealed class Wf046DisciplinaryApprovalTests
         Assert.Equal(DisciplinaryApprovalStatus.Draft, (await db.DisciplinaryActions.SingleAsync()).ApprovalStatus);
     }
 
+    /// <summary>PLAN-75 (P-7): the approval opens the decision's cycle and publishes nothing; the effect waits for finality.</summary>
     [Fact]
-    public async Task The_approval_publishes_once_with_the_same_payload_and_a_stable_message_id()
+    public async Task The_approval_publishes_nothing_and_waits_for_the_notification()
     {
         await using var db = NewDb();
         var action = await ActionAsync(db, DisciplinaryApprovalStatus.PendingApproval);
+        var (service, published) = Service(db);
+
+        await Consume(service, FakeWorkflowApprovalClient.Outcome("DisciplinaryAction", action.Id, action.WorkflowInstanceId!.Value,
+            WorkflowApprovalOutcomes.Approved, Tenant, Authority, decisions: TwoSteps));
+
+        Assert.Empty(published);
+        db.ChangeTracker.Clear();
+        var saved = await db.DisciplinaryActions.SingleAsync();
+        Assert.Equal(DisciplinaryApprovalStatus.Approved, saved.ApprovalStatus);
+        Assert.Equal(DisciplinaryDecisionState.AwaitingNotification, saved.DecisionState);
+        Assert.Null(saved.OutcomePublishedAt);
+        Assert.Equal([Checker, Authority], DisciplinaryDecisionRules.ParseDeciders(saved.ApprovalDeciders));
+    }
+
+    /// <summary>PLAN-75 (P-7): an expedited execution approved with its reason publishes at the approval — once, PLAN-46's payload and id.</summary>
+    [Fact]
+    public async Task An_approved_expedited_decision_publishes_once_with_the_same_payload_and_a_stable_message_id()
+    {
+        await using var db = NewDb();
+        var action = await ActionAsync(db, DisciplinaryApprovalStatus.PendingApproval, expedited: true);
         var (service, published) = Service(db);
         var outcome = FakeWorkflowApprovalClient.Outcome("DisciplinaryAction", action.Id, action.WorkflowInstanceId!.Value,
             WorkflowApprovalOutcomes.Approved, Tenant, Authority, decisions: TwoSteps);
@@ -162,6 +202,7 @@ public sealed class Wf046DisciplinaryApprovalTests
         db.ChangeTracker.Clear();
         var saved = await db.DisciplinaryActions.SingleAsync();
         Assert.Equal(DisciplinaryApprovalStatus.Approved, saved.ApprovalStatus);
+        Assert.Equal(DisciplinaryDecisionState.AwaitingNotification, saved.DecisionState);
         Assert.NotNull(saved.OutcomePublishedAt);
         Assert.Equal(Authority, saved.DecidedBy);
     }
@@ -213,7 +254,7 @@ public sealed class Wf046DisciplinaryApprovalTests
     public async Task An_action_published_before_this_plan_is_never_published_again()
     {
         await using var db = NewDb();
-        var old = await ActionAsync(db, DisciplinaryApprovalStatus.Approved, beforeEngine: true);
+        var old = await ActionAsync(db, DisciplinaryApprovalStatus.Approved, beforeEngine: true, expedited: true);
         var (service, published) = Service(db);
 
         // Even a forged pending state with a link would not publish it twice.
@@ -246,8 +287,9 @@ public sealed class Wf046DisciplinaryApprovalTests
     [Fact]
     public async Task A_withdrawal_that_finds_the_approval_ended_publishes_through_the_same_path_once()
     {
+        // PLAN-75: an expedited decision, the one kind that publishes at its approval.
         await using var db = NewDb();
-        var action = await ActionAsync(db, DisciplinaryApprovalStatus.PendingApproval);
+        var action = await ActionAsync(db, DisciplinaryApprovalStatus.PendingApproval, expedited: true);
         var engine = new FakeWorkflowApprovalClient
         {
             CancelResult = new WorkflowApprovalCancelResult(false, true, WorkflowApprovalOutcomes.Approved, null, null)

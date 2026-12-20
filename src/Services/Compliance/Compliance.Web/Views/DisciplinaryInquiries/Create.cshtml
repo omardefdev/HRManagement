@@ -1,0 +1,41 @@
+@model Compliance.Web.Models.DisciplinaryInquiryInput
+@{ ViewData["Title"] = "تحقيق تأديبي جديد"; ViewData["FormTitle"] = "تحقيق تأديبي جديد"; ViewData["FormIcon"] = "fa-magnifying-glass"; }
+<div class="card">
+    <form asp-action="Create" method="post">
+        @Html.AntiForgeryToken()
+        @await Html.PartialAsync("_HrFormCardHeader")
+        <div class="card-body">
+            <div asp-validation-summary="All" class="alert alert-danger"></div>
+            <div class="mb-3">
+                <label asp-for="EmployeeId" class="form-label">الموظف المحقَّق معه</label>
+                <select asp-for="EmployeeId" class="form-select" data-hr-picker="employee" data-placeholder="ابحث عن موظف...">
+                    <option value="">— اختر موظفاً —</option>
+                </select>
+                <span asp-validation-for="EmployeeId" class="text-danger"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Subject" class="form-label">موضوع التحقيق</label>
+                <input asp-for="Subject" class="form-control" maxlength="300" />
+                <span asp-validation-for="Subject" class="text-danger"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="InvestigatorEmployeeId" class="form-label">المحقق (موظف غير المحقَّق معه)</label>
+                <select asp-for="InvestigatorEmployeeId" class="form-select" data-hr-picker="employee" data-placeholder="ابحث عن موظف...">
+                    <option value="">— اختر موظفاً —</option>
+                </select>
+                <span asp-validation-for="InvestigatorEmployeeId" class="text-danger"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="ComplaintId" class="form-label">الشكوى المصدر (اختياري)</label>
+                <select asp-for="ComplaintId" asp-items="ViewBag.Complaints as SelectList" class="form-select">
+                    <option value="">— بلا شكوى —</option>
+                </select>
+            </div>
+        </div>
+        <div class="card-footer">
+            <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> حفظ وتكليف المحقق</button>
+            <a asp-action="Index" class="btn btn-secondary"><i class="fas fa-times"></i> إلغاء</a>
+        </div>
+    </form>
+</div>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }
