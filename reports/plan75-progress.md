@@ -90,7 +90,18 @@ Started (UTC): 2026-12-20T07:22:49Z
 - Unit suite whole: the test host crashed under the image builds' load (3031 passed before the crash); rerun when the load falls.
 - Integration (RUN_TESTCONTAINERS): Er075|Wf046|Wf043|Sep061 38/38 passed, Er075FinalityPostgresTests 5/5.
 
+## Stops
+
+- 2026-12-20T09:56:33Z — the stack run stopped and the stack brought down (`acceptance-reset.ps1`): on battery, 51 % → 30 % in about 12 minutes
+  under the stack's start; the rule is no stack below 30 %. Waiting for mains power (the session waits in the turn).
+
 ## Next step
 
-P6: adapt AC-WF-46's disciplinary scenarios, AC-SEP-61e, AcWf46VpsChecks; write AcEr75DisciplinaryDecisionTests, its fixture and
-script, ci-scope/ac-ownership rows, the overlay's interval, AcEr75VpsChecks; reference check; images and one prod-like stack.
+On mains power (battery >= 30 % or charging): load below 8, then the one prod-like stack, this plan's classes only:
+`pwsh -NoProfile -File scripts/ci/acceptance-job.ps1 -Profile ProdLike -Stage "prodLike:main,prodLike:isolated" -StageName plan75
+-Classes "AcEr75DisciplinaryDecisionTests,AcWf46CrossServiceApprovalTests,AcSep61LegalTypesSingleEntryTests" -NoBuild -KeepStack`
+(log under artifacts/plan75/). The images are built and held (`plan75-hold-*`, compliance-web 857c2526803d with the review fixes,
+hr-migrate 96265c1e09af). Then `acceptance-reset.ps1`, restore committed evidence, then P7 (release branch, Release build, unit suite
+whole — its last run crashed under load —, architecture tests, format, realm render/parity, prepush gitleaks/actionlint/forbidden/nonprod,
+push, PR, demo server, merge). The demo's list for the owner is in artifacts/plan75/demo-list-before.txt (50 approved, 9 old appeals
+pending, 6 decided, no draft).
