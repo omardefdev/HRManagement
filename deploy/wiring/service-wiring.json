@@ -402,7 +402,7 @@
         { "client": "AddHrFileReferenceClient", "endpoint": "file-storage.references", "scope": "file-storage.references" },
         { "client": "AddHrCoreAgencyDirectory", "endpoint": "hr-core.agencies.list", "scope": "hr-core.lookup" }
       ],
-      "legalPacks": []
+      "legalPacks": ["syr003-service-regimes-v1"]
     },
     {
       "name": "auth-directory",

@@ -9,6 +9,7 @@
 "src/Services/Compliance/Compliance.Domain/Services/DisciplinaryDecisionRules.cs","Compliance","Compliance.Disciplinary","محلي"
 "src/Services/Compliance/Compliance.Domain/Services/DisciplinaryInquiryRules.cs","Compliance","Compliance.Disciplinary","محلي"
 "src/Services/Compliance/Compliance.Domain/Services/DisciplinaryWorkflowRules.cs","Compliance","Compliance.Disciplinary","محلي"
+"src/Services/Compliance/Compliance.Domain/Services/SanctionCatalogRules.cs","Compliance","Compliance.Disciplinary","محلي"
 "src/Services/DevAnalytics/Dev.Analytics.Domain/Services/AnalyticsProjectionRules.cs","DevAnalytics","Analytics.ETL","محلي"
 "src/Services/DevAnalytics/Dev.Analytics.Domain/Services/ETLJobExecutionRules.cs","DevAnalytics","Analytics.ETL","محلي"
 "src/Services/DevAnalytics/Dev.Analytics.Domain/Services/RecruitmentFactRules.cs","DevAnalytics","Analytics.ETL","محلي"

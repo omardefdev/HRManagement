@@ -181,6 +181,19 @@ public static class HrManagementPolicies
     /// <summary>PLAN-75 (P-8): deciding an appeal: the final authority, never one who took part in the decision (the service's rule).</summary>
     public const string ComplianceAppealDecide = "Compliance.AppealDecide";
 
+    /// <summary>
+    /// PLAN-76 (P-4): a catalogue version's details: the module's users, and the disciplinary authority, who certifies it (until a legal
+    /// officer's role exists, ER-D). Used through <see cref="ModulePolicyOverrideAttribute"/> on the action; the gateway opens only the
+    /// named paths (<see cref="GatewayComplianceErPaths"/>).
+    /// </summary>
+    public const string ComplianceCatalogAccess = "Compliance.CatalogAccess";
+
+    /// <summary>PLAN-76 (P-4): certifying a reviewed catalogue version: the disciplinary authority alone, never its editor or its reviewer.</summary>
+    public const string ComplianceCatalogCertify = "Compliance.CatalogCertify";
+
+    /// <summary>PLAN-76 (P-4): publishing a certified version: its reviewer (compliance) or its certifier (the authority), never an editor.</summary>
+    public const string ComplianceCatalogPublish = "Compliance.CatalogPublish";
+
     /// <summary>PLAN-51 (decision 4): the DSAR requests of Compliance, formerly <c>[Authorize(Roles = compliance,platform-admin)]</c>.</summary>
     public const string ComplianceDsar = "Compliance.Dsar";
 

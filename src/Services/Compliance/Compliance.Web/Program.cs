@@ -10,6 +10,7 @@ using HRManagement.ServiceDefaults.Privacy;
 using HRManagement.ServiceDefaults.CodeGeneration;
 using HRManagement.ServiceDefaults.Seeding;
 using HRManagement.ServiceDefaults.Integration;
+using HRManagement.ServiceDefaults.LegalControl;
 using Compliance.Infrastructure.Consumers;
 using Compliance.Infrastructure.Data;
 using Compliance.Infrastructure.Privacy;
@@ -56,6 +57,18 @@ builder.Services.Configure<Compliance.Infrastructure.Services.DisciplineOptions>
 builder.Services.AddScoped<Compliance.Infrastructure.Services.DisciplinaryDecisionService>();
 builder.Services.AddHostedService<Compliance.Infrastructure.Services.DisciplinaryFinalityJob>();
 builder.Services.AddWorkflowApprovalSweep<Compliance.Infrastructure.Services.DisciplinaryApprovalStore>(builder.Configuration);
+// PLAN-76 (P-4, P-5): the governed catalogue of sanctions. The STR-002 catalog of the service defaults (an exception's status and expiry),
+// the SYR-003 regimes pack (the regimes a catalogue is kept for) and the SYR-001 legislation register (shipped with this service, read at
+// start) reach the certification gate; nothing copies a legal value into code. The lab catalogue serves decisions only under the seed
+// profiles Demo and Acceptance.
+builder.AddLegalControl();
+builder.Services.AddServiceRegimePackCheck(builder.Configuration, builder.Environment);
+builder.Services.AddSingleton<Compliance.Infrastructure.Legal.ILegislationRegister>(_ => Compliance.Infrastructure.Legal.LegislationRegisterPack.Load());
+builder.Services.AddScoped<Compliance.Infrastructure.Legal.DisciplinaryLegalSourceValidator>();
+builder.Services.AddScoped<Compliance.Infrastructure.Services.DisciplinaryCatalogService>();
+var startSeedProfile = SeedProfileResolver.Resolve(builder.Configuration, builder.Environment);
+builder.Services.AddSingleton(new Compliance.Infrastructure.Services.DisciplinaryLabCatalogPolicy(
+    startSeedProfile is SeedProfile.Demo or SeedProfile.Acceptance));
 builder.Services.AddHrCoreLookupClient(builder.Configuration);
 builder.Services.AddExportJobInfrastructure(builder.Configuration);
 builder.Services.AddScoped<Compliance.Infrastructure.ExportJobs.IComplianceExportJobService, Compliance.Infrastructure.ExportJobs.ComplianceExportJobService>();
@@ -93,6 +106,13 @@ if (seedProfile != SeedProfile.None)
     finally
     {
         TenantIdFlow.Set(null);
+    }
+
+    // PLAN-76 (P-5): the lab catalogue of sanctions, at every start, in each seeded agency, for the regimes that have no version yet.
+    if (seedProfile is SeedProfile.Demo or SeedProfile.Acceptance)
+    {
+        using var labScope = app.Services.CreateScope();
+        await LabSanctionCatalogSeeder.SeedAsync(labScope.ServiceProvider.GetRequiredService<ComplianceDbContext>(), seedProfile);
     }
 }
 

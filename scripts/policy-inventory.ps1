@@ -65,6 +65,7 @@ $map = @(
     @{ Service = "AdminLogistics"; Pattern = '^Asset'; Domains = @("Assets.Custody") },
     @{ Service = "AdminLogistics"; Pattern = '^Supply'; Domains = @("Assets.Procurement") },
     @{ Service = "Compliance"; Pattern = '^Disciplinary'; Domains = @("Compliance.Disciplinary") },
+    @{ Service = "Compliance"; Pattern = '^SanctionCatalog'; Domains = @("Compliance.Disciplinary") },
     @{ Service = "DevAnalytics"; Pattern = '.'; Domains = @("Analytics.ETL") },
     @{ Service = "HRContracts"; Pattern = '^LeaveAndAdvanceRules$'; Domains = @("Contracts.Leave", "Contracts.Advance") },
     @{ Service = "HRContracts"; Pattern = '^LeaveEntitlementRules$'; Domains = @("Contracts.Leave") },

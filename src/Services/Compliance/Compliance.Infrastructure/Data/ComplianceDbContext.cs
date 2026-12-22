@@ -28,6 +28,8 @@ public class ComplianceDbContext : TenantAwareDbContext
     public DbSet<CollectiveGrievance> CollectiveGrievances => Set<CollectiveGrievance>();
     public DbSet<DisciplinaryInquiry> DisciplinaryInquiries => Set<DisciplinaryInquiry>();
     public DbSet<DisciplinaryAppeal> DisciplinaryAppeals => Set<DisciplinaryAppeal>();
+    public DbSet<DisciplinaryCatalogVersion> DisciplinaryCatalogVersions => Set<DisciplinaryCatalogVersion>();
+    public DbSet<DisciplinarySanctionType> DisciplinarySanctionTypes => Set<DisciplinarySanctionType>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -131,6 +133,36 @@ public class ComplianceDbContext : TenantAwareDbContext
             entity.HasIndex(e => new { e.TenantId, e.InvestigatorEmployeeId, e.Status });
             entity.HasIndex(e => new { e.TenantId, e.EmployeeId });
             entity.ConfigureOptimisticConcurrency(this);
+        });
+
+        // PLAN-76 (P-4): the catalogue of sanctions, tenant tables (ER076_SanctionCatalog enables and forces row security). One published
+        // version per agency and regime; a version's number, and a type's code and rank, are unique in their place.
+        modelBuilder.Entity<DisciplinaryCatalogVersion>(entity =>
+        {
+            entity.ToTable("DisciplinaryCatalogVersions");
+            entity.Property(e => e.LegalRegimeId).HasMaxLength(64);
+            entity.Property(e => e.Editors).HasMaxLength(400);
+            entity.Property(e => e.MonthlyDeductionCapPercent).HasPrecision(5, 2);
+            entity.HasIndex(e => new { e.TenantId, e.LegalRegimeId, e.Number }).IsUnique();
+            entity.HasIndex(e => new { e.TenantId, e.LegalRegimeId }).IsUnique()
+                .HasFilter("\"State\" = 3")
+                .HasDatabaseName("IX_DisciplinaryCatalogVersions_OnePublished");
+            entity.HasMany(e => e.Types).WithOne(t => t.CatalogVersion!).HasForeignKey(t => t.CatalogVersionId).OnDelete(DeleteBehavior.Cascade);
+            entity.ConfigureOptimisticConcurrency(this);
+        });
+
+        modelBuilder.Entity<DisciplinarySanctionType>(entity =>
+        {
+            entity.ToTable("DisciplinarySanctionTypes");
+            entity.Property(e => e.Code).HasMaxLength(32);
+            entity.Property(e => e.NameAr).HasMaxLength(200);
+            entity.Property(e => e.LegalSourceId).HasMaxLength(64);
+            entity.Property(e => e.Article).HasMaxLength(64);
+            entity.Property(e => e.Str002ExceptionId).HasMaxLength(64);
+            entity.Property(e => e.DeductionPercent).HasPrecision(5, 2);
+            entity.Property(e => e.SuspensionPayPercent).HasPrecision(5, 2);
+            entity.HasIndex(e => new { e.CatalogVersionId, e.Code }).IsUnique();
+            entity.HasIndex(e => new { e.CatalogVersionId, e.Rank }).IsUnique();
         });
 
         // PLAN-46: the sweep of disciplinary approvals finds the tenants here, outside row security.

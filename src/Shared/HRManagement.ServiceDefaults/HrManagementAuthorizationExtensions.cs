@@ -207,6 +207,12 @@ public static class HrManagementAuthorizationExtensions
             options.RolesPolicy(HrManagementPolicies.ComplianceAppealAccess,
                 HrManagementRoles.Admin, HrManagementRoles.Compliance, HrManagementRoles.ErDecisionAuthority);
             options.RolesPolicy(HrManagementPolicies.ComplianceAppealDecide, HrManagementRoles.ErDecisionAuthority);
+            // PLAN-76 (P-4): the catalogue's certifier is the disciplinary authority; Module.Compliance is not widened to him.
+            options.RolesPolicy(HrManagementPolicies.ComplianceCatalogAccess,
+                HrManagementRoles.Admin, HrManagementRoles.Compliance, HrManagementRoles.ErDecisionAuthority);
+            options.RolesPolicy(HrManagementPolicies.ComplianceCatalogCertify, HrManagementRoles.ErDecisionAuthority);
+            options.RolesPolicy(HrManagementPolicies.ComplianceCatalogPublish,
+                HrManagementRoles.Admin, HrManagementRoles.Compliance, HrManagementRoles.ErDecisionAuthority);
             options.RolesPolicy(HrManagementPolicies.IdCardWrite, HrManagementRoles.Admin, HrManagementRoles.IdCard);
             options.RolesPolicy(HrManagementPolicies.IdCardApprove, HrManagementRoles.Admin, HrManagementRoles.IdCard);
             options.RolesPolicy(HrManagementPolicies.AdminLogisticsWrite, HrManagementRoles.Admin, HrManagementRoles.AdminLogistics);

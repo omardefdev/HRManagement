@@ -518,6 +518,89 @@ namespace Compliance.Infrastructure.Migrations
                     b.ToTable("DisciplinaryAppeals", (string)null);
                 });
 
+            modelBuilder.Entity("Compliance.Domain.Entities.DisciplinaryCatalogVersion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("CertifiedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CertifiedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Editors")
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)");
+
+                    b.Property<bool>("IsLab")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("LegalRegimeId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<decimal>("MonthlyDeductionCapPercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("PublishedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("PublishedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ReviewedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("State")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("SupersededAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "LegalRegimeId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_DisciplinaryCatalogVersions_OnePublished")
+                        .HasFilter("\"State\" = 3");
+
+                    b.HasIndex("TenantId", "LegalRegimeId", "Number")
+                        .IsUnique();
+
+                    b.ToTable("DisciplinaryCatalogVersions", (string)null);
+                });
+
             modelBuilder.Entity("Compliance.Domain.Entities.DisciplinaryInquiry", b =>
                 {
                     b.Property<Guid>("Id")
@@ -591,6 +674,94 @@ namespace Compliance.Infrastructure.Migrations
                     b.HasIndex("TenantId", "InvestigatorEmployeeId", "Status");
 
                     b.ToTable("DisciplinaryInquiries", (string)null);
+                });
+
+            modelBuilder.Entity("Compliance.Domain.Entities.DisciplinarySanctionType", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Article")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid>("CatalogVersionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Category")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("DeductionMonths")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal?>("DeductionPercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)");
+
+                    b.Property<int?>("ErasureMonths")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("LegalSourceId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("NameAr")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int?>("PromotionBlockMonths")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("RaiseBlockMonths")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Rank")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Str002ExceptionId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int?>("SuspensionDays")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal?>("SuspensionPayPercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CatalogVersionId", "Code")
+                        .IsUnique();
+
+                    b.HasIndex("CatalogVersionId", "Rank")
+                        .IsUnique();
+
+                    b.ToTable("DisciplinarySanctionTypes", (string)null);
                 });
 
             modelBuilder.Entity("Compliance.Domain.Entities.DsarRequest", b =>
@@ -1280,6 +1451,17 @@ namespace Compliance.Infrastructure.Migrations
                     b.Navigation("Complaint");
                 });
 
+            modelBuilder.Entity("Compliance.Domain.Entities.DisciplinarySanctionType", b =>
+                {
+                    b.HasOne("Compliance.Domain.Entities.DisciplinaryCatalogVersion", "CatalogVersion")
+                        .WithMany("Types")
+                        .HasForeignKey("CatalogVersionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("CatalogVersion");
+                });
+
             modelBuilder.Entity("Compliance.Domain.Entities.LegalReferral", b =>
                 {
                     b.HasOne("Compliance.Domain.Entities.Complaint", "Complaint")
@@ -1310,6 +1492,11 @@ namespace Compliance.Infrastructure.Migrations
             modelBuilder.Entity("Compliance.Domain.Entities.Complaint", b =>
                 {
                     b.Navigation("FollowUps");
+                });
+
+            modelBuilder.Entity("Compliance.Domain.Entities.DisciplinaryCatalogVersion", b =>
+                {
+                    b.Navigation("Types");
                 });
 #pragma warning restore 612, 618
         }

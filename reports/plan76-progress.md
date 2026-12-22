@@ -7,7 +7,7 @@ Started (UTC): 2026-12-22T05:45:13Z
 | Phase | Status |
 |-------|--------|
 | P0 — start, preconditions, readings | done |
-| P1 — catalogue, three people, gate, lab catalogue | pending |
+| P1 — catalogue, three people, gate, lab catalogue | done (one commit: the two P1 messages share it, the gate and the service are one unit) |
 | P2 — typed decision, snapshot, the two messages | pending |
 | P3 — Payroll | pending |
 | P4 — HR.Core, HR.Movements, Records.Archive, HR.Contracts | pending |
@@ -72,11 +72,27 @@ Started (UTC): 2026-12-22T05:45:13Z
 - D-4 **Default interface members travel when the publisher sends them** (PLAN-73 reads `ITransferExecuted.EffectiveDate` so): the effect is
   added as `DisciplinaryEffectDto? Effect => null` and `DateOnly? EffectFrom => null`, and the consumers test `Effect is not null`.
 
+## P1
+
+- Built: `DisciplinaryCatalogVersion` / `DisciplinarySanctionType` (migration `ER076_SanctionCatalog`, both tables ENABLE + FORCE with the
+  standard policy; unique: one published version per agency and regime, a version's number, a type's code and rank), `SanctionCatalogRules`,
+  `DisciplinaryCatalogService`, `DisciplinaryLegalSourceValidator` (register + STR-002 by date), `LabSanctionCatalogSeeder` (Demo and
+  Acceptance only, at every start), the controller and its two pages, three policies (`Compliance.CatalogAccess`, `.CatalogCertify`,
+  `.CatalogPublish`) with the authority's named paths (Details, Certify, Publish). `ServiceRegimeListRules` (SharedKernel) reads the regimes;
+  the wiring guard's reader regex names it, and Compliance lists the pack and registers its check.
+- Lists followed: `scripts/policy-inventory.ps1` (+ `docs/policy-rules-inventory.csv`), `deploy/wiring/service-wiring.json` (+ the rendered
+  `docs/SERVICE_WIRING_MATRIX.md`), the build manifest's Compliance.Infrastructure.csproj.
+- D-5 **A draft starts empty** (no copy of the published version: a lab version's types must never enter a real draft).
+- D-6 **The publisher may be the certifier**, so Publish is one of the authority's named posts, beside Certify.
+- Machine: the first solution build failed on Razor files of Auth.Directory that did not change — the stale compiler server; builds now run
+  with `UseSharedCompilation=false UseRazorBuildServer=false MSBUILDDISABLENODEREUSE=1 DOTNET_CLI_USE_MSBUILD_SERVER=0`.
+
 ## Open issues
 
 - Disk: 7.4 GB free — prune this machine's old build cache before the image builds (P5).
 
 ## Next step
 
-P1.1: the catalogue's entities, migration `ER076_SanctionCatalog`, `SanctionCatalogRules`, the controller and its pages, the certifier's policy
-and named paths.
+P2: the typed decision — `DisciplinaryActionInput` takes the type's id, the regime from HR.Core (a route policy of its own), the snapshot
+(migration `ER076_DecisionSanction`), the chain by the category, «modified» by the rank, `DisciplinaryEffectDto` and the two messages' new
+members, the erasure's day.
