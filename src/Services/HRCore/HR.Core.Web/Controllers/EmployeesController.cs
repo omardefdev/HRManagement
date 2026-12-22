@@ -283,6 +283,16 @@ public class EmployeesController : Controller
         _context.Employees.Add(employee);
         employee = await _integration.CreateEmployeeWithEventAsync(employee);
 
+        // PLAN-76 (P-13): the form's initial employment record names no service regime; like a hire through recruitment, it opens the
+        // «unclassified regime» exception at once (before, only a restart's backfill did), and the regimes screen resolves it — no decision,
+        // run or movement guesses a regime.
+        if (await _context.EmploymentRecords.FirstOrDefaultAsync(r => r.EmployeeId == employee.Id && r.EndDate == null && r.LegalRegimeId == null)
+            is { } initialRecord)
+        {
+            await HttpContext.RequestServices.GetRequiredService<HR.Core.Infrastructure.Services.Legal.ServiceRegimeExceptionService>()
+                .EnqueueIfUnclassifiedAsync(employee, initialRecord, ServiceRegimeExceptionSource.Hire, legalSourceId: null);
+        }
+
         if (vm.PhotoFileId.HasValue)
         {
             await _fileRefs.RegisterReferenceAsync(

@@ -115,15 +115,6 @@ public class EmploymentRecordsController : Controller
         });
         await _context.SaveChangesAsync();
 
-        // PLAN-76 (P-13): a current record that names no service regime opens the «unclassified regime» exception now, as a hire and a transfer
-        // do (before, only a restart's backfill did); the regimes screen resolves it, and no decision, run or movement guesses a regime.
-        if (record.EndDate is null && string.IsNullOrWhiteSpace(record.LegalRegimeId)
-            && await _context.Employees.FirstOrDefaultAsync(e => e.Id == record.EmployeeId) is { } employee)
-        {
-            await HttpContext.RequestServices.GetRequiredService<HR.Core.Infrastructure.Services.Legal.ServiceRegimeExceptionService>()
-                .EnqueueIfUnclassifiedAsync(employee, record, ServiceRegimeExceptionSource.Backfill, legalSourceId: null);
-        }
-
         TempData["Success"] = "تم إضافة السجل الوظيفي";
         return RedirectToAction(nameof(Index), new { employeeId = vm.EmployeeId });
     }

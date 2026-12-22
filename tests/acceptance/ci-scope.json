@@ -144,6 +144,7 @@
     { "class": "AcMov73FinancialEffectTests", "required": true, "group": "main" },
     { "class": "AcMov74PromotionTests", "required": true, "group": "main" },
     { "class": "AcEr75DisciplinaryDecisionTests", "required": true, "group": "main" },
+    { "class": "AcEr76SanctionsTests", "required": true, "group": "main" },
     { "class": "AcSep60SeparationGovernanceTests", "required": true, "group": "main" },
     { "class": "AcSep61LegalTypesSingleEntryTests", "required": true, "group": "main" },
     { "class": "Ac12PayrollSodTests", "required": true, "group": "main" },

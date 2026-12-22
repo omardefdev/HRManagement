@@ -14,6 +14,7 @@ namespace HRManagement.AcceptanceTests;
 /// PLAN-75: the disciplinary decision's procedure through the pages a person uses — an employee hired for the class, an inquiry opened by
 /// compliance and closed by the investigator with the record a file custodian uploaded, a decision made on it, its notification, its
 /// appeal and the authority's decision. Shared by AC-ER-75 and the older classes whose decisions now need their inquiry (AC-WF-46, AC-SEP-61e).
+/// PLAN-76: every decision names a lab type of the published catalogue, and a hired subject is classified in law50 on HR.Core's screens.
 /// </summary>
 internal static class DisciplineJourney
 {
@@ -42,6 +43,38 @@ internal static class DisciplineJourney
     public const int Revoked = 2;
 
     public const string NoClosedInquiry = "لا يُقدَّم قرار تأديبي بلا تحقيق مغلق بمحضر على الموظف نفسه";
+
+    // PLAN-76 (P-13): a decision names a type of the catalogue published for its employee's regime — on the stacks, the lab catalogue seeded
+    // by the acceptance profile («مختبري — ليست قيماً قانونية»). PLAN-75's three words map to its lab types.
+    public const string LabWarn = "LAB-WARN";
+    public const string LabDeduction10x3 = "LAB-DED-10x3";
+    public const string LabDeduction20x2 = "LAB-DED-20x2";
+    public const string LabPromotion12 = "LAB-PROMO-12";
+    public const string LabSuspension10 = "LAB-SUSP-10";
+    public const string LabDismiss = "LAB-DISMISS";
+    public const string Regime = "law50";
+
+    public static string LabCodeOf(int type) => type switch
+    {
+        Warning => LabWarn,
+        Suspension => LabSuspension10,
+        Dismissal => LabDismiss,
+        _ => throw new ArgumentOutOfRangeException(nameof(type), type, "PLAN-75's types are warning, suspension and dismissal")
+    };
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string Code, string Regime), Guid> LabTypes = new();
+
+    /// <summary>The id of a lab type of agency A's published version for <paramref name="regime"/> (read once from compliance_db).</summary>
+    public static Guid LabTypeId(string code, string regime = Regime) =>
+        LabTypes.GetOrAdd((code, regime), key =>
+        {
+            var id = ScalarAsync("compliance_db",
+                "SELECT coalesce((SELECT t.\"Id\"::text FROM \"DisciplinarySanctionTypes\" t JOIN \"DisciplinaryCatalogVersions\" v ON v.\"Id\" = t.\"CatalogVersionId\" " +
+                $"WHERE v.\"TenantId\"='{AcceptanceSeedIds.AgencyAId:D}' AND v.\"LegalRegimeId\"='{key.Regime}' AND v.\"State\"=3 AND v.\"IsLab\" " +
+                $"AND t.\"Code\"='{key.Code}' LIMIT 1), 'none');").GetAwaiter().GetResult();
+            Assert.True(Guid.TryParse(id, out var typeId), $"No published lab type {key.Code} for {key.Regime} in agency A ({id}).");
+            return typeId;
+        });
 
     public static string InquiryPage(Guid inquiry) => $"ui/compliance/DisciplinaryInquiries/Details/{inquiry:D}";
 
@@ -104,7 +137,33 @@ internal static class DisciplineJourney
             });
         var id = Regex.Match(created.Location ?? "", @"/Employees/Details/([0-9a-fA-F-]{36})");
         Assert.True(id.Success, $"Employees/Create did not redirect to the new employee: {(int)created.Status} {created.Alerts}");
-        return Guid.Parse(id.Groups[1].Value);
+        var employee = Guid.Parse(id.Groups[1].Value);
+        await ClassifyAsync(central, recorder, employee, tag);
+        return employee;
+    }
+
+    /// <summary>
+    /// PLAN-76 (P-13): the subject's service regime, the product's way — HR.Core's employee form gives him an initial employment record that
+    /// names no regime and opens its «unclassified regime» exception; central-a resolves it to law50 on the regimes screen. A decision is
+    /// made only for an employee whose open record names a regime.
+    /// </summary>
+    public static async Task ClassifyAsync(ScreenSession central, EvidenceRecorder recorder, Guid employee, string tag)
+    {
+        var exception = await ScalarAsync("hr_core_db",
+            $"SELECT coalesce((SELECT \"Id\"::text FROM \"ServiceRegimeExceptions\" WHERE \"EmployeeId\"='{employee:D}' AND \"Status\"=0 LIMIT 1), 'none');");
+        Assert.True(Guid.TryParse(exception, out var exceptionId), $"The employee form opened no «unclassified regime» exception for {employee:D}.");
+        var resolved = await central.PostAsync($"regime-{tag}", "ui/hr-core/ServiceRegimeExceptions", $"ui/hr-core/ServiceRegimeExceptions/Resolve/{exceptionId:D}",
+            new Dictionary<string, string>
+            {
+                ["resolvedRegimeId"] = Regime,
+                ["transitionDecisionRef"] = $"قرار تصنيف {tag}",
+                ["effectiveFrom"] = Iso(Today().AddYears(-2)),
+                ["resolution"] = "تصنيف موظف الاختبار في القانون 50/2004"
+            });
+        Assert.Equal(Regime, await ScalarAsync("hr_core_db",
+            $"SELECT coalesce((SELECT \"LegalRegimeId\" FROM \"EmploymentRecords\" WHERE \"EmployeeId\"='{employee:D}' AND \"EndDate\" IS NULL " +
+            "ORDER BY \"StartDate\" DESC LIMIT 1), 'none');"));
+        recorder.CaptureHttp($"classify-{tag}", "FIXTURE", "/journey/classify-regime", (int)resolved.Status, new { employee, exception = exceptionId, regime = Regime });
     }
 
     /// <summary>A document uploaded by the file custodian (File.Storage's rule: he may upload, the others attach it by id), scanned Clean.</summary>
@@ -181,12 +240,16 @@ internal static class DisciplineJourney
         return inquiry;
     }
 
-    /// <summary>The fields of a decision's Create form.</summary>
-    public static Dictionary<string, string> DecisionFields(Guid? inquiry, int type, string notes, bool expedited = false, string? reason = null)
+    /// <summary>The fields of a decision's Create form (PLAN-75's three words as their lab types).</summary>
+    public static Dictionary<string, string> DecisionFields(Guid? inquiry, int type, string notes, bool expedited = false, string? reason = null) =>
+        DecisionFields(inquiry, LabCodeOf(type), notes, expedited, reason);
+
+    /// <summary>PLAN-76 (P-6): the fields of a decision's Create form naming a lab type by its code; the four words are the server's.</summary>
+    public static Dictionary<string, string> DecisionFields(Guid? inquiry, string labCode, string notes, bool expedited = false, string? reason = null)
     {
         var fields = new Dictionary<string, string>
         {
-            ["ActionType"] = type.ToString(CultureInfo.InvariantCulture),
+            ["SanctionTypeId"] = LabTypeId(labCode).ToString("D"),
             ["IssuedAt"] = DamascusClock.Input(DateTime.UtcNow),
             ["Notes"] = notes
         };
@@ -203,12 +266,18 @@ internal static class DisciplineJourney
     }
 
     /// <summary>A decision made on the Create page (saved and submitted); its id and its engine instance.</summary>
+    public static Task<(Guid Action, Guid Instance)> DecisionAsync(
+        EvidenceRecorder recorder, Guid inquiry, int type, string tag, bool expedited = false, string? reason = null, string maker = Maker) =>
+        DecisionAsync(recorder, inquiry, LabCodeOf(type), tag, expedited, reason, maker);
+
+    /// <summary>PLAN-76: a decision naming a lab type by its code, made on the Create page (saved and submitted).</summary>
     public static async Task<(Guid Action, Guid Instance)> DecisionAsync(
-        EvidenceRecorder recorder, Guid inquiry, int type, string tag, bool expedited = false, string? reason = null, string maker = Maker)
+        EvidenceRecorder recorder, Guid inquiry, string labCode, string tag, bool expedited = false, string? reason = null, string maker = Maker,
+        string? notes = null)
     {
         using var session = await ScreenSession.OpenAsync(maker, recorder);
         var page = await session.PostAsync($"decision-{tag}", "ui/compliance/DisciplinaryActions/Create", "ui/compliance/DisciplinaryActions/Create",
-            DecisionFields(inquiry, type, $"قرار تأديبي — {tag}", expedited, reason));
+            DecisionFields(inquiry, labCode, notes ?? $"قرار تأديبي — {tag}", expedited, reason));
         var id = await ScalarAsync("compliance_db", $"SELECT coalesce(\"Id\"::text, 'none') FROM \"DisciplinaryActions\" WHERE \"InquiryId\"='{inquiry:D}';");
         Assert.True(Guid.TryParse(id, out var action), $"No decision on the inquiry: {page.Alerts}");
         var instance = await CrossServiceJourney.ActionInstanceAsync(action);
@@ -253,9 +322,10 @@ internal static class DisciplineJourney
             new Dictionary<string, string> { ["Appellant"] = "0", ["Grounds"] = "لم تُسمع أقوال الشاهد الذي طلبه الموظف" });
     }
 
-    /// <summary>The appeal's decision posted by <paramref name="persona"/> (a page of the module gives the token, whatever the form shows).</summary>
+    /// <summary>The appeal's decision posted by <paramref name="persona"/> (a page of the module gives the token, whatever the form shows).
+    /// PLAN-76: a typed decision is modified to a lighter lab type of its version (<paramref name="substitute"/> → its lab type).</summary>
     public static async Task<ScreenPage> DecideAppealAsync(
-        EvidenceRecorder recorder, string persona, Guid action, int outcome, string tag, int? substitute = null)
+        EvidenceRecorder recorder, string persona, Guid action, int outcome, string tag, int? substitute = null, string? substituteCode = null)
     {
         using var session = await ScreenSession.OpenAsync(persona, recorder);
         var fields = new Dictionary<string, string>
@@ -265,6 +335,8 @@ internal static class DisciplineJourney
         };
         if (substitute is int lighter)
             fields["SubstituteType"] = lighter.ToString(CultureInfo.InvariantCulture);
+        if ((substituteCode ?? (substitute is int named ? LabCodeOf(named) : null)) is { } code)
+            fields["SubstituteSanctionTypeId"] = LabTypeId(code).ToString("D");
         return await session.PostAsync($"decide-{tag}", AppealPage(action), $"ui/compliance/DisciplinaryAppeals/Decide/{action:D}", fields);
     }
 

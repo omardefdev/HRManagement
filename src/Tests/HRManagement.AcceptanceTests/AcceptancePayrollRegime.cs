@@ -44,8 +44,9 @@ internal static class AcceptancePayrollRegime
     /// <summary>
     /// PLAN-61 (P-10): the second named SQL allowance of <c>AcceptanceLeaverFixture</c> — one copy's own current employment record classified
     /// <paramref name="regime"/>, as the seed classifies a record (<c>AcceptancePayrollRegimePatch</c>): the append-only transition row, the
-    /// copy's open «unclassified» exceptions resolved, then the record's regime. No screen classifies a new employee's regime
-    /// (<c>Employees/Create</c> opens no exception, <c>ServiceRegimeExceptions/Resolve</c> resolves only open ones), and the tenant-wide
+    /// copy's open «unclassified» exceptions resolved, then the record's regime. No screen classified a new employee's regime
+    /// before PLAN-76 (<c>Employees/Create</c> opened no exception; it now opens one, as a hire does, which DisciplineJourney resolves on
+    /// the regimes screen; <c>ServiceRegimeExceptions/Resolve</c> resolves only open ones), and the tenant-wide
     /// precondition above writes law50. Returns how many records it classified (one, or none when the copy's record already has one).
     /// </summary>
     public static async Task<long> ClassifyEmployeeRecordAsync(string tenantId, Guid employee, string regime)

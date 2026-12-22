@@ -11,7 +11,7 @@ Started (UTC): 2026-12-22T05:45:13Z
 | P2 — typed decision, snapshot, the two messages | done |
 | P3 — Payroll | done |
 | P4 — HR.Core, HR.Movements, Records.Archive, HR.Contracts | done (two commits) |
-| P5 — acceptance class, older tests, stack, review | pending |
+| P5 — acceptance class, older tests, stack, review | done |
 | P6 — release, push, server, merge | pending |
 
 ## P0
@@ -60,10 +60,11 @@ Started (UTC): 2026-12-22T05:45:13Z
 
 ## Decisions (with their reasons)
 
-- D-1 **The subject's regime, the product's way:** HR.Core's employment-record form opens the «unclassified regime» exception for a current
-  record that names no regime (as the hire and the transfer do; today only a restart's backfill does), and `DisciplineJourney.HireAsync`
-  adds the record on that form and resolves the exception on `ServiceRegimeExceptions` (law50). No SQL; a form-made employee had no record
-  at all. Departs from the prompt's belief that the form makes a record.
+- D-1 **The subject's regime, the product's way:** HR.Core's employee form gives the employee an initial record «تعيين أولي» that names no
+  regime (`CreateEmployeeWithEventAsync`); since PLAN-76 the form also opens its «unclassified regime» exception at once (as a hire through
+  recruitment does; before, only a restart's backfill did), and `DisciplineJourney.HireAsync` resolves it on `ServiceRegimeExceptions`
+  (law50). No SQL. (A first version put the exception on the employment-record form and added a second record: the reference check found
+  the form's own record, and P5 moved the change to the employee form; the record form is unchanged.)
 - D-2 **The legislation register reaches Compliance** as HR.Core's does: the pack file shipped with Compliance.Infrastructure and read at
   start (a small reader); nothing copies a value into code.
 - D-3 **A manual lift is refused in `TryChangeStatus`** by a column `Employees.DisciplinarySuspendedUntil` that the sanction consumer, the
@@ -140,12 +141,61 @@ Started (UTC): 2026-12-22T05:45:13Z
   a suspension the original did not carry is not started by the appeal (recorded as a limit).
 - D-11 **A block's last day** is the effect's day + its months − 1 day; the erasure's day is the effect's day + its months.
 
+## P5 (in progress)
+
+- Written: `Er076SanctionEffectsPostgresTests` (6, green on PostgreSQL as each `*_app` role, 1 m 9 s), `AcEr76SanctionsTests` (a..g),
+  `AcEr76VpsChecks.cs`, the fixture `AC-ER-76-sanction-aged` (+ index, README, AC-V1T-68d's list) and its script, the registry's rule
+  `installment-month` and entry, ci-scope (main group, required), ac-ownership, the overlay's `Discipline__SuspensionReturn__IntervalMinutes`,
+  ci.yml's prodlike limits 110 / 135 (QA-066: PR #82's prodlike job took 57 min; +~20 min), the inventories (publisher, schema, mesh,
+  baseline), the OPS rollback section, the gap study's status lines, the deferred list.
+- Older classes adapted: `DisciplineJourney` (a lab type by the old word, the subject's regime resolved on the regimes screen),
+  `AcWf46VpsChecks.cs` (no type field).
+- Reference check (read-only subagent): two certain failures fixed (the employee form's own record — see D-1; the payslip lines' order),
+  two minor ones fixed (the basis text; a poll for «at least one» row).
+- D-12 **AC-ER-76g's subject comes by the hire path** (contract active), not the form: a separation draft needs an employee HR.Contracts
+  knows with a contract.
+- Images built locally (one at a time, held by `plan76-hold-*` containers; PLAN-75's other images reused and held): compliance,
+  hr-contracts, hr-core (rebuilt again after D-1's move), gateway, hr-movements, payroll, records-archive, the migrator.
+- Independent review (a subagent given the code, not the design): the stack that had just started was stopped and brought down, since
+  the findings changed product code. Fixed in one commit (`fix(er076): …`), each with a test:
+  - D-13 **An exception grounds a sanction only when it is about discipline:** a cited STR-002 exception counts only when one of its
+    linked requirements is a control of the `discipline` domain. The shipped catalog has none, so every active exception — Law 50's
+    `EX-STR2-LAW50-UNCERTIFIED` included, which is about the civil-service regime — grounds no effect today (a unit test reads the real
+    catalog). The owner's way stays: certify the text, or sign an exception linked to a discipline control.
+  - D-14 **An appeal never asks more of any kind than the original:** Payroll trims the standing effect's installments and unpaid days
+    each to what the original's rows asked (a kind the original had none of is not priced); HR.Core adds no suspension or block and
+    lengthens none, and never puts the erasure later. Compliance's «lower rank» rule is unchanged.
+  - D-15 **Overlapping suspensions cost one day's wage a day:** the suspension scheduled first prices the overlap; a later one skips the
+    days another live schedule prices (not revoked, priced, not on full pay; a revised one by its standing days). Scheduling and revision
+    take a per-employee advisory lock to the commit (the cap's room is read and written under it).
+  - A suspension's days run to the day before it ended (an appeal that shortened it after its new last day counts the days he was away);
+    a sanction that suspended nobody takes no day out of attendance. An appeal on a dismissal that joined another cause's open record
+    flags it (never cancels); a dismissal with no record is logged, not retried. The archive treats only its own index as a duplicate.
+  - Found while running the wider unit set: PLAN-54's guard (only the manual-input commands set an input's approval state or origin)
+    failed on P3's scheduler — it now relies on the entities' defaults (approved, system), as the other consumers do.
+  - Checks: build `-warnaserror` (5 m 40 s); unit set of 1 305 (after the guard fix, 356 of the Payroll/Er076 set again); PostgreSQL
+    Er076 8/8 (51 s); architecture 447; format.
+- Images rebuilt after the review: compliance, payroll, hr-core, hr-contracts, records-archive (the migrator has no new migration).
+- **The prod-like stack (run 2):** up in 889 s, every service verified. prodLike-main: 15 passed, 14 failed in 761 s — every failure
+  one product defect of P2: the decision form's lookup of the chosen type read the type, its version and the version's types in a
+  no-tracking query, a cycle EF refuses, so every valid Create/Edit post answered 500 (Compliance's log: that error and no other; the
+  other services' logs: no error). AC-ER-76a's catalogue part (three people, the editor refused, the gate's refusal by name) passed before
+  its decision step. Fixed by reading the version alone (`fix(er076): the decision form reads …`), with a unit test that reproduced the
+  500's exception before the fix. The isolated stages failed on the same error where they decide (AC-WF-46e).
+- **Rerun of the four failed classes** (AcEr76, AcEr75, AcSep61, AcWf46; AcV1T68 had passed) after rebuilding Compliance: the first try
+  stopped at `compose up` — web containers created but not yet started vanished ("No such container"), the disk went from 11 to 24 GB
+  free at that moment (an outside prune of stopped containers, as the machine's other project does); torn down and started again. Then:
+  stack 907 s; main 1 346 s, 20 passed, 1 failed; isolated AC-WF-46 9/9. Every scenario passed (AC-ER-75 a–f, AC-SEP-61 a–h, AC-WF-46
+  a–i, AC-ER-76 a and c–g) but AC-ER-76b, whose step «calculated again» was wrong: the API's calculation freezes the results and a
+  frozen run is never calculated again (the product's rule). The step now proves «once» as the product does: the month's two rows
+  carry the run, the later three are free, a second calculation is refused (frozen) with the lines unchanged, and the cancellation frees
+  the two rows. AC-ER-76 rerun alone on a fresh stack: stack 916 s, 7/7 in 11 m 18 s, `acceptance-job: PASS`; no error in the logs of
+  Compliance, HR.Core, Payroll, HR.Contracts, Records.Archive and HR.Movements.
+
 ## Open issues
 
-- Disk: 7.4 GB free — prune this machine's old build cache before the image builds (P5).
+- Disk: 13 GB free after the 24-hour prune of the build cache (P5 rebuild).
 
 ## Next step
 
-P5.1: the Postgres tests (`Er076SanctionEffectsPostgresTests`), the older acceptance classes adapted (DisciplineJourney: a lab type, the
-subject's regime through the record form and the exceptions screen), then `AcEr76SanctionsTests`, its fixture, the registry's rule, the CI
-scope, the overlay's interval, `AcEr76VpsChecks.cs`; the reference-check subagent; then the stack.
+P6: the release branch, the checks before the push, the push and the PR, the demo inside CI's wait, the merge when green.
