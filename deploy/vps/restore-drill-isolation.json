@@ -134,6 +134,10 @@
       "hold": "shared"
     },
     {
+      "class": "SuspensionReturnJob",
+      "hold": "shared"
+    },
+    {
       "class": "WorkflowApprovalSweepJob",
       "hold": "shared"
     },

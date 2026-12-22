@@ -22,6 +22,110 @@ namespace HR.Core.Infrastructure.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("HR.Core.Domain.Entities.ActiveSanction", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("EffectFrom")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly?>("EndedOn")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("ErasureDueOn")
+                        .HasColumnType("date");
+
+                    b.Property<bool>("IsLab")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("LegalReference")
+                        .IsRequired()
+                        .HasMaxLength(140)
+                        .HasColumnType("character varying(140)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<DateOnly?>("PromotionBlockedUntil")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("RaiseBlockedUntil")
+                        .HasColumnType("date");
+
+                    b.Property<Guid?>("RevisedByAppealId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("RevisionOutcome")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("SanctionCode")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("SanctionName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<bool>("SuspensionApplied")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateOnly?>("SuspensionEndedOn")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("SuspensionLastDay")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "ActionId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_ActiveSanctions_OnePerDecision");
+
+                    b.HasIndex("TenantId", "EmployeeId");
+
+                    b.HasIndex("TenantId", "SuspensionEndedOn", "SuspensionLastDay");
+
+                    b.ToTable("ActiveSanctions");
+                });
+
             modelBuilder.Entity("HR.Core.Domain.Entities.ApprovalRequest", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1786,6 +1890,9 @@ namespace HR.Core.Infrastructure.Migrations
 
                     b.Property<int>("CurrentStatus")
                         .HasColumnType("integer");
+
+                    b.Property<DateOnly?>("DisciplinarySuspendedUntil")
+                        .HasColumnType("date");
 
                     b.Property<string>("FirstName")
                         .IsRequired()

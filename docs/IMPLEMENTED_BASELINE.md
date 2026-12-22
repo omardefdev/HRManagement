@@ -45,6 +45,13 @@
 | `ISecondmentExecuted` | `SecondmentExecutedConsumer` | Payroll، Auth.Directory |
 | `IMissionApproved` | `MissionApprovedConsumer` | Payroll |
 | `IDisciplinaryActionTaken` | `DisciplinaryActionTakenConsumer` | Payroll |
+| `IDisciplinaryActionTaken` | `DisciplinaryDismissalSeparationConsumer` | HR.Contracts |
+| `IDisciplinaryActionTaken` | `DisciplinarySanctionConsumer` | HR.Core (PLAN-76) |
+| `IDisciplinaryActionTaken` | `DisciplinaryArchiveConsumer` | Records.Archive (PLAN-76) |
+| `IDisciplinaryAppealDecided` | `DisciplinaryAppealDecidedConsumer` | Payroll (PLAN-76) |
+| `IDisciplinaryAppealDecided` | `DisciplinarySanctionConsumer` | HR.Core (PLAN-76) |
+| `IDisciplinaryAppealDecided` | `DisciplinaryArchiveConsumer` | Records.Archive (PLAN-76) |
+| `IDisciplinaryAppealDecided` | `DisciplinaryDismissalAppealConsumer` | HR.Contracts (PLAN-76) |
 | `IEmployeeCreated` | `EmployeeCreatedConsumer` | HR.Contracts (قائمة تحقق P2.1 فقط عند مسار التعيين)، IT.Infra، Dev.Analytics |
 | `IHireCaseCompleted` | `HireCaseCompletedConsumer` | Records.Archive |
 | `IHireCaseCompleted` | `HireCaseCompletedDiwanConsumer` | HR.Core → `ITransactionRegisteredInDiwan` |

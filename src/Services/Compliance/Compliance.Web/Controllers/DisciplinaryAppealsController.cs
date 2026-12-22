@@ -16,6 +16,9 @@ namespace Compliance.Web.Controllers;
 /// <summary>One appeal row of the authority's list: the decision, and the appeal if recorded (an old pending one has none yet).</summary>
 public sealed record DisciplinaryAppealRow(DisciplinaryAction Decision, DisciplinaryAppeal? Appeal);
 
+/// <summary>PLAN-76 (P-6): a lighter type a typed decision may be modified to.</summary>
+public sealed record DisciplinarySanctionTypeOption(Guid Id, string NameAr);
+
 /// <summary>
 /// PLAN-75 (P-8, G-ER-07): the final authority's pages — the appeals that wait for a decision, their details (the decision and its type,
 /// the inquiry's conclusion, the notification, the grounds), and the decision itself, by a holder of <c>er-decision-authority</c> who took
@@ -81,6 +84,16 @@ public class DisciplinaryAppealsController(
         var participant = DisciplinaryDecisionRules.CheckAppealDecider(ParseUserId(User), participants) is not null
             || (HrOrgScopeVisibility.GetEmployeeId(User) is Guid mine && mine == investigatorEmployee);
         ViewBag.CanDecide = waiting && verified && User.IsInRole(HrManagementRoles.ErDecisionAuthority) && !participant;
+        // PLAN-76 (P-6): a typed decision is modified to a lower rank of its own frozen version.
+        var snapshot = SanctionEffectSnapshot.FromJson(decision.EffectSnapshotJson);
+        ViewBag.Snapshot = snapshot;
+        ViewBag.Lighter = snapshot is null
+            ? new List<DisciplinarySanctionTypeOption>()
+            : await db.DisciplinarySanctionTypes.AsNoTracking()
+                .Where(t => t.CatalogVersionId == snapshot.VersionId && t.Rank < snapshot.Rank)
+                .OrderBy(t => t.Rank)
+                .Select(t => new DisciplinarySanctionTypeOption(t.Id, t.NameAr))
+                .ToListAsync();
         ViewBag.IsParticipant = waiting && participant;
         return View(decision);
     }
@@ -103,7 +116,7 @@ public class DisciplinaryAppealsController(
         }
 
         var result = await decisions.DecideAppealAsync(id,
-            new DisciplinaryAppealDecisionRequest(input.Outcome, input.SubstituteType, input.Reasoning), ParseUserId(User),
+            new DisciplinaryAppealDecisionRequest(input.Outcome, input.SubstituteType, input.Reasoning, input.SubstituteSanctionTypeId), ParseUserId(User),
             HrOrgScopeVisibility.GetEmployeeId(User), HttpContext.RequestAborted);
         if (result.Success)
             TempData["Success"] = "صدر قرار الاستئناف.";

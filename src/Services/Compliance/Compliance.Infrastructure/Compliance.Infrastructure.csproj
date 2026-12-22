@@ -17,4 +17,10 @@
     <ProjectReference Include="..\..\..\Shared\HRManagement.SharedKernel\HRManagement.SharedKernel.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- PLAN-76 (P-5): the SYR-001 legislation register the certification gate of the catalogue of sanctions reads (HR.Core seeds its table
+         from the same file). -->
+    <Content Include="..\..\..\..\docs\syr\legislation-register.json" Link="seed-packs\syr001-legislation-v1\register.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

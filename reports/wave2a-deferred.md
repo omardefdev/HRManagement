@@ -19,7 +19,42 @@ one section per plan, for PLAN-83 to do once for the wave.
 5. **The evidence lines of the cards FUN-004, HCM-006 and WF-001** (`docs/completion-backlog/`), naming AC-ER-75 and the PR's run.
 6. **`docs/EVENT_PUBLISHER_INVENTORY.md` consumers**: `IDisciplinaryAppealDecided` has no consumer until PLAN-76; its row and
    `docs/rel-compat/event-schema-inventory.json` (consumers: none) to be completed when PLAN-76 consumes it.
+   **Done in PLAN-76** (four consumers, both inventories and the mesh audit updated).
 7. **Owner setup (PLAN-82)**: give `er-investigator` and `er-decision-authority` to people in every agency, each investigator with
    his `employee_id`; a request whose step has no holder waits in the inbox (no service knows who holds a role).
 8. **The decisions approved before PLAN-75** on the demo (listed for the owner in PLAN-75's after-push notes): decided by the owner;
    nothing was reopened or changed.
+
+## PLAN-76 — the legal ladder of sanctions and its effects (ER-B)
+
+1. **The older server checks** (PLAN-36..75) and **the picture's baseline and comparison** after PLAN-76's deploy: PLAN-76 ran only its own
+   four checks (`AcEr76VpsChecks.cs`) and the smoke. `AcWf46VpsChecks.cs`' warning check no longer posts a type (the inquiry's refusal is
+   still what it reads): it runs then for the first time in this form.
+2. **`docs/HCM_006_EMPLOYEE_RELATIONS.md`**: the catalogue of sanctions and its three people, the certification gate, the typed decision
+   and its frozen effect, the effects in each service, the compensation after an appeal, erasure.
+3. **FUN-004's documents**: the journey (the catalogue before a decision; the effect in pay, status, promotion and archive), the exception
+   paths (a type with an effect on an uncertified source, an employee with no service regime, a manual lift refused, an appeal arriving
+   before the effect), the verification and the UAT pack.
+4. **The evidence lines of the cards FUN-004, HCM-006, PAY-001 and ARC-001** (`docs/completion-backlog/`), naming AC-ER-76 and the PR's run.
+5. **The limits recorded by PLAN-76** (for PAY-E or the owner): an installment and a suspension's unpaid days are priced once, from the base
+   on the effect's day; the monthly cap is kept when the installments are scheduled, not when a run takes them (an installment whose month
+   had no run is taken by the next run beside that month's own); a refund whose applying run is cancelled afterwards leaves the installment
+   free again beside its refund (the next run shows both, their sum zero); an appeal asks no kind of effect the original did not carry and
+   no more of one than the original asked (a substitute's suspension, block or installments beyond the original's are not applied); where
+   two suspensions overlap the first prices the shared days, so when an appeal later revokes the first the shared days go unpriced (never
+   twice); an employee who was not in service on the effect's day (on leave, for instance) is not suspended by HR.Core, while Payroll still
+   prices the suspension's unpaid days; the raise's block is stored and applied nowhere (PAY-E), with the other constant 22 of the
+   unpaid-leave handler.
+6. **A second persona with `er-decision-authority`**, so that a suspension lifted by an appeal can be proved in the browser (one persona holds
+   the role, takes the last step of every major chain and so can never decide its appeal; the lift is proved on PostgreSQL,
+   `Er076SanctionEffectsPostgresTests`).
+7. **The receipt line's replacement** by the schedule: Payroll's zero line `DisciplinaryAction-{id}` stays because older classes, a server
+   check and PLAN-61's repair read it; once they read the schedule instead, it can go.
+8. **The certification of the legal text** (owner): every `certifiedTextHash` of the legislation register is a placeholder, so a real
+   agency can publish only types without an effect until the owner certifies the text, or signs a dated STR-002 exception linked to a
+   control of the `discipline` domain (the catalog has none yet: Law 50's active exception is about the civil-service regime and grounds no
+   sanction) and the type cites it. The lab catalogue (Demo and Acceptance profiles only) is not the law.
+10. **The catalogue's review and an edit at the same time**: an edit sends a reviewed or certified version back to a draft, but a review
+    posted from a page opened before an editor's change still passes — the review names no state of the types it saw. A stamp of the
+    version, carried by the review's form and checked at the post (ER-D).
+9. **Owner setup (PLAN-82)**: who certifies the catalogue in each agency (a holder of `er-decision-authority` until ER-D's legal officer).

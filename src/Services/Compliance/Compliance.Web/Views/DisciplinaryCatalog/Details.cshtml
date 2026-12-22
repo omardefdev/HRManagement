@@ -1,0 +1,126 @@
+@model DisciplinaryCatalogVersion
+@{
+    ViewData["Title"] = "نسخة سلّم العقوبات";
+    var canEdit = ViewBag.CanEdit as bool? ?? false;
+    var canReview = ViewBag.CanReview as bool? ?? false;
+    var canCertify = ViewBag.CanCertify as bool? ?? false;
+    var canPublish = ViewBag.CanPublish as bool? ?? false;
+    var regimeName = ViewBag.RegimeName as string ?? Model.LegalRegimeId;
+    var sources = ViewBag.SourceTitles as IReadOnlyDictionary<string, string> ?? new Dictionary<string, string>();
+    var editable = Compliance.Domain.Services.SanctionCatalogRules.IsEditable(Model.State) && !Model.IsLab;
+    string Opt(decimal? v, string unit) => v is decimal d ? $"{d:0.##}{unit}" : "—";
+    string OptInt(int? v, string unit) => v is int i ? $"{i} {unit}" : "—";
+}
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h3 class="mb-0">سلّم العقوبات — @regimeName — النسخة @Model.Number</h3>
+        <span class="badge text-bg-info" data-catalog-state="@((int)Model.State)">@Html.HrEnumDisplay(Model.State)</span>
+    </div>
+    <div class="card-body">
+        @if (Model.IsLab)
+        {
+            <div class="alert alert-warning" data-lab="true">مختبري — ليست قيماً قانونية. هذه نسخة بذرة للعرض والاختبار فقط، ولا تصدر عنها قرارات إلا في بيئتي العرض والقبول.</div>
+        }
+        <dl class="row">
+            <dt class="col-sm-3">سقف الحسم الشهري</dt>
+            <dd class="col-sm-9">@Model.MonthlyDeductionCapPercent.ToString("0.##") ٪ من الراتب الأساسي لكل الحسومات التأديبية في الشهر</dd>
+            <dt class="col-sm-3">المراجعة</dt>
+            <dd class="col-sm-9">@Html.HrDate(Model.ReviewedAt, "لم تُراجَع")</dd>
+            <dt class="col-sm-3">المصادقة</dt>
+            <dd class="col-sm-9">@Html.HrDate(Model.CertifiedAt, "لم يُصادَق عليها")</dd>
+            <dt class="col-sm-3">النشر</dt>
+            <dd class="col-sm-9">@Html.HrDate(Model.PublishedAt, "لم تُنشر")</dd>
+        </dl>
+
+        <h5>أنواع العقوبات (الرتبة 1 الأخف)</h5>
+        <table class="table table-sm table-striped">
+            <thead><tr><th>الرتبة</th><th>الرمز</th><th>العقوبة</th><th>الفئة</th><th>المرجع</th><th>الحسم</th><th>الوقف</th><th>حجب الترفيع</th><th>المحو</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var t in Model.Types.OrderBy(t => t.Rank))
+                {
+                    <tr data-sanction-type="@t.Code">
+                        <td>@t.Rank</td>
+                        <td>@t.Code</td>
+                        <td>@t.NameAr</td>
+                        <td>@Html.HrEnumDisplay(t.Category)</td>
+                        <td>@sources.GetValueOrDefault(t.LegalSourceId, "مرجع غير معروف") — المادة @t.Article@(t.Str002ExceptionId is { } ex ? " — استثناء " + ex : "")</td>
+                        <td>@(t.DeductionPercent is decimal p ? $"{p:0.##} ٪ × {t.DeductionMonths} شهر" : "—")</td>
+                        <td>@(t.SuspensionDays is int d ? $"{d} يوم، أجر محفوظ {Opt(t.SuspensionPayPercent, " ٪")}" : "—")</td>
+                        <td>@OptInt(t.PromotionBlockMonths, "شهر")</td>
+                        <td>@OptInt(t.ErasureMonths, "شهر")</td>
+                        <td>
+                            @if (canEdit && editable)
+                            {
+                                <form asp-action="RemoveType" asp-route-id="@t.Id" method="post" class="d-inline" data-hr-confirm="حذف نوع العقوبة من المسودة؟">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">حذف</button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+                @if (!Model.Types.Any())
+                {
+                    <tr><td colspan="10" class="text-center text-muted">لا توجد أنواع في هذه النسخة</td></tr>
+                }
+            </tbody>
+        </table>
+
+        <div class="d-flex gap-2">
+            @if (canReview && Model.State == CatalogVersionState.Draft && !Model.IsLab)
+            {
+                <form asp-action="Review" asp-route-id="@Model.Id" method="post">@Html.AntiForgeryToken()<button type="submit" class="btn btn-outline-primary">مراجعة</button></form>
+            }
+            @if (canCertify && Model.State == CatalogVersionState.Reviewed && !Model.IsLab)
+            {
+                <form asp-action="Certify" asp-route-id="@Model.Id" method="post">@Html.AntiForgeryToken()<button type="submit" class="btn btn-outline-success">مصادقة</button></form>
+            }
+            @if (canPublish && Model.State == CatalogVersionState.Certified && !Model.IsLab)
+            {
+                <form asp-action="Publish" asp-route-id="@Model.Id" method="post">@Html.AntiForgeryToken()<button type="submit" class="btn btn-success">نشر</button></form>
+            }
+        </div>
+        <p class="text-muted mt-2">لا يراجع السلّم ولا يصادق عليه ولا ينشره من حرّره، والمصادقة لشخص ثالث غير المراجع.</p>
+    </div>
+</div>
+
+@if (canEdit && editable)
+{
+    <div class="card mt-3">
+        <div class="card-header"><h5 class="mb-0">سقف الحسم الشهري</h5></div>
+        <div class="card-body">
+            <form asp-action="UpdateCap" asp-route-id="@Model.Id" method="post" class="row g-2">
+                @Html.AntiForgeryToken()
+                <div class="col-md-4"><input class="form-control" name="MonthlyDeductionCapPercent" type="number" step="0.01" min="0.01" max="100" value="@Model.MonthlyDeductionCapPercent.ToString(System.Globalization.CultureInfo.InvariantCulture)" aria-label="سقف الحسم الشهري" /></div>
+                <div class="col-md-3"><button type="submit" class="btn btn-outline-primary">حفظ السقف</button></div>
+            </form>
+        </div>
+    </div>
+    <div class="card mt-3">
+        <div class="card-header"><h5 class="mb-0">إضافة نوع عقوبة</h5></div>
+        <div class="card-body">
+            <form asp-action="AddType" asp-route-id="@Model.Id" method="post" class="row g-2">
+                @Html.AntiForgeryToken()
+                <div class="col-md-2"><label class="form-label" for="Code">الرمز</label><input class="form-control" id="Code" name="Code" maxlength="32" /></div>
+                <div class="col-md-1"><label class="form-label" for="Rank">الرتبة</label><input class="form-control" id="Rank" name="Rank" type="number" min="1" /></div>
+                <div class="col-md-4"><label class="form-label" for="NameAr">اسم العقوبة</label><input class="form-control" id="NameAr" name="NameAr" maxlength="200" /></div>
+                <div class="col-md-2">
+                    <label class="form-label" for="Category">الفئة</label>
+                    <select class="form-select" id="Category" name="Category" asp-items="Html.GetEnumSelectList<SanctionCategory>()"></select>
+                </div>
+                <div class="col-md-3"><label class="form-label" for="LegalSourceId">المرجع القانوني</label><input class="form-control" id="LegalSourceId" name="LegalSourceId" maxlength="64" /></div>
+                <div class="col-md-2"><label class="form-label" for="Article">المادة</label><input class="form-control" id="Article" name="Article" maxlength="64" /></div>
+                <div class="col-md-2"><label class="form-label" for="Str002ExceptionId">رمز الاستثناء القانوني النافذ</label><input class="form-control" id="Str002ExceptionId" name="Str002ExceptionId" maxlength="64" /></div>
+                <div class="col-md-2"><label class="form-label" for="DeductionPercent">نسبة الحسم ٪</label><input class="form-control" id="DeductionPercent" name="DeductionPercent" type="number" step="0.01" /></div>
+                <div class="col-md-2"><label class="form-label" for="DeductionMonths">أشهر الحسم</label><input class="form-control" id="DeductionMonths" name="DeductionMonths" type="number" /></div>
+                <div class="col-md-2"><label class="form-label" for="SuspensionDays">أيام الوقف</label><input class="form-control" id="SuspensionDays" name="SuspensionDays" type="number" /></div>
+                <div class="col-md-2"><label class="form-label" for="SuspensionPayPercent">الأجر المحفوظ ٪</label><input class="form-control" id="SuspensionPayPercent" name="SuspensionPayPercent" type="number" step="0.01" /></div>
+                <div class="col-md-2"><label class="form-label" for="PromotionBlockMonths">حجب الترفيع (شهر)</label><input class="form-control" id="PromotionBlockMonths" name="PromotionBlockMonths" type="number" /></div>
+                <div class="col-md-2"><label class="form-label" for="RaiseBlockMonths">حجب الزيادة (شهر)</label><input class="form-control" id="RaiseBlockMonths" name="RaiseBlockMonths" type="number" /></div>
+                <div class="col-md-2"><label class="form-label" for="ErasureMonths">المحو (شهر)</label><input class="form-control" id="ErasureMonths" name="ErasureMonths" type="number" /></div>
+                <div class="col-md-2 d-flex align-items-end"><button type="submit" class="btn btn-primary">إضافة</button></div>
+            </form>
+        </div>
+    </div>
+}
+<a asp-action="Index" class="btn btn-secondary mt-3">رجوع</a>

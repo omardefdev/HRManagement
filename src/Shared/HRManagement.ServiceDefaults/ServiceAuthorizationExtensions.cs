@@ -76,10 +76,18 @@ public static class ServiceAuthorizationExtensions
                 && IsAllowedClient(ctx.User, ServiceClientIds.ItInfra)));
 
             // PLAN-42 (section 8): these replace HrCoreLookupS2S, which any signed-in user passed.
+            // PLAN-76 (P-6): since the active regime's route has its own policy, this one guards the payroll blockers alone: Payroll.
             options.AddPolicy(ServicePolicies.HrCoreInternalS2S, p => p.RequireAssertion(ctx =>
                 ServiceCallerPrincipal.IsServiceAccount(ctx.User)
                 && ServiceCallerPrincipal.HasScope(ctx.User, ServiceScopes.HrCoreLookup)
-                && IsAllowedClient(ctx.User, ServiceClientIds.HrContracts, ServiceClientIds.HrMovements, ServiceClientIds.Payroll)));
+                && IsAllowedClient(ctx.User, ServiceClientIds.Payroll)));
+
+            // PLAN-76 (P-6): the active regime's route alone, for its callers (HR.Contracts, HR.Movements) and Compliance; the payroll blockers
+            // are not opened to Compliance.
+            options.AddPolicy(ServicePolicies.HrCoreActiveRegimeS2S, p => p.RequireAssertion(ctx =>
+                ServiceCallerPrincipal.IsServiceAccount(ctx.User)
+                && ServiceCallerPrincipal.HasScope(ctx.User, ServiceScopes.HrCoreLookup)
+                && IsAllowedClient(ctx.User, ServiceClientIds.HrContracts, ServiceClientIds.HrMovements, ServiceClientIds.Compliance)));
 
             options.AddPolicy(ServicePolicies.HrCoreLifecycleS2S, p => p.RequireAssertion(ctx =>
                 ServiceCallerPrincipal.IsServiceAccount(ctx.User)

@@ -32,4 +32,7 @@ public static class AdvisoryLockKeys
     public const long LeaveYearOpening = 4_001_017;
     /// <summary>PLAN-75: Compliance, the finality of notified disciplinary decisions whose appeal window has ended.</summary>
     public const long DisciplinaryFinality = 4_001_018;
+
+    /// <summary>PLAN-76 (P-8): the return of disciplinary suspensions whose last day passed (HR.Core).</summary>
+    public const long DisciplinarySuspensionReturn = 4_001_019;
 }

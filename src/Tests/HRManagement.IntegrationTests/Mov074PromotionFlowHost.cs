@@ -258,6 +258,17 @@ internal sealed class Mov074PromotionFlowHost : IAsyncDisposable
             var first = (await new PromotionPositionFinder(db).FreeAsync(employeeId, gradeCode, onDate.Year, ct)).FirstOrDefault();
             return new PromotionVacancyAnswer(employeeId, gradeCode, first is not null, first?.Id, first?.PositionCode, first?.OrgUnitId, false);
         }
+
+        /// <summary>PLAN-76 (P-9): HR.Core's sanctions in force on the day, read as its route reads them.</summary>
+        public async Task<ActiveSanctionsAnswer> SanctionsAsync(Guid employeeId, DateOnly onDate, CancellationToken ct)
+        {
+            await using var db = Db();
+            var rows = await db.ActiveSanctions.AsNoTracking().Where(s => s.EmployeeId == employeeId).ToListAsync(ct);
+            return new ActiveSanctionsAnswer(employeeId, onDate, rows.Where(r => r.InForceOn(onDate))
+                .Select(r => new ActiveSanctionItem(r.ActionId, r.SanctionCode, r.SanctionName, r.Category, r.EffectFrom, r.SuspensionLastDay,
+                    r.PromotionBlockedUntil, r.RaiseBlockedUntil, r.ErasureDueOn, r.IsLab))
+                .ToList());
+        }
     }
 
     /// <summary>HR.Core's side of one employee: his unit, an open employment record, the position he occupies and a vacant one of the target grade.</summary>
@@ -361,7 +372,7 @@ internal sealed class Mov074PromotionFlowHost : IAsyncDisposable
                 sp.GetRequiredService<MovementsDbContext>(), sp.GetRequiredService<IPublishEndpoint>(),
                 new FakeHrCoreActiveRegimeClient(), sp.GetRequiredService<MovementConflictGuard>(), new PromotionGradeSource(payroll),
                 new PromotionEligibilityEvaluator(
-                    new PromotionEligibilityService([new TenureInGradeCheck(), new VacancyCheck(), new EvaluationCheck(new PromotionOptions())]),
+                    new PromotionEligibilityService([new TenureInGradeCheck(), new VacancyCheck(), new EvaluationCheck(new PromotionOptions()), new ActiveSanctionCheck()]),
                     new PromotionGradeSource(payroll), new CoreRoutes(this), Options.Create(new MovementEligibilityOptions())),
                 payroll);
             var http = new DefaultHttpContext

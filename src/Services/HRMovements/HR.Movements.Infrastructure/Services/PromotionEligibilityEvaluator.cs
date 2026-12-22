@@ -16,6 +16,9 @@ public interface IHrCorePromotionFacts
 
     Task<HRManagement.SharedKernel.Employment.PromotionVacancyAnswer> VacancyAsync(
         Guid employeeId, string gradeCode, DateOnly onDate, Guid promotionRequestId, CancellationToken ct);
+
+    /// <summary>PLAN-76 (P-9): the sanctions in force on the day.</summary>
+    Task<ActiveSanctionsAnswer> SanctionsAsync(Guid employeeId, DateOnly onDate, CancellationToken ct);
 }
 
 /// <summary>PLAN-74: HR.Core's facts through PLAN-72's eligibility client (its route and its sibling, <c>HrCoreMovementEligibilityS2S</c>).</summary>
@@ -30,6 +33,9 @@ public sealed class HrCorePromotionFacts(HrCoreMovementEligibilityClient core) :
     public Task<HRManagement.SharedKernel.Employment.PromotionVacancyAnswer> VacancyAsync(
         Guid employeeId, string gradeCode, DateOnly onDate, Guid promotionRequestId, CancellationToken ct) =>
         core.GetVacancyAsync(employeeId, gradeCode, onDate, promotionRequestId, ct);
+
+    public Task<ActiveSanctionsAnswer> SanctionsAsync(Guid employeeId, DateOnly onDate, CancellationToken ct) =>
+        core.GetActiveSanctionsAsync(employeeId, onDate, ct);
 }
 
 /// <summary>
@@ -49,6 +55,7 @@ public sealed class PromotionEligibilityFacts(
     private PromotionGradeRead? _grade = gradeRead;
     private (bool Asked, DateOnly? Value) _start;
     private (bool Asked, PromotionVacancyFact? Value) _vacancy;
+    private (bool Asked, IReadOnlyList<PromotionSanctionFact>? Value) _sanctions;
 
     public async Task<PromotionGradeFact?> GradeAsync(CancellationToken ct)
     {
@@ -101,6 +108,30 @@ public sealed class PromotionEligibilityFacts(
         _vacancy = (true, value);
         return value;
     }
+
+    /// <summary>PLAN-76 (P-9): HR.Core's sanctions in force on the promotion's date; a failure (or an answer about another employee) is null.</summary>
+    public async Task<IReadOnlyList<PromotionSanctionFact>?> SanctionsAsync(CancellationToken ct)
+    {
+        if (_sanctions.Asked)
+            return _sanctions.Value;
+        IReadOnlyList<PromotionSanctionFact>? value = null;
+        try
+        {
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            limit.CancelAfter(timeout);
+            var answer = await core.SanctionsAsync(request.EmployeeId, request.EffectiveDate, limit.Token);
+            value = answer.EmployeeId == request.EmployeeId
+                ? answer.Sanctions.Select(s => new PromotionSanctionFact(s.SanctionName, s.EffectFrom, s.PromotionBlockedUntil)).ToList()
+                : null;
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            logger.LogWarning(ex, "Promotion {PromotionRequestId}: HR.Core's sanctions in force could not be read.", request.Id);
+        }
+
+        _sanctions = (true, value);
+        return value;
+    }
 }
 
 /// <summary>
@@ -125,7 +156,7 @@ public sealed class PromotionEligibilityEvaluator(
     }
 }
 
-/// <summary>PLAN-74 (P-5): the checks, their service, the switch and the evaluator. PLAN-76 adds its check with one more registration.</summary>
+/// <summary>PLAN-74 (P-5): the checks, their service, the switch and the evaluator. PLAN-76 added its check of sanctions.</summary>
 public static class PromotionEligibilityRegistration
 {
     public static IServiceCollection AddPromotionEligibility(this IServiceCollection services, IConfiguration configuration)
@@ -136,6 +167,8 @@ public static class PromotionEligibilityRegistration
         services.AddSingleton<IPromotionEligibilityCheck, TenureInGradeCheck>();
         services.AddSingleton<IPromotionEligibilityCheck, VacancyCheck>();
         services.AddSingleton<IPromotionEligibilityCheck, EvaluationCheck>();
+        // PLAN-76 (P-9): a disciplinary block in force refuses the promotion by name.
+        services.AddSingleton<IPromotionEligibilityCheck, ActiveSanctionCheck>();
         services.AddScoped<IHrCorePromotionFacts, HrCorePromotionFacts>();
         services.AddScoped<PromotionEligibilityService>();
         services.AddScoped<PromotionEligibilityEvaluator>();

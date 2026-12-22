@@ -110,4 +110,26 @@ public class DisciplinaryAction : AuditableEntity
 
     /// <summary>PLAN-75 (P-8): the lighter type an appeal modified the decision to; the effect published at finality carries it.</summary>
     public ActionType? EffectiveActionType { get; set; }
+
+    // PLAN-76 (P-6): the sanction of the published catalogue the decision names, frozen when it is submitted. Only the type's id comes from
+    // the form; the version, the snapshot and the four words are the server's. Empty on a decision made before PLAN-76 (untyped).
+
+    [Display(Name = "نوع العقوبة")]
+    public Guid? SanctionTypeId { get; set; }
+
+    public Guid? CatalogVersionId { get; set; }
+
+    /// <summary>The type's effect frozen at the last submission (<see cref="Services.SanctionEffectSnapshot"/>); never changed after it.</summary>
+    [MaxLength(4000)]
+    public string? EffectSnapshotJson { get; set; }
+
+    /// <summary>The substitute's snapshot, frozen on an appeal that modified the decision: the effect that stands.</summary>
+    [MaxLength(4000)]
+    public string? EffectiveSnapshotJson { get; set; }
+
+    /// <summary>The effect's day (Damascus): the day <c>IDisciplinaryActionTaken</c> was staged.</summary>
+    public DateOnly? EffectFrom { get; set; }
+
+    /// <summary>The effect's day plus the snapshot's months until erasure; null when the type is never erased. Nothing is deleted.</summary>
+    public DateOnly? ErasureDueOn { get; set; }
 }

@@ -28,6 +28,9 @@ public class LeaveApprovedConsumer(HRCoreDbContext db, AttendanceIntegrationServ
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var leaveHasStarted = DateOnly.FromDateTime(m.StartDate) <= today
                               && today <= DateOnly.FromDateTime(m.EndDate);
+        // PLAN-76 (P-8): a disciplinary suspension in force is left only by its return or an appeal; a leave never lifts it.
+        if (employee.DisciplinarySuspendedUntil is not null && employee.CurrentStatus == EmploymentStatus.Suspended)
+            leaveHasStarted = false;
 
         var oldStatus = employee.CurrentStatus;
         if (leaveHasStarted)

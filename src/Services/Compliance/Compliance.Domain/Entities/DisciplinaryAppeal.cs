@@ -40,6 +40,9 @@ public class DisciplinaryAppeal : AuditableEntity
     /// <summary>The lighter type of a modified decision.</summary>
     public ActionType? SubstituteType { get; set; }
 
+    /// <summary>PLAN-76 (P-6): for a typed decision, the lower-ranked type of the same catalogue version an appeal modified it to.</summary>
+    public Guid? SubstituteSanctionTypeId { get; set; }
+
     [MaxLength(2000)]
     [AuditRedact]
     public string? Reasoning { get; set; }

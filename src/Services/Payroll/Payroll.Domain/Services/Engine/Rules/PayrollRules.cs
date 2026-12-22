@@ -107,13 +107,25 @@ public sealed class AbsenceRule : IPayrollRule
             result.Components.Add(new SalaryLineComponent
             {
                 ComponentType = SalaryComponentType.Deduction,
-                ComponentName = d.DeductionType,
+                ComponentName = DisciplinaryLineName(d),
                 Amount = -d.Amount,
                 ReferenceId = d.Id
             });
             result.TotalDeductions += d.Amount;
             result.ConsumedDeductionIds.Add(d.Id);
         }
+    }
+
+    /// <summary>
+    /// PLAN-76 (P-7): a disciplinary line reads in Arabic — a sanction's row (its source reference <c>DISC:…</c>) carries the sanction's name
+    /// and its installment's number in its reason; any other disciplinary row reads «حسم تأديبي». Never the raw type.
+    /// </summary>
+    internal static string DisciplinaryLineName(DeductionRecord deduction)
+    {
+        var reason = deduction.SourceReference is { } source && source.StartsWith("DISC:", StringComparison.Ordinal) ? deduction.Reason : null;
+        if (string.IsNullOrWhiteSpace(reason))
+            return "حسم تأديبي";
+        return reason.Length <= 200 ? reason : reason[..200];
     }
 
     /// <summary>«yyyy-MM» of an attendance row's original period.</summary>

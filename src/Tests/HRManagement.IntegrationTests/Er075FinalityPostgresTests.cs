@@ -83,6 +83,8 @@ public sealed class Er075FinalityPostgresTests(PostgreSqlFixture fixture)
         services.AddSingleton(Mock.Of<IFileReferenceClient>());
         services.AddSingleton<IWorkflowApprovalClient>(new FakeWorkflowApprovalClient());
         services.AddScoped<DisciplinaryApprovalService>();
+        // PLAN-76 (P-13): the approval service resolves a decision's sanction at its submission.
+        services.AddDisciplinarySanctions();
         services.AddScoped<DisciplinaryDecisionService>();
         return (admin, services.BuildServiceProvider(), clock);
     }

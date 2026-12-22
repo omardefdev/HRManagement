@@ -57,6 +57,10 @@ public sealed class DisciplinaryAppealDecisionInput
     [Display(Name = "الجزاء البديل الأخف")]
     public ActionType? SubstituteType { get; set; }
 
+    /// <summary>PLAN-76 (P-6): for a typed decision, a lower-ranked type of its own catalogue version.</summary>
+    [Display(Name = "العقوبة البديلة الأخف")]
+    public Guid? SubstituteSanctionTypeId { get; set; }
+
     [Display(Name = "تعليل القرار")]
     [Required(ErrorMessage = "تعليل قرار الاستئناف مطلوب")]
     [StringLength(2000, ErrorMessage = "التعليل 2000 حرف على الأكثر")]

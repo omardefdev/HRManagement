@@ -138,6 +138,7 @@ public sealed class Wf046DisciplinaryConsumerPostgresTests(PgRabbitFixture fixtu
         services.AddScoped<DbContext>(sp => sp.GetRequiredService<ComplianceDbContext>());
         services.AddSingleton<IWorkflowApprovalClient>(new FakeWorkflowApprovalClient());
         services.AddScoped<DisciplinaryApprovalService>();
+        services.AddDisciplinarySanctions();
         services.AddServiceMassTransit(
             configuration,
             configureConsumers: x =>
@@ -210,12 +211,14 @@ public sealed class Wf046DisciplinaryConsumerPostgresTests(PgRabbitFixture fixtu
 
         await using (var consuming = ComplianceDb(connection, TenantA))
         {
-            await new DisciplinaryApprovalService(consuming, new FakeWorkflowApprovalClient(), Mock.Of<IPublishEndpoint>(), NullLogger<DisciplinaryApprovalService>.Instance)
+            await new DisciplinaryApprovalService(consuming, new FakeWorkflowApprovalClient(), Mock.Of<IPublishEndpoint>(), NullLogger<DisciplinaryApprovalService>.Instance,
+                    Er076ComplianceSanctions.Resolver(consuming))
                 .ApplyOutcomeAsync(FakeWorkflowApprovalClient.Outcome("DisciplinaryAction", action.Id, action.WorkflowInstanceId!.Value,
                     WorkflowApprovalOutcomes.Approved, TenantA, Authority, decisions: TwoSteps));
         }
 
-        var result = await new DisciplinaryApprovalService(withdrawing, new FakeWorkflowApprovalClient(), Mock.Of<IPublishEndpoint>(), NullLogger<DisciplinaryApprovalService>.Instance)
+        var result = await new DisciplinaryApprovalService(withdrawing, new FakeWorkflowApprovalClient(), Mock.Of<IPublishEndpoint>(), NullLogger<DisciplinaryApprovalService>.Instance,
+                Er076ComplianceSanctions.Resolver(withdrawing))
             .WithdrawAsync(stale, Creator, "سحب");
 
         Assert.False(result.Success);
@@ -349,7 +352,7 @@ public sealed class Wf046DisciplinaryConsumerPostgresTests(PgRabbitFixture fixtu
         Assert.True(await ScalarAsync<bool>(admin, """SELECT relforcerowsecurity FROM pg_class WHERE oid = '"DisciplinaryActions"'::regclass"""));
 
         var engine = new FakeWorkflowApprovalClient();
-        await using var provider = SweepProvider<ComplianceDbContext, DisciplinaryApprovalStore>(app, engine, s => s.AddScoped<DisciplinaryApprovalService>());
+        await using var provider = SweepProvider<ComplianceDbContext, DisciplinaryApprovalStore>(app, engine, s => s.AddScoped<DisciplinaryApprovalService>().AddDisciplinarySanctions());
         var actions = new List<DisciplinaryAction>();
         foreach (var tenant in new[] { TenantA, TenantB })
         {

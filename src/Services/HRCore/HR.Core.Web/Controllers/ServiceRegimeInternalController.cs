@@ -7,7 +7,7 @@ namespace HR.Core.Web.Controllers;
 
 [ApiController]
 [Route("api/internal/service-regime")]
-[Authorize(Policy = ServicePolicies.HrCoreInternalS2S)]
+[ValidateAntiForgeryToken]
 [OrgScopeNotApplicable("service-to-service: the active service regime for the services")]
 public sealed class ServiceRegimeInternalController(
     ServiceRegimePayrollBlockService blockService,
@@ -22,6 +22,8 @@ public sealed class ServiceRegimeInternalController(
     public sealed record ActiveRegimeDto(Guid EmployeeId, string? LegalRegimeId, Guid? EmploymentRecordId);
 
     [HttpPost("payroll-blockers")]
+    [Authorize(Policy = ServicePolicies.HrCoreInternalS2S)]
+    [IgnoreAntiforgeryToken]
     public async Task<ActionResult<object>> GetPayrollBlockers(
         [FromBody] PayrollBlockersRequest request,
         CancellationToken ct)
@@ -33,7 +35,10 @@ public sealed class ServiceRegimeInternalController(
         });
     }
 
+    /// <summary>PLAN-76 (P-6): its own policy — its callers of PLAN-42 and Compliance.</summary>
     [HttpPost("active-regimes")]
+    [Authorize(Policy = ServicePolicies.HrCoreActiveRegimeS2S)]
+    [IgnoreAntiforgeryToken]
     public async Task<ActionResult<object>> GetActiveRegimes(
         [FromBody] ActiveRegimesRequest request,
         CancellationToken ct)

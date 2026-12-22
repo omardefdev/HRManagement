@@ -11,7 +11,9 @@ namespace HR.Core.Web.Controllers;
 [Route("api/internal/employees")]
 [Authorize(Policy = ServicePolicies.HrCoreLifecycleS2S)]
 [OrgScopeNotApplicable("service-to-service: the employee lifecycle flags other services read")]
-public class EmployeeLifecycleInternalController(HRCoreDbContext db) : ControllerBase
+public class EmployeeLifecycleInternalController(
+    HRCoreDbContext db,
+    HR.Core.Infrastructure.Services.Discipline.DisciplinarySanctionService sanctions) : ControllerBase
 {
     [HttpGet("{employeeId:guid}/lifecycle-flags")]
     public async Task<ActionResult<object>> GetFlags(Guid employeeId, CancellationToken ct)
@@ -28,5 +30,17 @@ public class EmployeeLifecycleInternalController(HRCoreDbContext db) : Controlle
             legalHoldReason = employee.LegalHoldReason,
             status = employee.CurrentStatus.ToString()
         });
+    }
+
+    /// <summary>
+    /// PLAN-76 (P-8): the disciplinary sanctions in force on <paramref name="on"/> (Damascus's today when absent) — not ended by an appeal, not
+    /// erased — for HR.Movements' promotion check. No free text of the decision.
+    /// </summary>
+    [HttpGet("{employeeId:guid}/active-sanctions")]
+    public async Task<ActionResult<object>> GetActiveSanctions(Guid employeeId, [FromQuery] DateOnly? on, CancellationToken ct)
+    {
+        if (!await db.Employees.AsNoTracking().AnyAsync(e => e.Id == employeeId, ct)) return NotFound();
+        var day = on ?? sanctions.Today();
+        return Ok(new { employeeId, on = day, sanctions = await sanctions.InForceAsync(employeeId, day, ct) });
     }
 }

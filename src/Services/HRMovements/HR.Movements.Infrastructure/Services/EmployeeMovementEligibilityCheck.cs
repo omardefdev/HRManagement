@@ -52,7 +52,25 @@ public sealed class HrCoreMovementEligibilityClient(IHttpClientFactory factory)
         return await response.Content.ReadFromJsonAsync<PromotionVacancyAnswer>(ct)
                ?? throw new InvalidOperationException("HR.Core gave no vacancy answer.");
     }
+
+    /// <summary>PLAN-76 (P-9): the disciplinary sanctions in force on <paramref name="onDate"/> (HR.Core's <c>active-sanctions</c>).</summary>
+    public async Task<ActiveSanctionsAnswer> GetActiveSanctionsAsync(Guid employeeId, DateOnly onDate, CancellationToken ct)
+    {
+        var path = string.Create(System.Globalization.CultureInfo.InvariantCulture,
+            $"api/internal/employees/{employeeId:D}/active-sanctions?on={onDate:yyyy-MM-dd}");
+        using var response = await factory.CreateClient(HttpClientName).GetAsync(new Uri(path, UriKind.Relative), ct);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<ActiveSanctionsAnswer>(ct)
+               ?? throw new InvalidOperationException("HR.Core gave no sanctions answer.");
+    }
 }
+
+/// <summary>PLAN-76 (P-9): HR.Core's sanctions in force on a day (its route <c>active-sanctions</c>, beside <c>lifecycle-flags</c>).</summary>
+public sealed record ActiveSanctionsAnswer(Guid EmployeeId, DateOnly On, IReadOnlyList<ActiveSanctionItem> Sanctions);
+
+public sealed record ActiveSanctionItem(
+    Guid ActionId, string SanctionCode, string SanctionName, string Category, DateOnly EffectFrom, DateOnly? SuspensionLastDay,
+    DateOnly? PromotionBlockedUntil, DateOnly? RaiseBlockedUntil, DateOnly? ErasureDueOn, bool IsLab);
 
 /// <summary>PLAN-72 (P-6): HR.Contracts' answer — whether the employee has an open separation record.</summary>
 public sealed class HrContractsOpenSeparationClient(IHttpClientFactory factory)

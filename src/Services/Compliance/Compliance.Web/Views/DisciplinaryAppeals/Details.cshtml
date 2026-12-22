@@ -6,6 +6,8 @@
     var employeeName = ViewBag.EmployeeName as string ?? "غير متاح";
     var canDecide = ViewBag.CanDecide as bool? ?? false;
     var isParticipant = ViewBag.IsParticipant as bool? ?? false;
+    var snapshot = ViewBag.Snapshot as Compliance.Domain.Services.SanctionEffectSnapshot;
+    var lighterTypes = ViewBag.Lighter as IReadOnlyList<Compliance.Web.Controllers.DisciplinarySanctionTypeOption> ?? [];
 }
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
@@ -19,6 +21,15 @@
             <dd class="col-sm-9">@employeeName</dd>
             <dt class="col-sm-3">الجزاء</dt>
             <dd class="col-sm-9">@Html.HrEnumDisplay(Model.ActionType)</dd>
+            @if (snapshot is not null)
+            {
+                <dt class="col-sm-3">العقوبة</dt>
+                <dd class="col-sm-9" data-sanction-code="@snapshot.Code">@snapshot.NameAr — @snapshot.LegalReference — @snapshot.EffectInWords()
+                    @if (snapshot.IsLab)
+                    {
+                        <span class="badge text-bg-warning" data-lab="true">مختبري — ليست قيماً قانونية</span>
+                    }</dd>
+            }
             <dt class="col-sm-3">تاريخ الإصدار</dt>
             <dd class="col-sm-9">@Html.HrDate(Model.IssuedAt)</dd>
             <dt class="col-sm-3">خلاصة التحقيق</dt>
@@ -86,13 +97,30 @@
                         <option value="">— اختر —</option>
                     </select>
                 </div>
-                <div class="mb-3">
-                    <label class="form-label" for="SubstituteType">الجزاء البديل الأخف (عند التعديل فقط)</label>
-                    <select name="SubstituteType" id="SubstituteType" class="form-select" asp-items="Html.GetEnumSelectList<ActionType>()">
-                        <option value="">—</option>
-                    </select>
-                    <div class="form-text">لا يُشدَّد الجزاء بالاستئناف: إنذار أخف من الإيقاف، والإيقاف أخف من الفصل.</div>
-                </div>
+                @if (snapshot is not null)
+                {
+                    <div class="mb-3">
+                        <label class="form-label" for="SubstituteSanctionTypeId">العقوبة البديلة الأخف من السلّم نفسه (عند التعديل فقط)</label>
+                        <select name="SubstituteSanctionTypeId" id="SubstituteSanctionTypeId" class="form-select">
+                            <option value="">—</option>
+                            @foreach (var option in lighterTypes)
+                            {
+                                <option value="@option.Id">@option.NameAr</option>
+                            }
+                        </select>
+                        <div class="form-text">لا يُشدَّد الجزاء بالاستئناف: تُعدَّل العقوبة إلى رتبة أخف من سلّمها فقط، ولا تُعدَّل أخف عقوبة فيه.</div>
+                    </div>
+                }
+                else
+                {
+                    <div class="mb-3">
+                        <label class="form-label" for="SubstituteType">الجزاء البديل الأخف (عند التعديل فقط)</label>
+                        <select name="SubstituteType" id="SubstituteType" class="form-select" asp-items="Html.GetEnumSelectList<ActionType>()">
+                            <option value="">—</option>
+                        </select>
+                        <div class="form-text">لا يُشدَّد الجزاء بالاستئناف: إنذار أخف من الإيقاف، والإيقاف أخف من الفصل.</div>
+                    </div>
+                }
                 <div class="mb-3">
                     <label class="form-label" for="Reasoning">التعليل</label>
                     <textarea name="Reasoning" id="Reasoning" class="form-control" rows="4" maxlength="2000" required></textarea>

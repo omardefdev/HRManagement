@@ -40,7 +40,8 @@ See also [MESSAGE_EVENT_MATRIX.md](./MESSAGE_EVENT_MATRIX.md), [IDEMPOTENCY_STRA
 | `IMedicalRecommendationIssued` | HR.Health | Compliance |
 | `IMedicalDecisionIssued` | HR.Health | HR.Contracts |
 | `ILegalJudgmentIssued` | Compliance | HR.Contracts |
-| `IDisciplinaryActionTaken` | Compliance | Payroll |
+| `IDisciplinaryActionTaken` | Compliance | Payroll، HR.Contracts، HR.Core، Records.Archive |
+| `IDisciplinaryAppealDecided` | Compliance | Payroll، HR.Core، Records.Archive، HR.Contracts |
 | `IPayrollProcessed` | Payroll | Dev.Analytics |
 
 ## Workflow integration — newly wired

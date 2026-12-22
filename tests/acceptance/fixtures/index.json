@@ -94,6 +94,21 @@
       "appliedBy": "scripts/acceptance-er075-age-notification.ps1",
       "reason": "The appeal's window is real time (Discipline:AppealWindowDays, 15 days from the notification, stored as a deadline at the notification) and the product neither shortens it nor dates a notification into the past by more than its approval allows. Finality after the window and the late appeal's refusal are proved on the class's own notified decision, moved back by the window and a day; the window's arithmetic itself is proved with an injected clock on PostgreSQL (Er075FinalityPostgresTests).",
       "owner": "PLAN-75 (AC-ER-75c, AC-ER-75d)"
+    },
+    {
+      "name": "AC-ER-76-sanction-aged",
+      "file": "tests/acceptance/fixtures/AC-ER-76-sanction-aged.sql",
+      "sha256": "f0d99b163f2c513339adf3ec2af80cf22ca49d42d283330952e8be7842f1d076",
+      "scenario": "AC-ER-76c",
+      "database": "hr_core_db",
+      "variables": [
+        "action_id",
+        "days",
+        "tenant_id"
+      ],
+      "appliedBy": "scripts/acceptance-er076-age-sanction.ps1",
+      "reason": "A sanction's periods are real time (a suspension's days, a promotion's block of months, all from the effect's day stored when the effect arrives) and no interface dates a sanction into the past. The suspension's return and the block's end are proved on the class's own sanction row, moved back by the days the scenario names; the periods' arithmetic itself is proved with an injected clock on PostgreSQL (Er076SanctionEffectsPostgresTests).",
+      "owner": "PLAN-76 (AC-ER-76c, AC-ER-76d)"
     }
   ]
 }
