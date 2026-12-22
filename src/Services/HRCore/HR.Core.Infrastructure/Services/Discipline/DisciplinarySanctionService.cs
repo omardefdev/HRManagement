@@ -5,6 +5,7 @@ using HR.Core.Infrastructure.Data;
 using HR.Core.Infrastructure.Integration;
 using HRManagement.MessageContracts.Events;
 using HRManagement.ServiceDefaults.Localization;
+using HRManagement.ServiceDefaults.Messaging;
 using HRManagement.SharedKernel.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -200,7 +201,11 @@ public sealed class DisciplinarySanctionService(
             .ToList();
     }
 
-    /// <summary>Back to Active when he is still Suspended and no other sanction still suspends him; his suspension's end is kept otherwise.</summary>
+    /// <summary>
+    /// Back to Active when he is still Suspended and no other sanction still suspends him; his suspension's end is kept otherwise. Stages the
+    /// status message: the caller's one save commits it with the row.
+    /// </summary>
+    [StagesOutboxMessages]
     private async Task ReturnIfFreeAsync(ActiveSanction row, string reason, DateOnly today, CancellationToken ct)
     {
         var employee = await db.Employees.FirstOrDefaultAsync(e => e.Id == row.EmployeeId, ct);
@@ -225,6 +230,8 @@ public sealed class DisciplinarySanctionService(
         return others.Count == 0 ? null : others.Max();
     }
 
+    /// <summary>The status change with its history row and its message, staged: the caller's one save commits all three.</summary>
+    [StagesOutboxMessages]
     private async Task MoveAsync(Employee employee, EmploymentStatus target, string reason, CancellationToken ct)
     {
         var old = employee.CurrentStatus;

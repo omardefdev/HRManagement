@@ -274,7 +274,7 @@ public class AcEr76SanctionsTests
             labBefore,
             superseded,
             gated = new { second, state = VersionState(second) },
-            decisionRefused = true
+            decisionRefused = refused.Alerts
         });
         s.Recorder.WriteResult("Pass");
     }
@@ -507,9 +507,10 @@ public class AcEr76SanctionsTests
 
         var fixture = await AgeSanctionAsync(s.Recorder, action, 366);
         var later = await approver.GetAsync("76d-panel-after", $"ui/hr-movements/PromotionRequests/Details/{promotion:D}");
-        Assert.False(later.Says("محجوب عن الترفيع بعقوبة"), "The panel still names a block after it ended.");
+        var blockedAfter = later.Says("محجوب عن الترفيع بعقوبة");
+        Assert.False(blockedAfter, "The panel still names a block after it ended.");
 
-        s.Checks(new { employee, action, effectFrom = Iso(effectFrom), until = Iso(until), promotion, refusal, stateAfter, fixture, blockedAfter = false });
+        s.Checks(new { employee, action, effectFrom = Iso(effectFrom), until = Iso(until), promotion, refusal, stateAfter, fixture, blockedAfter });
         s.Recorder.WriteResult("Pass");
     }
 
