@@ -14,7 +14,7 @@ PLAN-76 (ER-B): the legal ladder of sanctions and its effects across the service
   employee's disciplinary rows are written one decision at a time (the cap).
 - **Migrations:** `ER076_SanctionCatalog`, `ER076_DecisionSanction` (compliance_db), `ER076_DeductionSchedule` (payroll_db),
   `ER076_ActiveSanction` (hr_core_db), `ER076_ArchiveItemSource` (archive_db); new tenant tables ENABLE + FORCE row security.
-- **Acceptance:** AC-ER-76a..g (`AcEr76SanctionsTests`, prodLike main, required); fixture `AC-ER-76-sanction-aged`; `AcEr76VpsChecks.cs`.
+- **Acceptance:** AC-ER-76a..g (`AcEr76SanctionsTests`, prodLike isolated after the main group, required); fixture `AC-ER-76-sanction-aged`; `AcEr76VpsChecks.cs`.
 - Report: `reports/plan76-final-report.md`. Deferred to the wave's end: `reports/wave2a-deferred.md` (PLAN-76 section).
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
