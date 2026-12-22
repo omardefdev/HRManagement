@@ -315,6 +315,28 @@
       "consumers": ["Compliance"],
       "category": "domain",
       "compatRule": "additive-only-minor"
+    },
+    {
+      "id": "ICardIssued",
+      "kind": "event",
+      "schemaVersion": 2,
+      "namespace": "HRManagement.MessageContracts.Events",
+      "publisher": "IDCard",
+      "consumers": ["HR.Contracts", "Dev.Analytics"],
+      "category": "domain",
+      "compatRule": "additive-only-minor",
+      "idempotency": "IssuedCardId"
+    },
+    {
+      "id": "ICardRevoked",
+      "kind": "event",
+      "schemaVersion": 1,
+      "namespace": "HRManagement.MessageContracts.Events",
+      "publisher": "IDCard",
+      "consumers": [],
+      "category": "domain",
+      "compatRule": "additive-only-minor",
+      "idempotency": "IssuedCardId"
     }
   ],
   "sagaCommandCount": 28,

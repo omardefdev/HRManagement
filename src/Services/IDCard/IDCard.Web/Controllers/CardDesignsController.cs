@@ -4,6 +4,8 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using IDCard.Domain.Entities;
 using IDCard.Infrastructure.Data;
+using IDCard.Infrastructure.Services;
+using Microsoft.Extensions.Options;
 using HRManagement.SharedKernel.ViewModels;
 
 namespace IDCard.Web.Controllers;
@@ -11,11 +13,17 @@ namespace IDCard.Web.Controllers;
 public class CardDesignsController : Controller
 {
     private readonly IDCardDbContext _db;
+    private readonly int _defaultValidityMonths;
 
-    public CardDesignsController(IDCardDbContext db) => _db = db;
+    public CardDesignsController(IDCardDbContext db, IOptions<CardIssuanceOptions> issuance)
+    {
+        _db = db;
+        _defaultValidityMonths = issuance.Value.DefaultValidityMonths;
+    }
 
     public async Task<IActionResult> Index()
     {
+        ViewBag.DefaultValidityMonths = _defaultValidityMonths;
         return View(await _db.CardDesigns.AsNoTracking().OrderBy(x => x.Name).Take(SearchFilterBase.MaxPageSize).ToListAsync());
     }
 
@@ -23,6 +31,8 @@ public class CardDesignsController : Controller
     {
         var e = await _db.CardDesigns.FirstOrDefaultAsync(x => x.Id == id);
         if (e is null) return NotFound();
+        // D-77-3: a design that sets no days gives its cards the default months, which the page says in words.
+        ViewBag.DefaultValidityMonths = _defaultValidityMonths;
         return View(e);
     }
 

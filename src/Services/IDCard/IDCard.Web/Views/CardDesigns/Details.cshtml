@@ -5,7 +5,17 @@
     <div class="card-body">
         <dl class="row mb-0">
             <dt class="col-sm-3">القالب</dt><dd class="col-sm-9">@(Model.Template ?? "—")</dd>
-            <dt class="col-sm-3">مدة الصلاحية (أيام)</dt><dd class="col-sm-9">@Model.ValidityDays</dd>
+            <dt class="col-sm-3">مدة الصلاحية</dt>
+            <dd class="col-sm-9" data-card-validity>
+                @if (Model.ValidityDays > 0)
+                {
+                    @($"{Model.ValidityDays} يوماً من يوم الإصدار")
+                }
+                else
+                {
+                    @($"لا يحدد التصميم مدة؛ تصلح بطاقاته {ViewBag.DefaultValidityMonths} شهراً من يوم الإصدار (المدة الافتراضية)")
+                }
+            </dd>
         </dl>
     </div>
 </div>

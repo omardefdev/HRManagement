@@ -10,7 +10,8 @@ namespace HRManagement.AcceptanceTests;
 /// (<c>VPS_SSH_HOST=hrm-vps</c>), with the AC-OPS-36 helpers (sign-in through the edge, ssh, psql). A leave filed by
 /// <c>e2e-maker-contracts</c> is approved by <c>hradmin</c> (separation of duties), the balance is debited once and the
 /// service transaction completes; the leave is then cancelled (the balance comes back), so the demo data stays as it
-/// was. <c>hradmin</c> issues an ID card through <c>IssuedCards/Create</c>. The demo users' password is read from the
+/// was. <c>hradmin</c> issues an ID card by processing its approved request (PLAN-77: the one door), replacing the employee's active card when
+/// he holds one. The demo users' password is read from the
 /// server's .env into memory only; evidence (<c>acceptance-evidence/AC-OPS-38/vps/</c>) holds ids and states.
 /// </summary>
 [Trait("Plan", "38")]
@@ -67,7 +68,7 @@ public partial class AcOps36VpsBootTests
         Sql("keycloak_db", $"select u.id from user_entity u join realm r on r.id = u.realm_id where r.name = 'hrmanagement' and u.username = '{username}'").Single();
 
     [SkippableFact]
-    [VpsWrites(VpsWriteKind.Data, "a leave whose notes say PLAN-38 server check, approved then cancelled, in a year with a balance (its Debit and Credit lines); a card request and an issued card for its employee", "hr_contracts_db.LeaveRequests", "hr_contracts_db.LeaveBalances", "hr_contracts_db.LeaveBalanceEntries", "hr_contracts_db.ServiceTransactions", "idcard_db.CardRequests", "idcard_db.IssuedCards", "hr_contracts_db.ServiceTransactionStateHistories", "hr_core_db.EmploymentStatusHistories", "analytics_db.AnalyticsEvents")]
+    [VpsWrites(VpsWriteKind.Data, "a leave whose notes say PLAN-38 server check, approved then cancelled, in a year with a balance (its Debit and Credit lines); a card request and an issued card for its employee, replacing his active card when he holds one (it is revoked; PLAN-77)", "hr_contracts_db.LeaveRequests", "hr_contracts_db.LeaveBalances", "hr_contracts_db.LeaveBalanceEntries", "hr_contracts_db.ServiceTransactions", "idcard_db.CardRequests", "idcard_db.IssuedCards", "idcard_db.CardChecklists", "hr_contracts_db.ServiceTransactionStateHistories", "hr_core_db.EmploymentStatusHistories", "analytics_db.AnalyticsEvents")]
     public async Task AC_OPS_38_vps_leave_approval_and_id_card_creation_work_on_the_demo_server()
     {
         var recorder = StartOps38("38-vps-p6", "PLAN-38 P6 on the demo server: a leave filed by e2e-maker-contracts is approved by hradmin (balance debited once, transaction completed) and cancelled again; hradmin issues an ID card");
@@ -184,38 +185,43 @@ public partial class AcOps36VpsBootTests
                 "where e.\"LeaveBalanceId\" = b.\"Id\" and e.\"Side\" = 'Used'), 0))").Single());
 
             // 4. ID card (PLAN-37 defect 2: IssuedCards/Create bound the entity and never passed validation). PLAN-46: a card is issued only
-            // from an approved request; the request is seeded approved here, as this check proves the form, not the approval (PLAN-46's own
-            // server check walks a real approval).
-            var design = Sql("idcard_db", "select \"Id\" from \"CardDesigns\" order by \"Id\" limit 1").First();
+            // from an approved request; the request is seeded approved here, as this check proves the issue, not the approval (PLAN-46's own
+            // server check walks a real approval). PLAN-77 (P-4, P-11): the issue page is gone — the request is processed on its own page with
+            // a chosen design — and the request replaces the employee's active card when he holds one, so every run leaves him one active card.
+            var design = Sql("idcard_db",
+                $"select \"Id\" from \"CardDesigns\" where \"TenantId\" = '{HRManagement.SharedKernel.Tenancy.TenantDefaults.DefaultTenantId}' order by \"Id\" limit 1").First();
             var cardsBefore = int.Parse(Sql("idcard_db", $"select count(*) from \"IssuedCards\" where \"EmployeeId\" = '{employeeId}'").Single(), CultureInfo.InvariantCulture);
+            var replaced = Sql("idcard_db",
+                $"select coalesce((select \"Id\"::text from \"IssuedCards\" where \"EmployeeId\" = '{employeeId}' and \"Status\" = 0 limit 1), 'none')").Single();
             var cardRequest = Guid.NewGuid();
             Sql("idcard_db",
-                "insert into \"CardRequests\" (\"Id\", \"EmployeeId\", \"RequestDate\", \"Purpose\", \"Status\", \"IsCancelled\", \"TenantId\", \"CreatedAt\", \"UpdatedAt\", \"WorkflowInstanceId\", \"SubmissionNo\", \"SubmittedAt\", \"DecidedAt\") " +
-                $"values ('{cardRequest}', '{employeeId}', current_date, 0, 4, false, '{HRManagement.SharedKernel.Tenancy.TenantDefaults.DefaultTenantId}', now(), now(), '{Guid.NewGuid()}', 1, now(), now())");
-            token = await TokenAsync(approver, "/ui/idcard/IssuedCards/Create");
-            (status, finalPath, _) = await PostFormAsync(approver, "/ui/idcard/IssuedCards/Create", new Dictionary<string, string>
+                "insert into \"CardRequests\" (\"Id\", \"EmployeeId\", \"RequestDate\", \"Purpose\", \"Status\", \"IsCancelled\", \"TenantId\", \"CreatedAt\", \"UpdatedAt\", \"WorkflowInstanceId\", \"SubmissionNo\", \"SubmittedAt\", \"DecidedAt\", \"ReplacesCardId\") " +
+                $"values ('{cardRequest}', '{employeeId}', current_date, {(replaced == "none" ? 0 : 1)}, 4, false, '{HRManagement.SharedKernel.Tenancy.TenantDefaults.DefaultTenantId}', now(), now(), '{Guid.NewGuid()}', 1, now(), now(), " +
+                $"{(replaced == "none" ? "null" : $"'{replaced}'")})");
+            var requestPage = $"/ui/idcard/CardRequests/Details/{cardRequest}";
+            token = await TokenAsync(approver, requestPage);
+            (status, finalPath, _) = await PostFormAsync(approver, $"/ui/idcard/CardRequests/ProcessRequest/{cardRequest}", new Dictionary<string, string>
             {
                 ["__RequestVerificationToken"] = token,
-                ["CardRequestId"] = cardRequest.ToString(),
-                ["EmployeeId"] = employeeId.ToString(),
-                ["CardDesignId"] = design,
-                ["IssuedAt"] = DamascusClock.Input(DateTime.UtcNow),
-                ["ExpiresAt"] = today.AddYears(1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-                ["Status"] = "Active",
+                ["cardDesignId"] = design,
             });
-            Assert.True(status == 200, $"ID card create answered {status} at {finalPath}");
+            Assert.True(status == 200, $"ID card processing answered {status} at {finalPath}");
             var card = Sql("idcard_db",
-                $"select \"Id\", \"SerialNumber\", \"Status\" from \"IssuedCards\" where \"EmployeeId\" = '{employeeId}' order by \"IssuedAt\" desc limit 1").Single().Split('|');
+                $"select c.\"Id\", c.\"SerialNumber\", c.\"Status\" from \"IssuedCards\" c join \"CardRequests\" r on r.\"IssuedCardId\" = c.\"Id\" where r.\"Id\" = '{cardRequest}'").Single().Split('|');
             var cardsAfter = int.Parse(Sql("idcard_db", $"select count(*) from \"IssuedCards\" where \"EmployeeId\" = '{employeeId}'").Single(), CultureInfo.InvariantCulture);
             Assert.Equal(cardsBefore + 1, cardsAfter);
+            Assert.Equal("0", card[2]);
             Assert.False(string.IsNullOrWhiteSpace(card[1]), "the issued card has no serial number");
+            Assert.Equal("1", Sql("idcard_db", $"select count(*) from \"IssuedCards\" where \"EmployeeId\" = '{employeeId}' and \"Status\" = 0").Single());
+            if (replaced != "none")
+                Assert.Equal("3", Sql("idcard_db", $"select \"Status\" from \"IssuedCards\" where \"Id\" = '{replaced}'").Single());
 
             Db(recorder, new
             {
                 leave = new { id = leaveId, employeeId, durationDays = duration, approvedBy = LeaveApprover, approvedStatus = "Approved", transaction = "Completed", balanceUsedBefore = usedBefore, balanceUsedAfterApproval = usedBefore + duration, cancelledStatus = "Cancelled", balanceUsedAfterCancel = usedBefore },
-                idCard = new { id = card[0], serialNumber = card[1], status = card[2], design, cardsBefore, cardsAfter },
+                idCard = new { id = card[0], serialNumber = card[1], status = card[2], design, cardsBefore, cardsAfter, replaced },
             });
-            After(recorder, new { leave = "filed by e2e-maker-contracts, approved and cancelled by hradmin", idCard = "issued by hradmin with a generated serial" });
+            After(recorder, new { leave = "filed by e2e-maker-contracts, approved and cancelled by hradmin", idCard = "issued by hradmin from its approved request with a generated serial, his one active card" });
             recorder.WriteResult("Pass", $"leave {leaveId}: approved by hradmin (balance +{duration}, transaction Completed) and cancelled (balance back to {usedBefore}); ID card {card[1]} issued");
         }
     }

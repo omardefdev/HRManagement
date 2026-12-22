@@ -331,7 +331,7 @@ internal static partial class AcceptanceLeaverFixture
         await CustodyJourney.ApproveFromInboxAsync("a-idcard-2", instance, recorder);
         Assert.Equal(CrossServiceJourney.CardApproved,
             await CustodyJourney.PollAsync(() => CrossServiceJourney.CardStatusAsync(request), CrossServiceJourney.CardApproved));
-        var processed = await CustodyJourney.PostFormAsync(http, CrossServiceJourney.CardPage(request), "ProcessRequest");
+        var processed = await CustodyJourney.PostFormAsync(http, CrossServiceJourney.CardPage(request), "ProcessRequest", await CrossServiceJourney.DesignChoiceAsync());
         var row = (await CustodyJourney.ScalarAsync(Idcard,
             "SELECT COALESCE(c.\"Id\"::text,'') || '|' || COALESCE(c.\"Status\"::text,'') FROM \"CardRequests\" r " +
             $"LEFT JOIN \"IssuedCards\" c ON c.\"Id\"=r.\"IssuedCardId\" WHERE r.\"Id\"='{request:D}';")).Split('|');
@@ -346,7 +346,8 @@ internal static partial class AcceptanceLeaverFixture
         CustodyJourney.ScalarAsync(Idcard, $"SELECT \"Status\"::text FROM \"IssuedCards\" WHERE \"Id\"='{card:D}';");
 
     /// <summary>
-    /// PLAN-63 (P-10): the copy's history — a card issued and reported lost by a-idcard (IssuedCards/MarkLost, the card page's token), a second
+    /// PLAN-63 (P-10): the copy's history — a card issued and reported lost by a-idcard (IssuedCards/MarkLost, the card page's form with its
+    /// reason since PLAN-77), a second
     /// card issued; a privileged custody handed over (PLAN-62's custody) and returned with proof by a-logistics-maker (the asset page's return
     /// form); an IT permission granted and revoked by a-it (SystemPermissionRecords/Create, then Revoke on its page).
     /// </summary>
@@ -355,8 +356,11 @@ internal static partial class AcceptanceLeaverFixture
         var lost = await CardAsync(copy, recorder);
         using (var idcard = await AcS2s42TrustBoundaryTests.UiClientAsync("a-idcard"))
         {
-            var (status, _) = await CustodyJourney.PostWithoutFormAsync(idcard, $"ui/idcard/IssuedCards/Details/{lost:D}", $"ui/idcard/IssuedCards/MarkLost/{lost:D}");
-            Assert.True((int)status < 400, $"IssuedCards/MarkLost: {(int)status}");
+            // PLAN-77 (P-7): the loss through the card page's form, with its reason.
+            var page = await CustodyJourney.PostFormAsync(idcard, $"ui/idcard/IssuedCards/Details/{lost:D}", "MarkLost",
+                new Dictionary<string, string> { ["reason"] = $"{Marker63}: فُقدت البطاقة ({copy.Label})" });
+            Assert.True(await CardStatusAsync(lost) == CardLost.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                $"IssuedCards/MarkLost: {AcS2s42TrustBoundaryTests.Alerts(page)}");
         }
 
         Assert.Equal(CardLost.ToString(System.Globalization.CultureInfo.InvariantCulture), await CardStatusAsync(lost));

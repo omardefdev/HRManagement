@@ -76,6 +76,27 @@ public static class HireWorkflowRules
             item.CompletedByName = completedByName.Trim();
     }
 
+    public const string IdentityManualFieldsMessage = "أدخل مرجع الدليل وسبب إكمال بند الهوية يدوياً.";
+    public const string IdentityManualClosedHireMessage = "معاملة التعيين ملغاة أو مرفوضة أو مؤرشفة؛ لا يُكمل بند الهوية.";
+    public const string IdentityManualDoneMessage = "بند الهوية مكتمل سابقاً.";
+    public const string IdentityManualNoItemMessage = "لا بند هوية في قائمة تحقق هذه المعاملة.";
+
+    /// <summary>
+    /// PLAN-77 (P-8, D-77-2): where an agency issues no card for a category, the hire's identity item is completed by hand — with an evidence
+    /// reference and a reason, both required, while the item is open and the hire is neither cancelled, rejected nor archived. Who may do it is
+    /// a policy (HrManagement.Approve, which the hire's maker does not hold). Answers the refusal, or null.
+    /// </summary>
+    public static string? IdentityManualCompletionRefusal(ServiceTransaction transaction, HireChecklist? item, string? evidenceRef, string? reason)
+    {
+        if (string.IsNullOrWhiteSpace(evidenceRef) || string.IsNullOrWhiteSpace(reason))
+            return IdentityManualFieldsMessage;
+        if (transaction.TransactionType != ServiceTransactionType.Appointment || IsRejectedOrCancelled(transaction))
+            return IdentityManualClosedHireMessage;
+        if (item is null)
+            return IdentityManualNoItemMessage;
+        return item.IsCompleted ? IdentityManualDoneMessage : null;
+    }
+
     /// <summary>FUN-001-D: reject starting saga when appointment already cancelled/rejected.</summary>
     public static bool IsRejectedOrCancelled(ServiceTransaction transaction) =>
         transaction.State is ServiceTransactionState.Cancelled

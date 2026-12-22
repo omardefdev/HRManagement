@@ -121,7 +121,7 @@ public sealed class Iam051DirectServiceWriteTests(Hcm025ScopeAndPolicyTestHost h
         [ServiceClientIds.HrContracts] = "hr-core.workflow hr-core.lookup file-storage.references",
         [ServiceClientIds.HrMovements] = "hr-core.lookup hr-contracts.lookup",
         [ServiceClientIds.Payroll] = "hr-core.lookup",
-        [ServiceClientIds.IdCard] = "hr-core.workflow file-storage.references",
+        [ServiceClientIds.IdCard] = "hr-core.workflow file-storage.references hr-core.lookup",
         [ServiceClientIds.RecordsArchive] = "hr-core.workflow file-storage.references",
         [ServiceClientIds.AdminLogistics] = "hr-core.lookup hr-core.workflow file-storage.references",
         [ServiceClientIds.ItInfra] = "hr-core.workflow directory.sync",
@@ -155,6 +155,8 @@ public sealed class Iam051DirectServiceWriteTests(Hcm025ScopeAndPolicyTestHost h
         data.Add("A9 HttpEmployeeLifecycleGate", ServiceClientIds.HrContracts, "GET", $"/api/internal/employees/{Id}/lifecycle-flags");
         // PLAN-72 (P-6): whether an employee may be moved, asked by HR.Movements at every decision on a movement.
         data.Add("A18 HrCoreMovementEligibilityClient", ServiceClientIds.HrMovements, "GET", $"/api/internal/employees/{Id}/movement-eligibility");
+        // PLAN-77 (P-6): an employee's status, asked by IDCard before it issues or replaces a card.
+        data.Add("A19 HrCoreEmployeeStatusClient", ServiceClientIds.IdCard, "GET", $"/api/internal/employees/{Id}/status");
         foreach (var client in new[] { ServiceClientIds.IdCard, ServiceClientIds.Compliance, ServiceClientIds.AdminLogistics })
         {
             data.Add("A10/A13 workflow start", client, "POST", "/api/workflow-instances");

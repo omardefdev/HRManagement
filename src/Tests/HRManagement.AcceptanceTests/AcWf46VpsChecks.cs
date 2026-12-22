@@ -68,7 +68,7 @@ public partial class AcOps36VpsBootTests
     }
 
     [SkippableFact]
-    [VpsWrites(VpsWriteKind.Data, "two card requests for a new random employee id, one issued, kept", "idcard_db.CardRequests", "idcard_db.IssuedCards", "hr_core_db.WorkflowInstances", "idcard_db.CardChecklists")]
+    [VpsWrites(VpsWriteKind.Data, "for the demo's first active employee: a card request (a replacement of his active card when he holds one, which it revokes) issued; a second replacement request submitted, withdrawn and cancelled with its reason — every run leaves him one active card and no open request (PLAN-77)", "idcard_db.CardRequests", "idcard_db.IssuedCards", "hr_core_db.WorkflowInstances", "idcard_db.CardChecklists")]
     public async Task AC_WF_46_vps_a_card_through_the_card_office_and_a_withdrawal()
     {
         var recorder = StartWf46("vps-card", "Demo server: a card request submitted, approved by the second card officer from the inbox, processed; a withdrawal");
@@ -79,9 +79,21 @@ public partial class AcOps36VpsBootTests
         using (maker)
         using (checker)
         {
+            // PLAN-77 (P-6, P-11): a real employee in service (the demo's first active one), never an invented id. When he holds an active
+            // card the request is its replacement (its page's «طلب بطاقة بديلة»), else a new request on the Create page.
+            var employee = Sql("hr_core_db",
+                $"select \"Id\" from \"Employees\" where \"CurrentStatus\" = 0 and \"TenantId\" = '{HRManagement.SharedKernel.Tenancy.TenantDefaults.DefaultTenantId}' order by \"Id\" limit 1").Single();
             async Task<string> DraftAsync()
             {
-                var employee = Guid.NewGuid().ToString("D");
+                var active = Sql("idcard_db",
+                    $"select coalesce((select \"Id\"::text from \"IssuedCards\" where \"EmployeeId\" = '{employee}' and \"Status\" = 0 limit 1), 'none')").Single();
+                if (active != "none")
+                {
+                    await Wf45PostRenderedAsync(maker, $"/ui/idcard/IssuedCards/Details/{active}", "Renew");
+                    return Sql("idcard_db",
+                        $"select \"Id\" from \"CardRequests\" where \"ReplacesCardId\" = '{active}' and \"Status\" = 0 and not \"IsCancelled\" order by \"CreatedAt\" desc limit 1").Single();
+                }
+
                 const string create = "/ui/idcard/CardRequests/Create";
                 await PostFormAsync(maker, create, new Dictionary<string, string>
                 {
@@ -90,7 +102,8 @@ public partial class AcOps36VpsBootTests
                     ["RequestDate"] = DateTime.UtcNow.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
                     ["Purpose"] = "0"
                 });
-                return Sql("idcard_db", $"select \"Id\" from \"CardRequests\" where \"EmployeeId\" = '{employee}'").Single();
+                return Sql("idcard_db",
+                    $"select \"Id\" from \"CardRequests\" where \"EmployeeId\" = '{employee}' and \"RequestedBy\" is not null order by \"CreatedAt\" desc limit 1").Single();
             }
 
             var request = await DraftAsync();
@@ -109,9 +122,12 @@ public partial class AcOps36VpsBootTests
 
             var approved = await Wf45PollAsync(() => Sql("idcard_db", $"select \"Status\" from \"CardRequests\" where \"Id\" = '{request}'").Single(), s => s == "4");
             Assert.Equal("4", approved);
-            await Wf45PostRenderedAsync(maker, page, "ProcessRequest");
+            var design = Sql("idcard_db",
+                $"select \"Id\" from \"CardDesigns\" where \"ValidityDays\" > 0 and \"TenantId\" = '{HRManagement.SharedKernel.Tenancy.TenantDefaults.DefaultTenantId}' order by \"Id\" limit 1").Single();
+            await Wf45PostRenderedAsync(maker, page, "ProcessRequest", new Dictionary<string, string> { ["cardDesignId"] = design });
             var card = Sql("idcard_db", $"select c.\"Status\" from \"IssuedCards\" c join \"CardRequests\" r on r.\"IssuedCardId\" = c.\"Id\" where r.\"Id\" = '{request}'").Single();
             Assert.Equal("0", card);
+            Assert.Equal("1", Sql("idcard_db", $"select count(*) from \"IssuedCards\" where \"EmployeeId\" = '{employee}' and \"Status\" = 0").Single());
 
             // A withdrawal returns a pending request to draft.
             var withdrawn = await DraftAsync();
@@ -121,12 +137,15 @@ public partial class AcOps36VpsBootTests
             await Wf45PostRenderedAsync(maker, withdrawnPage, "Withdraw");
             Assert.Equal("0", Sql("idcard_db", $"select \"Status\" from \"CardRequests\" where \"Id\" = '{withdrawn}'").Single());
             Assert.Equal("Cancelled", Sql("hr_core_db", $"select \"Status\" from \"WorkflowInstances\" where \"Id\" = '{withdrawnInstance}'").Single());
+            // No open request is left: the next run can ask for its replacement again.
+            await Wf45PostRenderedAsync(maker, withdrawnPage, "Cancel", new Dictionary<string, string> { ["reason"] = "فحص الخادم: طلب مسحوب أُلغي" });
+            Assert.Equal("true", Sql("idcard_db", $"select \"IsCancelled\"::text from \"CardRequests\" where \"Id\" = '{withdrawn}'").Single());
 
-            recorder.WriteScenarioDbChecks(new { request, instance, card = "Active", withdrawn, withdrawnInstance });
+            recorder.WriteScenarioDbChecks(new { employee, request, instance, card = "Active", withdrawn, withdrawnInstance });
             recorder.WriteScenarioSteps(
                 $"1. {Wf46CardMaker} creates and submits a card request: PendingApproval with an instance; the requester sees no approve form; {Wf46CardChecker} gets 403 on /ui/hr-core/Employees.\n" +
                 $"2. {Wf46CardChecker} approves from the inbox; the request is Approved; {Wf46CardMaker} processes it: an Active card.\n" +
-                "3. A second request is submitted and withdrawn: Draft, and its instance Cancelled.");
+                "3. A second request is submitted and withdrawn: Draft, and its instance Cancelled; then cancelled with its reason (PLAN-77: one active card, no open request left).");
             recorder.WriteResult("Pass");
         }
     }

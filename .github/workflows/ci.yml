@@ -658,10 +658,14 @@ jobs:
           # about 20 minutes on a runner) — isolated, after the main group, because its runs of the installment month would take the
           # current month AC-IAM-53a freezes — and every DisciplineJourney hire now classifies its record (two more posts). PR #82's
           # prodlike job took 57 min: about 80, so stage_timeout 110 and the job 135; PR #83's took 76 min with the class in main.
+          # PLAN-77: AcIda77CardJourneyTests joins prodLike:main (6 scenarios: two hires by the recruitment path up to the hire, eight
+          # employees by HR.Core's form, eight card approvals through the inbox, three 15-second settles on the bus, a wait of up to 60 s for
+          # the hire's identity item; about 10 minutes on a runner), and every older class that processes a card request now hires its
+          # employee by HR.Core's form: + 15 to both limits by QA-066's rule.
           - name: prodlike
             stages: prodLike:journey,prodLike:main,prodLike:isolated,prodLike:s2s42
-            timeout: 135
-            stage_timeout: 110
+            timeout: 150
+            stage_timeout: 125
           # PLAN-62 (P-14): AC-SEP-62a..h stop Keycloak and recreate services; about 11 min alone (11m26s and 10m15s locally, twice on one
           # stack), which could take the prodlike job past 60 minutes (35m34s on PR #64, about 52 min on the night of 2026-12-04). So a
           # stage job of its own, on its own stack (group identity). QA-066's rule: the stack (~16 min locally, ~20 in CI) and the class,

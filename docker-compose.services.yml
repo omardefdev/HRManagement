@@ -220,7 +220,7 @@ services:
       Integration__FileStorageBaseUrl: http://file-storage-web:8080
       ServiceIdentity__ClientId: svc-idcard
       ServiceIdentity__ClientSecret: ${SVC_IDCARD_CLIENT_SECRET:-dev-svc-secret-local-only}
-      ServiceIdentity__Scope: hr-core.workflow file-storage.references
+      ServiceIdentity__Scope: hr-core.workflow file-storage.references hr-core.lookup
     depends_on:
       postgresql:
         condition: service_healthy

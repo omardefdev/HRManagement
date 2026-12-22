@@ -35,5 +35,9 @@ public static class CardIssuanceWorkflow
         expiresAt.HasValue && expiresAt.Value < DateOnly.FromDateTime(DateTime.UtcNow);
 
     public static bool IsRevokeSlaBreached(DateTime? revokedAt, DateTime startedAt, int slaHours) =>
-        !revokedAt.HasValue && DateTime.UtcNow > startedAt.AddHours(Math.Max(1, slaHours));
+        IsRevokeSlaBreached(revokedAt, startedAt, slaHours, DateTime.UtcNow);
+
+    /// <summary>PLAN-77 (D-77-4): at the injected clock's <paramref name="now"/>; at the exact hour the deadline is not yet passed.</summary>
+    public static bool IsRevokeSlaBreached(DateTime? revokedAt, DateTime startedAt, int slaHours, DateTime now) =>
+        !revokedAt.HasValue && now > startedAt.AddHours(Math.Max(1, slaHours));
 }

@@ -327,6 +327,43 @@ public class AcHcm29HireContractTests
         string tag, Func<Task>? beforeHire = null, Func<string, Task>? afterHire = null, DateOnly? expectedStart = null)
     {
         var s = await StartAsync(tag, "PLAN-62 (AC-SEP-62d): a hire through the hire saga, as AC-HCM-29 hires");
+        var employeeId = await HireAsync(s, tag, beforeHire, expectedStart);
+        if (afterHire is not null)
+        {
+            await afterHire(employeeId);
+            s = await WithFreshTokensAsync(s);
+        }
+
+        var (contractId, txnId, state) = await CompleteThroughTheSagaAsync(s, tag, employeeId);
+        WriteDbChecks(s, new { employeeId, contract = contractId, transaction = txnId, state });
+        s.Recorder.FlushTiming();
+        s.Recorder.WriteResult("Pass");
+        return (employeeId, txnId);
+    }
+
+    /// <summary>
+    /// PLAN-77 (P-9, AC-IDA-77a and f): a hire through the recruitment path AC-HCM-29 hires by, up to the hire itself — the employee and his
+    /// open appointment record with its checklist, its identity item open, both waited for. Nothing completes the checklist and the hire is
+    /// not finished: the card (or the identity item by hand) is the scenario's.
+    /// </summary>
+    internal static async Task<(Guid EmployeeId, Guid TransactionId)> HireUpToTheAppointmentAsync(string tag)
+    {
+        var s = await StartAsync(tag, "PLAN-77 (AC-IDA-77): a hire up to its appointment record, as AC-HCM-29 hires");
+        var employeeId = await HireAsync(s, tag, beforeHire: null, expectedStart: null);
+        var txnId = await WaitForTextAsync(s, $"{tag}-transaction", TimeSpan.FromMinutes(4), () => ContractsSql(
+            $"SELECT \"Id\" FROM \"ServiceTransactions\" WHERE \"EmployeeId\"='{employeeId}' AND \"TransactionType\"='Appointment' " +
+            "AND \"State\" NOT IN ('Completed','Archived','Cancelled') ORDER BY \"CreatedAt\" DESC LIMIT 1;"));
+        await WaitForTextAsync(s, $"{tag}-identity-item", TimeSpan.FromMinutes(4), () => ContractsSql(
+            $"SELECT \"Id\" FROM \"HireChecklists\" WHERE \"ServiceTransactionId\"='{txnId}' AND \"Step\"='IdentityIssued' AND NOT \"IsCompleted\";"));
+        WriteDbChecks(s, new { employeeId, transaction = txnId, identityItem = "open" });
+        s.Recorder.FlushTiming();
+        s.Recorder.WriteResult("Pass");
+        return (Guid.Parse(employeeId), Guid.Parse(txnId));
+    }
+
+    /// <summary>The recruitment path up to the Hire (central-a's), as AC-HCM-29 hires: answers the hired employee.</summary>
+    private static async Task<string> HireAsync(Session s, string tag, Func<Task>? beforeHire, DateOnly? expectedStart)
+    {
         var req = await CreateRankedRequisitionAsync(s, tag, rankedCount: 1);
         var bounds = await RequireGradeBoundsAsync(s, req);
         var offer = await CreateOfferAsync(s, $"{tag}-offer", req.Ranked[0], bounds.Mid, req.Grade);
@@ -345,17 +382,8 @@ public class AcHcm29HireContractTests
             HireForm(appId, nationalId, req.OrgUnitId, expectedStart: expectedStart));
         Assert.Equal(AppHired, await AppStatusAsync(appId));
         var employeeId = await Sql($"SELECT \"HiredEmployeeId\" FROM \"RecruitmentApplications\" WHERE \"Id\"='{appId}';");
-        if (afterHire is not null)
-        {
-            await afterHire(employeeId);
-            s = await WithFreshTokensAsync(s);
-        }
-
-        var (contractId, txnId, state) = await CompleteThroughTheSagaAsync(s, tag, employeeId);
-        WriteDbChecks(s, new { requisition = req.Id, offer, applicationId = appId, employeeId, contract = contractId, transaction = txnId, state });
-        s.Recorder.FlushTiming();
-        s.Recorder.WriteResult("Pass");
-        return (employeeId, txnId);
+        s.Recorder.CaptureHttp($"{tag}-hired", "FIXTURE", "/fixture/hire", 200, new { requisition = req.Id, offer, applicationId = appId, employeeId });
+        return employeeId;
     }
 
     /// <summary>

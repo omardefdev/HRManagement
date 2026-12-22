@@ -41,7 +41,8 @@ public class CardIssuedHireChecklistConsumer : IConsumer<ICardIssued>
         if (item is null || item.IsCompleted)
             return;
 
-        HireWorkflowRules.MarkStepCompleted(item, "بطاقة مُصدَرة");
+        // PLAN-77 (P-8): the card's serial is the item's evidence; an item completed by hand earlier is left as it is (above).
+        HireWorkflowRules.MarkStepCompleted(item, "بطاقة مُصدَرة", evidenceRef: $"card:{m.SerialNumber}");
         await _db.SaveChangesAsync(context.CancellationToken);
         _logger.LogInformation("Marked IdentityIssued hire step for employee {EmployeeId}", m.EmployeeId);
     }

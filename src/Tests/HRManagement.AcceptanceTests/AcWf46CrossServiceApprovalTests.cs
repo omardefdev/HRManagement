@@ -48,22 +48,30 @@ internal static class CrossServiceJourney
     public static Task<long> PayrollRecordsAsync(Guid action) =>
         CustodyJourney.CountAsync("payroll_db", $"SELECT count(*) FROM \"PayrollAdjustments\" WHERE \"AdjustmentReason\" LIKE '%DisciplinaryAction-{action:D}%';");
 
-    /// <summary>A card draft made by <paramref name="persona"/> on the Create page, for a fresh employee id.</summary>
+    /// <summary>
+    /// A card draft made on the Create page. PLAN-77 (P-11): for an employee in service — the one given, or one hired by HR.Core's form for the
+    /// scenario (a card is issued only to an employee HR.Core says is in service, never to an invented id).
+    /// </summary>
     public static async Task<Guid> CardDraftAsync(HttpClient http, Guid? employee = null)
     {
-        var employeeId = employee ?? Guid.NewGuid();
+        var employeeId = employee ?? await CardJourney.HireByFormAsync(null, "wf46");
         var page = await CustodyJourney.PostFormAsync(http, "ui/idcard/CardRequests/Create", "Create", new Dictionary<string, string>
         {
             ["EmployeeId"] = employeeId.ToString("D"),
             ["RequestDate"] = DateTime.UtcNow.ToString("yyyy-MM-dd"),
             ["Purpose"] = "0"
         });
+        // The draft made on the page (its requester is the session's user), not the automatic one the hire's message opens.
         var id = await CustodyJourney.ScalarAsync("idcard_db",
-            $"SELECT \"Id\" FROM \"CardRequests\" WHERE \"EmployeeId\"='{employeeId:D}' ORDER BY \"CreatedAt\" DESC LIMIT 1;");
+            $"SELECT \"Id\" FROM \"CardRequests\" WHERE \"EmployeeId\"='{employeeId:D}' AND \"RequestedBy\" IS NOT NULL ORDER BY \"CreatedAt\" DESC LIMIT 1;");
         Assert.True(Guid.TryParse(id, out var request), $"No card request: {AcS2s42TrustBoundaryTests.Alerts(page)}");
         Assert.Equal(CardDraft, await CardStatusAsync(request));
         return request;
     }
+
+    /// <summary>PLAN-77 (P-4): the design the card office chooses on the request's page (an agency A design), as the processing form posts it.</summary>
+    public static async Task<IReadOnlyDictionary<string, string>> DesignChoiceAsync() =>
+        new Dictionary<string, string> { ["cardDesignId"] = (await CardJourney.DesignAsync()).Design.ToString("D") };
 
     /// <summary>A submitted card request: PendingApproval with its instance.</summary>
     public static async Task<(Guid Request, Guid Instance)> SubmittedCardAsync(string persona = "a-idcard")
@@ -171,7 +179,7 @@ public class AcWf46CrossServiceApprovalTests
         Assert.Equal(CrossServiceJourney.CardApproved, await CustodyJourney.PollAsync(() => CrossServiceJourney.CardStatusAsync(request), CrossServiceJourney.CardApproved));
 
         using var requester = await AcS2s42TrustBoundaryTests.UiClientAsync("a-idcard");
-        var page = await CustodyJourney.PostFormAsync(requester, CrossServiceJourney.CardPage(request), "ProcessRequest");
+        var page = await CustodyJourney.PostFormAsync(requester, CrossServiceJourney.CardPage(request), "ProcessRequest", await CrossServiceJourney.DesignChoiceAsync());
         Assert.Equal(CrossServiceJourney.CardProcessed, await CrossServiceJourney.CardStatusAsync(request));
         var card = await CustodyJourney.ScalarAsync("idcard_db",
             $"SELECT c.\"Status\" FROM \"IssuedCards\" c JOIN \"CardRequests\" r ON r.\"IssuedCardId\" = c.\"Id\" WHERE r.\"Id\"='{request:D}';");
@@ -221,13 +229,10 @@ public class AcWf46CrossServiceApprovalTests
     [SkippableFact]
     public async Task Ac46c_Renew_opens_a_replacement_request_and_a_card_without_an_approved_request_is_refused()
     {
-        var r = Recorder("46c", "Renew issues nothing; IssuedCards/Create with no approved request is refused", "a-idcard");
+        var r = Recorder("46c", "Renew issues nothing; the old IssuedCards/Create address issues nothing (PLAN-77: one door, the approved request)", "a-idcard");
         AcceptanceGate.RequireEnabled(r);
-        var card = await CustodyJourney.ScalarAsync("idcard_db",
-            $"SELECT \"Id\" || ',' || \"EmployeeId\" FROM \"IssuedCards\" WHERE \"Status\" = 0 AND \"TenantId\"='{AcceptanceSeedIds.AgencyAId:D}' AND NOT EXISTS (SELECT 1 FROM \"CardRequests\" q WHERE q.\"ReplacesCardId\" = \"IssuedCards\".\"Id\") ORDER BY \"IssuedAt\" LIMIT 1;");
-        AcceptanceGate.RequireData(r, card.Contains(","), "لا توجد بطاقة نشطة", "An active card in agency A with no replacement request.");
-        var cardId = Guid.Parse(card.Split(',')[0]);
-        var employee = Guid.Parse(card.Split(',')[1]);
+        // PLAN-77 (P-6): a replacement is asked for only for an employee in service — a card of its own, of an employee hired for it.
+        var (employee, _, cardId) = await CardJourney.OwnCardAsync(r, "46c");
         var cardsBefore = await CustodyJourney.CountAsync("idcard_db", "SELECT count(*) FROM \"IssuedCards\";");
 
         using var http = await AcS2s42TrustBoundaryTests.UiClientAsync("a-idcard");
@@ -240,21 +245,31 @@ public class AcWf46CrossServiceApprovalTests
             $"SELECT count(*) FROM \"CardRequests\" WHERE \"ReplacesCardId\"='{cardId:D}' AND \"Purpose\" = 1 AND \"Status\" = 0 AND \"EmployeeId\"='{employee:D}';");
         Assert.Equal(1, replacementRequests);
 
+        // PLAN-77 (P-4, D-77-1): the page and its post are gone — the old address issues nothing.
+        var (_, cardsPage) = await CustodyJourney.OpenAsync(http, "ui/idcard/IssuedCards");
         var design = await CustodyJourney.ScalarAsync("idcard_db", $"SELECT \"Id\" FROM \"CardDesigns\" WHERE \"TenantId\"='{AcceptanceSeedIds.AgencyAId:D}' LIMIT 1;");
-        var refused = await CustodyJourney.PostFormAsync(http, "ui/idcard/IssuedCards/Create", "Create", new Dictionary<string, string>
+        using var refused = await http.PostAsync("ui/idcard/IssuedCards/Create", new FormUrlEncodedContent(new Dictionary<string, string>
         {
-            ["EmployeeId"] = Guid.NewGuid().ToString("D"),
+            ["__RequestVerificationToken"] = AcMsg40AtomicPublishingTests.RequireAntiforgeryToken(cardsPage),
+            ["EmployeeId"] = employee.ToString("D"),
             ["CardDesignId"] = design,
-            ["IssuedAt"] = DamascusClock.Input(DateTime.UtcNow),
             ["Status"] = "0"
-        });
+        }));
+        r.CaptureHttp("old-create-negative", "POST", "/ui/idcard/IssuedCards/Create", (int)refused.StatusCode);
+        Assert.True(refused.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed, $"IssuedCards/Create answered {(int)refused.StatusCode}");
         Assert.Equal(cardsBefore, await CustodyJourney.CountAsync("idcard_db", "SELECT count(*) FROM \"IssuedCards\";"));
-        Assert.Contains("الإصدار يتطلب طلباً معتمداً", refused, StringComparison.Ordinal);
+        Assert.DoesNotContain("IssuedCards/Create", cardsPage, StringComparison.Ordinal);
 
-        r.WriteScenarioDbChecks(new { cardId, cardsBefore, replacementRequests, cardStatus });
+        // The class leaves no open request behind.
+        await CustodyJourney.PostFormAsync(http, CrossServiceJourney.CardPage(Guid.Parse(await CustodyJourney.ScalarAsync("idcard_db",
+            $"SELECT \"Id\" FROM \"CardRequests\" WHERE \"ReplacesCardId\"='{cardId:D}' AND \"Status\" = 0;"))), "Cancel",
+            new Dictionary<string, string> { ["reason"] = "AC-WF-46c: طلب بديل للاختبار" });
+
+        r.WriteScenarioDbChecks(new { cardId, cardsBefore, replacementRequests, cardStatus, oldCreateStatus = (int)refused.StatusCode });
         r.WriteScenarioSteps(
-            "1. a-idcard renews an active card: no new card; a Replacement draft for the same employee points at the card, which stays Active (psql).\n" +
-            "2. Negative: IssuedCards/Create with no approved request is refused with «الإصدار يتطلب طلباً معتمداً», and no card is issued, so no ICardIssued (psql).");
+            "1. a-idcard renews an active card of its own (an employee hired by HR.Core's form, his card issued from his approved request): no new\n" +
+            "   card; a Replacement draft for the same employee points at the card, which stays Active (psql).\n" +
+            "2. Negative: the old IssuedCards/Create address answers 404 and issues nothing — a card comes only from its approved request (psql).");
         r.WriteResult("Pass");
     }
 
@@ -500,7 +515,7 @@ public class AcWf46PolicyOrphanTests
         var instancesBefore = await CustodyJourney.CountAsync("hr_core_db", "SELECT count(*) FROM \"WorkflowInstances\";");
 
         using var requester = await AcS2s42TrustBoundaryTests.UiClientAsync("a-idcard");
-        var page = await CustodyJourney.PostFormAsync(requester, CrossServiceJourney.CardPage(request), "ProcessRequest");
+        var page = await CustodyJourney.PostFormAsync(requester, CrossServiceJourney.CardPage(request), "ProcessRequest", await CrossServiceJourney.DesignChoiceAsync());
 
         Assert.Equal(instancesBefore, await CustodyJourney.CountAsync("hr_core_db", "SELECT count(*) FROM \"WorkflowInstances\";"));
         var outcome = await CrossServiceJourney.CardStatusAsync(request);

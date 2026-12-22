@@ -138,6 +138,10 @@
       "hold": "shared"
     },
     {
+      "class": "CardExpiryJob",
+      "hold": "shared"
+    },
+    {
       "class": "WorkflowApprovalSweepJob",
       "hold": "shared"
     },
