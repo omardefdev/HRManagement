@@ -18,7 +18,7 @@ spec:
             - name: ServiceIdentity__ClientId
               value: svc-idcard
             - name: ServiceIdentity__Scope
-              value: hr-core.workflow file-storage.references
+              value: hr-core.workflow file-storage.references hr-core.lookup
             - name: ServiceIdentity__ClientSecret
               valueFrom:
                 secretKeyRef:

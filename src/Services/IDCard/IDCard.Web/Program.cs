@@ -10,6 +10,7 @@ using HRManagement.ServiceDefaults.CodeGeneration;
 using HRManagement.ServiceDefaults.Seeding;
 using IDCard.Infrastructure.Consumers;
 using IDCard.Infrastructure.Data;
+using IDCard.Infrastructure.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Host.UseHrManagementSerilog();
@@ -40,6 +41,8 @@ builder.Services.AddDbContext<IDCardDbContext>((sp, options) =>
 builder.Services.AddScoped<DbContext>(sp => sp.GetRequiredService<IDCardDbContext>());
 builder.Services.AddHrPolicyEnforceClient(builder.Configuration);
 builder.Services.AddHrCodeGeneration(builder.Configuration);
+// PLAN-77 (P-6): whether an employee is in service, asked of HR.Core before a card is issued or replaced.
+builder.Services.AddHrCoreEmployeeStatusClient(builder.Configuration);
 // PLAN-46: the cross-service approval contract (start, withdraw, status) with HR.Core.
 builder.Services.AddWorkflowApprovalClient(builder.Configuration);
 builder.Services.AddScoped<IDCard.Infrastructure.Services.CardRequestApprovalService>();

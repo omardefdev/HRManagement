@@ -65,6 +65,11 @@
       "controller": "src/Services/HRCore/HR.Core.Web/Controllers/EmployeeMovementEligibilityInternalController.cs",
       "serverPolicies": ["ServicePolicies.HrCoreMovementEligibilityS2S"], "scope": "hr-core.lookup"
     },
+    "hr-core.employees.status": {
+      "target": "hr-core-web", "method": "GET", "path": "/api/internal/employees/{employeeId}/status",
+      "controller": "src/Services/HRCore/HR.Core.Web/Controllers/EmployeeStatusInternalController.cs",
+      "serverPolicies": ["ServicePolicies.HrCoreEmployeeStatusS2S"], "scope": "hr-core.lookup"
+    },
     "hr-contracts.employees.open-separation": {
       "target": "hr-contracts-web", "method": "GET", "path": "/api/internal/employees/{employeeId}/open-separation",
       "controller": "src/Services/HRContracts/HR.Contracts.Web/Controllers/EmployeeSeparationInternalController.cs",
@@ -159,6 +164,7 @@
     "AddDirectorySyncClient": { "definedIn": "src/Services/ITInfrastructure/IT.Infra.Infrastructure/Integration/HttpDirectoryEntrySyncClient.cs", "urlKeys": ["Services__AuthDirectory__BaseUrl"] },
     "AddEmployeeLifecycleGate": { "definedIn": "src/Services/HRContracts/HR.Contracts.Infrastructure/DependencyInjection.cs", "urlKeys": ["Integration__HrCoreBaseUrl"] },
     "AddHrCoreServiceRecordClient": { "definedIn": "src/Shared/HRManagement.ServiceDefaults/Integration/HrCoreServiceRecordClient.cs", "urlKeys": ["Integration__HrCoreBaseUrl"] },
+    "AddHrCoreEmployeeStatusClient": { "definedIn": "src/Services/IDCard/IDCard.Infrastructure/Services/HrCoreEmployeeStatusClient.cs", "urlKeys": ["Integration__HrCoreBaseUrl"] },
     "AddHrCoreMovementEligibilityClient": { "definedIn": "src/Services/HRMovements/HR.Movements.Infrastructure/Services/EmployeeMovementEligibilityCheck.cs", "urlKeys": ["Integration__HrCoreBaseUrl"] },
     "AddHrContractsOpenSeparationClient": { "definedIn": "src/Services/HRMovements/HR.Movements.Infrastructure/Services/EmployeeMovementEligibilityCheck.cs", "urlKeys": ["Integration__HrContractsBaseUrl"] },
     "AddPayrollMovementPayPreviewClient": { "definedIn": "src/Services/HRMovements/HR.Movements.Infrastructure/Services/MovementPayEstimateClient.cs", "urlKeys": ["Integration__PayrollBaseUrl"] }
@@ -297,10 +303,11 @@
         "Integration__HrCoreBaseUrl": "http://hr-core-web:8080",
         "Integration__FileStorageBaseUrl": "http://file-storage-web:8080"
       },
-      "scopes": ["hr-core.workflow", "file-storage.references"],
-      "registrations": ["AddHrPolicyEnforceClient", "AddHrCodeGeneration", "AddHrFileReferenceClient", "AddWorkflowApprovalClient"],
+      "scopes": ["hr-core.workflow", "file-storage.references", "hr-core.lookup"],
+      "registrations": ["AddHrPolicyEnforceClient", "AddHrCodeGeneration", "AddHrFileReferenceClient", "AddWorkflowApprovalClient", "AddHrCoreEmployeeStatusClient"],
       "calls": [
         { "client": "AddHrCodeGeneration", "endpoint": "hr-core.codes.generate", "scope": "hr-core.workflow" },
+        { "client": "AddHrCoreEmployeeStatusClient", "endpoint": "hr-core.employees.status", "scope": "hr-core.lookup" },
         { "client": "AddHrPolicyEnforceClient", "endpoint": "hr-core.policies.enforce", "scope": "hr-core.workflow" },
         { "client": "AddWorkflowApprovalClient", "endpoint": "hr-core.workflow-instances.start", "scope": "hr-core.workflow" },
         { "client": "AddWorkflowApprovalClient", "endpoint": "hr-core.workflow-instances.cancel", "scope": "hr-core.workflow" },

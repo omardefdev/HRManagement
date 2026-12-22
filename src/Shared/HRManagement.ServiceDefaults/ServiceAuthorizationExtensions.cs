@@ -108,6 +108,13 @@ public static class ServiceAuthorizationExtensions
                 && ServiceCallerPrincipal.HasScope(ctx.User, ServiceScopes.HrCoreLookup)
                 && IsAllowedClient(ctx.User, ServiceClientIds.HrMovements)));
 
+            // PLAN-77 (P-6): an employee's status and nothing else, for IDCard alone, with the scope every such route asks for. Its own policy:
+            // the lifecycle, service-record and movement policies are not widened.
+            options.AddPolicy(ServicePolicies.HrCoreEmployeeStatusS2S, p => p.RequireAssertion(ctx =>
+                ServiceCallerPrincipal.IsServiceAccount(ctx.User)
+                && ServiceCallerPrincipal.HasScope(ctx.User, ServiceScopes.HrCoreLookup)
+                && IsAllowedClient(ctx.User, ServiceClientIds.IdCard)));
+
             // PLAN-72 (P-6): whether an employee has an open separation record — HR.Contracts' first service route, HR.Movements alone.
             options.AddPolicy(ServicePolicies.ContractsOpenSeparationS2S, p => p.RequireAssertion(ctx =>
                 ServiceCallerPrincipal.IsServiceAccount(ctx.User)

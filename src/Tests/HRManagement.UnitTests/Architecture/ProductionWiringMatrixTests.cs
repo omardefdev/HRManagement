@@ -117,7 +117,9 @@ public partial class ProductionWiringMatrixTests
             "ServicePolicies.PayrollMovementPreviewS2S",
             // PLAN-76: an employee's active service regime, for its callers of PLAN-42 and Compliance; the payroll blockers keep
             // HrCoreInternalS2S, now Payroll alone.
-            "ServicePolicies.HrCoreActiveRegimeS2S"
+            "ServicePolicies.HrCoreActiveRegimeS2S",
+            // PLAN-77: an employee's status, for IDCard only, before it issues or replaces a card.
+            "ServicePolicies.HrCoreEmployeeStatusS2S"
         };
         var allClients = ServiceClientIds.All.Append(ServiceClientIds.Gateway).ToArray();
         var problems = new List<string>();
