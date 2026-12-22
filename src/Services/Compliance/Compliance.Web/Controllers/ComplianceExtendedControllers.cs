@@ -301,7 +301,7 @@ public class DisciplinaryActionsController(
     {
         if (typeId is not Guid id)
             return null;
-        var type = await db.DisciplinarySanctionTypes.AsNoTracking().Include(t => t.CatalogVersion).ThenInclude(v => v!.Types)
+        var type = await db.DisciplinarySanctionTypes.AsNoTracking().Include(t => t.CatalogVersion)
             .FirstOrDefaultAsync(t => t.Id == id && t.CatalogVersion!.State == CatalogVersionState.Published);
         return type is not null && sanctions.Serves(type.CatalogVersion!, type, decisions.Today()) ? type : null;
     }

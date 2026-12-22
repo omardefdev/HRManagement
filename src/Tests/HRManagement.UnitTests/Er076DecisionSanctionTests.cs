@@ -211,4 +211,25 @@ public sealed class Er076DecisionSanctionTests
         Assert.Equal(dismissal, round);
         Assert.True(dismissal.ToJson().Length < SanctionEffectSnapshot.MaxJsonLength);
     }
+
+    [Fact]
+    public async Task The_decision_forms_lookup_of_a_published_type_loads_without_a_cycle()
+    {
+        // Found by the prod-like stack: the Create and Edit posts read the chosen type with its version and the version's types in a
+        // no-tracking query, a cycle EF refuses — every valid post answered 500. The lookup is called as the form calls it.
+        await using var db = NewDb();
+        var warn = await Er076Sanctions.TypeIdAsync(db, Tenant, Er076Sanctions.Warn);
+        var decisions = new DisciplinaryDecisionService(db, Mock.Of<IPublishEndpoint>(), Mock.Of<HRManagement.ServiceDefaults.IFileReferenceClient>(),
+            Mock.Of<IWorkflowApprovalClient>(), Mock.Of<Microsoft.Extensions.Options.IOptionsMonitor<DisciplineOptions>>(), TimeProvider.System,
+            NullLogger<DisciplinaryDecisionService>.Instance);
+        var controller = new Compliance.Web.Controllers.DisciplinaryActionsController(db, Mock.Of<HRManagement.ServiceDefaults.IFileReferenceClient>(),
+            Mock.Of<HRManagement.ServiceDefaults.Integration.IHrCoreLookupClient>(), null!, decisions, Er076Sanctions.Resolver(db));
+        var lookup = typeof(Compliance.Web.Controllers.DisciplinaryActionsController).GetMethod("PublishedTypeAsync",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+
+        var found = await (Task<DisciplinarySanctionType?>)lookup.Invoke(controller, [warn])!;
+        Assert.Equal(warn, found?.Id);
+        Assert.Equal(CatalogVersionState.Published, found!.CatalogVersion!.State);
+        Assert.Null(await (Task<DisciplinarySanctionType?>)lookup.Invoke(controller, [Guid.NewGuid()])!);
+    }
 }
