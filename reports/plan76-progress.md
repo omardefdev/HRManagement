@@ -12,7 +12,7 @@ Started (UTC): 2026-12-22T05:45:13Z
 | P3 — Payroll | done |
 | P4 — HR.Core, HR.Movements, Records.Archive, HR.Contracts | done (two commits) |
 | P5 — acceptance class, older tests, stack, review | done |
-| P6 — release, push, server, merge | pending |
+| P6 — release, push, server, merge | in progress (the rest after the push: the session's reply and `artifacts/plan76/after-push.md`) |
 
 ## P0
 
@@ -191,6 +191,16 @@ Started (UTC): 2026-12-22T05:45:13Z
   carry the run, the later three are free, a second calculation is refused (frozen) with the lines unchanged, and the cancellation frees
   the two rows. AC-ER-76 rerun alone on a fresh stack: stack 916 s, 7/7 in 11 m 18 s, `acceptance-job: PASS`; no error in the logs of
   Compliance, HR.Core, Payroll, HR.Contracts, Records.Archive and HR.Movements.
+
+## P6 (before the push)
+
+- `main` had not moved (fdc240ca). `release/plan-76` = `main` + one `--no-ff` merge of the feature branch.
+- Release build `-warnaserror`: 8 m 52 s. The whole unit suite alone: first 8 589 of 8 591 — two guards found P4/P5 code: PLAN-40's
+  outbox guard (HR.Core's status move and return stage the status message without saving: marked `[StagesOutboxMessages]`, their
+  callers save) and the evidence guard (AC-ER-76a and 76d wrote a literal): fixed (`fix(er076): HR.Core's status move stages …`), the
+  release merge made again (nothing pushed yet); then **8 591 of 8 591** (10 m 8 s). Architecture 447; format of the whole solution;
+  PostgreSQL integration (Er076, Er075, Wf046, Sep061, Mov074, Lva057, OutboxAtomicity) **126 of 126** (5 m 2 s); gitleaks, actionlint,
+  the forbidden and non-production scans.
 
 ## Open issues
 
