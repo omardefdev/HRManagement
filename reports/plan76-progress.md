@@ -10,7 +10,7 @@ Started (UTC): 2026-12-22T05:45:13Z
 | P1 — catalogue, three people, gate, lab catalogue | done (one commit: the two P1 messages share it, the gate and the service are one unit) |
 | P2 — typed decision, snapshot, the two messages | done |
 | P3 — Payroll | done |
-| P4 — HR.Core, HR.Movements, Records.Archive, HR.Contracts | pending |
+| P4 — HR.Core, HR.Movements, Records.Archive, HR.Contracts | done (two commits) |
 | P5 — acceptance class, older tests, stack, review | pending |
 | P6 — release, push, server, merge | pending |
 
@@ -121,12 +121,31 @@ Started (UTC): 2026-12-22T05:45:13Z
 - Limits recorded (P-7, P-10): priced once on the effect's day; the cap is kept when scheduling, not when running (a month with no run is
   taken by the next run beside its own); a refund whose applying run is cancelled later leaves the installment free beside its refund.
 
+## P4
+
+- HR.Core: `ActiveSanction` (migration `ER076_ActiveSanction`, ENABLE + FORCE, unique on the decision) + `Employees.DisciplinarySuspendedUntil`;
+  `DisciplinarySanctionService` (effect, appeal, returns, the route's answer), `DisciplinarySanctionConsumer` (both messages, agency-bound),
+  `SuspensionReturnJob` (`Discipline:SuspensionReturn:IntervalMinutes`, advisory lock 4_001_019, restore-drill hold shared), the source
+  `DisciplinarySanction`, the refusal of a lift from any other non-terminal source (`TryChangeStatus`), the leave consumer leaves a
+  disciplinary suspension alone, `SuspensionFreeCalendar` in both summaries, `GET api/internal/employees/{id}/active-sanctions?on=` under
+  `HrCoreLifecycleS2S` (its allow-list exception for svc-hr-movements dropped: it now has a call), «العقوبات النافذة» on the employee's page,
+  and the employment-record form's «unclassified regime» exception (D-1).
+- HR.Movements: `ActiveSanctionCheck` (fourth check), the fact `SanctionsAsync` from HR.Core; HR.Core silent → a failed check.
+- Records.Archive: `SourceType` / `SourceId` / `EmployeeId` on `ArchiveItem` (unique source per agency, migration `ER076_ArchiveItemSource`);
+  `DocumentClassifications` unique by (agency, code) — it was unique by code across agencies, which would refuse a second agency's
+  «investigation-case»; `DisciplinaryArchiveConsumer` (title = sanction + day; the appeal's index entry; no free text).
+- HR.Contracts: `DisciplinaryDismissalAppealConsumer` (draft → cancelled with the reason; moved on → an open intervention, and
+  `PostCompletionIssue` once completed; never reversed).
+- D-10 **A suspension's days stay on the row after an appeal** (they left the attendance; Payroll returns their pay); a substitute that adds
+  a suspension the original did not carry is not started by the appeal (recorded as a limit).
+- D-11 **A block's last day** is the effect's day + its months − 1 day; the erasure's day is the effect's day + its months.
+
 ## Open issues
 
 - Disk: 7.4 GB free — prune this machine's old build cache before the image builds (P5).
 
 ## Next step
 
-P4.1: HR.Core — `ActiveSanction` (migration `ER076_ActiveSanction`), `DisciplinarySanctionConsumer` (both messages), `SuspensionReturnJob`,
-the manual lift refused (`Employees.DisciplinarySuspendedUntil`), the attendance calendar without the suspension's days, the route
-`active-sanctions`, the employee's list, the record form's regime exception (D-1).
+P5.1: the Postgres tests (`Er076SanctionEffectsPostgresTests`), the older acceptance classes adapted (DisciplineJourney: a lab type, the
+subject's regime through the record form and the exceptions screen), then `AcEr76SanctionsTests`, its fixture, the registry's rule, the CI
+scope, the overlay's interval, `AcEr76VpsChecks.cs`; the reference-check subagent; then the stack.

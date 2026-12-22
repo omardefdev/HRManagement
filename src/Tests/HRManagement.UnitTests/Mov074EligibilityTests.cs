@@ -208,6 +208,9 @@ public sealed class Mov074EligibilityTests
 
         public Task<PromotionVacancyFact?> VacancyAsync(CancellationToken ct) =>
             throw new InvalidOperationException("the vacancy is not asked when the regime does not ask for one");
+
+        public Task<IReadOnlyList<PromotionSanctionFact>?> SanctionsAsync(CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<PromotionSanctionFact>?>([]);
     }
 
     private sealed class FixedCheck(PromotionCheckOutcome outcome) : IPromotionEligibilityCheck

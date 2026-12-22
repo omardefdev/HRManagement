@@ -59,6 +59,7 @@ governed policy domain registers it (`PolicyDomainCatalog`), and `Pol049PolicyDo
 | `hr-movements-web` | `AddHrCoreApprovalDelegationClient` | `GET /api/internal/approval-delegations/active` | hr-core-web | `ServicePolicies.ApprovalDelegationRead` | `hr-core.lookup` |  |
 | `hr-movements-web` | `AddHrCoreAgencyDirectory` | `GET /api/internal/agencies` | hr-core-web | `ServicePolicies.HrCoreAgencyDirectory` | `hr-core.lookup` |  |
 | `hr-movements-web` | `AddHrCoreMovementEligibilityClient` | `GET /api/internal/employees/{employeeId}/movement-eligibility` | hr-core-web | `ServicePolicies.HrCoreMovementEligibilityS2S` | `hr-core.lookup` |  |
+| `hr-movements-web` | `AddHrCoreMovementEligibilityClient` | `GET /api/internal/employees/{employeeId}/active-sanctions` | hr-core-web | `ServicePolicies.HrCoreLifecycleS2S` | `hr-core.lookup` |  |
 | `hr-movements-web` | `AddHrContractsOpenSeparationClient` | `GET /api/internal/employees/{employeeId}/open-separation` | hr-contracts-web | `ServicePolicies.ContractsOpenSeparationS2S` | `hr-contracts.lookup` |  |
 | `hr-movements-web` | `AddPayrollMovementPayPreviewClient` | `GET /api/internal/movement-pay-preview` | payroll-web | `ServicePolicies.PayrollMovementPreviewS2S` | `payroll.movement-preview` |  |
 | `hr-movements-web` | `AddPayrollMovementPayPreviewClient` | `GET /api/internal/movement-pay-preview/grades` | payroll-web | `ServicePolicies.PayrollMovementPreviewS2S` | `payroll.movement-preview` |  |
@@ -142,7 +143,6 @@ governed policy domain registers it (`PolicyDomainCatalog`), and `Pol049PolicyDo
 
 ## Allow-list entries without a call (not widened; removal is PLAN-42)
 
-- `ServicePolicies.HrCoreLifecycleS2S`: `svc-hr-movements` - PLAN-42 section 7 names it with svc-hr-contracts: transfers will read the legal hold; it has no call yet.
 
 ## Legal packs
 

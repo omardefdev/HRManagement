@@ -529,6 +529,9 @@ namespace Records.Archive.Infrastructure.Migrations
                     b.Property<Guid?>("DisposeRequestedBy")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("EmployeeId")
+                        .HasColumnType("uuid");
+
                     b.Property<int>("Format")
                         .HasColumnType("integer");
 
@@ -552,6 +555,13 @@ namespace Records.Archive.Infrastructure.Migrations
                     b.Property<int?>("RetentionPeriodYears")
                         .HasColumnType("integer");
 
+                    b.Property<Guid?>("SourceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("SourceType")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<string>("StorageLocation")
                         .HasColumnType("text");
 
@@ -574,6 +584,13 @@ namespace Records.Archive.Infrastructure.Migrations
 
                     b.HasIndex("ReferenceNumber")
                         .IsUnique();
+
+                    b.HasIndex("TenantId", "EmployeeId");
+
+                    b.HasIndex("TenantId", "SourceType", "SourceId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_ArchiveItems_OnePerSource")
+                        .HasFilter("\"SourceType\" IS NOT NULL");
 
                     b.ToTable("ArchiveItems");
                 });
@@ -736,7 +753,7 @@ namespace Records.Archive.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Code")
+                    b.HasIndex("TenantId", "Code")
                         .IsUnique();
 
                     b.ToTable("DocumentClassifications");

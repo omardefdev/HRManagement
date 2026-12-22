@@ -32,6 +32,12 @@ public class ArchiveDbContext : TenantAwareDbContext
         modelBuilder.Entity<ArchiveItem>(entity =>
         {
             entity.HasIndex(e => e.ReferenceNumber).IsUnique();
+            // PLAN-76 (P-9): one item per source in the agency.
+            entity.HasIndex(e => new { e.TenantId, e.SourceType, e.SourceId }).IsUnique()
+                .HasFilter("\"SourceType\" IS NOT NULL")
+                .HasDatabaseName("IX_ArchiveItems_OnePerSource");
+            entity.HasIndex(e => new { e.TenantId, e.EmployeeId });
+            entity.Property(e => e.SourceType).HasMaxLength(64);
             entity.Property(e => e.LegalHoldReason).HasMaxLength(500);
             entity.Property(e => e.DisposeCancelReason).HasMaxLength(500);
             entity.Property(e => e.CompletenessAttestation).HasMaxLength(512);
@@ -77,7 +83,8 @@ public class ArchiveDbContext : TenantAwareDbContext
 
         modelBuilder.Entity<DocumentClassification>(entity =>
         {
-            entity.HasIndex(e => e.Code).IsUnique();
+            // PLAN-76 (P-9): a code is unique in its agency (each agency ensures its own «investigation-case»).
+            entity.HasIndex(e => new { e.TenantId, e.Code }).IsUnique();
             entity.Property(e => e.RetentionCode).HasMaxLength(64);
         });
 
