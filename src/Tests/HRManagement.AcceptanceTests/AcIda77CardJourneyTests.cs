@@ -522,7 +522,7 @@ public class AcIda77CardJourneyTests
     {
         var s = await StartAsync("77f", "The hire's identity item by hand (the maker refused, the management approver), and a suspended employee's issue",
             CardJourney.HireMaker, CardJourney.ManagementApprover, CardJourney.Officer, CardJourney.Approver, CardJourney.Central);
-        var (_, transaction) = await AcHcm29HireContractTests.HireUpToTheAppointmentAsync("ida77f");
+        var (hired, transaction) = await AcHcm29HireContractTests.HireUpToTheAppointmentAsync("ida77f");
         var step2 = $"ui/hr-contracts/HireWizard/Step2?transactionId={transaction:D}";
         var fields = new Dictionary<string, string>
         {
@@ -574,6 +574,16 @@ public class AcIda77CardJourneyTests
         Assert.Contains("لا تُصدر بطاقة لموظف ليس على رأس عمله", processed, StringComparison.Ordinal);
         Assert.Equal(0, await CardJourney.IdCount($"SELECT count(*) FROM \"IssuedCards\" WHERE \"EmployeeId\"='{employee:D}';"));
         Assert.Equal(CrossServiceJourney.CardApproved, await CrossServiceJourney.CardStatusAsync(request));
+
+        // The class leaves no open request behind: the hire's automatic draft (no card for his category) and the suspended employee's
+        // approved request are cancelled with their reasons.
+        using (var officer = await AcS2s42TrustBoundaryTests.UiClientAsync(CardJourney.Officer))
+        {
+            await CustodyJourney.PostFormAsync(officer, CardJourney.RequestPage(await CardJourney.AutomaticDraftAsync(hired)), "Cancel",
+                new Dictionary<string, string> { ["reason"] = "لا تصدر الجهة بطاقة لهذه الفئة" });
+            await CustodyJourney.PostFormAsync(officer, CardJourney.RequestPage(request), "Cancel",
+                new Dictionary<string, string> { ["reason"] = "الموظف موقوف عن العمل" });
+        }
 
         s.Checks(new { transaction, makerStatus, identityItem = item, suspendedEmployee = employee, request, cards = 0 });
         s.Steps("""

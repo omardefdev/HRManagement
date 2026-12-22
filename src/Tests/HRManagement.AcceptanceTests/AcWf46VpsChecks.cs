@@ -122,7 +122,8 @@ public partial class AcOps36VpsBootTests
 
             var approved = await Wf45PollAsync(() => Sql("idcard_db", $"select \"Status\" from \"CardRequests\" where \"Id\" = '{request}'").Single(), s => s == "4");
             Assert.Equal("4", approved);
-            var design = Sql("idcard_db", "select \"Id\" from \"CardDesigns\" where \"ValidityDays\" > 0 order by \"Id\" limit 1").Single();
+            var design = Sql("idcard_db",
+                $"select \"Id\" from \"CardDesigns\" where \"ValidityDays\" > 0 and \"TenantId\" = '{HRManagement.SharedKernel.Tenancy.TenantDefaults.DefaultTenantId}' order by \"Id\" limit 1").Single();
             await Wf45PostRenderedAsync(maker, page, "ProcessRequest", new Dictionary<string, string> { ["cardDesignId"] = design });
             var card = Sql("idcard_db", $"select c.\"Status\" from \"IssuedCards\" c join \"CardRequests\" r on r.\"IssuedCardId\" = c.\"Id\" where r.\"Id\" = '{request}'").Single();
             Assert.Equal("0", card);

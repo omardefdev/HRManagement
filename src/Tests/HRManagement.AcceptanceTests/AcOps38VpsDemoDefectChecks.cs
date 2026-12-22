@@ -188,7 +188,8 @@ public partial class AcOps36VpsBootTests
             // from an approved request; the request is seeded approved here, as this check proves the issue, not the approval (PLAN-46's own
             // server check walks a real approval). PLAN-77 (P-4, P-11): the issue page is gone — the request is processed on its own page with
             // a chosen design — and the request replaces the employee's active card when he holds one, so every run leaves him one active card.
-            var design = Sql("idcard_db", "select \"Id\" from \"CardDesigns\" order by \"Id\" limit 1").First();
+            var design = Sql("idcard_db",
+                $"select \"Id\" from \"CardDesigns\" where \"TenantId\" = '{HRManagement.SharedKernel.Tenancy.TenantDefaults.DefaultTenantId}' order by \"Id\" limit 1").First();
             var cardsBefore = int.Parse(Sql("idcard_db", $"select count(*) from \"IssuedCards\" where \"EmployeeId\" = '{employeeId}'").Single(), CultureInfo.InvariantCulture);
             var replaced = Sql("idcard_db",
                 $"select coalesce((select \"Id\"::text from \"IssuedCards\" where \"EmployeeId\" = '{employeeId}' and \"Status\" = 0 limit 1), 'none')").Single();

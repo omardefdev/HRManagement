@@ -88,7 +88,24 @@ Started (UTC): 2026-12-22T17:31:05Z
   Step2 shows the form to admin / hr-management-approver while the item is open. `HireCaseSupport.MarkIdentityIssuedAsync` (no caller)
   removed. `CardIssuedHireChecklistConsumer` now cites the card's serial as the item's evidence; it still leaves a completed item alone.
 
+## P4 (2026-12-22, in progress)
+
+- Older acceptance code adapted (CardDraftAsync hires by HR.Core's form; design chosen at every processing; AC-WF-46c; AC-INT-37c;
+  the leaver fixture's loss through its form; the two demo checks issue for a real employee as a replacement). AcIda77CardJourneyTests
+  a–f, fixture AC-IDA-77-report-aged (+ runner script, index with hash, README, AC-V1T-68d's list), ci-scope (prodLike main), ac-ownership,
+  ci.yml prodlike limits +15 (150/125), AcIda77VpsChecks (4 read-only). Committed 8d5a5ea7.
+- Reference check (read-only subagent): no definite failure; two doubtful points fixed (the demo checks pick a design of the demo's agency;
+  77f cancels the requests it leaves).
+- Images: hr-contracts 238 s, hr-core 308 s, gateway 78 s, idcard 81 s (the gateway's rebuild removed the old image that carried the
+  runtime base tag; re-tagged from the new gateway image). The migrator is not yet rebuilt.
+- Demo inventory read early (read-only, `artifacts/plan77/inventory-before.txt`): running tag e4dd032ea215 (on origin/main); 36 duplicate
+  active cards of 2 employees to be revoked by the rule (002261f6… 35 active → keeps 3ff68086…; 01b28b6e… 3 → keeps 61c8751f…); 30 cards
+  without expiry; **no repeated serial**; 5 hires with the identity item open; 25 GB free.
+- **Stand-still from 19:13 UTC: on battery at 30 %** (unplugged since about 18:50, 63 % then): no image build and no stack start until
+  the charger is back (the rule of the prompt).
+
 ## Next step
 
-P4.1: adapt the older acceptance helpers and classes (CardDraftAsync hires its employee, 46c, 37c, the leaver fixture, the two server
-checks), then AcIda77CardJourneyTests, its fixture and lists, AcIda77VpsChecks, the reference check, the stack.
+When on AC: build the migrator (remove plan77-hold-migrate and the old hr-migrate:local first), then the prod-like stack with
+AcIda77CardJourneyTests and the adapted classes (AcWf46CrossServiceApprovalTests, AcWf46PolicyOrphanTests, AcPol49EngineScopeTests
+(policy stage), AcInt37ProductionWiringTests, AcSep62/63 via the leaver fixture); apply the independent review's fixes.
