@@ -32,7 +32,26 @@ an evidence reference and a reason; the hire's maker cannot.
 8. **The duplicates' rule:** where an employee held more than one active card, the migration kept the newest (by the issue's time, then by
    id) and revoked the others with the reason «بطاقة نشطة مكررة — أُبطلت عند فرض بطاقة نشطة واحدة».
 
-<!-- RESULTS -->
+**What the demo's migration does** (read on the demo before the deploy, running e4dd032ea215): 36 duplicate active cards of two
+employees are revoked by the rule — employee `002261f6…` held 35 active cards (the leftovers of AC-OPS-38's server check; card
+`3ff68086…` stays), employee `01b28b6e…` (the demo user e2e-er-investigator) held 3 (`61c8751f…` stays); 30 cards get an expiry; no serial
+repeats. Five hires have their identity item open, and each employee already holds an active seeded card — **for you or a
+management approver to complete on the hire's checklist page («إكمال بند الهوية يدوياً»), citing the card's serial:** transaction
+`57123a1f…` (InProcess) — card IDC-000245; `941432e7…` (Submitted) — IDC-000175; `b5140e46…` (Approved) — IDC-000035; `b61daf93…`
+(PendingApproval) — IDC-000140; `df8c586e…` (UnderReview) — IDC-000070. Nothing is completed, revoked or
+issued by hand on the demo.
+
+**Results before the push.** One prod-like stack on this machine: `acceptance-job: PASS` — prodLike-main 12/12 (AC-IDA-77a–f and
+AC-POL-49), AC-INT-37 8/8, AC-WF-46 9/9, AC-SEP-62 8/8, AC-SEP-63 8/8, AC-WF-46j 1/1. The reference check (a read-only subagent) found no
+wrong reference; an independent review found one serious defect — the card had no concurrency token, so two steps on one card at once
+could overwrite each other and publish a second `ICardRevoked` — fixed with xmin on the card and a refusal by text in every step, with a
+PostgreSQL test; and four smaller ones, fixed (an expired card's report no longer stays overdue; the replacement button only when
+accepted; Edit only on an active card; the right text for a request processed twice at once). The PR's CI run is the gate.
+
+**Defects seen for later plans.** A lost card stays lost when its employee later gets a new (not a replacement) card: it is never
+revoked and no `ICardRevoked` is sent (IDA-D or IDA-I). An Admin who made a hire can complete its identity item by hand: the policy
+decides, not a comparison of people (the hire's record names no maker when the bus opens it). The machine's battery: the session stood
+still 14 minutes at 30 % (unplugged), and the network dropped once.
 
 ## What was built
 
