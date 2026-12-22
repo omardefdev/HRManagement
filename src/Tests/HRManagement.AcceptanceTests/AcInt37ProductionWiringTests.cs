@@ -205,22 +205,13 @@ public class AcInt37ProductionWiringTests
         var today = DateTime.UtcNow.Date;
         var checks = new List<object>();
 
-        // PLAN-46: a card is issued only from an approved request (AC-WF-46 walks the approval itself). The request is seeded approved here,
-        // so this check stays on what it proves: IssuedCards/Create takes its serial from HR.Core. Renew issues nothing since PLAN-46.
-        var design = await Db("idcard_db", $"SELECT \"Id\" FROM \"CardDesigns\" WHERE \"TenantId\"='{TenantA}' ORDER BY \"Id\" LIMIT 1;");
-        AcceptanceGate.RequireData(s.Recorder, Guid.TryParse(design, out _), "لا يوجد تصميم بطاقة", "No card design in idcard_db.");
-        var cardEmployee = Guid.NewGuid();
-        var approved = Guid.NewGuid();
-        await Db("idcard_db", $"""
-            INSERT INTO "CardRequests" ("Id", "EmployeeId", "RequestDate", "Purpose", "Status", "IsCancelled", "TenantId", "CreatedAt", "UpdatedAt", "WorkflowInstanceId", "SubmissionNo", "SubmittedAt", "DecidedAt")
-            VALUES ('{approved:D}', '{cardEmployee:D}', current_date, 0, 4, false, '{TenantA}', now(), now(), '{Guid.NewGuid():D}', 1, now(), now());
-            """);
-        await s["a-idcard"].PostAsync("card", "ui/idcard/IssuedCards/Create", "ui/idcard/IssuedCards/Create",
-            [new("CardRequestId", approved.ToString("D")), new("EmployeeId", cardEmployee.ToString("D")), new("CardDesignId", design),
-             new("IssuedAt", DamascusClock.Input(DateTime.UtcNow)), new("Status", "Active")]);
-        var serial = await Db("idcard_db", $"SELECT \"SerialNumber\" FROM \"IssuedCards\" WHERE \"EmployeeId\"='{cardEmployee:D}' ORDER BY \"CreatedAt\" DESC LIMIT 1;");
+        // PLAN-77 (P-11): the serial through the request's processing, for an employee hired for it by HR.Core's form: his automatic draft
+        // submitted, approved by another card officer and processed with a chosen design — no SQL insert of a request, no issue page.
+        var (cardEmployee, _, card) = await CardJourney.OwnCardAsync(s.Recorder, "37c");
+        var serial = await Db("idcard_db", $"SELECT \"SerialNumber\" FROM \"IssuedCards\" WHERE \"Id\"='{card:D}';");
+        Assert.False(string.IsNullOrWhiteSpace(serial), "The processed request has no card serial.");
         await AssertIssuedAsync("37c-card", serial, "IdCardSerial");
-        checks.Add(new { idCardSerial = serial });
+        checks.Add(new { idCardSerial = serial, cardEmployee });
 
         await s["a-it"].PostAsync("device", "ui/it-infra/UserDevices/Create", "ui/it-infra/UserDevices/Create",
             [new("AssignedTo", employee), new("DeviceType", "Laptop"), new("SerialNumber", $"INT37-{Guid.NewGuid():N}"[..20]), new("AssetTag", "PENDING"), new("Status", "InUse")]);
@@ -245,7 +236,7 @@ public class AcInt37ProductionWiringTests
         checks.Add(new { assetTag = asset });
 
         s.Steps("1. a-idcard issues a card, a-it registers a device, a-compliance opens a legal case, a-logistics-maker enters an asset.\n" +
-                "   (the card through IssuedCards/Create from a request seeded approved: since PLAN-46 a card comes only from an approved request).\n" +
+                "   (the card through its approved request's processing, for an employee hired by HR.Core's form: PLAN-77's one door).\n" +
                 "2. Each gets its number from HR.Core (svc-idcard / svc-it-infra / svc-compliance / svc-admin-logistics, scope hr-core.workflow) with one CodeIssuances row.");
         s.Checks(checks);
         s.Recorder.WriteResult("Pass");
