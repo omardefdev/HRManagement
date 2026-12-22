@@ -158,7 +158,7 @@ public partial class AcOps36VpsBootTests
             {
                 ["__RequestVerificationToken"] = await TokenAsync(maker, create),
                 ["EmployeeId"] = employee,
-                ["ActionType"] = "0",
+                // PLAN-76 (P-13): no type of the catalogue either; the inquiry's refusal is the one this check reads.
                 ["IssuedAt"] = DamascusClock.Input(DateTime.UtcNow),
                 ["Notes"] = $"إنذار خطي لتكرار التأخر عن الدوام — {token}"
             });

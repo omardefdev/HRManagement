@@ -114,7 +114,10 @@ public partial class ProductionWiringMatrixTests
             // PLAN-72: whether an employee may be moved (HR.Core) and has an open separation record (HR.Contracts), for HR.Movements only.
             "ServicePolicies.HrCoreMovementEligibilityS2S", "ServicePolicies.ContractsOpenSeparationS2S",
             // PLAN-73: Payroll's estimate of a transfer's pay effect and the grades in force, for HR.Movements only.
-            "ServicePolicies.PayrollMovementPreviewS2S"
+            "ServicePolicies.PayrollMovementPreviewS2S",
+            // PLAN-76: an employee's active service regime, for its callers of PLAN-42 and Compliance; the payroll blockers keep
+            // HrCoreInternalS2S, now Payroll alone.
+            "ServicePolicies.HrCoreActiveRegimeS2S"
         };
         var allClients = ServiceClientIds.All.Append(ServiceClientIds.Gateway).ToArray();
         var problems = new List<string>();

@@ -52,6 +52,7 @@ public class PayrollDbContext : TenantAwareDbContext
     public DbSet<EmployeePayProfileHistory> EmployeePayProfileHistories => Set<EmployeePayProfileHistory>();
     public DbSet<PayProfileChangeRequest> PayProfileChangeRequests => Set<PayProfileChangeRequest>();
     public DbSet<MovementPayEffect> MovementPayEffects => Set<MovementPayEffect>();
+    public DbSet<DisciplinaryDeductionSchedule> DisciplinaryDeductionSchedules => Set<DisciplinaryDeductionSchedule>();
     public DbSet<EmployeeBankAccount> EmployeeBankAccounts => Set<EmployeeBankAccount>();
     public DbSet<PayrollReferenceChangeRequest> PayrollReferenceChangeRequests => Set<PayrollReferenceChangeRequest>();
     public DbSet<PayrollRunApproval> PayrollRunApprovals => Set<PayrollRunApproval>();
@@ -446,6 +447,23 @@ public class PayrollDbContext : TenantAwareDbContext
             entity.HasIndex(e => new { e.State, e.EffectiveFrom });
             // The branch scope of lists.
             entity.HasIndex(e => e.OrgUnitId);
+            entity.ConfigureOptimisticConcurrency(this);
+        });
+
+        // PLAN-76 (P-7): one schedule per decision and agency — the claim of the effect's message; a tenant table (ER076_DeductionSchedule).
+        modelBuilder.Entity<DisciplinaryDeductionSchedule>(entity =>
+        {
+            entity.HasIndex(e => new { e.TenantId, e.ActionId })
+                .IsUnique()
+                .HasDatabaseName(PayrollChangeIndexNames.OneDisciplinarySchedule);
+            entity.HasIndex(e => new { e.TenantId, e.EmployeeId });
+            entity.Property(e => e.EffectJson).HasMaxLength(4000);
+            entity.Property(e => e.StandingEffectJson).HasMaxLength(4000);
+            entity.Property(e => e.SanctionName).HasMaxLength(200);
+            entity.Property(e => e.Notes).HasMaxLength(1000);
+            entity.Property(e => e.BaseSalary).HasPrecision(18, 2);
+            entity.Property(e => e.ScheduledTotal).HasPrecision(18, 2);
+            entity.Property(e => e.RefundAmount).HasPrecision(18, 2);
             entity.ConfigureOptimisticConcurrency(this);
         });
 

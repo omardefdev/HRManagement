@@ -24,6 +24,8 @@ public class DisciplinaryActionConsumerTests
         public string SourceSystem { get; init; } = "Test";
         public int PenaltyDays { get; init; }
         public Guid ActionId { get; init; }
+        public DisciplinaryEffectDto? Effect { get; init; }
+        public DateOnly? EffectFrom { get; init; }
     }
 
     [Fact]
@@ -58,11 +60,14 @@ public class DisciplinaryActionConsumerTests
         var message = new DisciplinaryMessage
         {
             EmployeeId = employeeId,
-            ActionType = "Suspension",
+            ActionType = "Other",
             ActionId = actionId,
-            PenaltyDays = 2,
             Notes = "test",
-            IssuedAt = DateTime.UtcNow
+            IssuedAt = DateTime.UtcNow,
+            // PLAN-76 (P-7): a typed effect — 10 % of the base for three months — scheduled once whatever the deliveries.
+            Effect = new DisciplinaryEffectDto("LAB-DED-10x3", "حسم 10 % لثلاثة أشهر", 2, "Minor", "SYR-LAW-50-2004", "137", true,
+                10m, 3, null, null, null, null, 12, 25m),
+            EffectFrom = DateOnly.FromDateTime(DateTime.UtcNow)
         };
 
         for (var i = 0; i < 2; i++)
@@ -78,6 +83,9 @@ public class DisciplinaryActionConsumerTests
 
         var adjustments = await db.PayrollAdjustments.Where(a => a.EmployeeId == employeeId).ToListAsync();
         Assert.Single(adjustments);
-        Assert.Single(db.DeductionRecords.Where(d => d.DeductionType == "DisciplinaryDeduction"));
+        Assert.Single(db.DisciplinaryDeductionSchedules.Where(x => x.ActionId == actionId));
+        var installments = db.DeductionRecords.Where(d => d.DeductionType == "DisciplinaryDeduction").ToList();
+        Assert.Equal(3, installments.Count);
+        Assert.All(installments, d => Assert.Equal(3000m, d.Amount));
     }
 }

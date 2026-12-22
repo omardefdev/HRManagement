@@ -165,6 +165,7 @@
     { "class": "AcSep60OutcomeSweepTests", "required": true, "group": "isolated" },
     { "class": "AcOps69ProductionRolesRlsTests", "required": true, "group": "isolated" },
     { "class": "AcMov72EligibilityOutageTests", "required": true, "group": "isolated" },
+    { "class": "AcEr76SanctionsTests", "required": true, "group": "isolated" },
     { "class": "AcSep62AccessClearanceTests", "required": true, "group": "identity" },
     { "class": "AcSep63SagaCompensationTests", "required": true, "group": "compensation" },
     { "class": "Ac01CentralTenantIsolationTests", "required": true, "group": "v1" },

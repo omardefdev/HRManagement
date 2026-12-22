@@ -12,6 +12,10 @@ public static class EmployeeLifecycleService
     /// <summary>PLAN-63 (§4, G-SEP-14): a service-ending status is left only by a rehire (or anonymized by the legal lifecycle).</summary>
     public const string LeaveOnlyByRehireMessage = "لا يُخرج من حالة منتهية الخدمة إلا بإعادة التعيين.";
 
+    /// <summary>PLAN-76 (P-8): a disciplinary suspension in force is lifted only by its return or an appeal, never by another source.</summary>
+    public static string DisciplinarySuspensionMessage(DateOnly until) =>
+        $"الموظف موقوف بقرار تأديبي حتى {until:yyyy-MM-dd}";
+
     public static string RehireRefusedMessage(EmploymentStatus from) =>
         $"لا تُتاح إعادة التعيين من الحالة «{from}»: تُعاد الحالات المنتهية بالفصل أو الاستقالة أو التقاعد فقط إلى «بانتظار التفعيل».";
 
@@ -56,6 +60,12 @@ public static class EmployeeLifecycleService
 
         if (!SourceAllows(source, newStatus))
             return (false, TerminalSourceMessage);
+
+        // PLAN-76 (P-8): nobody lifts a disciplinary suspension by hand (an edit, a correction, a medical decision): only its own source. A
+        // status that ends the service or the legal lifecycle's is not a lift: the separation journey and the legal lifecycle go on.
+        if (oldStatus == EmploymentStatus.Suspended && employee.DisciplinarySuspendedUntil is DateOnly until
+            && source != StatusChangeSource.DisciplinarySanction && !IsServiceEnding(newStatus) && !IsLegalLifecycle(newStatus))
+            return (false, DisciplinarySuspensionMessage(until));
 
         // PLAN-63 (§4): Rehire is the one way out of a service-ending status — Terminated, Resigned or Retired to PendingActivation, never
         // Deceased — whatever the override; and Rehire does nothing else. Anonymizing a terminal status stays the legal lifecycle's.

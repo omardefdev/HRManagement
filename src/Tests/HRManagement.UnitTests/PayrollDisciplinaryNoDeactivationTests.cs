@@ -36,7 +36,8 @@ public sealed class PayrollDisciplinaryNoDeactivationTests
     }
 
     private static Task HandleAsync(PayrollDbContext db, string type, int penaltyDays = 0, Guid? action = null) =>
-        new HandleDisciplinaryActionHandler(new PayrollRepository(db))
+        new HandleDisciplinaryActionHandler(new PayrollRepository(db),
+                new Payroll.Application.Services.DisciplinaryEffectScheduler(new PayrollRepository(db), new Payroll.Application.Services.PayrollCalendar(TimeProvider.System)))
             .Handle(new HandleDisciplinaryActionCommand(action ?? Guid.NewGuid(), Employee, type, penaltyDays, "قرار"), CancellationToken.None);
 
     [Fact]
@@ -60,10 +61,14 @@ public sealed class PayrollDisciplinaryNoDeactivationTests
         Assert.False(await db.EmployeePayProfileHistories.AnyAsync());
     }
 
+    /// <summary>
+    /// PLAN-76 (P-7): the pricing of <c>PenaltyDays</c> by a constant divisor is gone (it never ran: Compliance sends 0); a typed effect is
+    /// scheduled from <c>Effect</c> instead. The profile is still untouched.
+    /// </summary>
     [Theory]
     [InlineData("Suspension")]
     [InlineData("Dismissal")]
-    public async Task The_penalty_days_deduction_stays_and_the_profile_is_untouched(string type)
+    public async Task Penalty_days_price_nothing_and_the_profile_is_untouched(string type)
     {
         await using var db = CreateDb();
         var profile = await ActiveProfileAsync(db, Employee, 300000m);
@@ -72,9 +77,8 @@ public sealed class PayrollDisciplinaryNoDeactivationTests
 
         db.ChangeTracker.Clear();
         Assert.True((await db.EmployeePayProfiles.SingleAsync(p => p.Id == profile.Id)).IsActive);
-        var deduction = await db.DeductionRecords.SingleAsync();
-        Assert.Equal("DisciplinaryDeduction", deduction.DeductionType);
-        Assert.True(deduction.Amount > 0);
+        Assert.False(await db.DeductionRecords.AnyAsync());
+        Assert.Equal(0m, (await db.PayrollAdjustments.SingleAsync()).Amount);
     }
 
     [Fact]

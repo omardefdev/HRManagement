@@ -11,6 +11,7 @@ public interface IPayrollRepository
     IQueryable<EmployeePayProfileHistory> EmployeePayProfileHistories { get; }
     IQueryable<PayProfileChangeRequest> PayProfileChangeRequests { get; }
     IQueryable<MovementPayEffect> MovementPayEffects { get; }
+    IQueryable<DisciplinaryDeductionSchedule> DisciplinaryDeductionSchedules { get; }
     IQueryable<EmployeeBankAccount> EmployeeBankAccounts { get; }
     IQueryable<PayrollReferenceChangeRequest> PayrollReferenceChangeRequests { get; }
     IQueryable<SalaryScale> SalaryScales { get; }
@@ -73,6 +74,13 @@ public interface IPayrollRepository
     /// its settlement and the consumer that hears its clearance take it first, so one always sees the other's committed work.
     /// </summary>
     Task LockSeparationAsync(Guid separationRecordId, CancellationToken ct);
+
+    /// <summary>
+    /// PLAN-76 (review): one employee's disciplinary rows are written one decision at a time — the monthly cap and the days another suspension
+    /// prices are read and written under a lock on the employee held to the commit (PostgreSQL; nothing elsewhere). Returns the transaction
+    /// this call opened, which the caller commits after its save; null when one was already open, or the store is not PostgreSQL.
+    /// </summary>
+    Task<IDbContextTransaction?> LockEmployeeDisciplineAsync(Guid employeeId, CancellationToken ct);
 
     /// <summary>PLAN-54: a version with all of its tables and its editors, tracked for a change of the cycle or of a draft.</summary>
     Task<PayrollConfiguration?> GetFrameworkForUpdateAsync(Guid id, CancellationToken ct);

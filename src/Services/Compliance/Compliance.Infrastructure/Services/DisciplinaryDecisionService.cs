@@ -28,7 +28,7 @@ public sealed record DisciplinaryNotificationRequest(
 public sealed record DisciplinaryAppealRequest(AppealAppellant Appellant, string? RepresentativeName, Guid? RepresentationProofFileId, string? Grounds);
 
 /// <summary>What an appeal's decision carries (P-8).</summary>
-public sealed record DisciplinaryAppealDecisionRequest(AppealOutcome? Outcome, ActionType? SubstituteType, string? Reasoning);
+public sealed record DisciplinaryAppealDecisionRequest(AppealOutcome? Outcome, ActionType? SubstituteType, string? Reasoning, Guid? SubstituteSanctionTypeId = null);
 
 public sealed record DisciplinaryDecisionResult(bool Success, string? Error = null)
 {
@@ -203,9 +203,30 @@ public sealed class DisciplinaryDecisionService(
         var (participants, verified) = await ParticipantsAsync(action, ct);
         if (!verified)
             return DisciplinaryDecisionResult.Refused(ParticipantsUnknownMessage);
+        // PLAN-76 (P-6): a typed decision is modified to a lower rank of its own frozen version (the lowest cannot be modified); PLAN-75's
+        // order of the four words stays for an untyped one. The substitute's effect is frozen now.
+        var decided = SanctionEffectSnapshot.FromJson(action.EffectSnapshotJson);
+        SanctionEffectSnapshot? substitute = null;
         var error = DisciplinaryDecisionRules.CheckAppealDecider(decider, participants)
-            ?? (deciderEmployee is Guid employee && employee == await InvestigatorEmployeeAsync(action, ct) ? DisciplinaryDecisionRules.ParticipantMessage : null)
-            ?? DisciplinaryDecisionRules.CheckAppealOutcome(request.Outcome, action.ActionType, request.SubstituteType, request.Reasoning);
+            ?? (deciderEmployee is Guid employee && employee == await InvestigatorEmployeeAsync(action, ct) ? DisciplinaryDecisionRules.ParticipantMessage : null);
+        if (error is null && decided is null)
+            error = DisciplinaryDecisionRules.CheckAppealOutcome(request.Outcome, action.ActionType, request.SubstituteType, request.Reasoning);
+        if (error is null && decided is not null)
+        {
+            error = request.Outcome is null || !Enum.IsDefined(request.Outcome.Value) ? DisciplinaryDecisionRules.OutcomeMessage
+                : string.IsNullOrWhiteSpace(request.Reasoning) ? DisciplinaryDecisionRules.ReasoningMessage
+                : null;
+            if (error is null && request.Outcome == AppealOutcome.Modified)
+            {
+                var version = await db.DisciplinaryCatalogVersions.AsNoTracking().Include(v => v.Types)
+                    .FirstOrDefaultAsync(v => v.Id == decided.VersionId, ct);
+                var lighter = version?.Types.FirstOrDefault(t => t.Id == request.SubstituteSanctionTypeId);
+                error = SanctionCatalogRules.CheckSubstitute(decided.VersionId, decided.Rank, decided.LowestRank, lighter);
+                if (error is null)
+                    substitute = SanctionEffectSnapshot.Of(version!, lighter!);
+            }
+        }
+
         if (error is not null)
             return DisciplinaryDecisionResult.Refused(error);
 
@@ -228,7 +249,8 @@ public sealed class DisciplinaryDecisionService(
 
         var executedBefore = action.OutcomePublishedAt is not null || action.ApprovedBeforeEngine;
         appeal.Outcome = request.Outcome;
-        appeal.SubstituteType = request.Outcome == AppealOutcome.Modified ? request.SubstituteType : null;
+        appeal.SubstituteType = request.Outcome == AppealOutcome.Modified ? substitute?.ActionType ?? request.SubstituteType : null;
+        appeal.SubstituteSanctionTypeId = substitute?.TypeId;
         appeal.Reasoning = Bounded(request.Reasoning, 2000);
         appeal.DecidedBy = decider;
         appeal.DecidedAt = now;
@@ -241,7 +263,17 @@ public sealed class DisciplinaryDecisionService(
         else
         {
             if (request.Outcome == AppealOutcome.Modified)
-                action.EffectiveActionType = request.SubstituteType;
+            {
+                action.EffectiveActionType = substitute?.ActionType ?? request.SubstituteType;
+                if (substitute is not null)
+                {
+                    action.EffectiveSnapshotJson = substitute.ToJson();
+                    // PLAN-76 (P-10): an executed decision's standing effect counts its periods from the first effect's day.
+                    if (executedBefore && action.EffectFrom is DateOnly from)
+                        action.ErasureDueOn = substitute.ErasureMonths is int months ? from.AddMonths(months) : null;
+                }
+            }
+
             action.DecisionState = DisciplinaryDecisionState.Final;
             action.FinalAt = now;
             if (!executedBefore)
@@ -314,11 +346,15 @@ public sealed class DisciplinaryDecisionService(
     {
         if (action.OutcomePublishedAt is not null || action.ApprovedBeforeEngine)
             return;
-        await DisciplinaryApprovalOutcomeConsumer.StageActionTakenAsync(publish, action, ct);
+        await DisciplinaryApprovalOutcomeConsumer.StageActionTakenAsync(publish, action, Today(), ct);
         action.OutcomePublishedAt = clock.GetUtcNow().UtcDateTime;
     }
 
-    /// <summary>PLAN-76 consumes it. Its message id comes from the appeal, so a second copy is dropped whatever its path.</summary>
+    /// <summary>
+    /// PLAN-76 consumes it. Its message id comes from the appeal, so a second copy is dropped whatever its path. PLAN-76 (P-6): whether the
+    /// published effect carried a sanction of the catalogue, and the effect that stands — the substitute's for «modified»; none for «revoked»
+    /// or «upheld».
+    /// </summary>
     [StagesOutboxMessages]
     public static Task StageAppealDecidedAsync(
         IPublishEndpoint publish, DisciplinaryAppeal appeal, DisciplinaryAction action, bool effectPublished, CancellationToken ct) =>
@@ -333,7 +369,11 @@ public sealed class DisciplinaryDecisionService(
             SubstituteActionType = appeal.SubstituteType?.ToString(),
             EffectPublished = effectPublished,
             DecidedAt = appeal.DecidedAt ?? DateTime.UtcNow,
-            SourceSystem = "Compliance"
+            SourceSystem = "Compliance",
+            EffectHadSnapshot = effectPublished && action.EffectSnapshotJson is not null,
+            StandingEffect = appeal.Outcome == AppealOutcome.Modified
+                ? DisciplinaryApprovalOutcomeConsumer.ToDto(SanctionEffectSnapshot.FromJson(action.EffectiveSnapshotJson))
+                : null
         }, p => p.MessageId = DeterministicMessageId.For<IDisciplinaryAppealDecided>(appeal.Id), ct);
 
     private async Task<bool> RegisterAsync(Guid fileId, string entityType, Guid entityId, string field, CancellationToken ct)

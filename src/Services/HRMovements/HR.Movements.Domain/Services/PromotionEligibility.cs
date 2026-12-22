@@ -23,6 +23,9 @@ public sealed record PromotionGradeFact(DateOnly EnteredOn, bool Reliable);
 /// <summary>PLAN-74 (P-5, P-6): HR.Core's answer — a free funded position in the target grade (or the one held for this request).</summary>
 public sealed record PromotionVacancyFact(bool Available, string? PositionCode);
 
+/// <summary>PLAN-76 (P-9): a disciplinary sanction in force on the promotion's date, as HR.Core holds it (its name, day and block's last day).</summary>
+public sealed record PromotionSanctionFact(string SanctionName, DateOnly EffectFrom, DateOnly? PromotionBlockedUntil);
+
 /// <summary>
 /// PLAN-74 (P-5): the facts a check may ask, each of its owner (Payroll, HR.Core), asked only when a check needs it. Null: the owner
 /// could not be read — a failed check with its own text, never a pass.
@@ -34,6 +37,9 @@ public interface IPromotionFacts
     Task<DateOnly?> ServiceStartAsync(CancellationToken ct);
 
     Task<PromotionVacancyFact?> VacancyAsync(CancellationToken ct);
+
+    /// <summary>PLAN-76 (P-9): the sanctions in force on the promotion's date; null when HR.Core could not be read.</summary>
+    Task<IReadOnlyList<PromotionSanctionFact>?> SanctionsAsync(CancellationToken ct);
 }
 
 /// <summary>PLAN-74 (P-5): what a check is given — the request, its regime's rule from the pack (null: none), and the facts.</summary>
@@ -110,6 +116,14 @@ public static class PromotionEligibilityRules
     public const string VacancyRule = "منصب ممول شاغر في الدرجة المستهدفة";
     public const string NoVacancy = "لا منصب ممولاً شاغراً في الدرجة المستهدفة ضمن وحدة الموظف أو ما فوقها";
     public const string VacancyUnreadable = "تعذّر التحقق من المناصب الشاغرة في الملاك؛ لا يُقرَّر الترفيع";
+
+    public const string SanctionRule = "العقوبات التأديبية النافذة";
+    public const string SanctionRequired = "لا عقوبة نافذة تحجب الترفيع في تاريخه";
+    public const string SanctionUnreadable = "تعذّر التحقق من العقوبات التأديبية النافذة لدى الموارد البشرية؛ لا يُقرَّر الترفيع";
+    public const string SanctionSource = "سلّم العقوبات المنشور — PLAN-76";
+
+    public static string SanctionRefusal(string name, DateOnly issued, DateOnly until) =>
+        $"محجوب عن الترفيع بعقوبة «{name}» الصادرة في {issued:yyyy-MM-dd} حتى {until:yyyy-MM-dd}";
 
     public const string EvaluationRule = "التقييم السنوي";
     public const string EvaluationNotLinked = "شرط التقييم مفعَّل ولا مصدر تقييم مربوط بعد";
@@ -189,6 +203,37 @@ public sealed class VacancyCheck : IPromotionEligibilityCheck
         return vacancy.Available
             ? PromotionCheckOutcome.Pass(PromotionEligibilityRules.VacancyRule, $"المنصب {vacancy.PositionCode}", required, source)
             : PromotionCheckOutcome.Fail(PromotionEligibilityRules.VacancyRule, "لا منصب شاغر", required, source, PromotionEligibilityRules.NoVacancy);
+    }
+}
+
+/// <summary>
+/// PLAN-76 (P-9, G-ER-04): a disciplinary block in force refuses the promotion. HR.Core answers the sanctions in force on the promotion's
+/// effective date (not ended by an appeal, not erased); one whose promotion block covers that date refuses it, naming the sanction, its day and
+/// the block's last day. HR.Core that does not answer is a failed check, as PLAN-72's check refuses — never a pass.
+/// </summary>
+public sealed class ActiveSanctionCheck : IPromotionEligibilityCheck
+{
+    public async Task<PromotionCheckOutcome> CheckAsync(PromotionEligibilityContext context, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        var sanctions = await context.Facts.SanctionsAsync(ct);
+        if (sanctions is null)
+            return PromotionCheckOutcome.Fail(PromotionEligibilityRules.SanctionRule, "—", PromotionEligibilityRules.SanctionRequired,
+                PromotionEligibilityRules.SanctionSource, PromotionEligibilityRules.SanctionUnreadable);
+
+        var date = context.Request.EffectiveDate;
+        var blocking = sanctions
+            .Where(s => s.EffectFrom <= date && s.PromotionBlockedUntil is DateOnly until && until >= date)
+            .OrderByDescending(s => s.PromotionBlockedUntil)
+            .FirstOrDefault();
+        if (blocking is null)
+            return PromotionCheckOutcome.Pass(PromotionEligibilityRules.SanctionRule,
+                sanctions.Count == 0 ? "لا عقوبات نافذة" : $"{sanctions.Count} عقوبة نافذة لا تحجب الترفيع",
+                PromotionEligibilityRules.SanctionRequired, PromotionEligibilityRules.SanctionSource);
+
+        var refusal = PromotionEligibilityRules.SanctionRefusal(blocking.SanctionName, blocking.EffectFrom, blocking.PromotionBlockedUntil!.Value);
+        return PromotionCheckOutcome.Fail(PromotionEligibilityRules.SanctionRule, refusal, PromotionEligibilityRules.SanctionRequired,
+            PromotionEligibilityRules.SanctionSource, refusal);
     }
 }
 

@@ -31,7 +31,7 @@ public sealed class Er075InquiryRulesTests
         new(new DbContextOptionsBuilder<ComplianceDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
 
     private static DisciplinaryApprovalService Service(ComplianceDbContext db, FakeWorkflowApprovalClient engine) =>
-        new(db, engine, Mock.Of<IPublishEndpoint>(), NullLogger<DisciplinaryApprovalService>.Instance);
+        new(db, engine, Mock.Of<IPublishEndpoint>(), NullLogger<DisciplinaryApprovalService>.Instance, Er076Sanctions.Resolver(db));
 
     private static DisciplinaryInquiry Inquiry(Guid employee, DisciplinaryInquiryStatus status = DisciplinaryInquiryStatus.Closed) => new()
     {
@@ -55,6 +55,8 @@ public sealed class Er075InquiryRulesTests
             EmployeeId = employee,
             InquiryId = inquiryId,
             ActionType = ActionType.Warning,
+            // PLAN-76 (P-6): a decision names a type of the published (lab) catalogue.
+            SanctionTypeId = await Er076Sanctions.TypeIdAsync(db, Tenant, Er076Sanctions.Warn),
             IssuedAt = DateTime.UtcNow,
             ApprovalStatus = DisciplinaryApprovalStatus.Draft,
             CreatedBy = Creator
@@ -139,6 +141,8 @@ public sealed class Er075InquiryRulesTests
             EmployeeId = employee,
             InquiryId = inquiry.Id,
             ActionType = ActionType.Warning,
+            // PLAN-76 (P-6): a decision names a type of the published (lab) catalogue.
+            SanctionTypeId = await Er076Sanctions.TypeIdAsync(db, Tenant, Er076Sanctions.Warn),
             IssuedAt = DateTime.UtcNow,
             ApprovalStatus = DisciplinaryApprovalStatus.PendingApproval,
             WorkflowInstanceId = Guid.NewGuid(),
@@ -150,7 +154,7 @@ public sealed class Er075InquiryRulesTests
         db.DisciplinaryActions.Add(action);
         await db.SaveChangesAsync();
         var publish = new Mock<IPublishEndpoint>(MockBehavior.Strict);
-        var service = new DisciplinaryApprovalService(db, new FakeWorkflowApprovalClient(), publish.Object, NullLogger<DisciplinaryApprovalService>.Instance);
+        var service = new DisciplinaryApprovalService(db, new FakeWorkflowApprovalClient(), publish.Object, NullLogger<DisciplinaryApprovalService>.Instance, Er076Sanctions.Resolver(db));
 
         await service.ApplyOutcomeAsync(FakeWorkflowApprovalClient.Outcome("DisciplinaryAction", action.Id, action.WorkflowInstanceId.Value,
             WorkflowApprovalOutcomes.Approved, Tenant, Authority,
@@ -179,6 +183,7 @@ public sealed class Er075InquiryRulesTests
             EmployeeId = employee,
             InquiryId = inquiry.Id,
             ActionType = ActionType.Dismissal,
+            SanctionTypeId = await Er076Sanctions.TypeIdAsync(db, Tenant, Er076Sanctions.Dismiss),
             IssuedAt = DateTime.UtcNow,
             ApprovalStatus = DisciplinaryApprovalStatus.PendingApproval,
             WorkflowInstanceId = Guid.NewGuid(),
@@ -192,7 +197,7 @@ public sealed class Er075InquiryRulesTests
         db.DisciplinaryActions.Add(action);
         await db.SaveChangesAsync();
         var publish = new Mock<IPublishEndpoint>(MockBehavior.Strict);
-        var service = new DisciplinaryApprovalService(db, new FakeWorkflowApprovalClient(), publish.Object, NullLogger<DisciplinaryApprovalService>.Instance);
+        var service = new DisciplinaryApprovalService(db, new FakeWorkflowApprovalClient(), publish.Object, NullLogger<DisciplinaryApprovalService>.Instance, Er076Sanctions.Resolver(db));
         var outcome = new WorkflowOutcomeDecision(Tenant, "DisciplinaryAction", action.Id, action.WorkflowInstanceId.Value, "DISCIPLINARY-APPROVAL",
             WorkflowApprovalOutcomes.Approved, Authority, DateTime.UtcNow, null,
             [new(1, "compliance", Checker, "Approved", DateTime.UtcNow), new(2, "hr-management-approver", Authority, "Approved", DateTime.UtcNow)], null);

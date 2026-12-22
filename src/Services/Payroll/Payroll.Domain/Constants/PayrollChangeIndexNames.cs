@@ -9,6 +9,9 @@ public static class PayrollChangeIndexNames
     /// <summary>PLAN-73 (P-4): one pay effect row per movement request and agency.</summary>
     public const string OneMovementPayEffect = "IX_MovementPayEffects_OnePerRequest";
 
+    /// <summary>PLAN-76 (P-7): one disciplinary schedule per decision and agency — the claim of the effect's message.</summary>
+    public const string OneDisciplinarySchedule = "IX_DisciplinaryDeductionSchedules_OnePerDecision";
+
     /// <summary>One open reference change request per scale or grade.</summary>
     public const string OneOpenReferenceChange = "IX_PayrollReferenceChangeRequests_OneOpen";
 

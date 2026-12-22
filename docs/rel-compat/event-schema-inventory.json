@@ -290,7 +290,7 @@
       "schemaVersion": 1,
       "namespace": "HRManagement.MessageContracts.Events",
       "publisher": "Compliance",
-      "consumers": ["Payroll"],
+      "consumers": ["Payroll", "HR.Contracts", "HR.Core", "Records.Archive"],
       "category": "domain",
       "compatRule": "additive-only-minor",
       "idempotency": "ActionId"
@@ -301,7 +301,7 @@
       "schemaVersion": 1,
       "namespace": "HRManagement.MessageContracts.Events",
       "publisher": "Compliance",
-      "consumers": [],
+      "consumers": ["Payroll", "HR.Core", "Records.Archive", "HR.Contracts"],
       "category": "domain",
       "compatRule": "additive-only-minor",
       "idempotency": "AppealId"

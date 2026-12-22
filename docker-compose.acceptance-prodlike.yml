@@ -48,6 +48,8 @@ services:
       Attendance__Close__UnrecordedWorkingDays: "RequireComplete"
       Attendance__Corrections__LeaveEventsAfterClose: "AutoApply"
       Attendance__Calendar__WeeklyRestDays: "Friday,Saturday"
+      # PLAN-76 (P-8, P-11): the suspensions' return job passes every minute on this stack (60 by default), as the finality job does.
+      Discipline__SuspensionReturn__IntervalMinutes: "1"
       # PLAN-67 (G-UX-02, P-4): the CSP is enforced, as in every appsettings.Production.json.
       Security__CspMode: "Enforce"
       # PLAN-39 (section 4): the Data Protection guard and the HR.Core key-ring canary are enforced on this stack too.

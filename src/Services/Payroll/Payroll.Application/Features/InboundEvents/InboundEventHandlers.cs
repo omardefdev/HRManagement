@@ -597,39 +597,26 @@ public record HandleDisciplinaryActionCommand(
     Guid EmployeeId,
     string ActionType,
     int PenaltyDays,
-    string? Notes) : IRequest;
+    string? Notes,
+    HRManagement.MessageContracts.Events.DisciplinaryEffectDto? Effect = null,
+    DateOnly? EffectFrom = null,
+    Guid? TenantId = null) : IRequest;
 
-public class HandleDisciplinaryActionHandler(IPayrollRepository repository)
+/// <summary>
+/// The disciplinary action's receipt line (a zero adjustment marked <c>DisciplinaryAction-{id}</c>, which older classes, a server check and
+/// PLAN-61's repair read), and — PLAN-76 (P-7) — for a typed message its schedule and deduction rows, in the same save. The pricing of
+/// <c>PenaltyDays</c> by a constant divisor is gone: it never ran (<c>PenaltyDays</c> is always 0) and a day is the configuration's.
+/// </summary>
+public class HandleDisciplinaryActionHandler(IPayrollRepository repository, Services.DisciplinaryEffectScheduler scheduler)
     : IRequestHandler<HandleDisciplinaryActionCommand>
 {
     public async Task Handle(HandleDisciplinaryActionCommand request, CancellationToken cancellationToken)
     {
         var marker = $"DisciplinaryAction-{request.ActionId}";
-        var profile = await repository.GetActiveProfileAsync(request.EmployeeId, cancellationToken);
-
-        if (profile is not null && request.PenaltyDays > 0
-            && request.ActionType is "Suspension" or "Dismissal")
-        {
-            var config = await repository.GetActiveConfigurationAsync(cancellationToken);
-            decimal amount;
-            if (config?.ProrationDaysBasis == Domain.Enums.ProrationDaysBasis.Calendar30)
-            {
-                var divisor = config.DailyRateDivisor > 0 ? config.DailyRateDivisor : 30;
-                amount = PayrollPeriodRules.ProrateMonthlyAmount(profile.BaseSalary, divisor, request.PenaltyDays);
-            }
-            else
-            {
-                amount = PayrollPeriodRules.ProrateMonthlyAmount(profile.BaseSalary, 22, request.PenaltyDays);
-            }
-
-            await repository.AddAsync(new DeductionRecord
-            {
-                EmployeeId = request.EmployeeId,
-                DeductionType = "DisciplinaryDeduction",
-                Amount = amount,
-                Reason = $"خصم تأديبي ({request.PenaltyDays} يوم) — {request.ActionType} — {marker}"
-            }, cancellationToken);
-        }
+        // PLAN-76 (review): the employee's disciplinary rows one decision at a time (the cap's room, another suspension's days).
+        await using var opened = request.Effect is null
+            ? null
+            : await repository.LockEmployeeDisciplineAsync(request.EmployeeId, cancellationToken);
 
         // PLAN-61 (§3, G-ER-02, D-ER-4): a disciplinary action never touches the pay profile. A dismissal opens a separation Draft in
         // HR.Contracts; Payroll ends the pay only on ISeparationCompleted (its party of the separation).
@@ -641,7 +628,14 @@ public class HandleDisciplinaryActionHandler(IPayrollRepository repository)
             AdjustmentReason = $"إجراء تأديبي: {request.ActionType} — {request.Notes} — {marker}"
         }, cancellationToken);
 
+        // PLAN-76 (P-7): one schedule per typed decision (unique on it): a second delivery that raced past the inbox fails on the index,
+        // the whole save rolls back, and the redelivery is dropped by the inbox.
+        if (request.Effect is { } effect && request.EffectFrom is DateOnly effectFrom)
+            await scheduler.ScheduleAsync(request.ActionId, request.EmployeeId, request.TenantId, effect, effectFrom, cancellationToken);
+
         await repository.SaveChangesAsync(cancellationToken);
+        if (opened is not null)
+            await opened.CommitAsync(cancellationToken);
     }
 }
 

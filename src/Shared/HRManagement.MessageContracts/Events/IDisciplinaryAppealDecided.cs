@@ -32,5 +32,13 @@ public interface IDisciplinaryAppealDecided
 
     string SourceSystem { get; }
 
+    /// <summary>PLAN-76 (P-6): the effect published before the appeal carried a sanction of the catalogue (<see cref="IDisciplinaryActionTaken.Effect"/>):
+    /// the services that applied it bring it to <see cref="StandingEffect"/>. False for a decision from before PLAN-76.</summary>
+    bool EffectHadSnapshot => false;
+
+    /// <summary>PLAN-76 (P-6): the effect that stands after the appeal — the substitute's for «modified»; absent for «revoked» (nothing stands)
+    /// and for «upheld» (nothing changes).</summary>
+    DisciplinaryEffectDto? StandingEffect => null;
+
     int SchemaVersion => 1;
 }

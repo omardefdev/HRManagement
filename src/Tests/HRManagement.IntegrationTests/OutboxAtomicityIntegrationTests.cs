@@ -43,6 +43,7 @@ public class OutboxAtomicityIntegrationTests
         public IQueryable<EmployeePayProfileHistory> EmployeePayProfileHistories => _inner.EmployeePayProfileHistories;
         public IQueryable<PayProfileChangeRequest> PayProfileChangeRequests => _inner.PayProfileChangeRequests;
         public IQueryable<MovementPayEffect> MovementPayEffects => _inner.MovementPayEffects;
+        public IQueryable<DisciplinaryDeductionSchedule> DisciplinaryDeductionSchedules => _inner.DisciplinaryDeductionSchedules;
         public IQueryable<EmployeeBankAccount> EmployeeBankAccounts => _inner.EmployeeBankAccounts;
         public IQueryable<PayrollReferenceChangeRequest> PayrollReferenceChangeRequests => _inner.PayrollReferenceChangeRequests;
         public IQueryable<SalaryScale> SalaryScales => _inner.SalaryScales;
@@ -63,6 +64,8 @@ public class OutboxAtomicityIntegrationTests
         public Task<PayrollConfiguration?> GetGoverningConfigurationAsync(DateTime day, string regimeCode, CancellationToken ct) =>
             _inner.GetGoverningConfigurationAsync(day, regimeCode, ct);
         public Task LockSeparationAsync(Guid separationRecordId, CancellationToken ct) => _inner.LockSeparationAsync(separationRecordId, ct);
+        public Task<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction?> LockEmployeeDisciplineAsync(Guid employeeId, CancellationToken ct) =>
+            _inner.LockEmployeeDisciplineAsync(employeeId, ct);
         public IQueryable<PayslipDelivery> PayslipDeliveries => _inner.PayslipDeliveries;
         public IQueryable<PayGrade> PayGrades => _inner.PayGrades;
         public IQueryable<PayrollAuditRecord> PayrollAuditRecords => _inner.PayrollAuditRecords;

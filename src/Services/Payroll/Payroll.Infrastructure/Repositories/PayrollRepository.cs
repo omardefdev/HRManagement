@@ -20,6 +20,7 @@ public class PayrollRepository(PayrollDbContext db, IPayrollCalendar? calendar =
     public IQueryable<EmployeePayProfileHistory> EmployeePayProfileHistories => db.EmployeePayProfileHistories;
     public IQueryable<PayProfileChangeRequest> PayProfileChangeRequests => db.PayProfileChangeRequests;
     public IQueryable<MovementPayEffect> MovementPayEffects => db.MovementPayEffects;
+    public IQueryable<DisciplinaryDeductionSchedule> DisciplinaryDeductionSchedules => db.DisciplinaryDeductionSchedules;
     public IQueryable<EmployeeBankAccount> EmployeeBankAccounts => db.EmployeeBankAccounts;
     public IQueryable<PayrollReferenceChangeRequest> PayrollReferenceChangeRequests => db.PayrollReferenceChangeRequests;
     public IQueryable<SalaryScale> SalaryScales => db.SalaryScales;
@@ -113,6 +114,23 @@ public class PayrollRepository(PayrollDbContext db, IPayrollCalendar? calendar =
             return;
         var key = SeparationLockKey(separationRecordId);
         await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock({key})", ct);
+    }
+
+    public async Task<IDbContextTransaction?> LockEmployeeDisciplineAsync(Guid employeeId, CancellationToken ct)
+    {
+        if (!db.Database.IsNpgsql())
+            return null;
+        var opened = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(ct) : null;
+        var key = EmployeeDisciplineLockKey(employeeId);
+        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock({key})", ct);
+        return opened;
+    }
+
+    /// <summary>The employee's disciplinary lock key: the id's two halves, mixed with this lock's own salt.</summary>
+    public static long EmployeeDisciplineLockKey(Guid employeeId)
+    {
+        var bytes = employeeId.ToByteArray();
+        return BitConverter.ToInt64(bytes, 0) ^ BitConverter.ToInt64(bytes, 8) ^ 0x0D15C076_0D15C076L;
     }
 
     /// <summary>The separation's advisory lock key: its id's two halves, mixed with this lock's own salt.</summary>

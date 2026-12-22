@@ -42,6 +42,8 @@
                     // PLAN-74 (P-9): the grade HR.Core recorded from the last promotion, and the delegations.
                     var recordedGrade = ViewBag.RecordedGrade as HR.Core.Web.ViewModels.EmployeeRecordedGrade;
                     var delegations = ViewBag.Delegations as IReadOnlyList<HR.Core.Domain.Entities.DelegationRecord> ?? [];
+                    // PLAN-76 (P-8): the sanctions in force (shown to those who may change the status).
+                    var activeSanctions = ViewBag.ActiveSanctions as IReadOnlyList<HR.Core.Domain.Entities.ActiveSanction>;
                 }
                 @if (recordedGrade is not null)
                 {
@@ -57,6 +59,25 @@
                                 <li data-employee-delegation="@d.State">@d.HostOrg — @Html.HrDate(d.StartDate) إلى @Html.HrDate(d.EndDate) (@Html.HrEnumDisplay(d.State))</li>
                             }
                         </ul>
+                    </div>
+                }
+                @if (activeSanctions is not null)
+                {
+                    <div class="text-start small mt-2" data-employee-active-sanctions="@activeSanctions.Count">
+                        <strong>العقوبات النافذة</strong>
+                        @if (activeSanctions.Count == 0)
+                        {
+                            <p class="mb-0 text-muted">لا توجد عقوبات نافذة</p>
+                        }
+                        else
+                        {
+                            <ul class="mb-0">
+                                @foreach (var s in activeSanctions)
+                                {
+                                    <li data-active-sanction="@s.SanctionCode">@s.SanctionName — من @Html.HrDate(s.EffectFrom)@if (s.SuspensionLastDay is DateOnly last && s.SuspensionEndedOn is null) { <text> — موقوف حتى @Html.HrDate(last)</text> }@if (s.PromotionBlockedUntil is DateOnly blocked) { <text> — الترفيع محجوب حتى @Html.HrDate(blocked)</text> }@if (s.IsLab) { <text> (مختبري — ليست قيماً قانونية)</text> }</li>
+                                }
+                            </ul>
+                        }
                     </div>
                 }
                 <div class="mb-2">

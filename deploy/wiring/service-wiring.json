@@ -33,7 +33,7 @@
     "hr-core.service-regime.active-regimes": {
       "target": "hr-core-web", "method": "POST", "path": "/api/internal/service-regime/active-regimes",
       "controller": "src/Services/HRCore/HR.Core.Web/Controllers/ServiceRegimeInternalController.cs",
-      "serverPolicies": ["ServicePolicies.HrCoreInternalS2S"], "scope": "hr-core.lookup"
+      "serverPolicies": ["ServicePolicies.HrCoreActiveRegimeS2S"], "scope": "hr-core.lookup"
     },
     "hr-core.approval-delegations.active": {
       "target": "hr-core-web", "method": "GET", "path": "/api/internal/approval-delegations/active",
@@ -47,6 +47,11 @@
     },
     "hr-core.employees.lifecycle-flags": {
       "target": "hr-core-web", "method": "GET", "path": "/api/internal/employees/{employeeId}/lifecycle-flags",
+      "controller": "src/Services/HRCore/HR.Core.Web/Controllers/EmployeeLifecycleInternalController.cs",
+      "serverPolicies": ["ServicePolicies.HrCoreLifecycleS2S"], "scope": "hr-core.lookup"
+    },
+    "hr-core.employees.active-sanctions": {
+      "target": "hr-core-web", "method": "GET", "path": "/api/internal/employees/{employeeId}/active-sanctions",
       "controller": "src/Services/HRCore/HR.Core.Web/Controllers/EmployeeLifecycleInternalController.cs",
       "serverPolicies": ["ServicePolicies.HrCoreLifecycleS2S"], "scope": "hr-core.lookup"
     },
@@ -165,13 +170,7 @@
     "AddCandidateNotificationChannels": "external candidate e-mail / SMS providers, not a service of this system",
     "AddPayrollInfrastructure": "only its configuration-less branch (unit tests) registers the HR.Core lookup client by name; with a configuration it calls AddHrCoreLookupClient, which the matrix lists"
   },
-  "allowListExceptions": [
-    {
-      "policy": "ServicePolicies.HrCoreLifecycleS2S",
-      "clients": ["svc-hr-movements"],
-      "reason": "PLAN-42 section 7 names it with svc-hr-contracts: transfers will read the legal hold; it has no call yet."
-    }
-  ],
+  "allowListExceptions": [],
   "legalPacks": {
     "syr003-service-regimes-v1": { "source": "docs/syr/service-regimes.json", "publishPath": "seed-packs/syr003-service-regimes-v1/regimes.json" }
   },
@@ -260,6 +259,7 @@
         { "client": "AddHrCoreApprovalDelegationClient", "endpoint": "hr-core.approval-delegations.active", "scope": "hr-core.lookup" },
         { "client": "AddHrCoreAgencyDirectory", "endpoint": "hr-core.agencies.list", "scope": "hr-core.lookup" },
         { "client": "AddHrCoreMovementEligibilityClient", "endpoint": "hr-core.employees.movement-eligibility", "scope": "hr-core.lookup" },
+        { "client": "AddHrCoreMovementEligibilityClient", "endpoint": "hr-core.employees.active-sanctions", "scope": "hr-core.lookup" },
         { "client": "AddHrContractsOpenSeparationClient", "endpoint": "hr-contracts.employees.open-separation", "scope": "hr-contracts.lookup" },
         { "client": "AddPayrollMovementPayPreviewClient", "endpoint": "payroll.movement-pay-preview", "scope": "payroll.movement-preview" },
         { "client": "AddPayrollMovementPayPreviewClient", "endpoint": "payroll.movement-pay-preview.grades", "scope": "payroll.movement-preview" }
@@ -388,7 +388,7 @@
         "Integration__FileStorageBaseUrl": "http://file-storage-web:8080"
       },
       "scopes": ["hr-core.lookup", "hr-core.workflow", "dsar.subject.read", "dsar.subject.erase", "file-storage.references"],
-      "registrations": ["AddHrDsarDeletion", "AddComplianceDsarCollector", "AddHrFileReferenceClient", "AddHrCodeGeneration", "AddHrCoreLookupClient", "AddWorkflowApprovalClient", "AddHrCoreAgencyDirectory"],
+      "registrations": ["AddHrDsarDeletion", "AddComplianceDsarCollector", "AddHrFileReferenceClient", "AddHrCodeGeneration", "AddHrCoreLookupClient", "AddWorkflowApprovalClient", "AddHrCoreAgencyDirectory", "AddHrCoreActiveRegimeClient"],
       "calls": [
         { "client": "AddComplianceDsarCollector", "endpoint": "hr-core.dsar.subject", "scope": "dsar.subject.read" },
         { "client": "AddComplianceDsarCollector", "endpoint": "payroll.dsar.subject", "scope": "dsar.subject.read" },
@@ -400,9 +400,10 @@
         { "client": "AddWorkflowApprovalClient", "endpoint": "hr-core.workflow-instances.cancel", "scope": "hr-core.workflow" },
         { "client": "AddWorkflowApprovalClient", "endpoint": "hr-core.workflow-instances.external-status", "scope": "hr-core.workflow" },
         { "client": "AddHrFileReferenceClient", "endpoint": "file-storage.references", "scope": "file-storage.references" },
-        { "client": "AddHrCoreAgencyDirectory", "endpoint": "hr-core.agencies.list", "scope": "hr-core.lookup" }
+        { "client": "AddHrCoreAgencyDirectory", "endpoint": "hr-core.agencies.list", "scope": "hr-core.lookup" },
+        { "client": "AddHrCoreActiveRegimeClient", "endpoint": "hr-core.service-regime.active-regimes", "scope": "hr-core.lookup" }
       ],
-      "legalPacks": []
+      "legalPacks": ["syr003-service-regimes-v1"]
     },
     {
       "name": "auth-directory",

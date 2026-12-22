@@ -151,7 +151,7 @@ public partial class ProductionWiringMatrixTests
     [Fact]
     public void Every_service_that_reads_the_legal_pack_ships_and_checks_it()
     {
-        var reader = new Regex(@"\bServiceRegime(Separation|Movement|Promotion|Article159|Transition)Rules\.|\bServiceRegimeSeeder\b", RegexOptions.CultureInvariant);
+        var reader = new Regex(@"\bServiceRegime(Separation|Movement|Promotion|Article159|Transition|List)Rules\.|\bServiceRegimeSeeder\b", RegexOptions.CultureInvariant);
         var problems = new List<string>();
         foreach (var service in Matrix.Value.Services)
         {

@@ -147,7 +147,8 @@ public class DisciplinaryActionsController(
     IFileReferenceClient fileRefs,
     IHrCoreLookupClient hrCoreLookup,
     Compliance.Infrastructure.Services.DisciplinaryApprovalService approvals,
-    Compliance.Infrastructure.Services.DisciplinaryDecisionService decisions) : Controller
+    Compliance.Infrastructure.Services.DisciplinaryDecisionService decisions,
+    Compliance.Infrastructure.Services.DisciplinarySanctionResolver sanctions) : Controller
 {
     public const string NotEditableMessage = "يُعدَّل الإجراء وهو مسودة أو بعد رفضه فقط.";
     public const string UnknownTypeMessage = "نوع الإجراء غير معروف.";
@@ -195,8 +196,8 @@ public class DisciplinaryActionsController(
                 ModelState.AddModelError(nameof(input.InquiryId), refusal);
             if (DisciplinaryDecisionRules.CheckExpedited(input.ExpeditedExecution, input.ExpeditedReason) is { } expedited)
                 ModelState.AddModelError(nameof(input.ExpeditedReason), expedited);
-            if (!Enum.IsDefined(input.ActionType))
-                ModelState.AddModelError(nameof(input.ActionType), UnknownTypeMessage);
+            if (await PublishedTypeAsync(input.SanctionTypeId) is null)
+                ModelState.AddModelError(nameof(input.SanctionTypeId), Compliance.Infrastructure.Services.DisciplinarySanctionResolver.NotOfPublishedMessage);
         }
 
         if (!ModelState.IsValid)
@@ -210,7 +211,9 @@ public class DisciplinaryActionsController(
             Id = Guid.NewGuid(),
             InquiryId = inquiry!.Id,
             EmployeeId = inquiry.EmployeeId,
-            ActionType = input.ActionType,
+            // PLAN-76 (P-6): the four words follow the type (frozen again at the submission, with the employee's regime).
+            SanctionTypeId = input.SanctionTypeId,
+            ActionType = Compliance.Domain.Services.SanctionCatalogRules.ActionTypeOf((await PublishedTypeAsync(input.SanctionTypeId))!),
             IssuedAt = input.IssuedAt,
             Notes = input.Notes,
             ComplaintId = input.ComplaintId ?? inquiry.ComplaintId,
@@ -287,6 +290,20 @@ public class DisciplinaryActionsController(
         ViewBag.Inquiries = new SelectList(
             inquiries.Select(i => new { i.Id, Label = $"{i.Subject} — {names.GetValueOrDefault(i.EmployeeId, "غير متاح")}" }), "Id", "Label");
         ViewBag.Complaints = new SelectList(db.Complaints.AsNoTracking().Where(c => !c.IsCancelled).OrderByDescending(c => c.CreatedAt).Take(SearchFilterBase.LookupMaxPageSize).ToList(), "Id", "Subject");
+        // PLAN-76 (P-6): the types of the published catalogues of the agency; the submission takes the one of the employee's regime only.
+        var types = await sanctions.PublishedTypesAsync(decisions.Today());
+        ViewBag.SanctionTypes = new SelectList(
+            types.Select(t => new { t.Type.Id, Label = Compliance.Infrastructure.Services.DisciplinarySanctionResolver.Label(t.Version, t.Type) }), "Id", "Label");
+    }
+
+    /// <summary>A type of a published version that may serve a decision today (lab only under the two seed profiles), or null.</summary>
+    private async Task<DisciplinarySanctionType?> PublishedTypeAsync(Guid? typeId)
+    {
+        if (typeId is not Guid id)
+            return null;
+        var type = await db.DisciplinarySanctionTypes.AsNoTracking().Include(t => t.CatalogVersion)
+            .FirstOrDefaultAsync(t => t.Id == id && t.CatalogVersion!.State == CatalogVersionState.Published);
+        return type is not null && sanctions.Serves(type.CatalogVersion!, type, decisions.Today()) ? type : null;
     }
 
     [Authorize(Policy = HrManagementPolicies.ComplianceWrite)]
@@ -343,6 +360,12 @@ public class DisciplinaryActionsController(
             : null;
         ViewBag.Appeal = await db.DisciplinaryAppeals.AsNoTracking().FirstOrDefaultAsync(a => a.DisciplinaryActionId == id);
         ViewBag.Today = decisions.Today();
+        // PLAN-76 (P-6): the frozen sanction (and the standing one after a «modified» appeal); before the submission, the chosen type.
+        ViewBag.Snapshot = Compliance.Domain.Services.SanctionEffectSnapshot.FromJson(model.EffectSnapshotJson);
+        ViewBag.EffectiveSnapshot = Compliance.Domain.Services.SanctionEffectSnapshot.FromJson(model.EffectiveSnapshotJson);
+        ViewBag.ChosenType = model.EffectSnapshotJson is null && model.SanctionTypeId is Guid chosen
+            ? await db.DisciplinarySanctionTypes.AsNoTracking().Where(t => t.Id == chosen).Select(t => t.NameAr).FirstOrDefaultAsync()
+            : null;
         return View(model);
     }
 
@@ -378,7 +401,7 @@ public class DisciplinaryActionsController(
         return View(new DisciplinaryActionInput
         {
             InquiryId = model.InquiryId,
-            ActionType = model.ActionType,
+            SanctionTypeId = model.SanctionTypeId,
             IssuedAt = model.IssuedAt,
             Notes = model.Notes,
             ComplaintId = model.ComplaintId,
@@ -416,8 +439,8 @@ public class DisciplinaryActionsController(
                 ModelState.AddModelError(nameof(input.InquiryId), refusal);
             if (DisciplinaryDecisionRules.CheckExpedited(input.ExpeditedExecution, input.ExpeditedReason) is { } expedited)
                 ModelState.AddModelError(nameof(input.ExpeditedReason), expedited);
-            if (!Enum.IsDefined(input.ActionType))
-                ModelState.AddModelError(nameof(input.ActionType), UnknownTypeMessage);
+            if (await PublishedTypeAsync(input.SanctionTypeId) is null)
+                ModelState.AddModelError(nameof(input.SanctionTypeId), Compliance.Infrastructure.Services.DisciplinarySanctionResolver.NotOfPublishedMessage);
         }
 
         if (!ModelState.IsValid)
@@ -429,7 +452,8 @@ public class DisciplinaryActionsController(
         }
 
         entity.InquiryId = inquiry!.Id;
-        entity.ActionType = input.ActionType;
+        entity.SanctionTypeId = input.SanctionTypeId;
+        entity.ActionType = Compliance.Domain.Services.SanctionCatalogRules.ActionTypeOf((await PublishedTypeAsync(input.SanctionTypeId))!);
         entity.IssuedAt = input.IssuedAt;
         entity.Notes = input.Notes;
         entity.ComplaintId = input.ComplaintId;

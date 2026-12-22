@@ -57,6 +57,9 @@ internal sealed class Mov074HrCore : IHrCorePromotionFacts
 
     public int VacancyCalls { get; private set; }
 
+    /// <summary>PLAN-76 (P-9): the sanctions HR.Core holds in force (none by default).</summary>
+    public List<ActiveSanctionItem> Sanctions { get; } = [];
+
     public Task<DateOnly?> ServiceStartAsync(Guid employeeId, CancellationToken ct) =>
         Silent ? throw new HttpRequestException("HR.Core is silent") : Task.FromResult(ServiceStart);
 
@@ -68,6 +71,11 @@ internal sealed class Mov074HrCore : IHrCorePromotionFacts
             : Task.FromResult(new PromotionVacancyAnswer(employeeId, gradeCode, FreePosition is not null, FreePosition is null ? null : Guid.NewGuid(),
                 FreePosition, null, false));
     }
+
+    public Task<ActiveSanctionsAnswer> SanctionsAsync(Guid employeeId, DateOnly onDate, CancellationToken ct) =>
+        Silent
+            ? throw new HttpRequestException("HR.Core is silent")
+            : Task.FromResult(new ActiveSanctionsAnswer(employeeId, onDate, Sanctions.ToList()));
 }
 
 /// <summary>PLAN-74: the evaluator on the fakes, with the pack's three checks (and any extra one a test registers).</summary>

@@ -1,11 +1,11 @@
 using System.ComponentModel.DataAnnotations;
-using Compliance.Domain.Enums;
 
 namespace Compliance.Web.Models;
 
 /// <summary>
 /// PLAN-75 (P-4, P-9, G-ER-08): what the maker of a disciplinary decision enters. The employee is the inquiry's; the row's id, the approval's
-/// status and fields, the decision's state and the appeal are the server's, and are never read from a form.
+/// status and fields, the decision's state and the appeal are the server's, and are never read from a form. PLAN-76: the sanction's type by
+/// its id only — its version, snapshot, category and parameters are the server's.
 /// </summary>
 public sealed class DisciplinaryActionInput
 {
@@ -13,8 +13,10 @@ public sealed class DisciplinaryActionInput
     [Required(ErrorMessage = Compliance.Domain.Services.DisciplinaryInquiryRules.NoClosedInquiryMessage)]
     public Guid? InquiryId { get; set; }
 
-    [Display(Name = "نوع الإجراء")]
-    public ActionType ActionType { get; set; }
+    /// <summary>PLAN-76 (P-6): a type of the catalogue published for the employee's service regime; the four words are derived on the server.</summary>
+    [Display(Name = "نوع العقوبة")]
+    [Required(ErrorMessage = Compliance.Infrastructure.Services.DisciplinarySanctionResolver.TypeRequiredMessage)]
+    public Guid? SanctionTypeId { get; set; }
 
     [Display(Name = "تاريخ الإصدار")]
     public DateTime IssuedAt { get; set; }

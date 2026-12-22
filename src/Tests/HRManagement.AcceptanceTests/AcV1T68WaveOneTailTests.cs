@@ -197,8 +197,9 @@ public sealed partial class AcV1T68WaveOneTailTests
         Assert.Equal(0, allowed.Count(a => a.IsOpen));
         Assert.Equal(2, tempWrites);
         // PLAN-69 adds AC-OPS-69h's two (the planted row of an unknown agency and its removal), PLAN-71 AC-LVA-71h's one (requests without a
-        // transaction of their own), PLAN-75 AC-ER-75's one (a notified decision aged past its appeal window), indexed and hashed like these.
-        Assert.Equal(["AC-08-pre-migration-orphan", "AC-19-read-model-drift", "AC-ER-75-notification-aged", "AC-LVA-71-approved-without-transaction",
+        // transaction of their own), PLAN-75 AC-ER-75's one (a notified decision aged past its appeal window), PLAN-76 AC-ER-76's one (a
+        // sanction's dates moved back), indexed and hashed like these.
+        Assert.Equal(["AC-08-pre-migration-orphan", "AC-19-read-model-drift", "AC-ER-75-notification-aged", "AC-ER-76-sanction-aged", "AC-LVA-71-approved-without-transaction",
                 "AC-OPS-69-unknown-agency-row", "AC-OPS-69-unknown-agency-row-remove"],
             fixtures.Select(f => f.name).Order(StringComparer.Ordinal));
         Assert.All(fixtures, f => Assert.Equal(f.sha256, f.onDisk));
