@@ -10,7 +10,7 @@ Started (UTC): 2026-12-22T17:31:05Z
 | P1 one door, in service, one active card | done (c87816ed, 1a1f9b4e) |
 | P2 every step from the page | done (afdafaad) |
 | P3 a hire without a card | done |
-| P4 acceptance class, older tests, stack, review | pending |
+| P4 acceptance class, older tests, stack, review | done (8d5a5ea7, f18cc4c6, cb6691d5) |
 | P5 release, push, demo, merge | pending |
 
 ## P0 (2026-12-22)
@@ -104,6 +104,26 @@ Started (UTC): 2026-12-22T17:31:05Z
 - **Stand-still from 19:13 UTC: on battery at 30 %** (unplugged since about 18:50, 63 % then): no image build and no stack start until
   the charger is back (the rule of the prompt). **Resumed 19:27 UTC** on AC (battery 17 %): 14 min stood still. The network also dropped
   about 19:20 (EAI_AGAIN): the independent review's run stopped and was resumed.
+
+- Independent review (subagent, given the prompt and the diff): one serious defect — **IssuedCard had no concurrency token**, so two
+  steps on one card at once (two revocations, a revocation and the expiry job, a replacement and a revocation, the separation party and a
+  revocation) could overwrite each other and stage a second `ICardRevoked`. Fixed: xmin on IssuedCard (the migration regenerated
+  before the migrator was built), every lifecycle step refuses a changed card by its text, the expiry pass waits for its next run; a
+  PostgreSQL test of two revocations at once. Smaller: an urgent report stays open only while its card can be revoked; the replacement
+  button shows only when accepted; Edit only on an active card; a second open replacement is not submitted; a request processed twice
+  at once gets its own text; a comment. Committed cb6691d5. Left as doubtful (reported): an Admin who made a hire can complete its
+  identity item (the policy decides, as the prompt says); a lost card stays lost when its employee gets a new (non-replacement) card.
+- Images after the fixes: idcard 180 s; the migrator 3,428 s (NuGet timeouts, a load of 13-15). Stack + classes started 20:41:53 UTC:
+  the acceptance job on the prod-like profile with the images built here, the stages main, isolated, s2s42, identity and compensation,
+  and this plan's class with the six older classes it adapted (log `artifacts/plan77/stack-run.log`). AC-INT-37b needs the Playwright journey, which does not run here: expected blocked.
+
+- First stack start (20:41) failed: RabbitMQ unhealthy at a load of 10-13 (a known flap here); reset, waited for a load under 4, restarted
+  20:55. **Stack + classes: `acceptance-job: PASS`** (stack 1250 s): prodLike-main 12/12 (AC-IDA-77a–f, AC-POL-49) 283 s;
+  AC-INT-37 8/8 159 s; AC-WF-46 9/9 193 s; identity (AC-SEP-62) 8/8 676 s; compensation (AC-SEP-63) 8/8 448 s; s2s42 (AC-WF-46j) 1/1
+  49 s. AC-IDA-77's evidence (local, not committed): 77a serial ID-2026-0000003 with its CodeIssuances row, 1825 days, one ICardIssued,
+  the hire's item `card:ID-2026-0000003`. The job took its stack down.
+
+## P5
 
 ## Next step
 
