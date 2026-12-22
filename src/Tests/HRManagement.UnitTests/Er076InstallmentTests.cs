@@ -103,6 +103,31 @@ public sealed class Er076InstallmentTests
     }
 
     [Fact]
+    public void Days_another_suspension_already_prices_are_not_priced_again()
+    {
+        // Review of PLAN-76: ten days from 5 January, five of which (5–9) another suspension prices: five days on either basis.
+        var start = new DateOnly(2027, 1, 5);
+        bool Other(DateOnly d) => d >= start && d <= start.AddDays(4);
+        var calendar = DisciplinaryDeductionPlanner.Suspension(300_000m, start, 10, 0m, true, 30, (_, _) => 0, None, Round2, excluded: Other);
+        Assert.Equal(5, Assert.Single(calendar.Rows).Days);
+        Assert.Equal(50_000m, calendar.Total);
+
+        int Working(DateOnly from, DateOnly to) => PayrollPeriodRules.CountWorkingDays(from, to, config: null, extraHolidays: null);
+        var working = DisciplinaryDeductionPlanner.Suspension(300_000m, start, 10, 0m, false, 30, Working, None, Round2, excluded: Other);
+        var free = Working(start.AddDays(5), start.AddDays(9));
+        Assert.Equal(free, Assert.Single(working.Rows).Days);
+        Assert.Equal(Round2(300_000m / Working(January, new DateOnly(2027, 1, 31)) * free), working.Total);
+
+        // A gap in the middle: the days on both sides of it are priced.
+        bool Middle(DateOnly d) => d >= start.AddDays(3) && d <= start.AddDays(5);
+        Assert.Equal(7, Assert.Single(DisciplinaryDeductionPlanner.Suspension(300_000m, start, 10, 0m, true, 30, (_, _) => 0, None, Round2,
+            excluded: Middle).Rows).Days);
+
+        // Every day priced elsewhere: no row.
+        Assert.Empty(DisciplinaryDeductionPlanner.Suspension(300_000m, start, 10, 0m, true, 30, (_, _) => 0, None, Round2, excluded: _ => true).Rows);
+    }
+
+    [Fact]
     public void A_suspension_month_whose_run_is_calculated_is_due_in_the_next_open_month()
     {
         var plan = DisciplinaryDeductionPlanner.Suspension(300_000m, new DateOnly(2027, 1, 25), 10, 0m, true, 30, (_, _) => 0, m => m == January, Round2);

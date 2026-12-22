@@ -48,17 +48,27 @@ public sealed class Er076SanctionEffectsTests
     }
 
     [Fact]
-    public void A_suspensions_days_run_to_its_last_day_or_to_the_day_an_appeal_lifted_it()
+    public void A_suspensions_days_run_to_its_last_day_or_to_the_day_before_it_ended()
     {
-        var row = new ActiveSanction { EffectFrom = Day, SuspensionLastDay = Day.AddDays(9) };
+        var row = new ActiveSanction { EffectFrom = Day, SuspensionLastDay = Day.AddDays(9), SuspensionApplied = true };
+        Assert.Equal((Day, Day.AddDays(9)), row.SuspendedDays());
+
+        row.SuspensionEndedOn = Day.AddDays(10);
         Assert.Equal((Day, Day.AddDays(9)), row.SuspendedDays());
 
         row.SuspensionEndedOn = Day.AddDays(4);
         Assert.Equal((Day, Day.AddDays(3)), row.SuspendedDays());
 
+        // Review of PLAN-76: an appeal shortened it to three days on its sixth day — he was away five days, and those five are counted.
+        var shortened = new ActiveSanction { EffectFrom = Day, SuspensionLastDay = Day.AddDays(2), SuspensionApplied = true, SuspensionEndedOn = Day.AddDays(5) };
+        Assert.Equal((Day, Day.AddDays(4)), shortened.SuspendedDays());
+
         row.SuspensionEndedOn = Day;
         Assert.Null(row.SuspendedDays());
         Assert.Null(new ActiveSanction { EffectFrom = Day }.SuspendedDays());
+
+        // A sanction that suspended nobody (he was not in service) took no day.
+        Assert.Null(new ActiveSanction { EffectFrom = Day, SuspensionLastDay = Day.AddDays(9) }.SuspendedDays());
     }
 
     [Fact]

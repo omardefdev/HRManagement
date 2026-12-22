@@ -15,7 +15,9 @@ namespace HR.Contracts.Infrastructure.Consumers;
 /// (its source is the decision) is cancelled with that reason while it is still a draft; one that moved on is flagged for a person — an open
 /// intervention on the record, as PLAN-63 flags a post-completion issue, and the record's <c>PostCompletionIssue</c> once it completed. An
 /// executed separation is never reversed by the system: its reversal is a rehire (PLAN-63's path, by a person). Applies to decisions from
-/// before PLAN-76 too. A typed decision whose separation is not here yet throws: the effect's message is on its way.
+/// before PLAN-76 too. A dismissal that met the employee's open record (another cause's) opened none: its reference is one of that record's
+/// later sources, and the record is flagged, never cancelled — it is another cause's. A dismissal with no record at all (the request was
+/// refused for good: the service had already ended) leaves nothing to do: logged, never retried.
 /// </summary>
 public sealed class DisciplinaryDismissalAppealConsumer(
     ContractsDbContext db,
@@ -37,10 +39,21 @@ public sealed class DisciplinaryDismissalAppealConsumer(
 
         var record = await db.SeparationRecords.FirstOrDefaultAsync(
             r => r.SourceKind == SeparationSourceKind.Compliance && r.SourceEntityId == m.ActionId, context.CancellationToken);
+        var joined = false;
         if (record is null)
         {
-            if (m.EffectHadSnapshot)
-                throw new InvalidOperationException("The dismissal's separation is not here yet: the effect's message comes first.");
+            var reference = $"DisciplinaryAction:{m.ActionId:D}";
+            record = await db.SeparationRecords
+                .Where(r => r.LaterSourceReferences != null && r.LaterSourceReferences.Contains(reference))
+                .OrderByDescending(r => r.CreatedAt)
+                .FirstOrDefaultAsync(context.CancellationToken);
+            joined = record is not null;
+        }
+
+        if (record is null)
+        {
+            logger.LogWarning("Appeal {AppealId} changed dismissal {ActionId}, which opened no separation record: nothing to cancel.",
+                m.AppealId, m.ActionId);
             return;
         }
 
@@ -48,7 +61,7 @@ public sealed class DisciplinaryDismissalAppealConsumer(
         if (record.Status == SeparationStatus.Cancelled)
             return;
 
-        if (record.Status == SeparationStatus.Draft)
+        if (record.Status == SeparationStatus.Draft && !joined)
         {
             var (ok, error) = await mediator.Send(new CancelSeparationCommand(record.Id, reason, null), context.CancellationToken);
             if (!ok)

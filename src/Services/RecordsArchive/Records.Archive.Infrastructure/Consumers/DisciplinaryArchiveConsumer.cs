@@ -22,6 +22,17 @@ public sealed class DisciplinaryArchiveConsumer(
 {
     public const string SourceType = "disciplinary-decision";
 
+    /// <summary>The index that keeps one item per source (<c>ArchiveDbContext</c>).</summary>
+    public const string OnePerSourceIndex = "IX_ArchiveItems_OnePerSource";
+
+    /// <summary>
+    /// A unique violation of <paramref name="index"/> alone (PostgreSQL names it); a store that names none (SQLite, in tests) by the code only.
+    /// </summary>
+    public static bool IsViolationOf(DbUpdateException exception, string index) =>
+        exception.InnerException is Npgsql.PostgresException postgres
+            ? postgres.SqlState == Npgsql.PostgresErrorCodes.UniqueViolation && string.Equals(postgres.ConstraintName, index, StringComparison.Ordinal)
+            : HRManagement.ServiceDefaults.IntegrationMessageInboxExtensions.IsUniqueViolation(exception);
+
     public async Task Consume(ConsumeContext<IDisciplinaryActionTaken> context)
     {
         var m = context.Message;
@@ -44,9 +55,10 @@ public sealed class DisciplinaryArchiveConsumer(
         {
             await db.SaveChangesAsync(context.CancellationToken);
         }
-        catch (DbUpdateException ex) when (HRManagement.ServiceDefaults.IntegrationMessageInboxExtensions.IsUniqueViolation(ex))
+        catch (DbUpdateException ex) when (IsViolationOf(ex, OnePerSourceIndex))
         {
-            // A second copy at the same moment: the source's index keeps the first item; this delivery is done.
+            // A second copy at the same moment: the source's index keeps the first item; this delivery is done. Any other refusal (another
+            // index, row-level security) is not a duplicate: it propagates.
             db.Entry(item).State = EntityState.Detached;
             return;
         }
@@ -88,6 +100,9 @@ public static class DisciplinaryArchiveClassification
     public const string NameAr = "ملف التحقيق";
     public const int RetentionYears = 20;
 
+    /// <summary>The index that keeps one classification per agency and code (<c>ArchiveDbContext</c>).</summary>
+    public const string AgencyCodeIndex = "IX_DocumentClassifications_TenantId_Code";
+
     public static async Task<DocumentClassification> EnsureAsync(ArchiveDbContext db, CancellationToken ct)
     {
         var existing = await db.DocumentClassifications.FirstOrDefaultAsync(c => c.Code == Code, ct);
@@ -108,7 +123,7 @@ public static class DisciplinaryArchiveClassification
             await db.SaveChangesAsync(ct);
             return created;
         }
-        catch (DbUpdateException ex) when (HRManagement.ServiceDefaults.IntegrationMessageInboxExtensions.IsUniqueViolation(ex))
+        catch (DbUpdateException ex) when (DisciplinaryArchiveConsumer.IsViolationOf(ex, AgencyCodeIndex))
         {
             db.Entry(created).State = EntityState.Detached;
             return await db.DocumentClassifications.FirstAsync(c => c.Code == Code, ct);

@@ -34,7 +34,8 @@ public sealed record DisciplinaryRevision(decimal Refund, IReadOnlyList<PlannedD
 /// it is not written (a note says so); nothing moves to a later month.</item>
 /// <item><b>A suspension's unpaid days:</b> for each calendar month it touches, its days in that month × the day's wage × (100 − the pay kept)
 /// ÷ 100. The day's wage is the configuration's, as an absent day is priced: on the 30-day basis the base ÷ the divisor and calendar days;
-/// otherwise the base ÷ the month's working days, and the suspension's working days in it. Not under the cap.</item>
+/// otherwise the base ÷ the month's working days, and the suspension's working days in it. Not under the cap. A day another of the
+/// employee's suspensions already prices (<c>excluded</c>) is not priced again: overlapping suspensions cost one day's wage a day.</item>
 /// <item><b>The month:</b> a row is due in its own month; when a regular run of that month is already calculated, in the first later month
 /// that has none. One decision's installments stay one a month, in order.</item>
 /// </list>
@@ -125,7 +126,8 @@ public static class DisciplinaryDeductionPlanner
         Func<DateOnly, DateOnly, int> workingDays,
         Func<DateOnly, bool> calculated,
         Func<decimal, decimal> round,
-        DateOnly? earliestDue = null)
+        DateOnly? earliestDue = null,
+        Func<DateOnly, bool>? excluded = null)
     {
         var rows = new List<PlannedDisciplinaryRow>();
         if (baseSalary <= 0 || days <= 0 || payKeptPercent >= 100)
@@ -143,12 +145,12 @@ public static class DisciplinaryDeductionPlanner
             decimal wage;
             if (calendar30)
             {
-                priced = to.DayNumber - from.DayNumber + 1;
+                priced = Segments(from, to, excluded).Sum(seg => seg.To.DayNumber - seg.From.DayNumber + 1);
                 wage = dailyRateDivisor > 0 ? baseSalary / dailyRateDivisor : 0m;
             }
             else
             {
-                priced = workingDays(from, to);
+                priced = Segments(from, to, excluded).Sum(seg => workingDays(seg.From, seg.To));
                 var inMonth = workingDays(month, last);
                 wage = inMonth > 0 ? baseSalary / inMonth : 0m;
             }
@@ -162,6 +164,55 @@ public static class DisciplinaryDeductionPlanner
         }
 
         return new DisciplinaryDeductionPlan(rows, []);
+    }
+
+    /// <summary>The runs of consecutive days of [<paramref name="from"/>, <paramref name="to"/>] that <paramref name="excluded"/> leaves.</summary>
+    private static IEnumerable<(DateOnly From, DateOnly To)> Segments(DateOnly from, DateOnly to, Func<DateOnly, bool>? excluded)
+    {
+        if (excluded is null)
+        {
+            yield return (from, to);
+            yield break;
+        }
+
+        DateOnly? start = null;
+        for (var day = from; day <= to; day = day.AddDays(1))
+        {
+            if (excluded(day))
+            {
+                if (start is DateOnly open)
+                    yield return (open, day.AddDays(-1));
+                start = null;
+            }
+            else
+            {
+                start ??= day;
+            }
+        }
+
+        if (start is DateOnly last)
+            yield return (last, to);
+    }
+
+    /// <summary>
+    /// The review of PLAN-76: an appeal never makes a penalty heavier, so the standing effect of one kind never asks more than the original of
+    /// that kind asked (<paramref name="maxTotal"/>; zero when the original had none — a suspension an appeal adds is not priced). The rows are
+    /// kept in order and the last one cut to what is left.
+    /// </summary>
+    public static DisciplinaryDeductionPlan TrimTo(DisciplinaryDeductionPlan plan, decimal maxTotal)
+    {
+        var rows = new List<PlannedDisciplinaryRow>();
+        var left = Math.Max(0m, maxTotal);
+        foreach (var row in plan.Rows)
+        {
+            if (left <= 0)
+                break;
+            var amount = Math.Min(row.Amount, left);
+            rows.Add(amount == row.Amount ? row : row with { Amount = amount });
+            left -= amount;
+        }
+
+        return new DisciplinaryDeductionPlan(rows, plan.Notes);
     }
 
     /// <summary>

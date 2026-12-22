@@ -76,7 +76,10 @@ public sealed class DisciplinaryEffectScheduler(IPayrollRepository repository, I
         }
 
         if (effect.SuspensionDays is int days && days > 0)
-            rows.AddRange(Suspension(baseSalary, effectFrom, days, effect.SuspensionPayPercent ?? 0m, config, pricing).Rows);
+        {
+            var priced = await OtherSuspensionDaysAsync(employeeId, actionId, before: null, ct);
+            rows.AddRange(Suspension(baseSalary, effectFrom, days, effect.SuspensionPayPercent ?? 0m, config, pricing, priced).Rows);
+        }
 
         var count = rows.Count(r => r.Kind == DisciplinaryRowKind.Installment);
         foreach (var row in rows)
@@ -132,8 +135,15 @@ public sealed class DisciplinaryEffectScheduler(IPayrollRepository repository, I
                 DisciplinaryDeductionPlanner.MonthOf(schedule.EffectFrom), _ => false, _ => 0m, pricing.Round)
             : none;
         var standingSuspension = standing is { SuspensionDays: int days } && days > 0
-            ? Suspension(schedule.BaseSalary, schedule.EffectFrom, days, standing.SuspensionPayPercent ?? 0m, config, pricing with { Calculated = _ => false })
+            ? Suspension(schedule.BaseSalary, schedule.EffectFrom, days, standing.SuspensionPayPercent ?? 0m, config, pricing with { Calculated = _ => false },
+                await OtherSuspensionDaysAsync(schedule.EmployeeId, actionId, before: schedule, ct))
             : none;
+        // An appeal never makes a penalty heavier: each kind of the standing effect asks at most what the original of that kind asked (none
+        // when it had none — a suspension or a deduction an appeal adds is not priced).
+        standingInstallments = DisciplinaryDeductionPlanner.TrimTo(standingInstallments,
+            existing.Where(r => r.Kind == DisciplinaryRowKind.Installment).Sum(r => r.Amount));
+        standingSuspension = DisciplinaryDeductionPlanner.TrimTo(standingSuspension,
+            existing.Where(r => r.Kind == DisciplinaryRowKind.SuspensionDays).Sum(r => r.Amount));
         var already = await InstallmentsByMonthAsync(schedule.EmployeeId, actionId, ct);
         var cap = standing?.MonthlyCapPercent ?? 0m;
         var revision = DisciplinaryDeductionPlanner.Revise(existing, standingInstallments, standingSuspension, schedule.BaseSalary, cap,
@@ -151,9 +161,8 @@ public sealed class DisciplinaryEffectScheduler(IPayrollRepository repository, I
             {
                 EmployeeId = schedule.EmployeeId,
                 Amount = revision.Refund,
-                AdjustmentReason = $"استرداد حسم تأديبي بعد الاستئناف — {schedule.SanctionName} — {RefundReference(actionId, appealId)}",
-                ApprovalStatus = ManualInputApprovalStatus.Approved,
-                Origin = ManualInputOrigin.System
+                // Approved and of the system by the entity's defaults (PLAN-54: only the manual input commands set them).
+                AdjustmentReason = $"استرداد حسم تأديبي بعد الاستئناف — {schedule.SanctionName} — {RefundReference(actionId, appealId)}"
             };
             if (schedule.TenantId != Guid.Empty)
                 refund.TenantId = schedule.TenantId;
@@ -179,9 +188,8 @@ public sealed class DisciplinaryEffectScheduler(IPayrollRepository repository, I
             SourceReference = SourceReference(actionId, row.Kind, row.Kind == DisciplinaryRowKind.Installment ? row.DueMonth : row.SourceMonth),
             Reason = row.Kind == DisciplinaryRowKind.Installment
                 ? Truncate($"{sanctionName} — القسط {row.Number} من {Math.Max(installments, row.Number)}", 200)
-                : Truncate(string.Create(CultureInfo.InvariantCulture, $"{sanctionName} — أيام الوقف غير المدفوعة ({row.Days} يوم) — {row.SourceMonth:yyyy-MM}"), 200),
-            ApprovalStatus = ManualInputApprovalStatus.Approved,
-            Origin = ManualInputOrigin.System
+                : Truncate(string.Create(CultureInfo.InvariantCulture, $"{sanctionName} — أيام الوقف غير المدفوعة ({row.Days} يوم) — {row.SourceMonth:yyyy-MM}"), 200)
+            // Approved and of the system by the entity's defaults (PLAN-54: only the manual input commands set them).
         };
         if (tenantId != Guid.Empty)
             record.TenantId = tenantId;
@@ -189,14 +197,61 @@ public sealed class DisciplinaryEffectScheduler(IPayrollRepository repository, I
     }
 
     private DisciplinaryDeductionPlan Suspension(
-        decimal baseSalary, DateOnly start, int days, decimal kept, PayrollConfiguration? config, Pricing pricing) =>
+        decimal baseSalary, DateOnly start, int days, decimal kept, PayrollConfiguration? config, Pricing pricing, Func<DateOnly, bool>? priced) =>
         DisciplinaryDeductionPlanner.Suspension(baseSalary, start, days, kept,
             config?.ProrationDaysBasis == ProrationDaysBasis.Calendar30,
             config is { DailyRateDivisor: > 0 } c ? c.DailyRateDivisor : 30,
             (from, to) => PayrollPeriodRules.CountWorkingDays(from, to, config,
                 PayrollRunCalculationSupport.BuildHolidaySet(from, to, pricing.Holidays)),
             pricing.Calculated,
-            pricing.Round);
+            pricing.Round,
+            excluded: priced);
+
+    /// <summary>
+    /// The review of PLAN-76: the days the employee's other suspensions already price, so an overlap is priced once — by the suspension
+    /// scheduled first. A schedule counts while it priced its days (a base, a suspension not on full pay) and was not revoked; a revised one by
+    /// the standing days, never more than its original's. <paramref name="before"/>: only the schedules made before it (an appeal's revision
+    /// keeps the order the first pricing followed); null: all of them. Null when there is none.
+    /// </summary>
+    private async Task<Func<DateOnly, bool>?> OtherSuspensionDaysAsync(
+        Guid employeeId, Guid exceptAction, DisciplinaryDeductionSchedule? before, CancellationToken ct)
+    {
+        var others = await repository.DisciplinaryDeductionSchedules.AsNoTracking()
+            .Where(s => s.EmployeeId == employeeId && s.ActionId != exceptAction && s.BaseSalary > 0
+                && (s.State == DisciplinaryScheduleState.Scheduled || s.State == DisciplinaryScheduleState.Revised))
+            .Select(s => new { s.Id, s.CreatedAt, s.EffectFrom, s.EffectJson, s.StandingEffectJson, s.RevisedByAppealId })
+            .ToListAsync(ct);
+        var windows = new List<(DateOnly From, DateOnly To)>();
+        foreach (var other in others)
+        {
+            if (before is not null
+                && (other.CreatedAt > before.CreatedAt || (other.CreatedAt == before.CreatedAt && other.Id.CompareTo(before.Id) >= 0)))
+                continue;
+            var original = ReadEffect(other.EffectJson);
+            if (original is not { SuspensionDays: int days } || days <= 0 || (original.SuspensionPayPercent ?? 0m) >= 100m)
+                continue;
+            if (other.RevisedByAppealId is not null)
+                days = Math.Min(days, ReadEffect(other.StandingEffectJson)?.SuspensionDays ?? 0);
+            if (days > 0)
+                windows.Add((other.EffectFrom, other.EffectFrom.AddDays(days - 1)));
+        }
+
+        return windows.Count == 0 ? null : day => windows.Any(w => day >= w.From && day <= w.To);
+    }
+
+    private static DisciplinaryEffectDto? ReadEffect(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+            return null;
+        try
+        {
+            return JsonSerializer.Deserialize<DisciplinaryEffectDto>(json, Json);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
 
     private sealed record Pricing(Func<DateOnly, bool> Calculated, Func<decimal, decimal> Round, IReadOnlyList<OfficialHoliday> Holidays);
 

@@ -106,6 +106,9 @@ public sealed class DisciplinarySanctionService(
 
         var today = Today();
         var originalLast = row.SuspensionLastDay;
+        var originalPromotion = row.PromotionBlockedUntil;
+        var originalRaise = row.RaiseBlockedUntil;
+        var originalErasure = row.ErasureDueOn;
         row.RevisedByAppealId = appealId;
         row.RevisionOutcome = Bounded(outcome, 16);
         if (standing is null)
@@ -117,12 +120,19 @@ public sealed class DisciplinarySanctionService(
         else
         {
             Take(row, standing);
+            // An appeal never makes a penalty heavier: it adds no block and lengthens none, and never puts the erasure later.
+            row.PromotionBlockedUntil = Earlier(originalPromotion, row.PromotionBlockedUntil);
+            row.RaiseBlockedUntil = Earlier(originalRaise, row.RaiseBlockedUntil);
+            row.ErasureDueOn = originalErasure is DateOnly erasure && (row.ErasureDueOn is null || row.ErasureDueOn > erasure)
+                ? erasure
+                : row.ErasureDueOn;
         }
 
-        // The days he was suspended stay on the row (they left his attendance); a standing effect with no suspension ends it today.
+        // Nor does it add a suspension or lengthen one. The days he was suspended stay on the row (they left his attendance); a standing
+        // effect with no suspension ends it today.
         var standingLast = standing?.SuspensionDays is int days && days > 0 ? row.EffectFrom.AddDays(days - 1) : (DateOnly?)null;
-        if (originalLast is not null && standingLast is null)
-            row.SuspensionLastDay = originalLast;
+        standingLast = Earlier(originalLast, standingLast);
+        row.SuspensionLastDay = standingLast ?? originalLast;
 
         // A suspension the standing effect does not hold (none, or one whose last day has already passed) is lifted at once.
         var holdsToday = standingLast is DateOnly last && last >= today;
@@ -244,11 +254,15 @@ public sealed class DisciplinarySanctionService(
     }
 
     private static string Bounded(string value, int max) => value.Length <= max ? value : value[..max];
+
+    /// <summary>The standing day, never later than the original's; none when the original had none.</summary>
+    private static DateOnly? Earlier(DateOnly? original, DateOnly? standing) =>
+        original is not DateOnly first || standing is not DateOnly second ? null : (second < first ? second : first);
 }
 
 /// <summary>
-/// PLAN-76 (P-8): the days a suspension took from each employee's working days in a period — up to its last day, or to the day an appeal
-/// lifted it — so an agency that counts unrecorded days as absence does not deduct them a second time (Payroll prices them as unpaid days).
+/// PLAN-76 (P-8): the days a suspension took from each employee's working days in a period — to the day before it ended (its return, or
+/// an appeal's lift), or to its last day while it lasts (<see cref="ActiveSanction.SuspendedDays"/>) — so an agency that counts unrecorded days as absence does not deduct them a second time (Payroll prices them as unpaid days).
 /// The two places that compute an attendance summary give the calculator <see cref="SuspensionFreeCalendar"/>; the calculator is unchanged.
 /// </summary>
 public static class DisciplinarySuspendedDays
@@ -257,7 +271,8 @@ public static class DisciplinarySuspendedDays
         HRCoreDbContext db, IReadOnlyCollection<Guid> employeeIds, DateOnly periodStart, DateOnly periodEnd, CancellationToken ct = default)
     {
         var rows = await db.ActiveSanctions.AsNoTracking()
-            .Where(s => employeeIds.Contains(s.EmployeeId) && s.SuspensionLastDay != null && s.EffectFrom <= periodEnd && s.SuspensionLastDay >= periodStart)
+            .Where(s => employeeIds.Contains(s.EmployeeId) && s.SuspensionApplied && s.SuspensionLastDay != null && s.EffectFrom <= periodEnd
+                && (s.SuspensionLastDay >= periodStart || s.SuspensionEndedOn > periodStart))
             .ToListAsync(ct);
         var result = new Dictionary<Guid, IReadOnlySet<DateOnly>>();
         foreach (var group in rows.GroupBy(r => r.EmployeeId))

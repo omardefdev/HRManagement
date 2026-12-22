@@ -64,6 +64,8 @@ public class OutboxAtomicityIntegrationTests
         public Task<PayrollConfiguration?> GetGoverningConfigurationAsync(DateTime day, string regimeCode, CancellationToken ct) =>
             _inner.GetGoverningConfigurationAsync(day, regimeCode, ct);
         public Task LockSeparationAsync(Guid separationRecordId, CancellationToken ct) => _inner.LockSeparationAsync(separationRecordId, ct);
+        public Task<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction?> LockEmployeeDisciplineAsync(Guid employeeId, CancellationToken ct) =>
+            _inner.LockEmployeeDisciplineAsync(employeeId, ct);
         public IQueryable<PayslipDelivery> PayslipDeliveries => _inner.PayslipDeliveries;
         public IQueryable<PayGrade> PayGrades => _inner.PayGrades;
         public IQueryable<PayrollAuditRecord> PayrollAuditRecords => _inner.PayrollAuditRecords;

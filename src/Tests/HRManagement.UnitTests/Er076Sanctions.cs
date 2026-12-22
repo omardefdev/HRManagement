@@ -45,16 +45,24 @@ internal static class Er076Sanctions
             .FirstAsync();
     }
 
-    internal sealed class FakeControls(params CatalogException[] exceptions) : ILegalControlCatalogProvider
+    /// <summary>A catalog of <paramref name="exceptions"/> and of <paramref name="controls"/> (none by default).</summary>
+    internal sealed class FakeControls(CatalogException[] exceptions, CatalogControl[]? controls = null) : ILegalControlCatalogProvider
     {
+        public FakeControls(params CatalogException[] exceptions)
+            : this(exceptions, null)
+        {
+        }
+
         public LegalControlOptions Options { get; } = new();
-        public ControlCatalogDocument Catalog { get; } = new() { Exceptions = [.. exceptions] };
+        public ControlCatalogDocument Catalog { get; } = new() { Exceptions = [.. exceptions], Controls = [.. controls ?? []] };
         public LegislativeWatchStamp? WatchStamp => null;
         public string ReleaseProfile => "Interim";
 
-        public CatalogControl? GetControl(string requirementId) => null;
+        public CatalogControl? GetControl(string requirementId) =>
+            Catalog.Controls.FirstOrDefault(c => string.Equals(c.RequirementId, requirementId, StringComparison.OrdinalIgnoreCase));
 
-        public IReadOnlyList<CatalogControl> GetControlsByDomain(string domain) => [];
+        public IReadOnlyList<CatalogControl> GetControlsByDomain(string domain) =>
+            [.. Catalog.Controls.Where(c => string.Equals(c.Domain, domain, StringComparison.OrdinalIgnoreCase))];
 
         public CatalogException? GetException(string exceptionId) =>
             Catalog.Exceptions.FirstOrDefault(e => string.Equals(e.ExceptionId, exceptionId, StringComparison.OrdinalIgnoreCase));

@@ -63,12 +63,16 @@ public class ActiveSanction : AuditableEntity
     [MaxLength(300)]
     public string? Note { get; set; }
 
-    /// <summary>The days the suspension took from the employee's working days: [effect's day, min(last day, the day it ended − 1)].</summary>
+    /// <summary>
+    /// The days the suspension took from the employee's working days: from the effect's day to the day before it ended — by its return, or by
+    /// an appeal that lifted it (a suspension an appeal shortened after its new last day counts the days he was in fact away) — and to its last
+    /// day while it lasts. None when it suspended nobody (<see cref="SuspensionApplied"/>).
+    /// </summary>
     public (DateOnly From, DateOnly To)? SuspendedDays()
     {
-        if (SuspensionLastDay is not DateOnly last)
+        if (!SuspensionApplied || SuspensionLastDay is not DateOnly last)
             return null;
-        var to = SuspensionEndedOn is DateOnly ended && ended.AddDays(-1) < last ? ended.AddDays(-1) : last;
+        var to = SuspensionEndedOn is DateOnly ended ? ended.AddDays(-1) : last;
         return to < EffectFrom ? null : (EffectFrom, to);
     }
 

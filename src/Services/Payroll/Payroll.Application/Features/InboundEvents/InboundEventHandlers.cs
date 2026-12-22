@@ -613,6 +613,10 @@ public class HandleDisciplinaryActionHandler(IPayrollRepository repository, Serv
     public async Task Handle(HandleDisciplinaryActionCommand request, CancellationToken cancellationToken)
     {
         var marker = $"DisciplinaryAction-{request.ActionId}";
+        // PLAN-76 (review): the employee's disciplinary rows one decision at a time (the cap's room, another suspension's days).
+        await using var opened = request.Effect is null
+            ? null
+            : await repository.LockEmployeeDisciplineAsync(request.EmployeeId, cancellationToken);
 
         // PLAN-61 (§3, G-ER-02, D-ER-4): a disciplinary action never touches the pay profile. A dismissal opens a separation Draft in
         // HR.Contracts; Payroll ends the pay only on ISeparationCompleted (its party of the separation).
@@ -630,6 +634,8 @@ public class HandleDisciplinaryActionHandler(IPayrollRepository repository, Serv
             await scheduler.ScheduleAsync(request.ActionId, request.EmployeeId, request.TenantId, effect, effectFrom, cancellationToken);
 
         await repository.SaveChangesAsync(cancellationToken);
+        if (opened is not null)
+            await opened.CommitAsync(cancellationToken);
     }
 }
 

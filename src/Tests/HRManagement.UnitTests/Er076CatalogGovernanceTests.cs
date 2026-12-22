@@ -213,8 +213,16 @@ public sealed class Er076CatalogGovernanceTests
 
     private static DisciplinaryLegalSourceValidator Gate() =>
         new(LegislationRegisterPack.Parse(Register), new Er076Sanctions.FakeControls(
-            new CatalogException { ExceptionId = "EXC-DISC-1", Status = "Active", ExpiresOn = "2027-01-31" },
-            new CatalogException { ExceptionId = "EXC-DISC-OFF", Status = "Closed", ExpiresOn = "2027-12-31" }));
+            [
+                new CatalogException { ExceptionId = "EXC-DISC-1", Status = "Active", ExpiresOn = "2027-01-31", LinkedRequirementIds = ["CTRL-DISC-1"] },
+                new CatalogException { ExceptionId = "EXC-DISC-OFF", Status = "Closed", ExpiresOn = "2027-12-31", LinkedRequirementIds = ["CTRL-DISC-1"] },
+                new CatalogException { ExceptionId = "EXC-PAY-1", Status = "Active", ExpiresOn = "2027-01-31", LinkedRequirementIds = ["CTRL-PAY-1"] },
+                new CatalogException { ExceptionId = "EXC-UNLINKED", Status = "Active", ExpiresOn = "2027-01-31" },
+            ],
+            [
+                new CatalogControl { RequirementId = "CTRL-DISC-1", Domain = DisciplinaryLegalSourceValidator.DisciplineDomain, Title = "د" },
+                new CatalogControl { RequirementId = "CTRL-PAY-1", Domain = "payroll", Title = "ر" },
+            ]));
 
     private static readonly DateOnly Today = new(2026, 12, 22);
 
@@ -241,6 +249,37 @@ public sealed class Er076CatalogGovernanceTests
 
         var closed = Type("D", 2, SanctionCategory.Minor, deduction: 10m, months: 3, source: "SRC-PLACEHOLDER", exception: "EXC-DISC-OFF");
         Assert.StartsWith(DisciplinaryLegalSourceValidator.GateMessage, gate.CheckForPublish(closed, Today));
+    }
+
+    [Fact]
+    public void An_exception_grounds_a_sanction_only_when_it_is_linked_to_a_control_of_discipline()
+    {
+        // Review of PLAN-76: an active exception signed for another matter (a payroll control, or none) grounds no sanction's effect.
+        var gate = Gate();
+        foreach (var other in new[] { "EXC-PAY-1", "EXC-UNLINKED" })
+        {
+            var cited = Type("D", 2, SanctionCategory.Minor, deduction: 10m, months: 3, source: "SRC-PLACEHOLDER", exception: other);
+            Assert.StartsWith(DisciplinaryLegalSourceValidator.GateMessage, gate.CheckForPublish(cited, Today));
+            Assert.False(gate.EffectStands(cited, Today));
+        }
+    }
+
+    [Fact]
+    public void No_exception_of_the_shipped_catalog_grounds_a_sanction_today()
+    {
+        // The repository's STR-002 catalog has no control of discipline: its active exceptions (Law 50's among them) ground no effect, so a
+        // real catalogue publishes types without an effect only until the owner certifies the text or signs an exception about discipline.
+        var path = RepoPaths.Resolve("docs", "str-legal", "control-catalog.json");
+        var document = System.Text.Json.JsonSerializer.Deserialize<ControlCatalogDocument>(System.IO.File.ReadAllText(path),
+            new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true, ReadCommentHandling = System.Text.Json.JsonCommentHandling.Skip })!;
+        var gate = new DisciplinaryLegalSourceValidator(LegislationRegisterPack.Load(),
+            new Er076Sanctions.FakeControls([.. document.Exceptions], [.. document.Controls]));
+        Assert.Contains(document.Exceptions, e => e.ExceptionId == "EX-STR2-LAW50-UNCERTIFIED" && e.Status == "Active");
+        foreach (var exception in document.Exceptions)
+        {
+            var cited = Type("D", 2, SanctionCategory.Minor, deduction: 10m, months: 3, exception: exception.ExceptionId);
+            Assert.StartsWith(DisciplinaryLegalSourceValidator.GateMessage, gate.CheckForPublish(cited, Today));
+        }
     }
 
     [Fact]

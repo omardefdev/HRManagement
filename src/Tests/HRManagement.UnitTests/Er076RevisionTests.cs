@@ -82,4 +82,22 @@ public sealed class Er076RevisionTests
         Assert.Equal(January, asked.SourceMonth);
         Assert.Equal(January.AddMonths(1), asked.DueMonth);
     }
+
+    [Fact]
+    public void A_standing_effect_is_trimmed_to_what_the_original_of_its_kind_asked()
+    {
+        // Review of PLAN-76: an appeal never makes a penalty heavier — 20 % × 2 (400 000) standing for an original of 300 000 asks 300 000,
+        // the rows kept in order and the last one cut; an original that asked nothing of a kind leaves nothing of it.
+        var heavier = DisciplinaryDeductionPlanner.Installments(1_000_000m, 20m, 2, 25m, January, _ => false, _ => 0m, Round2);
+        var trimmed = DisciplinaryDeductionPlanner.TrimTo(heavier, 300_000m);
+        Assert.Equal([200_000m, 100_000m], trimmed.Rows.Select(r => r.Amount));
+        Assert.Equal([1, 2], trimmed.Rows.Select(r => r.Number));
+        Assert.Empty(DisciplinaryDeductionPlanner.TrimTo(heavier, 0m).Rows);
+        Assert.Equal(heavier.Rows, DisciplinaryDeductionPlanner.TrimTo(heavier, 1_000_000m).Rows);
+
+        // Through the revision: nothing applied, the standing effect asks what the original asked at most.
+        var revision = Revise([Installment(1, 100_000m, false), Installment(2, 100_000m, false), Installment(3, 100_000m, false)], trimmed);
+        Assert.Equal(0m, revision.Refund);
+        Assert.Equal(300_000m, revision.Remaining.Sum(r => r.Amount));
+    }
 }

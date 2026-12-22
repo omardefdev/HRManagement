@@ -397,7 +397,10 @@ public class DisciplinaryActionTakenConsumer(IMediator mediator, PayrollDbContex
 /// before PLAN-76 (no snapshot) and an upheld appeal change nothing here. Before the effect's message the schedule is missing: the handler
 /// throws, and the bus delivers this message again.
 /// </summary>
-public class DisciplinaryAppealDecidedConsumer(PayrollDbContext db, Payroll.Application.Services.DisciplinaryEffectScheduler scheduler)
+public class DisciplinaryAppealDecidedConsumer(
+    PayrollDbContext db,
+    Payroll.Application.Services.DisciplinaryEffectScheduler scheduler,
+    Payroll.Application.Abstractions.IPayrollRepository repository)
     : IConsumer<IDisciplinaryAppealDecided>
 {
     public async Task Consume(ConsumeContext<IDisciplinaryAppealDecided> context)
@@ -410,8 +413,12 @@ public class DisciplinaryAppealDecidedConsumer(PayrollDbContext db, Payroll.Appl
             return;
 
         var standing = string.Equals(m.Outcome, "Revoked", StringComparison.Ordinal) ? null : m.StandingEffect;
+        // The employee's disciplinary rows one decision at a time (the cap's room, another suspension's days), to the commit.
+        await using var opened = await repository.LockEmployeeDisciplineAsync(m.EmployeeId, context.CancellationToken);
         await scheduler.ReviseAsync(m.ActionId, m.AppealId, standing, context.CancellationToken);
         await db.SaveChangesAsync(context.CancellationToken);
+        if (opened is not null)
+            await opened.CommitAsync(context.CancellationToken);
         await db.TryRecordAsync(context, nameof(DisciplinaryAppealDecidedConsumer), context.CancellationToken);
     }
 }
