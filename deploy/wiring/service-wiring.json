@@ -33,7 +33,7 @@
     "hr-core.service-regime.active-regimes": {
       "target": "hr-core-web", "method": "POST", "path": "/api/internal/service-regime/active-regimes",
       "controller": "src/Services/HRCore/HR.Core.Web/Controllers/ServiceRegimeInternalController.cs",
-      "serverPolicies": ["ServicePolicies.HrCoreInternalS2S"], "scope": "hr-core.lookup"
+      "serverPolicies": ["ServicePolicies.HrCoreActiveRegimeS2S"], "scope": "hr-core.lookup"
     },
     "hr-core.approval-delegations.active": {
       "target": "hr-core-web", "method": "GET", "path": "/api/internal/approval-delegations/active",
@@ -388,7 +388,7 @@
         "Integration__FileStorageBaseUrl": "http://file-storage-web:8080"
       },
       "scopes": ["hr-core.lookup", "hr-core.workflow", "dsar.subject.read", "dsar.subject.erase", "file-storage.references"],
-      "registrations": ["AddHrDsarDeletion", "AddComplianceDsarCollector", "AddHrFileReferenceClient", "AddHrCodeGeneration", "AddHrCoreLookupClient", "AddWorkflowApprovalClient", "AddHrCoreAgencyDirectory"],
+      "registrations": ["AddHrDsarDeletion", "AddComplianceDsarCollector", "AddHrFileReferenceClient", "AddHrCodeGeneration", "AddHrCoreLookupClient", "AddWorkflowApprovalClient", "AddHrCoreAgencyDirectory", "AddHrCoreActiveRegimeClient"],
       "calls": [
         { "client": "AddComplianceDsarCollector", "endpoint": "hr-core.dsar.subject", "scope": "dsar.subject.read" },
         { "client": "AddComplianceDsarCollector", "endpoint": "payroll.dsar.subject", "scope": "dsar.subject.read" },
@@ -400,7 +400,8 @@
         { "client": "AddWorkflowApprovalClient", "endpoint": "hr-core.workflow-instances.cancel", "scope": "hr-core.workflow" },
         { "client": "AddWorkflowApprovalClient", "endpoint": "hr-core.workflow-instances.external-status", "scope": "hr-core.workflow" },
         { "client": "AddHrFileReferenceClient", "endpoint": "file-storage.references", "scope": "file-storage.references" },
-        { "client": "AddHrCoreAgencyDirectory", "endpoint": "hr-core.agencies.list", "scope": "hr-core.lookup" }
+        { "client": "AddHrCoreAgencyDirectory", "endpoint": "hr-core.agencies.list", "scope": "hr-core.lookup" },
+        { "client": "AddHrCoreActiveRegimeClient", "endpoint": "hr-core.service-regime.active-regimes", "scope": "hr-core.lookup" }
       ],
       "legalPacks": ["syr003-service-regimes-v1"]
     },

@@ -66,6 +66,9 @@ builder.Services.AddServiceRegimePackCheck(builder.Configuration, builder.Enviro
 builder.Services.AddSingleton<Compliance.Infrastructure.Legal.ILegislationRegister>(_ => Compliance.Infrastructure.Legal.LegislationRegisterPack.Load());
 builder.Services.AddScoped<Compliance.Infrastructure.Legal.DisciplinaryLegalSourceValidator>();
 builder.Services.AddScoped<Compliance.Infrastructure.Services.DisciplinaryCatalogService>();
+// PLAN-76 (P-6): a decision names a type of the catalogue of the employee's regime, which HR.Core answers (active-regimes, its own policy).
+builder.Services.AddHrCoreActiveRegimeClient(builder.Configuration);
+builder.Services.AddScoped<Compliance.Infrastructure.Services.DisciplinarySanctionResolver>();
 var startSeedProfile = SeedProfileResolver.Resolve(builder.Configuration, builder.Environment);
 builder.Services.AddSingleton(new Compliance.Infrastructure.Services.DisciplinaryLabCatalogPolicy(
     startSeedProfile is SeedProfile.Demo or SeedProfile.Acceptance));

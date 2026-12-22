@@ -46,7 +46,7 @@ public sealed class Wf046DisciplinaryApprovalTests
             .Callback<object, IPipe<PublishContext<IDisciplinaryActionTaken>>, CancellationToken>((values, _, _) => published.Add(values))
             .Returns(Task.CompletedTask);
         return (new DisciplinaryApprovalService(db, engine ?? new FakeWorkflowApprovalClient(), publish.Object,
-            NullLogger<DisciplinaryApprovalService>.Instance), published);
+            NullLogger<DisciplinaryApprovalService>.Instance, Er076Sanctions.Resolver(db)), published);
     }
 
     private static async Task<DisciplinaryAction> ActionAsync(
@@ -73,6 +73,8 @@ public sealed class Wf046DisciplinaryApprovalTests
             EmployeeId = inquiry.EmployeeId,
             InquiryId = inquiry.Id,
             ActionType = ActionType.Warning,
+            // PLAN-76 (P-6): a decision names a type of the published (lab) catalogue.
+            SanctionTypeId = await Er076Sanctions.TypeIdAsync(db, Tenant, Er076Sanctions.Warn),
             IssuedAt = DateTime.UtcNow,
             ApprovalStatus = status,
             ApprovedBeforeEngine = beforeEngine,
@@ -121,7 +123,7 @@ public sealed class Wf046DisciplinaryApprovalTests
         Assert.Equal("DISCIPLINARY-APPROVAL", start.WorkflowCode);
         Assert.Equal($"DisciplinaryAction:{action.Id:D}:1", start.IdempotencyKey);
         Assert.Equal([Creator, Investigator], start.ExcludedApproverUserIds);
-        Assert.Equal("إجراء تأديبي — سامي الأحمد — إنذار", start.DisplayTitle);
+        Assert.Equal("إجراء تأديبي — سامي الأحمد — تنبيه", start.DisplayTitle);
         Assert.Equal(action.EmployeeId, start.SubjectEmployeeId);
         Assert.Empty(published);
         db.ChangeTracker.Clear();
@@ -139,7 +141,7 @@ public sealed class Wf046DisciplinaryApprovalTests
 
         await Service(db, engine).Service.SubmitAsync(action, Creator, "موظف 0123456789");
 
-        Assert.Equal("إجراء تأديبي — إنذار", Assert.Single(engine.Starts).DisplayTitle);
+        Assert.Equal("إجراء تأديبي — تنبيه", Assert.Single(engine.Starts).DisplayTitle);
     }
 
     [Fact]

@@ -24,8 +24,11 @@
                 <span asp-validation-for="InquiryId" class="text-danger"></span>
             </div>
             <div class="mb-3">
-                <label asp-for="ActionType" class="form-label">نوع الإجراء</label>
-                <select asp-for="ActionType" asp-items="Html.GetEnumSelectList<ActionType>()" class="form-select"></select>
+                <label asp-for="SanctionTypeId" class="form-label">نوع العقوبة (من سلّم العقوبات المنشور لنظام خدمة الموظف)</label>
+                <select asp-for="SanctionTypeId" asp-items="ViewBag.SanctionTypes as SelectList" class="form-select">
+                    <option value="">— اختر نوع العقوبة —</option>
+                </select>
+                <span asp-validation-for="SanctionTypeId" class="text-danger"></span>
             </div>
             <div class="mb-3">
                 <label asp-for="IssuedAt" class="form-label">تاريخ الإصدار</label>

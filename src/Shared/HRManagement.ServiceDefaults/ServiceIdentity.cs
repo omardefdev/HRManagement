@@ -64,10 +64,16 @@ public static class ServiceScopes
 public static class ServicePolicies
 {
     public const string DirectorySync = "Service.DirectorySync";
-    /// <summary>PLAN-42: the service-regime routes, for the services that call them (no user passes).</summary>
+    /// <summary>PLAN-42: the service-regime routes, for the services that call them (no user passes). PLAN-76: the payroll blockers only.</summary>
     public const string HrCoreInternalS2S = "Service.HrCoreInternal";
     /// <summary>PLAN-42: the legal-hold flags of an employee, for the services that act on them.</summary>
     public const string HrCoreLifecycleS2S = "Service.HrCoreLifecycle";
+    /// <summary>
+    /// PLAN-76 (P-6): an employee's active service regime (<c>POST api/internal/service-regime/active-regimes</c>) — its callers (HR.Contracts,
+    /// HR.Movements) and Compliance, whose disciplinary decision names a sanction of the employee's regime. The payroll blockers keep
+    /// <see cref="HrCoreInternalS2S"/> (Payroll): Compliance does not read them.
+    /// </summary>
+    public const string HrCoreActiveRegimeS2S = "Service.HrCoreActiveRegime";
     /// <summary>PLAN-64 (§1, P-4): an employee's service record, for the services that settle an end of service (hr-contracts, payroll).</summary>
     public const string HrCoreServiceRecordS2S = "Service.HrCoreServiceRecord";
     /// <summary>PLAN-42: an official number; the kind each client owns is checked per request.</summary>

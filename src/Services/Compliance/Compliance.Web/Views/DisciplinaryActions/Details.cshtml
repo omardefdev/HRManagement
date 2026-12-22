@@ -9,6 +9,9 @@
     var executed = Model.OutcomePublishedAt is not null || Model.ApprovedBeforeEngine;
     var canNotify = DisciplinaryDecisionRules.CanMove(Model.DecisionState, DisciplinaryDecisionState.Notified);
     var canAppeal = appeal is null && DisciplinaryDecisionRules.CheckAppealWindow(Model.DecisionState, Model.AppealDeadline, today) is null;
+    var snapshot = ViewBag.Snapshot as SanctionEffectSnapshot;
+    var standing = ViewBag.EffectiveSnapshot as SanctionEffectSnapshot;
+    var chosenType = ViewBag.ChosenType as string;
 }
 
 <div class="card">
@@ -58,6 +61,39 @@
                 {
                     <span class="badge text-bg-warning" data-effective-type="@effective">عُدّل بالاستئناف إلى: @Html.HrEnumDisplay(effective)</span>
                 }</dd>
+            @if (snapshot is not null)
+            {
+                <dt class="col-sm-3">العقوبة</dt>
+                <dd class="col-sm-9" data-sanction-code="@snapshot.Code">@snapshot.NameAr — @Html.HrEnumDisplay(snapshot.Category)
+                    @if (snapshot.IsLab)
+                    {
+                        <span class="badge text-bg-warning" data-lab="true">مختبري — ليست قيماً قانونية</span>
+                    }</dd>
+                <dt class="col-sm-3">المرجع القانوني</dt>
+                <dd class="col-sm-9">@snapshot.LegalReference</dd>
+                <dt class="col-sm-3">الأثر</dt>
+                <dd class="col-sm-9" data-sanction-effect="true">@snapshot.EffectInWords()</dd>
+                @if (standing is not null)
+                {
+                    <dt class="col-sm-3">العقوبة بعد الاستئناف</dt>
+                    <dd class="col-sm-9" data-standing-sanction="@standing.Code">@standing.NameAr — @standing.EffectInWords()</dd>
+                }
+                @if (Model.EffectFrom is DateOnly effectFrom)
+                {
+                    <dt class="col-sm-3">يوم الأثر</dt>
+                    <dd class="col-sm-9" data-effect-from="true">@Html.HrDate(effectFrom)</dd>
+                }
+                @if (Model.ErasureDueOn is DateOnly erasure)
+                {
+                    <dt class="col-sm-3">المحو</dt>
+                    <dd class="col-sm-9" data-erasure="@(erasure <= today ? "erased" : "due")">@(erasure <= today ? "مُحيت العقوبة في " : "تُمحى العقوبة في ")@Html.HrDate(erasure)</dd>
+                }
+            }
+            else if (chosenType is not null)
+            {
+                <dt class="col-sm-3">العقوبة المختارة</dt>
+                <dd class="col-sm-9">@chosenType (تُجمَّد آثارها عند تقديم القرار)</dd>
+            }
             <dt class="col-sm-3">صادر من</dt>
             <dd class="col-sm-9">@Html.HrUserName(Model.IssuedBy)</dd>
             <dt class="col-sm-3">تاريخ الإصدار</dt>
@@ -165,7 +201,14 @@
             </dl>
             @if (appeal.EffectPublishedBefore && appeal.Outcome is AppealOutcome.Modified or AppealOutcome.Revoked)
             {
-                <p class="alert alert-warning" data-manual-reversal="true">نُفّذ معجّلاً قبل البتّ في الاستئناف؛ تُعكس آثاره يدوياً لدى الجهات المنفِّذة</p>
+                @if (snapshot is not null)
+                {
+                    <p class="alert alert-info" data-compensation-sent="true">نُفّذ معجّلاً قبل البتّ في الاستئناف؛ أُرسل تعديل آثاره إلى الجهات المنفِّذة</p>
+                }
+                else
+                {
+                    <p class="alert alert-warning" data-manual-reversal="true">نُفّذ معجّلاً قبل البتّ في الاستئناف؛ تُعكس آثاره يدوياً لدى الجهات المنفِّذة</p>
+                }
             }
         }
     </div>

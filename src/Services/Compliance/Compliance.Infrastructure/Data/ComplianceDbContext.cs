@@ -110,6 +110,10 @@ public class ComplianceDbContext : TenantAwareDbContext
             entity.Property(e => e.ExpeditedReason).HasMaxLength(1000);
             entity.Property(e => e.RefusalWitnessOne).HasMaxLength(200);
             entity.Property(e => e.RefusalWitnessTwo).HasMaxLength(200);
+            // PLAN-76 (P-6): the frozen effect.
+            entity.Property(e => e.EffectSnapshotJson).HasMaxLength(4000);
+            entity.Property(e => e.EffectiveSnapshotJson).HasMaxLength(4000);
+            entity.HasIndex(e => new { e.TenantId, e.SanctionTypeId });
         });
 
         // PLAN-75 (P-8): one appeal per decision; a tenant table (ER075_Appeal enables and forces row security).

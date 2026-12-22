@@ -212,7 +212,7 @@ public sealed class Er076CatalogGovernanceTests
         """;
 
     private static DisciplinaryLegalSourceValidator Gate() =>
-        new(LegislationRegisterPack.Parse(Register), new FakeControls(
+        new(LegislationRegisterPack.Parse(Register), new Er076Sanctions.FakeControls(
             new CatalogException { ExceptionId = "EXC-DISC-1", Status = "Active", ExpiresOn = "2027-01-31" },
             new CatalogException { ExceptionId = "EXC-DISC-OFF", Status = "Closed", ExpiresOn = "2027-12-31" }));
 
@@ -276,22 +276,5 @@ public sealed class Er076CatalogGovernanceTests
         Assert.False(GatewayComplianceErPaths.TryGetPolicy("GET", "/ui/compliance/DisciplinaryCatalog", out _));
         Assert.False(GatewayComplianceErPaths.TryGetPolicy("POST", $"/ui/compliance/DisciplinaryCatalog/AddType/{id}", out _));
         Assert.False(GatewayComplianceErPaths.TryGetPolicy("POST", $"/ui/compliance/DisciplinaryCatalog/Review/{id}", out _));
-    }
-
-    private sealed class FakeControls(params CatalogException[] exceptions) : ILegalControlCatalogProvider
-    {
-        public LegalControlOptions Options { get; } = new();
-        public ControlCatalogDocument Catalog { get; } = new() { Exceptions = [.. exceptions] };
-        public LegislativeWatchStamp? WatchStamp => null;
-        public string ReleaseProfile => "Interim";
-
-        public CatalogControl? GetControl(string requirementId) => null;
-
-        public IReadOnlyList<CatalogControl> GetControlsByDomain(string domain) => [];
-
-        public CatalogException? GetException(string exceptionId) =>
-            Catalog.Exceptions.FirstOrDefault(e => string.Equals(e.ExceptionId, exceptionId, StringComparison.OrdinalIgnoreCase));
-
-        public bool IsExceptionActive(string? exceptionId) => exceptionId is not null && GetException(exceptionId)?.Status == "Active";
     }
 }

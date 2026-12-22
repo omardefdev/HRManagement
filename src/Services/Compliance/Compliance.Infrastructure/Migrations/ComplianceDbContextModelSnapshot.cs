@@ -310,6 +310,9 @@ namespace Compliance.Infrastructure.Migrations
                     b.Property<bool>("ApprovedBeforeEngine")
                         .HasColumnType("boolean");
 
+                    b.Property<Guid?>("CatalogVersionId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid?>("ComplaintId")
                         .HasColumnType("uuid");
 
@@ -328,11 +331,25 @@ namespace Compliance.Infrastructure.Migrations
                     b.Property<int>("DecisionState")
                         .HasColumnType("integer");
 
+                    b.Property<DateOnly?>("EffectFrom")
+                        .HasColumnType("date");
+
+                    b.Property<string>("EffectSnapshotJson")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
                     b.Property<int?>("EffectiveActionType")
                         .HasColumnType("integer");
 
+                    b.Property<string>("EffectiveSnapshotJson")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
                     b.Property<Guid>("EmployeeId")
                         .HasColumnType("uuid");
+
+                    b.Property<DateOnly?>("ErasureDueOn")
+                        .HasColumnType("date");
 
                     b.Property<Guid?>("EvidenceFileId")
                         .HasColumnType("uuid");
@@ -392,6 +409,9 @@ namespace Compliance.Infrastructure.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
 
+                    b.Property<Guid?>("SanctionTypeId")
+                        .HasColumnType("uuid");
+
                     b.Property<int>("SubmissionNo")
                         .HasColumnType("integer");
 
@@ -426,6 +446,8 @@ namespace Compliance.Infrastructure.Migrations
                     b.HasIndex("InquiryId")
                         .IsUnique()
                         .HasFilter("\"InquiryId\" IS NOT NULL");
+
+                    b.HasIndex("TenantId", "SanctionTypeId");
 
                     b.HasIndex("TenantId", "DecisionState", "AppealDeadline");
 
@@ -489,6 +511,9 @@ namespace Compliance.Infrastructure.Migrations
                     b.Property<string>("RepresentativeName")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
+
+                    b.Property<Guid?>("SubstituteSanctionTypeId")
+                        .HasColumnType("uuid");
 
                     b.Property<int?>("SubstituteType")
                         .HasColumnType("integer");

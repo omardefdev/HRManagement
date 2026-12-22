@@ -8,7 +8,7 @@ Started (UTC): 2026-12-22T05:45:13Z
 |-------|--------|
 | P0 — start, preconditions, readings | done |
 | P1 — catalogue, three people, gate, lab catalogue | done (one commit: the two P1 messages share it, the gate and the service are one unit) |
-| P2 — typed decision, snapshot, the two messages | pending |
+| P2 — typed decision, snapshot, the two messages | done |
 | P3 — Payroll | pending |
 | P4 — HR.Core, HR.Movements, Records.Archive, HR.Contracts | pending |
 | P5 — acceptance class, older tests, stack, review | pending |
@@ -87,12 +87,27 @@ Started (UTC): 2026-12-22T05:45:13Z
 - Machine: the first solution build failed on Razor files of Auth.Directory that did not change — the stale compiler server; builds now run
   with `UseSharedCompilation=false UseRazorBuildServer=false MSBUILDDISABLENODEREUSE=1 DOTNET_CLI_USE_MSBUILD_SERVER=0`.
 
+## P2
+
+- Built: `SanctionEffectSnapshot` (frozen JSON on the decision, `ER076_DecisionSanction`), `DisciplinarySanctionResolver` (HR.Core's
+  active regime → the published version → the type; the four refusals by name; a lab version only under the two seed profiles; a real type
+  with an effect only while its ground stands), the freeze in `DisciplinaryApprovalService.SubmitAsync` with the approvers' facts, the chain
+  by category (`ExpectedWorkflowCode`), «modified» by rank (`SanctionCatalogRules.CheckSubstitute`), `DisciplinaryEffectDto` and the four
+  new members of the two messages, `EffectFrom` / `ErasureDueOn` stored when the effect is staged; the decision's and the appeal's pages.
+- HR.Core: `active-regimes` has its own policy `HrCoreActiveRegimeS2S` (HR.Contracts, HR.Movements, Compliance); `payroll-blockers` keeps
+  `HrCoreInternalS2S`, narrowed to its one caller Payroll (the wiring guard asks a policy to admit only its matrix callers). The controller
+  takes the repository's pattern for service POSTs (class `[ValidateAntiForgeryToken]`, action `[IgnoreAntiforgeryToken]`) so CodeQL reads
+  the two touched POSTs as protected.
+- D-7 **The Create/Edit forms list the published types of every regime of the agency**; the submission keeps only the employee's (the
+  regime is known only from HR.Core at that moment).
+- Older tests adapted: Wf046/Er075 unit tests give their decisions a lab type and a resolver (the inbox title now names the sanction:
+  «تنبيه»); the lab seed detaches only its own rows (it used to clear the caller's tracker).
+
 ## Open issues
 
 - Disk: 7.4 GB free — prune this machine's old build cache before the image builds (P5).
 
 ## Next step
 
-P2: the typed decision — `DisciplinaryActionInput` takes the type's id, the regime from HR.Core (a route policy of its own), the snapshot
-(migration `ER076_DecisionSanction`), the chain by the category, «modified» by the rank, `DisciplinaryEffectDto` and the two messages' new
-members, the erasure's day.
+P3: Payroll — `DisciplinaryDeductionSchedule` (migration `ER076_DeductionSchedule`), the installments under the cap, the suspension's unpaid
+days, the month a row is due in, the dead constant removed, the payslip line's name, the appeal's consumer and the return.

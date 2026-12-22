@@ -62,7 +62,7 @@ public static class LabSanctionCatalogSeeder
     public static async Task<int> SeedAgencyAsync(ComplianceDbContext db, Guid tenantId, DateTime now, CancellationToken ct = default)
     {
         var known = await db.Set<DisciplinaryCatalogVersion>().AsNoTracking().Select(v => v.LegalRegimeId).Distinct().ToListAsync(ct);
-        var added = 0;
+        var versions = new List<DisciplinaryCatalogVersion>();
         foreach (var regime in ServiceRegimeListRules.Regimes().Where(r => !known.Contains(r.LegalRegimeId)))
         {
             var version = new DisciplinaryCatalogVersion
@@ -97,24 +97,31 @@ public static class LabSanctionCatalogSeeder
             }
 
             db.Set<DisciplinaryCatalogVersion>().Add(version);
-            added++;
+            versions.Add(version);
         }
 
-        if (added > 0)
+        if (versions.Count == 0)
+            return 0;
+
+        try
         {
-            try
+            await db.SaveChangesAsync(ct);
+            return versions.Count;
+        }
+        catch (DbUpdateException)
+        {
+            // Another replica seeded the same regime at the same moment: the unique indexes keep one; the next start adds what is missing.
+            return 0;
+        }
+        finally
+        {
+            // Only the seed's own rows leave the tracker: whatever the caller tracks stays.
+            foreach (var version in versions)
             {
-                await db.SaveChangesAsync(ct);
-            }
-            catch (DbUpdateException)
-            {
-                // Another replica seeded the same regime at the same moment: the unique indexes keep one; the next start adds what is missing.
-                db.ChangeTracker.Clear();
-                return 0;
+                foreach (var type in version.Types)
+                    db.Entry(type).State = EntityState.Detached;
+                db.Entry(version).State = EntityState.Detached;
             }
         }
-
-        db.ChangeTracker.Clear();
-        return added;
     }
 }
