@@ -75,7 +75,7 @@ and the active employees whose open record names no regime on the demo are liste
   a manual lift, the suspended days out of both attendance summaries, `active-sanctions` for HR.Movements, «العقوبات النافذة» on the
   employee's page; `ActiveSanctionCheck`; the archive item's source key (`ER076_ArchiveItemSource`) and `DisciplinaryArchiveConsumer`;
   `DisciplinaryDismissalAppealConsumer`.
-- **P5.** AC-ER-76a..g (`AcEr76SanctionsTests`, prodLike main, required), the fixture `AC-ER-76-sanction-aged` and its script,
+- **P5.** AC-ER-76a..g (`AcEr76SanctionsTests`, prodLike isolated after the main group, required), the fixture `AC-ER-76-sanction-aged` and its script,
   `AcEr76VpsChecks.cs`; unit tests `Er076CatalogGovernanceTests`, `Er076DecisionSanctionTests`, `Er076InstallmentTests`,
   `Er076RevisionTests`, `Er076SanctionEffectsTests`; `Er076SanctionEffectsPostgresTests` (8, on PostgreSQL as each `*_app` role).
 - **An independent review** (a subagent given the code) before the stack, fixed in one commit with tests: the gate's exception must be

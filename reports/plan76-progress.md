@@ -202,6 +202,15 @@ Started (UTC): 2026-12-22T05:45:13Z
   PostgreSQL integration (Er076, Er075, Wf046, Sep061, Mov074, Lva057, OutboxAtomicity) **126 of 126** (5 m 2 s); gitleaks, actionlint,
   the forbidden and non-production scans.
 
+## P6 (after the first push)
+
+- CI found three things the local checks had not: YamlDotNet 16.3.0's new advisory failed the locked restore (upgraded to 18.1.2); the
+  MassTransit InMemory integration step still expected an untyped message's days priced by 22 (the test now sends the typed effect);
+  and in the prodlike stage AC-ER-76b/f, running before AC-IAM-53 in the main group, took the current month with their (cancelled)
+  runs, so AC-IAM-53a's precondition (no regular run of the current month) and 53d failed. As the prompt says for this case, AC-ER-76
+  now has a stage of its own: the isolated group of the same job, after the main group, where AC-IAM-53's frozen run puts the
+  installment month in the next month (the registry's rule and entry say so). The prodlike job took 76 of its 135 minutes.
+
 ## Open issues
 
 - Disk: 13 GB free after the 24-hour prune of the build cache (P5 rebuild).
