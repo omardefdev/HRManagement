@@ -202,7 +202,7 @@ public static class PolicyDomainCatalog
             },
             // The card's approval starts through the cross-service contract (PLAN-46), never from a rule: no trigger here.
             AllowedEffects = Effects(PolicyEffect.Allow, PolicyEffect.Deny),
-            CallSiteFiles = ["src/Services/IDCard/IDCard.Web/Controllers/CardRequestsController.cs"]
+            CallSiteFiles = ["src/Services/IDCard/IDCard.Infrastructure/Services/CardIssuanceService.cs"]
         },
         new()
         {

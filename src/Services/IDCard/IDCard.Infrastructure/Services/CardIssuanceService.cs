@@ -40,7 +40,7 @@ public sealed record CardIssueResult(bool Success, string? Error, Guid? CardId =
 /// designs, for an employee HR.Core says is in service and who holds no active card unless this request replaces it. Nothing about the card
 /// comes from a form but the design: the serial is HR.Core's code service's, the expiry the design's (or the default), the status Active.
 /// The replaced card (if any) stops being active, the card is added, the request is Processed and linked, its checklist marked and
-/// <c>ICardIssued</c> staged, in one transaction; what stops being active is saved before what becomes active (the partial unique index).
+/// <c>ICardIssued</c> staged (and <c>ICardRevoked</c> for the replaced card), in one transaction; what stops being active is saved before what becomes active (the partial unique index).
 /// </summary>
 public sealed class CardIssuanceService(
     IDCardDbContext db,
@@ -134,6 +134,9 @@ public sealed class CardIssuanceService(
                     replaced.RevokedBy = actor;
                     replaced.RevocationReasonCode = CardRevocationReasons.Replaced;
                     replaced.RevocationReason = CardIssuanceRules.ReplacedReason(serial);
+                    if (await CardRequestDrafts.RequestOfCardAsync(db, replaced.Id, token) is Guid replacedRequest)
+                        await CardRequestDrafts.MarkStepAsync(db, replacedRequest, CardChecklistStep.Revoked, actor, $"replaced-by:{serial}", token);
+                    await CardRevokedMessages.StageAsync(publish, replaced, card.Id, token);
                     // The partial unique index is checked statement by statement: the old card stops being active first.
                     await db.SaveChangesAsync(token);
                 }
@@ -151,7 +154,7 @@ public sealed class CardIssuanceService(
                     SerialNumber = card.SerialNumber,
                     IssuedAt = card.IssuedAt,
                     CorrelationId = CorrelationIdFlow.Get()
-                }, context => context.MessageId = card.Id, token);
+                }, context => context.MessageId = DeterministicMessageId.For<ICardIssued>(card.Id), token);
             }, ct);
         }
         catch (DbUpdateConcurrencyException)

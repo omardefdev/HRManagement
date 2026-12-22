@@ -59,6 +59,7 @@ See also [MESSAGE_EVENT_MATRIX.md](./MESSAGE_EVENT_MATRIX.md), [IDEMPOTENCY_STRA
 | `IJobUpdateApplied` | HR.Contracts | v1 deferred consumer |
 | `ITransactionArchived` | HR.Contracts | v1 deferred consumer |
 | `ICardIssued` | IDCard | By design |
+| `ICardRevoked` | IDCard | PLAN-77: no consumer yet (IDA-I, doors and verification) |
 | `IComplaintResolved` | Compliance | By design |
 | `ISeparationStepCompleted` | — | Removed unused publisher method |
 

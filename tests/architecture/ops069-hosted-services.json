@@ -18,6 +18,7 @@
     "HR.Core.Infrastructure.Services.Recruitment.RecruitmentOfferExpiryJob",
     "HR.Core.Infrastructure.Services.Recruitment.RecruitmentReserveExpiryJob",
     "HR.Core.Infrastructure.Services.Workflow.WorkflowOutcomeReconciliationJob",
+    "IDCard.Infrastructure.Services.CardExpiryJob",
     "HRManagement.Gateway.Services.AuditWormExporter",
     "HRManagement.Gateway.Services.GatewayAuditRetentionService",
     "HRManagement.Gateway.Services.SiemDetectorService",

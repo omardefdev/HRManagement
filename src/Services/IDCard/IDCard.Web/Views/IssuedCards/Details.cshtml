@@ -1,25 +1,61 @@
 @model IssuedCard
-@{ ViewData["Title"] = "تفاصيل البطاقة"; }
+@using IDCard.Domain.Services
+@{
+    ViewData["Title"] = "تفاصيل البطاقة";
+    var today = (DateOnly)ViewBag.Today;
+    var now = (DateTime)ViewBag.Now;
+    var record = Model.DeliveryRecord;
+    var reportOpen = CardStepRules.HasOpenUrgentReport(Model);
+}
 <div class="card mb-3">
-    <div class="card-header d-flex justify-content-between"><h3 class="mb-0">@Model.SerialNumber</h3><span class="badge bg-secondary">@Html.HrEnumDisplay(Model.Status)</span></div>
+    <div class="card-header d-flex justify-content-between"><h3 class="mb-0">@Model.SerialNumber</h3><span class="badge bg-secondary" data-card-status="@((int)Model.Status)">@Html.HrEnumDisplay(Model.Status)</span></div>
     <div class="card-body">
         <dl class="row mb-0">
-    <dt class="col-sm-3">الموظف</dt><dd class="col-sm-9"><span data-hr-employee-id="@Model.EmployeeId">جاري التحميل...</span></dd>
+            <dt class="col-sm-3">الموظف</dt><dd class="col-sm-9"><span data-hr-employee-id="@Model.EmployeeId">جاري التحميل...</span></dd>
             <dt class="col-sm-3">التصميم</dt><dd class="col-sm-9">@Model.CardDesign?.Name</dd>
             <dt class="col-sm-3">تاريخ الإصدار</dt><dd class="col-sm-9">@Html.HrDate(Model.IssuedAt)</dd>
             <dt class="col-sm-3">تاريخ الانتهاء</dt><dd class="col-sm-9">@Html.HrDate(Model.ExpiresAt)</dd>
+            @if (Model.ReplacesCardId is Guid replaces)
+            {
+                <dt class="col-sm-3">بديلة عن</dt><dd class="col-sm-9"><a asp-action="Details" asp-route-id="@replaces" data-replaces-card="@replaces">البطاقة السابقة</a></dd>
+            }
+            @if (Model.LostAt is not null)
+            {
+                <dt class="col-sm-3">الفقد</dt><dd class="col-sm-9" data-card-lost>@Html.HrDateTime(Model.LostAt.Value) — @Model.LostReason</dd>
+            }
+            @if (Model.UrgentReportedAt is not null)
+            {
+                <dt class="col-sm-3">بلاغ الإبطال العاجل</dt>
+                <dd class="col-sm-9" data-card-urgent-report>
+                    @Html.HrDateTime(Model.UrgentReportedAt.Value) — @Model.UrgentReportReason
+                    — المهلة @Model.RevokeSlaHours ساعات
+                    @if (CardStepRules.IsOverdue(Model, now))
+                    {
+                        <span class="badge bg-danger">تجاوز المهلة</span>
+                    }
+                </dd>
+            }
+            @if (Model.Status == CardStatus.Revoked)
+            {
+                <dt class="col-sm-3">الإبطال</dt>
+                <dd class="col-sm-9" data-card-revoked>@Html.HrDateTime(Model.RevokedAt, "—") — @(Model.RevocationReason ?? "—") @if (Model.RevokedBy is Guid by) { <span>(@Html.HrUserName(by))</span> }</dd>
+            }
         </dl>
     </div>
 </div>
-@if (Model.DeliveryRecord != null)
+@if (record != null)
 {
 <div class="card mb-3">
-    <div class="card-header">سجل التسليم</div>
+    <div class="card-header">سجل الطباعة والتسليم</div>
     <div class="card-body">
         <dl class="row mb-0">
-            <dt class="col-sm-3">الطباعة</dt><dd class="col-sm-9">@Html.HrDateTime(Model.DeliveryRecord.PrintedAt, "لم تتم")</dd>
-            <dt class="col-sm-3">التسليم</dt><dd class="col-sm-9">@Html.HrDateTime(Model.DeliveryRecord.DeliveredAt, "لم يتم")</dd>
-            <dt class="col-sm-3">الإيصال</dt><dd class="col-sm-9">@(Model.DeliveryRecord.SignatureOrReceipt ?? "—")</dd>
+            <dt class="col-sm-3">الطباعة</dt><dd class="col-sm-9">@Html.HrDateTime(record.PrintedAt, "لم تتم")</dd>
+            <dt class="col-sm-3">التسليم</dt><dd class="col-sm-9" data-card-delivered>@Html.HrDateTime(record.DeliveredAt, "لم يتم")</dd>
+            @if (record.DeliveredAt is not null)
+            {
+                <dt class="col-sm-3">المستلم</dt><dd class="col-sm-9">@(record.ReceivedByProxy ? $"وكيل: {record.ProxyName} — {record.ProxyAuthority}" : "حامل البطاقة")</dd>
+            }
+            <dt class="col-sm-3">الإيصال</dt><dd class="col-sm-9">@(record.SignatureOrReceipt ?? (record.ReceiptFileId is not null ? "ملف مرفق" : "—"))</dd>
         </dl>
     </div>
 </div>
@@ -34,8 +70,7 @@
                 {
                     <tr><td>@p.Resource</td><td>@p.AccessLevel</td><td>@p.ValidFrom</td><td>@p.ValidTo</td></tr>
                 }
-                @if (!Model.AccessPermissions.Any()) { <tr><td colspan="4" class="text-center text-muted py-3">لا صلاحيات</td></tr> }
-            @if (!(Model.AccessPermissions).Any())
+                @if (!Model.AccessPermissions.Any())
                 {
                     <tr><td colspan="4"><partial name="_HrEmptyState" model="@("لا توجد سجلات لعرضها.")" /></td></tr>
                 }
@@ -43,17 +78,83 @@
         </table>
     </div>
 </div>
-<div class="btn-group mb-3">
-    <form asp-action="MarkPrinted" asp-route-id="@Model.Id" method="post" class="d-inline">@Html.AntiForgeryToken()<button type="submit" class="btn btn-outline-secondary">طباعة</button></form>
-    <form asp-action="MarkDelivered" asp-route-id="@Model.Id" method="post" class="d-inline">@Html.AntiForgeryToken()<input type="hidden" name="deliveredTo" value="@Model.EmployeeId" /><button type="submit" class="btn btn-outline-primary">تسليم</button></form>
+<div class="d-flex flex-wrap gap-2 mb-3 align-items-start">
+    @if (CardStepRules.CanPrint(Model) && record?.PrintedAt is null)
+    {
+        <form asp-action="MarkPrinted" asp-route-id="@Model.Id" method="post" class="d-inline">@Html.AntiForgeryToken()<button type="submit" class="btn btn-outline-secondary">طباعة</button></form>
+    }
+    @if (CardStepRules.CanExpire(Model, today))
+    {
+        <form asp-action="MarkExpired" asp-route-id="@Model.Id" method="post" class="d-inline">@Html.AntiForgeryToken()<button type="submit" class="btn btn-outline-dark">وسم البطاقة منتهية</button></form>
+    }
+    @if (CardStepRules.CanRenew(Model))
+    {
+        <form asp-action="Renew" asp-route-id="@Model.Id" method="post" class="d-inline">@Html.AntiForgeryToken()<button type="submit" class="btn btn-outline-primary">طلب بطاقة بديلة</button></form>
+    }
     @if (Model.Status == CardStatus.Active)
     {
-        <form asp-action="Revoke" asp-route-id="@Model.Id" method="post" class="d-inline"
-              data-hr-confirm="هل أنت متأكد من إلغاء البطاقة؟"
-              data-hr-confirm-title="إلغاء البطاقة"
-              data-hr-confirm-variant="danger"
-              data-hr-confirm-label="إلغاء">@Html.AntiForgeryToken()<button type="submit" class="btn btn-danger">إلغاء البطاقة</button></form>
+        <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-warning">تعديل</a>
     }
-    <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-warning">تعديل</a>
 </div>
+@if (CardStepRules.CanDeliver(Model))
+{
+<div class="card mb-3">
+    <div class="card-header">تسليم البطاقة</div>
+    <div class="card-body">
+        <form asp-action="MarkDelivered" asp-route-id="@Model.Id" method="post" class="row g-2">
+            @Html.AntiForgeryToken()
+            <div class="col-12">
+                <div class="form-check form-check-inline"><input class="form-check-input" type="radio" name="byProxy" id="byHolder" value="false" checked /><label class="form-check-label" for="byHolder">حامل البطاقة</label></div>
+                <div class="form-check form-check-inline"><input class="form-check-input" type="radio" name="byProxy" id="byProxy" value="true" /><label class="form-check-label" for="byProxy">وكيل</label></div>
+            </div>
+            <div class="col-md-6"><label class="form-label" for="proxyName">اسم الوكيل</label><input class="form-control" id="proxyName" name="proxyName" maxlength="200" /></div>
+            <div class="col-md-6"><label class="form-label" for="proxyAuthority">إثبات الوكالة</label><input class="form-control" id="proxyAuthority" name="proxyAuthority" maxlength="500" /></div>
+            <div class="col-md-8"><label class="form-label" for="signatureOrReceipt">نص إيصال الاستلام</label><input class="form-control" id="signatureOrReceipt" name="signatureOrReceipt" maxlength="500" placeholder="رقم الإيصال أو نصه" /></div>
+            <div class="col-md-4"><label class="form-label" for="receiptFileId">ملف الإيصال (معرّف في مخزن الملفات)</label><input class="form-control" id="receiptFileId" name="receiptFileId" /></div>
+            <div class="col-12"><button type="submit" class="btn btn-primary">تسجيل التسليم</button></div>
+        </form>
+    </div>
+</div>
+}
+@if (CardStepRules.CanMarkLost(Model))
+{
+<div class="card mb-3">
+    <div class="card-header">الإبلاغ عن فقد البطاقة</div>
+    <div class="card-body">
+        <form asp-action="MarkLost" asp-route-id="@Model.Id" method="post" class="row g-2">
+            @Html.AntiForgeryToken()
+            <div class="col-md-9"><input class="form-control" name="reason" maxlength="500" required placeholder="سبب الفقد وظروفه" aria-label="سبب الفقد" /></div>
+            <div class="col-md-3"><button type="submit" class="btn btn-outline-warning w-100">وسم البطاقة مفقودة</button></div>
+        </form>
+    </div>
+</div>
+}
+@if (CardStepRules.CanRevoke(Model))
+{
+<div class="card mb-3 border-danger">
+    <div class="card-header">الإبطال</div>
+    <div class="card-body d-flex flex-column gap-2">
+        @if (CardStepRules.CanReportUrgent(Model))
+        {
+            <form asp-action="ReportUrgent" asp-route-id="@Model.Id" method="post" class="row g-2">
+                @Html.AntiForgeryToken()
+                <div class="col-md-9"><input class="form-control" name="reason" maxlength="500" required placeholder="سبب البلاغ العاجل" aria-label="سبب البلاغ العاجل" /></div>
+                <div class="col-md-3"><button type="submit" class="btn btn-outline-danger w-100">بلاغ إبطال عاجل</button></div>
+            </form>
+        }
+        <form asp-action="UrgentRevoke" asp-route-id="@Model.Id" method="post" class="row g-2"
+              data-hr-confirm="إبطال البطاقة إبطالاً عاجلاً؟" data-hr-confirm-variant="danger">
+            @Html.AntiForgeryToken()
+            <div class="col-md-9"><input class="form-control" name="reason" maxlength="500" required="@(!reportOpen)" placeholder="@(reportOpen ? "سبب البلاغ المسجل يكفي" : "سبب الإبطال العاجل")" aria-label="سبب الإبطال العاجل" /></div>
+            <div class="col-md-3"><button type="submit" class="btn btn-danger w-100">إبطال عاجل</button></div>
+        </form>
+        <form asp-action="Revoke" asp-route-id="@Model.Id" method="post" class="row g-2"
+              data-hr-confirm="هل أنت متأكد من إبطال البطاقة؟" data-hr-confirm-title="إبطال البطاقة" data-hr-confirm-variant="danger" data-hr-confirm-label="إبطال">
+            @Html.AntiForgeryToken()
+            <div class="col-md-9"><input class="form-control" name="reason" maxlength="500" required placeholder="سبب الإبطال" aria-label="سبب الإبطال" /></div>
+            <div class="col-md-3"><button type="submit" class="btn btn-outline-danger w-100">إبطال البطاقة</button></div>
+        </form>
+    </div>
+</div>
+}
 <p><a asp-action="Index">العودة</a></p>

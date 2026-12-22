@@ -162,6 +162,13 @@ public class CardRequestsController(IDCardDbContext db, CardRequestApprovalServi
     {
         var e = await db.CardRequests.FindAsync(id);
         if (e == null) return NotFound();
+        // PLAN-77 (P-7): a cancellation needs its reason, written on the page; without one nothing changes.
+        if (CardStepRules.Reason(reason) is not { } cancelReason)
+        {
+            TempData["Error"] = CardStepRules.CancelReasonMessage;
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
         if (e.IsCancelled || !CardIssuanceWorkflow.CanCancel(e.Status))
         {
             TempData["Error"] = e.IsCancelled ? "ملغى مسبقاً" : "لا يمكن إلغاء الطلب في حالته الحالية";
@@ -171,7 +178,7 @@ public class CardRequestsController(IDCardDbContext db, CardRequestApprovalServi
         // PLAN-46 (section 3, rule 3): a pending request is withdrawn from the engine before it is cancelled here.
         if (e.Status == CardRequestStatus.PendingApproval)
         {
-            var withdrawn = await approvals.WithdrawAsync(e, ParseUserId(User), Reason(reason, "إلغاء طلب البطاقة"), HttpContext.RequestAborted);
+            var withdrawn = await approvals.WithdrawAsync(e, ParseUserId(User), cancelReason, HttpContext.RequestAborted);
             if (!withdrawn.Success)
             {
                 TempData["Error"] = withdrawn.Error ?? "انتهى الاعتماد قبل الإلغاء وطُبّقت نتيجته. أعد المحاولة إن لزم.";
@@ -179,10 +186,10 @@ public class CardRequestsController(IDCardDbContext db, CardRequestApprovalServi
             }
         }
 
-        CardRequestRules.SoftCancel(e, reason);
+        CardRequestRules.SoftCancel(e, cancelReason);
         await db.SaveChangesAsync();
-        TempData["Success"] = "تم إلغاء الطلب (soft-cancel)";
-        return RedirectToAction(nameof(Index));
+        TempData["Success"] = "أُلغي الطلب، ويبقى سجله بسببه ووقته.";
+        return RedirectToAction(nameof(Details), new { id });
     }
 
     /// <summary>

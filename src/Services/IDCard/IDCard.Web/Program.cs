@@ -51,6 +51,10 @@ builder.Services.AddScoped<IDCard.Infrastructure.Services.CardRequestApprovalSer
 builder.Services.AddOptions<CardIssuanceOptions>().Bind(builder.Configuration.GetSection(CardIssuanceOptions.SectionName));
 builder.Services.TryAddSingleton(TimeProvider.System);
 builder.Services.AddScoped<CardIssuanceService>();
+// PLAN-77 (P-7): every step of a card after its issue, and the daily expiry of the cards past their last day.
+builder.Services.AddScoped<CardLifecycleService>();
+builder.Services.Configure<CardExpiryOptions>(builder.Configuration.GetSection(CardExpiryOptions.SectionName));
+builder.Services.AddHostedService<CardExpiryJob>();
 builder.Services.AddWorkflowApprovalSweep<IDCard.Infrastructure.Services.CardRequestApprovalStore>(builder.Configuration);
 builder.Services.AddOptions<IDCard.Infrastructure.Services.CardApprovalOptions>()
     .Bind(builder.Configuration.GetSection(IDCard.Infrastructure.Services.CardApprovalOptions.SectionName))

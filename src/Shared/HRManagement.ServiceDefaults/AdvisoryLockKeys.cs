@@ -35,4 +35,7 @@ public static class AdvisoryLockKeys
 
     /// <summary>PLAN-76 (P-8): the return of disciplinary suspensions whose last day passed (HR.Core).</summary>
     public const long DisciplinarySuspensionReturn = 4_001_019;
+
+    /// <summary>PLAN-77 (P-7): IDCard, an active card past its last day becomes expired.</summary>
+    public const long IdCardExpiry = 4_001_020;
 }

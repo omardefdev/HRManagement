@@ -7,8 +7,8 @@ Started (UTC): 2026-12-22T17:31:05Z
 | Phase | Status |
 |-------|--------|
 | P0 start, preconditions, readings | done |
-| P1 one door, in service, one active card | pending |
-| P2 every step from the page | pending |
+| P1 one door, in service, one active card | done (c87816ed, 1a1f9b4e) |
+| P2 every step from the page | done |
 | P3 a hire without a card | pending |
 | P4 acceptance class, older tests, stack, review | pending |
 | P5 release, push, demo, merge | pending |
@@ -50,6 +50,36 @@ Started (UTC): 2026-12-22T17:31:05Z
   `HireThroughTheSagaAsync` has `afterHire` and completes the checklist by SQL in `CompleteThroughTheSagaAsync`.
 - IDCard's default route is `CardRequests/Index`; `Home/Index` is a static welcome page today.
 
+## P1 (2026-12-22)
+
+- P1.1: HR.Core `GET api/internal/employees/{id}/status` (`EmployeeStatusInternalController`, policy `HrCoreEmployeeStatusS2S`: svc-idcard
+  alone, hr-core.lookup); svc-idcard gains hr-core.lookup and the one call (matrix, rendered doc, compose, k8s, Iam051's table, the
+  wiring guard's allow-listed policies). IDCard's `HrCoreEmployeeStatusClient` fails closed (5 s; 404 → not in service).
+- P1.2: `CardIssuanceService.IssueFromRequestAsync` is the one place a card is made (OutboxUnitOfWork: the replaced card saved first,
+  then the card, the request Processed, the checklist's Designed/Issued, `ICardIssued` with a deterministic id). `IssuedCards/Create`,
+  its view and the form's members are gone; `ProcessRequest` takes the design chosen on the request's page (no default). The automatic
+  draft gets its checklist; a request is refused at submission while the employee holds an active card. Migration
+  `IDA077_CardUniqueness` (data step constant, FORCE lifted and restored on IssuedCards and CardDesigns; newest active card by IssuedAt
+  then Id stays; expiry = Damascus day + ValidityDays or 60 months) then the partial unique index `UX_IssuedCards_OneActivePerEmployee`
+  and `UX_IssuedCards_Serial`. The migration also adds P2's columns (revocation reason/code/by, loss, urgent report, proxy delivery), so
+  there is one migration. Compensation: a card goes back to active only while no other active card exists.
+- Decision: «in service» admits PendingActivation (see the readings); SerialNumber's column type is left as it is (text) to avoid
+  rewriting the demo's column; `SignatureOrReceipt` stays text (an existing column) and the new texts have their lengths.
+
+## P2 (2026-12-22)
+
+- `CardLifecycleService`: print, delivery (holder or proxy with name and authority; receipt text or file), loss with reason, revocation
+  with reason (`ICardRevoked`, code only, deterministic id), urgent report (4 h stored on the card) then urgent revocation (one click
+  records both and needs the reason), expiry button and `ExpireDueAsync`; `RequestReplacementAsync` (state, open request, active
+  substitute, in service). Each marks its checklist step. `CardExpiryJob` (per agency, advisory lock 4_001_020, interval 1440, first pass
+  after 60 s) joined ops069-hosted-services.json and restore-drill-isolation.json. `ICardRevoked` joined the publisher inventory, the
+  schema inventory (ICardIssued too), the mesh audit. Home/Index lists open urgent reports and marks «تجاوز المهلة»; the nav links it.
+  The card page shows each button in its state only; a request's cancellation needs its reason and shows «ملغى» with reason and time.
+- Policy catalog: IDCard.Lifecycle's call site moved to CardIssuanceService.cs (docs/POLICY_DOMAIN_REGISTRY.md rewritten by its test's
+  switch); three new *Rules.cs files joined docs/policy-rules-inventory.csv.
+- Tests: Ida077IssuanceServiceTests, Ida077RenewRulesTests, Ida077CardStepsTests (unit, 61), Ida077CardUniquenessPostgresTests (8, as
+  the app role under FORCE with the real bus outbox) green; Ops038's two card tests moved onto the service; the P2 guard set (1351) green.
+
 ## Next step
 
-P1.1: HR.Core's `GET api/internal/employees/{id}/status` with its own policy for svc-idcard, the wiring, and IDCard's client.
+P3: `HireWizardController.CompleteIdentityStep` (HrManagementApprove), its gateway rule beside Step3Approve, its button on Step2.

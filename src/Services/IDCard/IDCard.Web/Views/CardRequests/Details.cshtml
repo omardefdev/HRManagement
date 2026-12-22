@@ -2,7 +2,16 @@
 @using IDCard.Domain.Services
 @{ ViewData["Title"] = "تفاصيل طلب البطاقة"; }
 <div class="card mb-3">
-    <div class="card-header d-flex justify-content-between"><h3 class="mb-0">طلب بطاقة</h3><span class="badge bg-secondary" data-request-status="@Model.Status">@Html.HrEnumDisplay(Model.Status)</span></div>
+    <div class="card-header d-flex justify-content-between"><h3 class="mb-0">طلب بطاقة</h3>
+        @if (Model.IsCancelled)
+        {
+            <span class="badge bg-danger" data-request-cancelled="true">ملغى</span>
+        }
+        else
+        {
+            <span class="badge bg-secondary" data-request-status="@Model.Status">@Html.HrEnumDisplay(Model.Status)</span>
+        }
+    </div>
     <div class="card-body">
         <dl class="row mb-0">
             <dt class="col-sm-3">الموظف</dt><dd class="col-sm-9"><span data-hr-employee-id="@Model.EmployeeId">جاري التحميل...</span></dd>
@@ -19,7 +28,11 @@
             }
             @if (Model.IsCancelled)
             {
-                <dt class="col-sm-3">الإلغاء</dt><dd class="col-sm-9">@Model.CancellationReason</dd>
+                <dt class="col-sm-3">الإلغاء</dt><dd class="col-sm-9" data-request-cancellation>@Html.HrDateTime(Model.CancelledAt, "—") — @Model.CancellationReason</dd>
+            }
+            @if (Model.IssuedCardId is Guid card)
+            {
+                <dt class="col-sm-3">البطاقة الصادرة</dt><dd class="col-sm-9"><a asp-controller="IssuedCards" asp-action="Details" asp-route-id="@card" data-issued-card="@card">عرض البطاقة</a></dd>
             }
         </dl>
     </div>
@@ -50,11 +63,11 @@
     }
     @if (!Model.IsCancelled && CardIssuanceWorkflow.CanCancel(Model.Status))
     {
-        <form asp-action="Cancel" asp-route-id="@Model.Id" method="post" class="d-inline"
+        <form asp-action="Cancel" asp-route-id="@Model.Id" method="post" class="d-inline-flex gap-2 align-items-center"
               data-hr-confirm="هل تريد إلغاء الطلب؟"
               data-hr-confirm-title="تأكيد الإلغاء"
               data-hr-confirm-variant="danger"
-              data-hr-confirm-label="إلغاء">@Html.AntiForgeryToken()<button type="submit" class="btn btn-danger">إلغاء الطلب</button></form>
+              data-hr-confirm-label="إلغاء">@Html.AntiForgeryToken()<input class="form-control form-control-sm" name="reason" maxlength="500" required placeholder="سبب الإلغاء" aria-label="سبب الإلغاء" /><button type="submit" class="btn btn-danger text-nowrap">إلغاء الطلب</button></form>
     }
 </div>
 <p><a asp-action="Index">العودة</a></p>

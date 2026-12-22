@@ -444,15 +444,19 @@ public sealed class Wf046CardIssuanceArchitectureTests
         Assert.Contains("issuance.IssueFromRequestAsync(", MethodBody(requests, "public async Task<IActionResult> ProcessRequest("), StringComparison.Ordinal);
     }
 
+    /// <summary>PLAN-46/77 (P-7): Renew opens a replacement request through the lifecycle service; it issues and publishes nothing.</summary>
     [Fact]
     public void Renew_issues_nothing()
     {
         var text = global::System.IO.File.ReadAllText(Path.Combine(ServiceRoot, "IDCard.Web", "Controllers", "IssuedCardsController.cs"));
         var renew = MethodBody(text, "public async Task<IActionResult> Renew(");
+        Assert.Contains("RequestReplacementAsync(", renew, StringComparison.Ordinal);
 
-        Assert.DoesNotContain("IssuedCards.Add(", renew, StringComparison.Ordinal);
-        Assert.DoesNotContain("Publish<", renew, StringComparison.Ordinal);
-        Assert.Contains("CardRequestPurpose.Replacement", renew, StringComparison.Ordinal);
+        var service = global::System.IO.File.ReadAllText(Path.Combine(ServiceRoot, "IDCard.Infrastructure", "Services", "CardLifecycleService.cs"));
+        var replacement = MethodBody(service, "public async Task<CardStepResult> RequestReplacementAsync(");
+        Assert.DoesNotContain("IssuedCards.Add(", replacement, StringComparison.Ordinal);
+        Assert.DoesNotContain("Publish<", replacement, StringComparison.Ordinal);
+        Assert.Contains("CardRequestPurpose.Replacement", replacement, StringComparison.Ordinal);
     }
 
     private static IEnumerable<string> SourceFiles() =>
