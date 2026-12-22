@@ -18,7 +18,7 @@ public class HomeController(IDCardDbContext db, CardLifecycleService cards) : Co
     public async Task<IActionResult> Index()
     {
         var open = await db.IssuedCards.AsNoTracking()
-            .Where(c => c.UrgentReportedAt != null && c.Status != CardStatus.Revoked)
+            .Where(c => c.UrgentReportedAt != null && (c.Status == CardStatus.Active || c.Status == CardStatus.Lost))
             .OrderBy(c => c.UrgentReportedAt)
             .Take(SearchFilterBase.MaxPageSize)
             .ToListAsync();

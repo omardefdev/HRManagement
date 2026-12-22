@@ -50,6 +50,7 @@ public class IssuedCardsController : Controller
         // PLAN-77 (P-7): the buttons show by state; Damascus's day and the clock decide expiry and an urgent report's deadline.
         ViewBag.Today = _cards.Today();
         ViewBag.Now = _cards.Now();
+        ViewBag.CanRequestReplacement = await _cards.ReplacementOpenToAsync(card, HttpContext.RequestAborted);
         return View(card);
     }
 
@@ -57,6 +58,12 @@ public class IssuedCardsController : Controller
     {
         var card = await _db.IssuedCards.FindAsync(id);
         if (card is null) return NotFound();
+        if (!CardStepRules.CanEdit(card))
+        {
+            TempData["Error"] = CardStepRules.EditNotActiveMessage;
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
         await LoadDesignsAsync(card.CardDesignId);
         return View(IssuedCardFormModel.From(card));
     }
@@ -71,6 +78,13 @@ public class IssuedCardsController : Controller
             ModelState.AddModelError(nameof(model.CardDesignId), "التصميم غير موجود");
         var card = await _db.IssuedCards.FindAsync(id);
         if (card is null) return NotFound();
+        // PLAN-77 (P-7): only an active card is edited; another state changes by its actions alone.
+        if (!CardStepRules.CanEdit(card))
+        {
+            TempData["Error"] = CardStepRules.EditNotActiveMessage;
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
         if (!ModelState.IsValid)
         {
             await LoadDesignsAsync(model.CardDesignId);

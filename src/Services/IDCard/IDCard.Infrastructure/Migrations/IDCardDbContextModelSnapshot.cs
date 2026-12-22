@@ -536,6 +536,12 @@ namespace IDCard.Infrastructure.Migrations
                     b.Property<bool?>("UrgentRevokeBeforeSeparation")
                         .HasColumnType("boolean");
 
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CardDesignId");

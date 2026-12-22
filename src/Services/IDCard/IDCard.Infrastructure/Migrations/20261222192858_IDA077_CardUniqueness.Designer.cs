@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace IDCard.Infrastructure.Migrations
 {
     [DbContext(typeof(IDCardDbContext))]
-    [Migration("20261222175010_IDA077_CardUniqueness")]
+    [Migration("20261222192858_IDA077_CardUniqueness")]
     partial class IDA077_CardUniqueness
     {
         /// <inheritdoc />
@@ -538,6 +538,12 @@ namespace IDCard.Infrastructure.Migrations
 
                     b.Property<bool?>("UrgentRevokeBeforeSeparation")
                         .HasColumnType("boolean");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
 
                     b.HasKey("Id");
 

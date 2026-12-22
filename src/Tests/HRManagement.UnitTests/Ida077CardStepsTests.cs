@@ -345,6 +345,12 @@ public sealed class Ida077CardStepsTests
         Assert.True(CardStepRules.IsOverdue(card, reportedAt.AddHours(4).AddSeconds(1)));
         card.Status = CardStatus.Revoked;
         Assert.False(CardStepRules.IsOverdue(card, reportedAt.AddHours(10)));
+        // An expired card's report is closed: nothing could revoke it any more.
+        card.Status = CardStatus.Expired;
+        Assert.False(CardStepRules.HasOpenUrgentReport(card));
+        Assert.False(CardStepRules.IsOverdue(card, reportedAt.AddHours(10)));
+        card.Status = CardStatus.Lost;
+        Assert.True(CardStepRules.IsOverdue(card, reportedAt.AddHours(10)));
     }
 
     [Fact]

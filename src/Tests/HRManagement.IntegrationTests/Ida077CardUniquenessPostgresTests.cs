@@ -227,6 +227,27 @@ public sealed class Ida077CardUniquenessPostgresTests(PostgreSqlFixture fixture)
 
     [Trait("Category", "Testcontainers")]
     [SkippableFact]
+    public async Task Two_revocations_of_one_card_at_once_revoke_it_once_with_one_message()
+    {
+        Skip.IfNot(RealInfra.IsEnabled);
+        var (admin, app) = await DatabaseAsync("revoke2");
+        await using var provider = Provider(app, new GateHolders(1));
+        var design = await DesignAsync(provider, TenantA);
+        var card = await IssueAsync(provider, TenantA, await ApprovedRequestAsync(provider, TenantA, Guid.NewGuid()), design);
+        Assert.True(card.Success, card.Error);
+
+        var results = await Task.WhenAll(
+            InTenantAsync(provider, TenantA, sp => sp.GetRequiredService<CardLifecycleService>().RevokeAsync(card.CardId!.Value, "السبب الأول", Guid.NewGuid())),
+            InTenantAsync(provider, TenantA, sp => sp.GetRequiredService<CardLifecycleService>().UrgentRevokeAsync(card.CardId!.Value, "السبب الثاني", Guid.NewGuid())));
+
+        Assert.Single(results, r => r.Success);
+        Assert.Single(results, r => !r.Success && r.Error is not null);
+        Assert.Equal((int)CardStatus.Revoked, await ScalarAsync<int>(admin, $"""SELECT "Status" FROM "IssuedCards" WHERE "Id" = '{card.CardId:D}'"""));
+        Assert.Equal(1L, await OutboxAsync(admin, "ICardRevoked"));
+    }
+
+    [Trait("Category", "Testcontainers")]
+    [SkippableFact]
     public async Task The_expiry_pass_leaves_the_last_day_expires_the_day_after_and_only_once()
     {
         Skip.IfNot(RealInfra.IsEnabled);

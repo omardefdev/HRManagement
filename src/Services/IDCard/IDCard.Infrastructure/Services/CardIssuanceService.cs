@@ -165,9 +165,13 @@ public sealed class CardIssuanceService(
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } unique)
         {
             logger.LogWarning("IDCard: the issue from request {RequestId} met the unique index {Index}; nothing was saved.", request.Id, unique.ConstraintName);
-            return CardIssueResult.Refused(unique.ConstraintName == OneActiveCardIndex
-                ? CardIssuanceRules.HoldsActiveCardMessage
-                : CardIssuanceRules.ConcurrentMessage);
+            // The same request processed at the same moment by another person: its own text, not the employee's other card.
+            var processedMeanwhile = await db.CardRequests.AsNoTracking().AnyAsync(r => r.Id == request.Id && r.IssuedCardId != null, ct);
+            return CardIssueResult.Refused(processedMeanwhile
+                ? CardIssuanceRules.AlreadyProcessedMessage
+                : unique.ConstraintName == OneActiveCardIndex
+                    ? CardIssuanceRules.HoldsActiveCardMessage
+                    : CardIssuanceRules.ConcurrentMessage);
         }
 
         logger.LogInformation("IDCard: card {CardId} issued from request {RequestId}.", card.Id, request.Id);

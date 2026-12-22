@@ -50,6 +50,9 @@ public class IDCardDbContext : TenantAwareDbContext
             entity.Property(e => e.RevocationReason).HasMaxLength(500);
             entity.Property(e => e.LostReason).HasMaxLength(500);
             entity.Property(e => e.UrgentReportReason).HasMaxLength(500);
+            // PLAN-77 (P-7): two steps on one card at once (two revocations, a revocation and the expiry job, a replacement and a loss) never
+            // both win: the second is refused, so a card is revoked once with one message.
+            entity.ConfigureOptimisticConcurrency(this);
 
             entity.HasOne(e => e.CardDesign)
                   .WithMany()

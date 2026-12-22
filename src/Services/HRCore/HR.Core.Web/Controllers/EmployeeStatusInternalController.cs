@@ -10,7 +10,7 @@ namespace HR.Core.Web.Controllers;
 /// <summary>
 /// PLAN-77 (P-6): an employee's status as HR.Core — its owner — knows it today, for IDCard alone, which asks it before it issues or
 /// replaces a card. Nothing else of the employee leaves. An id that is nobody's, or an employee of another agency (row security, the
-/// agency in <c>X-Tenant-ID</c>), answers 404, which IDCard reads as «the status cannot be read».
+/// agency in <c>X-Tenant-ID</c>), answers 404, which IDCard reads as «not in service» (no card).
 /// </summary>
 [ApiController]
 [Route("api/internal/employees")]

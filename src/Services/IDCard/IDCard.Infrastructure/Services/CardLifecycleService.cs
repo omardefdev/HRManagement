@@ -60,8 +60,7 @@ public sealed class CardLifecycleService(
         card.DeliveryRecord.PrintedAt = now;
         card.DeliveryRecord.PrintedBy = actor;
         await MarkAsync(card, CardChecklistStep.Printed, actor, $"printed:{card.SerialNumber}", ct);
-        await db.SaveChangesAsync(ct);
-        return CardStepResult.Done();
+        return await SaveAsync(ct);
     }
 
     public async Task<CardStepResult> DeliverAsync(Guid cardId, CardDelivery delivery, Guid? actor, CancellationToken ct = default)
@@ -100,8 +99,7 @@ public sealed class CardLifecycleService(
         record.ProxyAuthority = delivery.ByProxy ? CardStepRules.Reason(delivery.ProxyAuthority) : null;
         record.SignatureOrReceipt = CardStepRules.Reason(delivery.Receipt);
         await MarkAsync(card, CardChecklistStep.Delivered, actor, $"delivered:{card.SerialNumber}", ct);
-        await db.SaveChangesAsync(ct);
-        return CardStepResult.Done();
+        return await SaveAsync(ct);
     }
 
     public async Task<CardStepResult> MarkLostAsync(Guid cardId, string? reason, Guid? actor, CancellationToken ct = default)
@@ -115,8 +113,7 @@ public sealed class CardLifecycleService(
         card.LostAt = Now();
         card.LostReason = text;
         card.LostReportedBy = actor;
-        await db.SaveChangesAsync(ct);
-        return CardStepResult.Done();
+        return await SaveAsync(ct);
     }
 
     /// <summary>A revocation by a person: always with a reason, with who and when; <c>ICardRevoked</c> in the same save.</summary>
@@ -127,8 +124,7 @@ public sealed class CardLifecycleService(
         if (CardStepRules.Reason(reason) is not { } text) return CardStepResult.Refused(CardStepRules.RevokeReasonMessage);
         if (!CardStepRules.CanRevoke(card)) return CardStepResult.Refused(CardStepRules.CannotRevokeMessage);
 
-        await RevokeCoreAsync(card, text, CardRevocationReasons.Revoked, urgent: false, actor, ct);
-        return CardStepResult.Done();
+        return await RevokeCoreAsync(card, text, CardRevocationReasons.Revoked, urgent: false, actor, ct);
     }
 
     /// <summary>D-77-4, the urgent path's first step: the card office's report — its reason, its time, and the deadline's hours stored on the card.</summary>
@@ -141,8 +137,7 @@ public sealed class CardLifecycleService(
         if (!CardStepRules.CanRevoke(card)) return CardStepResult.Refused(CardStepRules.CannotRevokeMessage);
 
         RecordReport(card, text, actor);
-        await db.SaveChangesAsync(ct);
-        return CardStepResult.Done();
+        return await SaveAsync(ct);
     }
 
     /// <summary>
@@ -161,8 +156,7 @@ public sealed class CardLifecycleService(
             RecordReport(card, text, actor);
         }
 
-        await RevokeCoreAsync(card, text ?? card.UrgentReportReason!, CardRevocationReasons.Urgent, urgent: true, actor, ct);
-        return CardStepResult.Done();
+        return await RevokeCoreAsync(card, text ?? card.UrgentReportReason!, CardRevocationReasons.Urgent, urgent: true, actor, ct);
     }
 
     /// <summary>An active card past its last day becomes expired (the page's button).</summary>
@@ -173,8 +167,7 @@ public sealed class CardLifecycleService(
         if (!CardStepRules.CanExpire(card, Today())) return CardStepResult.Refused(CardStepRules.NotExpiredMessage);
 
         card.Status = CardStatus.Expired;
-        await db.SaveChangesAsync(ct);
-        return CardStepResult.Done();
+        return await SaveAsync(ct);
     }
 
     /// <summary>
@@ -189,8 +182,19 @@ public sealed class CardLifecycleService(
             .ToListAsync(ct);
         foreach (var card in due)
             card.Status = CardStatus.Expired;
-        if (due.Count > 0)
+        if (due.Count == 0)
+            return 0;
+        try
+        {
             await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // A card changed by a person during the pass (revoked, lost): nothing of this pass is saved; the next pass reads them again.
+            logger.LogWarning("IDCard: the expiry pass met a card changed at the same moment; it runs again on its next pass.");
+            return 0;
+        }
+
         return due.Count;
     }
 
@@ -199,6 +203,16 @@ public sealed class CardLifecycleService(
     /// state, while the card has an open replacement request or the employee another active card, and for an employee HR.Core does not say is
     /// in service.
     /// </summary>
+    /// <summary>
+    /// What the card's page asks before it shows «طلب بطاقة بديلة» (no HR.Core call): the card's state, no open replacement request of it, and
+    /// no other active card of its employee.
+    /// </summary>
+    public async Task<bool> ReplacementOpenToAsync(IssuedCard card, CancellationToken ct = default) =>
+        CardStepRules.CanRenew(card)
+        && !await db.CardRequests.AnyAsync(r => r.ReplacesCardId == card.Id && !r.IsCancelled
+            && (r.Status == CardRequestStatus.Pending || r.Status == CardRequestStatus.PendingApproval || r.Status == CardRequestStatus.Approved), ct)
+        && !await db.IssuedCards.AnyAsync(c => c.EmployeeId == card.EmployeeId && c.Status == CardStatus.Active && c.Id != card.Id, ct);
+
     public async Task<CardStepResult> RequestReplacementAsync(Guid cardId, Guid? actor, CancellationToken ct = default)
     {
         var card = await db.IssuedCards.FirstOrDefaultAsync(c => c.Id == cardId, ct);
@@ -240,7 +254,7 @@ public sealed class CardLifecycleService(
         card.RevokeSlaHours = Math.Max(1, options.Value.UrgentRevokeSlaHours);
     }
 
-    private async Task RevokeCoreAsync(IssuedCard card, string reason, string code, bool urgent, Guid? actor, CancellationToken ct)
+    private async Task<CardStepResult> RevokeCoreAsync(IssuedCard card, string reason, string code, bool urgent, Guid? actor, CancellationToken ct)
     {
         card.Status = CardStatus.Revoked;
         card.RevokedAt = Now();
@@ -250,8 +264,32 @@ public sealed class CardLifecycleService(
         card.UrgentRevoke = urgent || card.UrgentRevoke;
         await MarkAsync(card, CardChecklistStep.Revoked, actor, $"revoked:{code}", ct);
         await CardRevokedMessages.StageAsync(publish, card, null, ct);
-        await db.SaveChangesAsync(ct);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // Another step changed the card at the same moment (its concurrency token): the card, its mark and its message were not saved.
+            return CardStepResult.Refused(CardStepRules.ChangedMessage);
+        }
+
         logger.LogInformation("IDCard: card {CardId} revoked ({ReasonCode}).", card.Id, code);
+        return CardStepResult.Done();
+    }
+
+    /// <summary>One save of a step; a card another step changed at the same moment refuses it by its text and keeps nothing.</summary>
+    private async Task<CardStepResult> SaveAsync(CancellationToken ct)
+    {
+        try
+        {
+            await db.SaveChangesAsync(ct);
+            return CardStepResult.Done();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return CardStepResult.Refused(CardStepRules.ChangedMessage);
+        }
     }
 
     private Task<IssuedCard?> CardAsync(Guid cardId, CancellationToken ct) =>

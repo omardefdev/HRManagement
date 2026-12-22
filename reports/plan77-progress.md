@@ -102,7 +102,8 @@ Started (UTC): 2026-12-22T17:31:05Z
   active cards of 2 employees to be revoked by the rule (002261f6… 35 active → keeps 3ff68086…; 01b28b6e… 3 → keeps 61c8751f…); 30 cards
   without expiry; **no repeated serial**; 5 hires with the identity item open; 25 GB free.
 - **Stand-still from 19:13 UTC: on battery at 30 %** (unplugged since about 18:50, 63 % then): no image build and no stack start until
-  the charger is back (the rule of the prompt).
+  the charger is back (the rule of the prompt). **Resumed 19:27 UTC** on AC (battery 17 %): 14 min stood still. The network also dropped
+  about 19:20 (EAI_AGAIN): the independent review's run stopped and was resumed.
 
 ## Next step
 

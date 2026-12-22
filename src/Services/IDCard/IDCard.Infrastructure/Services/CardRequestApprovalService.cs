@@ -52,6 +52,11 @@ public sealed class CardRequestApprovalService(
             .ToListAsync(ct);
         if (CardIssuanceRules.HoldsBlockingActiveCard(request.Purpose, request.ReplacesCardId, activeCards))
             return new WorkflowApprovalSubmitResult(false, CardIssuanceRules.HoldsActiveCardMessage);
+        // A second replacement of one card (two drafts from a double click) is not submitted beside the first.
+        if (request.ReplacesCardId is Guid replaces && await db.CardRequests.AsNoTracking().AnyAsync(r => r.Id != request.Id
+                && r.ReplacesCardId == replaces && !r.IsCancelled
+                && (r.Status == CardRequestStatus.PendingApproval || r.Status == CardRequestStatus.Approved), ct))
+            return new WorkflowApprovalSubmitResult(false, CardStepRules.RenewOpenRequestMessage);
 
         using var tenant = WorkflowApprovalSubmission.UseTenant(request.TenantId);
         return await WorkflowApprovalSubmission.SubmitAsync(client, request.SubmissionNo, new WorkflowApprovalSubmitSteps

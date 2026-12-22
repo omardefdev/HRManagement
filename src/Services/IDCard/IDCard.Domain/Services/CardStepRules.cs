@@ -29,6 +29,7 @@ public static class CardStepRules
     public const string RenewOpenRequestMessage = "يوجد طلب بديل مفتوح لهذه البطاقة.";
     public const string RenewActiveSubstituteMessage = "للموظف بطاقة نشطة أخرى؛ لا يُطلب بديل لهذه البطاقة.";
     public const string CancelReasonMessage = "سبب الإلغاء مطلوب.";
+    public const string ChangedMessage = "تغيّرت البطاقة أثناء العملية؛ لم يُحفظ شيء. أعد تحميل الصفحة.";
 
     public static bool CanPrint(IssuedCard card) => card.Status == CardStatus.Active;
 
@@ -42,14 +43,19 @@ public static class CardStepRules
     /// <summary>D-77-4: a report is recorded once, on a card that can be revoked.</summary>
     public static bool CanReportUrgent(IssuedCard card) => CanRevoke(card) && card.UrgentReportedAt is null;
 
-    /// <summary>A report that waits for its revocation.</summary>
-    public static bool HasOpenUrgentReport(IssuedCard card) => card.UrgentReportedAt is not null && card.Status != CardStatus.Revoked;
+    /// <summary>A report that waits for its revocation: its card can still be revoked (active or lost); an expired card's report is closed.</summary>
+    public static bool HasOpenUrgentReport(IssuedCard card) => card.UrgentReportedAt is not null && CanRevoke(card);
 
     /// <summary>An active card past its last day (Damascus's <paramref name="today"/>): it may be marked expired.</summary>
     public static bool CanExpire(IssuedCard card, DateOnly today) =>
         card.Status == CardStatus.Active && card.ExpiresAt is { } expires && expires < today;
 
     public static bool CanRenew(IssuedCard card) => CardIssuanceWorkflow.CanRenew(card.Status, card.ExpiresAt);
+
+    /// <summary>The edit (design, an earlier expiry) is for an active card only.</summary>
+    public static bool CanEdit(IssuedCard card) => card.Status == CardStatus.Active;
+
+    public const string EditNotActiveMessage = "تُعدَّل البطاقة النشطة فقط.";
 
     /// <summary>A delivery's proof: the holder, or a proxy with his name and what proves his authority; and a receipt (text or file).</summary>
     public static string? DeliveryRefusal(bool byProxy, string? proxyName, string? proxyAuthority, string? receipt, Guid? receiptFileId)

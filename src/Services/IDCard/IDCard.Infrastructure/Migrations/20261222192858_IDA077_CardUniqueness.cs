@@ -116,6 +116,14 @@ namespace IDCard.Infrastructure.Migrations
                 type: "uuid",
                 nullable: true);
 
+            migrationBuilder.AddColumn<uint>(
+                name: "xmin",
+                table: "IssuedCards",
+                type: "xid",
+                rowVersion: true,
+                nullable: false,
+                defaultValue: 0u);
+
             migrationBuilder.AddColumn<Guid>(
                 name: "DeliveredBy",
                 table: "CardDeliveryRecords",
@@ -206,6 +214,10 @@ namespace IDCard.Infrastructure.Migrations
 
             migrationBuilder.DropColumn(
                 name: "UrgentReportedBy",
+                table: "IssuedCards");
+
+            migrationBuilder.DropColumn(
+                name: "xmin",
                 table: "IssuedCards");
 
             migrationBuilder.DropColumn(

@@ -87,7 +87,7 @@
     {
         <form asp-action="MarkExpired" asp-route-id="@Model.Id" method="post" class="d-inline">@Html.AntiForgeryToken()<button type="submit" class="btn btn-outline-dark">وسم البطاقة منتهية</button></form>
     }
-    @if (CardStepRules.CanRenew(Model))
+    @if (ViewBag.CanRequestReplacement is true)
     {
         <form asp-action="Renew" asp-route-id="@Model.Id" method="post" class="d-inline">@Html.AntiForgeryToken()<button type="submit" class="btn btn-outline-primary">طلب بطاقة بديلة</button></form>
     }
