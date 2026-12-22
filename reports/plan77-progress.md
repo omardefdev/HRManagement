@@ -8,8 +8,8 @@ Started (UTC): 2026-12-22T17:31:05Z
 |-------|--------|
 | P0 start, preconditions, readings | done |
 | P1 one door, in service, one active card | done (c87816ed, 1a1f9b4e) |
-| P2 every step from the page | done |
-| P3 a hire without a card | pending |
+| P2 every step from the page | done (afdafaad) |
+| P3 a hire without a card | done |
 | P4 acceptance class, older tests, stack, review | pending |
 | P5 release, push, demo, merge | pending |
 
@@ -80,6 +80,15 @@ Started (UTC): 2026-12-22T17:31:05Z
 - Tests: Ida077IssuanceServiceTests, Ida077RenewRulesTests, Ida077CardStepsTests (unit, 61), Ida077CardUniquenessPostgresTests (8, as
   the app role under FORCE with the real bus outbox) green; Ops038's two card tests moved onto the service; the P2 guard set (1351) green.
 
+## P3 (2026-12-22)
+
+- `HireWizardController.CompleteIdentityStep` (HrManagementApprove; evidence and reason required; open item, hire neither cancelled,
+  rejected nor archived; records CompletedBy/Name) through `CompleteHireChecklistStepCommand`; the rule is
+  `HireWorkflowRules.IdentityManualCompletionRefusal` (unit-tested). The gateway names the post beside Step3Approve with the same policy.
+  Step2 shows the form to admin / hr-management-approver while the item is open. `HireCaseSupport.MarkIdentityIssuedAsync` (no caller)
+  removed. `CardIssuedHireChecklistConsumer` now cites the card's serial as the item's evidence; it still leaves a completed item alone.
+
 ## Next step
 
-P3: `HireWizardController.CompleteIdentityStep` (HrManagementApprove), its gateway rule beside Step3Approve, its button on Step2.
+P4.1: adapt the older acceptance helpers and classes (CardDraftAsync hires its employee, 46c, 37c, the leaver fixture, the two server
+checks), then AcIda77CardJourneyTests, its fixture and lists, AcIda77VpsChecks, the reference check, the stack.

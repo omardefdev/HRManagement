@@ -307,8 +307,10 @@ public sealed class GatewayPathAuthorizationMiddleware(RequestDelegate next)
         if (string.Equals(moduleSegment, "hr-contracts", StringComparison.OrdinalIgnoreCase)
             && pathValue.Contains("/HireWizard", StringComparison.OrdinalIgnoreCase))
         {
+            // PLAN-77 (P-8): the identity item completed by hand is a management approver's, beside the approval.
             if (IsMutating(httpMethod)
-                && pathValue.Contains("/Step3Approve", StringComparison.OrdinalIgnoreCase))
+                && (pathValue.Contains("/Step3Approve", StringComparison.OrdinalIgnoreCase)
+                    || pathValue.Contains("/CompleteIdentityStep", StringComparison.OrdinalIgnoreCase)))
                 policy = HrManagementPolicies.HrManagementApprove;
             else if (IsMutating(httpMethod)
                      && pathValue.Contains("/Step3SubmitForApproval", StringComparison.OrdinalIgnoreCase))
