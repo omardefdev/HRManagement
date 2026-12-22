@@ -93,6 +93,13 @@ public class Employee : AuditableEntity
 
     public DateTime? LegalHoldSetAt { get; set; }
 
+    /// <summary>
+    /// PLAN-76 (P-8): the last day of the disciplinary suspension in force (the latest of the employee's sanctions that suspend him); null when
+    /// none. While it is set, nothing but <c>StatusChangeSource.DisciplinarySanction</c> moves him away from <c>Suspended</c> (no manual lift).
+    /// Kept by the sanction's consumer, the return job and an appeal; never bound from a form.
+    /// </summary>
+    public DateOnly? DisciplinarySuspendedUntil { get; set; }
+
     public Guid? LegalHoldSetBy { get; set; }
 
     /// <summary>DATA-002: when CurrentStatus is Merged, points at surviving employee.</summary>

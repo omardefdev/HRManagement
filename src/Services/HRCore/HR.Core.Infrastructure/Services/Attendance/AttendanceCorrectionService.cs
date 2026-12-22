@@ -418,8 +418,11 @@ public sealed class AttendanceCorrectionService(
         }
 
         var employee = await eligibility.GetOneAsync(employeeId, ct);
+        // PLAN-76 (P-8): a disciplinary suspension's days are not the employee's working days.
+        var suspended = await Discipline.DisciplinarySuspendedDays.ForAsync(db, [employeeId], period.PeriodStart, period.PeriodEnd, ct);
         var figures = AttendanceSummaryCalculator.Calculate(
-            days, period.PeriodStart, period.PeriodEnd, calendar, employee?.HireDate, employee?.EndOfService, _options.Close.UnrecordedWorkingDays);
+            days, period.PeriodStart, period.PeriodEnd, Discipline.SuspensionFreeCalendar.For(calendar, suspended, employeeId),
+            employee?.HireDate, employee?.EndOfService, _options.Close.UnrecordedWorkingDays);
 
         summary.Version += 1;
         summary.WorkingDays = figures.WorkingDays;

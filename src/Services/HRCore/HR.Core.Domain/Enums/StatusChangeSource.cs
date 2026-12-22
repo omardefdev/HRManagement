@@ -23,5 +23,9 @@ public enum StatusChangeSource
     LegalLifecycle,
 
     /// <summary>Re-employment after a separation (PLAN-63).</summary>
-    Rehire
+    Rehire,
+
+    /// <summary>PLAN-76 (P-8): a disciplinary sanction's suspension — its start, its return, its lift by an appeal. The one source that leaves a
+    /// disciplinary suspension while it is in force.</summary>
+    DisciplinarySanction
 }

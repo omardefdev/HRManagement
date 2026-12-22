@@ -46,6 +46,8 @@ public class HRCoreDbContext : TenantAwareDbContext
     public DbSet<Qualification> Qualifications => Set<Qualification>();
     public DbSet<ContactInfo> ContactInfos => Set<ContactInfo>();
     public DbSet<EmploymentStatusHistory> EmploymentStatusHistories => Set<EmploymentStatusHistory>();
+    /// <summary>PLAN-76 (P-8): the sanctions in force, one row per disciplinary decision.</summary>
+    public DbSet<ActiveSanction> ActiveSanctions => Set<ActiveSanction>();
     public DbSet<OrgUnit> OrgUnits => Set<OrgUnit>();
     public DbSet<HRManagement.SharedKernel.Tenancy.Tenant> Tenants => Set<HRManagement.SharedKernel.Tenancy.Tenant>();
     public DbSet<TenantAssignmentRule> TenantAssignmentRules => Set<TenantAssignmentRule>();
@@ -168,6 +170,21 @@ public class HRCoreDbContext : TenantAwareDbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        // PLAN-76 (P-8): one row per decision and agency (the claim of the effect's message); a tenant table (ER076_ActiveSanction).
+        modelBuilder.Entity<ActiveSanction>(entity =>
+        {
+            entity.HasIndex(e => new { e.TenantId, e.ActionId }).IsUnique().HasDatabaseName("IX_ActiveSanctions_OnePerDecision");
+            entity.HasIndex(e => new { e.TenantId, e.EmployeeId });
+            entity.HasIndex(e => new { e.TenantId, e.SuspensionEndedOn, e.SuspensionLastDay });
+            entity.Property(e => e.SanctionCode).HasMaxLength(32);
+            entity.Property(e => e.SanctionName).HasMaxLength(200);
+            entity.Property(e => e.Category).HasMaxLength(16);
+            entity.Property(e => e.LegalReference).HasMaxLength(140);
+            entity.Property(e => e.RevisionOutcome).HasMaxLength(16);
+            entity.Property(e => e.Note).HasMaxLength(300);
+            entity.ConfigureOptimisticConcurrency(this);
+        });
 
         modelBuilder.Entity<MasterDataDuplicateCase>(entity =>
         {

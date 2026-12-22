@@ -243,12 +243,15 @@ public sealed class AttendancePeriodService(
             .GroupBy(r => r.EmployeeId)
             .ToDictionary(g => g.Key, g => g.ToDictionary(r => r.AttendanceDate, r => r.Status));
         var none = new Dictionary<DateOnly, DailyAttendanceStatus>();
+        // PLAN-76 (P-8): a disciplinary suspension's days are not the employee's working days (Payroll prices them as unpaid days).
+        var suspended = await Discipline.DisciplinarySuspendedDays.ForAsync(db, ids, periodStart, periodEnd, ct);
 
         var figures = new List<(AttendanceEligibleEmployee Employee, AttendanceSummaryFigures Figures)>(toClose.Count);
         foreach (var employee in toClose)
         {
             figures.Add((employee, AttendanceSummaryCalculator.Calculate(
-                records.GetValueOrDefault(employee.Id, none), periodStart, periodEnd, calendar,
+                records.GetValueOrDefault(employee.Id, none), periodStart, periodEnd,
+                Discipline.SuspensionFreeCalendar.For(calendar, suspended, employee.Id),
                 employee.HireDate, employee.EndOfService, UnrecordedMode)));
         }
 

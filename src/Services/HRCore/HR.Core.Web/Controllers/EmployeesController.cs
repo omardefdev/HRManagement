@@ -174,6 +174,15 @@ public class EmployeesController : Controller
             .OrderByDescending(d => d.StartDate)
             .Take(20)
             .ToListAsync();
+        // PLAN-76 (P-8): the sanctions in force, for those who may change his status.
+        if (authorization is not null && (await authorization.AuthorizeAsync(User, HrManagementPolicies.HrCoreWrite)).Succeeded)
+        {
+            var today = DateOnly.FromDateTime(HRManagement.ServiceDefaults.Localization.HrLocalTime.ToLocal(DateTime.UtcNow, HRManagement.ServiceDefaults.Localization.HrLocalTime.DefaultZone));
+            ViewBag.ActiveSanctions = (await _context.ActiveSanctions.AsNoTracking().Where(s => s.EmployeeId == id).ToListAsync())
+                .Where(s => s.InForceOn(today))
+                .OrderBy(s => s.EffectFrom)
+                .ToList();
+        }
 
         return View(vm);
     }

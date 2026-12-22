@@ -169,6 +169,12 @@ builder.Services.AddScoped<HR.Core.Infrastructure.Integration.DiwanIntegrationSe
 // PLAN-57: the attendance period, its single writer and its settings (section Attendance; D-LVA-9, 11, 12, 13).
 builder.Services.AddHrAttendance(builder.Configuration);
 builder.Services.AddScoped<HR.Core.Infrastructure.Integration.AttendanceIntegrationService>();
+// PLAN-76 (P-8): the sanction in force, its suspension's start, return and lift (Discipline:SuspensionReturn:IntervalMinutes, 60; 1 on the
+// acceptance stacks), and the movement services' read of it.
+builder.Services.Configure<HR.Core.Infrastructure.Services.Discipline.DisciplineSuspensionReturnOptions>(
+    builder.Configuration.GetSection(HR.Core.Infrastructure.Services.Discipline.DisciplineSuspensionReturnOptions.SectionName));
+builder.Services.AddScoped<HR.Core.Infrastructure.Services.Discipline.DisciplinarySanctionService>();
+builder.Services.AddHostedService<HR.Core.Infrastructure.Services.Discipline.SuspensionReturnJob>();
 builder.Services.AddScoped<HR.Core.Infrastructure.Services.LeaveScheduleReconciler>();
 if (builder.Configuration.GetValue("LeaveScheduleReconciler:Enabled", true))
     builder.Services.AddHostedService<HR.Core.Infrastructure.Services.LeaveScheduleReconcilerJob>();
