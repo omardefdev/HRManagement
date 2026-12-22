@@ -1,4 +1,4 @@
-@model Compliance.Domain.Entities.Complaint
+@model Compliance.Web.Models.ComplaintInput
 @{ ViewData["Title"] = "شكوى جديدة"; }
 <h3>تسجيل شكوى</h3>
 <form asp-action="Create" method="post">
@@ -25,6 +25,10 @@
     <div class="mb-3">
         <label asp-for="FiledAt" class="form-label"></label>
         <input asp-for="FiledAt" class="form-control" type="datetime-local" />
+    </div>
+    <div class="form-check mb-3">
+        <input asp-for="IsAnonymous" class="form-check-input" />
+        <label asp-for="IsAnonymous" class="form-check-label"></label>
     </div>
     <button type="submit" class="btn btn-primary">حفظ</button>
     <a asp-action="Index" class="btn btn-link">إلغاء</a>

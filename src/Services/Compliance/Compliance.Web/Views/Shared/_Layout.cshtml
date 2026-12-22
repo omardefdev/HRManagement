@@ -4,15 +4,31 @@
 }
 
 @section SidebarItems {
+    @{
+        // PLAN-75 (P-5): the investigator and the final authority reach their named pages only; the module's users see every page.
+        var isModuleUser = User.IsInRole(HRManagement.ServiceDefaults.HrManagementRoles.Admin) || User.IsInRole(HRManagement.ServiceDefaults.HrManagementRoles.Compliance);
+        var isInvestigator = User.IsInRole(HRManagement.ServiceDefaults.HrManagementRoles.ErInvestigator);
+        var isAuthority = User.IsInRole(HRManagement.ServiceDefaults.HrManagementRoles.ErDecisionAuthority);
+    }
+    @if (isModuleUser)
+    {
     <li class="nav-item"><a asp-controller="Dashboard" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-tachometer-alt"></i><p>لوحة التحكم</p></a></li>
     <li class="nav-header">الامتثال والرقابة</li>
     <li class="nav-item"><a asp-controller="Complaints" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-exclamation-triangle"></i><p>الشكاوى والبلاغات</p></a></li>
     <li class="nav-item"><a asp-controller="LegalCases" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-gavel"></i><p>القضايا القانونية</p></a></li>
     <li class="nav-item"><a asp-controller="DisciplinaryActions" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-user-slash"></i><p>الإجراءات التأديبية</p></a></li>
+    }
+    @if (isModuleUser || isInvestigator)
+    {
+    <li class="nav-item"><a asp-controller="DisciplinaryInquiries" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-magnifying-glass"></i><p>التحقيقات التأديبية</p></a></li>
+    }
+    @if (isModuleUser)
+    {
     <li class="nav-item"><a asp-controller="AuditFindings" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-search"></i><p>نتائج التدقيق</p></a></li>
     <li class="nav-item"><a asp-controller="ComplianceRecommendations" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-clipboard-list"></i><p>توصيات الامتثال</p></a></li>
     <li class="nav-item"><a asp-controller="LegalReferrals" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-share-square"></i><p>الإحالات القانونية</p></a></li>
     <li class="nav-item"><a asp-controller="Export" asp-action="ComplaintsCsv" class="nav-link"><i class="nav-icon fas fa-file-export"></i><p>تصدير البيانات</p></a></li>
+    }
     @await Html.PartialAsync("_HrModuleNav")
 }
 

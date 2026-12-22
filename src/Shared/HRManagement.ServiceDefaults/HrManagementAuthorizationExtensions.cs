@@ -116,7 +116,9 @@ public static class HrManagementAuthorizationExtensions
                     // inbox and the approval page: they stay out of ModuleHrCore and HrCoreReadOnly.
                     HrManagementRoles.AdminLogistics,
                     HrManagementRoles.IdCard,
-                    HrManagementRoles.Compliance
+                    HrManagementRoles.Compliance,
+                    // PLAN-75 (D-75-1): the last step of a suspension's and a dismissal's chain.
+                    HrManagementRoles.ErDecisionAuthority
                 ], delegatedRole: null, anyDelegableRole: true)));
 
             options.AddPolicy(HrManagementPolicies.WorkflowDefinitionRead, p => p.RequireAssertion(c =>
@@ -164,7 +166,8 @@ public static class HrManagementAuthorizationExtensions
                 || c.User.IsInRole(HrManagementRoles.HrManagementApprover)
                 || c.User.IsInRole(HrManagementRoles.Compliance)
                 || c.User.IsInRole(HrManagementRoles.AdminLogistics)
-                || c.User.IsInRole(HrManagementRoles.IdCard)));
+                || c.User.IsInRole(HrManagementRoles.IdCard)
+                || c.User.IsInRole(HrManagementRoles.ErDecisionAuthority)));
 
             // HCM-031 (PLAN-31): exam markers reach HR.Core only for the anonymous marking screens. Not added to
             // ModuleHrCore / HrCoreReadOnly / HrCoreWorkInbox, so a marker never reaches application data.
@@ -197,6 +200,13 @@ public static class HrManagementAuthorizationExtensions
             options.RolesPolicy(HrManagementPolicies.HrHealthApprove, HrManagementRoles.Admin, HrManagementRoles.HrHealth, HrManagementRoles.HrHealthClinical);
             options.RolesPolicy(HrManagementPolicies.ComplianceWrite, HrManagementRoles.Admin, HrManagementRoles.Compliance);
             options.RolesPolicy(HrManagementPolicies.ComplianceApprove, HrManagementRoles.Admin, HrManagementRoles.Compliance);
+            // PLAN-75 (P-5): the two roles of D-ER-5 reach named pages of Compliance only; Module.Compliance is not widened to them.
+            options.RolesPolicy(HrManagementPolicies.ComplianceInquiryAccess,
+                HrManagementRoles.Admin, HrManagementRoles.Compliance, HrManagementRoles.ErInvestigator);
+            options.RolesPolicy(HrManagementPolicies.ComplianceInquiryClose, HrManagementRoles.ErInvestigator);
+            options.RolesPolicy(HrManagementPolicies.ComplianceAppealAccess,
+                HrManagementRoles.Admin, HrManagementRoles.Compliance, HrManagementRoles.ErDecisionAuthority);
+            options.RolesPolicy(HrManagementPolicies.ComplianceAppealDecide, HrManagementRoles.ErDecisionAuthority);
             options.RolesPolicy(HrManagementPolicies.IdCardWrite, HrManagementRoles.Admin, HrManagementRoles.IdCard);
             options.RolesPolicy(HrManagementPolicies.IdCardApprove, HrManagementRoles.Admin, HrManagementRoles.IdCard);
             options.RolesPolicy(HrManagementPolicies.AdminLogisticsWrite, HrManagementRoles.Admin, HrManagementRoles.AdminLogistics);

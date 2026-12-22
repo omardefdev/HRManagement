@@ -649,10 +649,14 @@ jobs:
           # PLAN-74: AcMov74PromotionTests joins prodLike:main (7 scenarios, eight hires and their positions, 2.5-3.2 min locally on a
           # running stack, twice; about 5 minutes on a runner), and AC-MOV-72e and AC-MSG-40a now hire an eligible employee (about 1 more
           # minute each): about 47 min, 1.5 times that is about 70, under 85 — unchanged; looked at again after the PR's first run.
+          # PLAN-75: AcEr75DisciplinaryDecisionTests joins prodLike:main (6 scenarios, nine hires, nine inquiries closed with an uploaded
+          # record, ten decisions through their chains, two waits on the finality job of about 4 minutes; about 15 minutes on a runner),
+          # and AC-WF-46d..g (isolated) now close an inquiry first and wait 60 s for no effect: PR #80's stage took 50 min, so about 66 min,
+          # 1.5 times that is about 100: stage_timeout 100, the job 125.
           - name: prodlike
             stages: prodLike:journey,prodLike:main,prodLike:isolated,prodLike:s2s42
-            timeout: 110
-            stage_timeout: 85
+            timeout: 125
+            stage_timeout: 100
           # PLAN-62 (P-14): AC-SEP-62a..h stop Keycloak and recreate services; about 11 min alone (11m26s and 10m15s locally, twice on one
           # stack), which could take the prodlike job past 60 minutes (35m34s on PR #64, about 52 min on the night of 2026-12-04). So a
           # stage job of its own, on its own stack (group identity). QA-066's rule: the stack (~16 min locally, ~20 in CI) and the class,

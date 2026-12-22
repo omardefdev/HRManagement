@@ -58,10 +58,12 @@ public static class ExternalApprovalTypes
         new(
             DisciplinaryActionEntityType,
             ServiceClientIds.Compliance,
-            ["DISCIPLINARY-APPROVAL"],
+            // PLAN-75 (D-75-1): the chain follows the penalty — a warning, a suspension (and «other»), a dismissal.
+            ["DISCIPLINARY-APPROVAL", "DISCIPLINARY-APPROVAL-MAJOR", "DISCIPLINARY-APPROVAL-DISMISSAL"],
             "DISCIPLINARY-APPROVAL",
             ExternalOutcomeEvent.Generic,
-            [HrManagementRoles.Compliance],
+            // PLAN-75 (D-ER-5): the final authority of a suspension and a dismissal reaches the inbox for this type only.
+            [HrManagementRoles.Compliance, HrManagementRoles.ErDecisionAuthority],
             "/ui/compliance/"),
         new(
             SeparationRecordEntityType,

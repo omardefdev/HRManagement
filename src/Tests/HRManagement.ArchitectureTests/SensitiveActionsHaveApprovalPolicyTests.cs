@@ -27,7 +27,8 @@ public sealed class SensitiveActionsHaveApprovalPolicyTests
         ["auth-directory"] = ["Roles.Edit", "Roles.Delete", "AuthUsers.Edit"],
         ["hr-training"] = ["TrainingPlans.Approve", "TrainingNominations.Approve", "TrainingNominations.Reject", "MissionFiles.Approve"],
         ["hr-movements"] = ["DistributionPlans.Approve"],
-        ["compliance"] = ["DisciplinaryActions.DecideAppeal", "Complaints.Resolve"],
+        // PLAN-75 (P-8): the appeal's decision moved to the authority's page (DisciplinaryAppeals.Decide, Compliance.AppealDecide).
+        ["compliance"] = ["DisciplinaryAppeals.Decide", "Complaints.Resolve"],
         ["dev-analytics"] = ["ReadModels.Rebuild", "EtlJobs.Run"],
         ["admin-logistics"] = ["Assets.MarkLost", "Assets.CancelAsset"],
     };

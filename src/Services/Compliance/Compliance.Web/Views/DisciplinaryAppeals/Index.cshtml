@@ -1,0 +1,29 @@
+@model IReadOnlyList<Compliance.Web.Controllers.DisciplinaryAppealRow>
+@{
+    ViewData["Title"] = "الاستئنافات التأديبية";
+    var names = ViewBag.EmployeeNames as IReadOnlyDictionary<Guid, string> ?? new Dictionary<Guid, string>();
+}
+<div class="card">
+    <div class="card-header"><h3 class="mb-0">الاستئنافات بانتظار البتّ</h3></div>
+    <div class="card-body p-0">
+        <table class="table table-striped mb-0">
+            <thead><tr><th>الموظف</th><th>الجزاء</th><th>تاريخ الاستئناف</th><th>المهلة حتى</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var row in Model)
+                {
+                    <tr data-appeal-decision="@row.Decision.Id">
+                        <td>@names.GetValueOrDefault(row.Decision.EmployeeId, "غير متاح")</td>
+                        <td>@Html.HrEnumDisplay(row.Decision.ActionType)</td>
+                        <td>@Html.HrDate(row.Appeal?.RecordedAt, "استئناف سابق لقاعدة الاستئناف")</td>
+                        <td>@Html.HrDate(row.Decision.AppealDeadline)</td>
+                        <td><a asp-action="Details" asp-route-id="@row.Decision.Id" class="btn btn-sm btn-outline-info">تفاصيل</a></td>
+                    </tr>
+                }
+                @if (!Model.Any())
+                {
+                    <tr><td colspan="5" class="text-center text-muted">لا توجد استئنافات بانتظار البتّ</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

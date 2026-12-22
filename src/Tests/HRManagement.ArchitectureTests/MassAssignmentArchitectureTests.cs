@@ -31,7 +31,9 @@ public sealed class MassAssignmentArchitectureTests
         ["it-infra"] = 14,
         ["dev-analytics"] = 12,
         ["records-archive"] = 12,
-        ["compliance"] = 11,
+        // 11 until PLAN-75 moved the disciplinary decision's Create and Edit to DisciplinaryActionInput (the employee is the inquiry's)
+        // and the complaint's Create to ComplaintInput.
+        ["compliance"] = 8,
         ["idcard"] = 10,
         ["auth-directory"] = 4,
     };

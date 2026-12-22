@@ -4,6 +4,7 @@
   "agencyLoop": [
     "Admin.Logistics.Infrastructure.Services.AssetApprovalStartRetryJob",
     "Auth.Directory.Infrastructure.Services.IdentityLeaverReconciliationJob",
+    "Compliance.Infrastructure.Services.DisciplinaryFinalityJob",
     "File.Storage.Infrastructure.Jobs.FileGarbageCollectorJob",
     "File.Storage.Infrastructure.Jobs.FileScanProcessorJob",
     "HR.Contracts.Infrastructure.Services.HireCommencementWatchJob",

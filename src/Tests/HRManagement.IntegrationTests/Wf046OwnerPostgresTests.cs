@@ -75,7 +75,7 @@ public sealed class Wf046DisciplinaryConsumerPostgresTests(PgRabbitFixture fixtu
         await cmd.ExecuteNonQueryAsync();
     }
 
-    private static async Task<DisciplinaryAction> PendingAsync(string connection, Guid tenant, DateTime? submittedAt = null)
+    private static async Task<DisciplinaryAction> PendingAsync(string connection, Guid tenant, DateTime? submittedAt = null, bool expedited = false)
     {
         await using var db = ComplianceDb(connection, tenant);
         var action = new DisciplinaryAction
@@ -90,7 +90,10 @@ public sealed class Wf046DisciplinaryConsumerPostgresTests(PgRabbitFixture fixtu
             WorkflowInstanceId = Guid.NewGuid(),
             SubmissionNo = 1,
             SubmittedBy = Creator,
-            SubmittedAt = submittedAt ?? DateTime.UtcNow
+            SubmittedAt = submittedAt ?? DateTime.UtcNow,
+            // PLAN-75: only an approved expedited execution publishes at the approval; the others wait for finality.
+            ExpeditedExecution = expedited,
+            ExpeditedReason = expedited ? "خطر على سلامة العمل" : null
         };
         db.DisciplinaryActions.Add(action);
         await db.SaveChangesAsync();
@@ -169,7 +172,7 @@ public sealed class Wf046DisciplinaryConsumerPostgresTests(PgRabbitFixture fixtu
     {
         Skip.IfNot(RealInfra.IsEnabled);
         var connection = await ComplianceDatabaseAsync("consumer");
-        var action = await PendingAsync(connection, TenantA);
+        var action = await PendingAsync(connection, TenantA, expedited: true);
         await using var provider = BusProvider(connection);
         var bus = provider.GetRequiredService<IBusControl>();
         await bus.StartAsync();
