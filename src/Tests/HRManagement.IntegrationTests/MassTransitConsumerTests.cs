@@ -327,6 +327,11 @@ public class MassTransitConsumerTests
         Assert.Single(adjustments);
     }
 
+    /// <summary>
+    /// PLAN-76 (P-7): a suspension's unpaid days reach Payroll through the typed effect the decision froze — priced as the configuration
+    /// prices a day, one row per month it touches, named by the decision. The days of a message with no effect (before PLAN-76) are no
+    /// longer priced by a constant: it writes no deduction.
+    /// </summary>
     [Fact]
     public async Task DisciplinaryActionTaken_Suspension_Creates_Deduction()
     {
@@ -342,6 +347,7 @@ public class MassTransitConsumerTests
         });
         await db.SaveChangesAsync();
 
+        var untyped = Guid.NewGuid();
         await scope.Harness.Bus.Publish<IDisciplinaryActionTaken>(new
         {
             EmployeeId = empId,
@@ -350,15 +356,40 @@ public class MassTransitConsumerTests
             Notes = "test",
             ComplaintId = (Guid?)null,
             CorrelationId = (Guid?)null,
-            ActionId = Guid.NewGuid(),
+            ActionId = untyped,
             SourceSystem = "Test",
             PenaltyDays = 3
         });
+        await IntegrationTestHelpers.AssertConsumedAsync<IDisciplinaryActionTaken>(scope.Harness, minimumCount: 1);
 
-        await IntegrationTestHelpers.AssertConsumedAsync<IDisciplinaryActionTaken>(scope.Harness);
+        var typed = Guid.NewGuid();
+        var suspension = new DisciplinaryEffectDto("LAB-SUSP-10", "وقف عن العمل عشرة أيام بلا أجر", 5, "Major", "SYR-LAW-50-2004", "137",
+            true, null, null, 10, 0m, null, null, 24, 25m);
+        await scope.Harness.Bus.Publish<IDisciplinaryActionTaken>(new
+        {
+            EmployeeId = empId,
+            ActionType = "Suspension",
+            IssuedAt = DateTime.UtcNow,
+            Notes = "test",
+            ComplaintId = (Guid?)null,
+            CorrelationId = (Guid?)null,
+            ActionId = typed,
+            SourceSystem = "Test",
+            PenaltyDays = 10,
+            Effect = suspension,
+            EffectFrom = DateOnly.FromDateTime(DateTime.UtcNow)
+        });
+        await IntegrationTestHelpers.AssertConsumedAsync<IDisciplinaryActionTaken>(scope.Harness, minimumCount: 2);
+
         db.ChangeTracker.Clear();
         var deductions = await db.DeductionRecords.Where(d => d.EmployeeId == empId).ToListAsync();
-        Assert.Single(deductions);
-        Assert.Equal("DisciplinaryDeduction", deductions[0].DeductionType);
+        Assert.NotEmpty(deductions);
+        Assert.All(deductions, d =>
+        {
+            Assert.Equal("DisciplinaryDeduction", d.DeductionType);
+            Assert.StartsWith($"DISC:{typed:N}:S:", d.SourceReference);
+            Assert.True(d.Amount > 0);
+        });
+        Assert.DoesNotContain(deductions, d => d.SourceReference!.Contains($"{untyped:N}", StringComparison.Ordinal));
     }
 }
