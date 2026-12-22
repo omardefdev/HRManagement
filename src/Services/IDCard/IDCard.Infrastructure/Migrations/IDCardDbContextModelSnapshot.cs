@@ -239,6 +239,9 @@ namespace IDCard.Infrastructure.Migrations
                     b.Property<DateTime?>("DeliveredAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("DeliveredBy")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid?>("DeliveredTo")
                         .HasColumnType("uuid");
 
@@ -251,8 +254,19 @@ namespace IDCard.Infrastructure.Migrations
                     b.Property<Guid?>("PrintedBy")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("ProxyAuthority")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("ProxyName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<Guid?>("ReceiptFileId")
                         .HasColumnType("uuid");
+
+                    b.Property<bool>("ReceivedByProxy")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("SignatureOrReceipt")
                         .HasColumnType("text");
@@ -451,8 +465,26 @@ namespace IDCard.Infrastructure.Migrations
                     b.Property<DateTime>("IssuedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTime?>("LostAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("LostReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid?>("LostReportedBy")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid?>("ReplacesCardId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("RevocationReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("RevocationReasonCode")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
 
                     b.Property<int>("RevokeSlaHours")
                         .HasColumnType("integer");
@@ -462,6 +494,9 @@ namespace IDCard.Infrastructure.Migrations
 
                     b.Property<DateTime?>("RevokedAtBeforeSeparation")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("RevokedBy")
+                        .HasColumnType("uuid");
 
                     b.Property<Guid?>("RevokedBySeparationId")
                         .HasColumnType("uuid");
@@ -485,6 +520,16 @@ namespace IDCard.Infrastructure.Migrations
                     b.Property<Guid?>("UpdatedBy")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("UrgentReportReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("UrgentReportedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("UrgentReportedBy")
+                        .HasColumnType("uuid");
+
                     b.Property<bool>("UrgentRevoke")
                         .HasColumnType("boolean");
 
@@ -499,6 +544,15 @@ namespace IDCard.Infrastructure.Migrations
                         .IsUnique();
 
                     b.HasIndex("RevokedBySeparationId");
+
+                    b.HasIndex("TenantId", "EmployeeId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_IssuedCards_OneActivePerEmployee")
+                        .HasFilter("\"Status\" = 0");
+
+                    b.HasIndex("TenantId", "SerialNumber")
+                        .IsUnique()
+                        .HasDatabaseName("UX_IssuedCards_Serial");
 
                     b.ToTable("IssuedCards");
                 });

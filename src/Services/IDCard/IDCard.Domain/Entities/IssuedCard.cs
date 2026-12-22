@@ -52,4 +52,38 @@ public class IssuedCard : AuditableEntity
     public DateTime? RevokedAtBeforeSeparation { get; set; }
 
     public bool? UrgentRevokeBeforeSeparation { get; set; }
+
+    /// <summary>
+    /// PLAN-77 (P-7): why the card was revoked — a code of <see cref="Services.CardRevocationReasons"/>, which <c>ICardRevoked</c> carries —
+    /// and the reason a person wrote, which never leaves the service. A separation's revocation sets neither (its markers say it).
+    /// </summary>
+    [MaxLength(32)]
+    public string? RevocationReasonCode { get; set; }
+
+    [MaxLength(500)]
+    [Display(Name = "سبب الإبطال")]
+    public string? RevocationReason { get; set; }
+
+    public Guid? RevokedBy { get; set; }
+
+    /// <summary>PLAN-77 (P-7): a loss, with its time and its reason.</summary>
+    public DateTime? LostAt { get; set; }
+
+    [MaxLength(500)]
+    [Display(Name = "سبب الفقد")]
+    public string? LostReason { get; set; }
+
+    public Guid? LostReportedBy { get; set; }
+
+    /// <summary>
+    /// PLAN-77 (P-7, D-77-4): the urgent report the card office records — its time, by whom and why; the deadline's hours are
+    /// <see cref="RevokeSlaHours"/>, stored with the report. The revocation follows by whoever may revoke.
+    /// </summary>
+    public DateTime? UrgentReportedAt { get; set; }
+
+    public Guid? UrgentReportedBy { get; set; }
+
+    [MaxLength(500)]
+    [Display(Name = "سبب البلاغ العاجل")]
+    public string? UrgentReportReason { get; set; }
 }

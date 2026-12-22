@@ -3,7 +3,7 @@
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
         <h3 class="card-title mb-0">البطاقات المصدرة</h3>
-        <a asp-action="Create" class="btn btn-primary btn-sm"><i class="fas fa-plus"></i> إصدار</a>
+        <a asp-controller="CardRequests" asp-action="Index" asp-route-awaitingIssue="true" class="btn btn-primary btn-sm"><i class="fas fa-inbox"></i> الطلبات المعتمدة بانتظار الإصدار</a>
     </div>
     <div class="card-body p-0">
         <table class="table table-striped mb-0">

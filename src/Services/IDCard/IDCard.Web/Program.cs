@@ -1,5 +1,6 @@
 using HRManagement.ServiceDefaults.Tenancy;
 using MassTransit;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.EntityFrameworkCore;
 using HRManagement.ServiceDefaults;
 using HRManagement.ServiceDefaults.Workflow.CrossService;
@@ -46,6 +47,10 @@ builder.Services.AddHrCoreEmployeeStatusClient(builder.Configuration);
 // PLAN-46: the cross-service approval contract (start, withdraw, status) with HR.Core.
 builder.Services.AddWorkflowApprovalClient(builder.Configuration);
 builder.Services.AddScoped<IDCard.Infrastructure.Services.CardRequestApprovalService>();
+// PLAN-77 (P-4): the one place that makes a card, with its settings (D-77-3's default validity, D-77-4's urgent deadline).
+builder.Services.AddOptions<CardIssuanceOptions>().Bind(builder.Configuration.GetSection(CardIssuanceOptions.SectionName));
+builder.Services.TryAddSingleton(TimeProvider.System);
+builder.Services.AddScoped<CardIssuanceService>();
 builder.Services.AddWorkflowApprovalSweep<IDCard.Infrastructure.Services.CardRequestApprovalStore>(builder.Configuration);
 builder.Services.AddOptions<IDCard.Infrastructure.Services.CardApprovalOptions>()
     .Bind(builder.Configuration.GetSection(IDCard.Infrastructure.Services.CardApprovalOptions.SectionName))

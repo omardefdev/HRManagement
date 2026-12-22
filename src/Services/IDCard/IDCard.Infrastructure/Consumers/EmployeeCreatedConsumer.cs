@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using IDCard.Domain.Entities;
 using IDCard.Domain.Enums;
 using IDCard.Infrastructure.Data;
+using IDCard.Infrastructure.Services;
 using HRManagement.MessageContracts.Events;
 
 namespace IDCard.Infrastructure.Consumers;
@@ -32,13 +33,13 @@ public class EmployeeCreatedConsumer : IConsumer<IEmployeeCreated>
             && (r.Status == CardRequestStatus.Pending || r.Status == CardRequestStatus.PendingApproval || r.Status == CardRequestStatus.Approved));
         if (exists) return;
 
-        _db.CardRequests.Add(new CardRequest
+        // PLAN-77 (P-4): the draft gets its checklist rows, exactly as a manual draft gets them.
+        await CardRequestDrafts.AddDraftAsync(_db, new CardRequest
         {
             EmployeeId = m.EmployeeId,
             RequestDate = DateOnly.FromDateTime(DateTime.UtcNow),
             Purpose = CardRequestPurpose.New,
             Status = CardRequestStatus.Pending
-        });
-        await _db.SaveChangesAsync();
+        }, context.CancellationToken);
     }
 }

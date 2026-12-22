@@ -36,7 +36,13 @@
     }
     @if (!Model.IsCancelled && CardIssuanceWorkflow.CanProcess(Model.Status) && Model.IssuedCardId is null)
     {
-        <form asp-action="ProcessRequest" asp-route-id="@Model.Id" method="post" class="d-inline">@Html.AntiForgeryToken()<button type="submit" class="btn btn-success">معالجة الطلب</button></form>
+        <form asp-action="ProcessRequest" asp-route-id="@Model.Id" method="post" class="d-inline-flex gap-2 align-items-center">
+            @Html.AntiForgeryToken()
+            <select name="cardDesignId" class="form-select form-select-sm" asp-items="(SelectList)ViewBag.Designs" required aria-label="تصميم البطاقة">
+                <option value="">— اختر تصميم البطاقة —</option>
+            </select>
+            <button type="submit" class="btn btn-success text-nowrap">معالجة الطلب وإصدار البطاقة</button>
+        </form>
     }
     @if (Model.WorkflowInstanceId is Guid instanceId)
     {

@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Authorization;
-using MassTransit;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
@@ -7,33 +6,26 @@ using IDCard.Domain.Entities;
 using IDCard.Domain.Enums;
 using IDCard.Domain.Services;
 using IDCard.Infrastructure.Data;
+using IDCard.Infrastructure.Services;
 using IDCard.Web.Models;
-using HRManagement.MessageContracts.Events;
 using HRManagement.ServiceDefaults;
-using HRManagement.ServiceDefaults.CodeGeneration;
 using HRManagement.SharedKernel.ViewModels;
 
 namespace IDCard.Web.Controllers;
 
+/// <summary>
+/// The issued cards and their steps. PLAN-77 (P-4, D-77-1): a card is not made here — it comes from its approved request
+/// (<c>CardRequests/ProcessRequest</c>, through <c>CardIssuanceService</c>); <c>IssuedCards/Create</c> is gone.
+/// </summary>
 public class IssuedCardsController : Controller
 {
-    public const string RequiresApprovedRequestMessage = "الإصدار يتطلب طلباً معتمداً";
-
     private readonly IDCardDbContext _db;
-    private readonly IPublishEndpoint _publish;
     private readonly IFileReferenceClient _fileRefs;
-    private readonly ICodeGenerationClient _codeClient;
 
-    public IssuedCardsController(
-        IDCardDbContext db,
-        IPublishEndpoint publish,
-        IFileReferenceClient fileRefs,
-        ICodeGenerationClient codeClient)
+    public IssuedCardsController(IDCardDbContext db, IFileReferenceClient fileRefs)
     {
         _db = db;
-        _publish = publish;
         _fileRefs = fileRefs;
-        _codeClient = codeClient;
     }
 
     public async Task<IActionResult> Index()
@@ -56,81 +48,6 @@ public class IssuedCardsController : Controller
             .FirstOrDefaultAsync(c => c.Id == id);
         if (card is null) return NotFound();
         return View(card);
-    }
-
-    public async Task<IActionResult> Create()
-    {
-        await LoadDesignsAsync(null);
-        return View(new IssuedCardFormModel());
-    }
-
-    [Authorize(Policy = HrManagementPolicies.IdCardWrite)]
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(IssuedCardFormModel model)
-    {
-        await LoadDesignsAsync(model.CardDesignId);
-        if (model.CardDesignId is { } designId && !await _db.CardDesigns.AnyAsync(d => d.Id == designId))
-            ModelState.AddModelError(nameof(model.CardDesignId), "التصميم غير موجود");
-
-        // PLAN-46 (section 3, rule 1): a card comes only from an approved, unprocessed request of the same employee.
-        var request = model.CardRequestId is Guid requestId
-            ? await _db.CardRequests.FirstOrDefaultAsync(r => r.Id == requestId)
-            : null;
-        if (request is null
-            || request.IsCancelled
-            || !CardIssuanceWorkflow.CanProcess(request.Status)
-            || request.WorkflowInstanceId is null
-            || request.IssuedCardId is not null
-            || request.EmployeeId != model.EmployeeId)
-            ModelState.AddModelError(nameof(model.CardRequestId), RequiresApprovedRequestMessage);
-        if (!ModelState.IsValid) return View(model);
-
-        var (ok, serial, error) = await CodeGenerationGateway.GenerateOrErrorAsync(
-            _codeClient, CodeGenerationRequests.IdCardSerial());
-        if (!ok)
-        {
-            ModelState.AddModelError(string.Empty, error ?? "تعذّر توليد الرقم التسلسلي");
-            return View(model);
-        }
-
-        var card = new IssuedCard
-        {
-            EmployeeId = model.EmployeeId!.Value,
-            CardDesignId = model.CardDesignId!.Value,
-            IssuedAt = model.IssuedAt,
-            ExpiresAt = model.ExpiresAt,
-            Status = model.Status,
-            SerialNumber = serial!,
-            RevokeSlaHours = CardChecklistDefaults.DefaultRevokeSlaHours,
-            ReplacesCardId = request!.ReplacesCardId,
-        };
-        _db.IssuedCards.Add(card);
-        await CardRequestsController.RevokeReplacedAsync(_db, request);
-        request.Status = CardRequestStatus.Processed;
-        request.IssuedCardId = card.Id;
-
-        await _publish.Publish<ICardIssued>(new
-        {
-            EmployeeId = card.EmployeeId,
-            IssuedCardId = card.Id,
-            SerialNumber = card.SerialNumber,
-            IssuedAt = card.IssuedAt,
-            CorrelationId = CorrelationIdFlow.Get()
-        });
-        try
-        {
-            await _db.SaveChangesAsync();
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            // PLAN-46: the request was processed or cancelled at the same moment; the card and its event were not saved.
-            ModelState.AddModelError(nameof(model.CardRequestId), RequiresApprovedRequestMessage);
-            return View(model);
-        }
-
-        TempData["Success"] = "تم إصدار البطاقة ونشر الحدث";
-        return RedirectToAction(nameof(Index));
     }
 
     public async Task<IActionResult> Edit(Guid id)
@@ -158,15 +75,8 @@ public class IssuedCardsController : Controller
             return View(model);
         }
 
-        // PLAN-46: the holder was approved with the request; a card never moves to another employee.
-        if (model.EmployeeId != card.EmployeeId)
-        {
-            await LoadDesignsAsync(model.CardDesignId);
-            model.SerialNumber = card.SerialNumber;
-            ModelState.AddModelError(nameof(model.EmployeeId), "لا يُنقل حامل البطاقة؛ أصدر بطاقة من طلب معتمد للموظف الآخر.");
-            return View(model);
-        }
-
+        // PLAN-46/77 (P-5): the holder was approved with the request; the form carries neither the employee nor the status, which change only
+        // by the card's actions — a card never moves to another employee.
         card.CardDesignId = model.CardDesignId!.Value;
         // PLAN-46 (review): a later expiry is a renewal, which goes through an approved request; an edit may only bring it forward.
         if (model.ExpiresAt is { } expires && (card.ExpiresAt is null || expires <= card.ExpiresAt))
@@ -362,7 +272,7 @@ public class IssuedCardsController : Controller
             RequestedBy = ParseUserId(User),
             ReplacesCardId = card.Id
         };
-        await CardRequestsController.AddDraftAsync(_db, request, HttpContext.RequestAborted);
+        await CardRequestDrafts.AddDraftAsync(_db, request, HttpContext.RequestAborted);
 
         TempData["Success"] = "أُنشئ طلب بطاقة بديلة مسودةً. قدّمه للاعتماد.";
         return RedirectToAction("Details", "CardRequests", new { id = request.Id });
