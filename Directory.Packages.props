@@ -86,6 +86,6 @@
     <!-- PLAN-40 (P-2): test-only syntax trees for the outbox-ordering guard (never referenced by production projects). -->
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.0.0" />
     <!-- PLAN-37: test-only YAML reader for the compose / k8s wiring checks (never referenced by production projects). -->
-    <PackageVersion Include="YamlDotNet" Version="16.3.0" />
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
 </Project>
