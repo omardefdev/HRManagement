@@ -43,6 +43,7 @@ public class OutboxAtomicityIntegrationTests
         public IQueryable<EmployeePayProfileHistory> EmployeePayProfileHistories => _inner.EmployeePayProfileHistories;
         public IQueryable<PayProfileChangeRequest> PayProfileChangeRequests => _inner.PayProfileChangeRequests;
         public IQueryable<MovementPayEffect> MovementPayEffects => _inner.MovementPayEffects;
+        public IQueryable<DisciplinaryDeductionSchedule> DisciplinaryDeductionSchedules => _inner.DisciplinaryDeductionSchedules;
         public IQueryable<EmployeeBankAccount> EmployeeBankAccounts => _inner.EmployeeBankAccounts;
         public IQueryable<PayrollReferenceChangeRequest> PayrollReferenceChangeRequests => _inner.PayrollReferenceChangeRequests;
         public IQueryable<SalaryScale> SalaryScales => _inner.SalaryScales;

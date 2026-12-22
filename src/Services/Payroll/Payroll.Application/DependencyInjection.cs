@@ -64,6 +64,8 @@ public static class DependencyInjection
         // PLAN-73: a movement's pay effect — computed by one planner (the estimate and the party step), applied by one service.
         services.AddScoped<Features.Movements.MovementPayPlanner>();
         services.AddScoped<Features.Movements.MovementPayEffectService>();
+        // PLAN-76 (P-7, P-10): a disciplinary effect's installments and unpaid days, and their return after an appeal.
+        services.AddScoped<Services.DisciplinaryEffectScheduler>();
         services.AddScoped<Features.ReferenceChanges.PayrollReferenceChangeApplier>();
 
         // PLAN-55: the employee's bank account (registered by one person, verified by another), and the banks whose local numbers count.

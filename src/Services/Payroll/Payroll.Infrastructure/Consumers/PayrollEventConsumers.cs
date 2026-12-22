@@ -381,11 +381,38 @@ public class DisciplinaryActionTakenConsumer(IMediator mediator, PayrollDbContex
             return;
 
         var m = context.Message;
+        // PLAN-76 (P-7): a typed message (its Effect present) also schedules its installments and unpaid days, once per decision.
         await mediator.Send(new HandleDisciplinaryActionCommand(
-            m.ActionId, m.EmployeeId, m.ActionType, m.PenaltyDays, m.Notes),
+            m.ActionId, m.EmployeeId, m.ActionType, m.PenaltyDays, m.Notes, m.Effect, m.EffectFrom, m.TenantId),
             context.CancellationToken);
 
         await db.TryRecordAsync(context, nameof(DisciplinaryActionTakenConsumer), context.CancellationToken);
+    }
+}
+
+/// <summary>
+/// PLAN-76 (P-10, D-76-4): an appeal that modified or revoked a decision whose typed effect Payroll already scheduled. The rows no run applied
+/// are brought to the standing effect (removed, rewritten from the first open month), and what a run applied beyond it returns by one positive
+/// adjustment the first regular run takes — once per appeal: the schedule keeps the appeal, and the inbox drops a second copy. A decision from
+/// before PLAN-76 (no snapshot) and an upheld appeal change nothing here. Before the effect's message the schedule is missing: the handler
+/// throws, and the bus delivers this message again.
+/// </summary>
+public class DisciplinaryAppealDecidedConsumer(PayrollDbContext db, Payroll.Application.Services.DisciplinaryEffectScheduler scheduler)
+    : IConsumer<IDisciplinaryAppealDecided>
+{
+    public async Task Consume(ConsumeContext<IDisciplinaryAppealDecided> context)
+    {
+        var m = context.Message;
+        if (!m.EffectPublished || !m.EffectHadSnapshot
+            || !(string.Equals(m.Outcome, "Modified", StringComparison.Ordinal) || string.Equals(m.Outcome, "Revoked", StringComparison.Ordinal)))
+            return;
+        if (await db.ShouldSkipAsync(context, nameof(DisciplinaryAppealDecidedConsumer), context.CancellationToken))
+            return;
+
+        var standing = string.Equals(m.Outcome, "Revoked", StringComparison.Ordinal) ? null : m.StandingEffect;
+        await scheduler.ReviseAsync(m.ActionId, m.AppealId, standing, context.CancellationToken);
+        await db.SaveChangesAsync(context.CancellationToken);
+        await db.TryRecordAsync(context, nameof(DisciplinaryAppealDecidedConsumer), context.CancellationToken);
     }
 }
 

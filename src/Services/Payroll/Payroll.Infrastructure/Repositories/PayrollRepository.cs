@@ -20,6 +20,7 @@ public class PayrollRepository(PayrollDbContext db, IPayrollCalendar? calendar =
     public IQueryable<EmployeePayProfileHistory> EmployeePayProfileHistories => db.EmployeePayProfileHistories;
     public IQueryable<PayProfileChangeRequest> PayProfileChangeRequests => db.PayProfileChangeRequests;
     public IQueryable<MovementPayEffect> MovementPayEffects => db.MovementPayEffects;
+    public IQueryable<DisciplinaryDeductionSchedule> DisciplinaryDeductionSchedules => db.DisciplinaryDeductionSchedules;
     public IQueryable<EmployeeBankAccount> EmployeeBankAccounts => db.EmployeeBankAccounts;
     public IQueryable<PayrollReferenceChangeRequest> PayrollReferenceChangeRequests => db.PayrollReferenceChangeRequests;
     public IQueryable<SalaryScale> SalaryScales => db.SalaryScales;

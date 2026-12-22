@@ -11,6 +11,7 @@ public interface IPayrollRepository
     IQueryable<EmployeePayProfileHistory> EmployeePayProfileHistories { get; }
     IQueryable<PayProfileChangeRequest> PayProfileChangeRequests { get; }
     IQueryable<MovementPayEffect> MovementPayEffects { get; }
+    IQueryable<DisciplinaryDeductionSchedule> DisciplinaryDeductionSchedules { get; }
     IQueryable<EmployeeBankAccount> EmployeeBankAccounts { get; }
     IQueryable<PayrollReferenceChangeRequest> PayrollReferenceChangeRequests { get; }
     IQueryable<SalaryScale> SalaryScales { get; }

@@ -9,7 +9,7 @@ Started (UTC): 2026-12-22T05:45:13Z
 | P0 — start, preconditions, readings | done |
 | P1 — catalogue, three people, gate, lab catalogue | done (one commit: the two P1 messages share it, the gate and the service are one unit) |
 | P2 — typed decision, snapshot, the two messages | done |
-| P3 — Payroll | pending |
+| P3 — Payroll | done |
 | P4 — HR.Core, HR.Movements, Records.Archive, HR.Contracts | pending |
 | P5 — acceptance class, older tests, stack, review | pending |
 | P6 — release, push, server, merge | pending |
@@ -103,11 +103,30 @@ Started (UTC): 2026-12-22T05:45:13Z
 - Older tests adapted: Wf046/Er075 unit tests give their decisions a lab type and a resolver (the inbox title now names the sanction:
   «تنبيه»); the lab seed detaches only its own rows (it used to clear the caller's tracker).
 
+## P3
+
+- Built: `DisciplinaryDeductionSchedule` (migration `ER076_DeductionSchedule`, ENABLE + FORCE, unique on the decision), the pure
+  `DisciplinaryDeductionPlanner` (installments under the cap at its boundary, a suspension's days by the configuration's day — calendar days
+  on the 30-day basis, working days otherwise — the due month past a calculated regular run, the revision after an appeal),
+  `DisciplinaryEffectScheduler` (the claim, the base of the active profile or its grade, the governing configuration's rounding and holidays,
+  `DeductionRecord`s `DISC:{action:N}:I|S:{yyyyMM}` in the same save as the receipt line), `DisciplinaryAppealDecidedConsumer` (once per
+  appeal by the schedule's mark; throws while the schedule is missing; one positive `PayrollAdjustment` `DISC:…:R:{appeal:N}` for what a run
+  applied beyond the standing effect). The payslip line reads the row's Arabic reason (`AbsenceRule.DisciplinaryLineName`).
+- `HandleDisciplinaryActionHandler` keeps its receipt line; the `PenaltyDays` × constant-22 branch is gone.
+- D-8 **A due date is the first day of the due month** (a run takes a row whose due date is not after its period's end).
+- D-9 **The revision works per kind on totals in order:** what was applied covers the standing amounts in order; the excess returns; the
+  rest is asked from the first open month (installments one a month under the cap, a suspension's month in its own month or later).
+- Older tests adapted: PLAN-61's handler test (penalty days price nothing now; the profile is still untouched), the consumer's idempotency
+  test (now a typed effect: one schedule, three installments, after two deliveries).
+- Limits recorded (P-7, P-10): priced once on the effect's day; the cap is kept when scheduling, not when running (a month with no run is
+  taken by the next run beside its own); a refund whose applying run is cancelled later leaves the installment free beside its refund.
+
 ## Open issues
 
 - Disk: 7.4 GB free — prune this machine's old build cache before the image builds (P5).
 
 ## Next step
 
-P3: Payroll — `DisciplinaryDeductionSchedule` (migration `ER076_DeductionSchedule`), the installments under the cap, the suspension's unpaid
-days, the month a row is due in, the dead constant removed, the payslip line's name, the appeal's consumer and the return.
+P4.1: HR.Core — `ActiveSanction` (migration `ER076_ActiveSanction`), `DisciplinarySanctionConsumer` (both messages), `SuspensionReturnJob`,
+the manual lift refused (`Employees.DisciplinarySuspendedUntil`), the attendance calendar without the suspension's days, the route
+`active-sanctions`, the employee's list, the record form's regime exception (D-1).

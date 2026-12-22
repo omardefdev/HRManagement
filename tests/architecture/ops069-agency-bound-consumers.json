@@ -97,6 +97,7 @@
     "Payroll.Infrastructure.Consumers.AttendanceSummaryPublishedConsumer",
     "Payroll.Infrastructure.Consumers.ContractActivatedConsumer",
     "Payroll.Infrastructure.Consumers.DisciplinaryActionTakenConsumer",
+    "Payroll.Infrastructure.Consumers.DisciplinaryAppealDecidedConsumer",
     "Payroll.Infrastructure.Consumers.EmployeeCreatedConsumer",
     "Payroll.Infrastructure.Consumers.HirePartyConsumer",
     "Payroll.Infrastructure.Consumers.LeaveApprovedConsumer",
