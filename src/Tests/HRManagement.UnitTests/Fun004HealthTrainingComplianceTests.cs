@@ -44,15 +44,20 @@ public class Fun004HealthPrivacyTests
     [Fact]
     public void Consent_required_for_clinical_action()
     {
+        // PLAN-78 (P-4): the consent is a record of its own; the rule reads the record's consents, never four fields of the record.
+        var now = DateTime.UtcNow;
         var record = new MedicalRecord { EmployeeId = Guid.NewGuid() };
-        Assert.False(HealthPrivacyRules.HasActiveConsent(record));
-        Assert.False(HealthPrivacyRules.CanIssueClinicalAction(record, emergencyOverride: false));
-        Assert.True(HealthPrivacyRules.CanIssueClinicalAction(record, emergencyOverride: true));
+        Assert.False(HealthPrivacyRules.HasActiveConsent(record, [], now));
 
-        record.ConsentGivenAt = DateTime.UtcNow.AddDays(-1);
-        record.ConsentPurpose = "فحص دوري";
-        record.ConsentExpiresAt = DateTime.UtcNow.AddDays(30);
-        Assert.True(HealthPrivacyRules.HasActiveConsent(record));
+        var consent = new MedicalConsent
+        {
+            MedicalRecordId = record.Id,
+            Purpose = "فحص دوري",
+            GivenAt = now.AddDays(-1),
+            ExpiresAt = now.AddDays(30),
+            DocumentFileId = Guid.NewGuid()
+        };
+        Assert.True(HealthPrivacyRules.HasActiveConsent(record, [consent], now));
     }
 
     [Fact]

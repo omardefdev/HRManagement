@@ -195,6 +195,8 @@ public sealed class Iam051ModuleFilterAndPoliciesTests
         { "payroll", "payroll-web", HrManagementPolicies.PayrollPost },
         { "payroll", "payroll-web", HrManagementPolicies.PayrollReverse },
         { "hr-health", "hr-health-web", HrManagementPolicies.HrHealthClinical },
+        // PLAN-78 (P-6): the committees' pages hold the clinical policy's exclusion.
+        { "hr-health", "hr-health-web", HrManagementPolicies.HrHealthCommitteeAccess },
     };
 
     private static async Task<bool> AdminPassesAsync(IConfiguration configuration, string policy) =>
@@ -224,7 +226,9 @@ public sealed class Iam051ModuleFilterAndPoliciesTests
     public async Task The_specialist_roles_keep_their_policy_where_hr_admin_is_excluded(string service, string composeService, string policy)
     {
         _ = composeService;
-        var role = policy == HrManagementPolicies.HrHealthClinical ? HrManagementRoles.HrHealthClinical : HrManagementRoles.PayrollPoster;
+        var role = policy is HrManagementPolicies.HrHealthClinical or HrManagementPolicies.HrHealthCommitteeAccess
+            ? HrManagementRoles.HrHealthClinical
+            : HrManagementRoles.PayrollPoster;
         var auth = Services(ServiceConfiguration(service, "Production")).GetRequiredService<IAuthorizationService>();
         Assert.True((await auth.AuthorizeAsync(User(role), policy)).Succeeded);
     }

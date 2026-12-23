@@ -1,14 +1,54 @@
-@model HR.Health.Domain.Entities.MedicalCommitteeReport
-@{ ViewData["Title"] = "تقرير لجنة طبية"; }
+@model HR.Health.Web.Models.MedicalCommitteeReportInput
+@{
+    ViewData["Title"] = "اقتراح تقرير اللجنة الطبية";
+    var record = (HR.Health.Domain.Entities.MedicalRecord)ViewBag.Record;
+    var committees = (List<HR.Health.Domain.Entities.MedicalCommittee>)ViewBag.Committees;
+}
 <div class="card">
+    <div class="card-header"><h3 class="card-title mb-0">اقتراح تقرير اللجنة الطبية</h3></div>
     <form asp-action="Create" method="post">
         @Html.AntiForgeryToken()
+        <input type="hidden" asp-for="MedicalRecordId" />
+        <input type="hidden" asp-for="RevisesReportId" />
         <div class="card-body">
-            <div class="mb-3"><label asp-for="MedicalRecordId" class="form-label"></label><select asp-for="MedicalRecordId" asp-items="ViewBag.MedicalRecords" class="form-control"></select><span asp-validation-for="MedicalRecordId" class="text-danger"></span></div>
-            <div class="mb-3"><label asp-for="CommitteeDate" class="form-label"></label><input asp-for="CommitteeDate" class="form-control" type="date" /><span asp-validation-for="CommitteeDate" class="text-danger"></span></div>
-            <div class="mb-3"><label asp-for="Findings" class="form-label"></label><textarea asp-for="Findings" class="form-control" rows="2"></textarea><span asp-validation-for="Findings" class="text-danger"></span></div>
-            <div class="mb-3"><label asp-for="Recommendation" class="form-label"></label><select asp-for="Recommendation" class="form-control" asp-items="Html.GetEnumSelectList<HR.Health.Domain.Enums.MedicalCommitteeRecommendation>()"></select><span asp-validation-for="Recommendation" class="text-danger"></span></div>
+            <p class="text-muted">الموظف: <span data-hr-employee-id="@record.EmployeeId">جاري التحميل...</span>. يقترح التقرير عضو مثبَّت في لجنة تنعقد اليوم، ويحتاج موافقة سارية على الملف، ثم يسجّل كل عضو حضوره وصوته، وتُغلق الجلسة باكتمال النصاب، ويعتمده مدير الصحة المهنية.</p>
+            @if (committees.Count == 0)
+            {
+                <div class="alert alert-warning">لست عضواً مثبّتاً في لجنة تنعقد اليوم: لا يُقترح تقرير.</div>
+            }
+            else
+            {
+                <div class="mb-3"><label asp-for="CommitteeId" class="form-label"></label>
+                    <select asp-for="CommitteeId" class="form-select" asp-items="@(new SelectList(committees, "Id", "Name"))"></select></div>
+            }
+            @if (Model.RevisesReportId is not null)
+            {
+                <div class="mb-3"><label asp-for="RevisionReason" class="form-label"></label><textarea asp-for="RevisionReason" class="form-control" rows="2" required></textarea></div>
+            }
+            <div class="mb-3"><label asp-for="CommitteeDate" class="form-label"></label><input asp-for="CommitteeDate" class="form-control" type="date" /></div>
+            <div class="mb-3"><label asp-for="Findings" class="form-label"></label><textarea asp-for="Findings" class="form-control" rows="4" required></textarea>
+                <div class="form-text">تبقى النتائج في ملف الصحة المهنية ولا تخرج في أي رسالة إلى خدمة أخرى.</div></div>
+            <div class="mb-3"><label asp-for="Recommendation" class="form-label"></label><select asp-for="Recommendation" class="form-select" asp-items="Html.GetEnumSelectList<HR.Health.Domain.Enums.MedicalCommitteeRecommendation>()"></select></div>
+            <fieldset class="border rounded p-3 mb-3">
+                <legend class="h6">ما يحمله القرار بحسب نوعه</legend>
+                <div class="row">
+                    <div class="col-md-4 mb-3"><label asp-for="EffectiveDate" class="form-label"></label><input asp-for="EffectiveDate" class="form-control" type="date" /><div class="form-text">للتقاعد</div></div>
+                    <div class="col-md-4 mb-3"><label asp-for="DutyFirstDay" class="form-label"></label><input asp-for="DutyFirstDay" class="form-control" type="date" /><div class="form-text">للمهام المحدودة والعمل المكتبي</div></div>
+                    <div class="col-md-4 mb-3"><label asp-for="DutyReviewDay" class="form-label"></label><input asp-for="DutyReviewDay" class="form-control" type="date" /><div class="form-text">اختياري، بعد أول يوم</div></div>
+                </div>
+                <div class="row">
+                    <div class="col-md-4 mb-3"><label asp-for="CompensationAmount" class="form-label"></label><input asp-for="CompensationAmount" class="form-control" type="number" step="0.01" min="0" /><div class="form-text">للتعويض: مبلغ صريح يزيد على الصفر</div></div>
+                    <div class="col-md-8 mb-3"><label asp-for="CompensationLegalReference" class="form-label"></label><input asp-for="CompensationLegalReference" class="form-control" maxlength="200" /><div class="form-text">للتعويض: السند القانوني مطلوب</div></div>
+                </div>
+            </fieldset>
+            <div class="mb-3"><label asp-for="RelatedDocuments" class="form-label"></label><input asp-for="RelatedDocuments" class="form-control" maxlength="1000" /></div>
         </div>
-        <div class="card-footer"><button type="submit" class="btn btn-primary">حفظ</button> <a asp-action="Index" class="btn btn-secondary">إلغاء</a></div>
+        <div class="card-footer">
+            @if (committees.Count > 0)
+            {
+                <button type="submit" class="btn btn-primary">اقتراح التقرير</button>
+            }
+            <a asp-controller="MedicalRecords" asp-action="Details" asp-route-id="@record.Id" class="btn btn-secondary">إلغاء</a>
+        </div>
     </form>
 </div>

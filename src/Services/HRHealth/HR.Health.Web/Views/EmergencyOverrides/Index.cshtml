@@ -1,0 +1,56 @@
+@model List<HR.Health.Domain.Entities.EmergencyOverride>
+@using HR.Health.Domain.Services
+@{
+    ViewData["Title"] = "التجاوزات الطارئة بانتظار المراجعة";
+    var utcNow = (DateTime)ViewBag.UtcNow;
+    var currentUser = ViewBag.CurrentUser as Guid?;
+    var isClinician = (bool)ViewBag.IsClinician;
+}
+<div class="card">
+    <div class="card-header"><h3 class="card-title mb-0">التجاوزات الطارئة بانتظار المراجعة</h3></div>
+    <div class="card-body">
+        <p class="text-muted">توصية «لياقة للعمل» عاجلة صدرت بلا موافقة سارية يراجعها طبيب ثانٍ غير من استعمل التجاوز. الاعتراض يُسجَّل ويظهر على التوصية ولا يسحبها بذاته.</p>
+    </div>
+    <div class="card-body p-0">
+        <table class="table table-striped mb-0">
+            <thead><tr><th>الموظف</th><th>السبب</th><th>استعمله</th><th>مهلة المراجعة</th><th>التوصية</th><th>المراجعة</th></tr></thead>
+            <tbody>
+            @foreach (var o in Model)
+            {
+                var overdue = EmergencyOverrideRules.IsOverdue(o, utcNow);
+                <tr data-override-id="@o.Id" data-recommendation-id="@o.RecommendationId" class="@(overdue ? "table-danger" : "")">
+                    <td><span data-hr-employee-id="@o.EmployeeId">جاري التحميل...</span></td>
+                    <td>@o.Reason</td>
+                    <td>@Html.HrUserName(o.UsedBy, o.UsedByName ?? "—") — @Html.HrDateTime(o.UsedAt)</td>
+                    <td>@Html.HrDateTime(o.ReviewDueAt)
+                        @if (overdue)
+                        {
+                            <span class="badge bg-danger" data-override-overdue="true">@EmergencyOverrideRules.OverdueMark</span>
+                        }
+                    </td>
+                    <td><a asp-controller="MedicalRecommendations" asp-action="Details" asp-route-id="@o.RecommendationId">عرض التوصية</a></td>
+                    <td>
+                        @if (isClinician && currentUser is Guid me && me != o.UsedBy)
+                        {
+                            <form asp-action="Review" asp-route-id="@o.Id" method="post" class="d-flex flex-column gap-1" data-override-review="@o.Id">
+                                @Html.AntiForgeryToken()
+                                <select name="Outcome" class="form-select form-select-sm" asp-items="Html.GetEnumSelectList<HR.Health.Domain.Enums.EmergencyOverrideOutcome>()" aria-label="نتيجة المراجعة"></select>
+                                <input type="text" name="Note" class="form-control form-control-sm" maxlength="1000" placeholder="ملاحظة (مطلوبة عند الاعتراض)" aria-label="ملاحظة المراجعة" />
+                                <button type="submit" class="btn btn-sm btn-primary">تسجيل المراجعة</button>
+                            </form>
+                        }
+                        else
+                        {
+                            <span>يراجعه طبيب آخر</span>
+                        }
+                    </td>
+                </tr>
+            }
+            @if (Model.Count == 0)
+            {
+                <tr><td colspan="6"><partial name="_HrEmptyState" model="@("لا توجد تجاوزات طارئة بانتظار المراجعة.")" /></td></tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>

@@ -1,16 +1,20 @@
-@model HR.Health.Domain.Entities.MedicalRecommendation
-@{ ViewData["Title"] = "تعديل التوصية الطبية"; }
+@model HR.Health.Web.Models.MedicalRecommendationEditInput
+@{
+    ViewData["Title"] = "تصحيح تفاصيل التوصية الطبية";
+    var rec = (HR.Health.Domain.Entities.MedicalRecommendation)ViewBag.Recommendation;
+}
 <div class="card">
-    <form asp-action="Edit" method="post">
+    <form asp-action="Edit" asp-route-id="@rec.Id" method="post">
         @Html.AntiForgeryToken()
-        <input type="hidden" asp-for="Id" />
         <div class="card-body">
-            <div class="mb-3"><label asp-for="EmployeeId" class="form-label"></label><select asp-for="EmployeeId" class="form-select" data-hr-picker="employee" data-placeholder="ابحث عن موظف..."><option value="">— اختر موظف —</option></select></div>
-            <div class="mb-3"><label asp-for="RecommendationType" class="form-label"></label><select asp-for="RecommendationType" class="form-control" asp-items="Html.GetEnumSelectList<HR.Health.Domain.Enums.MedicalRecommendationType>()"></select></div>
+            <p class="text-muted">تحتفظ التوصية الصادرة بموظفها ونوعها؛ تُصحَّح تفاصيلها فقط.</p>
+            <dl class="row">
+                <dt class="col-sm-3">الموظف</dt><dd class="col-sm-9"><span data-hr-employee-id="@rec.EmployeeId">جاري التحميل...</span></dd>
+                <dt class="col-sm-3">النوع</dt><dd class="col-sm-9">@Html.HrEnumDisplay(rec.RecommendationType)</dd>
+                <dt class="col-sm-3">صادر عن</dt><dd class="col-sm-9">@Html.HrUserName(rec.IssuedBy)</dd>
+            </dl>
             <div class="mb-3"><label asp-for="Details" class="form-label"></label><textarea asp-for="Details" class="form-control" rows="3"></textarea></div>
-            <div class="mb-3"><label asp-for="IssuedAt" class="form-label"></label><input asp-for="IssuedAt" class="form-control" type="datetime-local" /></div>
-            <div class="mb-3"><label class="form-label">صادر عن</label><div class="form-control-plaintext">@Html.HrUserName(Model.IssuedBy)</div></div>
         </div>
-        <div class="card-footer"><button type="submit" class="btn btn-primary">حفظ</button> <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-secondary">إلغاء</a></div>
+        <div class="card-footer"><button type="submit" class="btn btn-primary">حفظ</button> <a asp-action="Details" asp-route-id="@rec.Id" class="btn btn-secondary">إلغاء</a></div>
     </form>
 </div>

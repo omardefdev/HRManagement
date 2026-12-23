@@ -437,10 +437,14 @@
       "serviceIdentity": true,
       "clientId": "svc-hr-health",
       "secretEnv": "SVC_HR_HEALTH_CLIENT_SECRET",
-      "urls": {},
-      "scopes": [],
-      "registrations": [],
-      "calls": [],
+      "urls": {
+        "Integration__FileStorageBaseUrl": "http://file-storage-web:8080"
+      },
+      "scopes": ["file-storage.references"],
+      "registrations": ["AddHrFileReferenceClient"],
+      "calls": [
+        { "client": "AddHrFileReferenceClient", "endpoint": "file-storage.references", "scope": "file-storage.references" }
+      ],
       "legalPacks": []
     },
     {

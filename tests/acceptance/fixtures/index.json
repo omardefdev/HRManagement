@@ -124,6 +124,21 @@
       "appliedBy": "scripts/acceptance-ida077-age-report.ps1",
       "reason": "An urgent report's deadline is real time (4 hours, stored on the card with the report the card office records) and no interface dates a report into the past. The overdue mark on the home page is proved on the class's own card, its report moved back by the hours the scenario names; the deadline's arithmetic at its exact hour is proved with an injected clock (Ida077CardStepsTests).",
       "owner": "PLAN-77 (AC-IDA-77d)"
+    },
+    {
+      "name": "AC-TBH-78-override-aged",
+      "file": "tests/acceptance/fixtures/AC-TBH-78-override-aged.sql",
+      "sha256": "eca61a603ca1ee7e8f14eccfb50ea62585e4bf54a336f0557a830591f7216365",
+      "scenario": "AC-TBH-78b",
+      "database": "hr_health_db",
+      "variables": [
+        "hours",
+        "recommendation_id",
+        "tenant_id"
+      ],
+      "appliedBy": "scripts/acceptance-tbh078-age-override.ps1",
+      "reason": "An emergency override's review deadline is real time (HrHealth:EmergencyOverride:ReviewHours, 72, stored on the override when it is used) and no interface dates an override into the past. The overdue mark on the overrides' list is proved on the class's own override, moved back by the hours the scenario names; the deadline at its exact hour is proved with an injected clock (Tbh078OverrideTests).",
+      "owner": "PLAN-78 (AC-TBH-78b)"
     }
   ]
 }

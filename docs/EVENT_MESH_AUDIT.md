@@ -23,7 +23,7 @@ See also [MESSAGE_EVENT_MATRIX.md](./MESSAGE_EVENT_MATRIX.md), [IDEMPOTENCY_STRA
 | No controller fire-and-forget | HR.Core employee/recruitment/Diwan flows use application services + outbox |
 | Consumer idempotency | Two-tier: `IntegrationMessageReceipts` inbox + business-key markers |
 
-## Correctly wired (15 events)
+## Correctly wired (16 events)
 
 | Event | Publisher | Consumers |
 |-------|-----------|-----------|
@@ -37,8 +37,9 @@ See also [MESSAGE_EVENT_MATRIX.md](./MESSAGE_EVENT_MATRIX.md), [IDEMPOTENCY_STRA
 | `ISecondmentExecuted` | HR.Movements | Payroll, Auth.Directory |
 | `ITrainingCompleted` | HR.Training | HR.Core, Payroll (training premiums when enabled) |
 | `IMissionApproved` | HR.Training | Payroll |
-| `IMedicalRecommendationIssued` | HR.Health | Compliance |
-| `IMedicalDecisionIssued` | HR.Health | HR.Contracts |
+| `IMedicalRecommendationIssued` | HR.Health | Compliance (Payroll's consumer removed by PLAN-78: a single recommendation moves no money) |
+| `IMedicalDecisionIssued` | HR.Health | HR.Contracts, HR.Movements, Payroll (PLAN-78: published at the director's approval) |
+| `IMedicalDecisionRevised` | HR.Health | HR.Contracts, HR.Movements, Payroll, HR.Core (PLAN-78) |
 | `ILegalJudgmentIssued` | Compliance | HR.Contracts |
 | `IDisciplinaryActionTaken` | Compliance | Payroll، HR.Contracts، HR.Core، Records.Archive |
 | `IDisciplinaryAppealDecided` | Compliance | Payroll، HR.Core، Records.Archive، HR.Contracts |
@@ -84,6 +85,10 @@ HR.Contracts creates leave/advance/separation synchronously via MVC for staff wo
 |---------|----------|-----------|
 | HR.Health | `EmployeeCreatedConsumer` | Inbox + existing record check |
 | Compliance | `MedicalRecommendationIssuedConsumer` | Marker on `RecommendationId` |
+| HR.Movements | `MedicalDutyAdjustmentConsumer`, `MedicalDecisionRevisedConsumer` (PLAN-78) | Unique (agency, decision) request; a revision first writes a cancelled one |
+| Payroll | `MedicalCompensationRequestConsumer`, `MedicalDecisionRevisedConsumer` (PLAN-78) | Inbox receipt staged with the row + unique (agency, decision) request |
+| HR.Contracts | `MedicalDecisionRevisedConsumer` (PLAN-78) | Cancelled Draft / one open intervention per record |
+| HR.Core | `MedicalDecisionRevisedConsumer` (PLAN-78) | Marker on `RevisionId` |
 | Admin.Logistics | `TransferExecutedConsumer`, `SeparationCompletedConsumer` | Inbox |
 | IT.Infra | `SeparationCompletedConsumer` | Marker + inbox |
 | IDCard | `SeparationCompletedConsumer` | Guard: skip if no active cards |

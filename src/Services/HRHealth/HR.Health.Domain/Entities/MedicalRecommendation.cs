@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using HR.Health.Domain.Enums;
+using HRManagement.SharedKernel;
 using HRManagement.SharedKernel.Entities;
 
 namespace HR.Health.Domain.Entities;
@@ -18,6 +19,7 @@ public class MedicalRecommendation : AuditableEntity
     public MedicalRecommendationType RecommendationType { get; set; }
 
     [Display(Name = "التفاصيل")]
+    [AuditRedact]
     public string? Details { get; set; }
 
     [Display(Name = "تاريخ الإصدار")]

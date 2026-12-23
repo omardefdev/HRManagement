@@ -13,6 +13,11 @@ public class HealthDbContext : TenantAwareDbContext
         : base(options, tenantContext) { }
 
     public DbSet<MedicalRecord> MedicalRecords => Set<MedicalRecord>();
+    public DbSet<MedicalConsent> MedicalConsents => Set<MedicalConsent>();
+    public DbSet<EmergencyOverride> EmergencyOverrides => Set<EmergencyOverride>();
+    public DbSet<MedicalCommittee> MedicalCommittees => Set<MedicalCommittee>();
+    public DbSet<MedicalCommitteeMember> MedicalCommitteeMembers => Set<MedicalCommitteeMember>();
+    public DbSet<MedicalCommitteeAttendance> MedicalCommitteeAttendance => Set<MedicalCommitteeAttendance>();
     public DbSet<MedicalCommitteeReport> MedicalCommitteeReports => Set<MedicalCommitteeReport>();
     public DbSet<PeriodicMedicalCheck> PeriodicMedicalChecks => Set<PeriodicMedicalCheck>();
     public DbSet<InsuranceCard> InsuranceCards => Set<InsuranceCard>();
@@ -38,7 +43,6 @@ public class HealthDbContext : TenantAwareDbContext
         modelBuilder.Entity<MedicalRecord>(entity =>
         {
             entity.HasKey(e => e.Id);
-            entity.Property(e => e.ConsentPurpose).HasMaxLength(256);
             entity.Property(e => e.CancellationReason).HasMaxLength(500);
 
             entity.HasMany(e => e.CommitteeReports)
@@ -47,9 +51,76 @@ public class HealthDbContext : TenantAwareDbContext
                   .OnDelete(DeleteBehavior.Cascade);
         });
 
+        // PLAN-78 (P-4): a consent is a record of its own, written once; only its withdrawal changes it (MedicalWriteOnceGuard).
+        modelBuilder.Entity<MedicalConsent>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Purpose).HasMaxLength(MedicalConsent.PurposeMaxLength).IsRequired();
+            entity.Property(e => e.Reference).HasMaxLength(MedicalConsent.ReferenceMaxLength);
+            entity.Property(e => e.RecordedByName).HasMaxLength(MedicalConsent.NameMaxLength);
+            entity.Property(e => e.WithdrawnByName).HasMaxLength(MedicalConsent.NameMaxLength);
+            entity.Property(e => e.WithdrawalReason).HasMaxLength(MedicalConsent.ReasonMaxLength);
+            entity.HasIndex(e => e.MedicalRecordId);
+            // One carried-over consent per record: the migration's data step adds nothing on a second run.
+            entity.HasIndex(e => e.MedicalRecordId, "UX_MedicalConsents_OneCarriedOverPerRecord")
+                  .IsUnique()
+                  .HasFilter("\"Origin\" = 1");
+            entity.HasOne(e => e.MedicalRecord)
+                  .WithMany(r => r.Consents)
+                  .HasForeignKey(e => e.MedicalRecordId)
+                  .OnDelete(DeleteBehavior.Restrict);
+            // Two clinicians may withdraw one consent at once: one wins, the other is refused.
+            entity.ConfigureOptimisticConcurrency(this);
+        });
+
+        // PLAN-78 (P-6): a committee and its members; one open membership per user in a committee.
+        modelBuilder.Entity<MedicalCommittee>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Name).HasMaxLength(MedicalCommittee.NameMaxLength).IsRequired();
+            entity.Property(e => e.FormedByName).HasMaxLength(MedicalCommitteeMember.NameMaxLength);
+            entity.HasMany(e => e.Members)
+                  .WithOne(m => m.Committee)
+                  .HasForeignKey(m => m.CommitteeId)
+                  .OnDelete(DeleteBehavior.Restrict);
+            entity.ConfigureOptimisticConcurrency(this);
+        });
+
+        modelBuilder.Entity<MedicalCommitteeMember>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.UserName).HasMaxLength(MedicalCommitteeMember.NameMaxLength);
+            entity.Property(e => e.ConfirmedByName).HasMaxLength(MedicalCommitteeMember.NameMaxLength);
+            entity.Property(e => e.RemovedByName).HasMaxLength(MedicalCommitteeMember.NameMaxLength);
+            entity.HasIndex(e => new { e.CommitteeId, e.UserId }, "UX_MedicalCommitteeMembers_OneOpenPerUser")
+                  .IsUnique()
+                  .HasFilter("\"RemovedAt\" IS NULL");
+            entity.ConfigureOptimisticConcurrency(this);
+        });
+
         modelBuilder.Entity<MedicalCommitteeReport>(entity =>
         {
             entity.HasKey(e => e.Id);
+            // PLAN-78 (P-7): the new columns are nullable or have a database default (the previous release still writes a report).
+            entity.Property(e => e.Status).HasDefaultValue(HR.Health.Domain.Enums.MedicalCommitteeReportStatus.Draft).HasSentinel((HR.Health.Domain.Enums.MedicalCommitteeReportStatus)(-1));
+            entity.Property(e => e.IssuedBeforeGovernance).HasDefaultValue(false);
+            entity.Property(e => e.CompensationAmount).HasPrecision(18, 2);
+            entity.Property(e => e.CompensationLegalReference).HasMaxLength(MedicalCommitteeReport.LegalReferenceMaxLength);
+            entity.Property(e => e.DecidedByName).HasMaxLength(MedicalCommitteeReport.NameMaxLength);
+            entity.Property(e => e.RejectionReason).HasMaxLength(MedicalCommitteeReport.ReasonMaxLength);
+            entity.Property(e => e.RevisionReason).HasMaxLength(MedicalCommitteeReport.ReasonMaxLength);
+            entity.HasIndex(e => e.CommitteeId);
+            entity.HasIndex(e => e.Status);
+            // PLAN-78 (P-10): one revision at a time — an original takes no second revision while one is not rejected.
+            entity.HasIndex(e => e.RevisesReportId, "UX_MedicalCommitteeReports_OneOpenRevision")
+                  .IsUnique()
+                  .HasFilter("\"RevisesReportId\" IS NOT NULL AND \"Status\" <> 3");
+            entity.HasMany(e => e.Attendance)
+                  .WithOne(a => a.Report)
+                  .HasForeignKey(a => a.ReportId)
+                  .OnDelete(DeleteBehavior.Restrict);
+            // The maker, the members, the chair and the director act on one report: the one who loses is refused by a message.
+            entity.ConfigureOptimisticConcurrency(this);
 
             entity.HasMany(e => e.Recommendations)
                   .WithOne(r => r.Report)
@@ -83,9 +154,36 @@ public class HealthDbContext : TenantAwareDbContext
             entity.HasKey(e => e.Id);
         });
 
+        // PLAN-78 (P-5): one override per recommendation, saved with it; its review is written once (MedicalWriteOnceGuard).
+        modelBuilder.Entity<EmergencyOverride>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Reason).HasMaxLength(EmergencyOverride.ReasonMaxLength).IsRequired();
+            entity.Property(e => e.UsedByName).HasMaxLength(EmergencyOverride.NameMaxLength);
+            entity.Property(e => e.ReviewedByName).HasMaxLength(EmergencyOverride.NameMaxLength);
+            entity.Property(e => e.ReviewNote).HasMaxLength(EmergencyOverride.ReasonMaxLength);
+            entity.HasIndex(e => e.RecommendationId).IsUnique();
+            entity.HasIndex(e => e.ReviewDueAt);
+            entity.HasOne(e => e.Recommendation)
+                  .WithMany()
+                  .HasForeignKey(e => e.RecommendationId)
+                  .OnDelete(DeleteBehavior.Restrict);
+            // Two clinicians may review one override at once: one wins, the other is refused.
+            entity.ConfigureOptimisticConcurrency(this);
+        });
+
         modelBuilder.Entity<HealthRetirementRecord>(entity =>
         {
             entity.HasKey(e => e.Id);
+            entity.HasIndex(e => e.ReportId);
+        });
+
+        // PLAN-78 (P-7): one presence and vote per member and report, written once (MedicalWriteOnceGuard).
+        modelBuilder.Entity<MedicalCommitteeAttendance>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.UserName).HasMaxLength(MedicalCommitteeMember.NameMaxLength);
+            entity.HasIndex(e => new { e.ReportId, e.UserId }).IsUnique();
         });
 
         modelBuilder.Entity<InsuranceContract>(entity =>
@@ -119,6 +217,7 @@ public class HealthDbContext : TenantAwareDbContext
 
     public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
+        MedicalWriteOnceGuard.Check(ChangeTracker);
         UtcDateTimeNormalization.Apply(this);
 
         foreach (var entry in ChangeTracker.Entries<BaseEntity>())

@@ -337,6 +337,23 @@
       "category": "domain",
       "compatRule": "additive-only-minor",
       "idempotency": "IssuedCardId"
+    },
+    {
+      "id": "IMedicalDecisionRevised",
+      "kind": "event",
+      "schemaVersion": 1,
+      "namespace": "HRManagement.MessageContracts.Events",
+      "publisher": "HR.Health",
+      "consumers": [
+        "HR.Contracts",
+        "HR.Movements",
+        "Payroll",
+        "HR.Core"
+      ],
+      "category": "domain",
+      "compatRule": "additive-only-minor",
+      "idempotency": "RevisionId",
+      "notes": "PLAN-78 (P-10): published once at the director's approval of a revision; no free text."
     }
   ],
   "sagaCommandCount": 28,
