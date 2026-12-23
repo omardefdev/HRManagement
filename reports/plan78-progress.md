@@ -4,7 +4,9 @@ Started (UTC): 2026-12-23T07:03:09Z
 
 ## Phases
 - P0: done (preconditions, branch, prompt committed, readings below)
-- P1: next
+- P1: done (37d2e8a2 consent, d899a041 override)
+- P2: done (a45bd7b5 director + committee, 8edbc519 decision)
+- P3: in progress
 
 ## Preconditions (P0)
 - No other session running (three idle peer sessions only). Main folder. origin/main = 5a66c0be (PR #84's merge).
@@ -34,8 +36,15 @@ Started (UTC): 2026-12-23T07:03:09Z
 - HrHealthCommitteeAccess = RolesPolicy(admin, hr-health-clinical, hr-health-director) and listed in HR.Health's AdminExcludedPolicies (Production, Staging, prodlike compose): the administrator's exclusion from the clinical policy holds for it (P-6).
 - HrHealthDirector = RolesPolicy(hr-health-director) alone (as ComplianceAppealDecide).
 
+- The file store's reference policy (ServicePolicies.FileStorageReferences) admits its matrix callers by client id: svc-hr-health joins that list as part of adding the one call (hr-training's call was added the same way). No other policy of the file store changes. Recorded for the report.
+- EmergencyOverride folded into TBH078_Consents and the reports' columns/attendance into TBH078_Committee (both local, unpushed), so HR.Health has the two migrations the plan names.
+- HrHealth.CommitteeAccess is listed in AdminExcludedPolicies of Production, Staging and the prodlike compose (hr-admin out of the committee pages outside demo mode).
+- The module root (default route Home/Index) redirects a clinician to MedicalRecommendations (as before) and others to the dashboard; Views/Home/Index.cshtml removed.
+- A report is proposed from the medical record's page (MedicalCommitteeReports/Create?recordId=…), so the employee is shown by name; the committee is chosen among those the clinician sits on that can sit today.
+- Members' quorum counts only sitting members' attendance; attendance is written once (guard), a report is never deleted (guard).
+
 ## Open issues
 - none
 
 ## Next step
-- P1.1: svc-hr-health's scope and call; MedicalConsent + TBH078_Consents migration; the record's page forms; input models; Cancel button; seeders.
+- P3.1: HR.Core's two medical consumers (history row only, Arabic line per code); HR.Movements' MedicalDutyAdjustmentRequest, consumer, pages.
