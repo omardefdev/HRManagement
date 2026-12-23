@@ -6,7 +6,8 @@ Started (UTC): 2026-12-23T07:03:09Z
 - P0: done (preconditions, branch, prompt committed, readings below)
 - P1: done (37d2e8a2 consent, d899a041 override)
 - P2: done (a45bd7b5 director + committee, 8edbc519 decision)
-- P3: in progress
+- P3: done (bc4e9c60 HR.Core + HR.Movements, 1466c61f Payroll, dc2d49f9 revision)
+- P4: in progress
 
 ## Preconditions (P0)
 - No other session running (three idle peer sessions only). Main folder. origin/main = 5a66c0be (PR #84's merge).
@@ -43,8 +44,11 @@ Started (UTC): 2026-12-23T07:03:09Z
 - A report is proposed from the medical record's page (MedicalCommitteeReports/Create?recordId=…), so the employee is shown by name; the committee is chosen among those the clinician sits on that can sit today.
 - Members' quorum counts only sitting members' attendance; attendance is written once (guard), a report is never deleted (guard).
 
+- TerminalStatusSourceTests (PLAN-61) asserted MedicalDecisionIssuedConsumer calls the status change with «Medical»; P-8 removes the call, so it asserts the call is absent (as for the recommendation). Recorded as an adapted older test.
+- HR.Core's medical consumers no longer log the employee id beside a medical event (CodeQL cs/exposure-of-sensitive-information).
+
 ## Open issues
 - none
 
 ## Next step
-- P3.1: HR.Core's two medical consumers (history row only, Arabic line per code); HR.Movements' MedicalDutyAdjustmentRequest, consumer, pages.
+- P4.1: AC-SEP-61f through the committee helper (AcceptanceMedicalCommitteeJourney.cs); P4.2: AcTbh78MedicalDecisionTests, the fixture + script + index + README + AcV1T68 list, payroll month window 2033-01..06, ci-scope, ac-ownership, AcTbh78VpsChecks; the Postgres tests (Tbh078DecisionEffectsTests); reference-check subagent; stack.
