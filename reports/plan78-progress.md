@@ -1,13 +1,15 @@
 # PLAN-78 progress
 
 Started (UTC): 2026-12-23T07:03:09Z
+Resumed (UTC): 2026-12-23T11:22Z — the notebook powered off on an empty battery at about 11:16 (unplugged since about 10:55) and rebooted on mains power.
 
 ## Phases
 - P0: done (preconditions, branch, prompt committed, readings below)
 - P1: done (37d2e8a2 consent, d899a041 override)
 - P2: done (a45bd7b5 director + committee, 8edbc519 decision)
 - P3: done (bc4e9c60 HR.Core + HR.Movements, 1466c61f Payroll, dc2d49f9 revision)
-- P4: in progress
+- P4: done (4ea387cf, 9af5dca5; stack PASS 14/14)
+- P5: in progress
 
 ## Preconditions (P0)
 - No other session running (three idle peer sessions only). Main folder. origin/main = 5a66c0be (PR #84's merge).
@@ -58,6 +60,15 @@ Started (UTC): 2026-12-23T07:03:09Z
 - Images done 10:53 UTC: hr-health, hr-core, hr-contracts, hr-movements, payroll, the gateway, file-storage (build-images-2.log) and the migrator (4,563 s). Disk kept at 11-12 GB by pruning this plan's own unused build-cache records by id.
 - **Stand-still from 11:02 UTC: on battery at 17 %** (unplugged since about 10:55): no stack below 30 %; waiting for the power. Asked the owner to plug in.
 
+- First stack (11:22-11:55 UTC, 1925 s): up and healthy, but verification failed SEED-03 (two seed fingerprints) and IDENTITY-01 (Auth.Directory lacks the three new personas): the persona file is embedded in every service, so the eight reused images (built before the personas) were stale. All eight rebuilt (build-images-3.log); then the stack again.
+
+- Images rebuilt 11:57-12:27 UTC (a one-hour-style DNS drop at 12:21 failed records-archive-web once; retried when DNS answered). Second stack started 12:51 at a load of about 5.7: the owner's dev hrm-keycloak restart loop (320 % CPU each minute, never touched) keeps the load above 4; well under the RabbitMQ flap level (10).
+
+- Second stack (12:51 UTC): up, but the Keycloak identity sync stalled about two hours (one admin-CLI JVM per call under a load of 10-60) until its session expired (8532 s). The stack stayed up: the sync rerun on it took 618 s; then the verification failed only DATA-AUTH (75 → 78) and DATA-DIRECTORY (66 → 69), the persona counts of scripts/acceptance-verify.ps1 (P-13 names them; missed): fixed, verification Pass. Classes run with -SkipStackUp from 15:31 UTC.
+
+- **Stack result (15:31-15:38 UTC): acceptance-job PASS — prodLike-main 14/14 (AC-TBH-78a-f, AC-SEP-61a-h) in 421 s.** Evidence local only (artifacts/acceptance/stages/prodLike-main). Stack taken down (acceptance-reset: down -v).
+- P4 done. Next: P5.
+
 ## Open issues
 - none
 
@@ -88,6 +99,15 @@ Started (UTC): 2026-12-23T07:03:09Z
 
 - Images done 10:53 UTC: hr-health, hr-core, hr-contracts, hr-movements, payroll, the gateway, file-storage (build-images-2.log) and the migrator (4,563 s). Disk kept at 11-12 GB by pruning this plan's own unused build-cache records by id.
 - **Stand-still from 11:02 UTC: on battery at 17 %** (unplugged since about 10:55): no stack below 30 %; waiting for the power. Asked the owner to plug in.
+
+- First stack (11:22-11:55 UTC, 1925 s): up and healthy, but verification failed SEED-03 (two seed fingerprints) and IDENTITY-01 (Auth.Directory lacks the three new personas): the persona file is embedded in every service, so the eight reused images (built before the personas) were stale. All eight rebuilt (build-images-3.log); then the stack again.
+
+- Images rebuilt 11:57-12:27 UTC (a one-hour-style DNS drop at 12:21 failed records-archive-web once; retried when DNS answered). Second stack started 12:51 at a load of about 5.7: the owner's dev hrm-keycloak restart loop (320 % CPU each minute, never touched) keeps the load above 4; well under the RabbitMQ flap level (10).
+
+- Second stack (12:51 UTC): up, but the Keycloak identity sync stalled about two hours (one admin-CLI JVM per call under a load of 10-60) until its session expired (8532 s). The stack stayed up: the sync rerun on it took 618 s; then the verification failed only DATA-AUTH (75 → 78) and DATA-DIRECTORY (66 → 69), the persona counts of scripts/acceptance-verify.ps1 (P-13 names them; missed): fixed, verification Pass. Classes run with -SkipStackUp from 15:31 UTC.
+
+- **Stack result (15:31-15:38 UTC): acceptance-job PASS — prodLike-main 14/14 (AC-TBH-78a-f, AC-SEP-61a-h) in 421 s.** Evidence local only (artifacts/acceptance/stages/prodLike-main). Stack taken down (acceptance-reset: down -v).
+- P4 done. Next: P5.
 
 ## Open issues
 - none
