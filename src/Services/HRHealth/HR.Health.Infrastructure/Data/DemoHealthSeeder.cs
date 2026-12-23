@@ -137,15 +137,26 @@ public static class DemoHealthSeeder
                 Allergies = Allergies[rng.Next(Allergies.Length)],
                 Disabilities = rng.Next(100) < 5 ? "إعاقة حركية خفيفة" : null,
                 LastExamDate = examDate,
-                ConsentGivenAt = consentAt,
-                ConsentPurpose = "فحص طبي دوري سنوي ومتابعة صحية",
-                ConsentExpiresAt = consentAt.AddMonths(12),
                 CreatedAt = consentAt,
                 UpdatedAt = now,
             };
 
             db.MedicalRecords.Add(record);
             records.Add(record);
+
+            // PLAN-78 (P-4): the seeded consent is a row of its own, marked as seed data (no document); no random draw is added, so the
+            // seeded data stays what it was.
+            db.MedicalConsents.Add(new MedicalConsent
+            {
+                TenantId = TenantId,
+                MedicalRecordId = record.Id,
+                Purpose = "فحص طبي دوري سنوي ومتابعة صحية",
+                GivenAt = consentAt,
+                ExpiresAt = consentAt.AddMonths(12),
+                Origin = MedicalConsentOrigin.Seed,
+                CreatedAt = consentAt,
+                UpdatedAt = now,
+            });
         }
 
         return records;
@@ -158,7 +169,14 @@ public static class DemoHealthSeeder
         DateTime now,
         DateOnly today)
     {
-        var committeeRecommendations = Enum.GetValues<MedicalCommitteeRecommendation>();
+        // PLAN-78 (P-7): the four types the seed always drew from, so the seeded data stays what it was after DeskWork and Compensation.
+        MedicalCommitteeRecommendation[] committeeRecommendations =
+        [
+            MedicalCommitteeRecommendation.ReturnToWork,
+            MedicalCommitteeRecommendation.LimitedDuties,
+            MedicalCommitteeRecommendation.Retirement,
+            MedicalCommitteeRecommendation.Other
+        ];
         var subset = medicalRecords.OrderBy(_ => rng.Next()).Take(30).ToList();
 
         for (var i = 0; i < subset.Count; i++)

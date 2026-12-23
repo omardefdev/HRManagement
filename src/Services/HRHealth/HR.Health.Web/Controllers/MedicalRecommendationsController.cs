@@ -49,12 +49,14 @@ public class MedicalRecommendationsController : Controller
             TempData["Error"] = "لا يوجد ملف طبي نشط للموظف";
             return View(model);
         }
-        if (!HealthPrivacyRules.CanIssueClinicalAction(medical, emergencyOverride))
+        var consented = HealthPrivacyRules.HasActiveConsent(
+            medical, await _db.MedicalConsents.AsNoTracking().Where(c => c.MedicalRecordId == medical.Id).ToListAsync(), DateTime.UtcNow);
+        if (!consented && !emergencyOverride)
         {
             TempData["Error"] = "موافقة طبية سارية مطلوبة قبل إصدار التوصية";
             return View(model);
         }
-        if (emergencyOverride && !HealthPrivacyRules.HasActiveConsent(medical))
+        if (emergencyOverride && !consented)
             SensitiveDataAudit.Log(HttpContext, "HR.Health", "EmergencyOverride", $"EmployeeId={model.EmployeeId}");
 
         model.IssuedBy = ServerAssignedIdentity.ResolveActorName(User);

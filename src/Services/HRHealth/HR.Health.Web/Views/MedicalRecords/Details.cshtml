@@ -1,19 +1,37 @@
 @model HR.Health.Domain.Entities.MedicalRecord
-@{ ViewData["Title"] = "تفاصيل الملف الطبي"; }
+@using HR.Health.Domain.Services
+@using HRManagement.ServiceDefaults.Localization
+@inject HRManagement.ServiceDefaults.IFileUrlProvider FileUrls
+@{
+    ViewData["Title"] = "تفاصيل الملف الطبي";
+    var utcNow = (DateTime)ViewBag.UtcNow;
+    var defaultLastDay = (DateOnly)ViewBag.DefaultLastDay;
+    var maxLastDay = (DateOnly)ViewBag.MaxLastDay;
+    var today = (DateOnly)ViewBag.Today;
+    var consents = Model.Consents.OrderByDescending(c => c.GivenAt).ToList();
+    var hasActive = HealthPrivacyRules.HasActiveConsent(Model, consents, utcNow);
+    ViewData["FileUploadName"] = "DocumentFileId";
+    ViewData["FileUploadId"] = "ConsentDocumentFileId";
+    ViewData["FileUploadLabel"] = "المستند الموقّع للموافقة";
+}
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
         <h3 class="card-title mb-0">الملف الطبي</h3>
-        <div>
-            <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-warning btn-sm">تعديل</a>
-            <form asp-action="Delete" asp-route-id="@Model.Id" method="post" class="d-inline"
-                  data-hr-confirm="هل أنت متأكد من الحذف؟"
-                  data-hr-confirm-title="تأكيد الحذف"
-                  data-hr-confirm-variant="danger"
-                  data-hr-confirm-label="حذف">
-                @Html.AntiForgeryToken()
-                <button type="submit" class="btn btn-danger btn-sm">حذف</button>
-            </form>
-        </div>
+        @if (!Model.IsCancelled)
+        {
+            <div>
+                <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-warning btn-sm">تعديل</a>
+                <form asp-action="Cancel" asp-route-id="@Model.Id" method="post" class="d-inline"
+                      data-hr-confirm="يُلغى الملف الطبي ولا يُحذف. هل تريد المتابعة؟"
+                      data-hr-confirm-title="تأكيد إلغاء الملف"
+                      data-hr-confirm-variant="danger"
+                      data-hr-confirm-label="إلغاء الملف">
+                    @Html.AntiForgeryToken()
+                    <input type="text" name="reason" class="form-control form-control-sm d-inline-block w-auto" maxlength="500" required placeholder="سبب الإلغاء" aria-label="سبب الإلغاء" />
+                    <button type="submit" class="btn btn-danger btn-sm">إلغاء الملف</button>
+                </form>
+            </div>
+        }
     </div>
     <div class="card-body">
         <dl class="row mb-0">
@@ -22,10 +40,98 @@
             <dt class="col-sm-3">الحالات الحالية</dt><dd class="col-sm-9">@(Model.CurrentConditions ?? "—")</dd>
             <dt class="col-sm-3">الحساسيات</dt><dd class="col-sm-9">@(Model.Allergies ?? "—")</dd>
             <dt class="col-sm-3">الإعاقات</dt><dd class="col-sm-9">@(Model.Disabilities ?? "—")</dd>
-            <dt class="col-sm-3">آخر فحص</dt><dd class="col-sm-9">@(Model.LastExamDate?.ToString() ?? "—")</dd>
+            <dt class="col-sm-3">آخر فحص</dt><dd class="col-sm-9">@Html.HrDate(Model.LastExamDate)</dd>
+            <dt class="col-sm-3">الموافقة</dt><dd class="col-sm-9">@(hasActive ? "يوجد موافقة سارية" : "لا توجد موافقة سارية")</dd>
+            @if (Model.IsCancelled)
+            {
+                <dt class="col-sm-3">الحالة</dt><dd class="col-sm-9">ملغى — @(Model.CancellationReason ?? "—")</dd>
+            }
         </dl>
     </div>
 </div>
+
+<div class="card" id="consents">
+    <div class="card-header"><h3 class="card-title mb-0">الموافقات الطبية</h3></div>
+    <div class="card-body p-0">
+        <table class="table table-striped mb-0">
+            <thead><tr><th>الغرض</th><th>الحالة</th><th>تاريخ الموافقة</th><th>آخر يوم</th><th>المستند</th><th>سجّلها</th><th>السحب</th></tr></thead>
+            <tbody>
+            @foreach (var c in consents)
+            {
+                var state = HealthPrivacyRules.StateOf(c, utcNow);
+                <tr data-consent-id="@c.Id" data-consent-state="@((int)state)">
+                    <td>@c.Purpose</td>
+                    <td>@HealthPrivacyRules.StateText(state)</td>
+                    <td>@Html.HrDateTime(c.GivenAt)</td>
+                    <td>@Html.HrDate(HealthPrivacyRules.LastDayOf(c, HrLocalTime.Zone), "بلا نهاية")</td>
+                    <td>
+                        @if (c.DocumentFileId is Guid document)
+                        {
+                            <a href="@FileUrls.DownloadUrl(document)" target="_blank" rel="noopener">المستند الموقّع</a>
+                        }
+                        else
+                        {
+                            @Html.HrEnumDisplay(c.Origin)
+                        }
+                    </td>
+                    <td>@Html.HrUserName(c.RecordedBy, c.RecordedByName ?? "—")</td>
+                    <td>
+                        @if (state == MedicalConsentState.Withdrawn)
+                        {
+                            <span>@Html.HrDateTime(c.WithdrawnAt) — @(c.WithdrawalReason ?? "—")</span>
+                        }
+                        else if (state == MedicalConsentState.Active && !Model.IsCancelled)
+                        {
+                            <form asp-action="WithdrawConsent" asp-route-id="@Model.Id" method="post" class="d-flex gap-1" data-consent-withdraw="@c.Id"
+                                  data-hr-confirm="تُسحب الموافقة ولا تعود سارية. هل تريد المتابعة؟"
+                                  data-hr-confirm-title="تأكيد سحب الموافقة"
+                                  data-hr-confirm-variant="danger"
+                                  data-hr-confirm-label="سحب الموافقة">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="consentId" value="@c.Id" />
+                                <input type="text" name="reason" class="form-control form-control-sm" maxlength="500" required placeholder="سبب السحب" aria-label="سبب السحب" />
+                                <button type="submit" class="btn btn-sm btn-outline-danger">سحب الموافقة</button>
+                            </form>
+                        }
+                        else
+                        {
+                            <span>—</span>
+                        }
+                    </td>
+                </tr>
+            }
+            @if (consents.Count == 0)
+            {
+                <tr><td colspan="7"><partial name="_HrEmptyState" model="@("لا توجد موافقات مسجلة على هذا الملف.")" /></td></tr>
+            }
+            </tbody>
+        </table>
+    </div>
+    @if (!Model.IsCancelled)
+    {
+        <div class="card-footer">
+            <form asp-action="RecordConsent" asp-route-id="@Model.Id" method="post" id="record-consent">
+                @Html.AntiForgeryToken()
+                <h4 class="h6">تسجيل موافقة جديدة</h4>
+                <p class="text-muted small">تبدأ الموافقة لحظة تسجيلها، ولا تُسجَّل بلا مستندها الموقّع الذي يقبله مخزن الملفات لها.</p>
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label" for="Purpose">غرض الموافقة</label>
+                        <input type="text" name="Purpose" id="Purpose" class="form-control" maxlength="256" required />
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label" for="LastDay">آخر يوم للموافقة</label>
+                        <input type="date" name="LastDay" id="LastDay" class="form-control" value="@Html.HrDateInputValue(defaultLastDay)"
+                               min="@Html.HrDateInputValue(today)" max="@Html.HrDateInputValue(maxLastDay)" required />
+                    </div>
+                </div>
+                @await Html.PartialAsync("_FileUploadWidget", (Guid?)null)
+                <button type="submit" class="btn btn-primary">تسجيل الموافقة</button>
+            </form>
+        </div>
+    }
+</div>
+
 @if (Model.CommitteeReports?.Any() == true)
 {
 <div class="card">
@@ -42,10 +148,10 @@
                     <td><a asp-controller="MedicalCommitteeReports" asp-action="Details" asp-route-id="@r.Id" class="btn btn-sm btn-outline-info">عرض</a></td>
                 </tr>
             }
-            @if (!(Model.CommitteeReports).Any())
-                {
-                    <tr><td colspan="3"><partial name="_HrEmptyState" model="@("لا توجد سجلات لعرضها.")" /></td></tr>
-                }
+            @if (!Model.CommitteeReports.Any())
+            {
+                <tr><td colspan="3"><partial name="_HrEmptyState" model="@("لا توجد سجلات لعرضها.")" /></td></tr>
+            }
             </tbody>
         </table>
     </div>

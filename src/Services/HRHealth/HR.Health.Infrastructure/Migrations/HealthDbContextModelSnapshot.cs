@@ -292,6 +292,83 @@ namespace HR.Health.Infrastructure.Migrations
                     b.ToTable("MedicalCommitteeReports");
                 });
 
+            modelBuilder.Entity("HR.Health.Domain.Entities.MedicalConsent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("DocumentFileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("GivenAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("MedicalRecordId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Origin")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Purpose")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<Guid?>("RecordedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("RecordedByName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("WithdrawalReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("WithdrawnAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("WithdrawnBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("WithdrawnByName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MedicalRecordId");
+
+                    b.HasIndex(new[] { "MedicalRecordId" }, "UX_MedicalConsents_OneCarriedOverPerRecord")
+                        .IsUnique()
+                        .HasFilter("\"Origin\" = 1");
+
+                    b.ToTable("MedicalConsents");
+                });
+
             modelBuilder.Entity("HR.Health.Domain.Entities.MedicalRecommendation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -352,19 +429,6 @@ namespace HR.Health.Infrastructure.Migrations
                         .HasColumnType("character varying(500)");
 
                     b.Property<DateTime?>("CancelledAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<DateTime?>("ConsentExpiresAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<DateTime?>("ConsentGivenAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("ConsentPurpose")
-                        .HasMaxLength(256)
-                        .HasColumnType("character varying(256)");
-
-                    b.Property<DateTime?>("ConsentWithdrawnAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTime>("CreatedAt")
@@ -904,6 +968,17 @@ namespace HR.Health.Infrastructure.Migrations
                     b.Navigation("MedicalRecord");
                 });
 
+            modelBuilder.Entity("HR.Health.Domain.Entities.MedicalConsent", b =>
+                {
+                    b.HasOne("HR.Health.Domain.Entities.MedicalRecord", "MedicalRecord")
+                        .WithMany("Consents")
+                        .HasForeignKey("MedicalRecordId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("MedicalRecord");
+                });
+
             modelBuilder.Entity("HR.Health.Domain.Entities.MedicalRecommendation", b =>
                 {
                     b.HasOne("HR.Health.Domain.Entities.MedicalCommitteeReport", "Report")
@@ -934,6 +1009,8 @@ namespace HR.Health.Infrastructure.Migrations
             modelBuilder.Entity("HR.Health.Domain.Entities.MedicalRecord", b =>
                 {
                     b.Navigation("CommitteeReports");
+
+                    b.Navigation("Consents");
                 });
 #pragma warning restore 612, 618
         }

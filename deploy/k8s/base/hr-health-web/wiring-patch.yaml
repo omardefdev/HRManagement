@@ -11,10 +11,12 @@ spec:
       containers:
         - name: app
           env:
+            - name: Integration__FileStorageBaseUrl
+              value: http://file-storage-web:8080
             - name: ServiceIdentity__ClientId
               value: svc-hr-health
             - name: ServiceIdentity__Scope
-              value: ""
+              value: file-storage.references
             - name: ServiceIdentity__ClientSecret
               valueFrom:
                 secretKeyRef:

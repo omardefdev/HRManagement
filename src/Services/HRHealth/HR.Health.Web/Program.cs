@@ -1,5 +1,6 @@
 using HRManagement.ServiceDefaults.Tenancy;
 using MassTransit;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.EntityFrameworkCore;
 using HRManagement.ServiceDefaults;
 using HRManagement.ServiceDefaults.Messaging;
@@ -23,6 +24,9 @@ builder.Services.AddHrOpenApi("HR.Health API");
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddTenantContext();
 builder.Services.AddHrFileUrlProvider(builder.Configuration);
+// PLAN-78 (P-4): a consent's signed document is registered with the file store before the consent is saved (svc-hr-health's one scope).
+builder.Services.AddHrFileReferenceClient(builder.Configuration);
+builder.Services.TryAddSingleton(TimeProvider.System);
 builder.Services.AddScoped<AuditSaveChangesInterceptor>();
 builder.Services.AddSignalR();
 

@@ -53,13 +53,15 @@ public class MedicalCommitteeReportsController : Controller
             ViewBag.MedicalRecords = new SelectList(await _db.MedicalRecords.AsNoTracking().Where(r => !r.IsCancelled).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "EmployeeId");
             return View(model);
         }
-        if (!HealthPrivacyRules.CanIssueClinicalAction(medicalRecord, emergencyOverride))
+        var consented = HealthPrivacyRules.HasActiveConsent(
+            medicalRecord, await _db.MedicalConsents.AsNoTracking().Where(c => c.MedicalRecordId == medicalRecord.Id).ToListAsync(), DateTime.UtcNow);
+        if (!consented && !emergencyOverride)
         {
             TempData["Error"] = "موافقة طبية سارية مطلوبة قبل قرار اللجنة";
             ViewBag.MedicalRecords = new SelectList(await _db.MedicalRecords.AsNoTracking().Where(r => !r.IsCancelled).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "EmployeeId");
             return View(model);
         }
-        if (emergencyOverride && !HealthPrivacyRules.HasActiveConsent(medicalRecord))
+        if (emergencyOverride && !consented)
             SensitiveDataAudit.Log(HttpContext, "HR.Health", "EmergencyOverride", $"MedicalRecordId={model.MedicalRecordId}");
 
         model.IssuedBy = ServerAssignedIdentity.ResolveActorName(User);

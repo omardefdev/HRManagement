@@ -18,6 +18,12 @@ public static class HrManagementRoles
     /// <summary>FUN-004: clinical least-access — diagnosis/history fields.</summary>
     public const string HrHealthClinical = "hr-health-clinical";
 
+    /// <summary>
+    /// PLAN-78 (D-78-1): the occupational-health director — forms the medical committees, confirms their members, and approves or rejects
+    /// a committee's decision he neither made nor attended. Not a clinician: he reads no clinical list.
+    /// </summary>
+    public const string HrHealthDirector = "hr-health-director";
+
     public const string HrMovements = "hr-movements";
     public const string HrTraining = "hr-training";
     public const string Payroll = "payroll";

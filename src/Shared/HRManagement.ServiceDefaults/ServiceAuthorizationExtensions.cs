@@ -147,7 +147,9 @@ public static class ServiceAuthorizationExtensions
                     ServiceClientIds.RecordsArchive,
                     ServiceClientIds.AdminLogistics,
                     // PLAN-37: complaint and legal-case attachments (ComplaintsController, ComplianceExtendedControllers).
-                    ServiceClientIds.Compliance)));
+                    ServiceClientIds.Compliance,
+                    // PLAN-78 (P-4): a medical consent's signed document (MedicalRecordsController.RecordConsent).
+                    ServiceClientIds.HrHealth)));
 
             options.AddPolicy(ServicePolicies.DsarSubjectRead, p => p.RequireAssertion(ctx =>
                 ServiceCallerPrincipal.IsServiceAccount(ctx.User)

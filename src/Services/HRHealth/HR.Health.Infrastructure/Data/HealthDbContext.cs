@@ -13,6 +13,7 @@ public class HealthDbContext : TenantAwareDbContext
         : base(options, tenantContext) { }
 
     public DbSet<MedicalRecord> MedicalRecords => Set<MedicalRecord>();
+    public DbSet<MedicalConsent> MedicalConsents => Set<MedicalConsent>();
     public DbSet<MedicalCommitteeReport> MedicalCommitteeReports => Set<MedicalCommitteeReport>();
     public DbSet<PeriodicMedicalCheck> PeriodicMedicalChecks => Set<PeriodicMedicalCheck>();
     public DbSet<InsuranceCard> InsuranceCards => Set<InsuranceCard>();
@@ -38,13 +39,34 @@ public class HealthDbContext : TenantAwareDbContext
         modelBuilder.Entity<MedicalRecord>(entity =>
         {
             entity.HasKey(e => e.Id);
-            entity.Property(e => e.ConsentPurpose).HasMaxLength(256);
             entity.Property(e => e.CancellationReason).HasMaxLength(500);
 
             entity.HasMany(e => e.CommitteeReports)
                   .WithOne(r => r.MedicalRecord)
                   .HasForeignKey(r => r.MedicalRecordId)
                   .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // PLAN-78 (P-4): a consent is a record of its own, written once; only its withdrawal changes it (MedicalWriteOnceGuard).
+        modelBuilder.Entity<MedicalConsent>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Purpose).HasMaxLength(MedicalConsent.PurposeMaxLength).IsRequired();
+            entity.Property(e => e.Reference).HasMaxLength(MedicalConsent.ReferenceMaxLength);
+            entity.Property(e => e.RecordedByName).HasMaxLength(MedicalConsent.NameMaxLength);
+            entity.Property(e => e.WithdrawnByName).HasMaxLength(MedicalConsent.NameMaxLength);
+            entity.Property(e => e.WithdrawalReason).HasMaxLength(MedicalConsent.ReasonMaxLength);
+            entity.HasIndex(e => e.MedicalRecordId);
+            // One carried-over consent per record: the migration's data step adds nothing on a second run.
+            entity.HasIndex(e => e.MedicalRecordId, "UX_MedicalConsents_OneCarriedOverPerRecord")
+                  .IsUnique()
+                  .HasFilter("\"Origin\" = 1");
+            entity.HasOne(e => e.MedicalRecord)
+                  .WithMany(r => r.Consents)
+                  .HasForeignKey(e => e.MedicalRecordId)
+                  .OnDelete(DeleteBehavior.Restrict);
+            // Two clinicians may withdraw one consent at once: one wins, the other is refused.
+            entity.ConfigureOptimisticConcurrency(this);
         });
 
         modelBuilder.Entity<MedicalCommitteeReport>(entity =>
@@ -119,6 +141,7 @@ public class HealthDbContext : TenantAwareDbContext
 
     public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
+        MedicalWriteOnceGuard.Check(ChangeTracker);
         UtcDateTimeNormalization.Apply(this);
 
         foreach (var entry in ChangeTracker.Entries<BaseEntity>())
