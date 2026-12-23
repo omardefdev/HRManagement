@@ -18,6 +18,7 @@ public static class MedicalCommitteeDecisionRules
     public const string PreGovernanceMark = "صدر قبل حوكمة اللجنة";
     public const string LockedMessage = "لا يُعدَّل تقرير بعد إغلاق جلسته؛ يُعدَّل بقرار مراجعة";
     public const string NotMakerMessage = "يعدّل التقرير صاحبه وحده ما دام مسودة";
+    public const string AttendedMessage = "سجّل أعضاء حضورهم وأصواتهم على هذا التقرير: لا يُعدَّل بعد التصويت؛ يُرفض أو يُقترح تقرير جديد";
     public const string NotSittingMemberMessage = "لا يقترح التقرير ولا يحضر جلسته إلا عضو مثبَّت في لجنة تنعقد اليوم";
     public const string CommitteeCannotSitMessage = "اللجنة لا تنعقد اليوم: تحتاج ثلاثة أعضاء مثبّتين ضمن أيام عضويتهم بينهم رئيسها";
     public const string NoConsentMessage = "موافقة طبية سارية مطلوبة قبل قرار اللجنة";
@@ -88,10 +89,15 @@ public static class MedicalCommitteeDecisionRules
         return null;
     }
 
+    /// <summary>
+    /// Its maker, while it is a draft that nobody has voted on yet: a vote is cast on what the report says, so once a member recorded his
+    /// presence and vote the report is not edited (the votes would count for a recommendation nobody voted on).
+    /// </summary>
     public static string? CheckEdit(MedicalCommitteeReport report, Guid? userId)
     {
         if (report.Status != MedicalCommitteeReportStatus.Draft) return LockedMessage;
         if (userId is null || report.MakerId != userId) return NotMakerMessage;
+        if (report.Attendance.Count > 0) return AttendedMessage;
         return null;
     }
 

@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using HR.Health.Domain.Enums;
+using HRManagement.SharedKernel;
 using HRManagement.SharedKernel.Entities;
 
 namespace HR.Health.Domain.Entities;
@@ -25,6 +26,7 @@ public class MedicalConsent : BaseEntity
 
     [Display(Name = "الغرض")]
     [MaxLength(PurposeMaxLength)]
+    [AuditRedact]
     public string Purpose { get; set; } = string.Empty;
 
     /// <summary>Its start: the moment it was recorded (UTC).</summary>
@@ -65,6 +67,7 @@ public class MedicalConsent : BaseEntity
 
     [Display(Name = "سبب السحب")]
     [MaxLength(ReasonMaxLength)]
+    [AuditRedact]
     public string? WithdrawalReason { get; set; }
 
     public MedicalRecord? MedicalRecord { get; set; }

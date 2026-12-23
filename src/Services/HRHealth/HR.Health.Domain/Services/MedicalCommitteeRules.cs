@@ -49,8 +49,13 @@ public static class MedicalCommitteeRules
         return null;
     }
 
-    public static string? Confirm(MedicalCommitteeMember member, DateOnly firstDay, DateOnly? lastDay, Guid? by, string? byName, DateTime utcNow)
+    public const string OwnMembershipMessage = "لا يثبّت المدير عضويته هو";
+
+    public static string? Confirm(MedicalCommitteeMember member, DateOnly firstDay, DateOnly? lastDay, Guid? by, string? byName, DateTime utcNow,
+        bool committeeClosed = false)
     {
+        if (committeeClosed) return ClosedCommitteeMessage;
+        if (by is null || by == member.UserId) return OwnMembershipMessage;
         if (member.RemovedAt is not null) return AlreadyRemovedMessage;
         if (member.ConfirmedAt is not null) return NotPendingMessage;
         if (lastDay is DateOnly last && last < firstDay) return DaysOrderMessage;

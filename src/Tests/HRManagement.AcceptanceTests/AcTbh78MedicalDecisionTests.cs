@@ -373,11 +373,13 @@ public class AcTbh78MedicalDecisionTests
         Assert.True(report != Guid.Empty, $"The report was not proposed: {AcS2s42TrustBoundaryTests.Alerts(proposed)}");
         await AttendAsync(report, votesFor: true, Chair, Member2);
         var shortClose = await PostAsync(Chair, ReportPage(report), "CloseSession");
-        Assert.Equal(Draft, await StatusAsync(report));
+        var afterShortClose = await StatusAsync(report);
+        Assert.Equal(Draft, afterShortClose);
         Assert.Contains("لم يكتمل النصاب", shortClose, StringComparison.Ordinal);
         Assert.False(await RendersAsync(Director, ReportPage(report), "Approve"));
         var draftApproval = await PostDirectAsync(Director, $"ui/hr-health/MedicalCommitteeReports/Approve/{report:D}", tokenPage: ReportPage(report));
-        Assert.Equal(Draft, await StatusAsync(report));
+        var afterDraftApproval = await StatusAsync(report);
+        Assert.Equal(Draft, afterDraftApproval);
 
         await AttendAsync(report, votesFor: true, Member3);
         await PostAsync(Chair, ReportPage(report), "CloseSession");
@@ -395,15 +397,17 @@ public class AcTbh78MedicalDecisionTests
         }
 
         var message = Assert.Single(messages);
+        string notes;
         using (var doc = JsonDocument.Parse(message))
         {
-            Assert.True(string.IsNullOrEmpty(doc.RootElement.GetProperty("Notes").GetString()), "The decision's message carries notes.");
+            notes = doc.RootElement.GetProperty("Notes").GetString() ?? "";
+            Assert.True(notes.Length == 0, "The decision's message carries notes.");
             Assert.Equal("LIMITED_DUTIES", doc.RootElement.GetProperty("MedicalRef").GetString());
             Assert.Equal(report, doc.RootElement.GetProperty("DecisionId").GetGuid());
         }
 
-        Assert.DoesNotContain(findings, message, StringComparison.Ordinal);
-        Assert.DoesNotContain("نتائج سريرية", message, StringComparison.Ordinal);
+        var findingsInMessage = message.Contains(findings, StringComparison.Ordinal) || message.Contains("نتائج سريرية", StringComparison.Ordinal);
+        Assert.False(findingsInMessage, "The findings travelled in the decision's message.");
 
         // Negative: the maker's edit of the approved report — no edit link on its page, and a post changes nothing.
         using (var http = await AcS2s42TrustBoundaryTests.UiClientAsync(Chair))
@@ -420,9 +424,9 @@ public class AcTbh78MedicalDecisionTests
             record,
             report,
             messages = messages.Count,
-            notesEmpty = true,
-            findingsInMessage = false,
-            negatives = new { nonClinical = (int)nonClinical, noConsent = noConsent == Guid.Empty, twoPresentStaysDraft = true, draftApproval = (int)draftApproval, byMaker = (int)byMaker, edit = (int)edit, after }
+            notesLength = notes.Length,
+            findingsInMessage,
+            negatives = new { nonClinical = (int)nonClinical, noConsent, afterShortClose, afterDraftApproval, draftApproval = (int)draftApproval, byMaker = (int)byMaker, edit = (int)edit, after }
         });
         s.Steps("""
             1. Agency A's committee (found, or formed on its pages: the director creates it, the three clinicians ask to join, he confirms them
@@ -467,14 +471,17 @@ public class AcTbh78MedicalDecisionTests
         Assert.Equal(status, await CoreStatusAsync(employee));
 
         await PostAsync(Movements, $"ui/hr-movements/MedicalDutyAdjustments/Details/{request:D}", "Approve");
-        Assert.Equal(1, await MovCount($"SELECT count(*) FROM \"MedicalDutyAdjustmentRequests\" WHERE \"Id\"='{request:D}' AND \"Status\"=1;"));
+        var approved = await MovCount($"SELECT count(*) FROM \"MedicalDutyAdjustmentRequests\" WHERE \"Id\"='{request:D}' AND \"Status\"=1;");
+        Assert.Equal(1, approved);
         await Task.Delay(TimeSpan.FromSeconds(10));
+        var separations = await SeparationJourney.RecordsOfAsync(employee);
+        Assert.Equal(0, separations);
         var recordsAfter = await EmploymentRecordsAsync(employee);
         var statusAfter = await CoreStatusAsync(employee);
         Assert.Equal((records, status), (recordsAfter, statusAfter));
         Assert.Equal(1, await MovCount(requestsOf + ";"));
 
-        s.Checks(new { committee, employee, report, request, days, separations = 0, employmentRecords = recordsAfter, employeeStatus = statusAfter, approved = true });
+        s.Checks(new { committee, employee, report, request, days, separations, employmentRecords = recordsAfter, employeeStatus = statusAfter, approved });
         s.Steps("""
             1. Agency A's committee; an employee hired by HR.Core's form, his consent recorded; his employment records and status read (psql).
             2. A decision «مهام محدودة» (first day today + 7, review day 90 days later) proposed, attended by the three, closed and approved by
@@ -656,11 +663,13 @@ public class AcTbh78MedicalDecisionTests
 
             var cancelled = $"SELECT count(*) FROM \"SeparationRecords\" WHERE \"Id\"='{separation:D}' AND \"Status\"='Cancelled' " +
                             "AND \"CancellationReason\" LIKE '%عُدّل القرار الطبي بقرار مراجعة من اللجنة الطبية%'";
-            Assert.Equal(1, await PollAsync(() => CustodyJourney.CountAsync("hr_contracts_db", cancelled + ";"), 1));
+            var draftCancelled = await PollAsync(() => CustodyJourney.CountAsync("hr_contracts_db", cancelled + ";"), 1);
+            Assert.Equal(1, draftCancelled);
             string originalPage;
             using (var http = await AcS2s42TrustBoundaryTests.UiClientAsync(Chair))
                 originalPage = (await CustodyJourney.OpenAsync(http, ReportPage(report))).Html;
-            Assert.Contains("عُدّل هذا القرار", originalPage, StringComparison.Ordinal);
+            var originalMarked = originalPage.Contains("عُدّل هذا القرار", StringComparison.Ordinal);
+            Assert.True(originalMarked, "The original's page does not say it was revised.");
             Assert.Equal(revision.ToString("D"), await Health($"SELECT coalesce(\"RevisedByReportId\"::text, 'none') FROM \"MedicalCommitteeReports\" WHERE \"Id\"='{report:D}';"));
             Assert.Equal(1, await HealthCount($"SELECT count(*) FROM \"HealthRetirementRecords\" WHERE \"ReportId\"='{report:D}' AND \"WithdrawnAt\" IS NOT NULL;"));
             var status = await CoreStatusAsync(employee);
@@ -685,8 +694,8 @@ public class AcTbh78MedicalDecisionTests
                 draft,
                 revision,
                 revisedMessages = revised.Count,
-                draftCancelled = true,
-                originalMarked = true,
+                draftCancelled,
+                originalMarked,
                 employeeStatus = status,
                 negatives = new { secondRevision = second == Guid.Empty, revisionOfADraft = ofDraft == Guid.Empty }
             };

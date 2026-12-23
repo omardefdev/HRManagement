@@ -244,8 +244,13 @@ public class MedicalRecordsController(
     {
         if (await ForbidIfRecordOutOfScopeAsync(id) is { } scopeDenied)
             return scopeDenied;
-        var consent = await db.MedicalConsents.FirstOrDefaultAsync(c => c.Id == consentId && c.MedicalRecordId == id);
+        var consent = await db.MedicalConsents.Include(c => c.MedicalRecord).FirstOrDefaultAsync(c => c.Id == consentId && c.MedicalRecordId == id);
         if (consent is null) return NotFound();
+        if (consent.MedicalRecord?.IsCancelled == true)
+        {
+            TempData["Error"] = HealthPrivacyRules.CancelledRecordMessage;
+            return RedirectToAction(nameof(Details), new { id });
+        }
 
         var error = HealthPrivacyRules.Withdraw(consent, reason, HealthActor.Id(User), HealthActor.Name(User), UtcNow);
         if (error is not null)
@@ -281,6 +286,11 @@ public class MedicalRecordsController(
         if (record.IsCancelled)
         {
             TempData["Error"] = "السجل ملغى مسبقاً";
+            return RedirectToAction(nameof(Details), new { id });
+        }
+        if (string.IsNullOrWhiteSpace(reason))
+        {
+            TempData["Error"] = "سبب إلغاء الملف الطبي مطلوب";
             return RedirectToAction(nameof(Details), new { id });
         }
         HealthPrivacyRules.SoftCancel(record, reason);

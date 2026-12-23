@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using HR.Health.Domain.Enums;
+using HRManagement.SharedKernel;
 using HRManagement.SharedKernel.Entities;
 
 namespace HR.Health.Domain.Entities;
@@ -22,6 +23,7 @@ public class EmergencyOverride : BaseEntity
 
     [Display(Name = "سبب التجاوز")]
     [MaxLength(ReasonMaxLength)]
+    [AuditRedact]
     public string Reason { get; set; } = string.Empty;
 
     public Guid? UsedBy { get; set; }
@@ -46,6 +48,7 @@ public class EmergencyOverride : BaseEntity
 
     [Display(Name = "ملاحظة المراجعة")]
     [MaxLength(ReasonMaxLength)]
+    [AuditRedact]
     public string? ReviewNote { get; set; }
 
     public MedicalRecommendation? Recommendation { get; set; }

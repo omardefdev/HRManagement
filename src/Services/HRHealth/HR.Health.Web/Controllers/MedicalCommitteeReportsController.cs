@@ -174,7 +174,8 @@ public class MedicalCommitteeReportsController(
     [Authorize(Policy = HrManagementPolicies.HrHealthClinical)]
     public async Task<IActionResult> Edit(Guid id)
     {
-        var report = await db.MedicalCommitteeReports.AsNoTracking().Include(r => r.MedicalRecord).FirstOrDefaultAsync(r => r.Id == id);
+        var report = await db.MedicalCommitteeReports.AsNoTracking().Include(r => r.MedicalRecord).Include(r => r.Attendance)
+            .AsSplitQuery().FirstOrDefaultAsync(r => r.Id == id);
         if (report?.MedicalRecord is null) return NotFound();
         if (MedicalCommitteeDecisionRules.CheckEdit(report, HealthActor.Id(User)) is { } error)
         {
@@ -193,7 +194,8 @@ public class MedicalCommitteeReportsController(
     [Authorize(Policy = HrManagementPolicies.HrHealthClinical)]
     public async Task<IActionResult> Edit(Guid id, MedicalCommitteeReportInput input)
     {
-        var report = await db.MedicalCommitteeReports.Include(r => r.MedicalRecord).FirstOrDefaultAsync(r => r.Id == id);
+        var report = await db.MedicalCommitteeReports.Include(r => r.MedicalRecord).Include(r => r.Attendance)
+            .AsSplitQuery().FirstOrDefaultAsync(r => r.Id == id);
         if (report?.MedicalRecord is null) return NotFound();
         var error = MedicalCommitteeDecisionRules.CheckEdit(report, HealthActor.Id(User))
             ?? (string.IsNullOrWhiteSpace(input.Findings) ? MedicalCommitteeDecisionRules.MissingFindingsMessage : null)

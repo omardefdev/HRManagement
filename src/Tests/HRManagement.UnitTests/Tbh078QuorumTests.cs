@@ -144,6 +144,30 @@ public class Tbh078QuorumTests
     }
 
     [Fact]
+    public void A_draft_is_not_edited_once_a_member_voted_on_it()
+    {
+        // Review (PLAN-78): the votes are cast on what the report says; an edit after them would count them for another recommendation.
+        var maker = Guid.NewGuid();
+        var report = Report(MedicalCommitteeReportStatus.Draft, maker);
+        Assert.Null(MedicalCommitteeDecisionRules.CheckEdit(report, maker));
+        report.Attendance.Add(new MedicalCommitteeAttendance { UserId = Guid.NewGuid(), VotesFor = true });
+        Assert.Equal(MedicalCommitteeDecisionRules.AttendedMessage, MedicalCommitteeDecisionRules.CheckEdit(report, maker));
+    }
+
+    [Fact]
+    public void The_director_confirms_others_on_an_open_committee_never_himself()
+    {
+        var director = Guid.NewGuid();
+        var own = new MedicalCommitteeMember { UserId = director, RequestedAt = DateTime.UtcNow };
+        Assert.Equal(MedicalCommitteeRules.OwnMembershipMessage, MedicalCommitteeRules.Confirm(own, Today, null, director, "d", DateTime.UtcNow));
+        var other = new MedicalCommitteeMember { UserId = Guid.NewGuid(), RequestedAt = DateTime.UtcNow };
+        Assert.Equal(MedicalCommitteeRules.ClosedCommitteeMessage, MedicalCommitteeRules.Confirm(other, Today, null, director, "d", DateTime.UtcNow, committeeClosed: true));
+        Assert.Equal(MedicalCommitteeRules.DaysOrderMessage, MedicalCommitteeRules.Confirm(other, Today, Today.AddDays(-1), director, "d", DateTime.UtcNow));
+        Assert.Null(MedicalCommitteeRules.Confirm(other, Today, null, director, "d", DateTime.UtcNow));
+        Assert.Equal(MedicalCommitteeRules.NotPendingMessage, MedicalCommitteeRules.Confirm(other, Today, null, director, "d", DateTime.UtcNow));
+    }
+
+    [Fact]
     public void A_member_attends_once_himself_while_it_is_a_draft_and_a_non_clinician_never()
     {
         var members = Members(3);

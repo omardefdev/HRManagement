@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using HR.Health.Domain.Enums;
+using HRManagement.SharedKernel;
 using HRManagement.SharedKernel.Entities;
 
 namespace HR.Health.Domain.Entities;
@@ -15,6 +16,7 @@ public class MedicalCommitteeReport : AuditableEntity
     public DateOnly CommitteeDate { get; set; }
 
     [Display(Name = "النتائج")]
+    [AuditRedact]
     public string? Findings { get; set; }
 
     [Display(Name = "التوصية")]
@@ -76,6 +78,7 @@ public class MedicalCommitteeReport : AuditableEntity
 
     [Display(Name = "سبب الرفض")]
     [MaxLength(ReasonMaxLength)]
+    [AuditRedact]
     public string? RejectionReason { get; set; }
 
     /// <summary>A revision names the approved report it revises (P-10), with its reason.</summary>
@@ -83,6 +86,7 @@ public class MedicalCommitteeReport : AuditableEntity
 
     [Display(Name = "سبب المراجعة")]
     [MaxLength(ReasonMaxLength)]
+    [AuditRedact]
     public string? RevisionReason { get; set; }
 
     /// <summary>On the original: the approved revision that revised it, and when.</summary>

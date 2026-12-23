@@ -106,9 +106,10 @@ public class MedicalCommitteesController(HealthDbContext db, TimeProvider clock)
     [Authorize(Policy = HrManagementPolicies.HrHealthDirector)]
     public async Task<IActionResult> Confirm(Guid id, Guid memberId, DateOnly? firstDay, DateOnly? lastDay)
     {
-        var member = await db.MedicalCommitteeMembers.FirstOrDefaultAsync(m => m.Id == memberId && m.CommitteeId == id);
+        var member = await db.MedicalCommitteeMembers.Include(m => m.Committee).FirstOrDefaultAsync(m => m.Id == memberId && m.CommitteeId == id);
         if (member is null) return NotFound();
-        if (MedicalCommitteeRules.Confirm(member, firstDay ?? Today, lastDay, HealthActor.Id(User), HealthActor.Name(User), UtcNow) is { } error)
+        if (MedicalCommitteeRules.Confirm(member, firstDay ?? Today, lastDay, HealthActor.Id(User), HealthActor.Name(User), UtcNow,
+                member.Committee?.ClosedAt is not null) is { } error)
         {
             TempData["Error"] = error;
             return RedirectToAction(nameof(Details), new { id });

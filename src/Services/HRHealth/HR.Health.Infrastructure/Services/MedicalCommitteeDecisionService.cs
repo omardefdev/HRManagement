@@ -50,7 +50,16 @@ public sealed class MedicalCommitteeDecisionService(HealthDbContext db, IPublish
                 return MedicalCommitteeDecisionRules.RevisionTargetMessage;
             if (MedicalCommitteeDecisionRules.MarkRevised(original, report.Id, now) is { } notRevisable)
                 return notRevisable;
-            foreach (var file in await db.HealthRetirementRecords.Where(f => f.ReportId == originalId && f.WithdrawnAt == null).ToListAsync(ct))
+            // A report from before PLAN-78 made its retirement file with no report id, dated by the session's day.
+            var employeeOfOriginal = report.MedicalRecord.EmployeeId;
+            var oldDay = original.CommitteeDate;
+            var preGovernance = original.IssuedBeforeGovernance
+                                && original.Recommendation == HR.Health.Domain.Enums.MedicalCommitteeRecommendation.Retirement;
+            foreach (var file in await db.HealthRetirementRecords
+                         .Where(f => f.WithdrawnAt == null
+                                     && (f.ReportId == originalId
+                                         || (preGovernance && f.ReportId == null && f.EmployeeId == employeeOfOriginal && f.EffectiveDate == oldDay)))
+                         .ToListAsync(ct))
             {
                 file.WithdrawnAt = now;
                 file.WithdrawnByReportId = report.Id;
