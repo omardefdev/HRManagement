@@ -55,6 +55,9 @@ Started (UTC): 2026-12-23T07:03:09Z
 - Independent review (subagent): must-fix — a draft could be edited after members voted (their votes would count for the new recommendation) → CheckEdit refuses once anyone attended, with a test; should-fix — clinical/free text [AuditRedact]; HR.Contracts log line without the employee id; two test-rewritten testdata reports of a45bd7b5 restored; nits — old retirement file withdrawn on revising a pre-governance report, Cancel needs its reason, no withdrawal on a cancelled record, director cannot confirm himself or on a closed committee; QUERY_EXPORT_INVENTORY regenerated. Left for the report: a revision of an old report (made under the old override path) can carry an effect without a consent — as P-10 is written.
 - `pwsh -File` passes a comma list as one string: the first image batch matched no service and built the migrator only; the services were re-queued with -Command.
 
+- Images done 10:53 UTC: hr-health, hr-core, hr-contracts, hr-movements, payroll, the gateway, file-storage (build-images-2.log) and the migrator (4,563 s). Disk kept at 11-12 GB by pruning this plan's own unused build-cache records by id.
+- **Stand-still from 11:02 UTC: on battery at 17 %** (unplugged since about 10:55): no stack below 30 %; waiting for the power. Asked the owner to plug in.
+
 ## Open issues
 - none
 
@@ -82,6 +85,9 @@ Started (UTC): 2026-12-23T07:03:09Z
 - Reference check (subagent): one will-fail — a compensation amount «254321.50» did not bind under HR.Health's ar-SY culture (stock decimal binder) → [ModelBinder(HrInvariantDecimalModelBinder)] on CompensationAmount (a real user's number input would fail too); two weak checks tightened.
 - Independent review (subagent): must-fix — a draft could be edited after members voted (their votes would count for the new recommendation) → CheckEdit refuses once anyone attended, with a test; should-fix — clinical/free text [AuditRedact]; HR.Contracts log line without the employee id; two test-rewritten testdata reports of a45bd7b5 restored; nits — old retirement file withdrawn on revising a pre-governance report, Cancel needs its reason, no withdrawal on a cancelled record, director cannot confirm himself or on a closed committee; QUERY_EXPORT_INVENTORY regenerated. Left for the report: a revision of an old report (made under the old override path) can carry an effect without a consent — as P-10 is written.
 - `pwsh -File` passes a comma list as one string: the first image batch matched no service and built the migrator only; the services were re-queued with -Command.
+
+- Images done 10:53 UTC: hr-health, hr-core, hr-contracts, hr-movements, payroll, the gateway, file-storage (build-images-2.log) and the migrator (4,563 s). Disk kept at 11-12 GB by pruning this plan's own unused build-cache records by id.
+- **Stand-still from 11:02 UTC: on battery at 17 %** (unplugged since about 10:55): no stack below 30 %; waiting for the power. Asked the owner to plug in.
 
 ## Open issues
 - none

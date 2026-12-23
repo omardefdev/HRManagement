@@ -84,3 +84,26 @@ one section per plan, for PLAN-83 to do once for the wave.
    the urgent deadline of 4 hours.
 8. **The cards' import (PLAN-82)**: a card an agency already holds comes in by the import, never by a request; until then an employee who was
    there before the system gets an ordinary request.
+
+## PLAN-78 — the medical decision and its effect on employment (TBH-A)
+
+1. **The older server checks** (PLAN-36..77) and **the picture's baseline and comparison** after PLAN-78's deploy: PLAN-78 ran only its own
+   four checks (`AcTbh78VpsChecks.cs`) and the smoke.
+2. **FUN-004's documents**: `docs/FUN_004_JOURNEY_MATRIX.md`, `docs/FUN_004_RECONCILIATION_CHECKLIST.md`, `docs/FUN_004_VERIFICATION.md`
+   (the consent as a record with its document, the override and its review, the committee, its quorum and the director, the requests in
+   HR.Movements and Payroll, the revision), the UAT pack (U2), and **the consent's section of `docs/PRV_001_DPIA_HEALTH.md`**.
+3. **The evidence lines of the cards FUN-004, HCM-TBH and PRV-001** (`docs/completion-backlog/`), naming AC-TBH-78 and the PR's run.
+4. **The rows of this plan's decisions** (D-TBH-1, D-TBH-2, D-TBH-3, D-78-1, D-78-2) in `docs/OWNER_DECISIONS_REGISTER.md`, with the rules as
+   built that wait for the owner's word (`reports/plan78-final-report.md`).
+5. **A browser journey of the buttons** of the consent, the override's review, the committee's formation, the attendance, the closing, the
+   approval and the revision, of the assignment request and of the compensation request (the acceptance class posts every form its page
+   renders).
+6. **Dropping the four old consent columns** of `MedicalRecords` (`ConsentGivenAt`, `ConsentPurpose`, `ConsentExpiresAt`,
+   `ConsentWithdrawnAt`): left in the database so the previous release still reads a record after a rollback; unread and unwritten since.
+7. **Removing `MedicalCompensationDefaultAmount`** from the pay framework: every certified version's hash covers it, so it needs a new hash
+   schema of the framework; until then it stays stored and hashed, and nothing reads it for an amount.
+8. **The removed consumer's queue** (Payroll's queue of `IMedicalRecommendationIssued`) on any other broker that exists: removed on the demo
+   after the deploy (P-14); elsewhere it keeps every single recommendation for ever until it is deleted.
+9. **A committee's closing** (`MedicalCommittee.ClosedAt`): the field exists and a closed committee cannot sit, but no page closes one yet;
+   the director removes its members instead.
+
