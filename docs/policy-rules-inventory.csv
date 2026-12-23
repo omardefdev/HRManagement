@@ -64,6 +64,7 @@
 "src/Services/HRHealth/HR.Health.Domain/Services/InsuranceLifecycleRules.cs","HRHealth","Health.Insurance","محلي"
 "src/Services/HRHealth/HR.Health.Domain/Services/MedicalCommitteeDecisionRules.cs","HRHealth","Health.Insurance","محلي"
 "src/Services/HRHealth/HR.Health.Domain/Services/MedicalCommitteeRules.cs","HRHealth","Health.Insurance","محلي"
+"src/Services/HRMovements/HR.Movements.Domain/Services/MedicalDutyAdjustmentRules.cs","HRMovements","Movements.Workforce","محلي"
 "src/Services/HRMovements/HR.Movements.Domain/Services/MovementConflictRules.cs","HRMovements","Movements.Workforce","محلي"
 "src/Services/HRMovements/HR.Movements.Domain/Services/MovementWorkflowRules.cs","HRMovements","Movements.Workforce","محلي"
 "src/Services/HRMovements/HR.Movements.Domain/Services/PromotionGradeRules.cs","HRMovements","Movements.Workforce","محلي"

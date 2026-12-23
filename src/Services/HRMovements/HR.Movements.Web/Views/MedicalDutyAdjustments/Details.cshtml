@@ -1,0 +1,52 @@
+@model HR.Movements.Domain.Entities.MedicalDutyAdjustmentRequest
+@{
+    ViewData["Title"] = "تفاصيل التكليف الطبي";
+    var canDecide = (bool)ViewBag.CanDecide;
+}
+<div class="card">
+    <div class="card-header"><h3 class="card-title mb-0">التكليف الطبي</h3></div>
+    <div class="card-body">
+        <dl class="row mb-0">
+            <dt class="col-sm-3">الموظف</dt><dd class="col-sm-9"><span data-hr-employee-id="@Model.EmployeeId">جاري التحميل...</span></dd>
+            <dt class="col-sm-3">نوع التكليف</dt><dd class="col-sm-9">@Html.HrEnumDisplay(Model.Kind)</dd>
+            <dt class="col-sm-3">أول يوم</dt><dd class="col-sm-9">@Html.HrDate(Model.FirstDay)</dd>
+            <dt class="col-sm-3">يوم المراجعة</dt><dd class="col-sm-9">@Html.HrDate(Model.ReviewDay, "لا يوجد")</dd>
+            <dt class="col-sm-3">الحالة</dt><dd class="col-sm-9" data-request-status="@((int)Model.Status)">@Html.HrEnumDisplay(Model.Status)</dd>
+            @if (Model.DecidedAt is not null)
+            {
+                <dt class="col-sm-3">القرار</dt><dd class="col-sm-9">@Html.HrUserName(Model.DecidedBy, Model.DecidedByName ?? "—") — @Html.HrDateTime(Model.DecidedAt) @(string.IsNullOrWhiteSpace(Model.DecisionNote) ? "" : "— " + Model.DecisionNote)</dd>
+            }
+            @if (!string.IsNullOrWhiteSpace(Model.CancellationReason))
+            {
+                <dt class="col-sm-3">سبب الإلغاء</dt><dd class="col-sm-9">@Model.CancellationReason</dd>
+            }
+            @if (Model.NeedsDecision)
+            {
+                <dt class="col-sm-3">يحتاج قراراً</dt><dd class="col-sm-9">@(Model.NeedsDecisionNote ?? "—")</dd>
+            }
+        </dl>
+    </div>
+    @if (canDecide)
+    {
+        <div class="card-footer d-flex flex-wrap gap-2">
+            <form asp-action="Approve" asp-route-id="@Model.Id" method="post" class="d-flex gap-1" id="approve-duty"
+                  data-hr-confirm="يُقبل التكليف ويُسجَّل القرار. هل تريد المتابعة؟"
+                  data-hr-confirm-title="تأكيد قبول التكليف"
+                  data-hr-confirm-label="قبول التكليف">
+                @Html.AntiForgeryToken()
+                <input type="text" name="note" class="form-control" maxlength="500" placeholder="ملاحظة (اختيارية)" aria-label="ملاحظة القبول" />
+                <button type="submit" class="btn btn-success">قبول التكليف</button>
+            </form>
+            <form asp-action="Reject" asp-route-id="@Model.Id" method="post" class="d-flex gap-1" id="reject-duty"
+                  data-hr-confirm="يُرفض التكليف بسببه. هل تريد المتابعة؟"
+                  data-hr-confirm-title="تأكيد رفض التكليف"
+                  data-hr-confirm-variant="danger"
+                  data-hr-confirm-label="رفض التكليف">
+                @Html.AntiForgeryToken()
+                <input type="text" name="note" class="form-control" maxlength="500" required placeholder="سبب الرفض" aria-label="سبب الرفض" />
+                <button type="submit" class="btn btn-outline-danger">رفض التكليف</button>
+            </form>
+        </div>
+    }
+</div>
+<p><a asp-action="Index">العودة للقائمة</a></p>

@@ -211,23 +211,36 @@ public sealed class Sep061StatusSourceTests
         Assert.Contains(MedicalEmploymentEffectRules.CommitteeRetirementNote, row.Reason);
     }
 
-    [Fact]
-    public async Task A_committees_return_to_work_sets_Active_and_limited_duties_keeps_its_record()
+    /// <summary>
+    /// PLAN-78 (P-8, D-TBH-1): a committee's return to work sets no status (that branch was never reached: it was not published), and its
+    /// limited duties, desk work and compensation write no employment record — HR.Movements and Payroll open their requests. One history
+    /// row each, with its Arabic line and no text from the message.
+    /// </summary>
+    [Theory]
+    [InlineData("RETURN_TO_WORK", MedicalEmploymentEffectRules.ReturnToWorkNote)]
+    [InlineData("LIMITED_DUTIES", MedicalEmploymentEffectRules.LimitedDutiesNote)]
+    [InlineData("DESK_WORK", MedicalEmploymentEffectRules.DeskWorkNote)]
+    [InlineData("COMPENSATION", MedicalEmploymentEffectRules.CompensationNote)]
+    public async Task A_committees_decision_sets_no_status_and_writes_no_employment_record(string medicalRef, string line)
     {
         await using var db = new Db();
         var away = NewEmployee(EmploymentStatus.Suspended);
-        var limited = NewEmployee();
-        db.Context.Employees.AddRange(away, limited);
+        db.Context.Employees.Add(away);
         await db.Context.SaveChangesAsync();
-        var consumer = new MedicalDecisionIssuedConsumer(db.Context, NullLogger<MedicalDecisionIssuedConsumer>.Instance);
+        var records = await db.Context.EmploymentRecords.CountAsync(r => r.EmployeeId == away.Id);
 
-        await consumer.Consume(Context(Decision(away.Id, "RETURN_TO_WORK")));
-        await consumer.Consume(Context(Decision(limited.Id, "LIMITED_DUTIES")));
+        var decision = Mock.Of<IMedicalDecisionIssued>(m =>
+            m.EmployeeId == away.Id && m.MedicalRef == medicalRef && m.EffectiveDate == new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc)
+            && m.SourceSystem == "HR.Health" && m.CorrelationId == Guid.NewGuid().ToString() && m.SchemaVersion == 1 && m.Notes == "نتائج سريرية");
+        await new MedicalDecisionIssuedConsumer(db.Context, NullLogger<MedicalDecisionIssuedConsumer>.Instance).Consume(Context(decision));
 
         db.Context.ChangeTracker.Clear();
-        Assert.Equal(EmploymentStatus.Active, (await db.Context.Employees.SingleAsync(e => e.Id == away.Id)).CurrentStatus);
-        Assert.Equal(EmploymentStatus.Active, (await db.Context.Employees.SingleAsync(e => e.Id == limited.Id)).CurrentStatus);
-        Assert.True(await db.Context.EmploymentRecords.AnyAsync(r => r.EmployeeId == limited.Id && r.PositionTitle == "مهام محدودة (لجنة طبية)"));
+        Assert.Equal(EmploymentStatus.Suspended, (await db.Context.Employees.SingleAsync(e => e.Id == away.Id)).CurrentStatus);
+        Assert.Equal(records, await db.Context.EmploymentRecords.CountAsync(r => r.EmployeeId == away.Id));
+        var row = await db.Context.EmploymentStatusHistories.SingleAsync(h => h.EmployeeId == away.Id);
+        Assert.Equal(("Suspended", "Suspended"), (row.OldStatus, row.NewStatus));
+        Assert.Contains(line, row.Reason);
+        Assert.DoesNotContain("نتائج سريرية", row.Reason);
     }
 
     [Theory]
@@ -251,7 +264,8 @@ public sealed class Sep061StatusSourceTests
         var row = await db.Context.EmploymentStatusHistories.SingleAsync(h => h.EmployeeId == employee.Id);
         Assert.Equal(("Suspended", "Suspended"), (row.OldStatus, row.NewStatus));
         Assert.Contains(MedicalEmploymentEffectRules.RecommendationNote, row.Reason);
-        Assert.Equal(type == "LimitedDuties",
-            await db.Context.EmploymentRecords.AnyAsync(r => r.EmployeeId == employee.Id && r.PositionTitle == "مهام محدودة (قرار طبي)"));
+        // PLAN-78 (P-8): no employment record for any type, and the details never reach the history row.
+        Assert.False(await db.Context.EmploymentRecords.AnyAsync(r => r.EmployeeId == employee.Id && r.PositionTitle.Contains("مهام محدودة")));
+        Assert.DoesNotContain("تقرير الطبيب", row.Reason);
     }
 }

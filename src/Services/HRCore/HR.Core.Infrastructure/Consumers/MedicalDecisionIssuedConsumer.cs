@@ -1,10 +1,8 @@
-using HR.Core.Domain.Enums;
 using HR.Core.Domain.Entities;
 using HR.Core.Domain.Services;
 using HR.Core.Infrastructure.Data;
 using HRManagement.MessageContracts.Events;
 using HRManagement.ServiceDefaults;
-using HRManagement.SharedKernel.Enums;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -41,59 +39,24 @@ public class MedicalDecisionIssuedConsumer : IConsumer<IMedicalDecisionIssued>
         var employee = await _db.Employees.FirstOrDefaultAsync(e => e.Id == m.EmployeeId, context.CancellationToken);
         if (employee is null)
         {
-            _logger.LogWarning("MedicalDecisionIssued: employee {EmployeeId} not found", m.EmployeeId);
+            _logger.LogWarning("MedicalDecisionIssued: the employee of the decision was not found.");
             return;
         }
 
-        _logger.LogInformation(
-            "HR.Core: MedicalDecisionIssued EmployeeId={EmployeeId} Ref={MedicalRef}",
-            m.EmployeeId, m.MedicalRef);
+        _logger.LogInformation("HR.Core: a medical committee's decision was recorded in an employee's history ({MedicalRef}).", m.MedicalRef);
 
-        // PLAN-61 (§2, D-TBH-1): a committee's retirement sets no status here — HR.Contracts opens its separation Draft, and the employee
-        // stays in service until the separation completes. Only a return to work changes the status (to Active, not terminal).
-        var detail = MedicalEmploymentEffectRules.DecisionNote(m.MedicalRef, m.Notes ?? m.MedicalRef);
-        var reason = MedicalEmploymentEffectRules.BuildReason(marker, detail, m.SourceSystem);
-        var newStatus = MedicalEmploymentEffectRules.ResolveStatusFromMedicalRef(m.MedicalRef);
-
-        if (newStatus.HasValue)
+        // PLAN-61 (§2) and PLAN-78 (P-8, D-TBH-1): a committee's decision sets no status and writes no employment record here — HR.Contracts
+        // opens a retirement's separation, HR.Movements an assignment request, Payroll a compensation request. One history row, an Arabic
+        // line per code; the message's notes never reach it.
+        var reason = MedicalEmploymentEffectRules.BuildReason(marker, MedicalEmploymentEffectRules.DecisionNote(m.MedicalRef), m.SourceSystem);
+        _db.EmploymentStatusHistories.Add(new EmploymentStatusHistory
         {
-            var history = new List<EmploymentStatusHistory>();
-            var (ok, error) = EmployeeLifecycleService.TryChangeStatus(
-                employee, newStatus.Value, reason, changedBy: null, history, StatusChangeSource.Medical);
-            if (!ok)
-            {
-                _logger.LogWarning("MedicalDecisionIssued: status change failed for {EmployeeId}: {Error}",
-                    m.EmployeeId, error);
-            }
-            else
-            {
-                foreach (var entry in history)
-                    _db.EmploymentStatusHistories.Add(entry);
-            }
-        }
-        else
-        {
-            _db.EmploymentStatusHistories.Add(new EmploymentStatusHistory
-            {
-                EmployeeId = m.EmployeeId,
-                OldStatus = employee.CurrentStatus.ToString(),
-                NewStatus = employee.CurrentStatus.ToString(),
-                ChangedAt = m.EffectiveDate,
-                Reason = reason
-            });
-        }
-
-        if (MedicalEmploymentEffectRules.RequiresLimitedDutiesRecordFromRef(m.MedicalRef))
-        {
-            _db.EmploymentRecords.Add(new EmploymentRecord
-            {
-                EmployeeId = m.EmployeeId,
-                PositionTitle = "مهام محدودة (لجنة طبية)",
-                StartDate = m.EffectiveDate.Date,
-                EmploymentType = EmploymentType.Permanent,
-                Notes = reason
-            });
-        }
+            EmployeeId = m.EmployeeId,
+            OldStatus = employee.CurrentStatus.ToString(),
+            NewStatus = employee.CurrentStatus.ToString(),
+            ChangedAt = m.EffectiveDate,
+            Reason = reason
+        });
 
         await _db.SaveChangesAsync(context.CancellationToken);
     }
