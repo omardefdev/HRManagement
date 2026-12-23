@@ -15,6 +15,8 @@ public class HealthDbContext : TenantAwareDbContext
     public DbSet<MedicalRecord> MedicalRecords => Set<MedicalRecord>();
     public DbSet<MedicalConsent> MedicalConsents => Set<MedicalConsent>();
     public DbSet<EmergencyOverride> EmergencyOverrides => Set<EmergencyOverride>();
+    public DbSet<MedicalCommittee> MedicalCommittees => Set<MedicalCommittee>();
+    public DbSet<MedicalCommitteeMember> MedicalCommitteeMembers => Set<MedicalCommitteeMember>();
     public DbSet<MedicalCommitteeReport> MedicalCommitteeReports => Set<MedicalCommitteeReport>();
     public DbSet<PeriodicMedicalCheck> PeriodicMedicalChecks => Set<PeriodicMedicalCheck>();
     public DbSet<InsuranceCard> InsuranceCards => Set<InsuranceCard>();
@@ -67,6 +69,31 @@ public class HealthDbContext : TenantAwareDbContext
                   .HasForeignKey(e => e.MedicalRecordId)
                   .OnDelete(DeleteBehavior.Restrict);
             // Two clinicians may withdraw one consent at once: one wins, the other is refused.
+            entity.ConfigureOptimisticConcurrency(this);
+        });
+
+        // PLAN-78 (P-6): a committee and its members; one open membership per user in a committee.
+        modelBuilder.Entity<MedicalCommittee>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Name).HasMaxLength(MedicalCommittee.NameMaxLength).IsRequired();
+            entity.Property(e => e.FormedByName).HasMaxLength(MedicalCommitteeMember.NameMaxLength);
+            entity.HasMany(e => e.Members)
+                  .WithOne(m => m.Committee)
+                  .HasForeignKey(m => m.CommitteeId)
+                  .OnDelete(DeleteBehavior.Restrict);
+            entity.ConfigureOptimisticConcurrency(this);
+        });
+
+        modelBuilder.Entity<MedicalCommitteeMember>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.UserName).HasMaxLength(MedicalCommitteeMember.NameMaxLength);
+            entity.Property(e => e.ConfirmedByName).HasMaxLength(MedicalCommitteeMember.NameMaxLength);
+            entity.Property(e => e.RemovedByName).HasMaxLength(MedicalCommitteeMember.NameMaxLength);
+            entity.HasIndex(e => new { e.CommitteeId, e.UserId }, "UX_MedicalCommitteeMembers_OneOpenPerUser")
+                  .IsUnique()
+                  .HasFilter("\"RemovedAt\" IS NULL");
             entity.ConfigureOptimisticConcurrency(this);
         });
 

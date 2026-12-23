@@ -87,7 +87,9 @@ public static class AcceptanceRoleCatalog
         HrManagementRoles.WorkflowAdmin,
         // PLAN-75 (D-ER-5): acc-a-er-investigator and acc-a-er-authority.
         HrManagementRoles.ErInvestigator,
-        HrManagementRoles.ErDecisionAuthority
+        HrManagementRoles.ErDecisionAuthority,
+        // PLAN-78 (D-78-1): acc-a-health-director.
+        HrManagementRoles.HrHealthDirector
     };
 }
 
@@ -108,8 +110,8 @@ public static class AcceptancePersonaCatalog
         [TenantDefaults.DefaultCode] = 5,
         // PLAN-46: a-idcard-2. PLAN-51: a-ess-supervisory, a-ess-approver. PLAN-54: a-payroll-approver-2.
         // PLAN-58: a-payroll-multirole (the conflict fixture), a-auditor-2. PLAN-60: a-leaver. PLAN-61: a-leaver-53, a-disciplined.
-        // PLAN-75: a-er-investigator, a-er-authority.
-        ["AGENCY-A"] = 54,
+        // PLAN-75: a-er-investigator, a-er-authority. PLAN-78: a-clinician-2, a-clinician-3, a-health-director.
+        ["AGENCY-A"] = 57,
         ["AGENCY-B"] = 8,
         ["AGENCY-C"] = 4
     };

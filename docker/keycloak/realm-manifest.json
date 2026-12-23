@@ -163,6 +163,10 @@
     {
       "name": "er-decision-authority",
       "description": "PLAN-75 (D-ER-5): final disciplinary authority - suspensions, dismissals and appeals"
+    },
+    {
+      "name": "hr-health-director",
+      "description": "PLAN-78 (D-78-1): occupational-health director - forms the medical committees and approves their decisions"
     }
   ],
   "defaultDefaultClientScopes": [],
@@ -1122,6 +1126,70 @@
       "lastName": "ErAuthority",
       "realmRoles": [
         "er-decision-authority",
+        "offline_access"
+      ],
+      "attributes": {
+        "tenant_id": [
+          "00000000-0000-4000-8000-000000000001"
+        ]
+      }
+    },
+    {
+      "username": "e2e-clinician",
+      "email": "e2e-clinician@hrm.local",
+      "firstName": "E2E",
+      "lastName": "Clinician",
+      "realmRoles": [
+        "hr-health",
+        "hr-health-clinical",
+        "file-storage",
+        "offline_access"
+      ],
+      "attributes": {
+        "tenant_id": [
+          "00000000-0000-4000-8000-000000000001"
+        ]
+      }
+    },
+    {
+      "username": "e2e-clinician-2",
+      "email": "e2e-clinician-2@hrm.local",
+      "firstName": "E2E",
+      "lastName": "ClinicianTwo",
+      "realmRoles": [
+        "hr-health",
+        "hr-health-clinical",
+        "offline_access"
+      ],
+      "attributes": {
+        "tenant_id": [
+          "00000000-0000-4000-8000-000000000001"
+        ]
+      }
+    },
+    {
+      "username": "e2e-clinician-3",
+      "email": "e2e-clinician-3@hrm.local",
+      "firstName": "E2E",
+      "lastName": "ClinicianThree",
+      "realmRoles": [
+        "hr-health",
+        "hr-health-clinical",
+        "offline_access"
+      ],
+      "attributes": {
+        "tenant_id": [
+          "00000000-0000-4000-8000-000000000001"
+        ]
+      }
+    },
+    {
+      "username": "e2e-health-director",
+      "email": "e2e-health-director@hrm.local",
+      "firstName": "E2E",
+      "lastName": "HealthDirector",
+      "realmRoles": [
+        "hr-health-director",
         "offline_access"
       ],
       "attributes": {

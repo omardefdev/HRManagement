@@ -1,0 +1,100 @@
+@model HR.Health.Domain.Entities.MedicalCommittee
+@using HR.Health.Domain.Services
+@{
+    ViewData["Title"] = "تفاصيل اللجنة الطبية";
+    var today = (DateOnly)ViewBag.Today;
+    var isDirector = (bool)ViewBag.IsDirector;
+    var canJoin = (bool)ViewBag.CanJoin;
+    var members = Model.Members.OrderBy(m => m.RemovedAt != null).ThenBy(m => m.ConfirmedAt == null).ThenBy(m => m.RequestedAt).ToList();
+    var canSit = MedicalCommitteeRules.CanSit(Model, Model.Members, today);
+}
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h3 class="card-title mb-0">@Model.Name</h3>
+        @if (canJoin)
+        {
+            <form asp-action="RequestToJoin" asp-route-id="@Model.Id" method="post" class="d-inline" id="request-to-join">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="btn btn-primary btn-sm">طلب الانضمام إلى اللجنة</button>
+            </form>
+        }
+    </div>
+    <div class="card-body">
+        <dl class="row mb-0">
+            <dt class="col-sm-3">شكّلها</dt><dd class="col-sm-9">@Html.HrUserName(Model.FormedBy, Model.FormedByName ?? "—") — @Html.HrDateTime(Model.FormedAt)</dd>
+            <dt class="col-sm-3">تنعقد اليوم</dt><dd class="col-sm-9" data-committee-can-sit="@(canSit ? "true" : "false")">@(canSit ? "نعم: ثلاثة أعضاء مثبّتون على الأقل بينهم رئيسها" : "لا: تحتاج ثلاثة أعضاء مثبّتين ضمن أيام عضويتهم بينهم رئيسها")</dd>
+        </dl>
+    </div>
+</div>
+
+<div class="card" id="members">
+    <div class="card-header"><h3 class="card-title mb-0">الأعضاء وطلبات الانضمام</h3></div>
+    <div class="card-body p-0">
+        <table class="table table-striped mb-0">
+            <thead><tr><th>العضو</th><th>الحالة</th><th>أيام العضوية</th><th>الرئاسة</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var m in members)
+            {
+                var removed = m.RemovedAt is not null;
+                var confirmed = m.ConfirmedAt is not null;
+                <tr data-member-id="@m.Id" data-member-user="@m.UserId">
+                    <td>@Html.HrUserName(m.UserId, m.UserName ?? "—")</td>
+                    <td>
+                        @if (removed)
+                        {
+                            <span>أُنهيت العضوية — @Html.HrDateTime(m.RemovedAt)</span>
+                        }
+                        else if (confirmed)
+                        {
+                            <span>مثبَّت — @Html.HrUserName(m.ConfirmedBy, m.ConfirmedByName ?? "—")</span>
+                        }
+                        else
+                        {
+                            <span>طلب انضمام بانتظار التثبيت — @Html.HrDateTime(m.RequestedAt)</span>
+                        }
+                    </td>
+                    <td>@Html.HrDate(m.FirstDay) — @Html.HrDate(m.LastDay, "مفتوحة")</td>
+                    <td>@(m.IsChair ? "رئيس اللجنة" : "—")</td>
+                    <td>
+                        @if (isDirector && !removed && !confirmed)
+                        {
+                            <form asp-action="Confirm" asp-route-id="@Model.Id" method="post" class="d-flex gap-1" data-member-confirm="@m.Id">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="memberId" value="@m.Id" />
+                                <input type="date" name="firstDay" class="form-control form-control-sm" value="@Html.HrDateInputValue(today)" aria-label="أول يوم في العضوية" />
+                                <input type="date" name="lastDay" class="form-control form-control-sm" aria-label="آخر يوم في العضوية" />
+                                <button type="submit" class="btn btn-sm btn-primary">تثبيت</button>
+                            </form>
+                        }
+                        @if (isDirector && !removed && confirmed && !m.IsChair)
+                        {
+                            <form asp-action="SetChair" asp-route-id="@Model.Id" method="post" class="d-inline" data-member-chair="@m.Id">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="memberId" value="@m.Id" />
+                                <button type="submit" class="btn btn-sm btn-outline-primary">تسميته رئيساً</button>
+                            </form>
+                        }
+                        @if (isDirector && !removed)
+                        {
+                            <form asp-action="RemoveMember" asp-route-id="@Model.Id" method="post" class="d-inline" data-member-remove="@m.Id"
+                                  data-hr-confirm="تُنهى العضوية ويبقى سجلها. هل تريد المتابعة؟"
+                                  data-hr-confirm-title="تأكيد إنهاء العضوية"
+                                  data-hr-confirm-variant="danger"
+                                  data-hr-confirm-label="إنهاء العضوية">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="memberId" value="@m.Id" />
+                                <button type="submit" class="btn btn-sm btn-outline-danger">إنهاء العضوية</button>
+                            </form>
+                        }
+                    </td>
+                </tr>
+            }
+            @if (members.Count == 0)
+            {
+                <tr><td colspan="5"><partial name="_HrEmptyState" model="@("لا أعضاء ولا طلبات انضمام بعد.")" /></td></tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>
+<p><a asp-action="Index">العودة للقائمة</a> · <a asp-controller="MedicalCommitteeReports" asp-action="Index">تقارير اللجان الطبية</a></p>

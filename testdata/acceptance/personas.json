@@ -377,6 +377,62 @@
       "enabled": true
     },
     {
+      "id": "a-clinician-2",
+      "username": "acc-a-clinician-2",
+      "passwordEnv": "ACCEPTANCE_A_CLINICIAN_2_PASSWORD",
+      "roles": [
+        "hr-health",
+        "hr-health-clinical"
+      ],
+      "tenantCode": "AGENCY-A",
+      "tenantId": "a0000001-0000-4000-8000-000000000001",
+      "employeeSiteCode": "HQ",
+      "employeeOrdinal": 53,
+      "purpose": "PLAN-78 (D-TBH-2): a member of agency A's medical committee in AC-TBH-78 and AC-SEP-61f, and the second clinician who reviews an emergency override; holds the roles of a-clinician",
+      "scenarios": [
+        "AC-TBH-78",
+        "AC-SEP-61"
+      ],
+      "enabled": true
+    },
+    {
+      "id": "a-clinician-3",
+      "username": "acc-a-clinician-3",
+      "passwordEnv": "ACCEPTANCE_A_CLINICIAN_3_PASSWORD",
+      "roles": [
+        "hr-health",
+        "hr-health-clinical"
+      ],
+      "tenantCode": "AGENCY-A",
+      "tenantId": "a0000001-0000-4000-8000-000000000001",
+      "employeeSiteCode": "HQ",
+      "employeeOrdinal": 54,
+      "purpose": "PLAN-78 (D-TBH-2): the third member of agency A's medical committee in AC-TBH-78 and AC-SEP-61f, whose presence completes the quorum; holds the roles of a-clinician",
+      "scenarios": [
+        "AC-TBH-78",
+        "AC-SEP-61"
+      ],
+      "enabled": true
+    },
+    {
+      "id": "a-health-director",
+      "username": "acc-a-health-director",
+      "passwordEnv": "ACCEPTANCE_A_HEALTH_DIRECTOR_PASSWORD",
+      "roles": [
+        "hr-health-director"
+      ],
+      "tenantCode": "AGENCY-A",
+      "tenantId": "a0000001-0000-4000-8000-000000000001",
+      "employeeSiteCode": "HQ",
+      "employeeOrdinal": 55,
+      "purpose": "PLAN-78 (D-78-1): the occupational-health director of AC-TBH-78 and AC-SEP-61f - forms agency A's medical committee, confirms its members and approves or rejects a decision he neither made nor attended; not a clinician",
+      "scenarios": [
+        "AC-TBH-78",
+        "AC-SEP-61"
+      ],
+      "enabled": true
+    },
+    {
       "id": "a-movements",
       "username": "acc-a-movements",
       "passwordEnv": "ACCEPTANCE_A_MOVEMENTS_PASSWORD",

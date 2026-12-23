@@ -100,7 +100,9 @@ app.UseAuthorization();
 
 app.MapControllerRoute(
     name: "default",
-    pattern: "{controller=MedicalRecommendations}/{action=Index}/{id?}");
+    // PLAN-78 (P-6): the module's root (Home/Index) sends a clinician to the recommendations, as before, and any other user of the
+    // module — the director, the non-clinical role — to the dashboard.
+    pattern: "{controller=Home}/{action=Index}/{id?}");
 
 app.MapHrHealthChecks();
 app.MapHub<NotificationHub>("/hubs/notifications");

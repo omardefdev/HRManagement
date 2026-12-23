@@ -1,0 +1,38 @@
+@model List<HR.Health.Domain.Entities.MedicalCommittee>
+@using HR.Health.Domain.Services
+@{
+    ViewData["Title"] = "اللجان الطبية";
+    var today = (DateOnly)ViewBag.Today;
+    var isDirector = (bool)ViewBag.IsDirector;
+}
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h3 class="card-title mb-0">اللجان الطبية</h3>
+        @if (isDirector)
+        {
+            <a asp-action="Create" class="btn btn-primary btn-sm">تشكيل لجنة</a>
+        }
+    </div>
+    <div class="card-body p-0">
+        <table class="table table-striped mb-0">
+            <thead><tr><th>اللجنة</th><th>شكّلها</th><th>الأعضاء المثبّتون اليوم</th><th>تنعقد اليوم</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var c in Model)
+            {
+                var sitting = MedicalCommitteeRules.SittingMembers(c.Members, today);
+                <tr data-committee-id="@c.Id">
+                    <td>@c.Name</td>
+                    <td>@Html.HrUserName(c.FormedBy, c.FormedByName ?? "—") — @Html.HrDate(c.FormedAt)</td>
+                    <td>@sitting.Count</td>
+                    <td>@(MedicalCommitteeRules.CanSit(c, c.Members, today) ? "نعم" : "لا")</td>
+                    <td><a asp-action="Details" asp-route-id="@c.Id" class="btn btn-sm btn-outline-info">عرض</a></td>
+                </tr>
+            }
+            @if (Model.Count == 0)
+            {
+                <tr><td colspan="5"><partial name="_HrEmptyState" model="@("لم تُشكَّل لجنة طبية بعد.")" /></td></tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>

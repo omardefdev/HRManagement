@@ -32,9 +32,15 @@ public static class HrManagementAuthorizationExtensions
             options.AddPolicy(HrManagementPolicies.ModuleHrHealth, p => p.RequireAssertion(c =>
                 c.User.IsInRole(HrManagementRoles.Admin)
                 || c.User.IsInRole(HrManagementRoles.HrHealth)
-                || c.User.IsInRole(HrManagementRoles.HrHealthClinical)));
+                || c.User.IsInRole(HrManagementRoles.HrHealthClinical)
+                // PLAN-78 (P-6): the director enters the module like its other users; his pages name their own policies.
+                || c.User.IsInRole(HrManagementRoles.HrHealthDirector)));
             // PLAN-51 (D-IAM-4): roles from configuration, so Authorization:AdminExcludedPolicies can drop hr-admin outside demo mode.
             options.RolesPolicy(HrManagementPolicies.HrHealthClinical, HrManagementRoles.Admin, HrManagementRoles.HrHealthClinical);
+            // PLAN-78 (P-6): the committees' pages (the clinical policy's roles and the director), and the director's acts (his role alone).
+            options.RolesPolicy(HrManagementPolicies.HrHealthCommitteeAccess,
+                HrManagementRoles.Admin, HrManagementRoles.HrHealthClinical, HrManagementRoles.HrHealthDirector);
+            options.RolesPolicy(HrManagementPolicies.HrHealthDirector, HrManagementRoles.HrHealthDirector);
             AddModulePolicy(options, HrManagementPolicies.ModuleHrMovements, HrManagementRoles.HrMovements);
             AddModulePolicy(options, HrManagementPolicies.ModuleHrTraining, HrManagementRoles.HrTraining);
             AddModulePolicy(options, HrManagementPolicies.ModulePayroll, HrManagementRoles.Payroll);
