@@ -1,9 +1,22 @@
 @model IReadOnlyList<CardRequest>
-@{ ViewData["Title"] = "طلبات البطاقات"; }
+@{
+    var awaitingIssue = ViewBag.AwaitingIssue is true;
+    ViewData["Title"] = awaitingIssue ? "الطلبات المعتمدة بانتظار الإصدار" : "طلبات البطاقات";
+}
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
-        <h3 class="card-title mb-0">طلبات البطاقات</h3>
-        <a asp-action="Create" class="btn btn-primary btn-sm" aria-label="إضافة"><i aria-hidden="true" class="fas fa-plus"></i></a>
+        <h3 class="card-title mb-0">@ViewData["Title"]</h3>
+        <div class="d-flex gap-2">
+            @if (awaitingIssue)
+            {
+                <a asp-action="Index" class="btn btn-outline-secondary btn-sm">كل الطلبات</a>
+            }
+            else
+            {
+                <a asp-action="Index" asp-route-awaitingIssue="true" class="btn btn-outline-success btn-sm">بانتظار الإصدار</a>
+            }
+            <a asp-action="Create" class="btn btn-primary btn-sm" aria-label="إضافة"><i aria-hidden="true" class="fas fa-plus"></i></a>
+        </div>
     </div>
     <div class="card-body p-0">
         <table class="table table-striped mb-0">

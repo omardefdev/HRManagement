@@ -13,8 +13,8 @@ using HRManagement.TestSupport.Policy;
 using IDCard.Domain.Entities;
 using IDCard.Domain.Enums;
 using IDCard.Infrastructure.Data;
-using IDCard.Web.Controllers;
-using IDCard.Web.Models;
+using IDCard.Domain.Services;
+using IDCard.Infrastructure.Services;
 using MassTransit;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -23,6 +23,8 @@ using Microsoft.AspNetCore.Mvc.ModelBinding.Validation;
 using Microsoft.AspNetCore.Mvc.ViewFeatures;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Moq;
 
 namespace HRManagement.IntegrationTests;
@@ -36,7 +38,8 @@ namespace HRManagement.IntegrationTests;
 /// approval has no separate claim: it succeeds, and the racing loser gets the xmin conflict that
 /// ConcurrencyConflictMiddleware answers with HTTP 409, without a second installment plan.</item>
 /// <item>IDCard <c>IssuedCards/Create</c> bound the entity, whose non-nullable navigation MVC treats as required, so it
-/// never succeeded; it binds <see cref="IssuedCardFormModel"/> now.</item>
+/// never succeeded. PLAN-77 (P-4) removed that page: a card is issued only from its approved request, through
+/// <see cref="CardIssuanceService"/>, which these tests drive.</item>
 /// </list>
 /// </summary>
 [Collection("PostgreSql")]
@@ -278,21 +281,30 @@ public sealed class Ops038DemoDefectTests(PostgreSqlFixture fixture)
 
     // ------------------------------------------------------------------------------------------- IDCard
 
-    private static IssuedCardsController CardsController(IDCardDbContext db, FakeCodeGenerationClient codes, out ServiceProvider services)
+    private sealed class InServiceHolders : ICardHolderStatusCheck
     {
-        var collection = new ServiceCollection();
-        collection.AddLogging();
-        collection.AddControllersWithViews();
-        services = collection.BuildServiceProvider();
-        var http = new DefaultHttpContext { RequestServices = services };
-        return new IssuedCardsController(db, Mock.Of<IPublishEndpoint>(), Mock.Of<IFileReferenceClient>(), codes)
+        public Task<CardHolderStanding> CheckAsync(Guid employeeId, Guid? tenantId, CancellationToken ct = default) =>
+            Task.FromResult(CardHolderStanding.InService);
+    }
+
+    private static CardIssuanceService Issuance(IDCardDbContext db, FakeCodeGenerationClient codes) =>
+        new(db, codes, new InServiceHolders(), new FakePolicyEnforceClient(), Mock.Of<IPublishEndpoint>(), TimeProvider.System,
+            Options.Create(new CardIssuanceOptions()), NullLogger<CardIssuanceService>.Instance);
+
+    private static async Task<CardRequest> ApprovedRequestAsync(IDCardDbContext db, Guid employee)
+    {
+        // PLAN-46: a card is issued only from a request approved in the engine.
+        var request = new CardRequest
         {
-            ControllerContext = new ControllerContext { HttpContext = http, RouteData = new Microsoft.AspNetCore.Routing.RouteData() },
-            TempData = new TempDataDictionary(http, Mock.Of<ITempDataProvider>()),
-            // MVC's own validator and metadata (implicit [Required] for non-nullable reference types, as in the app).
-            ObjectValidator = services.GetRequiredService<IObjectModelValidator>(),
-            MetadataProvider = services.GetRequiredService<IModelMetadataProvider>(),
+            EmployeeId = employee,
+            RequestDate = DateOnly.FromDateTime(DateTime.UtcNow),
+            Status = CardRequestStatus.Approved,
+            WorkflowInstanceId = Guid.NewGuid(),
+            SubmissionNo = 1
         };
+        db.CardRequests.Add(request);
+        await db.SaveChangesAsync();
+        return request;
     }
 
     private async Task<(string Cs, Guid DesignId)> SeedCardsAsync()
@@ -314,41 +326,23 @@ public sealed class Ops038DemoDefectTests(PostgreSqlFixture fixture)
 
     [Trait("Category", "Testcontainers")]
     [SkippableFact]
-    public async Task Id_card_create_binds_the_form_model_and_issues_a_card_with_a_generated_serial()
+    public async Task Id_card_is_issued_from_its_approved_request_with_a_generated_serial_and_an_expiry()
     {
         Xunit.Skip.IfNot(RealInfra.IsEnabled, Skip);
         var (cs, designId) = await SeedCardsAsync();
         await using var db = Cards(cs);
-        var codes = new FakeCodeGenerationClient();
-        var controller = CardsController(db, codes, out var services);
-        await using var _ = services;
-
-        // The defect: the entity can never be valid as a form (CardDesign navigation is implicitly required).
-        Assert.False(controller.TryValidateModel(new IssuedCard { EmployeeId = Guid.NewGuid(), CardDesignId = designId, SerialNumber = "x" }));
-        Assert.Contains(controller.ModelState, e => e.Key.Contains("CardDesign", StringComparison.Ordinal) && e.Value!.Errors.Count > 0);
-
-        controller.ModelState.Clear();
         var employee = Guid.NewGuid();
-        // PLAN-46: a card is issued only from a request approved in the engine.
-        var request = new CardRequest
-        {
-            EmployeeId = employee,
-            RequestDate = DateOnly.FromDateTime(DateTime.UtcNow),
-            Status = CardRequestStatus.Approved,
-            WorkflowInstanceId = Guid.NewGuid(),
-            SubmissionNo = 1
-        };
-        db.CardRequests.Add(request);
-        await db.SaveChangesAsync();
-        var model = new IssuedCardFormModel { EmployeeId = employee, CardDesignId = designId, CardRequestId = request.Id };
-        Assert.True(controller.TryValidateModel(model));
-        var result = await controller.Create(model);
+        var request = await ApprovedRequestAsync(db, employee);
 
-        Assert.IsType<RedirectToActionResult>(result);
+        var result = await Issuance(db, new FakeCodeGenerationClient()).IssueFromRequestAsync(request.Id, designId, Approver);
+
+        Assert.True(result.Success, result.Error);
         await using var verify = Cards(cs);
         var card = await verify.IssuedCards.AsNoTracking().SingleAsync(c => c.EmployeeId == employee);
         Assert.Equal(designId, card.CardDesignId);
+        Assert.Equal(CardStatus.Active, card.Status);
         Assert.StartsWith("TEST-", card.SerialNumber, StringComparison.Ordinal);
+        Assert.NotNull(card.ExpiresAt);
         var processed = await verify.CardRequests.AsNoTracking().SingleAsync(r => r.Id == request.Id);
         Assert.Equal(CardRequestStatus.Processed, processed.Status);
         Assert.Equal(card.Id, processed.IssuedCardId);
@@ -356,32 +350,22 @@ public sealed class Ops038DemoDefectTests(PostgreSqlFixture fixture)
 
     [Trait("Category", "Testcontainers")]
     [SkippableFact]
-    public async Task Id_card_create_refuses_a_missing_employee_or_an_unknown_design_and_saves_nothing()
+    public async Task Id_card_issue_refuses_no_design_an_unknown_design_and_no_approved_request_and_saves_nothing()
     {
         Xunit.Skip.IfNot(RealInfra.IsEnabled, Skip);
-        var (cs, _) = await SeedCardsAsync();
+        var (cs, designId) = await SeedCardsAsync();
         await using var db = Cards(cs);
-        var controller = CardsController(db, new FakeCodeGenerationClient(), out var services);
-        await using var _ = services;
+        var issuance = Issuance(db, new FakeCodeGenerationClient());
+        var request = await ApprovedRequestAsync(db, Guid.NewGuid());
 
-        var noEmployee = new IssuedCardFormModel { CardDesignId = Guid.NewGuid() };
-        Assert.False(controller.TryValidateModel(noEmployee));
-        Assert.IsType<ViewResult>(await controller.Create(noEmployee));
-        Assert.True(controller.ModelState[nameof(IssuedCardFormModel.EmployeeId)]!.Errors.Count > 0);
+        Assert.Equal(CardIssuanceRules.NoDesignMessage, (await issuance.IssueFromRequestAsync(request.Id, null, Approver)).Error);
+        Assert.Equal(CardIssuanceRules.UnknownDesignMessage, (await issuance.IssueFromRequestAsync(request.Id, Guid.NewGuid(), Approver)).Error);
 
-        controller.ModelState.Clear();
-        var unknownDesign = new IssuedCardFormModel { EmployeeId = Guid.NewGuid(), CardDesignId = Guid.NewGuid() };
-        Assert.True(controller.TryValidateModel(unknownDesign));
-        Assert.IsType<ViewResult>(await controller.Create(unknownDesign));
-        Assert.True(controller.ModelState[nameof(IssuedCardFormModel.CardDesignId)]!.Errors.Count > 0);
-
-        // PLAN-46: a valid form with no approved request issues nothing.
-        controller.ModelState.Clear();
-        var design = await db.CardDesigns.AsNoTracking().Select(d => d.Id).FirstAsync();
-        var noRequest = new IssuedCardFormModel { EmployeeId = Guid.NewGuid(), CardDesignId = design };
-        Assert.IsType<ViewResult>(await controller.Create(noRequest));
-        Assert.Contains(IssuedCardsController.RequiresApprovedRequestMessage,
-            controller.ModelState[nameof(IssuedCardFormModel.CardRequestId)]!.Errors.Select(e => e.ErrorMessage));
+        var draft = new CardRequest { EmployeeId = Guid.NewGuid(), RequestDate = DateOnly.FromDateTime(DateTime.UtcNow), Status = CardRequestStatus.Pending };
+        db.CardRequests.Add(draft);
+        await db.SaveChangesAsync();
+        Assert.Equal(CardIssuanceRules.NotApprovedMessage, (await issuance.IssueFromRequestAsync(draft.Id, designId, Approver)).Error);
+        Assert.True((await issuance.IssueFromRequestAsync(Guid.NewGuid(), designId, Approver)).RequestMissing);
 
         await using var verify = Cards(cs);
         Assert.Equal(0, await verify.IssuedCards.CountAsync());

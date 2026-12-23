@@ -45,6 +45,18 @@ public sealed class CardRequestApprovalService(
             return new WorkflowApprovalSubmitResult(false, CancelledMessage);
         if (!CardIssuanceWorkflow.CanSubmit(request.Status))
             return new WorkflowApprovalSubmitResult(false, NotDraftMessage);
+        // PLAN-77 (P-5): a request that replaces nothing is refused while its employee holds an active card (and again at the issue).
+        var activeCards = await db.IssuedCards.AsNoTracking()
+            .Where(c => c.EmployeeId == request.EmployeeId && c.Status == CardStatus.Active)
+            .Select(c => c.Id)
+            .ToListAsync(ct);
+        if (CardIssuanceRules.HoldsBlockingActiveCard(request.Purpose, request.ReplacesCardId, activeCards))
+            return new WorkflowApprovalSubmitResult(false, CardIssuanceRules.HoldsActiveCardMessage);
+        // A second replacement of one card (two drafts from a double click) is not submitted beside the first.
+        if (request.ReplacesCardId is Guid replaces && await db.CardRequests.AsNoTracking().AnyAsync(r => r.Id != request.Id
+                && r.ReplacesCardId == replaces && !r.IsCancelled
+                && (r.Status == CardRequestStatus.PendingApproval || r.Status == CardRequestStatus.Approved), ct))
+            return new WorkflowApprovalSubmitResult(false, CardStepRules.RenewOpenRequestMessage);
 
         using var tenant = WorkflowApprovalSubmission.UseTenant(request.TenantId);
         return await WorkflowApprovalSubmission.SubmitAsync(client, request.SubmissionNo, new WorkflowApprovalSubmitSteps
@@ -58,6 +70,8 @@ public sealed class CardRequestApprovalService(
                 request.SubmittedBy = submitter;
                 request.SubmittedAt = DateTime.UtcNow;
                 request.RejectionReason = null;
+                // PLAN-77 (P-4): a draft made before this plan gets its checklist rows when it is submitted.
+                await CardRequestDrafts.EnsureChecklistAsync(db, request.Id, token);
                 await db.SaveChangesAsync(token);
             },
             SpendNumberAsync = async (number, token) =>

@@ -160,17 +160,25 @@ public sealed class Wf046HrCoreSideTests
         Assert.Empty(await db.WorkflowInstances.ToListAsync());
     }
 
+    /// <summary>
+    /// PLAN-46, PLAN-77 (P-4): the card, the request's Processed state and <c>ICardIssued</c> commit in one transaction (the one issuing service's
+    /// unit of work), so a second processing or a cancel that wins on xmin leaves no card and no message behind.
+    /// </summary>
     [Fact]
-    public void Processing_writes_the_card_and_the_request_in_one_save()
+    public void Processing_writes_the_card_the_request_and_the_message_in_one_transaction()
     {
         var source = global::System.IO.File.ReadAllText(Path.Combine(HRManagement.TestSupport.RepoPaths.Root,
-            "src", "Services", "IDCard", "IDCard.Web", "Controllers", "CardRequestsController.cs"));
-        var start = source.IndexOf("public async Task<IActionResult> ProcessRequest(", StringComparison.Ordinal);
-        var end = source.IndexOf("\n    internal static", start, StringComparison.Ordinal);
-        var body = source[start..end];
+            "src", "Services", "IDCard", "IDCard.Infrastructure", "Services", "CardIssuanceService.cs"));
+        var start = source.IndexOf("public async Task<CardIssueResult> IssueFromRequestAsync(", StringComparison.Ordinal);
+        Assert.True(start >= 0);
+        var body = source[start..];
+        var unit = body.IndexOf("OutboxUnitOfWork.ExecuteAsync(", StringComparison.Ordinal);
 
-        Assert.Single(System.Text.RegularExpressions.Regex.Matches(body, @"SaveChangesAsync\("));
-        Assert.True(body.IndexOf("IssuedCardId = issued.Id", StringComparison.Ordinal) < body.IndexOf("SaveChangesAsync(", StringComparison.Ordinal));
+        Assert.True(unit > 0, "the issue runs in one unit of work");
+        Assert.True(body.IndexOf("db.IssuedCards.Add(card)", StringComparison.Ordinal) > unit);
+        Assert.True(body.IndexOf("request.IssuedCardId = card.Id", StringComparison.Ordinal) > unit);
+        Assert.True(body.IndexOf("Publish<ICardIssued>", StringComparison.Ordinal) > unit);
+        Assert.DoesNotContain("SaveChangesAsync(", body[..unit], StringComparison.Ordinal);
     }
 
     [Fact]

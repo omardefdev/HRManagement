@@ -101,4 +101,8 @@ public static class ServicePolicies
     /// <summary>PLAN-73 (P-8): Payroll's estimate of a transfer's pay effect and the agency's grades for the transfer pages — HR.Movements
     /// alone. The grades' lookup policy (<see cref="PayrollGradeLookup"/>) is not widened.</summary>
     public const string PayrollMovementPreviewS2S = "Service.PayrollMovementPreview";
+
+    /// <summary>PLAN-77 (P-6): an employee's status (<c>GET api/internal/employees/{id}/status</c>), asked by IDCard alone before it issues or
+    /// replaces a card. No older policy is widened.</summary>
+    public const string HrCoreEmployeeStatusS2S = "Service.HrCoreEmployeeStatus";
 }

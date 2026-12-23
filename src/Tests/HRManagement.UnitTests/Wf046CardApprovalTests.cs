@@ -377,17 +377,19 @@ public sealed class Wf046CardApprovalTests
     }
 }
 
-/// <summary>PLAN-46 (section 3, rule 1): no path in IDCard makes a card except from an approved request.</summary>
+/// <summary>
+/// PLAN-46 (section 3, rule 1): no path in IDCard makes a card except from an approved request. PLAN-77 (P-4, D-77-1): one place makes it —
+/// <c>CardIssuanceService.IssueFromRequestAsync</c> — and publishes <c>ICardIssued</c>; <c>IssuedCards/Create</c> is gone.
+/// </summary>
 public sealed class Wf046CardIssuanceArchitectureTests
 {
     private static readonly string ServiceRoot = Path.Combine(RepoPaths.Root, "src", "Services", "IDCard");
 
-    /// <summary>The issuing sites, each checking an approved request in the same action. The demo seeder writes seed data only.</summary>
-    private static readonly (string File, string Method)[] IssuingSites =
-    [
-        ("IDCard.Web/Controllers/CardRequestsController.cs", "public async Task<IActionResult> ProcessRequest("),
-        ("IDCard.Web/Controllers/IssuedCardsController.cs", "public async Task<IActionResult> Create(IssuedCardFormModel model)")
-    ];
+    private const string ServiceFile = "IDCard.Infrastructure/Services/CardIssuanceService.cs";
+    private const string ServiceMethod = "public async Task<CardIssueResult> IssueFromRequestAsync(";
+
+    /// <summary>The issuing site, checking an approved request in the same method. The demo seeder writes seed data only.</summary>
+    private static readonly (string File, string Method)[] IssuingSites = [(ServiceFile, ServiceMethod)];
 
     private const string SeederFile = "IDCard.Infrastructure/Data/DemoIDCardSeeder.cs";
 
@@ -427,19 +429,34 @@ public sealed class Wf046CardIssuanceArchitectureTests
             .ToList();
 
         var site = Assert.Single(sites);
-        Assert.Equal("IDCard.Web/Controllers/IssuedCardsController.cs", site.File);
-        Assert.Contains("Create(IssuedCardFormModel model)", site.Method, StringComparison.Ordinal);
+        Assert.Equal(ServiceFile, site.File);
+        Assert.Contains(ServiceMethod, site.Method, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void The_old_issue_page_is_gone_and_processing_calls_the_one_service()
+    {
+        var cards = global::System.IO.File.ReadAllText(Path.Combine(ServiceRoot, "IDCard.Web", "Controllers", "IssuedCardsController.cs"));
+        Assert.DoesNotContain("Create(", cards, StringComparison.Ordinal);
+        Assert.False(global::System.IO.File.Exists(Path.Combine(ServiceRoot, "IDCard.Web", "Views", "IssuedCards", "Create.cshtml")));
+
+        var requests = global::System.IO.File.ReadAllText(Path.Combine(ServiceRoot, "IDCard.Web", "Controllers", "CardRequestsController.cs"));
+        Assert.Contains("issuance.IssueFromRequestAsync(", MethodBody(requests, "public async Task<IActionResult> ProcessRequest("), StringComparison.Ordinal);
+    }
+
+    /// <summary>PLAN-46/77 (P-7): Renew opens a replacement request through the lifecycle service; it issues and publishes nothing.</summary>
     [Fact]
     public void Renew_issues_nothing()
     {
         var text = global::System.IO.File.ReadAllText(Path.Combine(ServiceRoot, "IDCard.Web", "Controllers", "IssuedCardsController.cs"));
         var renew = MethodBody(text, "public async Task<IActionResult> Renew(");
+        Assert.Contains("RequestReplacementAsync(", renew, StringComparison.Ordinal);
 
-        Assert.DoesNotContain("IssuedCards.Add(", renew, StringComparison.Ordinal);
-        Assert.DoesNotContain("Publish<", renew, StringComparison.Ordinal);
-        Assert.Contains("CardRequestPurpose.Replacement", renew, StringComparison.Ordinal);
+        var service = global::System.IO.File.ReadAllText(Path.Combine(ServiceRoot, "IDCard.Infrastructure", "Services", "CardLifecycleService.cs"));
+        var replacement = MethodBody(service, "public async Task<CardStepResult> RequestReplacementAsync(");
+        Assert.DoesNotContain("IssuedCards.Add(", replacement, StringComparison.Ordinal);
+        Assert.DoesNotContain("Publish<", replacement, StringComparison.Ordinal);
+        Assert.Contains("CardRequestPurpose.Replacement", replacement, StringComparison.Ordinal);
     }
 
     private static IEnumerable<string> SourceFiles() =>

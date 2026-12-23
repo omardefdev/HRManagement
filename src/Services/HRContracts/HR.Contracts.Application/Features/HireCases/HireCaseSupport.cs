@@ -68,15 +68,6 @@ public static class HireCaseSupport
         await MarkStepAsync(repository, txn.Id, HireStep.PersonalFileOpened, "ملف الموظف في النواة", ct);
     }
 
-    public static async Task MarkIdentityIssuedAsync(IContractsRepository repository, Guid employeeId, CancellationToken ct)
-    {
-        var txn = await GetOpenAppointmentTransactionAsync(repository, employeeId, ct);
-        if (txn is null)
-            return;
-
-        await MarkStepAsync(repository, txn.Id, HireStep.IdentityIssued, "بطاقة هوية", ct);
-    }
-
     public static async Task MarkHireArchivedAsync(IContractsRepository repository, Guid serviceTransactionId, CancellationToken ct) =>
         await MarkStepAsync(repository, serviceTransactionId, HireStep.HireArchived, "أرشفة معاملة التعيين", ct);
 

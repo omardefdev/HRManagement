@@ -26,7 +26,7 @@ governed policy domain registers it (`PolicyDomainCatalog`), and `Pol049PolicyDo
 | `hr-contracts-web` | `svc-hr-contracts` | `SVC_HR_CONTRACTS_CLIENT_SECRET` | `Integration__HrCoreBaseUrl=http://hr-core-web:8080`, `Integration__FileStorageBaseUrl=http://file-storage-web:8080` | `hr-core.workflow`, `hr-core.lookup`, `file-storage.references` | `syr003-service-regimes-v1` |
 | `hr-movements-web` | `svc-hr-movements` | `SVC_HR_MOVEMENTS_CLIENT_SECRET` | `Integration__HrCoreBaseUrl=http://hr-core-web:8080`, `Integration__HrContractsBaseUrl=http://hr-contracts-web:8080`, `Integration__PayrollBaseUrl=http://payroll-web:8080` | `hr-core.lookup`, `hr-contracts.lookup`, `payroll.movement-preview` | `syr003-service-regimes-v1` |
 | `payroll-web` | `svc-payroll` | `SVC_PAYROLL_CLIENT_SECRET` | `Integration__HrCoreBaseUrl=http://hr-core-web:8080` | `hr-core.lookup` | - |
-| `idcard-web` | `svc-idcard` | `SVC_IDCARD_CLIENT_SECRET` | `Integration__HrCoreBaseUrl=http://hr-core-web:8080`, `Integration__FileStorageBaseUrl=http://file-storage-web:8080` | `hr-core.workflow`, `file-storage.references` | - |
+| `idcard-web` | `svc-idcard` | `SVC_IDCARD_CLIENT_SECRET` | `Integration__HrCoreBaseUrl=http://hr-core-web:8080`, `Integration__FileStorageBaseUrl=http://file-storage-web:8080` | `hr-core.workflow`, `file-storage.references`, `hr-core.lookup` | - |
 | `records-archive-web` | `svc-records-archive` | `SVC_RECORDS_ARCHIVE_CLIENT_SECRET` | `Integration__HrCoreBaseUrl=http://hr-core-web:8080`, `Integration__FileStorageBaseUrl=http://file-storage-web:8080` | `hr-core.workflow`, `file-storage.references` | - |
 | `admin-logistics-web` | `svc-admin-logistics` | `SVC_ADMIN_LOGISTICS_CLIENT_SECRET` | `Integration__HrCoreBaseUrl=http://hr-core-web:8080`, `Integration__FileStorageBaseUrl=http://file-storage-web:8080` | `hr-core.lookup`, `hr-core.workflow`, `file-storage.references` | - |
 | `it-infra-web` | `svc-it-infra` | `SVC_IT_INFRA_CLIENT_SECRET` | `Integration__HrCoreBaseUrl=http://hr-core-web:8080`, `Services__AuthDirectory__BaseUrl=http://auth-directory-web:8080` | `hr-core.workflow`, `directory.sync` | - |
@@ -68,6 +68,7 @@ governed policy domain registers it (`PolicyDomainCatalog`), and `Pol049PolicyDo
 | `payroll-web` | `AddHrCoreServiceRecordClient` | `GET /api/internal/employees/{employeeId}/service-record` | hr-core-web | `ServicePolicies.HrCoreServiceRecordS2S` | `hr-core.lookup` |  |
 | `payroll-web` | `AddHrCoreAgencyDirectory` | `GET /api/internal/agencies` | hr-core-web | `ServicePolicies.HrCoreAgencyDirectory` | `hr-core.lookup` |  |
 | `idcard-web` | `AddHrCodeGeneration` | `POST /api/internal/codes/generate` | hr-core-web | `ServicePolicies.CodeGenerate` | `hr-core.workflow` |  |
+| `idcard-web` | `AddHrCoreEmployeeStatusClient` | `GET /api/internal/employees/{employeeId}/status` | hr-core-web | `ServicePolicies.HrCoreEmployeeStatusS2S` | `hr-core.lookup` |  |
 | `idcard-web` | `AddHrPolicyEnforceClient` | `POST /api/internal/policies/enforce` | hr-core-web | `ServicePolicies.PolicyEnforceS2S` | `hr-core.workflow` |  |
 | `idcard-web` | `AddWorkflowApprovalClient` | `POST /api/workflow-instances` | hr-core-web | `HrManagementPolicies.WorkflowExternalStart` | `hr-core.workflow` |  |
 | `idcard-web` | `AddWorkflowApprovalClient` | `POST /api/workflow-instances/{id}/cancel` | hr-core-web | `HrManagementPolicies.WorkflowExternalStart` | `hr-core.workflow` |  |
@@ -121,6 +122,7 @@ governed policy domain registers it (`PolicyDomainCatalog`), and `Pol049PolicyDo
 | `AddDirectorySyncClient` | `src/Services/ITInfrastructure/IT.Infra.Infrastructure/Integration/HttpDirectoryEntrySyncClient.cs` | `Services__AuthDirectory__BaseUrl` | `it-infra-web` |
 | `AddEmployeeLifecycleGate` | `src/Services/HRContracts/HR.Contracts.Infrastructure/DependencyInjection.cs` | `Integration__HrCoreBaseUrl` | `hr-contracts-web` |
 | `AddHrCoreServiceRecordClient` | `src/Shared/HRManagement.ServiceDefaults/Integration/HrCoreServiceRecordClient.cs` | `Integration__HrCoreBaseUrl` | `hr-contracts-web`, `payroll-web` |
+| `AddHrCoreEmployeeStatusClient` | `src/Services/IDCard/IDCard.Infrastructure/Services/HrCoreEmployeeStatusClient.cs` | `Integration__HrCoreBaseUrl` | `idcard-web` |
 | `AddHrCoreMovementEligibilityClient` | `src/Services/HRMovements/HR.Movements.Infrastructure/Services/EmployeeMovementEligibilityCheck.cs` | `Integration__HrCoreBaseUrl` | `hr-movements-web` |
 | `AddHrContractsOpenSeparationClient` | `src/Services/HRMovements/HR.Movements.Infrastructure/Services/EmployeeMovementEligibilityCheck.cs` | `Integration__HrContractsBaseUrl` | `hr-movements-web` |
 | `AddPayrollMovementPayPreviewClient` | `src/Services/HRMovements/HR.Movements.Infrastructure/Services/MovementPayEstimateClient.cs` | `Integration__PayrollBaseUrl` | `hr-movements-web` |
@@ -129,7 +131,7 @@ governed policy domain registers it (`PolicyDomainCatalog`), and `Pol049PolicyDo
 
 | Scope | Audiences | Granted to | Description |
 |---|---|---|---|
-| `hr-core.lookup` | `api-hr-core` | `svc-hr-contracts`, `svc-hr-movements`, `svc-payroll`, `svc-admin-logistics`, `svc-compliance`, `svc-auth-directory` | HR.Core employee lookup (S2S) |
+| `hr-core.lookup` | `api-hr-core` | `svc-hr-contracts`, `svc-hr-movements`, `svc-payroll`, `svc-idcard`, `svc-admin-logistics`, `svc-compliance`, `svc-auth-directory` | HR.Core employee lookup (S2S) |
 | `hr-core.workflow` | `api-hr-core` | `svc-hr-contracts`, `svc-idcard`, `svc-records-archive`, `svc-admin-logistics`, `svc-it-infra`, `svc-compliance` | HR.Core workflow + code generation (S2S) |
 | `file-storage.references` | `api-file-storage` | `svc-hr-core`, `svc-hr-contracts`, `svc-idcard`, `svc-records-archive`, `svc-admin-logistics`, `svc-compliance`, `svc-hr-training` | File.Storage reference registration (S2S) |
 | `dsar.subject.read` | `api-hr-core`, `api-payroll`, `api-file-storage` | `svc-compliance` | Compliance DSAR subject collection (S2S) |

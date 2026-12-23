@@ -610,7 +610,7 @@ public class AcPol49EngineScopeTests
         Assert.Empty(await PolicyScopeJourney.LedgerAsync($"""l."EntityId" = '{request:D}'"""));
 
         using var requester = await AcS2s42TrustBoundaryTests.UiClientAsync("a-idcard");
-        var page = await CustodyJourney.PostFormAsync(requester, CrossServiceJourney.CardPage(request), "ProcessRequest");
+        var page = await CustodyJourney.PostFormAsync(requester, CrossServiceJourney.CardPage(request), "ProcessRequest", await CrossServiceJourney.DesignChoiceAsync());
         r.CaptureHttp("process", "POST", $"/ui/idcard/CardRequests/ProcessRequest/{request:D}", 200);
 
         var row = Assert.Single(await PolicyScopeJourney.LedgerAsync($"""l."EntityId" = '{request:D}'"""));

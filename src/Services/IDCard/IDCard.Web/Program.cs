@@ -1,5 +1,6 @@
 using HRManagement.ServiceDefaults.Tenancy;
 using MassTransit;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.EntityFrameworkCore;
 using HRManagement.ServiceDefaults;
 using HRManagement.ServiceDefaults.Workflow.CrossService;
@@ -10,6 +11,7 @@ using HRManagement.ServiceDefaults.CodeGeneration;
 using HRManagement.ServiceDefaults.Seeding;
 using IDCard.Infrastructure.Consumers;
 using IDCard.Infrastructure.Data;
+using IDCard.Infrastructure.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Host.UseHrManagementSerilog();
@@ -40,9 +42,19 @@ builder.Services.AddDbContext<IDCardDbContext>((sp, options) =>
 builder.Services.AddScoped<DbContext>(sp => sp.GetRequiredService<IDCardDbContext>());
 builder.Services.AddHrPolicyEnforceClient(builder.Configuration);
 builder.Services.AddHrCodeGeneration(builder.Configuration);
+// PLAN-77 (P-6): whether an employee is in service, asked of HR.Core before a card is issued or replaced.
+builder.Services.AddHrCoreEmployeeStatusClient(builder.Configuration);
 // PLAN-46: the cross-service approval contract (start, withdraw, status) with HR.Core.
 builder.Services.AddWorkflowApprovalClient(builder.Configuration);
 builder.Services.AddScoped<IDCard.Infrastructure.Services.CardRequestApprovalService>();
+// PLAN-77 (P-4): the one place that makes a card, with its settings (D-77-3's default validity, D-77-4's urgent deadline).
+builder.Services.AddOptions<CardIssuanceOptions>().Bind(builder.Configuration.GetSection(CardIssuanceOptions.SectionName));
+builder.Services.TryAddSingleton(TimeProvider.System);
+builder.Services.AddScoped<CardIssuanceService>();
+// PLAN-77 (P-7): every step of a card after its issue, and the daily expiry of the cards past their last day.
+builder.Services.AddScoped<CardLifecycleService>();
+builder.Services.Configure<CardExpiryOptions>(builder.Configuration.GetSection(CardExpiryOptions.SectionName));
+builder.Services.AddHostedService<CardExpiryJob>();
 builder.Services.AddWorkflowApprovalSweep<IDCard.Infrastructure.Services.CardRequestApprovalStore>(builder.Configuration);
 builder.Services.AddOptions<IDCard.Infrastructure.Services.CardApprovalOptions>()
     .Bind(builder.Configuration.GetSection(IDCard.Infrastructure.Services.CardApprovalOptions.SectionName))

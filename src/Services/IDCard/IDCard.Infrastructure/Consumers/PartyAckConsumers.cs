@@ -46,10 +46,22 @@ public class SeparationPartyAckConsumer(IDCardDbContext db)
         var m = context.Message;
         var cards = await db.IssuedCards
             .Where(c => c.EmployeeId == m.EmployeeId && c.RevokedBySeparationId == m.SeparationRecordId)
+            .OrderByDescending(c => c.IssuedAt).ThenByDescending(c => c.Id)
             .ToListAsync(context.CancellationToken);
 
+        // PLAN-77 (P-5): a card goes back to active only while its employee holds no other active card (one active card per employee is an
+        // index); otherwise it stays revoked, keeps its markers, and the answer says so.
+        var holdsActive = await db.IssuedCards.AnyAsync(c => c.EmployeeId == m.EmployeeId && c.Status == CardStatus.Active, context.CancellationToken);
+        var restored = 0;
+        var keptRevoked = 0;
         foreach (var card in cards)
         {
+            if (card.StatusBeforeSeparation == CardStatus.Active && holdsActive)
+            {
+                keptRevoked++;
+                continue;
+            }
+
             card.Status = card.StatusBeforeSeparation ?? card.Status;
             card.RevokedAt = card.RevokedAtBeforeSeparation;
             card.UrgentRevoke = card.UrgentRevokeBeforeSeparation ?? false;
@@ -57,12 +69,16 @@ public class SeparationPartyAckConsumer(IDCardDbContext db)
             card.StatusBeforeSeparation = null;
             card.RevokedAtBeforeSeparation = null;
             card.UrgentRevokeBeforeSeparation = null;
+            holdsActive |= card.Status == CardStatus.Active;
+            restored++;
         }
 
-        if (cards.Count > 0)
+        if (restored > 0)
             await db.SaveChangesAsync(context.CancellationToken);
 
-        return cards.Count > 0 ? $"idcard:compensate-restored:{cards.Count}" : "idcard:compensate-noop";
+        if (keptRevoked > 0)
+            return $"idcard:compensate-restored:{restored}:kept-revoked-another-active:{keptRevoked}";
+        return restored > 0 ? $"idcard:compensate-restored:{restored}" : "idcard:compensate-noop";
     }
 }
 

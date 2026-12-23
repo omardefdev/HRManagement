@@ -27,4 +27,18 @@ public class CardDeliveryRecord : BaseEntity
 
     /// <summary>FUN-005: FILE-002 delivery receipt.</summary>
     public Guid? ReceiptFileId { get; set; }
+
+    /// <summary>PLAN-77 (P-7): the card was received by a proxy, not by its holder: his name and what proves his authority.</summary>
+    public bool ReceivedByProxy { get; set; }
+
+    [MaxLength(200)]
+    [Display(Name = "اسم الوكيل")]
+    public string? ProxyName { get; set; }
+
+    [MaxLength(500)]
+    [Display(Name = "إثبات الوكالة")]
+    public string? ProxyAuthority { get; set; }
+
+    /// <summary>PLAN-77 (P-7): who recorded the delivery.</summary>
+    public Guid? DeliveredBy { get; set; }
 }

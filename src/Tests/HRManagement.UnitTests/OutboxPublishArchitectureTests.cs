@@ -47,7 +47,6 @@ public class OutboxPublishArchitectureTests
             "MovementsExtendedControllers.cs",
             "ProcessInterventionsController.cs",
             "AdministrativeDecisionsController.cs",
-            "IssuedCardsController.cs",
             "TrainingExtendedControllers.cs",
             "TrainingEnrollmentsController.cs"
         };

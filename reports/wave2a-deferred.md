@@ -58,3 +58,29 @@ one section per plan, for PLAN-83 to do once for the wave.
     posted from a page opened before an editor's change still passes — the review names no state of the types it saw. A stamp of the
     version, carried by the review's form and checked at the post (ER-D).
 9. **Owner setup (PLAN-82)**: who certifies the catalogue in each agency (a holder of `er-decision-authority` until ER-D's legal officer).
+
+## PLAN-77 — the card's journey from its request to its delivery and its replacement (IDA-C)
+
+1. **The older server checks** (PLAN-36..76) and **the picture's baseline and comparison** after PLAN-77's deploy: PLAN-77 ran only its own
+   four checks (`AcIda77VpsChecks.cs`) and the smoke. Two older checks were adapted and run then for the first time in this form:
+   `AcOps38VpsDemoDefectChecks.cs` (hradmin's card is processed from its seeded-approved request with a chosen design, as a replacement of
+   the employee's active card when he holds one) and `AcWf46VpsChecks.cs` (the card is for the demo's first active employee, a
+   replacement of his active card when he holds one; the withdrawn request is then cancelled with its reason).
+2. **FUN-005's documents**: `docs/FUN_005_JOURNEY_MATRIX.md`, `docs/FUN_005_RECONCILIATION_CHECKLIST.md`, `docs/FUN_005_VERIFICATION.md`
+   (the one door, the design chosen on the request's page, the steps by state, the urgent report's deadline and list, the expiry job, the
+   cancellation with a reason, the hire's identity item by hand), `docs/HIRE_ONBOARDING_GUIDE.md` (the card completes the identity item;
+   where none is issued, a management approver completes it on the checklist page), and the UAT pack's U1, U3 and U5.
+3. **The evidence lines of the cards FUN-005, FUN-001 and COD-001** (`docs/completion-backlog/`), naming AC-IDA-77 and the PR's run.
+4. **A browser journey of the card's buttons** (the acceptance class posts every form its page renders, which proves the buttons exist and
+   work; a browser tour would prove they are visible and usable at the page's sizes).
+5. **The hire helper's test-only step** (`AcHcm29HireContractTests.CompleteThroughTheSagaAsync` completes the checklist by SQL): the product
+   can now complete the identity item (a card's issue, or the manual completion), so that part of the step can be replaced; the other items
+   keep it until their own plans.
+6. **`ICardRevoked` has no consumer** (IDA-I: doors, verification and printing), and **a separation's compensation gives a card back with
+   no message** (its saga tells every party; a consumer of the card's state would need a message for it too).
+7. **Rules as built that wait for the owner's word** (they are in `reports/plan77-final-report.md`): «in service» for a card admits an
+   employee whose appointment is still being completed (PendingActivation), not only Active, OnLeave and Seconded — a recruitment hire is
+   PendingActivation until the hire its card completes; the duplicates' rule (the newest stays); the 60 months for a design with no days;
+   the urgent deadline of 4 hours.
+8. **The cards' import (PLAN-82)**: a card an agency already holds comes in by the import, never by a request; until then an employee who was
+   there before the system gets an ordinary request.

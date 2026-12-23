@@ -1,8 +1,49 @@
-﻿@{
+﻿@model IReadOnlyList<IssuedCard>
+@using IDCard.Domain.Services
+@{
     ViewData["Title"] = "الرئيسية";
+    var now = (DateTime)ViewBag.Now;
 }
 
-<div class="text-center">
-    <h1 class="display-4">مرحباً بكم في الهويات والبطاقات</h1>
+<div class="text-center mb-3">
+    <h1 class="display-6">مرحباً بكم في الهويات والبطاقات</h1>
     <p class="text-muted">بوابة إدارة الموارد البشرية — الهويات والبطاقات</p>
+</div>
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h3 class="card-title mb-0">بلاغات الإبطال العاجل المفتوحة</h3>
+        <span class="badge bg-danger" data-overdue-count="@Model.Count(c => CardStepRules.IsOverdue(c, now))">@Model.Count(c => CardStepRules.IsOverdue(c, now)) تجاوزت المهلة</span>
+    </div>
+    <div class="card-body p-0">
+        <table class="table table-striped mb-0">
+            <thead><tr><th>التسلسل</th><th>الموظف</th><th>وقت البلاغ</th><th>المهلة</th><th>الحالة</th><th>تفاصيل</th></tr></thead>
+            <tbody>
+                @foreach (var c in Model.OrderByDescending(c => CardStepRules.IsOverdue(c, now)).ThenBy(c => c.UrgentReportedAt))
+                {
+                    var overdue = CardStepRules.IsOverdue(c, now);
+                    <tr data-urgent-card="@c.Id" data-overdue="@(overdue ? "true" : "false")">
+                        <td>@c.SerialNumber</td>
+                        <td><span data-hr-employee-id="@c.EmployeeId">جاري التحميل...</span></td>
+                        <td>@Html.HrDateTime(c.UrgentReportedAt!.Value)</td>
+                        <td>@c.RevokeSlaHours ساعات</td>
+                        <td>
+                            @if (overdue)
+                            {
+                                <span class="badge bg-danger">تجاوز المهلة</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-warning text-dark">ضمن المهلة</span>
+                            }
+                        </td>
+                        <td><a asp-controller="IssuedCards" asp-action="Details" asp-route-id="@c.Id" class="btn btn-sm btn-info">تفاصيل</a></td>
+                    </tr>
+                }
+                @if (!Model.Any())
+                {
+                    <tr><td colspan="6"><partial name="_HrEmptyState" model="@("لا توجد بلاغات إبطال عاجل مفتوحة.")" /></td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
 </div>

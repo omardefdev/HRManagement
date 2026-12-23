@@ -225,6 +225,39 @@ public class HireWizardController : Controller
         return RedirectToAction(nameof(Step2), new { transactionId });
     }
 
+    /// <summary>
+    /// PLAN-77 (P-8, D-77-2): the hire's identity item completed by hand, where the agency issues no card for the category — with an evidence
+    /// reference and a reason, by a management approver (a policy the hire's maker does not hold), while the item is open and the hire is
+    /// neither cancelled nor archived. Who did it is recorded. A card's <c>ICardIssued</c> arriving later finds the item complete.
+    /// </summary>
+    [HttpPost, ValidateAntiForgeryToken]
+    [Authorize(Policy = HrManagementPolicies.HrManagementApprove)]
+    public async Task<IActionResult> CompleteIdentityStep(Guid transactionId, string? evidenceRef, string? reason)
+    {
+        var txn = await _repo.GetServiceTransactionAsync(transactionId, default);
+        if (txn is null) return NotFound();
+
+        var item = await _repo.HireChecklists.AsNoTracking()
+            .FirstOrDefaultAsync(c => c.ServiceTransactionId == transactionId && c.Step == HireStep.IdentityIssued);
+        if (HireWorkflowRules.IdentityManualCompletionRefusal(txn, item, evidenceRef, reason) is { } refused)
+        {
+            TempData["Error"] = refused;
+            return RedirectToAction(nameof(Step2), new { transactionId });
+        }
+
+        var evidence = evidenceRef!.Trim();
+        var why = reason!.Trim();
+        var (ok, error) = await _mediator.Send(new CompleteHireChecklistStepCommand(
+            transactionId,
+            HireStep.IdentityIssued,
+            $"إكمال يدوي بلا بطاقة: {(why.Length <= 500 ? why : why[..500])}",
+            EvidenceRef: evidence.Length <= 256 ? evidence : evidence[..256],
+            CompletedBy: ParseUserId(),
+            CompletedByName: User.FindFirstValue("preferred_username") ?? User.Identity?.Name));
+        TempData[ok ? "Success" : "Error"] = ok ? "أُكمل بند الهوية يدوياً بدليله وسببه." : error;
+        return RedirectToAction(nameof(Step2), new { transactionId });
+    }
+
     [HttpPost, ValidateAntiForgeryToken]
     public IActionResult Step2Confirm(Guid transactionId) =>
         RedirectToAction(nameof(Step3), new { transactionId });

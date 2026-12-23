@@ -5,6 +5,9 @@
     // Mirrors HrContractsHireExecute (admin, hr-contracts, hr-core).
     var canExecute = User.IsInRole(HrManagementRoles.Admin) || User.IsInRole(HrManagementRoles.HrContracts)
                      || User.IsInRole(HrManagementRoles.HrCore);
+    // PLAN-77 (P-8): mirrors HrManagementApprove (admin, hr-management-approver), which the hire's maker does not hold.
+    var canApprove = User.IsInRole(HrManagementRoles.Admin) || User.IsInRole(HrManagementRoles.HrManagementApprover);
+    var hireOpen = !HR.Contracts.Domain.Services.HireWorkflowRules.IsRejectedOrCancelled(Model.Txn);
 }
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
@@ -120,6 +123,30 @@
                         </div>
                         <div class="col-auto"><button type="submit" class="btn btn-sm btn-outline-primary">تسجيل الفحص الطبي</button></div>
                     </form>
+                }
+            </div>
+        }
+        @if (Model.IdentityStep is { } identity)
+        {
+            <div class="border rounded p-2 mb-3" data-identity-step>
+                <strong>الهوية — بطاقة الموظف</strong>
+                @if (identity.IsCompleted)
+                {
+                    <div class="small mt-1"><i class="fas fa-check text-success"></i> الدليل: @identity.EvidenceRef — @(identity.CompletedByName ?? "—")</div>
+                }
+                else
+                {
+                    <div class="small text-muted mt-1">يكتمل هذا البند تلقائياً عند إصدار بطاقة الموظف من طلبها المعتمد. وحيث لا تُصدر الجهة بطاقة لفئته، يكمله معتمد الإدارة يدوياً بدليل وسبب.</div>
+                    @if (canApprove && hireOpen)
+                    {
+                        <form asp-action="CompleteIdentityStep" method="post" class="row g-2 mt-1">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="transactionId" value="@Model.Txn.Id" />
+                            <div class="col-md-4"><input type="text" name="evidenceRef" class="form-control form-control-sm" maxlength="256" required placeholder="مرجع الدليل (قرار، كتاب، أو رقم بطاقة سابقة)" aria-label="مرجع الدليل" /></div>
+                            <div class="col-md-5"><input type="text" name="reason" class="form-control form-control-sm" maxlength="500" required placeholder="سبب الإكمال دون بطاقة" aria-label="سبب الإكمال" /></div>
+                            <div class="col-md-3"><button type="submit" class="btn btn-sm btn-outline-primary w-100">إكمال بند الهوية يدوياً</button></div>
+                        </form>
+                    }
                 }
             </div>
         }

@@ -109,6 +109,21 @@
       "appliedBy": "scripts/acceptance-er076-age-sanction.ps1",
       "reason": "A sanction's periods are real time (a suspension's days, a promotion's block of months, all from the effect's day stored when the effect arrives) and no interface dates a sanction into the past. The suspension's return and the block's end are proved on the class's own sanction row, moved back by the days the scenario names; the periods' arithmetic itself is proved with an injected clock on PostgreSQL (Er076SanctionEffectsPostgresTests).",
       "owner": "PLAN-76 (AC-ER-76c, AC-ER-76d)"
+    },
+    {
+      "name": "AC-IDA-77-report-aged",
+      "file": "tests/acceptance/fixtures/AC-IDA-77-report-aged.sql",
+      "sha256": "156a5e1dada65da155b29ee27723a406fd9b581620ff8e0a2d100e5fe17e76ef",
+      "scenario": "AC-IDA-77d",
+      "database": "idcard_db",
+      "variables": [
+        "card_id",
+        "hours",
+        "tenant_id"
+      ],
+      "appliedBy": "scripts/acceptance-ida077-age-report.ps1",
+      "reason": "An urgent report's deadline is real time (4 hours, stored on the card with the report the card office records) and no interface dates a report into the past. The overdue mark on the home page is proved on the class's own card, its report moved back by the hours the scenario names; the deadline's arithmetic at its exact hour is proved with an injected clock (Ida077CardStepsTests).",
+      "owner": "PLAN-77 (AC-IDA-77d)"
     }
   ]
 }

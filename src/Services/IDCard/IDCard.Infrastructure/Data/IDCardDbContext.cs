@@ -37,6 +37,22 @@ public class IDCardDbContext : TenantAwareDbContext
             entity.HasKey(e => e.Id);
             // PLAN-63 (P-7): the compensation finds a separation's cards by this marker.
             entity.HasIndex(e => e.RevokedBySeparationId);
+            // PLAN-77 (P-5, G-IDA-11): one active card for an employee in an agency, and a serial that never repeats in an agency. The partial
+            // index is checked statement by statement: what stops being active is saved before what becomes active.
+            entity.HasIndex(e => new { e.TenantId, e.EmployeeId })
+                  .IsUnique()
+                  .HasFilter("\"Status\" = 0")
+                  .HasDatabaseName(Services.CardIssuanceService.OneActiveCardIndex);
+            entity.HasIndex(e => new { e.TenantId, e.SerialNumber })
+                  .IsUnique()
+                  .HasDatabaseName(Services.CardIssuanceService.SerialIndex);
+            entity.Property(e => e.RevocationReasonCode).HasMaxLength(32);
+            entity.Property(e => e.RevocationReason).HasMaxLength(500);
+            entity.Property(e => e.LostReason).HasMaxLength(500);
+            entity.Property(e => e.UrgentReportReason).HasMaxLength(500);
+            // PLAN-77 (P-7): two steps on one card at once (two revocations, a revocation and the expiry job, a replacement and a loss) never
+            // both win: the second is refused, so a card is revoked once with one message.
+            entity.ConfigureOptimisticConcurrency(this);
 
             entity.HasOne(e => e.CardDesign)
                   .WithMany()
@@ -70,6 +86,8 @@ public class IDCardDbContext : TenantAwareDbContext
         modelBuilder.Entity<CardDeliveryRecord>(entity =>
         {
             entity.HasKey(e => e.Id);
+            entity.Property(e => e.ProxyName).HasMaxLength(200);
+            entity.Property(e => e.ProxyAuthority).HasMaxLength(500);
         });
 
         modelBuilder.Entity<CardChecklist>(entity =>

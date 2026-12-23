@@ -26,4 +26,7 @@ public class HireWizardStep2ViewModel
     public bool HasDecisionStep => Checklist.Any(c => c.Step == HireStep.AppointmentDecisionIssued);
 
     public HireChecklist? MedicalStep => Checklist.FirstOrDefault(c => c.Step == HireStep.PreEmploymentMedical);
+
+    /// <summary>PLAN-77 (P-8): the identity item, which a management approver may complete by hand while it is open and the hire is open.</summary>
+    public HireChecklist? IdentityStep => Checklist.FirstOrDefault(c => c.Step == HireStep.IdentityIssued);
 }
