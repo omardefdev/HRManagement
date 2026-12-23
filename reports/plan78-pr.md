@@ -16,6 +16,7 @@ Closes G-TBH-01 and what PLAN-61 left of G-TBH-02 (`docs/HCM_TALENT_BENEFITS_HEA
   approver approves (one adjustment). Payroll's consumer of a single recommendation is gone.
 - **A revision decision** (`IMedicalDecisionRevised`) cancels the original's Draft and open requests and marks what was carried out.
 - **Proofs**: AC-TBH-78a..f (prodLike main), AC-SEP-61f through the committee, unit and PostgreSQL tests `Tbh078*`, four read-only server
-  checks. Limits of the prodlike job + 20 (QA-066).
+  checks. Limits of the prodlike job + 20 (QA-066); prodlike-final's follow them (it waits for prodlike). AC-PAY-55c's precondition
+  leaves out rejected adjustments, which no run takes (AC-TBH-78e leaves one).
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)

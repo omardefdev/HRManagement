@@ -105,6 +105,13 @@ the PR's CI run. AC-TBH-78's evidence of record is the folder `AC-TBH-78` in the
 - **The module's root** stays the recommendations' list for whoever passes the clinical policy (the policy is checked in the action, so
   the root answers 200 as the smoke expects); anyone else of the module — the director, the non-clinical role — is sent to the dashboard.
   A first version redirected every user from `Home/Index`; the demo's smoke (module UIs answer 200) caught it after the push.
+- **AC-PAY-55c's precondition no longer counts a rejected adjustment** (PR #85's first full run): it asked agency A for no adjustment
+  outside a run with an amount, rejected ones included, while its own text and the run's inputs take approved ones only. AC-TBH-78e
+  leaves one — its compensation, rejected by the committee's revision after the calculation that read it was cancelled — and 55c, run
+  after it, stopped (55d and 55e with it). The query now leaves out `Rejected`; nothing else of the class changed.
+- **prodlike-final's limits follow prodlike's** (`ci.yml`, 77/102 → 150/175): it waits for prodlike's folders, and prodlike's stage now
+  takes about 85 minutes, so its old 77 cut it on PR #85's run before prodlike had finished. The prodlike job's own limits were raised
+  by 20 (QA-066) earlier in this plan.
 - **A report is proposed from the medical record's page**, so the employee is shown by name; the form offers the committees the clinician
   sits on today that can sit.
 - **Consents, overrides and attendance rows are write-once by a guard** in `HealthDbContext` (no change but the withdrawal or the
@@ -136,6 +143,11 @@ the PR's CI run. AC-TBH-78's evidence of record is the folder `AC-TBH-78` in the
 - **`MedicalRecordsController.Index`** and the other HR.Health lists are capped at one page with no search; a busy agency outgrows them.
 - **The old committee pages of the retirement files and the status entries** (`HealthExtendedControllers.cs`) still bind entities and
   carry the non-clinical write policy (IAM-F, PLAN-79).
+- **«Acceptance images» is at its 25-minute limit**: 24 minutes of build on both of PR #85's runs (18.5 and 20.5 on the plans before),
+  cut each time while saving or uploading; a rerun passed (17 minutes). The limit or the build needs a look.
+- **A deploy can take the demo down when the recreated RabbitMQ answers its health check slowly**: `rabbitmq-diagnostics ping` has 5 s,
+  and under the bootstrap's load it took longer, so compose left the services created and not started (about 10 minutes on
+  2026-12-23, until RabbitMQ turned healthy and the same deploy was run again).
 - **`docs/QUERY_EXPORT_INVENTORY.md` was stale** for many plans (regenerated here); no CI step checks it.
 - **Two test-rewritten reports** (`testdata/iam001/out`, `testdata/prod001/out`) are rewritten by the unit suite on every run; a commit
   that stages `testdata/` whole picks them up.

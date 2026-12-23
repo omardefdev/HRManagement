@@ -518,7 +518,9 @@ public class AcPay55BankAccountTests
         AcceptanceGate.RequireData(s.Recorder, covering.Length == 0,
             "للجهة A تشغيل رواتب يغطي أيار أو حزيران 2029: السيناريو يحتاج مكدساً جديداً",
             $"Agency A already has a payroll run covering May or June 2029 ({covering}): AC-PAY-55c took the months in an earlier run; start a fresh stack.");
-        var pendingAmounts = await Count($"SELECT count(*) FROM \"PayrollAdjustments\" WHERE \"TenantId\"='{TenantA}' AND \"PayrollRunId\" IS NULL AND \"Amount\" <> 0;");
+        // PLAN-78: a rejected adjustment never enters a run (the run's inputs take approved ones only), so it is not pending here —
+        // AC-TBH-78e leaves one, its compensation rejected by the committee's revision after the calculation that read it was cancelled.
+        var pendingAmounts = await Count($"SELECT count(*) FROM \"PayrollAdjustments\" WHERE \"TenantId\"='{TenantA}' AND \"PayrollRunId\" IS NULL AND \"Amount\" <> 0 AND \"ApprovalStatus\" <> 'Rejected';");
         AcceptanceGate.RequireData(s.Recorder, pendingAmounts == 0,
             "للجهة A تسوية معلّقة بمبلغ: تدخل تشغيلات هذا السيناريو وتغيّر سطوره (عزل الأصناف)",
             $"Agency A has {pendingAmounts} pending adjustment(s) with an amount: a regular run would take them into this scenario's runs (isolation between classes).");

@@ -710,10 +710,13 @@ jobs:
             stages: prodLike:restore
             timeout: 105
             stage_timeout: 75
+          # PLAN-78: prodlike-final waits for the folders of prodlike, whose stage now takes about 85 minutes (82 on PR #85's run, three
+          # scenarios of its main group failing fast), so its 77 cut it there before prodlike had finished. Its stage cannot end before
+          # prodlike's: its limit follows prodlike's (145) plus its own class and stack (about 5 minutes), and the job adds 25.
           - name: prodlike-final
             stages: prodLike:final
-            timeout: 102
-            stage_timeout: 77
+            timeout: 175
+            stage_timeout: 150
           - name: prodlike-policy
             stages: prodLike:pol49
             timeout: 43
