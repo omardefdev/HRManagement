@@ -102,8 +102,9 @@ the PR's CI run. AC-TBH-78's evidence of record is the folder `AC-TBH-78` in the
   changed.
 - **`HrHealth.CommitteeAccess` is in `Authorization:AdminExcludedPolicies`** (Production, Staging and the prod-like compose), so the
   administrator's exclusion from the clinical policy holds for the committee pages too.
-- **The module's root** became `Home/Index`, which sends a clinician to the recommendations (where he landed) and anyone else of the module
-  to the dashboard; the old welcome page is gone.
+- **The module's root** stays the recommendations' list for whoever passes the clinical policy (the policy is checked in the action, so
+  the root answers 200 as the smoke expects); anyone else of the module — the director, the non-clinical role — is sent to the dashboard.
+  A first version redirected every user from `Home/Index`; the demo's smoke (module UIs answer 200) caught it after the push.
 - **A report is proposed from the medical record's page**, so the employee is shown by name; the form offers the committees the clinician
   sits on today that can sit.
 - **Consents, overrides and attendance rows are write-once by a guard** in `HealthDbContext` (no change but the withdrawal or the

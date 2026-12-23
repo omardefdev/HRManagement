@@ -22,15 +22,23 @@ public class MedicalRecommendationsController(
     HealthDbContext db,
     IPublishEndpoint publish,
     TimeProvider clock,
-    IConfiguration configuration) : Controller
+    IConfiguration configuration,
+    IAuthorizationService authorization) : Controller
 {
     private DateTime UtcNow => clock.GetUtcNow().UtcDateTime;
 
     private int ReviewHours => configuration.GetValue(EmergencyOverrideRules.ConfigurationKey, EmergencyOverrideRules.DefaultReviewHours);
 
-    [Authorize(Policy = HrManagementPolicies.HrHealthClinical)]
+    /// <summary>
+    /// The module's root. PLAN-78 (P-6): it renders the list for whoever passes the clinical policy, as before (the policy is checked
+    /// here, not by an attribute, so that the root answers 200 for them); a user of the module who does not pass it — the director, the
+    /// non-clinical role — is sent to the module's dashboard and sees no recommendation.
+    /// </summary>
     public async Task<IActionResult> Index()
     {
+        var clinical = await authorization.AuthorizeAsync(User, HttpContext, HrManagementPolicies.HrHealthClinical);
+        if (!clinical.Succeeded)
+            return RedirectToAction("Index", "Dashboard");
         return View(await db.MedicalRecommendations.AsNoTracking().OrderByDescending(x => x.IssuedAt).Take(SearchFilterBase.MaxPageSize).ToListAsync());
     }
 
