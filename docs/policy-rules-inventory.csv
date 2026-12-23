@@ -80,7 +80,7 @@
 "src/Services/Payroll/Payroll.Domain/Services/EndOfService/EosInterimRules.cs","Payroll","Payroll.Period","محلي"
 "src/Services/Payroll/Payroll.Domain/Services/EndOfService/EosSettlementRules.cs","Payroll","Payroll.Period","محلي"
 "src/Services/Payroll/Payroll.Domain/Services/Engine/Rules/PayrollRules.cs","Payroll","Payroll.Period","محلي"
-"src/Services/Payroll/Payroll.Domain/Services/MedicalCompensationRules.cs","Payroll","Payroll.Period","محلي"
+"src/Services/Payroll/Payroll.Domain/Services/MedicalCompensationRequestRules.cs","Payroll","Payroll.Period","محلي"
 "src/Services/Payroll/Payroll.Domain/Services/MovementPayRules.cs","Payroll","Payroll.Period","محلي"
 "src/Services/Payroll/Payroll.Domain/Services/PayrollPeriodRules.cs","Payroll","Payroll.Period","محلي"
 "src/Services/RecordsArchive/Records.Archive.Domain/Services/ArchiveRetentionRules.cs","RecordsArchive","Archive.Retention","محلي"

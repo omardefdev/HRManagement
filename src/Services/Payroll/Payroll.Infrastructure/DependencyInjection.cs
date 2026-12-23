@@ -16,6 +16,8 @@ public static class DependencyInjection
     {
         services.AddPayrollApplication();
         services.AddScoped<IPayrollRepository, PayrollRepository>();
+        // PLAN-78 (P-9): the medical compensation requests (their consumer, the approver's decision, a revision).
+        services.AddScoped<Services.MedicalCompensationService>();
         services.AddScoped<IPayrollEventPublisher, PayrollEventPublisher>();
         services.AddScoped<IPayProfileChangeEventPublisher, PayProfileChangeEventPublisher>();
         services.AddScoped<IMovementPayEffectEventPublisher, MovementPayEffectEventPublisher>();

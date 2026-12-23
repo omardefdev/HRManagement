@@ -105,7 +105,7 @@
     "Payroll.Infrastructure.Consumers.HirePartyConsumer",
     "Payroll.Infrastructure.Consumers.LeaveApprovedConsumer",
     "Payroll.Infrastructure.Consumers.LeaveCancelledConsumer",
-    "Payroll.Infrastructure.Consumers.MedicalRecommendationIssuedConsumer",
+    "Payroll.Infrastructure.Consumers.MedicalCompensationRequestConsumer",
     "Payroll.Infrastructure.Consumers.MissionApprovedConsumer",
     "Payroll.Infrastructure.Consumers.OrgUnitChangedConsumer",
     "Payroll.Infrastructure.Consumers.PromotionExecutedConsumer",
