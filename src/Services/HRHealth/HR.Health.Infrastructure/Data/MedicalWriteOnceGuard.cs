@@ -6,7 +6,7 @@ namespace HR.Health.Infrastructure.Data;
 
 /// <summary>
 /// PLAN-78: the rows that are written once. A consent changes only by its one withdrawal (P-4); an emergency override only by its one
-/// review (P-5); neither is ever deleted. A save
+/// review (P-5); a member's presence and vote never (P-7); none is ever deleted, nor a committee report. A save
 /// that breaks this throws before anything is written: no path — an action, a seeder, a consumer — can rewrite a consent.
 /// </summary>
 public static class MedicalWriteOnceGuard
@@ -32,6 +32,18 @@ public static class MedicalWriteOnceGuard
 
     public static void Check(ChangeTracker tracker)
     {
+        foreach (var entry in tracker.Entries<MedicalCommitteeAttendance>())
+        {
+            if (entry.State is EntityState.Deleted or EntityState.Modified)
+                throw new InvalidOperationException("A member's presence and vote are written once (PLAN-78).");
+        }
+
+        foreach (var entry in tracker.Entries<MedicalCommitteeReport>())
+        {
+            if (entry.State == EntityState.Deleted)
+                throw new InvalidOperationException("A medical committee report is never deleted (PLAN-78).");
+        }
+
         foreach (var entry in tracker.Entries<EmergencyOverride>())
         {
             if (entry.State == EntityState.Deleted)

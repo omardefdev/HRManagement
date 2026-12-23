@@ -1,16 +1,44 @@
 @model IReadOnlyList<HR.Health.Domain.Entities.MedicalCommitteeReport>
-@{ ViewData["Title"] = "تقارير اللجنة الطبية"; }
+@using HR.Health.Domain.Services
+@{
+    ViewData["Title"] = "تقارير اللجنة الطبية";
+    var clinician = User.IsInRole(HRManagement.ServiceDefaults.HrManagementRoles.HrHealthClinical);
+}
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
         <h3 class="card-title mb-0">تقارير اللجنة الطبية</h3>
-        <a asp-action="Create" class="btn btn-primary btn-sm">تقرير جديد</a>
+        @if (clinician)
+        {
+            <a asp-controller="MedicalRecords" asp-action="Index" class="btn btn-primary btn-sm">اقتراح تقرير من ملف طبي</a>
+        }
     </div>
     <div class="card-body p-0">
         <table class="table table-striped mb-0">
-            <thead><tr><th>ملف طبي</th><th>التاريخ</th><th>التوصية</th><th></th></tr></thead>
+            <thead><tr><th>الموظف</th><th>التاريخ</th><th>التوصية</th><th>الحالة</th><th></th></tr></thead>
             <tbody>
-            @foreach (var x in Model) { <tr><td><a asp-controller="MedicalRecords" asp-action="Details" asp-route-id="@x.MedicalRecordId">عرض الملف الطبي</a></td><td>@Html.HrDate(x.CommitteeDate)</td><td>@Html.HrEnumDisplay(x.Recommendation)</td><td><a asp-action="Details" asp-route-id="@x.Id" class="btn btn-sm btn-outline-info">تفاصيل</a></td></tr> }
-            @if (!Model.Any()) { <tr><td colspan="4" class="text-center text-muted py-3">لا توجد تقارير</td></tr> }
+            @foreach (var x in Model)
+            {
+                <tr data-report-id="@x.Id" data-report-status="@((int)x.Status)">
+                    <td>
+                        @if (clinician)
+                        {
+                            <a asp-controller="MedicalRecords" asp-action="Details" asp-route-id="@x.MedicalRecordId">عرض الملف الطبي</a>
+                        }
+                        else
+                        {
+                            <span>—</span>
+                        }
+                    </td>
+                    <td>@Html.HrDate(x.CommitteeDate)</td>
+                    <td>@Html.HrEnumDisplay(x.Recommendation)</td>
+                    <td>@MedicalCommitteeDecisionRules.StatusText(x)</td>
+                    <td><a asp-action="Details" asp-route-id="@x.Id" class="btn btn-sm btn-outline-info">تفاصيل</a></td>
+                </tr>
+            }
+            @if (!Model.Any())
+            {
+                <tr><td colspan="5"><partial name="_HrEmptyState" model="@("لا توجد تقارير.")" /></td></tr>
+            }
             </tbody>
         </table>
     </div>

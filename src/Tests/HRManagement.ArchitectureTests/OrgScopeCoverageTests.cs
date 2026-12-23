@@ -38,7 +38,7 @@ public sealed class OrgScopeCoverageTests
         ["payroll"] = 23,
         ["hr-movements"] = 8,
         ["hr-training"] = 13,
-        ["hr-health"] = 11,
+        ["hr-health"] = 10,
         ["compliance"] = 11,
         ["idcard"] = 7,
         ["it-infra"] = 8,

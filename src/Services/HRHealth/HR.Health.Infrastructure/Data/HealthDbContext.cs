@@ -17,6 +17,7 @@ public class HealthDbContext : TenantAwareDbContext
     public DbSet<EmergencyOverride> EmergencyOverrides => Set<EmergencyOverride>();
     public DbSet<MedicalCommittee> MedicalCommittees => Set<MedicalCommittee>();
     public DbSet<MedicalCommitteeMember> MedicalCommitteeMembers => Set<MedicalCommitteeMember>();
+    public DbSet<MedicalCommitteeAttendance> MedicalCommitteeAttendance => Set<MedicalCommitteeAttendance>();
     public DbSet<MedicalCommitteeReport> MedicalCommitteeReports => Set<MedicalCommitteeReport>();
     public DbSet<PeriodicMedicalCheck> PeriodicMedicalChecks => Set<PeriodicMedicalCheck>();
     public DbSet<InsuranceCard> InsuranceCards => Set<InsuranceCard>();
@@ -100,6 +101,26 @@ public class HealthDbContext : TenantAwareDbContext
         modelBuilder.Entity<MedicalCommitteeReport>(entity =>
         {
             entity.HasKey(e => e.Id);
+            // PLAN-78 (P-7): the new columns are nullable or have a database default (the previous release still writes a report).
+            entity.Property(e => e.Status).HasDefaultValue(HR.Health.Domain.Enums.MedicalCommitteeReportStatus.Draft).HasSentinel((HR.Health.Domain.Enums.MedicalCommitteeReportStatus)(-1));
+            entity.Property(e => e.IssuedBeforeGovernance).HasDefaultValue(false);
+            entity.Property(e => e.CompensationAmount).HasPrecision(18, 2);
+            entity.Property(e => e.CompensationLegalReference).HasMaxLength(MedicalCommitteeReport.LegalReferenceMaxLength);
+            entity.Property(e => e.DecidedByName).HasMaxLength(MedicalCommitteeReport.NameMaxLength);
+            entity.Property(e => e.RejectionReason).HasMaxLength(MedicalCommitteeReport.ReasonMaxLength);
+            entity.Property(e => e.RevisionReason).HasMaxLength(MedicalCommitteeReport.ReasonMaxLength);
+            entity.HasIndex(e => e.CommitteeId);
+            entity.HasIndex(e => e.Status);
+            // PLAN-78 (P-10): one revision at a time — an original takes no second revision while one is not rejected.
+            entity.HasIndex(e => e.RevisesReportId, "UX_MedicalCommitteeReports_OneOpenRevision")
+                  .IsUnique()
+                  .HasFilter("\"RevisesReportId\" IS NOT NULL AND \"Status\" <> 3");
+            entity.HasMany(e => e.Attendance)
+                  .WithOne(a => a.Report)
+                  .HasForeignKey(a => a.ReportId)
+                  .OnDelete(DeleteBehavior.Restrict);
+            // The maker, the members, the chair and the director act on one report: the one who loses is refused by a message.
+            entity.ConfigureOptimisticConcurrency(this);
 
             entity.HasMany(e => e.Recommendations)
                   .WithOne(r => r.Report)
@@ -154,6 +175,15 @@ public class HealthDbContext : TenantAwareDbContext
         modelBuilder.Entity<HealthRetirementRecord>(entity =>
         {
             entity.HasKey(e => e.Id);
+            entity.HasIndex(e => e.ReportId);
+        });
+
+        // PLAN-78 (P-7): one presence and vote per member and report, written once (MedicalWriteOnceGuard).
+        modelBuilder.Entity<MedicalCommitteeAttendance>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.UserName).HasMaxLength(MedicalCommitteeMember.NameMaxLength);
+            entity.HasIndex(e => new { e.ReportId, e.UserId }).IsUnique();
         });
 
         modelBuilder.Entity<InsuranceContract>(entity =>

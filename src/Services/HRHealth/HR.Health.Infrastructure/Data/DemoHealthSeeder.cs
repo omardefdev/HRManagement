@@ -200,6 +200,9 @@ public static class DemoHealthSeeder
                     _ => "يحتاج متابعة طبية إضافية قبل القرار النهائي",
                 },
                 Recommendation = recommendation,
+                // PLAN-78 (P-7): written as the migration marks the reports from before the committee's governance.
+                Status = MedicalCommitteeReportStatus.Approved,
+                IssuedBeforeGovernance = true,
                 IssuedBy = "اللجنة الطبية المركزية",
                 RelatedDocuments = $"تقرير-لجنة-{i + 1:D3}",
                 CreatedAt = created,

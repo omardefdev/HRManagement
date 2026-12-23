@@ -40,6 +40,8 @@ builder.Services.AddDbContext<HealthDbContext>((sp, options) =>
                sp.GetRequiredService<NpgsqlTenantSessionInterceptor>()));
 
 builder.Services.AddScoped<DbContext>(sp => sp.GetRequiredService<HealthDbContext>());
+// PLAN-78 (P-7): the director's approval stages the decision's message in its save (a service, not a controller).
+builder.Services.AddScoped<HR.Health.Infrastructure.Services.MedicalCommitteeDecisionService>();
 builder.Services.AddServiceMassTransit(
     builder.Configuration,
     configureOutbox: x => x.AddPostgresOutbox<HealthDbContext>(consumerOutbox: true),

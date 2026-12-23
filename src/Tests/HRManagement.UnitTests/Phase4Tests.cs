@@ -32,7 +32,11 @@ public class Phase4Tests
     {
         Assert.True(MedicalDecisionWorkflow.ShouldPublishDecision(MedicalCommitteeRecommendation.Retirement));
         Assert.True(MedicalDecisionWorkflow.ShouldPublishDecision(MedicalCommitteeRecommendation.LimitedDuties));
+        // PLAN-78 (P-7): desk work and a compensation are decisions with an effect too; a return to work and «أخرى» publish nothing.
+        Assert.True(MedicalDecisionWorkflow.ShouldPublishDecision(MedicalCommitteeRecommendation.DeskWork));
+        Assert.True(MedicalDecisionWorkflow.ShouldPublishDecision(MedicalCommitteeRecommendation.Compensation));
         Assert.False(MedicalDecisionWorkflow.ShouldPublishDecision(MedicalCommitteeRecommendation.ReturnToWork));
+        Assert.False(MedicalDecisionWorkflow.ShouldPublishDecision(MedicalCommitteeRecommendation.Other));
     }
 
     [Fact]
@@ -40,10 +44,14 @@ public class Phase4Tests
     {
         var empId = Guid.NewGuid();
         var date = new DateOnly(2026, 6, 1);
-        var record = MedicalDecisionWorkflow.CreateRetirementRecord(empId, date, "سبب");
+        var reportId = Guid.NewGuid();
+        var record = MedicalDecisionWorkflow.CreateRetirementRecord(empId, date, reportId, "سبب");
         Assert.Equal(empId, record.EmployeeId);
         Assert.Equal(date, record.EffectiveDate);
         Assert.Equal("سبب", record.Reason);
+        // PLAN-78 (P-7): the retirement file names the approved report that made it; its default reason carries no findings.
+        Assert.Equal(reportId, record.ReportId);
+        Assert.Equal(MedicalDecisionWorkflow.RetirementReason, MedicalDecisionWorkflow.CreateRetirementRecord(empId, date, reportId).Reason);
         Assert.NotEqual(Guid.Empty, record.Id);
     }
 
@@ -71,6 +79,11 @@ public class Phase4Tests
         Assert.Equal("LIMITED_DUTIES", MedicalDecisionWorkflow.MapRecommendationToMedicalRef(MedicalCommitteeRecommendation.LimitedDuties));
         Assert.Equal("RETURN_TO_WORK", MedicalDecisionWorkflow.MapRecommendationToMedicalRef(MedicalCommitteeRecommendation.ReturnToWork));
         Assert.Equal("OTHER", MedicalDecisionWorkflow.MapRecommendationToMedicalRef(MedicalCommitteeRecommendation.Other));
+        Assert.Equal("DESK_WORK", MedicalDecisionWorkflow.MapRecommendationToMedicalRef(MedicalCommitteeRecommendation.DeskWork));
+        Assert.Equal("COMPENSATION", MedicalDecisionWorkflow.MapRecommendationToMedicalRef(MedicalCommitteeRecommendation.Compensation));
+        // The stored numbers keep their meaning: the two types are appended.
+        Assert.Equal([0, 1, 2, 3, 4, 5], Enum.GetValues<MedicalCommitteeRecommendation>().Select(v => (int)v));
+        Assert.Equal(3, (int)MedicalCommitteeRecommendation.Other);
     }
 
     // ── DisciplinaryWorkflowRules ──

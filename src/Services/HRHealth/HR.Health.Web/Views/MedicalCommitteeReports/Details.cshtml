@@ -1,49 +1,155 @@
 @model HR.Health.Domain.Entities.MedicalCommitteeReport
-@{ ViewData["Title"] = "تفاصيل تقرير اللجنة"; }
+@using HR.Health.Domain.Enums
+@using HR.Health.Domain.Services
+@{
+    ViewData["Title"] = "تفاصيل تقرير اللجنة";
+    var canEdit = (bool)ViewBag.CanEdit;
+    var canAttend = (bool)ViewBag.CanAttend;
+    var canClose = (bool)ViewBag.CanClose;
+    var canDecide = (bool)ViewBag.CanDecide;
+    var quorum = ViewBag.Quorum as QuorumResult;
+    var committeeName = ViewBag.CommitteeName as string;
+    var clinician = User.IsInRole(HRManagement.ServiceDefaults.HrManagementRoles.HrHealthClinical);
+}
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
         <h3 class="card-title mb-0">تقرير اللجنة الطبية</h3>
-        <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-warning btn-sm">تعديل</a>
+        @if (canEdit)
+        {
+            <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-warning btn-sm">تعديل المسودة</a>
+        }
     </div>
     <div class="card-body">
         <dl class="row mb-0">
-            <dt class="col-sm-3">الملف الطبي</dt><dd class="col-sm-9">
+            <dt class="col-sm-3">الحالة</dt><dd class="col-sm-9" data-report-status="@((int)Model.Status)">@MedicalCommitteeDecisionRules.StatusText(Model)</dd>
+            <dt class="col-sm-3">الموظف</dt><dd class="col-sm-9">
                 @if (Model.MedicalRecord != null)
                 {
-                    <a asp-controller="MedicalRecords" asp-action="Details" asp-route-id="@Model.MedicalRecordId"><span data-hr-employee-id="@Model.MedicalRecord.EmployeeId">جاري التحميل...</span></a>
+                    <span data-hr-employee-id="@Model.MedicalRecord.EmployeeId">جاري التحميل...</span>
+                    @if (clinician)
+                    {
+                        <span> — <a asp-controller="MedicalRecords" asp-action="Details" asp-route-id="@Model.MedicalRecordId">الملف الطبي</a></span>
+                    }
                 }
                 else { <span>غير متاح</span> }
+            </dd>
+            <dt class="col-sm-3">اللجنة</dt><dd class="col-sm-9">
+                @if (Model.CommitteeId is Guid committeeId)
+                {
+                    <a asp-controller="MedicalCommittees" asp-action="Details" asp-route-id="@committeeId">@(committeeName ?? "اللجنة")</a>
+                }
+                else { <span>@MedicalCommitteeDecisionRules.PreGovernanceMark</span> }
             </dd>
             <dt class="col-sm-3">تاريخ الانعقاد</dt><dd class="col-sm-9">@Html.HrDate(Model.CommitteeDate)</dd>
             <dt class="col-sm-3">النتائج</dt><dd class="col-sm-9">@(Model.Findings ?? "—")</dd>
             <dt class="col-sm-3">التوصية</dt><dd class="col-sm-9"><span class="badge bg-info">@Html.HrEnumDisplay(Model.Recommendation)</span></dd>
-            <dt class="col-sm-3">صادر عن</dt><dd class="col-sm-9">@Html.HrUserName(Model.IssuedBy)</dd>
+            @if (Model.EffectiveDate is not null)
+            {
+                <dt class="col-sm-3">تاريخ نفاذ التقاعد</dt><dd class="col-sm-9">@Html.HrDate(Model.EffectiveDate)</dd>
+            }
+            @if (Model.DutyFirstDay is not null)
+            {
+                <dt class="col-sm-3">أول يوم في المهام</dt><dd class="col-sm-9">@Html.HrDate(Model.DutyFirstDay) — يوم المراجعة: @Html.HrDate(Model.DutyReviewDay, "لا يوجد")</dd>
+            }
+            @if (Model.CompensationAmount is not null)
+            {
+                <dt class="col-sm-3">التعويض</dt><dd class="col-sm-9">@Model.CompensationAmount.Value.ToString("N2", System.Globalization.CultureInfo.InvariantCulture) — @(Model.CompensationLegalReference ?? "—")</dd>
+            }
+            <dt class="col-sm-3">صاحب التقرير</dt><dd class="col-sm-9">@Html.HrUserName(Model.MakerId, Model.IssuedBy ?? "—")</dd>
             <dt class="col-sm-3">المستندات</dt><dd class="col-sm-9">@(Model.RelatedDocuments ?? "—")</dd>
+            @if (Model.DecidedAt is not null)
+            {
+                <dt class="col-sm-3">قرار المدير</dt><dd class="col-sm-9">@Html.HrUserName(Model.DecidedBy, Model.DecidedByName ?? "—") — @Html.HrDateTime(Model.DecidedAt)
+                    @if (!string.IsNullOrWhiteSpace(Model.RejectionReason)) { <span> — @Model.RejectionReason</span> }</dd>
+            }
         </dl>
     </div>
 </div>
-@if (Model.Recommendations?.Any() == true)
+
+@if (Model.CommitteeId is not null)
 {
-<div class="card">
-    <div class="card-header"><h3 class="card-title mb-0">التوصيات الطبية</h3></div>
+<div class="card" id="attendance">
+    <div class="card-header"><h3 class="card-title mb-0">حضور الجلسة والتصويت</h3></div>
     <div class="card-body p-0">
         <table class="table table-striped mb-0">
-            <thead><tr><th>النوع</th><th>التفاصيل</th><th></th></tr></thead>
+            <thead><tr><th>العضو</th><th>الصوت</th><th>سُجّل في</th></tr></thead>
             <tbody>
-            @foreach (var rec in Model.Recommendations)
+            @foreach (var a in Model.Attendance.OrderBy(a => a.RecordedAt))
             {
-                <tr>
-                    <td>@Html.HrEnumDisplay(rec.RecommendationType)</td>
-                    <td>@(rec.Details?.Length > 50 ? rec.Details[..50] + "…" : rec.Details)</td>
-                    <td><a asp-controller="MedicalRecommendations" asp-action="Details" asp-route-id="@rec.Id" class="btn btn-sm btn-outline-info">عرض</a></td>
+                <tr data-attendance-user="@a.UserId">
+                    <td>@Html.HrUserName(a.UserId, a.UserName ?? "—")</td>
+                    <td>@(a.VotesFor ? "مؤيد" : "معارض")</td>
+                    <td>@Html.HrDateTime(a.RecordedAt)</td>
                 </tr>
             }
-            @if (!(Model.Recommendations).Any())
-                {
-                    <tr><td colspan="3"><partial name="_HrEmptyState" model="@("لا توجد سجلات لعرضها.")" /></td></tr>
-                }
+            @if (Model.Attendance.Count == 0)
+            {
+                <tr><td colspan="3"><partial name="_HrEmptyState" model="@("لم يسجّل أحد حضوره بعد.")" /></td></tr>
+            }
             </tbody>
         </table>
+    </div>
+    @if (quorum is not null)
+    {
+        <div class="card-footer small text-muted" data-quorum-reached="@(quorum.Reached ? "true" : "false")">
+            الأعضاء المثبّتون اليوم: @quorum.Members — الحاضرون: @quorum.Present — المؤيدون: @quorum.VotesFor — @(quorum.Missing ?? "النصاب مكتمل والأغلبية حاصلة")
+        </div>
+    }
+</div>
+}
+
+@if (canAttend)
+{
+<div class="card" id="attend">
+    <div class="card-body">
+        <form asp-action="Attend" asp-route-id="@Model.Id" method="post" class="d-flex gap-2 align-items-end">
+            @Html.AntiForgeryToken()
+            <div>
+                <label class="form-label" for="votesFor">حضوري وصوتي</label>
+                <select name="votesFor" id="votesFor" class="form-select">
+                    <option value="true">حاضر — أؤيد التوصية</option>
+                    <option value="false">حاضر — أعارض التوصية</option>
+                </select>
+            </div>
+            <button type="submit" class="btn btn-primary">تسجيل الحضور والصوت</button>
+        </form>
+    </div>
+</div>
+}
+
+@if (canClose || canDecide)
+{
+<div class="card" id="decision">
+    <div class="card-body d-flex flex-wrap gap-2">
+        @if (canClose)
+        {
+            <form asp-action="CloseSession" asp-route-id="@Model.Id" method="post"
+                  data-hr-confirm="تُغلق الجلسة ويُجمَّد الحضور إن اكتمل النصاب. هل تريد المتابعة؟"
+                  data-hr-confirm-title="تأكيد إغلاق الجلسة"
+                  data-hr-confirm-label="إغلاق الجلسة">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="btn btn-primary">إغلاق الجلسة</button>
+            </form>
+        }
+        @if (canDecide)
+        {
+            <form asp-action="Approve" asp-route-id="@Model.Id" method="post"
+                  data-hr-confirm="يُعتمد قرار اللجنة ويُنشر أثره في الخدمة المختصة. هل تريد المتابعة؟"
+                  data-hr-confirm-title="تأكيد اعتماد القرار"
+                  data-hr-confirm-label="اعتماد القرار">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="btn btn-success">اعتماد القرار</button>
+            </form>
+            <form asp-action="Reject" asp-route-id="@Model.Id" method="post" class="d-flex gap-1"
+                  data-hr-confirm="يُرفض التقرير ولا يُنشر شيء. هل تريد المتابعة؟"
+                  data-hr-confirm-title="تأكيد رفض التقرير"
+                  data-hr-confirm-variant="danger"
+                  data-hr-confirm-label="رفض التقرير">
+                @Html.AntiForgeryToken()
+                <input type="text" name="reason" class="form-control" maxlength="500" required placeholder="سبب الرفض" aria-label="سبب الرفض" />
+                <button type="submit" class="btn btn-outline-danger">رفض التقرير</button>
+            </form>
+        }
     </div>
 </div>
 }

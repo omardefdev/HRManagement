@@ -167,6 +167,9 @@ namespace HR.Health.Infrastructure.Migrations
                     b.Property<string>("Reason")
                         .HasColumnType("text");
 
+                    b.Property<Guid?>("ReportId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid");
 
@@ -176,7 +179,15 @@ namespace HR.Health.Infrastructure.Migrations
                     b.Property<Guid?>("UpdatedBy")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("WithdrawnAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("WithdrawnByReportId")
+                        .HasColumnType("uuid");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("ReportId");
 
                     b.ToTable("HealthRetirementRecords");
                 });
@@ -365,6 +376,51 @@ namespace HR.Health.Infrastructure.Migrations
                     b.ToTable("MedicalCommittees");
                 });
 
+            modelBuilder.Entity("HR.Health.Domain.Entities.MedicalCommitteeAttendance", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("MemberId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Present")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("RecordedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ReportId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("UserName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<bool>("VotesFor")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReportId", "UserId")
+                        .IsUnique();
+
+                    b.ToTable("MedicalCommitteeAttendance");
+                });
+
             modelBuilder.Entity("HR.Health.Domain.Entities.MedicalCommitteeMember", b =>
                 {
                     b.Property<Guid>("Id")
@@ -446,17 +502,55 @@ namespace HR.Health.Infrastructure.Migrations
                     b.Property<DateOnly>("CommitteeDate")
                         .HasColumnType("date");
 
+                    b.Property<Guid?>("CommitteeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("CompensationAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("CompensationLegalReference")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("DecidedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("DecidedByName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateOnly?>("DutyFirstDay")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("DutyReviewDay")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("EffectiveDate")
+                        .HasColumnType("date");
+
                     b.Property<string>("Findings")
                         .HasColumnType("text");
 
+                    b.Property<bool>("IssuedBeforeGovernance")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
                     b.Property<string>("IssuedBy")
                         .HasColumnType("text");
+
+                    b.Property<Guid?>("MakerId")
+                        .HasColumnType("uuid");
 
                     b.Property<Guid>("MedicalRecordId")
                         .HasColumnType("uuid");
@@ -464,8 +558,36 @@ namespace HR.Health.Infrastructure.Migrations
                     b.Property<int>("Recommendation")
                         .HasColumnType("integer");
 
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
                     b.Property<string>("RelatedDocuments")
                         .HasColumnType("text");
+
+                    b.Property<DateTime?>("RevisedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("RevisedByReportId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("RevisesReportId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("RevisionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("SessionClosedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("SessionClosedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Status")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid");
@@ -476,9 +598,23 @@ namespace HR.Health.Infrastructure.Migrations
                     b.Property<Guid?>("UpdatedBy")
                         .HasColumnType("uuid");
 
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
                     b.HasKey("Id");
 
+                    b.HasIndex("CommitteeId");
+
                     b.HasIndex("MedicalRecordId");
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex(new[] { "RevisesReportId" }, "UX_MedicalCommitteeReports_OneOpenRevision")
+                        .IsUnique()
+                        .HasFilter("\"RevisesReportId\" IS NOT NULL AND \"Status\" <> 3");
 
                     b.ToTable("MedicalCommitteeReports");
                 });
@@ -1159,6 +1295,17 @@ namespace HR.Health.Infrastructure.Migrations
                     b.Navigation("InsuranceContract");
                 });
 
+            modelBuilder.Entity("HR.Health.Domain.Entities.MedicalCommitteeAttendance", b =>
+                {
+                    b.HasOne("HR.Health.Domain.Entities.MedicalCommitteeReport", "Report")
+                        .WithMany("Attendance")
+                        .HasForeignKey("ReportId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Report");
+                });
+
             modelBuilder.Entity("HR.Health.Domain.Entities.MedicalCommitteeMember", b =>
                 {
                     b.HasOne("HR.Health.Domain.Entities.MedicalCommittee", "Committee")
@@ -1221,6 +1368,8 @@ namespace HR.Health.Infrastructure.Migrations
 
             modelBuilder.Entity("HR.Health.Domain.Entities.MedicalCommitteeReport", b =>
                 {
+                    b.Navigation("Attendance");
+
                     b.Navigation("Recommendations");
                 });
 

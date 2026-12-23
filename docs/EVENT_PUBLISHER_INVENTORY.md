@@ -151,7 +151,7 @@ outbox on every receive endpoint.
 | Event | Publisher | Pattern |
 |-------|-----------|---------|
 | `IMedicalRecommendationIssued` | `MedicalRecommendationsController` | SingleSave |
-| `IMedicalDecisionIssued` | `MedicalCommitteeReportsController.Create` | SingleSave |
+| `IMedicalDecisionIssued` | `MedicalCommitteeDecisionService.ApproveAsync` (PLAN-78, P-7: only at the director's approval of a report whose quorum was reached, in that save — never at its creation; for a retirement, limited duties, desk work and a compensation; `Notes` empty and no clinical text; once: the status and the report's concurrency token. P-10: a revision's own effect too) | SingleSave |
 | `ITrainingCompleted` | `TrainingEnrollmentsController.Complete`, `EssLearningController.UpdateProgress` | SingleSave |
 | `IMissionApproved` | `MissionFilesController.Approve` | SingleSave |
 | `ICardIssued` (PLAN-46: only from a request approved in HR.Core's engine; `Renew` opens a replacement request and publishes nothing. PLAN-77 (G-IDA-03): `IssuedCards/Create` is gone and `CardRequests/ProcessRequest` issues through the one service; message id from the card; the replaced card's revocation is saved first in the same transaction) | `CardIssuanceService.IssueFromRequestAsync` | OutboxUnitOfWork |
