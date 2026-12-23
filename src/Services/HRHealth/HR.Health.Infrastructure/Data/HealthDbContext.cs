@@ -14,6 +14,7 @@ public class HealthDbContext : TenantAwareDbContext
 
     public DbSet<MedicalRecord> MedicalRecords => Set<MedicalRecord>();
     public DbSet<MedicalConsent> MedicalConsents => Set<MedicalConsent>();
+    public DbSet<EmergencyOverride> EmergencyOverrides => Set<EmergencyOverride>();
     public DbSet<MedicalCommitteeReport> MedicalCommitteeReports => Set<MedicalCommitteeReport>();
     public DbSet<PeriodicMedicalCheck> PeriodicMedicalChecks => Set<PeriodicMedicalCheck>();
     public DbSet<InsuranceCard> InsuranceCards => Set<InsuranceCard>();
@@ -103,6 +104,24 @@ public class HealthDbContext : TenantAwareDbContext
         modelBuilder.Entity<MedicalRecommendation>(entity =>
         {
             entity.HasKey(e => e.Id);
+        });
+
+        // PLAN-78 (P-5): one override per recommendation, saved with it; its review is written once (MedicalWriteOnceGuard).
+        modelBuilder.Entity<EmergencyOverride>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Reason).HasMaxLength(EmergencyOverride.ReasonMaxLength).IsRequired();
+            entity.Property(e => e.UsedByName).HasMaxLength(EmergencyOverride.NameMaxLength);
+            entity.Property(e => e.ReviewedByName).HasMaxLength(EmergencyOverride.NameMaxLength);
+            entity.Property(e => e.ReviewNote).HasMaxLength(EmergencyOverride.ReasonMaxLength);
+            entity.HasIndex(e => e.RecommendationId).IsUnique();
+            entity.HasIndex(e => e.ReviewDueAt);
+            entity.HasOne(e => e.Recommendation)
+                  .WithMany()
+                  .HasForeignKey(e => e.RecommendationId)
+                  .OnDelete(DeleteBehavior.Restrict);
+            // Two clinicians may review one override at once: one wins, the other is refused.
+            entity.ConfigureOptimisticConcurrency(this);
         });
 
         modelBuilder.Entity<HealthRetirementRecord>(entity =>

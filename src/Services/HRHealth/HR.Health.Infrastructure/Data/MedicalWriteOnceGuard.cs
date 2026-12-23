@@ -5,7 +5,8 @@ using Microsoft.EntityFrameworkCore.ChangeTracking;
 namespace HR.Health.Infrastructure.Data;
 
 /// <summary>
-/// PLAN-78: the rows that are written once. A consent changes only by its one withdrawal (P-4), and nothing of it is ever deleted. A save
+/// PLAN-78: the rows that are written once. A consent changes only by its one withdrawal (P-4); an emergency override only by its one
+/// review (P-5); neither is ever deleted. A save
 /// that breaks this throws before anything is written: no path — an action, a seeder, a consumer — can rewrite a consent.
 /// </summary>
 public static class MedicalWriteOnceGuard
@@ -19,8 +20,30 @@ public static class MedicalWriteOnceGuard
         nameof(MedicalConsent.UpdatedAt)
     };
 
+    private static readonly HashSet<string> OverrideReview = new(StringComparer.Ordinal)
+    {
+        nameof(EmergencyOverride.ReviewedBy),
+        nameof(EmergencyOverride.ReviewedByName),
+        nameof(EmergencyOverride.ReviewedAt),
+        nameof(EmergencyOverride.ReviewOutcome),
+        nameof(EmergencyOverride.ReviewNote),
+        nameof(EmergencyOverride.UpdatedAt)
+    };
+
     public static void Check(ChangeTracker tracker)
     {
+        foreach (var entry in tracker.Entries<EmergencyOverride>())
+        {
+            if (entry.State == EntityState.Deleted)
+                throw new InvalidOperationException("An emergency override is never deleted (PLAN-78).");
+            if (entry.State != EntityState.Modified)
+                continue;
+
+            var reviewedBefore = entry.Property(e => e.ReviewedAt).OriginalValue is not null;
+            if (reviewedBefore || entry.Properties.Any(p => p.IsModified && !OverrideReview.Contains(p.Metadata.Name)))
+                throw new InvalidOperationException("An emergency override changes only by its one review (PLAN-78).");
+        }
+
         foreach (var entry in tracker.Entries<MedicalConsent>())
         {
             if (entry.State == EntityState.Deleted)

@@ -1,4 +1,4 @@
-@model HR.Health.Domain.Entities.MedicalRecommendation
+@model HR.Health.Web.Models.MedicalRecommendationInput
 @{ ViewData["Title"] = "توصية طبية"; }
 <div class="card">
     <form asp-action="Create" method="post">
@@ -8,7 +8,12 @@
             <div class="mb-3"><label asp-for="EmployeeId" class="form-label"></label><select asp-for="EmployeeId" class="form-select" data-hr-picker="employee" data-placeholder="ابحث عن موظف..."><option value="">— اختر موظف —</option></select></div>
             <div class="mb-3"><label asp-for="RecommendationType" class="form-label"></label><select asp-for="RecommendationType" class="form-control" asp-items="Html.GetEnumSelectList<HR.Health.Domain.Enums.MedicalRecommendationType>()"></select></div>
             <div class="mb-3"><label asp-for="Details" class="form-label"></label><textarea asp-for="Details" class="form-control" rows="3"></textarea></div>
-            <div class="mb-3"><label asp-for="IssuedAt" class="form-label"></label><input asp-for="IssuedAt" class="form-control" type="datetime-local" /></div>
+            <fieldset class="border rounded p-3 mb-3">
+                <legend class="h6">التجاوز الطارئ</legend>
+                <p class="text-muted small mb-2">لا تُصدَر توصية بلا موافقة سارية، إلا توصية «لياقة للعمل» عاجلة بسبب مكتوب. يراجعها طبيب ثانٍ خلال مهلة المراجعة (٧٢ ساعة افتراضياً).</p>
+                <div class="form-check mb-2"><input asp-for="EmergencyOverride" class="form-check-input" type="checkbox" /><label asp-for="EmergencyOverride" class="form-check-label"></label></div>
+                <div class="mb-0"><label asp-for="OverrideReason" class="form-label"></label><textarea asp-for="OverrideReason" class="form-control" rows="2"></textarea></div>
+            </fieldset>
         </div>
         <div class="card-footer">
             <button type="submit" class="btn btn-primary">حفظ ونشر</button>

@@ -1,93 +1,109 @@
+using HR.Health.Domain.Entities;
+using HR.Health.Domain.Enums;
+using HR.Health.Domain.Services;
+using HR.Health.Infrastructure.Data;
+using HR.Health.Web.Models;
+using HRManagement.MessageContracts.Events;
 using HRManagement.ServiceDefaults;
+using HRManagement.SharedKernel.ViewModels;
 using MassTransit;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using System.Security.Claims;
-using HR.Health.Domain.Entities;
-using HR.Health.Domain.Services;
-using HR.Health.Infrastructure.Data;
-using HRManagement.MessageContracts.Events;
-using HRManagement.SharedKernel.ViewModels;
 
 namespace HR.Health.Web.Controllers;
 
-public class MedicalRecommendationsController : Controller
+/// <summary>
+/// A single clinician's recommendation. PLAN-78 (P-5, D-TBH-3): it needs an active consent on the employee's record, except by the
+/// emergency override — an urgent fitness recommendation («لياقة للعمل») with a reason, saved in the recommendation's save and reviewed
+/// by a second clinician within its hours. An issued recommendation keeps its employee and its type: its edit corrects the details only.
+/// </summary>
+public class MedicalRecommendationsController(
+    HealthDbContext db,
+    IPublishEndpoint publish,
+    TimeProvider clock,
+    IConfiguration configuration) : Controller
 {
-    private readonly HealthDbContext _db;
-    private readonly IPublishEndpoint _publish;
+    private DateTime UtcNow => clock.GetUtcNow().UtcDateTime;
 
-    public MedicalRecommendationsController(HealthDbContext db, IPublishEndpoint publish)
-    {
-        _db = db;
-        _publish = publish;
-    }
+    private int ReviewHours => configuration.GetValue(EmergencyOverrideRules.ConfigurationKey, EmergencyOverrideRules.DefaultReviewHours);
 
     [Authorize(Policy = HrManagementPolicies.HrHealthClinical)]
     public async Task<IActionResult> Index()
     {
-        return View(await _db.MedicalRecommendations.AsNoTracking().OrderByDescending(x => x.IssuedAt).Take(SearchFilterBase.MaxPageSize).ToListAsync());
+        return View(await db.MedicalRecommendations.AsNoTracking().OrderByDescending(x => x.IssuedAt).Take(SearchFilterBase.MaxPageSize).ToListAsync());
     }
 
     [Authorize(Policy = HrManagementPolicies.HrHealthClinical)]
-    public IActionResult Create() => View(new MedicalRecommendation
-    {
-        IssuedAt = DateTime.UtcNow
-    });
+    public IActionResult Create() => View(new MedicalRecommendationInput());
 
     [HttpPost]
     [ValidateAntiForgeryToken]
     [Authorize(Policy = HrManagementPolicies.HrHealthClinical)]
-    public async Task<IActionResult> Create(MedicalRecommendation model, bool emergencyOverride = false)
+    public async Task<IActionResult> Create(MedicalRecommendationInput input)
     {
-        if (!ModelState.IsValid) return View(model);
+        if (!ModelState.IsValid || input.EmployeeId is not Guid employeeId) return View(input);
 
-        var medical = await _db.MedicalRecords.AsNoTracking()
-            .FirstOrDefaultAsync(r => r.EmployeeId == model.EmployeeId && !r.IsCancelled);
+        var medical = await db.MedicalRecords.AsNoTracking()
+            .FirstOrDefaultAsync(r => r.EmployeeId == employeeId && !r.IsCancelled);
         if (medical is null)
         {
             TempData["Error"] = "لا يوجد ملف طبي نشط للموظف";
-            return View(model);
+            return View(input);
         }
+
+        var now = UtcNow;
         var consented = HealthPrivacyRules.HasActiveConsent(
-            medical, await _db.MedicalConsents.AsNoTracking().Where(c => c.MedicalRecordId == medical.Id).ToListAsync(), DateTime.UtcNow);
-        if (!consented && !emergencyOverride)
+            medical, await db.MedicalConsents.AsNoTracking().Where(c => c.MedicalRecordId == medical.Id).ToListAsync(), now);
+        if (EmergencyOverrideRules.CheckIssue(consented, input.EmergencyOverride, input.RecommendationType, input.OverrideReason) is { } refused)
         {
-            TempData["Error"] = "موافقة طبية سارية مطلوبة قبل إصدار التوصية";
-            return View(model);
+            TempData["Error"] = refused;
+            return View(input);
         }
-        if (emergencyOverride && !consented)
-            SensitiveDataAudit.Log(HttpContext, "HR.Health", "EmergencyOverride", $"EmployeeId={model.EmployeeId}");
 
-        model.IssuedBy = ServerAssignedIdentity.ResolveActorName(User);
-        _db.MedicalRecommendations.Add(model);
-
-        var issuedAt = model.IssuedAt ?? DateTime.UtcNow;
-        await _publish.Publish<IMedicalRecommendationIssued>(new
+        var recommendation = new MedicalRecommendation
         {
-            EmployeeId = model.EmployeeId,
-            RecommendationType = model.RecommendationType.ToString(),
+            EmployeeId = employeeId,
+            RecommendationType = input.RecommendationType,
+            Details = input.Details,
+            IssuedAt = now,
+            IssuedBy = HealthActor.Name(User)
+        };
+        db.MedicalRecommendations.Add(recommendation);
+        if (!consented)
+        {
+            db.EmergencyOverrides.Add(EmergencyOverrideRules.Use(
+                recommendation, input.OverrideReason!, HealthActor.Id(User), HealthActor.Name(User), now, ReviewHours));
+            SensitiveDataAudit.Log(HttpContext, "HR.Health", "EmergencyOverride", $"RecommendationId={recommendation.Id}");
+        }
+
+        await publish.Publish<IMedicalRecommendationIssued>(new
+        {
+            EmployeeId = recommendation.EmployeeId,
+            RecommendationType = recommendation.RecommendationType.ToString(),
             Details = string.Empty,
-            IssuedAt = issuedAt,
-            ReportId = model.ReportId,
-            RecommendationEnum = model.RecommendationType.ToString(),
-            RecommendationId = model.Id,
+            IssuedAt = now,
+            ReportId = recommendation.ReportId,
+            RecommendationEnum = recommendation.RecommendationType.ToString(),
+            RecommendationId = recommendation.Id,
             SourceSystem = "HR.Health"
         });
-        await _db.SaveChangesAsync();
-        SensitiveDataAudit.Log(HttpContext, "HR.Health", "MedicalRecommendationCreated", $"EmployeeId={model.EmployeeId}");
+        await db.SaveChangesAsync();
+        SensitiveDataAudit.Log(HttpContext, "HR.Health", "MedicalRecommendationCreated", $"RecommendationId={recommendation.Id}");
 
-        TempData["Success"] = "تم حفظ التوصية ونشر الحدث";
-        return RedirectToAction(nameof(Index));
+        TempData["Success"] = consented ? "تم حفظ التوصية ونشر الحدث" : "حُفظت التوصية بالتجاوز الطارئ، وتنتظر مراجعة طبيب ثانٍ";
+        return RedirectToAction(nameof(Details), new { id = recommendation.Id });
     }
 
     [Authorize(Policy = HrManagementPolicies.HrHealthClinical)]
     public async Task<IActionResult> Details(Guid id)
     {
-        var rec = await _db.MedicalRecommendations
+        var rec = await db.MedicalRecommendations.AsNoTracking()
             .Include(r => r.Report)
             .FirstOrDefaultAsync(r => r.Id == id);
         if (rec is null) return NotFound();
+        ViewBag.Override = await db.EmergencyOverrides.AsNoTracking().FirstOrDefaultAsync(o => o.RecommendationId == id);
+        ViewBag.UtcNow = UtcNow;
         SensitiveDataAudit.Log(HttpContext, "HR.Health", "MedicalRecommendationView", $"RecommendationId={id}");
         return View(rec);
     }
@@ -95,30 +111,28 @@ public class MedicalRecommendationsController : Controller
     [Authorize(Policy = HrManagementPolicies.HrHealthClinical)]
     public async Task<IActionResult> Edit(Guid id)
     {
-        var rec = await _db.MedicalRecommendations.FindAsync(id);
+        var rec = await db.MedicalRecommendations.AsNoTracking().FirstOrDefaultAsync(r => r.Id == id);
         if (rec is null) return NotFound();
-        return View(rec);
+        ViewBag.Recommendation = rec;
+        return View(new MedicalRecommendationEditInput { Details = rec.Details });
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
     [Authorize(Policy = HrManagementPolicies.HrHealthClinical)]
-    public async Task<IActionResult> Edit(Guid id, MedicalRecommendation model)
+    public async Task<IActionResult> Edit(Guid id, MedicalRecommendationEditInput input)
     {
-        if (id != model.Id) return NotFound();
-        if (!ModelState.IsValid) return View(model);
-
-        var rec = await _db.MedicalRecommendations.FindAsync(id);
+        var rec = await db.MedicalRecommendations.FirstOrDefaultAsync(r => r.Id == id);
         if (rec is null) return NotFound();
+        if (!ModelState.IsValid)
+        {
+            ViewBag.Recommendation = rec;
+            return View(input);
+        }
 
-        rec.EmployeeId = model.EmployeeId;
-        rec.RecommendationType = model.RecommendationType;
-        rec.Details = model.Details;
-        rec.IssuedAt = model.IssuedAt;
-        // IssuedBy is server-assigned at creation and must not be spoofed on edit.
-        rec.ReportId = model.ReportId;
-        await _db.SaveChangesAsync();
-        TempData["Success"] = "تم تحديث التوصية";
+        rec.Details = input.Details;
+        await db.SaveChangesAsync();
+        TempData["Success"] = "صُحّحت تفاصيل التوصية";
         return RedirectToAction(nameof(Details), new { id });
     }
 }

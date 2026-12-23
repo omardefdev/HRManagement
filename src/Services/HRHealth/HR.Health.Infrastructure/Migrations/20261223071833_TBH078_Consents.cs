@@ -91,8 +91,53 @@ namespace HR.Health.Infrastructure.Migrations
                 unique: true,
                 filter: "\"Origin\" = 1");
 
-            // PLAN-78 (P-4): a tenant table — row security enabled and forced, with the standard policy.
+            migrationBuilder.CreateTable(
+                name: "EmergencyOverrides",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    RecommendationId = table.Column<Guid>(type: "uuid", nullable: false),
+                    EmployeeId = table.Column<Guid>(type: "uuid", nullable: false),
+                    Reason = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: false),
+                    UsedBy = table.Column<Guid>(type: "uuid", nullable: true),
+                    UsedByName = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
+                    UsedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    ReviewDueAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    ReviewedBy = table.Column<Guid>(type: "uuid", nullable: true),
+                    ReviewedByName = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
+                    ReviewedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    ReviewOutcome = table.Column<int>(type: "integer", nullable: true),
+                    ReviewNote = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: true),
+                    xmin = table.Column<uint>(type: "xid", rowVersion: true, nullable: false),
+                    TenantId = table.Column<Guid>(type: "uuid", nullable: false),
+                    CreatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    UpdatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_EmergencyOverrides", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_EmergencyOverrides_MedicalRecommendations_RecommendationId",
+                        column: x => x.RecommendationId,
+                        principalTable: "MedicalRecommendations",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_EmergencyOverrides_RecommendationId",
+                table: "EmergencyOverrides",
+                column: "RecommendationId",
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_EmergencyOverrides_ReviewDueAt",
+                table: "EmergencyOverrides",
+                column: "ReviewDueAt");
+
+            // PLAN-78 (P-4, P-5): tenant tables — row security enabled and forced, with the standard policy.
             TenantRlsMigrationHelper.EnableRls(migrationBuilder, "MedicalConsents");
+            TenantRlsMigrationHelper.EnableRls(migrationBuilder, "EmergencyOverrides");
 
             migrationBuilder.Sql(DataStep);
         }
@@ -100,7 +145,11 @@ namespace HR.Health.Infrastructure.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            TenantRlsMigrationHelper.DisableRls(migrationBuilder, "EmergencyOverrides");
             TenantRlsMigrationHelper.DisableRls(migrationBuilder, "MedicalConsents");
+
+            migrationBuilder.DropTable(
+                name: "EmergencyOverrides");
 
             migrationBuilder.DropTable(
                 name: "MedicalConsents");
