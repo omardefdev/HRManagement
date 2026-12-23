@@ -47,8 +47,12 @@ Started (UTC): 2026-12-23T07:03:09Z
 - TerminalStatusSourceTests (PLAN-61) asserted MedicalDecisionIssuedConsumer calls the status change with «Medical»; P-8 removes the call, so it asserts the call is absent (as for the recommendation). Recorded as an adapted older test.
 - HR.Core's medical consumers no longer log the employee id beside a medical event (CodeQL cs/exposure-of-sensitive-information).
 
+- Disk: the 24-hour prune reclaimed nothing (PLAN-77's cache is ~16 h old); the old migrator image (this repo's, replaced by this build) was removed and its three build-cache records (this repo's EF-bundle steps) pruned by id: 11 → 17 GB free. Other projects' images and volumes untouched.
+- Images reused from the last build are held by plan78-hold-* containers (label com.docker.compose.project=plan78-hold).
+- Stillness: 09:05–09:20 UTC load 70–94 from the image build plus my own leftover MSBuild/VBCSCompiler nodes (stopped by build-server shutdown).
+
 ## Open issues
 - none
 
 ## Next step
-- P4.1: AC-SEP-61f through the committee helper (AcceptanceMedicalCommitteeJourney.cs); P4.2: AcTbh78MedicalDecisionTests, the fixture + script + index + README + AcV1T68 list, payroll month window 2033-01..06, ci-scope, ac-ownership, AcTbh78VpsChecks; the Postgres tests (Tbh078DecisionEffectsTests); reference-check subagent; stack.
+- P4 (uncommitted, in the tree): AcTbh78MedicalDecisionTests + helper + fixture/script/index/README/AcV1T68 + months + ci-scope + ac-ownership + ci.yml limits (prodlike 170/145) + AcTbh78VpsChecks + Tbh078DecisionEffectsTests + docs (OPS section, G-TBH status lines, wave2a-deferred, final report draft). Reference-check subagent running. Images building in the background (artifacts/plan78/build-images-1.log: hr-health, hr-core, hr-contracts, hr-movements, payroll, gateway, then the migrator; then build-images-2.log: file-storage-web, whose reference policy changed). Then: Testcontainers Tbh078 tests, the stack (AcTbh78 + AcSep61, once each), down -v, review, P4 commit.

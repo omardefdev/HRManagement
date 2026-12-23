@@ -28,7 +28,6 @@ public class AcSep61LegalTypesSingleEntryTests
     private const string Law53 = AcceptanceLeaverFixture.Law53Template;
     private const string Disciplined = "a-disciplined";
     private const string Compliance2 = "a-compliance-2";
-    private const string Health = "a-health";
     private const string Clinician = "a-clinician";
     private const string PayrollApprover = "payroll-approver";
     private const string PayrollProcessor = "payroll-processor";
@@ -559,17 +558,19 @@ public class AcSep61LegalTypesSingleEntryTests
     public async Task Ac61f_A_committees_retirement_opens_one_medical_draft_and_a_single_recommendation_opens_nothing()
     {
         var s = await StartAsync("61f",
-            "AC-SEP-61f: a medical committee's Retirement → a Medical Draft (SourceKind=Health), the employee Active in HR.Core; negatives: " +
-            "a-clinician's single Retirement recommendation, a LimitedDuties recommendation and a committee's LimitedDuties → no record, Active",
-            Clinician, Health);
+            "AC-SEP-61f: a medical committee's approved Retirement → a Medical Draft (SourceKind=Health), the employee Active in HR.Core; negatives: " +
+            "a-clinician's single Retirement recommendation, a LimitedDuties recommendation and a committee's approved LimitedDuties → no record, Active",
+            Clinician, MedicalCommitteeJourney.Member2, MedicalCommitteeJourney.Member3, MedicalCommitteeJourney.Director, DisciplineJourney.Custodian);
         s.Steps("""
             1. Fixture: two law50 copies. Each copy's medical record is the one HR.Health opened for the new employee (EmployeeCreated);
                a-clinician makes it from MedicalRecords/Create only if none came within 30 seconds, and records its consent on the
-               record's page (RecordConsent). Each copy has one active medical record.
-            2. a-health records a committee report «Retirement» for copy 1 (MedicalCommitteeReports/Create) → within 30 seconds a Medical
-               Draft for him, its source the report (SourceKind Health); HR.Core keeps him Active.
-            3. Negatives on copy 2: a-clinician's single «Retirement» recommendation, his «LimitedDuties» recommendation, and a-health's
-               committee «LimitedDuties» → no separation record, Active.
+               record's page with a signed document a-file-custodian uploaded (PLAN-78). Each copy has one active medical record.
+            2. PLAN-78: agency A's medical committee (found, or formed on its pages by a-health-director with the three clinicians, a-clinician
+               its chair). A committee report «Retirement» for copy 1, proposed by a-clinician, attended and voted by the three, its session
+               closed and approved by the director → within 240 seconds a Medical Draft for him, its source the report (SourceKind Health);
+               HR.Core keeps him Active.
+            3. Negatives on copy 2: a-clinician's single «Retirement» recommendation, his «LimitedDuties» recommendation, and the committee's
+               approved «LimitedDuties» → no separation record, Active.
             4. Cleanup: the Draft cancelled with a reason.
             """);
         var template = await AcceptanceLeaverFixture.TemplateFingerprintAsync(Law50);
@@ -605,33 +606,23 @@ public class AcSep61LegalTypesSingleEntryTests
                     Assert.Equal(1, await CountAsync(HealthDb,
                         $"SELECT count(*) FROM \"MedicalRecords\" WHERE \"EmployeeId\"='{copy.EmployeeId:D}' AND NOT \"IsCancelled\";"));
                     medical[copy.EmployeeId] = medicalRecord;
-                    var consent = await clinician.PostAsync($"consent-{copy.Label}", $"ui/hr-health/MedicalRecords/Details/{medicalRecord:D}",
-                        $"ui/hr-health/MedicalRecords/RecordConsent/{medicalRecord:D}",
-                        new Dictionary<string, string> { ["purpose"] = "قرار اللجنة الطبية", ["validDays"] = "365" });
-                    Assert.True("1" == await ReadAsync(HealthDb,
-                        $"SELECT count(*) FROM \"MedicalRecords\" WHERE \"Id\"='{medicalRecord:D}' AND \"ConsentGivenAt\" IS NOT NULL;"),
-                        $"No consent on {copy.Label}'s medical record: {(int)consent.Status} {consent.Alerts}");
                 }
             }
 
-            using (var health = await ScreenSession.OpenAsync(Health, s.Recorder))
+            // PLAN-78 (P-4): the consent is a record of its own, with its signed document, recorded on the record's page.
+            foreach (var copy in new[] { retired, other })
             {
-                await health.PostAsync("committee-retirement", "ui/hr-health/MedicalCommitteeReports/Create", "ui/hr-health/MedicalCommitteeReports/Create",
-                    new Dictionary<string, string>
-                    {
-                        ["MedicalRecordId"] = medical[retired.EmployeeId].ToString("D"),
-                        ["CommitteeDate"] = Iso(today),
-                        ["Findings"] = $"{Ac}f: عجز دائم عن العمل",
-                        ["Recommendation"] = "Retirement"
-                    });
+                await MedicalCommitteeJourney.ConsentAsync(s.Recorder, medical[copy.EmployeeId], $"61f-{copy.Label}");
+                Assert.Equal(1, await MedicalCommitteeJourney.ActiveConsentsAsync(medical[copy.EmployeeId]));
             }
 
-            var report = await ReadAsync(HealthDb,
-                $"SELECT \"Id\" FROM \"MedicalCommitteeReports\" WHERE \"MedicalRecordId\"='{medical[retired.EmployeeId]:D}' ORDER BY \"CreatedAt\" DESC LIMIT 1;");
-            Assert.True(Guid.TryParse(report, out var reportId), "No committee report.");
+            // PLAN-78 (P-7): a committee's decision needs its quorum and the director's approval; its approval publishes it.
+            var committee = await MedicalCommitteeJourney.CommitteeAsync(s.Recorder);
+            var reportId = await MedicalCommitteeJourney.DecisionAsync(s.Recorder, committee, medical[retired.EmployeeId], "Retirement",
+                $"{Ac}f: عجز دائم عن العمل", new Dictionary<string, string> { ["EffectiveDate"] = Iso(today.AddDays(30)) });
             var watch = Stopwatch.StartNew();
-            Assert.True(await PollAsync(async () => await OpenRecordOfAsync(retired.EmployeeId) is not null, InboundWindow),
-                $"No separation Draft for the committee's retirement within {InboundWindow.TotalSeconds:0}s.");
+            Assert.True(await PollAsync(async () => await OpenRecordOfAsync(retired.EmployeeId) is not null, MedicalCommitteeJourney.Window),
+                $"No separation Draft for the committee's retirement within {MedicalCommitteeJourney.Window.TotalSeconds:0}s.");
             var draftWithinMs = watch.ElapsedMilliseconds;
             record = await OpenRecordOfAsync(retired.EmployeeId);
             var row = (await RecordAsync(record!.Value)).Split('|');
@@ -646,22 +637,12 @@ public class AcSep61LegalTypesSingleEntryTests
                         {
                             ["EmployeeId"] = other.EmployeeId.ToString("D"),
                             ["RecommendationType"] = type,
-                            ["Details"] = $"{Ac}f: توصية طبيب منفرد",
-                            ["IssuedAt"] = DamascusClock.Input(DateTime.UtcNow)
+                            ["Details"] = $"{Ac}f: توصية طبيب منفرد"
                         });
             }
 
-            using (var health = await ScreenSession.OpenAsync(Health, s.Recorder))
-            {
-                await health.PostAsync("committee-limited", "ui/hr-health/MedicalCommitteeReports/Create", "ui/hr-health/MedicalCommitteeReports/Create",
-                    new Dictionary<string, string>
-                    {
-                        ["MedicalRecordId"] = medical[other.EmployeeId].ToString("D"),
-                        ["CommitteeDate"] = Iso(today),
-                        ["Findings"] = $"{Ac}f: مهام محدودة",
-                        ["Recommendation"] = "LimitedDuties"
-                    });
-            }
+            var limited = await MedicalCommitteeJourney.DecisionAsync(s.Recorder, committee, medical[other.EmployeeId], "LimitedDuties",
+                $"{Ac}f: مهام محدودة", new Dictionary<string, string> { ["DutyFirstDay"] = Iso(today.AddDays(7)) });
 
             var recommendations = await CountAsync(HealthDb,
                 $"SELECT count(*) FROM \"MedicalRecommendations\" WHERE \"EmployeeId\"='{other.EmployeeId:D}';");
@@ -670,11 +651,11 @@ public class AcSep61LegalTypesSingleEntryTests
             Assert.Equal(0, await RecordsOfAsync(other.EmployeeId));
             Assert.Equal("0", await EmployeeStatusAsync(other.EmployeeId));
             Assert.Equal("0", await EmployeeStatusAsync(retired.EmployeeId));
-            s.Before(new { retired = retired.Label, other = other.Label, medical });
+            s.Before(new { retired = retired.Label, other = other.Label, medical, committee });
             checks = new
             {
-                committee = new { report = reportId, record, type = row[0], status = row[1], sourceKind = row[2], draftWithinMs, employeeStatus = "Active" },
-                negatives = new { recommendations, committeeLimitedDuties = 1, records = 0, employeeStatus = "Active" }
+                committee = new { committee, report = reportId, record, type = row[0], status = row[1], sourceKind = row[2], draftWithinMs, employeeStatus = "Active" },
+                negatives = new { recommendations, committeeLimitedDuties = limited, records = 0, employeeStatus = "Active" }
             };
         }
         finally

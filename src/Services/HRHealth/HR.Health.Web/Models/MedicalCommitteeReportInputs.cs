@@ -1,6 +1,8 @@
 using System.ComponentModel.DataAnnotations;
 using HR.Health.Domain.Entities;
 using HR.Health.Domain.Enums;
+using HRManagement.ServiceDefaults.Localization;
+using Microsoft.AspNetCore.Mvc;
 
 namespace HR.Health.Web.Models;
 
@@ -43,8 +45,13 @@ public class MedicalCommitteeReportInput
     [Display(Name = "يوم المراجعة")]
     public DateOnly? DutyReviewDay { get; set; }
 
+    /// <summary>
+    /// A number input posts «254321.5» whatever the page's culture; HR.Health's culture is ar-SY, whose stock binder refuses the point, so
+    /// the amount binds invariantly (as Payroll's manual inputs do).
+    /// </summary>
     [Display(Name = "مبلغ التعويض")]
     [Range(typeof(decimal), "0", "999999999")]
+    [ModelBinder(typeof(HrInvariantDecimalModelBinder))]
     public decimal? CompensationAmount { get; set; }
 
     [Display(Name = "السند القانوني للتعويض")]
