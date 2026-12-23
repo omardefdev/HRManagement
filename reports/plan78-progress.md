@@ -51,6 +51,38 @@ Started (UTC): 2026-12-23T07:03:09Z
 - Images reused from the last build are held by plan78-hold-* containers (label com.docker.compose.project=plan78-hold).
 - Stillness: 09:05–09:20 UTC load 70–94 from the image build plus my own leftover MSBuild/VBCSCompiler nodes (stopped by build-server shutdown).
 
+- Reference check (subagent): one will-fail — a compensation amount «254321.50» did not bind under HR.Health's ar-SY culture (stock decimal binder) → [ModelBinder(HrInvariantDecimalModelBinder)] on CompensationAmount (a real user's number input would fail too); two weak checks tightened.
+- Independent review (subagent): must-fix — a draft could be edited after members voted (their votes would count for the new recommendation) → CheckEdit refuses once anyone attended, with a test; should-fix — clinical/free text [AuditRedact]; HR.Contracts log line without the employee id; two test-rewritten testdata reports of a45bd7b5 restored; nits — old retirement file withdrawn on revising a pre-governance report, Cancel needs its reason, no withdrawal on a cancelled record, director cannot confirm himself or on a closed committee; QUERY_EXPORT_INVENTORY regenerated. Left for the report: a revision of an old report (made under the old override path) can carry an effect without a consent — as P-10 is written.
+- `pwsh -File` passes a comma list as one string: the first image batch matched no service and built the migrator only; the services were re-queued with -Command.
+
+## Open issues
+- none
+
+## Next step
+- P4: committed 4ea387cf (class, helper, fixture, lists) and 9af5dca5 (review fixes). Images: migrator building (build-images-1.log); then the seven services (build-images-2.log, queued by after-first-build.sh). Then the stack: `RUN_ACCEPTANCE=true ACCEPTANCE_REQUIRE_ALL=true pwsh -NoProfile -File scripts/ci/acceptance-job.ps1 -Profile ProdLike -Classes "AcTbh78MedicalDecisionTests,AcSep61LegalTypesSingleEntryTests" -NoBuild` (load < 4), down -v, restore evidence. Then P5.
+
+## Decisions (with reasons)
+- HrHealthCommitteeAccess = RolesPolicy(admin, hr-health-clinical, hr-health-director) and listed in HR.Health's AdminExcludedPolicies (Production, Staging, prodlike compose): the administrator's exclusion from the clinical policy holds for it (P-6).
+- HrHealthDirector = RolesPolicy(hr-health-director) alone (as ComplianceAppealDecide).
+
+- The file store's reference policy (ServicePolicies.FileStorageReferences) admits its matrix callers by client id: svc-hr-health joins that list as part of adding the one call (hr-training's call was added the same way). No other policy of the file store changes. Recorded for the report.
+- EmergencyOverride folded into TBH078_Consents and the reports' columns/attendance into TBH078_Committee (both local, unpushed), so HR.Health has the two migrations the plan names.
+- HrHealth.CommitteeAccess is listed in AdminExcludedPolicies of Production, Staging and the prodlike compose (hr-admin out of the committee pages outside demo mode).
+- The module root (default route Home/Index) redirects a clinician to MedicalRecommendations (as before) and others to the dashboard; Views/Home/Index.cshtml removed.
+- A report is proposed from the medical record's page (MedicalCommitteeReports/Create?recordId=…), so the employee is shown by name; the committee is chosen among those the clinician sits on that can sit today.
+- Members' quorum counts only sitting members' attendance; attendance is written once (guard), a report is never deleted (guard).
+
+- TerminalStatusSourceTests (PLAN-61) asserted MedicalDecisionIssuedConsumer calls the status change with «Medical»; P-8 removes the call, so it asserts the call is absent (as for the recommendation). Recorded as an adapted older test.
+- HR.Core's medical consumers no longer log the employee id beside a medical event (CodeQL cs/exposure-of-sensitive-information).
+
+- Disk: the 24-hour prune reclaimed nothing (PLAN-77's cache is ~16 h old); the old migrator image (this repo's, replaced by this build) was removed and its three build-cache records (this repo's EF-bundle steps) pruned by id: 11 → 17 GB free. Other projects' images and volumes untouched.
+- Images reused from the last build are held by plan78-hold-* containers (label com.docker.compose.project=plan78-hold).
+- Stillness: 09:05–09:20 UTC load 70–94 from the image build plus my own leftover MSBuild/VBCSCompiler nodes (stopped by build-server shutdown).
+
+- Reference check (subagent): one will-fail — a compensation amount «254321.50» did not bind under HR.Health's ar-SY culture (stock decimal binder) → [ModelBinder(HrInvariantDecimalModelBinder)] on CompensationAmount (a real user's number input would fail too); two weak checks tightened.
+- Independent review (subagent): must-fix — a draft could be edited after members voted (their votes would count for the new recommendation) → CheckEdit refuses once anyone attended, with a test; should-fix — clinical/free text [AuditRedact]; HR.Contracts log line without the employee id; two test-rewritten testdata reports of a45bd7b5 restored; nits — old retirement file withdrawn on revising a pre-governance report, Cancel needs its reason, no withdrawal on a cancelled record, director cannot confirm himself or on a closed committee; QUERY_EXPORT_INVENTORY regenerated. Left for the report: a revision of an old report (made under the old override path) can carry an effect without a consent — as P-10 is written.
+- `pwsh -File` passes a comma list as one string: the first image batch matched no service and built the migrator only; the services were re-queued with -Command.
+
 ## Open issues
 - none
 
