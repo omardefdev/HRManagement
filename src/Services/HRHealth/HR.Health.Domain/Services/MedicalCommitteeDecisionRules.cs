@@ -152,7 +152,40 @@ public static class MedicalCommitteeDecisionRules
         return null;
     }
 
+    // ---- PLAN-78 (P-10): a decision changes only by a revision decision.
+
+    public const string RevisionTargetMessage = "لا يُراجَع إلا قرار معتمد للملف الطبي نفسه";
+    public const string AlreadyRevisedMessage = "رُوجع هذا القرار من قبل؛ تُراجَع مراجعته لا هو";
+    public const string OpenRevisionMessage = "لهذا القرار مراجعة قائمة لم يُرفض: لا تُقترح مراجعة ثانية";
+    public const string MissingRevisionReasonMessage = "سبب المراجعة مطلوب";
+
+    /// <summary>
+    /// A revision names an approved report of the same record, with a reason. One revision at a time: an original with a revision that is
+    /// not rejected takes no second one, and a revised report is not revised again — its revision is. It needs no new consent: it reviews a
+    /// decision that was taken under one.
+    /// </summary>
+    public static string? CheckRevision(MedicalCommitteeReport? original, Guid recordId, bool hasOpenRevision, string? reason)
+    {
+        if (original is null || original.Status != MedicalCommitteeReportStatus.Approved || original.MedicalRecordId != recordId)
+            return RevisionTargetMessage;
+        if (original.RevisedByReportId is not null) return AlreadyRevisedMessage;
+        if (hasOpenRevision) return OpenRevisionMessage;
+        if (string.IsNullOrWhiteSpace(reason)) return MissingRevisionReasonMessage;
+        return null;
+    }
+
+    /// <summary>On the revision's approval, the original is marked revised by it (it is still approved and unrevised, or the approval fails).</summary>
+    public static string? MarkRevised(MedicalCommitteeReport original, Guid revisionId, DateTime utcNow)
+    {
+        if (original.Status != MedicalCommitteeReportStatus.Approved) return RevisionTargetMessage;
+        if (original.RevisedByReportId is not null) return AlreadyRevisedMessage;
+        original.RevisedByReportId = revisionId;
+        original.RevisedAt = utcNow;
+        return null;
+    }
+
     public static string StatusText(MedicalCommitteeReport report) =>
+        report.RevisedByReportId is not null ? "معتمد — عُدّل بقرار مراجعة" :
         report.IssuedBeforeGovernance ? $"معتمد — {PreGovernanceMark}" : report.Status switch
         {
             MedicalCommitteeReportStatus.Draft => "مسودة",

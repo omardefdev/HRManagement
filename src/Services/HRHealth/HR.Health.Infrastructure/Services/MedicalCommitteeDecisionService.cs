@@ -13,7 +13,8 @@ namespace HR.Health.Infrastructure.Services;
 /// HR.Health's own rows (the retirement file, naming its report, and the status entry); and the decision's message, staged in the bus
 /// outbox, for a retirement, limited duties, desk work and a compensation — with <c>Notes</c> empty and no clinical text. Twice, or twice
 /// at once, gives one message: the status is checked and the report's concurrency token makes the second save fail. A rejection publishes
-/// nothing.
+/// nothing. A revision's approval (P-10) also marks its original revised, withdraws the original's retirement file and stages
+/// <c>IMedicalDecisionRevised</c> — and its own <c>IMedicalDecisionIssued</c> when its recommendation has an effect.
 /// </summary>
 public sealed class MedicalCommitteeDecisionService(HealthDbContext db, IPublishEndpoint publish, TimeProvider clock)
 {
@@ -39,12 +40,31 @@ public sealed class MedicalCommitteeDecisionService(HealthDbContext db, IPublish
         if (MedicalCommitteeDecisionRules.CheckDecider(report, deciderId, consentActive, approving: true) is { } refused)
             return refused;
 
+        // PLAN-78 (P-10): a revision's approval marks its original revised (still approved and unrevised, or refused), withdraws the
+        // retirement file the original made, and stages IMedicalDecisionRevised — all in this save.
+        HR.Health.Domain.Entities.MedicalCommitteeReport? original = null;
+        if (report.RevisesReportId is Guid originalId)
+        {
+            original = await db.MedicalCommitteeReports.FirstOrDefaultAsync(r => r.Id == originalId, ct);
+            if (original is null || original.MedicalRecordId != report.MedicalRecordId)
+                return MedicalCommitteeDecisionRules.RevisionTargetMessage;
+            if (MedicalCommitteeDecisionRules.MarkRevised(original, report.Id, now) is { } notRevisable)
+                return notRevisable;
+            foreach (var file in await db.HealthRetirementRecords.Where(f => f.ReportId == originalId && f.WithdrawnAt == null).ToListAsync(ct))
+            {
+                file.WithdrawnAt = now;
+                file.WithdrawnByReportId = report.Id;
+            }
+        }
+
         report.Status = MedicalCommitteeReportStatus.Approved;
         report.DecidedBy = deciderId;
         report.DecidedByName = HealthPrivacyRules.Truncate(deciderName, HR.Health.Domain.Entities.MedicalCommitteeReport.NameMaxLength);
         report.DecidedAt = now;
 
         var employeeId = report.MedicalRecord.EmployeeId;
+        if (original is not null)
+            await PublishRevisedAsync(report, original, employeeId, now, ct);
         if (MedicalDecisionWorkflow.RequiresRetirement(report.Recommendation))
             db.HealthRetirementRecords.Add(MedicalDecisionWorkflow.CreateRetirementRecord(
                 employeeId, report.EffectiveDate ?? report.CommitteeDate, report.Id));
@@ -92,6 +112,21 @@ public sealed class MedicalCommitteeDecisionService(HealthDbContext db, IPublish
 
         return null;
     }
+
+    /// <summary>PLAN-78 (P-10): the revision's message — the revision, the original and its code, the employee, the time; no free text.</summary>
+    [StagesOutboxMessages]
+    private Task PublishRevisedAsync(
+        HR.Health.Domain.Entities.MedicalCommitteeReport revision, HR.Health.Domain.Entities.MedicalCommitteeReport original, Guid employeeId,
+        DateTime now, CancellationToken ct) =>
+        publish.Publish<IMedicalDecisionRevised>(new
+        {
+            RevisionId = revision.Id,
+            OriginalDecisionId = original.Id,
+            OriginalMedicalRef = MedicalDecisionWorkflow.MapRecommendationToMedicalRef(original.Recommendation),
+            EmployeeId = employeeId,
+            RevisedAt = now,
+            SourceSystem
+        }, ct);
 
     /// <summary>The decision's message: its code, its day, and the members its consumers read. No findings and no free text.</summary>
     [StagesOutboxMessages]

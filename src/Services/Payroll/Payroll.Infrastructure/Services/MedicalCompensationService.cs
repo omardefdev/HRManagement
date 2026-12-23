@@ -2,6 +2,7 @@ using HRManagement.MessageContracts.Events;
 using HRManagement.ServiceDefaults;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Payroll.Application.Features.ManualInputs;
 using Payroll.Domain.Entities;
 using Payroll.Domain.Enums;
 using Payroll.Domain.Services;
@@ -73,6 +74,83 @@ public sealed class MedicalCompensationService(PayrollDbContext db, TimeProvider
         if (request is null) return MedicalCompensationRequestRules.NotPendingMessage;
         var error = MedicalCompensationRequestRules.Reject(request, note, by, byName, clock.GetUtcNow().UtcDateTime);
         return error ?? await SaveAsync(ct);
+    }
+
+    public enum RevisionOutcome
+    {
+        NotCompensation = 0,
+        PlaceholderWritten = 1,
+        RequestCancelled = 2,
+        RequestAndAdjustmentCancelled = 3,
+        MarkedForAPerson = 4,
+        Untouched = 5
+    }
+
+    /// <summary>
+    /// PLAN-78 (P-10): the committee revised a compensation decision. A pending request → cancelled; an approved one whose adjustment no run
+    /// holds → the request cancelled and the adjustment rejected with the revision's note (<see cref="ManualInputApproval"/>); an adjustment a
+    /// run holds → the request marked «يحتاج قراراً» and the adjustment untouched. A revision that finds no request (its original's message
+    /// is still on its way) writes a cancelled one for that decision, so the late message opens nothing. A run that takes the adjustment at
+    /// the same time conflicts on the adjustment's token: one wins, and a retry sees what it did.
+    /// </summary>
+    public async Task<RevisionOutcome> ApplyRevisionAsync(IMedicalDecisionRevised m, Action? stageReceipt, CancellationToken ct)
+    {
+        if (!string.Equals(m.OriginalMedicalRef, MedicalCompensationRequestRules.CompensationCode, StringComparison.Ordinal))
+            return RevisionOutcome.NotCompensation;
+
+        var now = clock.GetUtcNow().UtcDateTime;
+        var note = MedicalCompensationRequestRules.RevisionNote(m.RevisionId);
+        var request = await db.MedicalCompensationRequests.FirstOrDefaultAsync(r => r.DecisionId == m.OriginalDecisionId, ct);
+        RevisionOutcome outcome;
+        if (request is null)
+        {
+            db.MedicalCompensationRequests.Add(new MedicalCompensationRequest
+            {
+                EmployeeId = m.EmployeeId,
+                DecisionId = m.OriginalDecisionId,
+                Amount = 0m,
+                DecisionDay = DateOnly.FromDateTime(m.RevisedAt),
+                Status = MedicalCompensationStatus.Cancelled,
+                CancellationReason = MedicalCompensationRequestRules.RevisionCancelReason
+            });
+            outcome = RevisionOutcome.PlaceholderWritten;
+        }
+        else if (request.Status == MedicalCompensationStatus.Pending)
+        {
+            request.Status = MedicalCompensationStatus.Cancelled;
+            request.CancellationReason = MedicalCompensationRequestRules.RevisionCancelReason;
+            outcome = RevisionOutcome.RequestCancelled;
+        }
+        else if (request.Status == MedicalCompensationStatus.Approved && !request.NeedsDecision)
+        {
+            var adjustment = request.AdjustmentId is Guid adjustmentId
+                ? await db.PayrollAdjustments.FirstOrDefaultAsync(a => a.Id == adjustmentId, ct)
+                : null;
+            if (adjustment is not null && adjustment.PayrollRunId is null)
+            {
+                request.Status = MedicalCompensationStatus.Cancelled;
+                request.CancellationReason = MedicalCompensationRequestRules.RevisionCancelReason;
+                if (adjustment.ApprovalStatus == ManualInputApprovalStatus.Approved)
+                    ManualInputApproval.RejectForRevisedMedicalDecision(adjustment, note, now);
+                outcome = RevisionOutcome.RequestAndAdjustmentCancelled;
+            }
+            else
+            {
+                request.NeedsDecision = true;
+                request.NeedsDecisionNote = MedicalCompensationRequestRules.Truncate(
+                    $"{MedicalCompensationRequestRules.NeedsDecisionPrefix} — MedicalDecision-{m.RevisionId:D}", MedicalCompensationRequest.NoteMaxLength);
+                outcome = RevisionOutcome.MarkedForAPerson;
+            }
+        }
+        else
+        {
+            outcome = RevisionOutcome.Untouched;
+        }
+
+        stageReceipt?.Invoke();
+        await db.SaveChangesAsync(ct);
+        logger.LogInformation("Medical decision {DecisionId} was revised: {Outcome}.", m.OriginalDecisionId, outcome);
+        return outcome;
     }
 
     private async Task<string?> SaveAsync(CancellationToken ct)

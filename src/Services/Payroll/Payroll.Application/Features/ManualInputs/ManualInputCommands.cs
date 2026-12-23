@@ -43,6 +43,21 @@ public static class ManualInputApproval
         deduction.DecisionNote = note;
         deduction.ApprovedAt = DateTime.UtcNow;
     }
+
+    /// <summary>
+    /// PLAN-78 (P-10): a revised medical decision's adjustment that no run holds is rejected with the revision's note — never deleted, never
+    /// one a run holds (that request is marked for a person instead). The second setter of an input's approval state outside a person's
+    /// decision, kept in this file beside PLAN-63's.
+    /// </summary>
+    public static void RejectForRevisedMedicalDecision(PayrollAdjustment adjustment, string note, DateTime utcNow)
+    {
+        ArgumentNullException.ThrowIfNull(adjustment);
+        if (adjustment.PayrollRunId is not null)
+            throw new InvalidOperationException("An adjustment a run holds is never changed by a revision.");
+        adjustment.ApprovalStatus = ManualInputApprovalStatus.Rejected;
+        adjustment.DecisionNote = note.Length <= ManualPayInputRules.DecisionNoteMaxLength ? note : note[..ManualPayInputRules.DecisionNoteMaxLength];
+        adjustment.ApprovedAt = utcNow;
+    }
 }
 
 /// <summary>The three kinds of pay input a person may enter by hand.</summary>

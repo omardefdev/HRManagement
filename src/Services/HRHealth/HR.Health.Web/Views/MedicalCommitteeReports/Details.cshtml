@@ -7,6 +7,7 @@
     var canAttend = (bool)ViewBag.CanAttend;
     var canClose = (bool)ViewBag.CanClose;
     var canDecide = (bool)ViewBag.CanDecide;
+    var canRevise = (bool)ViewBag.CanRevise;
     var quorum = ViewBag.Quorum as QuorumResult;
     var committeeName = ViewBag.CommitteeName as string;
     var clinician = User.IsInRole(HRManagement.ServiceDefaults.HrManagementRoles.HrHealthClinical);
@@ -40,6 +41,14 @@
                 }
                 else { <span>@MedicalCommitteeDecisionRules.PreGovernanceMark</span> }
             </dd>
+            @if (Model.RevisesReportId is Guid revisesId)
+            {
+                <dt class="col-sm-3">قرار مراجعة</dt><dd class="col-sm-9">يراجع <a asp-action="Details" asp-route-id="@revisesId">القرار الأصلي</a> — @(Model.RevisionReason ?? "—")</dd>
+            }
+            @if (Model.RevisedByReportId is Guid revisedById)
+            {
+                <dt class="col-sm-3">عُدّل القرار</dt><dd class="col-sm-9" data-revised-by="@revisedById">عُدّل هذا القرار بـ<a asp-action="Details" asp-route-id="@revisedById">قرار مراجعة</a> — @Html.HrDateTime(Model.RevisedAt)</dd>
+            }
             <dt class="col-sm-3">تاريخ الانعقاد</dt><dd class="col-sm-9">@Html.HrDate(Model.CommitteeDate)</dd>
             <dt class="col-sm-3">النتائج</dt><dd class="col-sm-9">@(Model.Findings ?? "—")</dd>
             <dt class="col-sm-3">التوصية</dt><dd class="col-sm-9"><span class="badge bg-info">@Html.HrEnumDisplay(Model.Recommendation)</span></dd>
@@ -113,6 +122,16 @@
             </div>
             <button type="submit" class="btn btn-primary">تسجيل الحضور والصوت</button>
         </form>
+    </div>
+</div>
+}
+
+@if (canRevise)
+{
+<div class="card" id="revise">
+    <div class="card-body">
+        <p class="text-muted mb-2">لا يتغير قرار معتمد إلا بقرار مراجعة من لجنة تنعقد اليوم، يُقترح ويُصوَّت عليه ويعتمده المدير مثل أي قرار.</p>
+        <a asp-action="Create" asp-route-revises="@Model.Id" class="btn btn-outline-primary">اقتراح قرار مراجعة</a>
     </div>
 </div>
 }

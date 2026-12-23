@@ -62,6 +62,8 @@ public class MedicalCommitteeReportsController(
         ViewBag.CanClose = clinician && MedicalCommitteeDecisionRules.CheckCloser(report, members, me, today) is null;
         ViewBag.CanDecide = director && report.Status == MedicalCommitteeReportStatus.QuorumReached
             && report.MakerId != me && report.Attendance.All(a => a.UserId != me);
+        ViewBag.CanRevise = clinician && report.Status == MedicalCommitteeReportStatus.Approved && report.RevisedByReportId is null
+            && !await db.MedicalCommitteeReports.AsNoTracking().AnyAsync(r => r.RevisesReportId == id && r.Status != MedicalCommitteeReportStatus.Rejected);
         ViewBag.Quorum = report.Status == MedicalCommitteeReportStatus.Draft && report.CommitteeId is not null
             ? MedicalCommitteeDecisionRules.EvaluateQuorum(members, report.Attendance, today)
             : null;
@@ -69,10 +71,15 @@ public class MedicalCommitteeReportsController(
         return View(report);
     }
 
-    /// <summary>The proposal's form, opened from the medical record's page (its employee shown by name).</summary>
+    /// <summary>
+    /// The proposal's form, opened from the medical record's page (its employee shown by name), or — for a revision (P-10) — from the
+    /// approved report it revises.
+    /// </summary>
     [Authorize(Policy = HrManagementPolicies.HrHealthClinical)]
-    public async Task<IActionResult> Create(Guid? recordId)
+    public async Task<IActionResult> Create(Guid? recordId, Guid? revises)
     {
+        if (revises is Guid originalId)
+            recordId = await db.MedicalCommitteeReports.AsNoTracking().Where(r => r.Id == originalId).Select(r => (Guid?)r.MedicalRecordId).FirstOrDefaultAsync();
         var record = recordId is Guid rid
             ? await db.MedicalRecords.AsNoTracking().FirstOrDefaultAsync(r => r.Id == rid && !r.IsCancelled)
             : null;
@@ -83,7 +90,7 @@ public class MedicalCommitteeReportsController(
         }
 
         await LoadFormAsync(record);
-        return View(new MedicalCommitteeReportInput { MedicalRecordId = record.Id, CommitteeDate = Today });
+        return View(new MedicalCommitteeReportInput { MedicalRecordId = record.Id, CommitteeDate = Today, RevisesReportId = revises });
     }
 
     [HttpPost]
@@ -106,8 +113,22 @@ public class MedicalCommitteeReportsController(
         var members = committee is null ? [] : await db.MedicalCommitteeMembers.AsNoTracking().Where(m => m.CommitteeId == committee.Id).ToListAsync();
         var consents = await db.MedicalConsents.AsNoTracking().Where(c => c.MedicalRecordId == record.Id).ToListAsync();
 
+        // PLAN-78 (P-10): a revision names an approved report of the same record, with a reason, and needs no new consent.
+        string? revisionError = null;
+        if (input.RevisesReportId is Guid originalId)
+        {
+            var original = await db.MedicalCommitteeReports.AsNoTracking().FirstOrDefaultAsync(r => r.Id == originalId);
+            var openRevision = await db.MedicalCommitteeReports.AsNoTracking()
+                .AnyAsync(r => r.RevisesReportId == originalId && r.Status != MedicalCommitteeReportStatus.Rejected);
+            revisionError = MedicalCommitteeDecisionRules.CheckRevision(original, record.Id, openRevision, input.RevisionReason);
+        }
+
+        var consentError = input.RevisesReportId is null && !HealthPrivacyRules.HasActiveConsent(record, consents, UtcNow)
+            ? MedicalCommitteeDecisionRules.NoConsentMessage
+            : null;
         var error = MedicalCommitteeDecisionRules.CheckProposer(committee, members, me, HealthActor.IsClinician(User), today)
-            ?? (HealthPrivacyRules.HasActiveConsent(record, consents, UtcNow) ? null : MedicalCommitteeDecisionRules.NoConsentMessage)
+            ?? revisionError
+            ?? consentError
             ?? (string.IsNullOrWhiteSpace(input.Findings) ? MedicalCommitteeDecisionRules.MissingFindingsMessage : null)
             ?? MedicalCommitteeDecisionRules.CheckDecisionFields(
                 input.Recommendation, input.EffectiveDate, input.DutyFirstDay, input.DutyReviewDay, input.CompensationAmount, input.CompensationLegalReference);
@@ -126,11 +147,25 @@ public class MedicalCommitteeReportsController(
             CommitteeId = committee!.Id,
             MakerId = me,
             IssuedBy = HealthActor.Name(User),
-            Status = MedicalCommitteeReportStatus.Draft
+            Status = MedicalCommitteeReportStatus.Draft,
+            RevisesReportId = input.RevisesReportId,
+            RevisionReason = input.RevisesReportId is null
+                ? null
+                : HealthPrivacyRules.Truncate(input.RevisionReason!.Trim(), MedicalCommitteeReport.ReasonMaxLength)
         };
         Apply(report, input, today);
         db.MedicalCommitteeReports.Add(report);
-        await db.SaveChangesAsync();
+        try
+        {
+            await db.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex) when (ConcurrencyExtensions.IsUniqueViolation(ex))
+        {
+            // Two revisions of one original at once: UX_MedicalCommitteeReports_OneOpenRevision lets one in.
+            TempData["Error"] = MedicalCommitteeDecisionRules.OpenRevisionMessage;
+            return RedirectToAction(nameof(Details), new { id = input.RevisesReportId });
+        }
+
         SensitiveDataAudit.Log(HttpContext, "HR.Health", "MedicalCommitteeReportProposed", $"ReportId={report.Id}");
         TempData["Success"] = "اقتُرح تقرير اللجنة مسودةً: يسجّل كل عضو حضوره وصوته ثم تُغلق الجلسة";
         return RedirectToAction(nameof(Details), new { id = report.Id });
