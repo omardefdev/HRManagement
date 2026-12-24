@@ -1,0 +1,56 @@
+@model Payroll.Domain.Entities.MedicalCompensationRequest
+@{
+    ViewData["Title"] = "تفاصيل طلب التعويض الطبي";
+    var canDecide = (bool)ViewBag.CanDecide;
+    var adjustment = ViewBag.Adjustment as Payroll.Domain.Entities.PayrollAdjustment;
+}
+<div class="card">
+    <div class="card-header"><h3 class="card-title mb-0">طلب التعويض الطبي</h3></div>
+    <div class="card-body">
+        <dl class="row mb-0">
+            <dt class="col-sm-3">الموظف</dt><dd class="col-sm-9"><span data-hr-employee-id="@Model.EmployeeId">جاري التحميل...</span></dd>
+            <dt class="col-sm-3">المبلغ</dt><dd class="col-sm-9">@Model.Amount.ToString("N2", System.Globalization.CultureInfo.InvariantCulture)</dd>
+            <dt class="col-sm-3">السند القانوني</dt><dd class="col-sm-9">@(Model.LegalReference ?? "—")</dd>
+            <dt class="col-sm-3">تاريخ القرار</dt><dd class="col-sm-9">@Html.HrDate(Model.DecisionDay)</dd>
+            <dt class="col-sm-3">الحالة</dt><dd class="col-sm-9" data-request-status="@((int)Model.Status)">@Html.HrEnumDisplay(Model.Status)</dd>
+            @if (Model.DecidedAt is not null)
+            {
+                <dt class="col-sm-3">القرار</dt><dd class="col-sm-9">@Html.HrUserName(Model.DecidedBy, Model.DecidedByName ?? "—") — @Html.HrDateTime(Model.DecidedAt) @(string.IsNullOrWhiteSpace(Model.DecisionNote) ? "" : "— " + Model.DecisionNote)</dd>
+            }
+            @if (adjustment is not null)
+            {
+                <dt class="col-sm-3">التسوية</dt><dd class="col-sm-9">@Html.HrEnumDisplay(adjustment.ApprovalStatus) — @(adjustment.PayrollRunId is null ? "لم يأخذها تشغيل بعد" : "أخذها تشغيل رواتب")</dd>
+            }
+            @if (!string.IsNullOrWhiteSpace(Model.CancellationReason))
+            {
+                <dt class="col-sm-3">سبب الإلغاء</dt><dd class="col-sm-9">@Model.CancellationReason</dd>
+            }
+            @if (Model.NeedsDecision)
+            {
+                <dt class="col-sm-3">يحتاج قراراً</dt><dd class="col-sm-9">@(Model.NeedsDecisionNote ?? "—")</dd>
+            }
+        </dl>
+    </div>
+    @if (canDecide)
+    {
+        <div class="card-footer d-flex flex-wrap gap-2">
+            <form asp-action="Approve" asp-route-id="@Model.Id" method="post" id="approve-compensation"
+                  data-hr-confirm="يُعتمد التعويض وتُكتب تسويته المعتمدة التي يصرفها أول تشغيل عادي. هل تريد المتابعة؟"
+                  data-hr-confirm-title="تأكيد اعتماد التعويض"
+                  data-hr-confirm-label="اعتماد التعويض">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="btn btn-success">اعتماد التعويض</button>
+            </form>
+            <form asp-action="Reject" asp-route-id="@Model.Id" method="post" class="d-flex gap-1" id="reject-compensation"
+                  data-hr-confirm="يُرفض التعويض بسببه. هل تريد المتابعة؟"
+                  data-hr-confirm-title="تأكيد رفض التعويض"
+                  data-hr-confirm-variant="danger"
+                  data-hr-confirm-label="رفض التعويض">
+                @Html.AntiForgeryToken()
+                <input type="text" name="note" class="form-control" maxlength="500" required placeholder="سبب الرفض" aria-label="سبب الرفض" />
+                <button type="submit" class="btn btn-outline-danger">رفض التعويض</button>
+            </form>
+        </div>
+    }
+</div>
+<p><a asp-action="Index">العودة للقائمة</a></p>

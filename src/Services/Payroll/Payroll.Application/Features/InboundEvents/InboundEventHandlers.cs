@@ -733,48 +733,8 @@ public class HandleTrainingCompletedHandler(IPayrollRepository repository)
     }
 }
 
-public record HandleMedicalRecommendationIssuedCommand(
-    Guid RecommendationId,
-    Guid EmployeeId,
-    string RecommendationType,
-    string Details) : IRequest;
-
-public class HandleMedicalRecommendationIssuedHandler(IPayrollRepository repository)
-    : IRequestHandler<HandleMedicalRecommendationIssuedCommand>
-{
-    public async Task Handle(HandleMedicalRecommendationIssuedCommand request, CancellationToken cancellationToken)
-    {
-        if (!MedicalCompensationRules.IsCompensationRecommendation(request.RecommendationType))
-            return;
-
-        var marker = $"MedicalRecommendation-{request.RecommendationId}";
-        var exists = await repository.PayrollAdjustments.AnyAsync(
-            a => a.EmployeeId == request.EmployeeId
-                 // PLAN-54: only a row the system wrote marks the event as handled; a manual input never suppresses it.
-                 && a.Origin == ManualInputOrigin.System
-                 && a.AdjustmentReason != null
-                 && a.AdjustmentReason.Contains(marker),
-            cancellationToken);
-        if (exists)
-            return;
-
-        var config = await repository.GetActiveConfigurationAsync(cancellationToken);
-        var amount = MedicalCompensationRules.ResolveAmount(
-            request.Details, config?.MedicalCompensationDefaultAmount ?? 0);
-
-        if (amount == 0)
-            return;
-
-        await repository.AddAsync(new PayrollAdjustment
-        {
-            EmployeeId = request.EmployeeId,
-            Amount = amount,
-            AdjustmentReason = MedicalCompensationRules.BuildAdjustmentReason(request.RecommendationId, request.Details)
-        }, cancellationToken);
-
-        await repository.SaveChangesAsync(cancellationToken);
-    }
-}
+// PLAN-78 (P-9, D-78-2): HandleMedicalRecommendationIssued is gone — a single doctor's recommendation moves no money. A compensation is a
+// committee's approved decision with an explicit amount, and a request Payroll's approver approves (MedicalCompensationService).
 
 public record MarkPayslipSentCommand(Guid SalaryLineId) : IRequest<(bool Success, string? Error)>;
 

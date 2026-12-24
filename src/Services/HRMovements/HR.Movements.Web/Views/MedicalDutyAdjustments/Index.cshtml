@@ -1,0 +1,35 @@
+@model List<HR.Movements.Domain.Entities.MedicalDutyAdjustmentRequest>
+@{ ViewData["Title"] = "التكليفات الطبية"; }
+<div class="card">
+    <div class="card-header"><h3 class="card-title mb-0">التكليفات الطبية</h3></div>
+    <div class="card-body">
+        <p class="text-muted">طلبات فتحها قرار معتمد للجنة الطبية بمهام محدودة أو عمل مكتبي. يقبلها مكتب الحركة الوظيفية أو يرفضها بسببه؛ والقبول يسجّل القرار ولا يغيّر شيئاً في سجل الموظف.</p>
+    </div>
+    <div class="card-body p-0">
+        <table class="table table-striped mb-0">
+            <thead><tr><th>الموظف</th><th>نوع التكليف</th><th>أول يوم</th><th>يوم المراجعة</th><th>الحالة</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var r in Model)
+            {
+                <tr data-request-id="@r.Id" data-decision-id="@r.DecisionId" data-request-status="@((int)r.Status)">
+                    <td><span data-hr-employee-id="@r.EmployeeId">جاري التحميل...</span></td>
+                    <td>@Html.HrEnumDisplay(r.Kind)</td>
+                    <td>@Html.HrDate(r.FirstDay)</td>
+                    <td>@Html.HrDate(r.ReviewDay, "لا يوجد")</td>
+                    <td>@Html.HrEnumDisplay(r.Status)
+                        @if (r.NeedsDecision)
+                        {
+                            <span class="badge bg-warning text-dark">يحتاج قراراً</span>
+                        }
+                    </td>
+                    <td><a asp-action="Details" asp-route-id="@r.Id" class="btn btn-sm btn-outline-info">عرض</a></td>
+                </tr>
+            }
+            @if (Model.Count == 0)
+            {
+                <tr><td colspan="6"><partial name="_HrEmptyState" model="@("لا توجد تكليفات طبية.")" /></td></tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>

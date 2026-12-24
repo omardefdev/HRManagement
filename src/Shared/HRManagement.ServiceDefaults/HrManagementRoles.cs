@@ -18,6 +18,12 @@ public static class HrManagementRoles
     /// <summary>FUN-004: clinical least-access — diagnosis/history fields.</summary>
     public const string HrHealthClinical = "hr-health-clinical";
 
+    /// <summary>
+    /// PLAN-78 (D-78-1): the occupational-health director — forms the medical committees, confirms their members, and approves or rejects
+    /// a committee's decision he neither made nor attended. Not a clinician: he reads no clinical list.
+    /// </summary>
+    public const string HrHealthDirector = "hr-health-director";
+
     public const string HrMovements = "hr-movements";
     public const string HrTraining = "hr-training";
     public const string Payroll = "payroll";
@@ -82,7 +88,7 @@ public static class HrManagementRoles
         Admin, HrCore, HrCoreSupervisory, HrCoreExecutive, HrContracts, HrHealth, HrHealthClinical, HrMovements, HrTraining,
         Payroll, PayrollProcessor, PayrollApprover, PayrollPoster, PayrollReverser, IdCard, RecordsArchive, AdminLogistics,
         ItInfra, DevAnalytics, Compliance, AuthDirectory, FileStorage, HrManagementApprover, BranchManager, HrEmployee,
-        PlatformAdmin, Auditor, HrExamMarker, WorkflowAdmin, PolicyAuthor, PolicyApprover, ErInvestigator, ErDecisionAuthority
+        PlatformAdmin, Auditor, HrExamMarker, WorkflowAdmin, PolicyAuthor, PolicyApprover, ErInvestigator, ErDecisionAuthority, HrHealthDirector
     ];
 }
 
@@ -147,6 +153,18 @@ public static class HrManagementPolicies
     public const string HrTrainingWrite = "HrTraining.Write";
     public const string HrTrainingApprove = "HrTraining.Approve";
     public const string HrHealthWrite = "HrHealth.Write";
+
+    /// <summary>
+    /// PLAN-78 (D-78-1, P-6): the occupational-health director's acts — forming a committee, confirming its members, naming its chair, and
+    /// approving or rejecting a committee's decision. That role alone, as <see cref="ComplianceAppealDecide"/> is its role alone.
+    /// </summary>
+    public const string HrHealthDirector = "HrHealth.Director";
+
+    /// <summary>
+    /// PLAN-78 (P-6): the committees' and the committee reports' pages — whoever passes <see cref="HrHealthClinical"/>, and the director.
+    /// In <c>Authorization:AdminExcludedPolicies</c> beside the clinical policy, so hr-admin is out of it outside demo mode too.
+    /// </summary>
+    public const string HrHealthCommitteeAccess = "HrHealth.CommitteeAccess";
     public const string HrHealthApprove = "HrHealth.Approve";
     public const string ComplianceWrite = "Compliance.Write";
     public const string ComplianceApprove = "Compliance.Approve";

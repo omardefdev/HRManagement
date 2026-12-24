@@ -63,9 +63,10 @@ services:
       HrAuth__BehindGateway: "true"
       # PLAN-37: service wiring from deploy/wiring/service-wiring.json, written once for every chain
       # (ProductionWiringMatrixTests); the production file adds only the mandatory secret.
+      Integration__FileStorageBaseUrl: http://file-storage-web:8080
       ServiceIdentity__ClientId: svc-hr-health
       ServiceIdentity__ClientSecret: ${SVC_HR_HEALTH_CLIENT_SECRET:-dev-svc-secret-local-only}
-      ServiceIdentity__Scope: ""
+      ServiceIdentity__Scope: file-storage.references
     depends_on:
       postgresql:
         condition: service_healthy

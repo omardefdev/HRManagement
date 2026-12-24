@@ -16,6 +16,7 @@ public class MovementsDbContext : TenantAwareDbContext
     public DbSet<TransferRequest> TransferRequests => Set<TransferRequest>();
     public DbSet<MovementNotice> MovementNotices => Set<MovementNotice>();
     public DbSet<DistributionPlan> DistributionPlans => Set<DistributionPlan>();
+    public DbSet<MedicalDutyAdjustmentRequest> MedicalDutyAdjustmentRequests => Set<MedicalDutyAdjustmentRequest>();
     public DbSet<MovementExecutionRecord> MovementExecutionRecords => Set<MovementExecutionRecord>();
     public DbSet<SecondmentRequest> SecondmentRequests => Set<SecondmentRequest>();
     public DbSet<LoanAssignmentRequest> LoanAssignmentRequests => Set<LoanAssignmentRequest>();
@@ -87,6 +88,19 @@ public class MovementsDbContext : TenantAwareDbContext
         modelBuilder.Entity<MovementNotice>(entity =>
         {
             entity.HasKey(e => e.Id);
+        });
+
+        // PLAN-78 (P-8): one medical assignment request per agency and decision; the movements office and a revision act on one row.
+        modelBuilder.Entity<MedicalDutyAdjustmentRequest>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.DecidedByName).HasMaxLength(MedicalDutyAdjustmentRequest.NameMaxLength);
+            entity.Property(e => e.DecisionNote).HasMaxLength(MedicalDutyAdjustmentRequest.NoteMaxLength);
+            entity.Property(e => e.CancellationReason).HasMaxLength(MedicalDutyAdjustmentRequest.NoteMaxLength);
+            entity.Property(e => e.NeedsDecisionNote).HasMaxLength(MedicalDutyAdjustmentRequest.NoteMaxLength);
+            entity.HasIndex(e => new { e.TenantId, e.DecisionId }).IsUnique();
+            entity.HasIndex(e => e.EmployeeId);
+            entity.ConfigureOptimisticConcurrency(this);
         });
 
         modelBuilder.Entity<DistributionPlan>(entity =>

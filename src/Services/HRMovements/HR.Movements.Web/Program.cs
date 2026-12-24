@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using HR.Movements.Infrastructure.Services;
 using HRManagement.ServiceDefaults.Tenancy;
 using Microsoft.EntityFrameworkCore;
@@ -41,6 +42,8 @@ builder.Services.AddDbContext<MovementsDbContext>((sp, options) =>
                sp.GetRequiredService<TenantIdStampInterceptor>(),
                sp.GetRequiredService<NpgsqlTenantSessionInterceptor>()));
 builder.Services.AddScoped<DbContext>(sp => sp.GetRequiredService<MovementsDbContext>());
+// PLAN-78 (P-8): the medical assignment requests' decision time.
+builder.Services.TryAddSingleton(TimeProvider.System);
 builder.Services.AddHrCoreActiveRegimeClient(builder.Configuration);
 // PLAN-50 (P-7, D-50-3): the movement approvals honour HR.Core's approval delegations (asked with this service's token, cached).
 builder.Services.AddHrCoreApprovalDelegationClient(builder.Configuration);

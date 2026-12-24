@@ -181,9 +181,10 @@ public sealed class TerminalStatusSourceTests
         Assert.Contains(("SeparationCompletedConsumer.Consume", "SeparationCompleted"), calls);
         Assert.Contains(("EmployeesController.Edit", "ManualEdit"), calls);
         Assert.Contains(("EmployeeCorrectionService.ApplyApproved", "Correction"), calls);
-        Assert.Contains(("MedicalDecisionIssuedConsumer.Consume", "Medical"), calls);
         Assert.Equal(3, calls.Count(c => c.Source == "LegalLifecycle"));
         Assert.DoesNotContain(calls, c => c.Place.StartsWith("MedicalRecommendationIssuedConsumer.", StringComparison.Ordinal));
+        // PLAN-78 (P-8, D-TBH-1): a committee's decision changes no status in HR.Core either — not even a return to work.
+        Assert.DoesNotContain(calls, c => c.Place.StartsWith("MedicalDecisionIssuedConsumer.", StringComparison.Ordinal));
     }
 
     [Fact]

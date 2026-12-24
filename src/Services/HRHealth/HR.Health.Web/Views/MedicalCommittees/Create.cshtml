@@ -1,0 +1,15 @@
+@{ ViewData["Title"] = "تشكيل لجنة طبية"; }
+<div class="card">
+    <div class="card-header"><h3 class="card-title mb-0">تشكيل لجنة طبية</h3></div>
+    <form asp-action="Create" method="post">
+        @Html.AntiForgeryToken()
+        <div class="card-body">
+            <p class="text-muted">يطلب الأطباء الانضمام من صفحة اللجنة، ثم تثبّت كل طلب بأيام العضوية وتسمّي رئيس اللجنة من المثبّتين. تنعقد اللجنة بثلاثة أعضاء مثبّتين على الأقل بينهم رئيسها.</p>
+            <div class="mb-3">
+                <label class="form-label" for="name">اسم اللجنة</label>
+                <input type="text" name="name" id="name" class="form-control" maxlength="200" required />
+            </div>
+        </div>
+        <div class="card-footer"><button type="submit" class="btn btn-primary">تشكيل اللجنة</button> <a asp-action="Index" class="btn btn-secondary">إلغاء</a></div>
+    </form>
+</div>

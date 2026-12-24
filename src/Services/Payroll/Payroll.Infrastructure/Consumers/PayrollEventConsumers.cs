@@ -433,17 +433,6 @@ public class TrainingCompletedConsumer(IMediator mediator) : IConsumer<ITraining
     }
 }
 
-public class MedicalRecommendationIssuedConsumer(IMediator mediator) : IConsumer<IMedicalRecommendationIssued>
-{
-    public async Task Consume(ConsumeContext<IMedicalRecommendationIssued> context)
-    {
-        var m = context.Message;
-        await mediator.Send(new HandleMedicalRecommendationIssuedCommand(
-            m.RecommendationId, m.EmployeeId, m.RecommendationType, m.Details),
-            context.CancellationToken);
-    }
-}
-
 /// <summary>
 /// PLAN-57 (§4, §5): payroll's consumer of the attendance handover (it replaces <c>AttendancePeriodClosedConsumer</c>, which took
 /// the first close only, ignored a zero absence and any later version, and had no inbox). Idempotent in two layers: the inbox

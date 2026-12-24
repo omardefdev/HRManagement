@@ -18,6 +18,7 @@ public class PayrollDbContext : TenantAwareDbContext
     public DbSet<AllowanceRecord> AllowanceRecords => Set<AllowanceRecord>();
     public DbSet<DeductionRecord> DeductionRecords => Set<DeductionRecord>();
     public DbSet<PayrollAdjustment> PayrollAdjustments => Set<PayrollAdjustment>();
+    public DbSet<MedicalCompensationRequest> MedicalCompensationRequests => Set<MedicalCompensationRequest>();
     public DbSet<PayrollAuditRecord> PayrollAuditRecords => Set<PayrollAuditRecord>();
     public DbSet<PaymentBatch> PaymentBatches => Set<PaymentBatch>();
     public DbSet<PaymentOrder> PaymentOrders => Set<PaymentOrder>();
@@ -398,6 +399,22 @@ public class PayrollDbContext : TenantAwareDbContext
             entity.HasIndex(e => e.TargetSourceRunId)
                   .HasDatabaseName("IX_PayrollAdjustments_TargetSourceRunId");
             // PLAN-58 (P-11): a free adjustment is taken by one run only, as a deduction and an absence row are.
+            entity.ConfigureOptimisticConcurrency(this);
+        });
+
+        // PLAN-78 (P-9): one medical compensation request per agency and decision; Payroll's approver and a revision act on one row.
+        modelBuilder.Entity<MedicalCompensationRequest>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Amount).HasPrecision(18, 2);
+            entity.Property(e => e.LegalReference).HasMaxLength(MedicalCompensationRequest.LegalReferenceMaxLength);
+            entity.Property(e => e.DecidedByName).HasMaxLength(MedicalCompensationRequest.NameMaxLength);
+            entity.Property(e => e.DecisionNote).HasMaxLength(MedicalCompensationRequest.NoteMaxLength);
+            entity.Property(e => e.CancellationReason).HasMaxLength(MedicalCompensationRequest.NoteMaxLength);
+            entity.Property(e => e.NeedsDecisionNote).HasMaxLength(MedicalCompensationRequest.NoteMaxLength);
+            entity.HasIndex(e => new { e.TenantId, e.DecisionId }).IsUnique();
+            entity.HasIndex(e => e.AdjustmentId).IsUnique().HasFilter("\"AdjustmentId\" IS NOT NULL");
+            entity.HasIndex(e => e.EmployeeId);
             entity.ConfigureOptimisticConcurrency(this);
         });
 

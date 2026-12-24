@@ -1,17 +1,20 @@
-@model HR.Health.Domain.Entities.MedicalRecord
-@{ ViewData["Title"] = "تعديل الملف الطبي"; }
+@model HR.Health.Web.Models.MedicalRecordInput
+@{
+    ViewData["Title"] = "تعديل الملف الطبي";
+    var recordId = (Guid)ViewBag.RecordId;
+    var employeeId = (Guid)ViewBag.EmployeeId;
+}
 <div class="card">
-    <form asp-action="Edit" method="post">
+    <form asp-action="Edit" asp-route-id="@recordId" method="post">
         @Html.AntiForgeryToken()
-        <input type="hidden" asp-for="Id" />
         <div class="card-body">
-            <div class="mb-3"><label asp-for="EmployeeId" class="form-label"></label><select asp-for="EmployeeId" class="form-control form-select" data-hr-picker="employee" data-placeholder="ابحث عن موظف..."><option value="">— اختر موظف —</option></select><span asp-validation-for="EmployeeId" class="text-danger"></span></div>
+            <p class="text-muted mb-3">الموظف: <span data-hr-employee-id="@employeeId">جاري التحميل...</span> — لا يُنقل الملف إلى موظف آخر، والموافقات تُسجَّل وتُسحب من صفحة الملف.</p>
             <div class="mb-3"><label asp-for="MedicalHistory" class="form-label"></label><textarea asp-for="MedicalHistory" class="form-control" rows="2"></textarea><span asp-validation-for="MedicalHistory" class="text-danger"></span></div>
             <div class="mb-3"><label asp-for="CurrentConditions" class="form-label"></label><textarea asp-for="CurrentConditions" class="form-control" rows="2"></textarea><span asp-validation-for="CurrentConditions" class="text-danger"></span></div>
             <div class="mb-3"><label asp-for="Allergies" class="form-label"></label><input asp-for="Allergies" class="form-control" /><span asp-validation-for="Allergies" class="text-danger"></span></div>
             <div class="mb-3"><label asp-for="Disabilities" class="form-label"></label><input asp-for="Disabilities" class="form-control" /><span asp-validation-for="Disabilities" class="text-danger"></span></div>
             <div class="mb-3"><label asp-for="LastExamDate" class="form-label"></label><input asp-for="LastExamDate" class="form-control" type="date" /><span asp-validation-for="LastExamDate" class="text-danger"></span></div>
         </div>
-        <div class="card-footer"><button type="submit" class="btn btn-primary">حفظ</button> <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-secondary">إلغاء</a></div>
+        <div class="card-footer"><button type="submit" class="btn btn-primary">حفظ</button> <a asp-action="Details" asp-route-id="@recordId" class="btn btn-secondary">إلغاء</a></div>
     </form>
 </div>

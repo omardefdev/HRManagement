@@ -162,7 +162,7 @@ public class MedicalDecisionIssuedConsumer(IMediator mediator, ILogger<MedicalDe
         var m = context.Message;
         if (!string.Equals(m.MedicalRef, MedicalRetirement, StringComparison.Ordinal))
         {
-            logger.LogInformation("Medical decision for employee {EmployeeId} is not a retirement: no separation is opened.", m.EmployeeId);
+            logger.LogInformation("A medical decision that is not a retirement opens no separation.");
             return;
         }
 

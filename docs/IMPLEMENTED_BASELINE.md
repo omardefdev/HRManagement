@@ -52,6 +52,9 @@
 | `IDisciplinaryAppealDecided` | `DisciplinarySanctionConsumer` | HR.Core (PLAN-76) |
 | `IDisciplinaryAppealDecided` | `DisciplinaryArchiveConsumer` | Records.Archive (PLAN-76) |
 | `IDisciplinaryAppealDecided` | `DisciplinaryDismissalAppealConsumer` | HR.Contracts (PLAN-76) |
+| `IMedicalDecisionIssued` | `MedicalDutyAdjustmentConsumer` | HR.Movements (PLAN-78: طلب تكليف طبي لمهام محدودة أو عمل مكتبي) |
+| `IMedicalDecisionIssued` | `MedicalCompensationRequestConsumer` | Payroll (PLAN-78: طلب تعويض طبي بمبلغ صريح، يحلّ محل مستهلك التوصية المنفردة) |
+| `IMedicalDecisionRevised` | `MedicalDecisionRevisedConsumer` | HR.Contracts، HR.Movements، Payroll، HR.Core (PLAN-78) |
 | `IEmployeeCreated` | `EmployeeCreatedConsumer` | HR.Contracts (قائمة تحقق P2.1 فقط عند مسار التعيين)، IT.Infra، Dev.Analytics |
 | `IHireCaseCompleted` | `HireCaseCompletedConsumer` | Records.Archive |
 | `IHireCaseCompleted` | `HireCaseCompletedDiwanConsumer` | HR.Core → `ITransactionRegisteredInDiwan` |

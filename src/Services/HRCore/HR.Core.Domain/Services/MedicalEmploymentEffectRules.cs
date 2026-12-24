@@ -1,41 +1,34 @@
-using HRManagement.SharedKernel.Enums;
-
 namespace HR.Core.Domain.Services;
 
 /// <summary>
-/// Maps medical recommendations/decisions (DFD P2.3 → P1.1) to their effect on the employee's record. PLAN-61 (§2, D-TBH-1): no medical
-/// event sets a terminal status. A medical committee's retirement opens a separation Draft in HR.Contracts and leaves a history row here,
-/// the employee still in service until the separation completes; a single doctor's recommendation opens nothing and changes no status.
-/// A committee's return to work is the one status a medical event sets (<c>Active</c>, not terminal).
+/// What HR.Core does with a medical event. PLAN-61 (§2, D-TBH-1) and PLAN-78 (P-8): it writes one history row and nothing else — no status,
+/// no employment record. The row's text is an Arabic line per code, never the code itself and never a text from the message: a separation,
+/// an assignment or a compensation is decided in the service that owns it.
 /// </summary>
 public static class MedicalEmploymentEffectRules
 {
     public const string CommitteeRetirementNote = "قرار طبي بالتقاعد — بانتظار إنهاء الخدمة";
+    public const string LimitedDutiesNote = "قرار اللجنة الطبية بمهام محدودة — بانتظار قرار الحركة الوظيفية";
+    public const string DeskWorkNote = "قرار اللجنة الطبية بعمل مكتبي — بانتظار قرار الحركة الوظيفية";
+    public const string CompensationNote = "قرار اللجنة الطبية بتعويض — بانتظار اعتماد الرواتب";
+    public const string ReturnToWorkNote = "قرار اللجنة الطبية بالعودة للعمل — لا يغيّر الحالة الوظيفية";
+    public const string OtherDecisionNote = "قرار اللجنة الطبية";
     public const string RecommendationNote = "توصية طبية — بانتظار قرار اللجنة";
+    public const string RevisionNote = "عُدّل القرار الطبي بقرار مراجعة من اللجنة الطبية";
 
-    /// <summary>A committee decision's status, if it sets one: only <c>RETURN_TO_WORK</c> → <c>Active</c>.</summary>
-    public static EmploymentStatus? ResolveStatusFromMedicalRef(string medicalRef) =>
-        medicalRef switch
-        {
-            "RETURN_TO_WORK" => EmploymentStatus.Active,
-            _ => null
-        };
+    /// <summary>The history row's line of a committee decision, by its code.</summary>
+    public static string DecisionNote(string? medicalRef) => medicalRef switch
+    {
+        "MEDICAL_RETIREMENT" => CommitteeRetirementNote,
+        "LIMITED_DUTIES" => LimitedDutiesNote,
+        "DESK_WORK" => DeskWorkNote,
+        "COMPENSATION" => CompensationNote,
+        "RETURN_TO_WORK" => ReturnToWorkNote,
+        _ => OtherDecisionNote
+    };
 
-    /// <summary>The history row's text of a committee decision that sets no status.</summary>
-    public static string DecisionNote(string medicalRef, string? detail) =>
-        medicalRef == "MEDICAL_RETIREMENT"
-            ? string.IsNullOrWhiteSpace(detail) || detail == medicalRef ? CommitteeRetirementNote : $"{CommitteeRetirementNote} — {detail}"
-            : detail ?? medicalRef;
-
-    /// <summary>The history row's text of a single doctor's recommendation (any type).</summary>
-    public static string RecommendationHistoryNote(string? detail) =>
-        string.IsNullOrWhiteSpace(detail) ? RecommendationNote : $"{RecommendationNote} — {detail}";
-
-    public static bool RequiresLimitedDutiesRecord(string recommendationType) =>
-        recommendationType == "LimitedDuties";
-
-    public static bool RequiresLimitedDutiesRecordFromRef(string medicalRef) =>
-        medicalRef == "LIMITED_DUTIES";
+    /// <summary>The history row's line of a single doctor's recommendation (any type): the details never travel into it.</summary>
+    public static string RecommendationHistoryNote() => RecommendationNote;
 
     public static string BuildHistoryMarker(string prefix, Guid referenceId) =>
         $"{prefix}:{referenceId}";

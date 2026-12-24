@@ -219,6 +219,8 @@ services:
       DataProtection__RequirePersistentKeyRing: "true"
       # PLAN-51 (D-IAM-4): mirror of appsettings.Production.json, which this Acceptance stack does not load.
       Authorization__AdminExcludedPolicies__0: "HrHealth.Clinical"
+      # PLAN-78 (P-6): the committees' pages hold the same exclusion as the clinical policy.
+      Authorization__AdminExcludedPolicies__1: "HrHealth.CommitteeAccess"
 
   hr-training-web:
     environment:

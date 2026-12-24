@@ -1,5 +1,6 @@
 using HRManagement.ServiceDefaults.Tenancy;
 using MassTransit;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.EntityFrameworkCore;
 using HRManagement.ServiceDefaults;
 using HRManagement.ServiceDefaults.Messaging;
@@ -23,6 +24,9 @@ builder.Services.AddHrOpenApi("HR.Health API");
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddTenantContext();
 builder.Services.AddHrFileUrlProvider(builder.Configuration);
+// PLAN-78 (P-4): a consent's signed document is registered with the file store before the consent is saved (svc-hr-health's one scope).
+builder.Services.AddHrFileReferenceClient(builder.Configuration);
+builder.Services.TryAddSingleton(TimeProvider.System);
 builder.Services.AddScoped<AuditSaveChangesInterceptor>();
 builder.Services.AddSignalR();
 
@@ -36,6 +40,8 @@ builder.Services.AddDbContext<HealthDbContext>((sp, options) =>
                sp.GetRequiredService<NpgsqlTenantSessionInterceptor>()));
 
 builder.Services.AddScoped<DbContext>(sp => sp.GetRequiredService<HealthDbContext>());
+// PLAN-78 (P-7): the director's approval stages the decision's message in its save (a service, not a controller).
+builder.Services.AddScoped<HR.Health.Infrastructure.Services.MedicalCommitteeDecisionService>();
 builder.Services.AddServiceMassTransit(
     builder.Configuration,
     configureOutbox: x => x.AddPostgresOutbox<HealthDbContext>(consumerOutbox: true),
@@ -96,6 +102,8 @@ app.UseAuthorization();
 
 app.MapControllerRoute(
     name: "default",
+    // PLAN-78 (P-6): the module's root is the recommendations' list, as before, for whoever passes the clinical policy; any other user
+    // of the module — the director, the non-clinical role — is sent to the dashboard (MedicalRecommendationsController.Index).
     pattern: "{controller=MedicalRecommendations}/{action=Index}/{id?}");
 
 app.MapHrHealthChecks();

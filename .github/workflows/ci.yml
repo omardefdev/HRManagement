@@ -662,10 +662,15 @@ jobs:
           # employees by HR.Core's form, eight card approvals through the inbox, three 15-second settles on the bus, a wait of up to 60 s for
           # the hire's identity item; about 10 minutes on a runner), and every older class that processes a card request now hires its
           # employee by HR.Core's form: + 15 to both limits by QA-066's rule.
+          # PLAN-78: AcTbh78MedicalDecisionTests joins prodLike:main (6 scenarios: eight hires by HR.Core's form, one by the hire path and one
+          # leaver copy, six uploads scanned, agency A's committee formed once on its pages, six decisions through their quorum and the
+          # director's approval, one payroll calculation cancelled, three 15-second settles and a 30-second wait on the bus; about 15
+          # minutes on a runner), and AC-SEP-61f's two decisions now go through the committee with two uploads (about 3 more minutes).
+          # PR #84's prodlike job took 66 min: + 20 to both limits by QA-066's rule.
           - name: prodlike
             stages: prodLike:journey,prodLike:main,prodLike:isolated,prodLike:s2s42
-            timeout: 150
-            stage_timeout: 125
+            timeout: 170
+            stage_timeout: 145
           # PLAN-62 (P-14): AC-SEP-62a..h stop Keycloak and recreate services; about 11 min alone (11m26s and 10m15s locally, twice on one
           # stack), which could take the prodlike job past 60 minutes (35m34s on PR #64, about 52 min on the night of 2026-12-04). So a
           # stage job of its own, on its own stack (group identity). QA-066's rule: the stack (~16 min locally, ~20 in CI) and the class,
@@ -705,10 +710,13 @@ jobs:
             stages: prodLike:restore
             timeout: 105
             stage_timeout: 75
+          # PLAN-78: prodlike-final waits for the folders of prodlike, whose stage now takes about 85 minutes (82 on PR #85's run, three
+          # scenarios of its main group failing fast), so its 77 cut it there before prodlike had finished. Its stage cannot end before
+          # prodlike's: its limit follows prodlike's (145) plus its own class and stack (about 5 minutes), and the job adds 25.
           - name: prodlike-final
             stages: prodLike:final
-            timeout: 102
-            stage_timeout: 77
+            timeout: 175
+            stage_timeout: 150
           - name: prodlike-policy
             stages: prodLike:pol49
             timeout: 43

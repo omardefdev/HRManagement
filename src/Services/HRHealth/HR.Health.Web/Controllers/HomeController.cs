@@ -1,14 +1,23 @@
 using System.Diagnostics;
+using HRManagement.ServiceDefaults;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using HR.Health.Web.Models;
 
 namespace HR.Health.Web.Controllers;
 
-public class HomeController : Controller
+public class HomeController(IAuthorizationService authorization) : Controller
 {
-    public IActionResult Index()
+    /// <summary>
+    /// PLAN-78 (P-6): the module's root. A clinician lands on the recommendations, where he landed before; a user of the module who does
+    /// not pass the clinical policy (the director, the non-clinical role) is sent to the module's dashboard.
+    /// </summary>
+    public async Task<IActionResult> Index()
     {
-        return View();
+        var clinical = await authorization.AuthorizeAsync(User, HttpContext, HrManagementPolicies.HrHealthClinical);
+        return clinical.Succeeded
+            ? RedirectToAction("Index", "MedicalRecommendations")
+            : RedirectToAction("Index", "Dashboard");
     }
 
     public IActionResult Privacy()
