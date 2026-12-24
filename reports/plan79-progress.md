@@ -128,6 +128,11 @@ Started (UTC): 2026-12-24T10:58:35Z
 
 ## Next step
 
-P7: commit the final report and the PR's text; if origin/main moved, merge it; `release/plan-79` from main with the feature branch
-merged `--no-ff`; the checks before the push (P-11); push with the owner's token; the PR; P-13 on the demo while CI runs; the merge.
-The E2E tours visit HR.Health only anonymously (`Fun004HealthTrainingComplianceE2ETests`, `GatewayUpstreamHealthE2ETests`): nothing to adapt.
+P7, on `release/plan-79` (main 63c48312 + the feature branch `--no-ff`, 330e8dfa; the evidence fix 5319a682). Before the push, done:
+Release build `-warnaserror` 0/0; the unit suite whole 8768/8769 (the one failure, AC-TBH-79's constant evidence, fixed and its test green);
+architecture 459/459; format clean; integration with Testcontainers 99 + 1 skipped (the migrator image's run, then run by hand with
+`HRM_MIGRATE_IMAGE=hr-migrate:local`: green); gitleaks, actionlint, forbidden, nonprod PASS; the locked restore and the scan PASS. The
+MassTransit InMemory step: 735/741 — Int037's publish timed out at load (green alone); `EstablishmentHireIntegrationTests.HirePartyCompensate`
+fails here every time (published 1, consumed 0, no fault; not the time zone) — main's build in `artifacts/plan79/main-wt` decides whether it is
+this branch's. The demo read before the push: tag 4b23f0d0acd8 (on main), the key ring's three readings pass, the inventory in
+`artifacts/plan79/demo-inventory-before.txt`, two old tags' images removed (20 GB free). Then: the report, push, PR, deploy, merge.
