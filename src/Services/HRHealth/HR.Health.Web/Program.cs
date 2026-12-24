@@ -14,6 +14,10 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Host.UseHrManagementSerilog();
 builder.AddHrProductionNetworking();
 builder.AddHrDataProtection("HR.Health.Web");
+// PLAN-79 (P-9, D-TBH-4): the clinical fields are encrypted with this ring. The host does not start without the protector set, and
+// refuses to run over protected clinical data its ring cannot read (after the ring's own guard, before the migrations and the seeds).
+builder.Services.AddHrStartupCheck<ClinicalFieldProtectionStartupCheck>();
+builder.Services.AddHrStartupCheck<ClinicalKeyRingCanary>();
 builder.AddHrOpenTelemetry();
 builder.AddHrLocalization();
 
@@ -38,6 +42,7 @@ var healthConn = builder.Configuration.GetConnectionString("HealthDb");
 builder.Services.AddDbContext<HealthDbContext>((sp, options) =>
     options.UseNpgsql(healthConn, npgsql =>
         npgsql.MigrationsAssembly(typeof(HealthDbContext).Assembly.GetName().Name))
+           .UseClinicalFieldProtection()
            .AddInterceptors(
                sp.GetRequiredService<AuditSaveChangesInterceptor>(),
                sp.GetRequiredService<TenantIdStampInterceptor>(),
@@ -58,9 +63,14 @@ builder.Services.AddHrServiceHealthChecks<HealthDbContext>(builder.Configuration
 builder.Services.AddKnownTenants<HealthDbContext>();
 
 var app = builder.Build();
+// PLAN-79 (P-9): the one protector of the clinical fields, from this host's key ring (ClinicalFieldProtection's holder).
+ClinicalFieldProtection.Configure(app.Services.GetRequiredService<Microsoft.AspNetCore.DataProtection.IDataProtectionProvider>());
 app.UseHrProductionMiddleware(app.Configuration);
 
 await app.Services.TryMigrateAsync<HealthDbContext>();
+// PLAN-79 (P-9): the clinical values stored before the encryption are protected now — after the canary, before the seeds and before the
+// host serves — in every known agency; a second start finds nothing to do. A failure stops the start.
+await ClinicalValueProtectionPass.RunAsync(app.Services, app.Logger, CancellationToken.None);
 var seedProfile = SeedProfileResolver.Resolve(app.Configuration, app.Environment);
 
 if (seedProfile != SeedProfile.None)
