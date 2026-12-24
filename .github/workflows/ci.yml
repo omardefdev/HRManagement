@@ -680,10 +680,14 @@ jobs:
           # PLAN-63 (P-13): AC-SEP-63a..h stop services and recreate hr-contracts-web, so they run alone, as the group compensation after
           # AC-SEP-62 on the same stack: 6m48s twice locally. The job, with the stack, AC-SEP-62 and AC-SEP-63, took 25m26s on PR #66's
           # first run; QA-066's rule (about 1.5 times the measured duration) gives 40.
+          # PLAN-79 (P-10): AcTbh79HealthPrivacyTests is the group health, run first on the same stack, before the two groups that stop
+          # services (5 scenarios: six hires by HR.Core's form and one leaver copy, a transfer approved and executed, agency A's committee
+          # found or formed, one decision through its quorum and the director's approval, one upload scanned; about 12 minutes on a runner).
+          # PR #85's prodlike-identity job took 30 min: about 42 with the class, so by QA-066's rule stage_timeout 63 and the job 88.
           - name: prodlike-identity
-            stages: prodLike:identity,prodLike:compensation
-            timeout: 64
-            stage_timeout: 39
+            stages: prodLike:health,prodLike:identity,prodLike:compensation
+            timeout: 88
+            stage_timeout: 63
           # PLAN-59 (P-11): the monthly payroll cycle on a prod-like stack of its own (it gives every employee of agency A a verified
           # account). QA-066's rule: about 1.5 times the measured duration — 17m25s on PR #60's first run (locally ~26 min): 27.
           - name: prodlike-cycle

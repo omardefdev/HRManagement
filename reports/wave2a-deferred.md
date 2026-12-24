@@ -107,3 +107,29 @@ one section per plan, for PLAN-83 to do once for the wave.
 9. **A committee's closing** (`MedicalCommittee.ClosedAt`): the field exists and a closed committee cannot sit, but no page closes one yet;
    the director removes its members instead.
 
+
+## PLAN-79 — health data privacy and the record's integrity (TBH-B)
+
+1. **The older server checks** (PLAN-36..78) and **the picture's baseline and comparison** after PLAN-79's deploy: PLAN-79 ran only its own
+   four checks (`AcTbh79VpsChecks.cs`) and the smoke.
+2. **`docs/PRV_001_DPIA_HEALTH.md`**: which fields are encrypted (ClinicalDataCatalog's clinical fields), by which ring (hr-health-web's own,
+   the `dp_hr_health` volume, purpose `HR.Health.Clinical.v1`), the protection of the existing values at the start and the canary that refuses
+   a start over data the ring cannot read; the consent's purpose and withdrawal reason left in clear as administrative evidence.
+3. **FUN-004's documents** (`docs/FUN_004_JOURNEY_MATRIX.md`, `docs/FUN_004_RECONCILIATION_CHECKLIST.md`, `docs/FUN_004_VERIFICATION.md`: the
+   clinical policy on the checks, the status entries and the retirement files, the accident's medical description, the branch scope, the
+   cancellation in place of the delete, one active card per provider) and **the UAT pack** (U1 on the right role: the clinician, not
+   `a-health`).
+4. **The evidence lines of the cards FUN-004, PRV-001 and SOV-003** (`docs/completion-backlog/`), naming AC-TBH-79 and the PR's run.
+5. **The rows of this plan's decisions** (D-TBH-4, D-79-1, D-79-2) in `docs/OWNER_DECISIONS_REGISTER.md`, with the rules as built that wait for
+   the owner's word (`reports/plan79-final-report.md`).
+6. **A browser journey of the buttons**: the medical description's page, the cancellations, the card's lifecycle (suspend with a reason,
+   renew, activate again), the menu as each role sees it (the acceptance class posts every form its page renders).
+7. **Removing the two deprecated members** `IMedicalDecisionIssued.Notes` and `IMedicalRecommendationIssued.Details` after their window
+   (DEP-2026-004, DEP-2026-005: earliest 2027.Q2.1), as a major change of the two contracts.
+8. **The copies the scrub did not rewrite** (P-8): the `AuditLogs` rows of HR.Core, HR.Contracts and Records.Archive that recorded a changed
+   reason, note or title, Records.Archive's export files that carried a title, and HR.Health's own audit rows of the fields that were not yet
+   redacted — counted on the demo before the deploy (`artifacts/plan79/after-push.md`); their retention is ARC-B/ARC-C's.
+9. **Scope as a property of any role** (IAM-H): a branch's clinician is restricted only by holding `branch-manager` with his unit, which
+   also opens HR.Core's branch pages to him.
+10. **The protector's holder is one per process** (`ClinicalFieldProtection`): enough for one host per process; a test process that started
+    two HR.Health hosts with two rings at once would share the last one set.

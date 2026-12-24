@@ -7,9 +7,12 @@ Started (UTC): 2026-12-24T10:58:35Z
 | Phase | Status |
 |---|---|
 | P0 | done — prompt committed, readings below, the two waits fixed |
-| P1 | pending |
-| P2 | pending |
-| P3 | pending |
+| P1 | done (28c061bb) — clinical catalog, policies, accident split, menu, guard |
+| P3 | done (376897dd) — input models, cancellation, guard deletes, card uniqueness and lifecycle (both P3 commits in one) |
+| P2 | done (1650f8f4) — filter, stances, lists, personas, reach, Tbh079HealthScopeHttpTests green with Iam052's three |
+| P4 | done (5d27f651, 38dd51e9) — guard, titles, consumer, deprecation entries; three scrub data steps green on PostgreSQL |
+| P5 | done (fafeb085, 079da9fa) — protection, canary, start-time pass, text columns; 15 PostgreSQL tests green |
+| P6 | in progress — AC-TBH-79a..e and its server checks written and compiling; AC-TBH-78a/c adapted; ci-scope (group health first in prodlike-identity), ci.yml limits 63/88, ac-ownership, OPS doc, gap-study lines, deferred list. Reference check running. Images and stack wait for AC power |
 | P4 | pending |
 | P5 | pending |
 | P6 | pending |
@@ -68,18 +71,37 @@ Started (UTC): 2026-12-24T10:58:35Z
 
 ## Decisions (with reasons)
 
+- **P3 before P2, and P3's two commits as one:** the scope's stances on controllers that still bound entities would have needed
+  throwaway key exceptions (a posted `ReportId`, a new entity's random `Id` resolved as a foreign record); the card's lifecycle and
+  the input models live in the same controller file, so they went in one commit.
+- **The accident's medical description has its own controller** (`WorkplaceAccidentMedical`, clinical, `[OrgScoped]`): the
+  administrative pages read `WorkplaceAccidentView` (a projection that never selects the clinical column). New accidents are
+  recorded administratively; a clinician adds the medical description on its page.
+- **The dashboard's clinical counts** are read and shown only to who passes the clinical policy (the guard's one named count reader).
+- **Insurance contracts and safety inspections:** reference data — `[OrgScopeNotApplicable]` on reads, `[OrgScopeCentralOnly]` on
+  their writes and forms.
+- **The provider key** of the card's uniqueness is `lower(btrim(coalesce(Provider,'')))`, a stored computed column, so the previous
+  release still writes a card.
+- **The two branch clinicians** have employees (RIF ordinal 2, ALEP ordinal 2), so DATA-DIRECTORY 69 → 71 as the prompt says.
+
 - The two waits: «Acceptance images» 25 → 40 minutes; RabbitMQ's health check timeout 20 s, 12 retries, start period 60 s
   (docker-compose.yml, which every chain extends).
 
 ## Open issues
 
 - Disk: 9 GB free — prune build cache older than 24 h before the image builds (P-2).
+- **The shared compiler server corrupts Razor parsing here** (RZ1021 on unchanged views of `main`, in HR.Health and Auth.Directory):
+  build with `-nodeReuse:false -p:UseSharedCompilation=false` after `dotnet build-server shutdown`.
 
 ## Stood still
 
-- (none yet)
+- 2026-12-24 12:34–14:27 UTC: the lid was closed and the notebook suspended (systemd-logind «Lid closed. Suspending…»; the
+  sleep:idle inhibitor does not cover the lid). It came back on battery (93 %).
+- From 2026-12-24 15:28 UTC: on battery at 33 % (falling about 30 % an hour under builds); the image build and the stack wait for AC
+  power (P-2: below 30 % no image build and no stack).
 
 ## Next step
 
-P1: the clinical table, the policies of the three controllers, the accident's medical description (entity, migration, action, page),
-the administrative models, the menu, `Tbh079ClinicalPolicyArchitectureTests`.
+P6: when on AC power (and the load below 8): `pwsh -NoProfile -File artifacts/plan79/build-images.ps1` in the background (every
+service image and the migrator, one at a time, each held by a plan79-hold container), then the prod-like stack
+(`scripts/acceptance-up.ps1 -ProdLike -NoBuild`), then the classes in P-11's order. Apply the reference check's findings first.
