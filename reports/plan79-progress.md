@@ -12,11 +12,8 @@ Started (UTC): 2026-12-24T10:58:35Z
 | P2 | done (1650f8f4) — filter, stances, lists, personas, reach, Tbh079HealthScopeHttpTests green with Iam052's three |
 | P4 | done (5d27f651, 38dd51e9) — guard, titles, consumer, deprecation entries; three scrub data steps green on PostgreSQL |
 | P5 | done (fafeb085, 079da9fa) — protection, canary, start-time pass, text columns; 15 PostgreSQL tests green |
-| P6 | in progress — AC-TBH-79a..e and its server checks written and compiling; AC-TBH-78a/c adapted; ci-scope (group health first in prodlike-identity), ci.yml limits 63/88, ac-ownership, OPS doc, gap-study lines, deferred list. Reference check: clean (no problem found). The independent review was started early (before the stack, so a product fix lands before the images). Images and stack wait for AC power |
-| P4 | pending |
-| P5 | pending |
-| P6 | pending |
-| P7 | pending |
+| P6 | done (59c50bfd, 64815487) — AC-TBH-79a..e, its server checks, AC-TBH-78a/c adapted, the lists; reference check clean; the review's 13 findings fixed or listed; every image built once after the fixes; one prod-like stack: AC-TBH-79 5/5, AC-TBH-78 + SEP-61 14/14, SEP-62 8/8, SEP-63 8/8; `down -v`; nothing committed rewritten |
+| P7 | in progress — the release branch, the checks before the push, the push, the server, the merge |
 
 ## P0 facts
 
@@ -123,12 +120,14 @@ Started (UTC): 2026-12-24T10:58:35Z
   sleep:idle inhibitor does not cover the lid). It came back on battery (93 %).
 - From 2026-12-24 15:28 UTC: on battery at 33 % (falling about 30 % an hour under builds); the image build and the stack wait for AC
   power (P-2: below 30 % no image build and no stack). 15:40 UTC: 20 %, still unplugged.
+- 2026-12-24 ~18:08 UTC: the migrator's export took the disk to 1.2 GB free; this session's own build cache (by id) and the
+  checkout's `bin/Release` (3.1 GB, rebuilt in P7) brought it back to 11 GB. Nothing else touched.
+- 2026-12-24 18:13–18:20 UTC: the first stack start failed: Keycloak took 199 s to start at load 35–42 (the stack's own fourteen
+  services starting at once) and its reconcile step's 300 s login window ran out. Waited for load < 8; the second run of
+  `acceptance-up.ps1` (no reset) came up at 18:55 UTC, verification Pass.
 
 ## Next step
 
-P6: commit the review's fixes; then `pwsh -NoProfile -Command "& artifacts/plan79/build-images.ps1 -Skip @('admin-logistics-web','auth-directory-web','compliance-web','dev-analytics-web','file-storage-web','hr-contracts-web','hr-core-web')"`
-in the background (the seven built before the fixes are held by plan79-hold containers and untouched by them), then the prod-like stack
-(`scripts/acceptance-up.ps1 -ProdLike -NoBuild`), then the classes in P-11's order (AcTbh79HealthPrivacyTests, AcTbh78MedicalDecisionTests,
-AcSep61LegalTypesSingleEntryTests, then AcSep62AccessClearanceTests and AcSep63SagaCompensationTests), `down -v`. If the session restarted,
-the independent review's result is lost: run it again (a fresh subagent with the prompt and `git diff origin/main...HEAD`). The final
-report's draft is `reports/plan79-final-report.md` (uncommitted, placeholders).
+P7: commit the final report and the PR's text; if origin/main moved, merge it; `release/plan-79` from main with the feature branch
+merged `--no-ff`; the checks before the push (P-11); push with the owner's token; the PR; P-13 on the demo while CI runs; the merge.
+The E2E tours visit HR.Health only anonymously (`Fun004HealthTrainingComplianceE2ETests`, `GatewayUpstreamHealthE2ETests`): nothing to adapt.
