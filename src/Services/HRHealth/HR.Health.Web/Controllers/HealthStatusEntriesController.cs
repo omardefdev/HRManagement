@@ -1,8 +1,9 @@
-using Microsoft.AspNetCore.Authorization;
 using HR.Health.Domain.Entities;
 using HR.Health.Infrastructure.Data;
+using HR.Health.Web.Models;
 using HRManagement.ServiceDefaults;
 using HRManagement.SharedKernel.ViewModels;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -10,57 +11,59 @@ namespace HR.Health.Web.Controllers;
 
 /// <summary>
 /// A health status entry. PLAN-79 (P-4, G-TBH-03): clinical — its notes are a clinical text, so every read and every write passes the
-/// clinical policy, and the non-clinical role reaches none of it.
+/// clinical policy, and the non-clinical role reaches none of it. PLAN-79 (P-6): its forms take input models; an edit keeps its employee.
 /// </summary>
 [Authorize(Policy = HrManagementPolicies.HrHealthClinical)]
-public class HealthStatusEntriesController(HealthDbContext db) : Controller
+public class HealthStatusEntriesController(HealthDbContext db, TimeProvider clock) : Controller
 {
     public async Task<IActionResult> Index() =>
         View(await db.HealthStatusEntries.AsNoTracking().OrderByDescending(x => x.EntryDate).Take(SearchFilterBase.MaxPageSize).ToListAsync());
 
-    public IActionResult Create() => View(new HealthStatusEntry { EntryDate = DateTime.UtcNow });
+    public IActionResult Create() => View(new HealthStatusEntryCreateInput { EntryDate = clock.GetUtcNow().UtcDateTime });
 
     [Authorize(Policy = HrManagementPolicies.HrHealthClinical)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(HealthStatusEntry model)
+    public async Task<IActionResult> Create(HealthStatusEntryCreateInput input)
     {
-        if (!ModelState.IsValid) return View(model);
-        db.HealthStatusEntries.Add(model);
+        if (!ModelState.IsValid || input.EmployeeId is not Guid employeeId) return View(input);
+        var entry = new HealthStatusEntry { EmployeeId = employeeId, CreatedBy = HealthActor.Id(User) };
+        input.ApplyTo(entry);
+        db.HealthStatusEntries.Add(entry);
         await db.SaveChangesAsync();
         TempData["Success"] = "تم تسجيل الحالة الصحية";
-        return RedirectToAction(nameof(Index));
+        return RedirectToAction(nameof(Details), new { id = entry.Id });
     }
 
     public async Task<IActionResult> Details(Guid id)
     {
-        var entry = await db.HealthStatusEntries.FirstOrDefaultAsync(x => x.Id == id);
+        var entry = await db.HealthStatusEntries.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
         if (entry is null) return NotFound();
         return View(entry);
     }
 
     public async Task<IActionResult> Edit(Guid id)
     {
-        var entry = await db.HealthStatusEntries.FindAsync(id);
+        var entry = await db.HealthStatusEntries.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
         if (entry is null) return NotFound();
-        return View(entry);
+        ViewBag.Entry = entry;
+        return View(HealthStatusEntryInput.From(entry));
     }
 
     [Authorize(Policy = HrManagementPolicies.HrHealthClinical)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(Guid id, HealthStatusEntry model)
+    public async Task<IActionResult> Edit(Guid id, HealthStatusEntryInput input)
     {
-        if (id != model.Id) return NotFound();
-        if (!ModelState.IsValid) return View(model);
-
-        var entry = await db.HealthStatusEntries.FindAsync(id);
+        var entry = await db.HealthStatusEntries.FirstOrDefaultAsync(x => x.Id == id);
         if (entry is null) return NotFound();
+        if (!ModelState.IsValid)
+        {
+            ViewBag.Entry = entry;
+            return View(input);
+        }
 
-        entry.EmployeeId = model.EmployeeId;
-        entry.EntryDate = model.EntryDate;
-        entry.StatusCode = model.StatusCode;
-        entry.Notes = model.Notes;
+        input.ApplyTo(entry);
         await db.SaveChangesAsync();
         TempData["Success"] = "تم تحديث الحالة الصحية";
         return RedirectToAction(nameof(Details), new { id });

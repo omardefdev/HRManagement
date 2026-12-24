@@ -1,9 +1,10 @@
-@model HR.Health.Domain.Entities.HealthStatusEntry
+@model HealthStatusEntryCreateInput
 @{ ViewData["Title"] = "تسجيل حالة صحية"; }
 <div class="card">
     <form asp-action="Create" method="post">
         @Html.AntiForgeryToken()
         <div class="card-body">
+            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
             <div class="mb-3"><label asp-for="EmployeeId" class="form-label"></label><select asp-for="EmployeeId" class="form-control form-select" data-hr-picker="employee" data-placeholder="ابحث عن موظف..."><option value="">— اختر موظف —</option></select><span asp-validation-for="EmployeeId" class="text-danger"></span></div>
             <div class="mb-3"><label asp-for="EntryDate" class="form-label"></label><input asp-for="EntryDate" class="form-control" type="date" /><span asp-validation-for="EntryDate" class="text-danger"></span></div>
             <div class="mb-3"><label asp-for="StatusCode" class="form-label"></label><input asp-for="StatusCode" class="form-control" /><span asp-validation-for="StatusCode" class="text-danger"></span></div>

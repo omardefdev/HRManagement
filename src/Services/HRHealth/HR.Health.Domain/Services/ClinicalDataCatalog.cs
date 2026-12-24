@@ -56,7 +56,10 @@ public static class ClinicalDataCatalog
             ["MedicalCommitteeReports", "MedicalRecords"]),
         new(typeof(PeriodicMedicalCheck),
             [nameof(PeriodicMedicalCheck.Summary), nameof(PeriodicMedicalCheck.Vitals)],
-            new Dictionary<string, string>(),
+            new Dictionary<string, string>
+            {
+                [nameof(PeriodicMedicalCheck.CancellationReason)] = "why the check was cancelled — an administrative act of the clinician",
+            },
             ["PeriodicMedicalChecks"]),
         new(typeof(HealthStatusEntry),
             [nameof(HealthStatusEntry.Notes)],
@@ -88,6 +91,7 @@ public static class ClinicalDataCatalog
                 [nameof(WorkplaceAccident.Location)] = "where it happened (D-79-1: administrative)",
                 [nameof(WorkplaceAccident.Description)] = "what happened and what was done, without medical detail (D-79-1)",
                 [nameof(WorkplaceAccident.InvestigationNotes)] = "the investigation and the prevention measures (D-79-1)",
+                [nameof(WorkplaceAccident.CancellationReason)] = "why the accident's record was cancelled — an administrative act",
             },
             [AccidentMedicalController],
             AdministrativeRecord: true),

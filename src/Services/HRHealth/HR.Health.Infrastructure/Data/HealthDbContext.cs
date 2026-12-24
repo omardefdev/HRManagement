@@ -9,6 +9,9 @@ namespace HR.Health.Infrastructure.Data;
 
 public class HealthDbContext : TenantAwareDbContext
 {
+    /// <summary>PLAN-79 (P-6): the stored column of an insurance card's provider key (InsuranceLifecycleRules.ProviderKey).</summary>
+    public const string ProviderKeyColumn = "ProviderKey";
+
     public HealthDbContext(DbContextOptions<HealthDbContext> options, ITenantContext? tenantContext = null)
         : base(options, tenantContext) { }
 
@@ -131,17 +134,35 @@ public class HealthDbContext : TenantAwareDbContext
         modelBuilder.Entity<PeriodicMedicalCheck>(entity =>
         {
             entity.HasKey(e => e.Id);
+            // PLAN-79 (P-6): cancelled, never deleted; two clinicians may act on one check at once — one wins, the other is refused.
+            entity.Property(e => e.IsCancelled).HasDefaultValue(false);
+            entity.Property(e => e.CancellationReason).HasMaxLength(HR.Health.Domain.Services.HealthRecordCancellation.ReasonMaxLength);
+            entity.ConfigureOptimisticConcurrency(this);
         });
 
         modelBuilder.Entity<InsuranceCard>(entity =>
         {
             entity.HasKey(e => e.Id);
             entity.Property(e => e.CancellationReason).HasMaxLength(500);
+            entity.Property(e => e.SuspensionReason).HasMaxLength(HR.Health.Domain.Services.InsuranceLifecycleRules.ReasonMaxLength);
 
             entity.HasOne(e => e.InsuranceContract)
                   .WithMany()
                   .HasForeignKey(e => e.InsuranceContractId)
                   .OnDelete(DeleteBehavior.SetNull);
+
+            // PLAN-79 (P-6, G-TBH-10): one active card per agency, employee and provider (a card with no provider is one provider). The
+            // provider's key is a stored column the database computes, so the previous release writes a card without knowing it; the
+            // partial unique index is the guarantee, checked statement by statement.
+            entity.Property<string>(ProviderKeyColumn)
+                  .HasMaxLength(200)
+                  .HasComputedColumnSql(HR.Health.Domain.Services.InsuranceLifecycleRules.ProviderKeySql, stored: true);
+            entity.HasIndex(nameof(InsuranceCard.TenantId), nameof(InsuranceCard.EmployeeId), ProviderKeyColumn)
+                  .HasDatabaseName("UX_InsuranceCards_OneActivePerProvider")
+                  .IsUnique()
+                  .HasFilter("\"Status\" = 1 AND NOT \"IsCancelled\"");
+            // The holder, the separation's party and the compensation may act on one card at once: one wins, the other is refused.
+            entity.ConfigureOptimisticConcurrency(this);
         });
 
         modelBuilder.Entity<HealthStatusEntry>(entity =>
@@ -189,6 +210,9 @@ public class HealthDbContext : TenantAwareDbContext
         modelBuilder.Entity<InsuranceContract>(entity =>
         {
             entity.HasKey(e => e.Id);
+            entity.Property(e => e.IsCancelled).HasDefaultValue(false);
+            entity.Property(e => e.CancellationReason).HasMaxLength(HR.Health.Domain.Services.HealthRecordCancellation.ReasonMaxLength);
+            entity.ConfigureOptimisticConcurrency(this);
         });
 
         modelBuilder.Entity<WorkplaceAccident>(entity =>
@@ -196,6 +220,9 @@ public class HealthDbContext : TenantAwareDbContext
             entity.HasKey(e => e.Id);
             entity.HasIndex(e => e.EmployeeId);
             entity.HasIndex(e => e.AccidentDate);
+            entity.Property(e => e.IsCancelled).HasDefaultValue(false);
+            entity.Property(e => e.CancellationReason).HasMaxLength(HR.Health.Domain.Services.HealthRecordCancellation.ReasonMaxLength);
+            entity.ConfigureOptimisticConcurrency(this);
         });
 
         modelBuilder.Entity<SafetyInspection>(entity =>

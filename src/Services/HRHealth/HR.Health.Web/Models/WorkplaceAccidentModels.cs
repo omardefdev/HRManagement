@@ -37,6 +37,11 @@ public sealed class WorkplaceAccidentView
     [Display(Name = "إجراءات التحقيق والوقاية")]
     public string? InvestigationNotes { get; init; }
 
+    public bool IsCancelled { get; init; }
+
+    [Display(Name = "سبب الإلغاء")]
+    public string? CancellationReason { get; init; }
+
     /// <summary>The page's line where the description moved to the clinical section.</summary>
     public const string MovedDescriptionNote = "نُقل الوصف إلى القسم السريري";
 
@@ -52,6 +57,8 @@ public sealed class WorkplaceAccidentView
         Severity = a.Severity,
         RelatedSickLeaveDays = a.RelatedSickLeaveDays,
         InvestigationNotes = a.InvestigationNotes,
+        IsCancelled = a.IsCancelled,
+        CancellationReason = a.CancellationReason,
     };
 }
 

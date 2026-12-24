@@ -1,4 +1,5 @@
 using HR.Health.Domain.Entities;
+using HR.Health.Domain.Services;
 using HR.Health.Infrastructure.Data;
 using HR.Health.Web.Models;
 using HRManagement.ServiceDefaults;
@@ -33,6 +34,12 @@ public class WorkplaceAccidentMedicalController(HealthDbContext db) : Controller
     {
         var accident = await db.WorkplaceAccidents.FirstOrDefaultAsync(x => x.Id == id);
         if (accident is null) return NotFound();
+        if (accident.IsCancelled)
+        {
+            TempData["Error"] = HealthRecordCancellation.CancelledRecordMessage;
+            return RedirectToAction(nameof(Edit), new { id });
+        }
+
         if (!ModelState.IsValid)
         {
             ViewBag.Accident = await ViewOfAsync(id);
@@ -40,7 +47,16 @@ public class WorkplaceAccidentMedicalController(HealthDbContext db) : Controller
         }
 
         accident.MedicalDescription = string.IsNullOrWhiteSpace(input.MedicalDescription) ? null : input.MedicalDescription.Trim();
-        await db.SaveChangesAsync();
+        try
+        {
+            await db.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            TempData["Error"] = ConcurrencyConflictMessages.StaleWrite;
+            return RedirectToAction(nameof(Edit), new { id });
+        }
+
         SensitiveDataAudit.Log(HttpContext, "HR.Health", "AccidentMedicalDescriptionUpdated", $"AccidentId={id}");
         TempData["Success"] = "حُفظ الوصف الطبي للحادث";
         return RedirectToAction(nameof(Edit), new { id });

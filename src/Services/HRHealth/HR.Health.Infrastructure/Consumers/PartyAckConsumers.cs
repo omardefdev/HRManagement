@@ -96,19 +96,17 @@ public class SeparationPartyAckConsumer(HealthDbContext db)
 
 
 
-        foreach (var card in cards)
-
-        {
-
-            card.IsCancelled = false;
-
-            card.CancelledAt = null;
-
-            card.CancellationReason = null;
-
-            card.Status = InsuranceCardStatus.Active;
-
-        }
+        // PLAN-79 (P-6): one active card per provider — where the employee holds another active card of a provider by now, the card comes
+        // back suspended with the duplicate's reason (and so does every card but the newest when several of one provider come back).
+        var restored = cards.Select(c => c.Id).ToHashSet();
+        var activeProviders = (await db.InsuranceCards.AsNoTracking()
+                .Where(c => c.EmployeeId == employeeId && !c.IsCancelled && c.Status == InsuranceCardStatus.Active)
+                .Select(c => new { c.Id, c.Provider })
+                .ToListAsync(context.CancellationToken))
+            .Where(c => !restored.Contains(c.Id))
+            .Select(c => InsuranceLifecycleRules.ProviderKey(c.Provider))
+            .ToHashSet(StringComparer.Ordinal);
+        InsuranceLifecycleRules.Restore(cards, activeProviders);
 
 
 

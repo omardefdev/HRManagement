@@ -1,6 +1,7 @@
 using HRManagement.ServiceDefaults;
 using Microsoft.AspNetCore.Authorization;
 using HR.Health.Domain.Entities;
+using HR.Health.Domain.Services;
 using HR.Health.Infrastructure.Data;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -14,7 +15,7 @@ namespace HR.Health.Web.Controllers;
 /// day, its place, its kind and what was done; its pages read <see cref="WorkplaceAccidentView"/>, which carries no clinical field. The
 /// medical description is the clinical page's (<see cref="WorkplaceAccidentMedicalController"/>). An edit keeps the accident's employee.
 /// </summary>
-public class WorkplaceSafetyController(HealthDbContext db) : Controller
+public class WorkplaceSafetyController(HealthDbContext db, TimeProvider clock) : Controller
 {
     public async Task<IActionResult> Index() =>
         View(await db.WorkplaceAccidents.AsNoTracking()
@@ -24,7 +25,7 @@ public class WorkplaceSafetyController(HealthDbContext db) : Controller
             .ToListAsync());
 
     public IActionResult Create() =>
-        View(new WorkplaceAccidentCreateInput { AccidentDate = DateOnly.FromDateTime(DateTime.UtcNow) });
+        View(new WorkplaceAccidentCreateInput { AccidentDate = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime) });
 
     [Authorize(Policy = HrManagementPolicies.HrHealthWrite)]
     [HttpPost]
@@ -51,6 +52,12 @@ public class WorkplaceSafetyController(HealthDbContext db) : Controller
     {
         var accident = await ViewOfAsync(id);
         if (accident is null) return NotFound();
+        if (accident.IsCancelled)
+        {
+            TempData["Error"] = HealthRecordCancellation.CancelledRecordMessage;
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
         ViewBag.Accident = accident;
         return View(WorkplaceAccidentInput.From(accident));
     }
@@ -62,6 +69,12 @@ public class WorkplaceSafetyController(HealthDbContext db) : Controller
     {
         var accident = await db.WorkplaceAccidents.FirstOrDefaultAsync(x => x.Id == id);
         if (accident is null) return NotFound();
+        if (accident.IsCancelled)
+        {
+            TempData["Error"] = HealthRecordCancellation.CancelledRecordMessage;
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
         if (!ModelState.IsValid)
         {
             ViewBag.Accident = await ViewOfAsync(id);
@@ -69,7 +82,7 @@ public class WorkplaceSafetyController(HealthDbContext db) : Controller
         }
 
         input.ApplyTo(accident);
-        await db.SaveChangesAsync();
+        if (!await TrySaveAsync()) return RedirectToAction(nameof(Details), new { id });
         TempData["Success"] = "تم تحديث الحادث";
         return RedirectToAction(nameof(Details), new { id });
     }
@@ -77,16 +90,22 @@ public class WorkplaceSafetyController(HealthDbContext db) : Controller
     private Task<WorkplaceAccidentView?> ViewOfAsync(Guid id) =>
         db.WorkplaceAccidents.AsNoTracking().Where(x => x.Id == id).Select(WorkplaceAccidentView.Projection).FirstOrDefaultAsync();
 
+    /// <summary>PLAN-79 (P-6): the accident is cancelled with its reason, never deleted; it stays in the list, marked «ملغى».</summary>
     [Authorize(Policy = HrManagementPolicies.HrHealthWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Delete(Guid id)
+    public async Task<IActionResult> Cancel(Guid id, string? reason)
     {
-        var accident = await db.WorkplaceAccidents.FindAsync(id);
+        var accident = await db.WorkplaceAccidents.FirstOrDefaultAsync(x => x.Id == id);
         if (accident is null) return NotFound();
-        db.WorkplaceAccidents.Remove(accident);
-        await db.SaveChangesAsync();
-        TempData["Success"] = "تم حذف الحادث";
+        if (HealthRecordCancellation.Cancel(accident, reason, clock.GetUtcNow().UtcDateTime) is { } error)
+        {
+            TempData["Error"] = error;
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        if (!await TrySaveAsync()) return RedirectToAction(nameof(Details), new { id });
+        TempData["Success"] = "أُلغي سجل الحادث بسببه، ولا يُحذف";
         return RedirectToAction(nameof(Index));
     }
 
@@ -96,11 +115,11 @@ public class WorkplaceSafetyController(HealthDbContext db) : Controller
     [Authorize(Policy = HrManagementPolicies.HrHealthWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> CreateInspection(SafetyInspection model)
+    public async Task<IActionResult> CreateInspection(SafetyInspectionInput input)
     {
         if (ModelState.IsValid)
         {
-            db.SafetyInspections.Add(model);
+            db.SafetyInspections.Add(input.ToEntity());
             await db.SaveChangesAsync();
             TempData["Success"] = "تم تسجيل التفتيش";
         }
@@ -117,11 +136,11 @@ public class WorkplaceSafetyController(HealthDbContext db) : Controller
     [Authorize(Policy = HrManagementPolicies.HrHealthWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> CreateFirstAid(FirstAidTrainingRecord model)
+    public async Task<IActionResult> CreateFirstAid(FirstAidTrainingInput input)
     {
         if (ModelState.IsValid)
         {
-            db.FirstAidTrainingRecords.Add(model);
+            db.FirstAidTrainingRecords.Add(input.ToEntity());
             await db.SaveChangesAsync();
             TempData["Success"] = "تم تسجيل تدريب الإسعافات";
         }
@@ -130,5 +149,19 @@ public class WorkplaceSafetyController(HealthDbContext db) : Controller
             TempData["Error"] = "تعذّر حفظ السجل — تحقق من الحقول";
         }
         return RedirectToAction(nameof(FirstAid));
+    }
+
+    private async Task<bool> TrySaveAsync()
+    {
+        try
+        {
+            await db.SaveChangesAsync();
+            return true;
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            TempData["Error"] = ConcurrencyConflictMessages.StaleWrite;
+            return false;
+        }
     }
 }
