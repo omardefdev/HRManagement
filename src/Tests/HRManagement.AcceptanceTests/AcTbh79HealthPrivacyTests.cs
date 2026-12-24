@@ -69,7 +69,7 @@ public class AcTbh79HealthPrivacyTests
     }
 
     /// <summary>HR.Health's snapshot of the employee's unit is <paramref name="unit"/>, within the window.</summary>
-    private static async Task UnitAsync(Guid employee, Guid unit)
+    private static async Task<string> UnitAsync(Guid employee, Guid unit)
     {
         var deadline = DateTime.UtcNow + Window;
         string seen;
@@ -77,6 +77,7 @@ public class AcTbh79HealthPrivacyTests
                != unit.ToString("D") && DateTime.UtcNow < deadline)
             await Task.Delay(TimeSpan.FromSeconds(3));
         Assert.True(seen == unit.ToString("D"), $"HR.Health's snapshot of {employee:D} is {seen}, not {unit:D}, after {Window.TotalSeconds:0} s.");
+        return seen;
     }
 
     private static async Task<Guid> IdAsync(string sql, string what)
@@ -164,7 +165,8 @@ public class AcTbh79HealthPrivacyTests
         Assert.Equal(HttpStatusCode.OK, checkStatus);
         Assert.True(checkHtml.Contains(summary, StringComparison.Ordinal), "The check's page does not show its summary to the branch's clinician.");
         Assert.True(medicalHtml.Contains(medical, StringComparison.Ordinal), "The accident's clinical page does not show its medical description.");
-        Assert.Equal(("listed", "listed"), (Contains(br1Checks, check), Contains(br1Entries, entry)));
+        var br1Lists = (checks: Contains(br1Checks, check), entries: Contains(br1Entries, entry));
+        Assert.Equal(("listed", "listed"), br1Lists);
 
         // The non-clinical role: no check, no status entry, no retirement file; the accident's page without its medical description.
         var nonClinical = new
@@ -208,8 +210,10 @@ public class AcTbh79HealthPrivacyTests
         var (_, br2Entries) = await OpenAsync(Br2Clinician, "ui/hr-health/HealthStatusEntries");
         var br2Lists = (Contains(br2Checks, check), Contains(br2Records, record), Contains(br2Entries, entry));
         Assert.Equal(Enumerable.Repeat(HttpStatusCode.NotFound, 4), new[] { foreign.record, foreign.check, foreign.edit, foreign.create });
-        Assert.Equal(checkRow, await RowAsync("PeriodicMedicalChecks", check));
-        Assert.Equal(checksOfEmployee, await HealthCount($"SELECT count(*) FROM \"PeriodicMedicalChecks\" WHERE \"EmployeeId\"='{employee:D}';"));
+        var checkRowAfter = await RowAsync("PeriodicMedicalChecks", check);
+        var checksOfEmployeeAfter = await HealthCount($"SELECT count(*) FROM \"PeriodicMedicalChecks\" WHERE \"EmployeeId\"='{employee:D}';");
+        Assert.Equal(checkRow, checkRowAfter);
+        Assert.Equal(checksOfEmployee, checksOfEmployeeAfter);
         Assert.Equal(("absent", "absent", "absent"), br2Lists);
 
         // A restricted clinician on the committees' pages and the overrides: central only.
@@ -227,9 +231,18 @@ public class AcTbh79HealthPrivacyTests
             check,
             entry,
             accident,
-            branchClinician = new { recordPage = (int)recordPage, checkPage = (int)checkStatus, lists = "listed" },
+            branchClinician = new { recordPage = (int)recordPage, checkPage = (int)checkStatus, lists = new { br1Lists.checks, br1Lists.entries } },
             nonClinical = new { nonClinical.check, nonClinical.checks, nonClinical.entries, nonClinical.retirements, nonClinical.medical, accident = (int)accidentStatus, descriptionShown },
-            otherBranch = new { foreign.record, foreign.check, foreign.edit, foreign.create, unchanged = true, lists = br2Lists },
+            otherBranch = new
+            {
+                foreign.record,
+                foreign.check,
+                foreign.edit,
+                foreign.create,
+                checkRowUnchanged = checkRowAfter == checkRow,
+                checksOfEmployee = new { before = checksOfEmployee, after = checksOfEmployeeAfter },
+                lists = new { checks = br2Lists.Item1, records = br2Lists.Item2, entries = br2Lists.Item3 }
+            },
             centralOnly = central
         });
         s.Steps("""
@@ -273,7 +286,7 @@ public class AcTbh79HealthPrivacyTests
             await AcMov72ConflictGateTests.ExecuteTransferAsync(movements, "79b-execute", transfer);
         }
 
-        await UnitAsync(employee, AcceptanceSeedIds.Br2OrgUnitId);
+        var unit = await UnitAsync(employee, AcceptanceSeedIds.Br2OrgUnitId);
         var after = new
         {
             br2Record = await StatusAsync(s.Recorder, "after-br2-record", Br2Clinician, RecordPage(record)),
@@ -288,7 +301,7 @@ public class AcTbh79HealthPrivacyTests
             (after.br2Record, after.br2Check, after.br1Record, after.br1Check));
         Assert.Equal(("listed", "absent"), lists);
 
-        s.Checks(new { employee, record, check, unit = AcceptanceSeedIds.Br2OrgUnitId, after, lists });
+        s.Checks(new { employee, record, check, unit, after, lists = new { lists.br2, lists.br1 } });
         s.Steps("""
             1. central-a hires an employee in the first branch; acc-a-clinician-br1 records a periodic check; the first branch's clinician opens
                the record (200) and the second's does not (404).
@@ -365,7 +378,18 @@ public class AcTbh79HealthPrivacyTests
             Assert.Equal("t", draftReason);
             Assert.Equal((1L, 1L), archiveItems);
             Assert.Equal(0L, textsOutside);
-            checks = new { committee, employee, report, recommendation, separation, coreRows, draftReasonFromTheMessage = draftReason != "t", archiveItems, textsOutside };
+            checks = new
+            {
+                committee,
+                employee,
+                report,
+                recommendation,
+                separation,
+                coreRows = new { decision = coreRows.Item1, recommendation = coreRows.Item2 },
+                draftReasonFromTheMessage = draftReason != "t",
+                archiveItems = new { decision = archiveItems.Item1, recommendation = archiveItems.Item2 },
+                textsOutside
+            };
         }
         finally
         {
@@ -428,7 +452,17 @@ public class AcTbh79HealthPrivacyTests
         Assert.Equal((true, true), shown);
         Assert.NotEqual(before, lastExam);
         Assert.Equal(("true|true", true), kept);
-        s.Checks(new { employee, record, check, protectedWithoutTheText = stored, pagesShowTheTexts = shown, editPageHoldsTheText = editShowsText.Item1, lastExamChanged = before != lastExam, historyKept = kept });
+        s.Checks(new
+        {
+            employee,
+            record,
+            check,
+            protectedWithoutTheText = new { history = stored.Item1, vitals = stored.Item2 },
+            pagesShowTheTexts = new { record = shown.Item1, check = shown.Item2 },
+            editPageHoldsTheText = new { text = editShowsText.Item1, protectedValue = editShowsText.Item2 },
+            lastExamChanged = before != lastExam,
+            historyKept = new { protectedWithoutTheText = kept.Item1, shown = kept.Item2 }
+        });
         s.Steps("""
             1. central-a hires an employee; a-clinician writes a medical history on his record and records a check with vitals, both texts made up.
             2. hr_health_db: each value starts as a protected value and holds none of the text (the evidence records the two booleans only).
@@ -578,9 +612,25 @@ public class AcTbh79HealthPrivacyTests
                 employee,
                 other,
                 contract = new { contract, withoutReason, contractCancelled, contractListed },
-                cancellations = new { check = cancelledCheck, accident = cancelledAccident, cancellations, stillListed },
-                cards = new { first, second, secondActivation, activeEdit = (int)activeEdit, activeUnchanged, renewed, suspended, reactivated },
-                keepTheirEmployee = new { check, accident, card = second, entry, retirement, owners, edited }
+                cancellations = new
+                {
+                    check = cancelledCheck,
+                    accident = cancelledAccident,
+                    cancelled = new { check = cancellations.Item1, accident = cancellations.Item2 },
+                    stillListed = new { check = stillListed.Item1, accident = stillListed.Item2 }
+                },
+                cards = new
+                {
+                    first,
+                    second,
+                    secondActivation = new { first = secondActivation.Item1, second = secondActivation.Item2, refusalShown = secondActivation.Item3 },
+                    activeEdit = (int)activeEdit,
+                    activeUnchanged,
+                    renewed,
+                    suspended,
+                    reactivated
+                },
+                keepTheirEmployee = new { check, accident, card = second, entry, retirement, owners, edited = new { location = edited.Item1, statusCode = edited.Item2 } }
             };
         }
         finally
