@@ -185,4 +185,28 @@ public sealed class Tbh079ClinicalPolicyArchitectureTests
             Assert.All(entity.AdministrativeTextFields, kv => Assert.False(string.IsNullOrWhiteSpace(kv.Value), $"{entity.EntityType.Name}.{kv.Key}: no reason"));
         }
     }
+
+    /// <summary>PLAN-79 (P-9): a clinical field is a protected value in the database — nothing filters, sorts or groups by one.</summary>
+    [Fact]
+    public void Nothing_searches_or_sorts_by_a_clinical_field()
+    {
+        var fields = ClinicalDataCatalog.Entities.SelectMany(e => e.ClinicalFields).ToHashSet(StringComparer.Ordinal);
+        var call = new Regex(@"\.(Where|OrderBy|OrderByDescending|ThenBy|ThenByDescending|GroupBy|Any|All|Count|First|FirstOrDefault|Single|SingleOrDefault|Min|Max)(Async)?\(\s*(?<p>\w+)\s*=>(?<body>[^;]*?)\)\s*[;.)\n]");
+        var offenders = new List<string>();
+        var root = Path.Combine(RepoPaths.Root, "src", "Services", "HRHealth");
+        foreach (var file in Directory.GetFiles(root, "*.cs", SearchOption.AllDirectories)
+                     .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                                 && !f.Contains($"{Path.DirectorySeparatorChar}Migrations{Path.DirectorySeparatorChar}", StringComparison.Ordinal)))
+        {
+            foreach (Match m in call.Matches(System.IO.File.ReadAllText(file)))
+            {
+                var parameter = m.Groups["p"].Value;
+                foreach (Match used in Regex.Matches(m.Groups["body"].Value, $@"\b{parameter}\.(\w+)"))
+                    if (fields.Contains(used.Groups[1].Value))
+                        offenders.Add($"{Path.GetFileName(file)}: .{m.Groups[1].Value}(… {parameter}.{used.Groups[1].Value} …)");
+            }
+        }
+
+        Assert.True(offenders.Count == 0, "A query filters, sorts or groups by a clinical field (a protected value): " + string.Join("; ", offenders));
+    }
 }

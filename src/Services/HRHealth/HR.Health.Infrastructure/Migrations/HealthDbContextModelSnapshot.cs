@@ -36,8 +36,7 @@ namespace HR.Health.Infrastructure.Migrations
 
                     b.Property<string>("Reason")
                         .IsRequired()
-                        .HasMaxLength(1000)
-                        .HasColumnType("character varying(1000)");
+                        .HasColumnType("text");
 
                     b.Property<Guid>("RecommendationId")
                         .HasColumnType("uuid");
@@ -46,8 +45,7 @@ namespace HR.Health.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("ReviewNote")
-                        .HasMaxLength(1000)
-                        .HasColumnType("character varying(1000)");
+                        .HasColumnType("text");
 
                     b.Property<int?>("ReviewOutcome")
                         .HasColumnType("integer");
@@ -598,8 +596,7 @@ namespace HR.Health.Infrastructure.Migrations
                         .HasColumnType("integer");
 
                     b.Property<string>("RejectionReason")
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)");
+                        .HasColumnType("text");
 
                     b.Property<string>("RelatedDocuments")
                         .HasColumnType("text");
@@ -614,8 +611,7 @@ namespace HR.Health.Infrastructure.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<string>("RevisionReason")
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)");
+                        .HasColumnType("text");
 
                     b.Property<DateTime?>("SessionClosedAt")
                         .HasColumnType("timestamp with time zone");
