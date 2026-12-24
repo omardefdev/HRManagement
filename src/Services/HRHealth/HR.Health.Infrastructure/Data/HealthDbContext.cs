@@ -9,8 +9,18 @@ namespace HR.Health.Infrastructure.Data;
 
 public class HealthDbContext : TenantAwareDbContext
 {
+    /// <summary>PLAN-79 (P-6): the stored column of an insurance card's provider key (InsuranceLifecycleRules.ProviderKey).</summary>
+    public const string ProviderKeyColumn = "ProviderKey";
+
+    private readonly bool _protectClinicalFields;
+
     public HealthDbContext(DbContextOptions<HealthDbContext> options, ITenantContext? tenantContext = null)
-        : base(options, tenantContext) { }
+        : base(options, tenantContext)
+    {
+        // PLAN-79 (P-9): only the host's contexts protect the clinical fields; the migrator's, the design-time factory's and a test's
+        // read and write what they are given (their options carry no ClinicalFieldProtectionExtension, so EF builds them another model).
+        _protectClinicalFields = ClinicalFieldProtection.IsEnabledFor(options);
+    }
 
     public DbSet<MedicalRecord> MedicalRecords => Set<MedicalRecord>();
     public DbSet<MedicalConsent> MedicalConsents => Set<MedicalConsent>();
@@ -107,8 +117,6 @@ public class HealthDbContext : TenantAwareDbContext
             entity.Property(e => e.CompensationAmount).HasPrecision(18, 2);
             entity.Property(e => e.CompensationLegalReference).HasMaxLength(MedicalCommitteeReport.LegalReferenceMaxLength);
             entity.Property(e => e.DecidedByName).HasMaxLength(MedicalCommitteeReport.NameMaxLength);
-            entity.Property(e => e.RejectionReason).HasMaxLength(MedicalCommitteeReport.ReasonMaxLength);
-            entity.Property(e => e.RevisionReason).HasMaxLength(MedicalCommitteeReport.ReasonMaxLength);
             entity.HasIndex(e => e.CommitteeId);
             entity.HasIndex(e => e.Status);
             // PLAN-78 (P-10): one revision at a time — an original takes no second revision while one is not rejected.
@@ -131,22 +139,42 @@ public class HealthDbContext : TenantAwareDbContext
         modelBuilder.Entity<PeriodicMedicalCheck>(entity =>
         {
             entity.HasKey(e => e.Id);
+            // PLAN-79 (P-6): cancelled, never deleted; two clinicians may act on one check at once — one wins, the other is refused.
+            entity.Property(e => e.IsCancelled).HasDefaultValue(false);
+            entity.Property(e => e.CancellationReason).HasMaxLength(HR.Health.Domain.Services.HealthRecordCancellation.ReasonMaxLength);
+            entity.ConfigureOptimisticConcurrency(this);
         });
 
         modelBuilder.Entity<InsuranceCard>(entity =>
         {
             entity.HasKey(e => e.Id);
             entity.Property(e => e.CancellationReason).HasMaxLength(500);
+            entity.Property(e => e.SuspensionReason).HasMaxLength(HR.Health.Domain.Services.InsuranceLifecycleRules.ReasonMaxLength);
 
             entity.HasOne(e => e.InsuranceContract)
                   .WithMany()
                   .HasForeignKey(e => e.InsuranceContractId)
                   .OnDelete(DeleteBehavior.SetNull);
+
+            // PLAN-79 (P-6, G-TBH-10): one active card per agency, employee and provider (a card with no provider is one provider). The
+            // provider's key is a stored column the database computes, so the previous release writes a card without knowing it; the
+            // partial unique index is the guarantee, checked statement by statement.
+            entity.Property<string>(ProviderKeyColumn)
+                  .HasColumnType("text")
+                  .HasComputedColumnSql(HR.Health.Domain.Services.InsuranceLifecycleRules.ProviderKeySql, stored: true);
+            entity.HasIndex(nameof(InsuranceCard.TenantId), nameof(InsuranceCard.EmployeeId), ProviderKeyColumn)
+                  .HasDatabaseName("UX_InsuranceCards_OneActivePerProvider")
+                  .IsUnique()
+                  .HasFilter("\"Status\" = 1 AND NOT \"IsCancelled\"");
+            // The holder, the separation's party and the compensation may act on one card at once: one wins, the other is refused.
+            entity.ConfigureOptimisticConcurrency(this);
         });
 
         modelBuilder.Entity<HealthStatusEntry>(entity =>
         {
             entity.HasKey(e => e.Id);
+            // PLAN-79 (review): two clinicians may edit one entry at once — one wins, the other is refused.
+            entity.ConfigureOptimisticConcurrency(this);
         });
 
         modelBuilder.Entity<MedicalRecommendation>(entity =>
@@ -158,10 +186,9 @@ public class HealthDbContext : TenantAwareDbContext
         modelBuilder.Entity<EmergencyOverride>(entity =>
         {
             entity.HasKey(e => e.Id);
-            entity.Property(e => e.Reason).HasMaxLength(EmergencyOverride.ReasonMaxLength).IsRequired();
+            entity.Property(e => e.Reason).IsRequired();
             entity.Property(e => e.UsedByName).HasMaxLength(EmergencyOverride.NameMaxLength);
             entity.Property(e => e.ReviewedByName).HasMaxLength(EmergencyOverride.NameMaxLength);
-            entity.Property(e => e.ReviewNote).HasMaxLength(EmergencyOverride.ReasonMaxLength);
             entity.HasIndex(e => e.RecommendationId).IsUnique();
             entity.HasIndex(e => e.ReviewDueAt);
             entity.HasOne(e => e.Recommendation)
@@ -176,6 +203,8 @@ public class HealthDbContext : TenantAwareDbContext
         {
             entity.HasKey(e => e.Id);
             entity.HasIndex(e => e.ReportId);
+            // PLAN-79 (review): two clinicians, or a clinician and the committee's revision, may change one file at once — one wins.
+            entity.ConfigureOptimisticConcurrency(this);
         });
 
         // PLAN-78 (P-7): one presence and vote per member and report, written once (MedicalWriteOnceGuard).
@@ -189,6 +218,9 @@ public class HealthDbContext : TenantAwareDbContext
         modelBuilder.Entity<InsuranceContract>(entity =>
         {
             entity.HasKey(e => e.Id);
+            entity.Property(e => e.IsCancelled).HasDefaultValue(false);
+            entity.Property(e => e.CancellationReason).HasMaxLength(HR.Health.Domain.Services.HealthRecordCancellation.ReasonMaxLength);
+            entity.ConfigureOptimisticConcurrency(this);
         });
 
         modelBuilder.Entity<WorkplaceAccident>(entity =>
@@ -196,6 +228,9 @@ public class HealthDbContext : TenantAwareDbContext
             entity.HasKey(e => e.Id);
             entity.HasIndex(e => e.EmployeeId);
             entity.HasIndex(e => e.AccidentDate);
+            entity.Property(e => e.IsCancelled).HasDefaultValue(false);
+            entity.Property(e => e.CancellationReason).HasMaxLength(HR.Health.Domain.Services.HealthRecordCancellation.ReasonMaxLength);
+            entity.ConfigureOptimisticConcurrency(this);
         });
 
         modelBuilder.Entity<SafetyInspection>(entity =>
@@ -209,6 +244,21 @@ public class HealthDbContext : TenantAwareDbContext
             entity.HasKey(e => e.Id);
             entity.HasIndex(e => e.EmployeeId);
         });
+
+        // PLAN-79 (P-9, D-TBH-4): every clinical field of ClinicalDataCatalog is a text column (a protected value is longer than its text;
+        // the limit stays in the input model) and, in the host's contexts, goes through the converter: the code reads the text, the
+        // database stores a protected value. Nothing searches or sorts by one.
+        foreach (var clinical in HR.Health.Domain.Services.ClinicalDataCatalog.Entities)
+        {
+            foreach (var field in clinical.ClinicalFields)
+            {
+                var property = modelBuilder.Entity(clinical.EntityType).Property(field);
+                property.HasColumnType("text");
+                property.Metadata.SetMaxLength(null);
+                if (_protectClinicalFields)
+                    property.HasConversion(ClinicalFieldProtection.Converter);
+            }
+        }
 
         modelBuilder.ConfigureMassTransitOutbox();
         modelBuilder.ConfigureUtcDateTimeProperties();

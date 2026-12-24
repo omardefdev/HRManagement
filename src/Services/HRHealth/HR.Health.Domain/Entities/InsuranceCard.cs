@@ -40,4 +40,11 @@ public class InsuranceCard : AuditableEntity
 
     [MaxLength(500)]
     public string? CancellationReason { get; set; }
+
+    /// <summary>
+    /// PLAN-79 (P-6): why the card was suspended — required by the suspension, and the duplicate's mark when one active card per
+    /// provider was enforced (TBH079_InsuranceCardUniqueness). Cleared when the card is activated again.
+    /// </summary>
+    [MaxLength(500)]
+    public string? SuspensionReason { get; set; }
 }

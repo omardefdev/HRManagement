@@ -114,6 +114,49 @@ public class HealthPartyCompensationTests
         Assert.Equal(InsuranceCardStatus.Active, card.Status);
     }
 
+    /// <summary>
+    /// PLAN-79 (P-6): one active card per provider. A card the separation cancelled comes back suspended, with the duplicate's reason,
+    /// when the employee holds another active card of that provider by then; a card of another provider comes back active.
+    /// </summary>
+    [Fact]
+    public async Task SeparationParty_compensate_restores_a_card_suspended_beside_another_active_card_of_its_provider()
+    {
+        var tenantId = Guid.NewGuid();
+        await using var db = CreateHealthDb(tenantId);
+        var employeeId = Guid.NewGuid();
+        var separationId = Guid.NewGuid();
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        InsuranceCard Card(string member, string? provider) => new()
+        {
+            TenantId = tenantId,
+            EmployeeId = employeeId,
+            MemberNumber = member,
+            Provider = provider,
+            IssueDate = today,
+            ExpiryDate = today.AddYears(1),
+            Status = InsuranceCardStatus.Active
+        };
+        db.InsuranceCards.AddRange(Card("M-1", "Provider A"), Card("M-2", "Provider B"));
+        await db.SaveChangesAsync();
+
+        var consumer = new HealthSeparationPartyAckConsumer(db);
+        await consumer.Consume(CreateContext(separationId, employeeId, compensate: false));
+        Assert.All(await db.InsuranceCards.ToListAsync(), c => Assert.True(c.IsCancelled));
+
+        // Meanwhile a new card of provider A (spelled otherwise) was issued and activated.
+        db.InsuranceCards.Add(Card("M-3", " provider a "));
+        await db.SaveChangesAsync();
+
+        await consumer.Consume(CreateContext(separationId, employeeId, compensate: true));
+
+        var cards = await db.InsuranceCards.AsNoTracking().ToDictionaryAsync(c => c.MemberNumber);
+        Assert.Equal(InsuranceCardStatus.Suspended, cards["M-1"].Status);
+        Assert.False(cards["M-1"].IsCancelled);
+        Assert.Equal(HR.Health.Domain.Services.InsuranceLifecycleRules.DuplicateSuspensionReason, cards["M-1"].SuspensionReason);
+        Assert.Equal(InsuranceCardStatus.Active, cards["M-2"].Status);
+        Assert.Equal(InsuranceCardStatus.Active, cards["M-3"].Status);
+    }
+
     private static ConsumeContext<IExecuteSeparationParty> CreateContext(
         Guid separationId, Guid employeeId, bool compensate)
     {

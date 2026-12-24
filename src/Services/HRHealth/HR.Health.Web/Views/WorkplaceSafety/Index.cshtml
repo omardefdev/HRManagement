@@ -1,4 +1,4 @@
-@model IReadOnlyList<WorkplaceAccident>
+@model IReadOnlyList<WorkplaceAccidentView>
 @{ ViewData["Title"] = "حوادث العمل"; }
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
@@ -17,15 +17,14 @@
                 {
                     <tr>
                         <td>@Html.HrDate(x.AccidentDate)</td>
-                        <td><span data-hr-employee-id="@x.EmployeeId">@(x.EmployeeName ?? "جاري التحميل...")</span></td>
+                        <td><span data-hr-employee-id="@x.EmployeeId">@(x.EmployeeName ?? "جاري التحميل...")</span> @if (x.IsCancelled) { <span class="badge bg-secondary">@HR.Health.Domain.Services.HealthRecordCancellation.CancelledMark</span> }</td>
                         <td>@x.Location</td>
                         <td>@Html.DisplayFor(_ => x.Severity)</td>
                         <td>@x.RelatedSickLeaveDays</td>
                         <td><a asp-action="Details" asp-route-id="@x.Id" class="btn btn-outline-info btn-xs">تفاصيل</a></td>
                     </tr>
                 }
-                @if (!Model.Any()) { <tr><td colspan="6" class="text-center text-muted py-4">لا حوادث مسجّلة</td></tr> }
-            @if (!(Model).Any())
+                @if (!Model.Any())
                 {
                     <tr><td colspan="6"><partial name="_HrEmptyState" model="@("لا توجد سجلات لعرضها.")" /></td></tr>
                 }

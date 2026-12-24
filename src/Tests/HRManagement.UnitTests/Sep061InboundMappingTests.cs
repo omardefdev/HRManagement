@@ -43,7 +43,9 @@ public sealed class Sep061InboundMappingTests
 
     private static IMedicalDecisionIssued Medical(Guid employee, string medicalRef, Guid report) => Mock.Of<IMedicalDecisionIssued>(m =>
         m.EmployeeId == employee && m.MedicalRef == medicalRef && m.CorrelationId == report.ToString()
-        && m.EffectiveDate == new DateTime(2026, 11, 26, 0, 0, 0, DateTimeKind.Utc) && m.SourceSystem == "HR.Health");
+        && m.EffectiveDate == new DateTime(2026, 11, 26, 0, 0, 0, DateTimeKind.Utc) && m.SourceSystem == "HR.Health"
+        // PLAN-79 (P-7): a deprecated member a publisher still filled must not become the Draft's reason.
+        && m.Notes == "نص سريري تجريبي");
 
     private static ILegalJudgmentIssued Judgment(Guid employee, Guid caseId) => Mock.Of<ILegalJudgmentIssued>(m =>
         m.EmployeeId == employee && m.JudgmentRef == "CASE-2026-00041" && m.CorrelationId == caseId.ToString()
@@ -198,6 +200,8 @@ public sealed class Sep061InboundMappingTests
         Assert.Equal((retired, SeparationType.Medical, SeparationSourceKind.Health, (Guid?)report),
             (record.EmployeeId, record.SeparationType, record.SourceKind, record.SourceEntityId));
         Assert.Equal($"MedicalCommitteeReport:{report:D}", record.EvidenceReference);
+        // PLAN-79 (P-7, D-79-2): no reason from the message — HR writes the Draft's own.
+        Assert.Null(record.Reason);
     }
 
     // ── The judgment.

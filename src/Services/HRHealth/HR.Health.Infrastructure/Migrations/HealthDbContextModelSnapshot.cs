@@ -36,8 +36,7 @@ namespace HR.Health.Infrastructure.Migrations
 
                     b.Property<string>("Reason")
                         .IsRequired()
-                        .HasMaxLength(1000)
-                        .HasColumnType("character varying(1000)");
+                        .HasColumnType("text");
 
                     b.Property<Guid>("RecommendationId")
                         .HasColumnType("uuid");
@@ -46,8 +45,7 @@ namespace HR.Health.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("ReviewNote")
-                        .HasMaxLength(1000)
-                        .HasColumnType("character varying(1000)");
+                        .HasColumnType("text");
 
                     b.Property<int?>("ReviewOutcome")
                         .HasColumnType("integer");
@@ -185,6 +183,12 @@ namespace HR.Health.Infrastructure.Migrations
                     b.Property<Guid?>("WithdrawnByReportId")
                         .HasColumnType("uuid");
 
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
                     b.HasKey("Id");
 
                     b.HasIndex("ReportId");
@@ -221,6 +225,12 @@ namespace HR.Health.Infrastructure.Migrations
 
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
 
                     b.HasKey("Id");
 
@@ -271,8 +281,17 @@ namespace HR.Health.Infrastructure.Migrations
                     b.Property<string>("Provider")
                         .HasColumnType("text");
 
+                    b.Property<string>("ProviderKey")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("text")
+                        .HasComputedColumnSql("lower(trim(coalesce(\"Provider\", '')))", true);
+
                     b.Property<int>("Status")
                         .HasColumnType("integer");
+
+                    b.Property<string>("SuspensionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid");
@@ -283,9 +302,20 @@ namespace HR.Health.Infrastructure.Migrations
                     b.Property<Guid?>("UpdatedBy")
                         .HasColumnType("uuid");
 
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
                     b.HasKey("Id");
 
                     b.HasIndex("InsuranceContractId");
+
+                    b.HasIndex("TenantId", "EmployeeId", "ProviderKey")
+                        .IsUnique()
+                        .HasDatabaseName("UX_InsuranceCards_OneActivePerProvider")
+                        .HasFilter("\"Status\" = 1 AND NOT \"IsCancelled\"");
 
                     b.ToTable("InsuranceCards");
                 });
@@ -295,6 +325,13 @@ namespace HR.Health.Infrastructure.Migrations
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
+
+                    b.Property<string>("CancellationReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("CoverageDetails")
                         .HasColumnType("text");
@@ -307,6 +344,11 @@ namespace HR.Health.Infrastructure.Migrations
 
                     b.Property<DateOnly?>("EndDate")
                         .HasColumnType("date");
+
+                    b.Property<bool>("IsCancelled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
 
                     b.Property<string>("Provider")
                         .IsRequired()
@@ -323,6 +365,12 @@ namespace HR.Health.Infrastructure.Migrations
 
                     b.Property<Guid?>("UpdatedBy")
                         .HasColumnType("uuid");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
 
                     b.HasKey("Id");
 
@@ -559,8 +607,7 @@ namespace HR.Health.Infrastructure.Migrations
                         .HasColumnType("integer");
 
                     b.Property<string>("RejectionReason")
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)");
+                        .HasColumnType("text");
 
                     b.Property<string>("RelatedDocuments")
                         .HasColumnType("text");
@@ -575,8 +622,7 @@ namespace HR.Health.Infrastructure.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<string>("RevisionReason")
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)");
+                        .HasColumnType("text");
 
                     b.Property<DateTime?>("SessionClosedAt")
                         .HasColumnType("timestamp with time zone");
@@ -802,6 +848,13 @@ namespace HR.Health.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("CancellationReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateOnly>("CheckDate")
                         .HasColumnType("date");
 
@@ -813,6 +866,11 @@ namespace HR.Health.Infrastructure.Migrations
 
                     b.Property<Guid>("EmployeeId")
                         .HasColumnType("uuid");
+
+                    b.Property<bool>("IsCancelled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
 
                     b.Property<DateOnly?>("NextDue")
                         .HasColumnType("date");
@@ -831,6 +889,12 @@ namespace HR.Health.Infrastructure.Migrations
 
                     b.Property<string>("Vitals")
                         .HasColumnType("text");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
 
                     b.HasKey("Id");
 
@@ -895,6 +959,13 @@ namespace HR.Health.Infrastructure.Migrations
                     b.Property<DateOnly>("AccidentDate")
                         .HasColumnType("date");
 
+                    b.Property<string>("CancellationReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -915,10 +986,18 @@ namespace HR.Health.Infrastructure.Migrations
                     b.Property<string>("InvestigationNotes")
                         .HasColumnType("text");
 
+                    b.Property<bool>("IsCancelled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
                     b.Property<string>("Location")
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
+
+                    b.Property<string>("MedicalDescription")
+                        .HasColumnType("text");
 
                     b.Property<Guid?>("MedicalRecordId")
                         .HasColumnType("uuid");
@@ -937,6 +1016,12 @@ namespace HR.Health.Infrastructure.Migrations
 
                     b.Property<Guid?>("UpdatedBy")
                         .HasColumnType("uuid");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
 
                     b.HasKey("Id");
 

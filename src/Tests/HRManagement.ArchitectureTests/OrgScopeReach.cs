@@ -47,6 +47,10 @@ public static class OrgScopeReach
             [HrManagementRoles.BranchManager, HrManagementRoles.HrCore, HrManagementRoles.AdminLogistics], true, true),
         new("bm-employee", "synthetic: br1-mgr's roles and hr-employee, with an employee",
             [HrManagementRoles.BranchManager, HrManagementRoles.HrCore, HrManagementRoles.AdminLogistics, HrManagementRoles.HrEmployee], true, false),
+        // PLAN-79 (P-5): a clinician restricted to a branch — branch-manager with his unit, beside the clinical roles (D-IAM-3). He makes
+        // HR.Health's controllers actual, so every one of them declares its stance.
+        new("bm-health-clinical", "a-clinician-br1, a-clinician-br2",
+            [HrManagementRoles.BranchManager, HrManagementRoles.HrHealth, HrManagementRoles.HrHealthClinical], true, false),
     ];
 
     /// <summary>The gateway segment of each service (<c>/ui/{segment}/…</c>); null for the gateway's own pages and the shared controllers.</summary>

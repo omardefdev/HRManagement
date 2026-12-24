@@ -212,6 +212,9 @@ public class AcTbh78MedicalDecisionTests
         var row = $"SELECT \"Purpose\" || '|' || \"GivenAt\"::text || '|' || coalesce(\"ExpiresAt\"::text,'-') || '|' || coalesce(\"DocumentFileId\"::text,'-') " +
                   $"|| '|' || coalesce(\"WithdrawnAt\"::text,'-') || '|' || xmin::text FROM \"MedicalConsents\" WHERE \"Id\"='{consent:D}';";
         var before = await Health(row);
+        // PLAN-79 (P-9, P-12): the history is a protected value in the database — the page shows its text, the database only says it changed.
+        var historyStored = $"SELECT coalesce(md5(\"MedicalHistory\"), 'none') FROM \"MedicalRecords\" WHERE \"Id\"='{record:D}';";
+        var historyBefore = await Health(historyStored);
         await PostAsync(Chair, $"ui/hr-health/MedicalRecords/Edit/{record:D}", "Edit", new Dictionary<string, string>
         {
             ["MedicalHistory"] = $"{Ac}a: تعديل التاريخ الطبي",
@@ -221,7 +224,9 @@ public class AcTbh78MedicalDecisionTests
         var afterEdit = await Health(row);
         Assert.Equal(before, afterEdit);
         // The edit itself was saved: only the consent stayed as it was.
-        Assert.Equal($"{Ac}a: تعديل التاريخ الطبي", await Health($"SELECT coalesce(\"MedicalHistory\", 'none') FROM \"MedicalRecords\" WHERE \"Id\"='{record:D}';"));
+        Assert.NotEqual(historyBefore, await Health(historyStored));
+        using (var http = await AcS2s42TrustBoundaryTests.UiClientAsync(Chair))
+            Assert.Contains($"{Ac}a: تعديل التاريخ الطبي", (await CustodyJourney.OpenAsync(http, RecordPage(record))).Html, StringComparison.Ordinal);
         Assert.Equal(1, await ActiveConsentsAsync(record));
 
         // The withdrawal, with its reason.
@@ -410,12 +415,16 @@ public class AcTbh78MedicalDecisionTests
         Assert.False(findingsInMessage, "The findings travelled in the decision's message.");
 
         // Negative: the maker's edit of the approved report — no edit link on its page, and a post changes nothing.
+        var findingsStored = await Health($"SELECT md5(\"Findings\") FROM \"MedicalCommitteeReports\" WHERE \"Id\"='{report:D}';");
         using (var http = await AcS2s42TrustBoundaryTests.UiClientAsync(Chair))
             Assert.DoesNotContain($"MedicalCommitteeReports/Edit/{report:D}", (await CustodyJourney.OpenAsync(http, ReportPage(report))).Html, StringComparison.Ordinal);
         var edit = await PostDirectAsync(Chair, $"ui/hr-health/MedicalCommitteeReports/Edit/{report:D}",
             new Dictionary<string, string>(fields) { ["Findings"] = $"{Ac}c: تعديل بعد الاعتماد", ["Recommendation"] = "Retirement" }, tokenPage: ReportPage(report));
-        var after = await Health($"SELECT \"Findings\" || '|' || \"Recommendation\"::text || '|' || \"Status\"::text FROM \"MedicalCommitteeReports\" WHERE \"Id\"='{report:D}';");
-        Assert.Equal($"{findings}|1|{Approved}", after);
+        // PLAN-79 (P-9, P-12): the findings are a protected value — the database says they did not change, the page shows their text.
+        var after = await Health($"SELECT md5(\"Findings\") || '|' || \"Recommendation\"::text || '|' || \"Status\"::text FROM \"MedicalCommitteeReports\" WHERE \"Id\"='{report:D}';");
+        Assert.Equal($"{findingsStored}|1|{Approved}", after);
+        using (var http = await AcS2s42TrustBoundaryTests.UiClientAsync(Chair))
+            Assert.Contains(findings, (await CustodyJourney.OpenAsync(http, ReportPage(report))).Html, StringComparison.Ordinal);
 
         s.Checks(new
         {

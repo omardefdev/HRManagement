@@ -15,7 +15,12 @@ namespace HR.Health.Web.Controllers;
 /// The medical record. PLAN-78 (P-4, G-TBH-01): its create and edit take an input model — the edit never moves a record to another
 /// employee and knows no consent field. A consent is recorded and withdrawn from the record's page by its own two actions, its signed
 /// document registered with the file store before it is saved.
+/// <para>
+/// PLAN-79 (P-5): the branch scope is the service's filter (HealthOrgScopeKeys): a record, a consent and a posted employee outside a
+/// restricted user's branch do not exist for him (404); the list shows his branch only. The checks by hand (403) gave way to it.
+/// </para>
 /// </summary>
+[OrgScoped(typeof(MedicalRecord))]
 public class MedicalRecordsController(
     HealthDbContext db,
     IFileReferenceClient fileRefs,
@@ -28,40 +33,10 @@ public class MedicalRecordsController(
 
     private DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(UtcNow, HrLocalTime.Zone));
 
-    private async Task<IActionResult?> ForbidIfRecordEmployeeOutOfScopeAsync(Guid employeeId) =>
-        await this.ForbidIfEmployeeOutOfScopeAsync(
-            User,
-            employeeId,
-            db.EmployeeOrgUnitSnapshots,
-            db.OrgUnitSnapshots);
-
-    private async Task<IActionResult?> ForbidIfRecordOutOfScopeAsync(Guid recordId)
-    {
-        var employeeId = await db.MedicalRecords.AsNoTracking()
-            .Where(r => r.Id == recordId)
-            .Select(r => (Guid?)r.EmployeeId)
-            .FirstOrDefaultAsync();
-        if (employeeId is null)
-            return NotFound();
-        return await ForbidIfRecordEmployeeOutOfScopeAsync(employeeId.Value);
-    }
-
     [Authorize(Policy = HrManagementPolicies.HrHealthClinical)]
     public async Task<IActionResult> Index()
     {
-        var scope = await OrgScopeResolver.GetAllowedOrgUnitIdsAsync(User, db.OrgUnitSnapshots);
-        if (this.ForbidIfOrgScopeDenied(scope) is { } denied)
-            return denied;
-
-        var query = db.MedicalRecords.AsNoTracking().Where(x => !x.IsCancelled);
-        if (scope.MustFilter)
-        {
-            var allowedEmployees = db.EmployeeOrgUnitSnapshots.AsNoTracking()
-                .Where(e => e.PrimaryOrgUnitId.HasValue && scope.AllowedOrgUnitIds.Contains(e.PrimaryOrgUnitId.Value))
-                .Select(e => e.EmployeeId);
-            query = query.Where(r => allowedEmployees.Contains(r.EmployeeId));
-        }
-
+        var query = await db.MedicalRecords.AsNoTracking().Where(x => !x.IsCancelled).InOrgScopeAsync(HttpContext, db);
         return View(await query
             .OrderByDescending(x => x.UpdatedAt)
             .Take(SearchFilterBase.MaxPageSize)
@@ -80,8 +55,6 @@ public class MedicalRecordsController(
     [Authorize(Policy = HrManagementPolicies.HrHealthClinical)]
     public async Task<IActionResult> Summary(Guid employeeId)
     {
-        if (await ForbidIfRecordEmployeeOutOfScopeAsync(employeeId) is { } scopeDenied)
-            return scopeDenied;
 
         var record = await db.MedicalRecords.AsNoTracking()
             .FirstOrDefaultAsync(r => r.EmployeeId == employeeId && !r.IsCancelled);
@@ -106,8 +79,6 @@ public class MedicalRecordsController(
     public async Task<IActionResult> Create(MedicalRecordCreateInput input)
     {
         if (!ModelState.IsValid || input.EmployeeId is not Guid employeeId) return View(input);
-        if (await ForbidIfRecordEmployeeOutOfScopeAsync(employeeId) is { } scopeDenied)
-            return scopeDenied;
 
         var record = new MedicalRecord { EmployeeId = employeeId };
         input.ApplyTo(record);
@@ -120,8 +91,6 @@ public class MedicalRecordsController(
     [Authorize(Policy = HrManagementPolicies.HrHealthClinical)]
     public async Task<IActionResult> Details(Guid id)
     {
-        if (await ForbidIfRecordOutOfScopeAsync(id) is { } scopeDenied)
-            return scopeDenied;
 
         var record = await db.MedicalRecords.AsNoTracking()
             .Include(r => r.CommitteeReports)
@@ -140,8 +109,6 @@ public class MedicalRecordsController(
     [Authorize(Policy = HrManagementPolicies.HrHealthClinical)]
     public async Task<IActionResult> Edit(Guid id)
     {
-        if (await ForbidIfRecordOutOfScopeAsync(id) is { } scopeDenied)
-            return scopeDenied;
         var record = await db.MedicalRecords.AsNoTracking().FirstOrDefaultAsync(r => r.Id == id);
         if (record is null) return NotFound();
         if (record.IsCancelled)
@@ -160,8 +127,6 @@ public class MedicalRecordsController(
     [Authorize(Policy = HrManagementPolicies.HrHealthClinical)]
     public async Task<IActionResult> Edit(Guid id, MedicalRecordInput input)
     {
-        if (await ForbidIfRecordOutOfScopeAsync(id) is { } scopeDenied)
-            return scopeDenied;
         var record = await db.MedicalRecords.FirstOrDefaultAsync(r => r.Id == id);
         if (record is null) return NotFound();
         if (!ModelState.IsValid)
@@ -192,8 +157,6 @@ public class MedicalRecordsController(
     [Authorize(Policy = HrManagementPolicies.HrHealthClinical)]
     public async Task<IActionResult> RecordConsent(Guid id, MedicalConsentInput input)
     {
-        if (await ForbidIfRecordOutOfScopeAsync(id) is { } scopeDenied)
-            return scopeDenied;
         var record = await db.MedicalRecords.AsNoTracking().FirstOrDefaultAsync(r => r.Id == id);
         if (record is null) return NotFound();
         if (record.IsCancelled)
@@ -242,8 +205,6 @@ public class MedicalRecordsController(
     [Authorize(Policy = HrManagementPolicies.HrHealthClinical)]
     public async Task<IActionResult> WithdrawConsent(Guid id, Guid consentId, string? reason)
     {
-        if (await ForbidIfRecordOutOfScopeAsync(id) is { } scopeDenied)
-            return scopeDenied;
         var consent = await db.MedicalConsents.Include(c => c.MedicalRecord).FirstOrDefaultAsync(c => c.Id == consentId && c.MedicalRecordId == id);
         if (consent is null) return NotFound();
         if (consent.MedicalRecord?.IsCancelled == true)
@@ -279,8 +240,6 @@ public class MedicalRecordsController(
     [Authorize(Policy = HrManagementPolicies.HrHealthClinical)]
     public async Task<IActionResult> Cancel(Guid id, string? reason)
     {
-        if (await ForbidIfRecordOutOfScopeAsync(id) is { } scopeDenied)
-            return scopeDenied;
         var record = await db.MedicalRecords.FindAsync(id);
         if (record is null) return NotFound();
         if (record.IsCancelled)

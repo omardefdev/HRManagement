@@ -8,6 +8,11 @@ namespace HR.Health.Infrastructure.Data;
 /// PLAN-78: the rows that are written once. A consent changes only by its one withdrawal (P-4); an emergency override only by its one
 /// review (P-5); a member's presence and vote never (P-7); none is ever deleted, nor a committee report. A save
 /// that breaks this throws before anything is written: no path — an action, a seeder, a consumer — can rewrite a consent.
+/// <para>
+/// PLAN-79 (P-6, G-TBH-10): no health record is ever deleted — no entity of <c>HR.Health.Domain.Entities</c>. A record is cancelled with
+/// its reason instead. The unit snapshots (<c>OrgUnitSnapshot</c>, <c>EmployeeOrgUnitSnapshot</c>) are not records of the service: they
+/// follow HR.Core, and are outside this rule.
+/// </para>
 /// </summary>
 public static class MedicalWriteOnceGuard
 {
@@ -68,5 +73,15 @@ public static class MedicalWriteOnceGuard
             if (withdrawnBefore || changed.Any(name => !ConsentWithdrawal.Contains(name)))
                 throw new InvalidOperationException("A medical consent changes only by its one withdrawal (PLAN-78).");
         }
+
+        foreach (var entry in tracker.Entries())
+        {
+            if (entry.State == EntityState.Deleted && IsHealthRecord(entry.Entity.GetType()))
+                throw new InvalidOperationException($"A health record is never deleted: {entry.Entity.GetType().Name} is cancelled with its reason (PLAN-79).");
+        }
     }
+
+    /// <summary>An entity of the service's records: a type of <c>HR.Health.Domain.Entities</c>.</summary>
+    public static bool IsHealthRecord(Type type) =>
+        string.Equals(type.Namespace, typeof(MedicalRecord).Namespace, StringComparison.Ordinal);
 }

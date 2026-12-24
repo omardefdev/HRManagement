@@ -111,7 +111,8 @@ public static class AcceptancePersonaCatalog
         // PLAN-46: a-idcard-2. PLAN-51: a-ess-supervisory, a-ess-approver. PLAN-54: a-payroll-approver-2.
         // PLAN-58: a-payroll-multirole (the conflict fixture), a-auditor-2. PLAN-60: a-leaver. PLAN-61: a-leaver-53, a-disciplined.
         // PLAN-75: a-er-investigator, a-er-authority. PLAN-78: a-clinician-2, a-clinician-3, a-health-director.
-        ["AGENCY-A"] = 57,
+        // PLAN-79: a-clinician-br1, a-clinician-br2 (two clinicians restricted to a branch, D-IAM-3).
+        ["AGENCY-A"] = 59,
         ["AGENCY-B"] = 8,
         ["AGENCY-C"] = 4
     };

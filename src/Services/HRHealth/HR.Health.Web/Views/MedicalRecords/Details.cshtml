@@ -10,6 +10,8 @@
     var today = (DateOnly)ViewBag.Today;
     var consents = Model.Consents.OrderByDescending(c => c.GivenAt).ToList();
     var hasActive = HealthPrivacyRules.HasActiveConsent(Model, consents, utcNow);
+    // PLAN-79 (P-5): the committees' and the overrides' pages are central only — a branch-restricted user is not offered them.
+    var central = !(await HRManagement.ServiceDefaults.OrgScopeHttpContextExtensions.GetOrgScopeAsync(Context)).MustFilter;
     ViewData["FileUploadName"] = "DocumentFileId";
     ViewData["FileUploadId"] = "ConsentDocumentFileId";
     ViewData["FileUploadLabel"] = "المستند الموقّع للموافقة";
@@ -21,7 +23,10 @@
         {
             <div>
                 <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-warning btn-sm">تعديل</a>
-                <a asp-controller="MedicalCommitteeReports" asp-action="Create" asp-route-recordId="@Model.Id" class="btn btn-info btn-sm">اقتراح تقرير لجنة</a>
+                @if (central)
+                {
+                    <a asp-controller="MedicalCommitteeReports" asp-action="Create" asp-route-recordId="@Model.Id" class="btn btn-info btn-sm">اقتراح تقرير لجنة</a>
+                }
                 <form asp-action="Cancel" asp-route-id="@Model.Id" method="post" class="d-inline"
                       data-hr-confirm="يُلغى الملف الطبي ولا يُحذف. هل تريد المتابعة؟"
                       data-hr-confirm-title="تأكيد إلغاء الملف"
@@ -146,7 +151,7 @@
                 <tr>
                     <td>@Html.HrDate(r.CommitteeDate)</td>
                     <td>@Html.HrEnumDisplay(r.Recommendation)</td>
-                    <td><a asp-controller="MedicalCommitteeReports" asp-action="Details" asp-route-id="@r.Id" class="btn btn-sm btn-outline-info">عرض</a></td>
+                    <td>@if (central) { <a asp-controller="MedicalCommitteeReports" asp-action="Details" asp-route-id="@r.Id" class="btn btn-sm btn-outline-info">عرض</a> }</td>
                 </tr>
             }
             @if (!Model.CommitteeReports.Any())

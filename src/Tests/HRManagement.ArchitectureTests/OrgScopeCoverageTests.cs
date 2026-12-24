@@ -38,7 +38,8 @@ public sealed class OrgScopeCoverageTests
         ["payroll"] = 23,
         ["hr-movements"] = 8,
         ["hr-training"] = 13,
-        ["hr-health"] = 10,
+        // 10 until PLAN-79 (P-5) gave every controller of hr-health its stance (HealthOrgScopeKeys).
+        ["hr-health"] = 0,
         ["compliance"] = 11,
         ["idcard"] = 7,
         ["it-infra"] = 8,
@@ -59,6 +60,8 @@ public sealed class OrgScopeCoverageTests
             ["admin-logistics"] = Admin.Logistics.Infrastructure.OrgScope.AdminLogisticsOrgScopeKeys.Configure,
             ["hr-movements"] = HR.Movements.Infrastructure.OrgScope.MovementsOrgScopeKeys.Configure,
             ["payroll"] = Payroll.Infrastructure.OrgScope.PayrollOrgScopeKeys.Configure,
+            // PLAN-79 (P-5): HR.Health's records, through the employee's unit in the service's snapshot.
+            ["hr-health"] = HR.Health.Infrastructure.OrgScope.HealthOrgScopeKeys.Configure,
         };
 
     public static OrgScopeKeyRegistry? RegistryOf(string service)

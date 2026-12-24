@@ -6,6 +6,7 @@ using HR.Health.Web.Models;
 
 namespace HR.Health.Web.Controllers;
 
+[OrgScopeNotApplicable("PLAN-79 (P-5): the module's root redirects, the privacy and error pages show no record")]
 public class HomeController(IAuthorizationService authorization) : Controller
 {
     /// <summary>

@@ -1,15 +1,18 @@
-@model HR.Health.Domain.Entities.HealthStatusEntry
-@{ ViewData["Title"] = "تعديل الحالة الصحية"; }
+@model HealthStatusEntryInput
+@{
+    ViewData["Title"] = "تعديل الحالة الصحية";
+    var entry = (HealthStatusEntry)ViewBag.Entry;
+}
 <div class="card">
-    <form asp-action="Edit" method="post">
+    <form asp-action="Edit" asp-route-id="@entry.Id" method="post">
         @Html.AntiForgeryToken()
-        <input type="hidden" asp-for="Id" />
         <div class="card-body">
-            <div class="mb-3"><label asp-for="EmployeeId" class="form-label"></label><select asp-for="EmployeeId" class="form-control form-select" data-hr-picker="employee" data-placeholder="ابحث عن موظف..."><option value="">— اختر موظف —</option></select><span asp-validation-for="EmployeeId" class="text-danger"></span></div>
+            <p class="text-muted mb-3">الموظف: <span data-hr-employee-id="@entry.EmployeeId">جاري التحميل...</span> — لا يُنقل التسجيل إلى موظف آخر.</p>
+            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
             <div class="mb-3"><label asp-for="EntryDate" class="form-label"></label><input asp-for="EntryDate" class="form-control" type="date" /><span asp-validation-for="EntryDate" class="text-danger"></span></div>
             <div class="mb-3"><label asp-for="StatusCode" class="form-label"></label><input asp-for="StatusCode" class="form-control" /><span asp-validation-for="StatusCode" class="text-danger"></span></div>
             <div class="mb-3"><label asp-for="Notes" class="form-label"></label><textarea asp-for="Notes" class="form-control" rows="2"></textarea><span asp-validation-for="Notes" class="text-danger"></span></div>
         </div>
-        <div class="card-footer"><button type="submit" class="btn btn-primary">حفظ</button> <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-secondary">إلغاء</a></div>
+        <div class="card-footer"><button type="submit" class="btn btn-primary">حفظ</button> <a asp-action="Details" asp-route-id="@entry.Id" class="btn btn-secondary">إلغاء</a></div>
     </form>
 </div>

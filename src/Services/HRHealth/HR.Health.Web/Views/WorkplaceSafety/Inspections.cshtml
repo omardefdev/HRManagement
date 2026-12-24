@@ -1,5 +1,11 @@
 @model IReadOnlyList<SafetyInspection>
-@{ ViewData["Title"] = "تفتيش السلامة المهنية"; }
+@{
+    ViewData["Title"] = "تفتيش السلامة المهنية";
+    // PLAN-79 (P-5): the agency's reference data is written centrally — a branch-restricted user is not offered the write.
+    var central = !(await HRManagement.ServiceDefaults.OrgScopeHttpContextExtensions.GetOrgScopeAsync(Context)).MustFilter;
+}
+@if (central)
+{
 <div class="card mb-3">
     <div class="card-header"><h5 class="mb-0">تسجيل تفتيش جديد</h5></div>
     <div class="card-body">
@@ -14,6 +20,7 @@
         </form>
     </div>
 </div>
+}
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
         <h3 class="card-title mb-0">سجل التفتيش</h3>
