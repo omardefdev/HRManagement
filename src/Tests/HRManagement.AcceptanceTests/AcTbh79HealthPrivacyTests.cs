@@ -407,11 +407,17 @@ public class AcTbh79HealthPrivacyTests
         var (_, checkHtml) = await OpenAsync(Chair, $"ui/hr-health/PeriodicMedicalChecks/Details/{check:D}");
         var shown = (recordHtml.Contains(history, StringComparison.Ordinal), checkHtml.Contains(vitals, StringComparison.Ordinal));
 
-        // Another field of the record — its last exam day — edited as the page posts it (the history's textarea with it).
+        // Another field of the record — its last exam day — edited as a browser posts the page: the history's textarea goes back with
+        // what the Edit page put in it, which must be the text and never a protected value (else it would be protected twice).
+        var (_, editHtml) = await OpenAsync(Chair, $"ui/hr-health/MedicalRecords/Edit/{record:D}");
+        var textarea = System.Text.RegularExpressions.Regex.Match(editHtml,
+            "<textarea[^>]*name=\"MedicalHistory\"[^>]*>(?<v>.*?)</textarea>", System.Text.RegularExpressions.RegexOptions.Singleline).Groups["v"].Value.Trim();
+        var editShowsText = (textarea == history, textarea.Contains("CfDJ8", StringComparison.Ordinal));
+        Assert.Equal((true, false), editShowsText);
         var before = await Health($"SELECT coalesce(\"LastExamDate\"::text, 'none') FROM \"MedicalRecords\" WHERE \"Id\"='{record:D}';");
         await PostAsync(Chair, $"ui/hr-health/MedicalRecords/Edit/{record:D}", "Edit", new Dictionary<string, string>
         {
-            ["MedicalHistory"] = history,
+            ["MedicalHistory"] = textarea,
             ["LastExamDate"] = Iso(Today())
         });
         var lastExam = await Health($"SELECT coalesce(\"LastExamDate\"::text, 'none') FROM \"MedicalRecords\" WHERE \"Id\"='{record:D}';");
@@ -422,7 +428,7 @@ public class AcTbh79HealthPrivacyTests
         Assert.Equal((true, true), shown);
         Assert.NotEqual(before, lastExam);
         Assert.Equal(("true|true", true), kept);
-        s.Checks(new { employee, record, check, protectedWithoutTheText = stored, pagesShowTheTexts = shown, lastExamChanged = before != lastExam, historyKept = kept });
+        s.Checks(new { employee, record, check, protectedWithoutTheText = stored, pagesShowTheTexts = shown, editPageHoldsTheText = editShowsText.Item1, lastExamChanged = before != lastExam, historyKept = kept });
         s.Steps("""
             1. central-a hires an employee; a-clinician writes a medical history on his record and records a check with vitals, both texts made up.
             2. hr_health_db: each value starts as a protected value and holds none of the text (the evidence records the two booleans only).
@@ -459,7 +465,9 @@ public class AcTbh79HealthPrivacyTests
             await PostAsync(NonClinical, $"ui/hr-health/InsuranceContracts/Details/{contract:D}", "Cancel", new Dictionary<string, string> { ["reason"] = "عقد مكرر" });
             var contractCancelled = await Health($"SELECT \"IsCancelled\"::text FROM \"InsuranceContracts\" WHERE \"Id\"='{contract:D}';");
             var (_, contracts) = await OpenAsync(NonClinical, "ui/hr-health/InsuranceContracts");
-            var contractListed = contracts.Contains(provider, StringComparison.Ordinal) && contracts.Contains(CancelledMark, StringComparison.Ordinal);
+            var contractRow = System.Text.RegularExpressions.Regex.Matches(contracts, "<tr>.*?</tr>", System.Text.RegularExpressions.RegexOptions.Singleline)
+                .Select(m => m.Value).FirstOrDefault(row => row.Contains(provider, StringComparison.Ordinal)) ?? "";
+            var contractListed = contractRow.Contains(CancelledMark, StringComparison.Ordinal);
 
             // A check and an accident cancelled the same way: still listed «ملغى».
             var cancelledCheck = await CheckAsync(Chair, employee, MadeUp("ملخص يُلغى"), MadeUp("قياسات تُلغى"));

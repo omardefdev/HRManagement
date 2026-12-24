@@ -28,7 +28,7 @@ namespace HR.Health.Infrastructure.Migrations
                     "UpdatedAt" = now()
                 FROM (
                     SELECT "Id", row_number() OVER (
-                        PARTITION BY "TenantId", "EmployeeId", lower(btrim(coalesce("Provider", '')))
+                        PARTITION BY "TenantId", "EmployeeId", lower(trim(coalesce("Provider", '')))
                         ORDER BY "IssueDate" DESC, "Id" DESC) AS rn
                     FROM "InsuranceCards"
                     WHERE "Status" = 1 AND NOT "IsCancelled"
@@ -143,10 +143,9 @@ namespace HR.Health.Infrastructure.Migrations
             migrationBuilder.AddColumn<string>(
                 name: "ProviderKey",
                 table: "InsuranceCards",
-                type: "character varying(200)",
-                maxLength: 200,
+                type: "text",
                 nullable: true,
-                computedColumnSql: "lower(btrim(coalesce(\"Provider\", '')))",
+                computedColumnSql: "lower(trim(coalesce(\"Provider\", '')))",
                 stored: true);
 
             migrationBuilder.Sql(DuplicateCardsStep);

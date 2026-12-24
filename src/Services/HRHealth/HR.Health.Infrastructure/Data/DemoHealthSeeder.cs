@@ -91,6 +91,15 @@ public static class DemoHealthSeeder
         HealthDbContext db,
         CancellationToken ct = default)
     {
+        // PLAN-79 (P-5): the branch scope resolves a restricted user's unit from the service's own snapshots of the units' tree, so a
+        // fresh stack must hold them before HR.Core's re-sync of the units reaches the service — as every other scoped service seeds
+        // them. An agency that already holds snapshots (kept current by OrgUnitChangedConsumer) is left as it is.
+        if (!await db.OrgUnitSnapshots.AnyAsync(ct))
+        {
+            db.OrgUnitSnapshots.AddRange(DemoIntegrationData.BuildOrgUnitSnapshots());
+            await db.SaveChangesAsync(ct);
+        }
+
         if (await db.MedicalRecords.AnyAsync(ct)
             || await db.InsuranceContracts.AnyAsync(ct))
             return;

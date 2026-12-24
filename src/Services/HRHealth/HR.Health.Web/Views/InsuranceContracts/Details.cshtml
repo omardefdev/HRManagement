@@ -1,9 +1,13 @@
 @model HR.Health.Domain.Entities.InsuranceContract
-@{ ViewData["Title"] = "تفاصيل عقد التأمين"; }
+@{
+    ViewData["Title"] = "تفاصيل عقد التأمين";
+    // PLAN-79 (P-5): the agency's reference data is written centrally — a branch-restricted user is not offered the write.
+    var central = !(await HRManagement.ServiceDefaults.OrgScopeHttpContextExtensions.GetOrgScopeAsync(Context)).MustFilter;
+}
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
         <h3 class="card-title mb-0">عقد التأمين @if (Model.IsCancelled) { <span class="badge bg-secondary">@HR.Health.Domain.Services.HealthRecordCancellation.CancelledMark</span> }</h3>
-        @if (!Model.IsCancelled)
+        @if (!Model.IsCancelled && central)
         {
             <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-warning btn-sm">تعديل</a>
         }
@@ -21,7 +25,7 @@
         </dl>
     </div>
 </div>
-@if (!Model.IsCancelled)
+@if (!Model.IsCancelled && central)
 {
     <div class="card">
         <div class="card-header"><h3 class="card-title mb-0">إلغاء العقد</h3></div>

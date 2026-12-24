@@ -183,6 +183,12 @@ namespace HR.Health.Infrastructure.Migrations
                     b.Property<Guid?>("WithdrawnByReportId")
                         .HasColumnType("uuid");
 
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
                     b.HasKey("Id");
 
                     b.HasIndex("ReportId");
@@ -219,6 +225,12 @@ namespace HR.Health.Infrastructure.Migrations
 
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
 
                     b.HasKey("Id");
 
@@ -271,9 +283,8 @@ namespace HR.Health.Infrastructure.Migrations
 
                     b.Property<string>("ProviderKey")
                         .ValueGeneratedOnAddOrUpdate()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
-                        .HasComputedColumnSql("lower(btrim(coalesce(\"Provider\", '')))", true);
+                        .HasColumnType("text")
+                        .HasComputedColumnSql("lower(trim(coalesce(\"Provider\", '')))", true);
 
                     b.Property<int>("Status")
                         .HasColumnType("integer");

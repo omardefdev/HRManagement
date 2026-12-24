@@ -1,9 +1,16 @@
 @model IReadOnlyList<HR.Health.Domain.Entities.InsuranceContract>
-@{ ViewData["Title"] = "عقود التأمين الصحي"; }
+@{
+    ViewData["Title"] = "عقود التأمين الصحي";
+    // PLAN-79 (P-5): the agency's reference data is written centrally — a branch-restricted user is not offered the write.
+    var central = !(await HRManagement.ServiceDefaults.OrgScopeHttpContextExtensions.GetOrgScopeAsync(Context)).MustFilter;
+}
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
         <h3 class="card-title mb-0">عقود التأمين</h3>
-        <a asp-action="Create" class="btn btn-primary btn-sm">عقد جديد</a>
+        @if (central)
+        {
+            <a asp-action="Create" class="btn btn-primary btn-sm">عقد جديد</a>
+        }
     </div>
     <div class="card-body p-0">
         <table class="table table-striped mb-0">

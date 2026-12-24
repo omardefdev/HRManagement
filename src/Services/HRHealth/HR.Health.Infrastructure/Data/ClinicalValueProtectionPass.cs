@@ -37,7 +37,7 @@ public static class ClinicalValueProtectionPass
         var run = await TenantScope.RunForEachAsync(services, Job, async (provider, tenant, token) =>
         {
             var db = provider.GetRequiredService<HealthDbContext>();
-            counts[tenant] = await ProtectAgencyAsync(db, token);
+            counts[tenant] = await ProtectAgencyAsync(db, token, logger);
         }, ct, logger, includeInactive: true);
 
         foreach (var (tenant, count) in counts)
@@ -58,7 +58,7 @@ public static class ClinicalValueProtectionPass
         "UPDATE \"" + table + "\" SET \"" + column + "\" = {0} WHERE \"Id\" = {1} AND \"" + column + "\" = {2}";
 
     /// <summary>One agency: every clinical column, in batches by id.</summary>
-    public static async Task<ClinicalProtectionCount> ProtectAgencyAsync(HealthDbContext db, CancellationToken ct)
+    public static async Task<ClinicalProtectionCount> ProtectAgencyAsync(HealthDbContext db, CancellationToken ct, ILogger? logger = null)
     {
         var protectedCount = 0;
         var changed = 0;
@@ -82,6 +82,8 @@ public static class ClinicalValueProtectionPass
                 }
 
                 after = rows[^1].Id;
+                logger?.LogInformation("Clinical value protection: {Table}.{Column}: a batch of {Rows} read, {Protected} protected so far in this agency.",
+                    table, column, rows.Count, protectedCount);
             }
         }
 

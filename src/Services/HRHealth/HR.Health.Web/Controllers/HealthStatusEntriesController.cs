@@ -68,7 +68,16 @@ public class HealthStatusEntriesController(HealthDbContext db, TimeProvider cloc
         }
 
         input.ApplyTo(entry);
-        await db.SaveChangesAsync();
+        try
+        {
+            await db.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            TempData["Error"] = ConcurrencyConflictMessages.StaleWrite;
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
         TempData["Success"] = "تم تحديث الحالة الصحية";
         return RedirectToAction(nameof(Details), new { id });
     }

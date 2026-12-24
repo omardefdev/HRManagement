@@ -27,6 +27,9 @@ public static class Iam052OrgScopeKeysTranslation
         new(ContractsOrgScopeKeys.Service, typeof(ContractsDbContext), ContractsOrgScopeKeys.Configure),
         new(AdminLogisticsOrgScopeKeys.Service, typeof(AdminLogisticsDbContext), AdminLogisticsOrgScopeKeys.Configure),
         new(MovementsOrgScopeKeys.Service, typeof(MovementsDbContext), MovementsOrgScopeKeys.Configure),
+        // PLAN-79 (P-5, P-11): HR.Health's records, through the employee's unit in the service's snapshot.
+        new(HR.Health.Infrastructure.OrgScope.HealthOrgScopeKeys.Service, typeof(HR.Health.Infrastructure.Data.HealthDbContext),
+            HR.Health.Infrastructure.OrgScope.HealthOrgScopeKeys.Configure),
     ];
 
     public static OrgScopeKeyRegistry Registry(ServiceRegistry service)

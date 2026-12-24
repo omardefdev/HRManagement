@@ -4,6 +4,8 @@
     ViewData["Title"] = "تفاصيل التوصية الطبية";
     var overrideEntry = ViewBag.Override as HR.Health.Domain.Entities.EmergencyOverride;
     var utcNow = (DateTime)ViewBag.UtcNow;
+    // PLAN-79 (P-5): the committees' and the overrides' pages are central only — a branch-restricted user is not offered them.
+    var central = !(await HRManagement.ServiceDefaults.OrgScopeHttpContextExtensions.GetOrgScopeAsync(Context)).MustFilter;
 }
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
@@ -18,9 +20,13 @@
             <dt class="col-sm-3">تاريخ الإصدار</dt><dd class="col-sm-9">@Html.HrDate(Model.IssuedAt)</dd>
             <dt class="col-sm-3">صادر عن</dt><dd class="col-sm-9">@Html.HrUserName(Model.IssuedBy)</dd>
             <dt class="col-sm-3">التقرير</dt><dd class="col-sm-9">
-                @if (Model.Report != null)
+                @if (Model.Report != null && central)
                 {
                     <a asp-controller="MedicalCommitteeReports" asp-action="Details" asp-route-id="@Model.ReportId">عرض التقرير</a>
+                }
+                else if (Model.Report != null)
+                {
+                    <span>تقرير لجنة طبية (صفحات اللجنة مركزية)</span>
                 }
                 else { <span>—</span> }
             </dd>
@@ -53,7 +59,7 @@
                 }
                 else
                 {
-                    <span>بانتظار مراجعة طبيب ثانٍ — <a asp-controller="EmergencyOverrides" asp-action="Index">قائمة التجاوزات</a></span>
+                    <span>بانتظار مراجعة طبيب ثانٍ@if (central) { <text> — </text><a asp-controller="EmergencyOverrides" asp-action="Index">قائمة التجاوزات</a> }</span>
                 }
             </dd>
         </dl>

@@ -83,7 +83,16 @@ public class HealthRetirementRecordsController(HealthDbContext db, TimeProvider 
         }
 
         input.ApplyTo(record);
-        await db.SaveChangesAsync();
+        try
+        {
+            await db.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            TempData["Error"] = ConcurrencyConflictMessages.StaleWrite;
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
         TempData["Success"] = "تم تحديث ملف التقاعد";
         return RedirectToAction(nameof(Details), new { id });
     }

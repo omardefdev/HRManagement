@@ -131,7 +131,8 @@ public class WorkplaceAccidentCreateInput : WorkplaceAccidentInput
 /// <summary>PLAN-79 (P-4, D-79-1): the accident's medical description, on its clinical page only.</summary>
 public class WorkplaceAccidentMedicalInput
 {
-    public const int MaxLength = 4000;
+    /// <summary>Wide enough for an old description moved whole into this field (it had no limit), so its page saves it again.</summary>
+    public const int MaxLength = 20000;
 
     [Display(Name = "الوصف الطبي")]
     [StringLength(MaxLength)]

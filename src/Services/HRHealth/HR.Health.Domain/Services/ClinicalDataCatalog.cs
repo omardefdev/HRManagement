@@ -65,7 +65,7 @@ public static class ClinicalDataCatalog
             [nameof(HealthStatusEntry.Notes)],
             new Dictionary<string, string>
             {
-                [nameof(HealthStatusEntry.StatusCode)] = "a code of a closed list, no free text",
+                [nameof(HealthStatusEntry.StatusCode)] = "a short code (100 characters at most) the clinician types; not one of P-9's encrypted fields, shown on the clinical pages only and redacted from the audit log",
             },
             ["HealthStatusEntries"]),
         new(typeof(HealthRetirementRecord),

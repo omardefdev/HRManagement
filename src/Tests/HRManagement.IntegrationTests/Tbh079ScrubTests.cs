@@ -175,6 +175,8 @@ public sealed class Tbh079ScrubTests(PostgreSqlFixture fixture)
             ["recommendation"] = (Agency, $"{MedicalArchiveTitles.RecommendationPrefix}FitnessForDuty للموظف {employee}: تفاصيل تجريبية [{recommendationId:N}]"),
             ["today"] = (Agency, MedicalArchiveTitles.Decision("COMPENSATION", employee, report.ToString())),
             ["unrelated"] = (Agency, "ملف موظف — عقد العمل: نص [ARC-1]"),
+            // The oldest shape (before 2026-10-21): no reference after the text.
+            ["bare"] = (Other, $"{MedicalArchiveTitles.DecisionPrefix}OTHER للموظف {employee}: نص تجريبي قديم بلا مرجع"),
         };
         var rows = string.Join(",\n", items.Select((kv, i) =>
             $"('{Guid.NewGuid():D}', '{kv.Value.Tenant:D}', now(), now(), '{kv.Value.Title}', 'ARC-79-{i}-{Guid.NewGuid():N}', 0, false, false)"));
@@ -192,6 +194,7 @@ public sealed class Tbh079ScrubTests(PostgreSqlFixture fixture)
         Assert.Equal(1L, await Count(MedicalArchiveTitles.Recommendation("FitnessForDuty", employee, recommendationId)));
         Assert.Equal(1L, await Count(MedicalArchiveTitles.Decision("COMPENSATION", employee, report.ToString())));
         Assert.Equal(1L, await Count(items["unrelated"].Title));
+        Assert.Equal(1L, await Count($"{MedicalArchiveTitles.DecisionPrefix}OTHER للموظف {employee}"));
         Assert.Equal(0L, await Pol047Pg.ScalarAsync<long>(admin, "SELECT count(*) FROM \"ArchiveItems\" WHERE \"Title\" LIKE '%تجريبي%'"));
 
         await SecondRunChangesNothingAsync(admin, owner, ArchiveScrub.DataStep,

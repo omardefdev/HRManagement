@@ -87,6 +87,30 @@ Started (UTC): 2026-12-24T10:58:35Z
 - The two waits: «Acceptance images» 25 → 40 minutes; RabbitMQ's health check timeout 20 s, 12 retries, start period 60 s
   (docker-compose.yml, which every chain extends).
 
+## The independent review (13 findings) and what was done
+
+1. HR.Health seeded no org-unit snapshots (a fresh stack could deny every branch clinician) → **fixed**: DemoHealthSeeder seeds them
+   per agency when the service has none, as the other scoped services do.
+2. Medical separations made before PLAN-61 have SourceKind 'Manual' and keep the notes in their reason → **not scrubbed** (P-8 names the
+   records whose source is HR.Health; a Manual row may be HR's own text): counted on the demo before the deploy and listed for the owner.
+3. HealthStatusEntry.StatusCode is free text, not a closed list → **[AuditRedact] added and the catalog's reason corrected**; a closed
+   list or its encryption is listed for later (P-9's list does not name it).
+4. HR.Health's keys were not translated on SQLite → **fixed**: hr-health joins Iam052OrgScopeKeysTranslation (SQLite and PostgreSQL); the
+   provider key uses trim(), not btrim().
+5. ProviderKey varchar(200) over a text provider → **fixed**: text (the un-deployed migration edited in place, its Designer and snapshot).
+6. The archive's oldest titles (no reference) were not scrubbed → **fixed**: a second rule removes the text after the employee's id.
+7. A compensation restores the newest card of a provider as the active one, whatever was active before the separation → **left as
+   today's behaviour** (the separation's cancel overwrote the status); listed as a defect for later.
+8. Two weak assertions in AC-TBH-79 → **fixed** (79d posts what the Edit page's textarea holds and asserts it is the text; 79e checks
+   «ملغى» on the contract's own row).
+9. Links and forms a branch-restricted user gets a 403 from → **fixed** (committee report links, the overrides' list, the contracts' and
+   inspections' writes shown to central users only).
+10. IMedicalDecisionIssued.LegalReference is free text (PLAN-78's member) → **listed** for later (a pattern or a catalogue).
+11. Two rollback lines missing → **fixed** in docs/OPS_VPS_SINGLE_HOST.md.
+12. No concurrency token on status entries and retirement files → **fixed** (xmin; TBH079_ReviewConcurrency; their edits refuse a stale write).
+13. Progress per batch → **fixed** (a log line per batch); the medical description's limit 4000 → 20000 (old descriptions had none); a
+    clear value that happens to begin with «CfDJ8» → listed (vanishingly rare).
+
 ## Open issues
 
 - Disk: 9 GB free — prune build cache older than 24 h before the image builds (P-2).
@@ -102,8 +126,8 @@ Started (UTC): 2026-12-24T10:58:35Z
 
 ## Next step
 
-P6: when on AC power (and the load below 8): `pwsh -NoProfile -File artifacts/plan79/build-images.ps1` in the background (every
-service image and the migrator, one at a time, each held by a plan79-hold container), then the prod-like stack
+P6: commit the review's fixes; then `pwsh -NoProfile -Command "& artifacts/plan79/build-images.ps1 -Skip @('admin-logistics-web','auth-directory-web','compliance-web','dev-analytics-web','file-storage-web','hr-contracts-web','hr-core-web')"`
+in the background (the seven built before the fixes are held by plan79-hold containers and untouched by them), then the prod-like stack
 (`scripts/acceptance-up.ps1 -ProdLike -NoBuild`), then the classes in P-11's order (AcTbh79HealthPrivacyTests, AcTbh78MedicalDecisionTests,
 AcSep61LegalTypesSingleEntryTests, then AcSep62AccessClearanceTests and AcSep63SagaCompensationTests), `down -v`. If the session restarted,
 the independent review's result is lost: run it again (a fresh subagent with the prompt and `git diff origin/main...HEAD`). The final

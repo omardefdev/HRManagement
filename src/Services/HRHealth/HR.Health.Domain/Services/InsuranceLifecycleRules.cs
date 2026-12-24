@@ -23,7 +23,7 @@ public static class InsuranceLifecycleRules
     public static string ProviderKey(string? provider) => (provider ?? string.Empty).Trim().ToLowerInvariant();
 
     /// <summary>The SQL of <see cref="ProviderKey"/>, for the index's computed column and the migration's data step.</summary>
-    public const string ProviderKeySql = "lower(btrim(coalesce(\"Provider\", '')))";
+    public const string ProviderKeySql = "lower(trim(coalesce(\"Provider\", '')))";
 
     public static bool CanEdit(InsuranceCard card) =>
         !card.IsCancelled && card.Status == InsuranceCardStatus.Draft;

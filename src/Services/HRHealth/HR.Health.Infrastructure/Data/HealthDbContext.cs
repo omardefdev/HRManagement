@@ -160,7 +160,7 @@ public class HealthDbContext : TenantAwareDbContext
             // provider's key is a stored column the database computes, so the previous release writes a card without knowing it; the
             // partial unique index is the guarantee, checked statement by statement.
             entity.Property<string>(ProviderKeyColumn)
-                  .HasMaxLength(200)
+                  .HasColumnType("text")
                   .HasComputedColumnSql(HR.Health.Domain.Services.InsuranceLifecycleRules.ProviderKeySql, stored: true);
             entity.HasIndex(nameof(InsuranceCard.TenantId), nameof(InsuranceCard.EmployeeId), ProviderKeyColumn)
                   .HasDatabaseName("UX_InsuranceCards_OneActivePerProvider")
@@ -173,6 +173,8 @@ public class HealthDbContext : TenantAwareDbContext
         modelBuilder.Entity<HealthStatusEntry>(entity =>
         {
             entity.HasKey(e => e.Id);
+            // PLAN-79 (review): two clinicians may edit one entry at once — one wins, the other is refused.
+            entity.ConfigureOptimisticConcurrency(this);
         });
 
         modelBuilder.Entity<MedicalRecommendation>(entity =>
@@ -201,6 +203,8 @@ public class HealthDbContext : TenantAwareDbContext
         {
             entity.HasKey(e => e.Id);
             entity.HasIndex(e => e.ReportId);
+            // PLAN-79 (review): two clinicians, or a clinician and the committee's revision, may change one file at once — one wins.
+            entity.ConfigureOptimisticConcurrency(this);
         });
 
         // PLAN-78 (P-7): one presence and vote per member and report, written once (MedicalWriteOnceGuard).

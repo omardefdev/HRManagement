@@ -276,9 +276,8 @@ namespace HR.Health.Infrastructure.Migrations
 
                     b.Property<string>("ProviderKey")
                         .ValueGeneratedOnAddOrUpdate()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
-                        .HasComputedColumnSql("lower(btrim(coalesce(\"Provider\", '')))", true);
+                        .HasColumnType("text")
+                        .HasComputedColumnSql("lower(trim(coalesce(\"Provider\", '')))", true);
 
                     b.Property<int>("Status")
                         .HasColumnType("integer");
