@@ -38,7 +38,8 @@ public sealed class OrgScopeCoverageTests
         ["payroll"] = 23,
         ["hr-movements"] = 8,
         ["hr-training"] = 13,
-        ["hr-health"] = 10,
+        // 10 until PLAN-79 (P-5) gave every controller of hr-health its stance (HealthOrgScopeKeys).
+        ["hr-health"] = 0,
         ["compliance"] = 11,
         ["idcard"] = 7,
         ["it-infra"] = 8,

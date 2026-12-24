@@ -16,6 +16,7 @@ namespace HR.Health.Web.Controllers;
 /// its reason replaces the delete — the contract stays in its list, marked «ملغى», takes no further edit, and is not cancelled while a
 /// card under it is active.
 /// </summary>
+[OrgScopeNotApplicable("PLAN-79 (P-5): an insurance contract belongs to the agency — reference data every user of the module reads")]
 public class InsuranceContractsController(HealthDbContext db, TimeProvider clock) : Controller
 {
     public const string ActiveCardMessage = "للعقد بطاقة تأمين نشطة، فلا يُلغى";
@@ -23,11 +24,13 @@ public class InsuranceContractsController(HealthDbContext db, TimeProvider clock
     public async Task<IActionResult> Index() =>
         View(await db.InsuranceContracts.AsNoTracking().OrderByDescending(x => x.StartDate).Take(SearchFilterBase.MaxPageSize).ToListAsync());
 
+    [OrgScopeCentralOnly("PLAN-79 (P-5): the agency's insurance contracts are written centrally")]
     public IActionResult Create() => View(new InsuranceContractInput { StartDate = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime) });
 
     [Authorize(Policy = HrManagementPolicies.HrHealthWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [OrgScopeCentralOnly("PLAN-79 (P-5): the agency's insurance contracts are written centrally")]
     public async Task<IActionResult> Create(InsuranceContractInput input)
     {
         if (!ModelState.IsValid) return View(input);
@@ -46,6 +49,7 @@ public class InsuranceContractsController(HealthDbContext db, TimeProvider clock
         return View(contract);
     }
 
+    [OrgScopeCentralOnly("PLAN-79 (P-5): the agency's insurance contracts are written centrally")]
     public async Task<IActionResult> Edit(Guid id)
     {
         var contract = await db.InsuranceContracts.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
@@ -63,6 +67,7 @@ public class InsuranceContractsController(HealthDbContext db, TimeProvider clock
     [Authorize(Policy = HrManagementPolicies.HrHealthWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [OrgScopeCentralOnly("PLAN-79 (P-5): the agency's insurance contracts are written centrally")]
     public async Task<IActionResult> Edit(Guid id, InsuranceContractInput input)
     {
         var contract = await db.InsuranceContracts.FirstOrDefaultAsync(x => x.Id == id);
@@ -98,6 +103,7 @@ public class InsuranceContractsController(HealthDbContext db, TimeProvider clock
     [Authorize(Policy = HrManagementPolicies.HrHealthWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [OrgScopeCentralOnly("PLAN-79 (P-5): the agency's insurance contracts are written centrally")]
     public async Task<IActionResult> Cancel(Guid id, string? reason)
     {
         var contract = await db.InsuranceContracts.FirstOrDefaultAsync(x => x.Id == id);

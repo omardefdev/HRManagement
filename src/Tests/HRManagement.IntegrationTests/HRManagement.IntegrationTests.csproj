@@ -55,6 +55,7 @@
     <ProjectReference Include="..\..\Services\AuthDirectory\Auth.Directory.Web\Auth.Directory.Web.csproj" />
     <ProjectReference Include="..\..\Services\HRTraining\HR.Training.Infrastructure\HR.Training.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Services\HRHealth\HR.Health.Infrastructure\HR.Health.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Services\HRHealth\HR.Health.Web\HR.Health.Web.csproj" />
     <ProjectReference Include="..\..\Services\Compliance\Compliance.Infrastructure\Compliance.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Gateway\HRManagement.Gateway\HRManagement.Gateway.csproj" />
     <ProjectReference Include="..\..\Shared\HRManagement.ServiceDefaults\HRManagement.ServiceDefaults.csproj" />

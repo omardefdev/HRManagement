@@ -14,10 +14,14 @@ namespace HR.Health.Web.Controllers;
 /// clinical policy, and the non-clinical role reaches none of it. PLAN-79 (P-6): its forms take input models; an edit keeps its employee.
 /// </summary>
 [Authorize(Policy = HrManagementPolicies.HrHealthClinical)]
+[OrgScoped(typeof(HealthStatusEntry))]
 public class HealthStatusEntriesController(HealthDbContext db, TimeProvider clock) : Controller
 {
-    public async Task<IActionResult> Index() =>
-        View(await db.HealthStatusEntries.AsNoTracking().OrderByDescending(x => x.EntryDate).Take(SearchFilterBase.MaxPageSize).ToListAsync());
+    public async Task<IActionResult> Index()
+    {
+        var query = await db.HealthStatusEntries.AsNoTracking().InOrgScopeAsync(HttpContext, db);
+        return View(await query.OrderByDescending(x => x.EntryDate).Take(SearchFilterBase.MaxPageSize).ToListAsync());
+    }
 
     public IActionResult Create() => View(new HealthStatusEntryCreateInput { EntryDate = clock.GetUtcNow().UtcDateTime });
 

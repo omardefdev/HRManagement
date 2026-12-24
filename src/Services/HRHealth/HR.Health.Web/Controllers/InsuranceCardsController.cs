@@ -21,18 +21,18 @@ namespace HR.Health.Web.Controllers;
 /// employee holds one active card per provider — the check before the save, and UX_InsuranceCards_OneActivePerProvider behind it. Two
 /// actions at once on one card: one wins, the other is refused by a message.
 /// </summary>
+[OrgScoped(typeof(InsuranceCard))]
 public class InsuranceCardsController(HealthDbContext db, TimeProvider clock, ILogger<InsuranceCardsController> logger) : Controller
 {
     private const string UniqueViolation = "23505";
 
     private DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(clock.GetUtcNow().UtcDateTime, HrLocalTime.Zone));
 
-    public async Task<IActionResult> Index() =>
-        View(await db.InsuranceCards.AsNoTracking()
-            .Where(x => !x.IsCancelled)
-            .OrderByDescending(x => x.IssueDate)
-            .Take(SearchFilterBase.MaxPageSize)
-            .ToListAsync());
+    public async Task<IActionResult> Index()
+    {
+        var query = await db.InsuranceCards.AsNoTracking().Where(x => !x.IsCancelled).InOrgScopeAsync(HttpContext, db);
+        return View(await query.OrderByDescending(x => x.IssueDate).Take(SearchFilterBase.MaxPageSize).ToListAsync());
+    }
 
     public async Task<IActionResult> Create()
     {

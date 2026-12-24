@@ -16,10 +16,14 @@ namespace HR.Health.Web.Controllers;
 /// an edit keeps the check's employee — and a cancellation with its reason replaces the delete.
 /// </summary>
 [Authorize(Policy = HrManagementPolicies.HrHealthClinical)]
+[OrgScoped(typeof(PeriodicMedicalCheck))]
 public class PeriodicMedicalChecksController(HealthDbContext db, TimeProvider clock) : Controller
 {
-    public async Task<IActionResult> Index() =>
-        View(await db.PeriodicMedicalChecks.AsNoTracking().OrderByDescending(x => x.CheckDate).Take(SearchFilterBase.MaxPageSize).ToListAsync());
+    public async Task<IActionResult> Index()
+    {
+        var query = await db.PeriodicMedicalChecks.AsNoTracking().InOrgScopeAsync(HttpContext, db);
+        return View(await query.OrderByDescending(x => x.CheckDate).Take(SearchFilterBase.MaxPageSize).ToListAsync());
+    }
 
     public IActionResult Create() => View(new PeriodicMedicalCheckCreateInput { CheckDate = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime) });
 

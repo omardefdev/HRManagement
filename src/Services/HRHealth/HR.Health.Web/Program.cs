@@ -18,7 +18,11 @@ builder.AddHrOpenTelemetry();
 builder.AddHrLocalization();
 
 builder.Services.AddControllersWithViews()
-    .AddHrModuleAuthorizeFilter(HrManagementPolicies.ModuleHrHealth, HrManagementPolicies.HrHealthWrite);
+    .AddHrModuleAuthorizeFilter(HrManagementPolicies.ModuleHrHealth, HrManagementPolicies.HrHealthWrite)
+    // PLAN-79 (P-5, G-TBH-03): every page of HR.Health passes the branch scope — a record of an employee is reached through his unit in
+    // the service's snapshot (HealthOrgScopeKeys); outside a restricted user's branch it does not exist for him (404).
+    .AddOrgScopeFilter<HealthDbContext>(HR.Health.Infrastructure.OrgScope.HealthOrgScopeKeys.Service, HR.Health.Infrastructure.OrgScope.HealthOrgScopeKeys.Configure);
+builder.Services.AddSnapshotOrgScopeProvider<HealthDbContext>();
 builder.Services.AddHrOpenApi("HR.Health API");
 
 builder.Services.AddHttpContextAccessor();

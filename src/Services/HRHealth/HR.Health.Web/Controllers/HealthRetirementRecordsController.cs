@@ -15,12 +15,16 @@ namespace HR.Health.Web.Controllers;
 /// and never names a committee report — and a file a committee's revision withdrew takes no edit (PLAN-78, P-10).
 /// </summary>
 [Authorize(Policy = HrManagementPolicies.HrHealthClinical)]
+[OrgScoped(typeof(HealthRetirementRecord))]
 public class HealthRetirementRecordsController(HealthDbContext db, TimeProvider clock) : Controller
 {
     public const string WithdrawnMessage = "سحبت اللجنة الطبية هذا الملف بقرار مراجعة، فلا يُعدَّل";
 
-    public async Task<IActionResult> Index() =>
-        View(await db.HealthRetirementRecords.AsNoTracking().OrderByDescending(x => x.EffectiveDate).Take(SearchFilterBase.MaxPageSize).ToListAsync());
+    public async Task<IActionResult> Index()
+    {
+        var query = await db.HealthRetirementRecords.AsNoTracking().InOrgScopeAsync(HttpContext, db);
+        return View(await query.OrderByDescending(x => x.EffectiveDate).Take(SearchFilterBase.MaxPageSize).ToListAsync());
+    }
 
     public IActionResult Create() => View(new HealthRetirementRecordCreateInput { EffectiveDate = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime) });
 

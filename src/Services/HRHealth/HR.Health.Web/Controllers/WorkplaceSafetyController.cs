@@ -15,14 +15,18 @@ namespace HR.Health.Web.Controllers;
 /// day, its place, its kind and what was done; its pages read <see cref="WorkplaceAccidentView"/>, which carries no clinical field. The
 /// medical description is the clinical page's (<see cref="WorkplaceAccidentMedicalController"/>). An edit keeps the accident's employee.
 /// </summary>
+[OrgScoped(typeof(WorkplaceAccident))]
 public class WorkplaceSafetyController(HealthDbContext db, TimeProvider clock) : Controller
 {
-    public async Task<IActionResult> Index() =>
-        View(await db.WorkplaceAccidents.AsNoTracking()
+    public async Task<IActionResult> Index()
+    {
+        var query = await db.WorkplaceAccidents.AsNoTracking().InOrgScopeAsync(HttpContext, db);
+        return View(await query
             .OrderByDescending(x => x.AccidentDate)
             .Take(SearchFilterBase.MaxPageSize)
             .Select(WorkplaceAccidentView.Projection)
             .ToListAsync());
+    }
 
     public IActionResult Create() =>
         View(new WorkplaceAccidentCreateInput { AccidentDate = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime) });
@@ -109,12 +113,14 @@ public class WorkplaceSafetyController(HealthDbContext db, TimeProvider clock) :
         return RedirectToAction(nameof(Index));
     }
 
+    [OrgScopeNotApplicable("PLAN-79 (P-5): a safety inspection describes a place of the agency, not an employee's record")]
     public async Task<IActionResult> Inspections() =>
         View(await db.SafetyInspections.AsNoTracking().OrderByDescending(x => x.InspectionDate).Take(SearchFilterBase.MaxPageSize).ToListAsync());
 
     [Authorize(Policy = HrManagementPolicies.HrHealthWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [OrgScopeCentralOnly("PLAN-79 (P-5): the agency's safety inspections are written centrally")]
     public async Task<IActionResult> CreateInspection(SafetyInspectionInput input)
     {
         if (ModelState.IsValid)
@@ -130,8 +136,11 @@ public class WorkplaceSafetyController(HealthDbContext db, TimeProvider clock) :
         return RedirectToAction(nameof(Inspections));
     }
 
-    public async Task<IActionResult> FirstAid() =>
-        View(await db.FirstAidTrainingRecords.AsNoTracking().OrderByDescending(x => x.TrainingDate).Take(SearchFilterBase.MaxPageSize).ToListAsync());
+    public async Task<IActionResult> FirstAid()
+    {
+        var query = await db.FirstAidTrainingRecords.AsNoTracking().InOrgScopeAsync(HttpContext, db);
+        return View(await query.OrderByDescending(x => x.TrainingDate).Take(SearchFilterBase.MaxPageSize).ToListAsync());
+    }
 
     [Authorize(Policy = HrManagementPolicies.HrHealthWrite)]
     [HttpPost]
