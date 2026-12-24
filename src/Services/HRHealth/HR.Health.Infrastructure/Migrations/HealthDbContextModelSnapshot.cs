@@ -920,6 +920,9 @@ namespace HR.Health.Infrastructure.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<string>("MedicalDescription")
+                        .HasColumnType("text");
+
                     b.Property<Guid?>("MedicalRecordId")
                         .HasColumnType("uuid");
 

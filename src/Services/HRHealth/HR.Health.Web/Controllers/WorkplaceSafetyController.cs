@@ -5,67 +5,77 @@ using HR.Health.Infrastructure.Data;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using HRManagement.SharedKernel.ViewModels;
+using HR.Health.Web.Models;
 
 namespace HR.Health.Web.Controllers;
 
+/// <summary>
+/// Workplace safety: accidents, safety inspections and first-aid training. PLAN-79 (P-4, D-79-1): administrative — an accident is its
+/// day, its place, its kind and what was done; its pages read <see cref="WorkplaceAccidentView"/>, which carries no clinical field. The
+/// medical description is the clinical page's (<see cref="WorkplaceAccidentMedicalController"/>). An edit keeps the accident's employee.
+/// </summary>
 public class WorkplaceSafetyController(HealthDbContext db) : Controller
 {
     public async Task<IActionResult> Index() =>
-        View(await db.WorkplaceAccidents.AsNoTracking().OrderByDescending(x => x.AccidentDate).Take(SearchFilterBase.MaxPageSize).ToListAsync());
+        View(await db.WorkplaceAccidents.AsNoTracking()
+            .OrderByDescending(x => x.AccidentDate)
+            .Take(SearchFilterBase.MaxPageSize)
+            .Select(WorkplaceAccidentView.Projection)
+            .ToListAsync());
 
     public IActionResult Create() =>
-        View(new WorkplaceAccident { AccidentDate = DateOnly.FromDateTime(DateTime.UtcNow) });
+        View(new WorkplaceAccidentCreateInput { AccidentDate = DateOnly.FromDateTime(DateTime.UtcNow) });
 
     [Authorize(Policy = HrManagementPolicies.HrHealthWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(WorkplaceAccident model)
+    public async Task<IActionResult> Create(WorkplaceAccidentCreateInput input)
     {
-        if (!ModelState.IsValid) return View(model);
-        db.WorkplaceAccidents.Add(model);
+        if (!ModelState.IsValid || input.EmployeeId is not Guid employeeId) return View(input);
+        var accident = new WorkplaceAccident { EmployeeId = employeeId };
+        input.ApplyTo(accident);
+        db.WorkplaceAccidents.Add(accident);
         await db.SaveChangesAsync();
         TempData["Success"] = "تم تسجيل حادث العمل";
-        return RedirectToAction(nameof(Index));
+        return RedirectToAction(nameof(Details), new { id = accident.Id });
     }
 
     public async Task<IActionResult> Details(Guid id)
     {
-        var accident = await db.WorkplaceAccidents.FirstOrDefaultAsync(x => x.Id == id);
+        var accident = await ViewOfAsync(id);
         if (accident is null) return NotFound();
         return View(accident);
     }
 
     public async Task<IActionResult> Edit(Guid id)
     {
-        var accident = await db.WorkplaceAccidents.FindAsync(id);
+        var accident = await ViewOfAsync(id);
         if (accident is null) return NotFound();
-        return View(accident);
+        ViewBag.Accident = accident;
+        return View(WorkplaceAccidentInput.From(accident));
     }
 
     [Authorize(Policy = HrManagementPolicies.HrHealthWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(Guid id, WorkplaceAccident model)
+    public async Task<IActionResult> Edit(Guid id, WorkplaceAccidentInput input)
     {
-        if (id != model.Id) return NotFound();
-        if (!ModelState.IsValid) return View(model);
-
-        var accident = await db.WorkplaceAccidents.FindAsync(id);
+        var accident = await db.WorkplaceAccidents.FirstOrDefaultAsync(x => x.Id == id);
         if (accident is null) return NotFound();
+        if (!ModelState.IsValid)
+        {
+            ViewBag.Accident = await ViewOfAsync(id);
+            return View(input);
+        }
 
-        accident.EmployeeId = model.EmployeeId;
-        accident.EmployeeName = model.EmployeeName;
-        accident.AccidentDate = model.AccidentDate;
-        accident.Location = model.Location;
-        accident.Description = model.Description;
-        accident.Severity = model.Severity;
-        accident.RelatedSickLeaveDays = model.RelatedSickLeaveDays;
-        accident.InvestigationNotes = model.InvestigationNotes;
-        accident.MedicalRecordId = model.MedicalRecordId;
+        input.ApplyTo(accident);
         await db.SaveChangesAsync();
         TempData["Success"] = "تم تحديث الحادث";
         return RedirectToAction(nameof(Details), new { id });
     }
+
+    private Task<WorkplaceAccidentView?> ViewOfAsync(Guid id) =>
+        db.WorkplaceAccidents.AsNoTracking().Where(x => x.Id == id).Select(WorkplaceAccidentView.Projection).FirstOrDefaultAsync();
 
     [Authorize(Policy = HrManagementPolicies.HrHealthWrite)]
     [HttpPost]

@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using HRManagement.SharedKernel;
 using HRManagement.SharedKernel.Entities;
 
 namespace HR.Health.Domain.Entities;
@@ -18,6 +19,7 @@ public class HealthStatusEntry : BaseEntity
     public string? StatusCode { get; set; }
 
     [Display(Name = "ملاحظات")]
+    [AuditRedact]
     public string? Notes { get; set; }
 
     public Guid? CreatedBy { get; set; }

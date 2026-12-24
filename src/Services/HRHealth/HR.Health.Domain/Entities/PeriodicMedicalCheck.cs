@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using HRManagement.SharedKernel;
 using HRManagement.SharedKernel.Entities;
 
 namespace HR.Health.Domain.Entities;
@@ -15,9 +16,11 @@ public class PeriodicMedicalCheck : AuditableEntity
     public DateOnly CheckDate { get; set; }
 
     [Display(Name = "الملخص")]
+    [AuditRedact]
     public string? Summary { get; set; }
 
     [Display(Name = "القياسات")]
+    [AuditRedact]
     public string? Vitals { get; set; }
 
     [Display(Name = "الفحص التالي")]

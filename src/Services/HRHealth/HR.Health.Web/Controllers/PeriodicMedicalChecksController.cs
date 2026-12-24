@@ -8,6 +8,11 @@ using HRManagement.SharedKernel.ViewModels;
 
 namespace HR.Health.Web.Controllers;
 
+/// <summary>
+/// A periodic medical check. PLAN-79 (P-4, G-TBH-03): clinical — its summary and its vitals are clinical texts, so every read and every
+/// write passes the clinical policy, and the non-clinical role reaches none of it.
+/// </summary>
+[Authorize(Policy = HrManagementPolicies.HrHealthClinical)]
 public class PeriodicMedicalChecksController(HealthDbContext db) : Controller
 {
     public async Task<IActionResult> Index() =>
@@ -15,7 +20,7 @@ public class PeriodicMedicalChecksController(HealthDbContext db) : Controller
 
     public IActionResult Create() => View(new PeriodicMedicalCheck { CheckDate = DateOnly.FromDateTime(DateTime.UtcNow) });
 
-    [Authorize(Policy = HrManagementPolicies.HrHealthWrite)]
+    [Authorize(Policy = HrManagementPolicies.HrHealthClinical)]
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(PeriodicMedicalCheck model)
@@ -41,7 +46,7 @@ public class PeriodicMedicalChecksController(HealthDbContext db) : Controller
         return View(check);
     }
 
-    [Authorize(Policy = HrManagementPolicies.HrHealthWrite)]
+    [Authorize(Policy = HrManagementPolicies.HrHealthClinical)]
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Edit(Guid id, PeriodicMedicalCheck model)
@@ -62,7 +67,7 @@ public class PeriodicMedicalChecksController(HealthDbContext db) : Controller
         return RedirectToAction(nameof(Details), new { id });
     }
 
-    [Authorize(Policy = HrManagementPolicies.HrHealthWrite)]
+    [Authorize(Policy = HrManagementPolicies.HrHealthClinical)]
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Delete(Guid id)

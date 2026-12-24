@@ -59,6 +59,8 @@ public sealed class OrgScopeCoverageTests
             ["admin-logistics"] = Admin.Logistics.Infrastructure.OrgScope.AdminLogisticsOrgScopeKeys.Configure,
             ["hr-movements"] = HR.Movements.Infrastructure.OrgScope.MovementsOrgScopeKeys.Configure,
             ["payroll"] = Payroll.Infrastructure.OrgScope.PayrollOrgScopeKeys.Configure,
+            // PLAN-79 (P-5): HR.Health's records, through the employee's unit in the service's snapshot.
+            ["hr-health"] = HR.Health.Infrastructure.OrgScope.HealthOrgScopeKeys.Configure,
         };
 
     public static OrgScopeKeyRegistry? RegistryOf(string service)
