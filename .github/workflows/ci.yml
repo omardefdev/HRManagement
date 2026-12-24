@@ -573,7 +573,9 @@ jobs:
     runs-on: ubuntu-24.04
     needs: [dedupe, reuse-check]
     if: ${{ !cancelled() && needs.dedupe.outputs.skip != 'true' }}
-    timeout-minutes: 25
+    # PLAN-79 (P-3): 40, not 25 — both runs of PR #85 and main's scheduled run of 2026-12-24 were cut at 25 minutes after about 24 of
+    # building; the build alone now takes that long.
+    timeout-minutes: 40
     permissions:
       contents: read
     env:

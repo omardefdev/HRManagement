@@ -47,8 +47,12 @@ services:
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 10s
-      timeout: 5s
-      retries: 5
+      # PLAN-79 (P-3): a loaded host (load above 10 on the owner's notebook, the demo during a deploy) answered the ping in more
+      # than five seconds; the check flapped and held every service that waits for a healthy broker for minutes. Twenty seconds,
+      # twelve retries and a start period give the broker the time it needs.
+      timeout: 20s
+      retries: 12
+      start_period: 60s
     restart: unless-stopped
 
   # QA-034 (D-QA-7): the pinned minio/minio:RELEASE.2025-04-22T22-12-26Z can no longer be pulled. Dev and CI run
