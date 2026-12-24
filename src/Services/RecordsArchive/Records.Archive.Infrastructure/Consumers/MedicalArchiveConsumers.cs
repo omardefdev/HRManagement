@@ -7,6 +7,22 @@ using Records.Archive.Infrastructure.Data;
 
 namespace Records.Archive.Infrastructure.Consumers;
 
+/// <summary>
+/// PLAN-79 (P-7, P-8, D-79-2): the titles of a medical event's archive item — the type or the code, the employee's id and the reference,
+/// and no text from the message. TBH079_ScrubClinicalText turns every older title into the same form, so a redelivery still finds it.
+/// </summary>
+public static class MedicalArchiveTitles
+{
+    public const string RecommendationPrefix = "ملف طبي — توصية ";
+    public const string DecisionPrefix = "ملف طبي — قرار لجنة ";
+
+    public static string Recommendation(string recommendationType, Guid employeeId, Guid recommendationId) =>
+        $"{RecommendationPrefix}{recommendationType} للموظف {employeeId} [{recommendationId:N}]";
+
+    public static string Decision(string medicalRef, Guid employeeId, string reference) =>
+        $"{DecisionPrefix}{medicalRef} للموظف {employeeId} [{reference}]";
+}
+
 public class MedicalRecommendationIssuedArchiveConsumer(
     ArchiveDbContext db,
     ICodeGenerationClient codeClient,
@@ -17,7 +33,9 @@ public class MedicalRecommendationIssuedArchiveConsumer(
         var m = context.Message;
         EventSchemaVersion.Require(m.SchemaVersion, supportedMax: 2, nameof(IMedicalRecommendationIssued));
 
-        var title = $"ملف طبي — توصية {m.RecommendationType} للموظف {m.EmployeeId}: {m.Details} [{m.RecommendationId:N}]";
+        // PLAN-79 (P-7, D-79-2): the title is built from the type, the employee's id and the reference — never from the message's text
+        // (Details is deprecated, sent empty and read by nobody). It still names one event only, as the check by title needs.
+        var title = MedicalArchiveTitles.Recommendation(m.RecommendationType, m.EmployeeId, m.RecommendationId);
         if (await ArchiveReferenceFactory.ExistsByTitleAsync(db, title, context.CancellationToken))
             return;
 
@@ -43,8 +61,8 @@ public class MedicalDecisionIssuedArchiveConsumer(
         var m = context.Message;
         EventSchemaVersion.Require(m.SchemaVersion, supportedMax: 1, nameof(IMedicalDecisionIssued));
 
-        var refKey = m.CorrelationId ?? m.MedicalRef;
-        var title = $"ملف طبي — قرار لجنة {m.MedicalRef} للموظف {m.EmployeeId}: {m.Notes} [{refKey}]";
+        // PLAN-79 (P-7, D-79-2): the code, the employee's id and the reference; Notes is deprecated, sent empty and read by nobody.
+        var title = MedicalArchiveTitles.Decision(m.MedicalRef, m.EmployeeId, m.CorrelationId ?? m.MedicalRef);
         if (await ArchiveReferenceFactory.ExistsByTitleAsync(db, title, context.CancellationToken))
             return;
 

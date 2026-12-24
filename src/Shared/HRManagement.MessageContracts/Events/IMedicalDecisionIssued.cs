@@ -12,7 +12,10 @@ public interface IMedicalDecisionIssued
     DateTime EffectiveDate { get; }
     string MedicalRef { get; }
 
-    /// <summary>Sent empty since PLAN-78: no clinical text leaves HR.Health.</summary>
+    /// <summary>
+    /// Deprecated (DEP-2026-004, PLAN-79 P-7): sent empty since PLAN-78 and read by no consumer — no clinical text leaves HR.Health. It
+    /// stays in the contract until its window ends (REL-004); Tbh079ContractTextGuardTests keeps both true.
+    /// </summary>
     string? Notes { get; }
 
     string SourceSystem { get; }
