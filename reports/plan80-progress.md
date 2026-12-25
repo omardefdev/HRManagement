@@ -1,0 +1,82 @@
+# PLAN-80 progress
+
+Started (UTC): 2026-12-25T08:46:09Z
+
+## Phases
+
+| Phase | Status |
+|---|---|
+| P0 — start, preconditions, readings | done |
+| P1 — the approver's role and who acted | next |
+| P2 — one way into a course | pending |
+| P3 — the mission, and Payroll | pending |
+| P4 — the certificate | pending |
+| P5 — the public verification | pending |
+| P6 — nothing is erased | pending |
+| P7 — acceptance class, older tests, review, stack | pending |
+| P8 — release branch, push, server, merge | pending |
+
+## P0
+
+- Preconditions: no other session running (the six listed sessions are idle, their PRs merged); PR #86's merge is on `origin/main`
+  (`63b04fec`); the tree was clean; `ssh hrm-vps whoami` prints `hrm` and the host fingerprint matches; `gh` holds the owner account
+  with `repo` and `workflow` (the active one is `omar2def`: push with the owner's token per command).
+- The plan file `docs/acceptance-plans/PLAN-80-…` is **absent** (no wave-2A package in the tree): this prompt is the specification (P-1).
+  The prompt was written to `docs/acceptance-plans/execution/PLAN-80-AGENT-PROMPT.md` and committed.
+- Machine at P0: on battery (58 %), 5.8 GB free → `docker builder prune --filter until=24h` gave 4 GB (9.7 GB free); load ~7.
+  Keep-awake: `systemd-inhibit` with the lid included, PID in `artifacts/plan80/keepawake.pid`.
+- `main`'s runs: the last finished scheduled `ci` run (51546186687) was cancelled after 48 min, not red on a scenario; a scheduled run
+  (51757666089) started at 08:46 — read it before the push.
+
+## Readings (P-3) — what the design rests on
+
+- **HR.Training:** thirteen controllers on `TrainingDbContext`, no service class. Policies `HrTrainingWrite` / `HrTrainingApprove` both
+  `hr-admin` + `hr-training` (`RolesPolicy`, from configuration); the door `ModuleHrTraining` is `AddModulePolicy(hr-training)`.
+  Fourteen bound actions (the list's ceiling 14 in `MassAssignmentArchitectureTests`). Nominations have no Edit; results have no Create
+  action (a `Create.cshtml` view exists, unused). `TrainingEnrollment → TrainingResult` cascades; `ELearningCourse → LearningEnrollment →
+  LearningCertificate` cascade; modules and lessons cascade. Unique indexes on `TrainingCourse.Code`, `QualificationCode.Code`,
+  `ELearningCourse.Code` (global, not per agency — a defect for later), `LearningCertificate.CertificateNo`, `LearningEnrollment
+  (course, employee)`, checklist `(enrollment, step)`.
+- **Statuses:** `EnrollmentStatus` Enrolled 0, Attended 1, Completed 2, Cancelled 3 (no path sets Attended today); `MissionStatus`
+  Proposed 0, Approved 1, Ongoing 2, Completed 3; nominations use the shared `ApprovalStatus`.
+- **Models:** `HealthActor` (the token's subject, `ServerAssignedIdentity.ResolveActorName`); HR.Health's input models with
+  `From`/`ApplyTo`; `MedicalWriteOnceGuard.Check(ChangeTracker)` in `SaveChangesAsync`, refusing the delete of any entity of the domain's
+  namespace.
+- **The role's places:** `HrManagementRoles` (+ `All`), `docker/keycloak/realm-manifest.json` `roles[]` and `demoUsers[]`,
+  `AcceptanceRoleCatalog` (in `AcceptancePersonaCatalog.cs`), the door, `Iam051ModuleFilterAndPoliciesTests` rows 130-155.
+  Persona: `testdata/acceptance/personas.json` (agency A HQ ordinals in use up to 55 and 62; 56 is free) and `ApprovedRegularPersonas`
+  (`AGENCY-A` 59).
+- **The call's places:** `deploy/wiring/service-wiring.json` (hr-training: urls, scopes, registrations, calls — model hr-contracts),
+  `docker-compose.services.yml` (`ServiceIdentity__Scope`, `Integration__HrCoreBaseUrl`), `docker-compose.local.yml`,
+  `deploy/k8s/base/hr-training-web/wiring-patch.yaml`, `Program.cs` (`AddHrCoreLookupClient`), and `AcPol49VpsChecks.Pol49WithoutCoreAddress`
+  (hr-training-web leaves it). The lookup client forwards the agency (`ForwardTenantHandler`); `HrCoreLookupItem(Id, Label, Sublabel)`.
+- **The careers route:** `careers-public` is the only `AuthorizationPolicy: Anonymous` route (pinned by
+  `Upstream_health_routes_are_not_anonymous`). `GatewayAccessTokenTransformProvider` drops `Authorization` and keeps the careers cookie
+  on it; every route drops a client's `X-Tenant-ID` and writes back the tenant the gateway resolved (`ForwardResolvedTenant`) — so on the
+  verify route that must go too. A path outside `/api/` and `/ui/` is neither audited nor logged by the gateway's "routed" line, and
+  `GatewayPathAuthorizationMiddleware` lets it pass. A service stamps `/ui/<module>` as its path base on a path outside it
+  (`UseHrConfiguredPathBase`) — harmless for a page with no links. Rate limiting: a global per-user/per-IP limiter; a named policy can be
+  set on a route (`RateLimiterPolicy`). Redaction: `PathSegmentRedactor.DefaultPrefixes` (every host) and the gateway's
+  `GatewayAudit:RedactedPathSegments` in `appsettings.json`.
+- **PLAN-69:** a command on a tenant table with no agency is counted / refused (`Database:Rls:ThrowOnMissingTenant`); a table with no
+  `TenantId` is not checked; `TenantContext` takes the token's claim, else `TenantIdFlow` — so an anonymous request that enters the row's
+  agency through `TenantIdFlow.Enter` reads under the ordinary policy. Controllers that enter an agency are a named list; a class outside
+  `/Controllers/` is not.
+- **Payroll:** `MissionApprovedConsumer` has no inbox; `HandleMissionApprovedHandler` (Payroll.Application) writes the allowance when the
+  configuration's amount ≠ 0 and always a zero row, marked `Mission-<id>`. Inbox model: `DisciplinaryActionTakenConsumer`
+  (`ShouldSkipAsync` / `TryRecordAsync`). Options model: `PayrollActivationOptions`, configured in `Payroll.Infrastructure/DependencyInjection.cs`.
+  `AbsenceDeduction.SourceReference` is unique where set (filtered index).
+- **`DeterministicMessageId.For<T>(id)`** with `ctx.MessageId = …` on `Publish`.
+
+## Decisions
+
+- (P-1) No plan file: this prompt is the specification.
+
+## Open issues
+
+- Disk: 9.7 GB free; P7's image builds need 15 GB (prune again, then this checkout's Release bin/obj).
+
+## Next step
+
+P1: the role `hr-training-approver` in its five places, `TrainingActor`, input models for the fourteen actions, the same-person rules,
+concurrency tokens, the pages' buttons, the persona and the demo user, `Tbh080SodTests`.
