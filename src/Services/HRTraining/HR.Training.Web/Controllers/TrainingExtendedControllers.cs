@@ -7,6 +7,7 @@ using HR.Training.Infrastructure.Services;
 using HR.Training.Web.Models;
 using HRManagement.MessageContracts.Events;
 using HRManagement.ServiceDefaults;
+using HRManagement.ServiceDefaults.Messaging;
 using HRManagement.SharedKernel.Enums;
 using HRManagement.SharedKernel.ViewModels;
 using MassTransit;
@@ -420,7 +421,7 @@ public class MissionFilesController(TrainingDbContext db, IPublishEndpoint publi
     {
         var m = await db.MissionFiles.FindAsync(id);
         if (m == null) return NotFound();
-        if (m.Status != MissionStatus.Proposed) { TempData["Error"] = "لا يمكن تعديل بعثة غير مقترحة"; return RedirectToAction(nameof(Details), new { id }); }
+        if (!MissionRules.MayEdit(m.Status)) { TempData["Error"] = MissionRules.NotProposed; return RedirectToAction(nameof(Details), new { id }); }
         ViewData["Id"] = id;
         return View(MissionFileInput.From(m));
     }
@@ -432,7 +433,7 @@ public class MissionFilesController(TrainingDbContext db, IPublishEndpoint publi
     {
         var m = await db.MissionFiles.FindAsync(id);
         if (m == null) return NotFound();
-        if (m.Status != MissionStatus.Proposed) { TempData["Error"] = "لا يمكن تعديل بعثة غير مقترحة"; return RedirectToAction(nameof(Details), new { id }); }
+        if (!MissionRules.MayEdit(m.Status)) { TempData["Error"] = MissionRules.NotProposed; return RedirectToAction(nameof(Details), new { id }); }
         if (!ModelState.IsValid) { ViewData["Id"] = id; return View(input); }
         input.ApplyTo(m);
         await db.SaveChangesAsync();
@@ -440,15 +441,51 @@ public class MissionFilesController(TrainingDbContext db, IPublishEndpoint publi
         return RedirectToAction(nameof(Details), new { id });
     }
 
-    [Authorize(Policy = HrManagementPolicies.HrTrainingApprove)]
+    /// <summary>PLAN-80 (P-6): the first step — the organiser reviews a proposed mission; its creator may review his own.</summary>
+    [Authorize(Policy = HrManagementPolicies.HrTrainingWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Approve(Guid id)
+    public async Task<IActionResult> Review(Guid id)
     {
         var m = await db.MissionFiles.FindAsync(id);
         if (m == null) return NotFound();
-        if (m.Status != MissionStatus.Proposed) { TempData["Error"] = "البعثة ليست مقترحة"; return RedirectToAction(nameof(Details), new { id }); }
+        if (!MissionRules.MayReview(m.Status)) { TempData["Error"] = MissionRules.NotProposed; return RedirectToAction(nameof(Details), new { id }); }
+        var actor = TrainingActor.Id(User);
+        if (actor is null) return Forbid();
+        m.Status = MissionStatus.Reviewed;
+        m.ReviewedBy = actor;
+        m.ReviewedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync();
+        TempData["Success"] = "تمت مراجعة الإيفاد وأُحيل إلى المعتمد";
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    /// <summary>
+    /// PLAN-80 (P-6): the second step — the approver, neither the mission's creator nor its reviewer, approves a reviewed mission by its
+    /// administrative decision. <see cref="IMissionApproved"/> is published once, in this save, under the mission's deterministic id.
+    /// </summary>
+    [Authorize(Policy = HrManagementPolicies.HrTrainingApprove)]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Approve(Guid id, MissionDecisionInput input)
+    {
+        var m = await db.MissionFiles.FindAsync(id);
+        if (m == null) return NotFound();
+        if (!MissionRules.MayDecide(m.Status)) { TempData["Error"] = MissionRules.NotReviewed; return RedirectToAction(nameof(Details), new { id }); }
+        var refusal = MissionRules.DecisionRefusal(input.DecisionNumber, input.DecisionDate, DamascusToday());
+        if (refusal is not null) { TempData["Error"] = refusal; return RedirectToAction(nameof(Details), new { id }); }
+        var actor = TrainingActor.Id(User);
+        if (!TrainingSeparationOfDuties.MayDecideMission(actor, m.CreatedBy, m.ReviewedBy))
+        {
+            TempData["Error"] = actor is null ? TrainingSeparationOfDuties.UnknownActor : TrainingSeparationOfDuties.MissionSameActor;
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
         m.Status = MissionStatus.Approved;
+        m.DecidedBy = actor;
+        m.DecidedAt = DateTime.UtcNow;
+        m.DecisionNumber = input.DecisionNumber!.Trim();
+        m.DecisionDate = input.DecisionDate;
 
         await publish.Publish<IMissionApproved>(new
         {
@@ -457,11 +494,41 @@ public class MissionFilesController(TrainingDbContext db, IPublishEndpoint publi
             m.Destination,
             StartDate = m.StartDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
             EndDate = m.EndDate?.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc) ?? new DateTime(DateTime.MaxValue.Ticks, DateTimeKind.Utc),
-            CorrelationId = Guid.NewGuid(),
-            SourceSystem = "HR.Training"
-        });
+            CorrelationId = m.Id,
+            SourceSystem = "HR.Training",
+            TenantId = (Guid?)m.TenantId,
+            DecisionNumber = m.DecisionNumber,
+            DecisionDate = m.DecisionDate,
+        }, ctx => ctx.MessageId = DeterministicMessageId.For<IMissionApproved>(m.Id));
         await db.SaveChangesAsync();
-        TempData["Success"] = "تم اعتماد البعثة ونشر الحدث";
+        TempData["Success"] = "تم اعتماد الإيفاد بقرار إداري";
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    /// <summary>PLAN-80 (P-6): the approver rejects a reviewed mission with a reason; a rejection is final.</summary>
+    [Authorize(Policy = HrManagementPolicies.HrTrainingApprove)]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Reject(Guid id, string? reason)
+    {
+        var m = await db.MissionFiles.FindAsync(id);
+        if (m == null) return NotFound();
+        if (!MissionRules.MayDecide(m.Status)) { TempData["Error"] = MissionRules.NotReviewed; return RedirectToAction(nameof(Details), new { id }); }
+        if (string.IsNullOrWhiteSpace(reason)) { TempData["Error"] = MissionRules.RejectionReasonRequired; return RedirectToAction(nameof(Details), new { id }); }
+        var actor = TrainingActor.Id(User);
+        if (!TrainingSeparationOfDuties.MayDecideMission(actor, m.CreatedBy, m.ReviewedBy))
+        {
+            TempData["Error"] = actor is null ? TrainingSeparationOfDuties.UnknownActor : TrainingSeparationOfDuties.MissionSameActor;
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        var trimmed = reason.Trim();
+        m.Status = MissionStatus.Rejected;
+        m.DecidedBy = actor;
+        m.DecidedAt = DateTime.UtcNow;
+        m.RejectionReason = trimmed.Length > MissionRules.RejectionReasonMaxLength ? trimmed[..MissionRules.RejectionReasonMaxLength] : trimmed;
+        await db.SaveChangesAsync();
+        TempData["Success"] = "تم رفض الإيفاد";
         return RedirectToAction(nameof(Details), new { id });
     }
 
@@ -472,7 +539,7 @@ public class MissionFilesController(TrainingDbContext db, IPublishEndpoint publi
     {
         var m = await db.MissionFiles.FindAsync(id);
         if (m == null) return NotFound();
-        if (m.Status != MissionStatus.Approved) { TempData["Error"] = "البعثة ليست معتمدة"; return RedirectToAction(nameof(Details), new { id }); }
+        if (!MissionRules.MayMarkOngoing(m.Status)) { TempData["Error"] = "البعثة ليست معتمدة"; return RedirectToAction(nameof(Details), new { id }); }
         m.Status = MissionStatus.Ongoing;
         await db.SaveChangesAsync();
         TempData["Success"] = "تم تحويل البعثة إلى جارية";
@@ -486,12 +553,15 @@ public class MissionFilesController(TrainingDbContext db, IPublishEndpoint publi
     {
         var m = await db.MissionFiles.FindAsync(id);
         if (m == null) return NotFound();
-        if (m.Status != MissionStatus.Ongoing) { TempData["Error"] = "البعثة ليست جارية"; return RedirectToAction(nameof(Details), new { id }); }
+        if (!MissionRules.MayComplete(m.Status)) { TempData["Error"] = "البعثة ليست جارية"; return RedirectToAction(nameof(Details), new { id }); }
         m.Status = MissionStatus.Completed;
         await db.SaveChangesAsync();
         TempData["Success"] = "تم إكمال البعثة";
         return RedirectToAction(nameof(Details), new { id });
     }
+
+    private static DateOnly DamascusToday() =>
+        DateOnly.FromDateTime(HRManagement.ServiceDefaults.Localization.HrLocalTime.ToLocal(DateTime.UtcNow, HRManagement.ServiceDefaults.Localization.HrLocalTime.Zone));
 }
 
 public class TrainingResultsController(TrainingDbContext db) : Controller

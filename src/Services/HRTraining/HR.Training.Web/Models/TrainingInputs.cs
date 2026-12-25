@@ -220,6 +220,17 @@ public class DirectEnrollmentInput
     public string? Reason { get; set; }
 }
 
+/// <summary>PLAN-80 (P-6): the approver's administrative decision on a reviewed mission — its number and its day.</summary>
+public class MissionDecisionInput
+{
+    [Display(Name = "رقم القرار الإداري")]
+    [StringLength(100)]
+    public string? DecisionNumber { get; set; }
+
+    [Display(Name = "تاريخ القرار الإداري")]
+    public DateOnly? DecisionDate { get; set; }
+}
+
 /// <summary>A mission's fields while it is proposed. Its status, review and decision are the server's.</summary>
 public class MissionFileInput
 {

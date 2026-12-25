@@ -326,7 +326,8 @@ public static class DemoTrainingSeeder
         DateOnly today,
         CancellationToken ct)
     {
-        var statuses = Enum.GetValues<MissionStatus>();
+        // PLAN-80 (P-6): the four statuses of before the two steps; the demo's missions are not reviewed or rejected by a seed.
+        MissionStatus[] statuses = [MissionStatus.Proposed, MissionStatus.Approved, MissionStatus.Ongoing, MissionStatus.Completed];
 
         for (var i = 0; i < 20; i++)
         {
