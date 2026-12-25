@@ -9,8 +9,8 @@ Started (UTC): 2026-12-25T08:46:09Z
 | P0 — start, preconditions, readings | done |
 | P1 — the approver's role and who acted | done |
 | P2 — one way into a course | done |
-| P3 — the mission, and Payroll | next |
-| P4 — the certificate | pending |
+| P3 — the mission, and Payroll | done |
+| P4 — the certificate | next |
 | P5 — the public verification | pending |
 | P6 — nothing is erased | pending |
 | P7 — acceptance class, older tests, review, stack | pending |
@@ -85,6 +85,14 @@ Started (UTC): 2026-12-25T08:46:09Z
   The enrollment keeps `Basis`, `NominationId`, `DirectReason`, `EnrolledBy` (all nullable). Approved (1) and executed (4) nominations
   count as approved for the migration's evidence. The demo seeder cancels a duplicate open row it would make (the count stays 420) and
   marks the first step of every open one with the evidence `seed`.
+- (P-6) `MissionStatus` numbers made explicit (0..3 unchanged), `Reviewed` 4 and `Rejected` 5 appended. The decision's day must not be
+  after today in Damascus («تاريخ القرار الإداري لا يكون بعد اليوم»). `IMissionApproved` gains `DecisionNumber` and `DecisionDate`
+  (`DateOnly?`), set by the publisher with `TenantId`; its message id is `DeterministicMessageId.For<IMissionApproved>(mission)` and its
+  correlation id the mission's id. The demo seeder keeps the four statuses of before.
+- (P-7) The switch is `MissionAllowanceOptions` (`Training:Missions:AllowancesEnabled`, Payroll.Application, configured in
+  Payroll.Infrastructure's DI); the handler writes nothing while it is off. On: one approved system row with `SourceReference`
+  `mission-allowance:<id>`, unique per agency (`IX_PayrollAdjustments_Tenant_SourceReference`); the reason names destination and decision.
+  `MissionAllowanceAmount` and the fingerprint are untouched. The configuration page shows the switch's state.
 - (P-4) Persona `a-training-approver` at agency A HQ ordinal 56; demo user `e2e-training-approver`. Counts: agency A 60, users 81,
   directory 72.
 
@@ -98,7 +106,8 @@ Started (UTC): 2026-12-25T08:46:09Z
 ## Next step
 
 
-P3.1: `MissionStatus` gains `Reviewed` (4) and `Rejected` (5); `Review` / `Approve` (decision number and day) / `Reject` (reason); the
-same-person rule; `IMissionApproved` grows by `DecisionNumber` and `DecisionDate`, published once with `DeterministicMessageId`.
-P3.2: Payroll's inbox on `MissionApprovedConsumer`, the switch `Training:Missions:AllowancesEnabled`, `PayrollAdjustment.SourceReference`,
-the handler, the configuration page's line, `Tbh080MissionAllowancePostgresTests`.
+P4: move the drafts in `artifacts/plan80/wip/` (domain: CertificateKind/Status, TrainingCertificate, TrainingCertificateCode,
+CertificateCode, TrainingPassMark; infrastructure: TrainingCertificateService, TrainingCertificatePublicLookup; web: the staff's
+TrainingCertificatesController and the public controller with their views; `CertificateRegisterStep.sql.txt`) into the tree; then
+`EnrollmentStatus.Failed` (4), `TrainingCourse.PassMark`, `Complete` by the mark, the ESS path through the service, the staff API on the
+register, the wiring of `hr-core.lookup` (five places), the migration with the step, the seeders, the tests.

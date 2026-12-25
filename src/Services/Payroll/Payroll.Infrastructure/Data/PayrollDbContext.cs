@@ -391,6 +391,12 @@ public class PayrollDbContext : TenantAwareDbContext
             entity.Property(e => e.Origin).HasConversion<string>().HasMaxLength(20);
             entity.HasIndex(e => new { e.TenantId, e.ApprovalStatus })
                   .HasDatabaseName("IX_PayrollAdjustments_Tenant_ApprovalStatus");
+            // PLAN-80 (P-7): one adjustment per upstream fact and agency — a mission's allowance is paid once, however often its message comes.
+            entity.Property(e => e.SourceReference).HasMaxLength(200);
+            entity.HasIndex(e => new { e.TenantId, e.SourceReference })
+                  .IsUnique()
+                  .HasFilter("\"SourceReference\" IS NOT NULL")
+                  .HasDatabaseName(Payroll.Domain.Entities.PayrollAdjustmentReferences.UniqueIndexName);
             // PLAN-56 (G-PAY-03): an adjustment aimed at the correction of one posted run. That run is never deleted from under it.
             entity.HasOne(e => e.TargetSourceRun)
                   .WithMany()

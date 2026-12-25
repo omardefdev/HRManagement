@@ -9,6 +9,7 @@ using Payroll.Infrastructure.Data;
 using Payroll.Infrastructure.Repositories;
 using HRManagement.MessageContracts.Commands;
 using HRManagement.MessageContracts.Events;
+using HRManagement.SharedKernel.Entities;
 
 namespace HRManagement.IntegrationTests;
 
@@ -300,6 +301,10 @@ public class MassTransitConsumerTests
         Assert.Equal(0, await db.MovementPayEffects.CountAsync(e => e.MovementRequestId == secondmentId));
     }
 
+    /// <summary>
+    /// PLAN-80 (P-7, D-TBH-8): with the allowance's switch off (the default, set in no environment) a mission's message writes no row in
+    /// Payroll — neither an allowance nor the zero-amount row it wrote before — and its receipt is recorded, so a redelivery is skipped.
+    /// </summary>
     [Fact]
     public async Task MissionApproved_Creates_PayrollAdjustment()
     {
@@ -315,16 +320,16 @@ public class MassTransitConsumerTests
             StartDate = DateTime.UtcNow,
             EndDate = DateTime.UtcNow.AddYears(1),
             CorrelationId = Guid.NewGuid(),
-            SourceSystem = "Test"
+            SourceSystem = "Test",
+            DecisionNumber = "80/ق",
+            DecisionDate = (DateOnly?)DateOnly.FromDateTime(DateTime.UtcNow)
         });
 
         await IntegrationTestHelpers.AssertConsumedAsync<IMissionApproved>(scope.Harness);
         var db = scope.GetDb<PayrollDbContext>();
         db.ChangeTracker.Clear();
-        var adjustments = await db.PayrollAdjustments
-            .Where(a => a.EmployeeId == empId && a.AdjustmentReason!.Contains($"Mission-{missionId}"))
-            .ToListAsync();
-        Assert.Single(adjustments);
+        Assert.Equal(0, await db.PayrollAdjustments.CountAsync(a => a.EmployeeId == empId));
+        Assert.Equal(1, await db.Set<IntegrationMessageReceipt>().CountAsync(r => r.ConsumerType == nameof(MissionApprovedConsumer)));
     }
 
     /// <summary>

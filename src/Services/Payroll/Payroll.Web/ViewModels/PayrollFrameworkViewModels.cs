@@ -50,6 +50,9 @@ public sealed class PayrollFrameworkDetailsViewModel
 
     public LegalAttestation? Attestation { get; init; }
 
+    /// <summary>PLAN-80 (P-7): whether this server pays the mission allowance (<c>Training:Missions:AllowancesEnabled</c>, off by default).</summary>
+    public bool MissionAllowancesEnabled { get; init; }
+
     /// <summary>The Arabic message of a refused act, shown with status 400 (the version is unchanged).</summary>
     public string? Refusal { get; init; }
 
