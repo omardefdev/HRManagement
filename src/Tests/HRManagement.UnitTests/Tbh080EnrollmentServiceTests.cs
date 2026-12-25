@@ -99,6 +99,26 @@ public class Tbh080EnrollmentServiceTests
         Assert.Equal(enrolls ? 2 : 1, await db.TrainingEnrollments.CountAsync(e => e.EmployeeId == employee));
     }
 
+    /// <summary>PLAN-80 (P-10): an archived course takes no nomination and no enrollment; restored, it takes them again.</summary>
+    [Fact]
+    public async Task An_archived_course_is_refused_and_a_restored_one_enrolls()
+    {
+        await using var db = Db();
+        var course = await CourseAsync(db);
+        TrainingArchive.TryArchive(course, Guid.NewGuid(), DateTime.UtcNow);
+        await db.SaveChangesAsync();
+        var service = new TrainingEnrollmentService(db);
+        var nomination = new TrainingNomination { EmployeeId = Guid.NewGuid(), CourseId = course.Id };
+
+        Assert.Equal(TrainingArchive.CourseArchived, (await service.EnrollFromNominationAsync(nomination, Guid.NewGuid())).Refusal);
+        Assert.Equal(TrainingArchive.CourseArchived, (await service.EnrollDirectlyAsync(course.Id, Guid.NewGuid(), "سبب", Guid.NewGuid())).Refusal);
+        Assert.Equal(0, await db.TrainingEnrollments.CountAsync());
+
+        TrainingArchive.TryRestore(course);
+        await db.SaveChangesAsync();
+        Assert.True((await service.EnrollFromNominationAsync(nomination, Guid.NewGuid())).Enrolled);
+    }
+
     [Fact]
     public void The_open_statuses_are_read_from_the_enum()
     {

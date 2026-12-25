@@ -46,6 +46,9 @@ public sealed class TrainingEnrollmentService(TrainingDbContext db)
         var course = await db.TrainingCourses.AsNoTracking().FirstOrDefaultAsync(c => c.Id == courseId, ct);
         if (course is null)
             return EnrollmentOutcome.Refused(TrainingEnrollmentRules.CourseNotFound);
+        // PLAN-80 (P-10): an archived course takes no nomination and no enrollment.
+        if (course.ArchivedAt is not null)
+            return EnrollmentOutcome.Refused(TrainingArchive.CourseArchived);
         if (await db.TrainingEnrollments.AsNoTracking().AnyAsync(e => e.CourseId == courseId && e.EmployeeId == employeeId
                 && (e.Status == EnrollmentStatus.Enrolled || e.Status == EnrollmentStatus.Attended), ct))
             return EnrollmentOutcome.Refused(TrainingEnrollmentRules.OpenEnrollmentExists);

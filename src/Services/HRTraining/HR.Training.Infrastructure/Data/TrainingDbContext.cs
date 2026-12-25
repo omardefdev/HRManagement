@@ -69,10 +69,11 @@ public class TrainingDbContext : TenantAwareDbContext
                   .IsUnique()
                   .HasFilter("\"Status\" IN (0, 1)")
                   .HasDatabaseName(TrainingEnrollmentRules.OpenIndexName);
+            // PLAN-80 (P-10): no relation cascades a delete — and no record is deleted (TrainingRecordGuard).
             entity.HasOne(e => e.Result)
                   .WithOne(e => e.Enrollment)
                   .HasForeignKey<TrainingResult>(e => e.EnrollmentId)
-                  .OnDelete(DeleteBehavior.Cascade);
+                  .OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<TrainingChecklist>(entity =>
@@ -114,12 +115,12 @@ public class TrainingDbContext : TenantAwareDbContext
             entity.HasMany(e => e.Modules)
                   .WithOne(m => m.ELearningCourse)
                   .HasForeignKey(m => m.ELearningCourseId)
-                  .OnDelete(DeleteBehavior.Cascade);
+                  .OnDelete(DeleteBehavior.Restrict);
 
             entity.HasMany(e => e.Enrollments)
                   .WithOne(en => en.ELearningCourse)
                   .HasForeignKey(en => en.ELearningCourseId)
-                  .OnDelete(DeleteBehavior.Cascade);
+                  .OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<CourseModule>(entity =>
@@ -127,7 +128,7 @@ public class TrainingDbContext : TenantAwareDbContext
             entity.HasMany(e => e.Lessons)
                   .WithOne(l => l.CourseModule)
                   .HasForeignKey(l => l.CourseModuleId)
-                  .OnDelete(DeleteBehavior.Cascade);
+                  .OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<LearningEnrollment>(entity =>
@@ -137,7 +138,7 @@ public class TrainingDbContext : TenantAwareDbContext
             entity.HasOne(e => e.Certificate)
                   .WithOne(c => c.LearningEnrollment)
                   .HasForeignKey<LearningCertificate>(c => c.LearningEnrollmentId)
-                  .OnDelete(DeleteBehavior.Cascade);
+                  .OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<LearningCertificate>(entity =>
@@ -174,5 +175,18 @@ public class TrainingDbContext : TenantAwareDbContext
         modelBuilder.ConfigureKnownTenants();
         modelBuilder.ConfigureUtcDateTimeProperties();
         modelBuilder.ConfigureTenantQueryFilters(this);
+    }
+
+    /// <summary>PLAN-80 (P-10): a save that deletes a record of the service throws before anything is written.</summary>
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        TrainingRecordGuard.Check(ChangeTracker);
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        TrainingRecordGuard.Check(ChangeTracker);
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
 }

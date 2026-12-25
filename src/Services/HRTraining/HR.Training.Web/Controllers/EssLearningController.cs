@@ -24,7 +24,7 @@ public class EssLearningController(TrainingDbContext db, TrainingCertificateServ
     {
         var employeeId = HrOrgScopeVisibility.GetEmployeeId(User);
         var courses = await db.ELearningCourses
-            .Where(c => c.IsPublished)
+            .Where(c => c.IsPublished && c.ArchivedAt == null)
             .OrderBy(c => c.TitleAr)
             .AsNoTracking()
             .Take(SearchFilterBase.MaxPageSize)
@@ -48,7 +48,7 @@ public class EssLearningController(TrainingDbContext db, TrainingCertificateServ
         if (employeeId is null) return Forbid();
 
         var course = await db.ELearningCourses.FindAsync(courseId);
-        if (course is null || !course.IsPublished)
+        if (course is null || !course.IsPublished || course.ArchivedAt is not null)
         {
             TempData["Error"] = "الدورة غير متاحة";
             return RedirectToAction(nameof(Index));

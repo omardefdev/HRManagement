@@ -13,7 +13,7 @@
                 {
                     <tr>
                         <td>@x.Code</td>
-                        <td>@x.TitleAr</td>
+                        <td>@x.TitleAr @if (x.ArchivedAt is not null) { <span class="badge bg-dark ms-1">@HR.Training.Domain.Services.TrainingArchive.ArchivedMark</span> }</td>
                         <td>@x.DurationDays</td>
                         <td>@(x.Provider?.Name ?? "—")</td>
                         <td><a asp-action="Details" asp-route-id="@x.Id" class="btn btn-outline-info btn-xs">تفاصيل</a></td>

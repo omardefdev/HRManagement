@@ -9,7 +9,7 @@
         <table class="table table-striped mb-0">
             <thead><tr><th>الاسم</th><th>الدولة</th><th></th></tr></thead>
             <tbody>
-            @foreach (var x in Model) { <tr><td>@x.Name</td><td>@(x.Country ?? "—")</td><td><a asp-action="Details" asp-route-id="@x.Id" class="btn btn-outline-info btn-xs">تفاصيل</a></td></tr> }
+            @foreach (var x in Model) { <tr><td>@x.Name @if (x.ArchivedAt is not null) { <span class="badge bg-dark ms-1">@HR.Training.Domain.Services.TrainingArchive.ArchivedMark</span> }</td><td>@(x.Country ?? "—")</td><td><a asp-action="Details" asp-route-id="@x.Id" class="btn btn-outline-info btn-xs">تفاصيل</a></td></tr> }
             @if (!Model.Any()) { <tr><td colspan="3" class="text-center text-muted py-3">لا يوجد مزودون</td></tr> }
             </tbody>
         </table>

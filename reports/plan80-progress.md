@@ -12,8 +12,8 @@ Started (UTC): 2026-12-25T08:46:09Z
 | P3 — the mission, and Payroll | done |
 | P4 — the certificate | done (one commit for P4.1 and P4.2) |
 | P5 — the public verification | done |
-| P6 — nothing is erased | next |
-| P7 — acceptance class, older tests, review, stack | pending |
+| P6 — nothing is erased | done |
+| P7 — acceptance class, older tests, review, stack | in progress |
 | P8 — release branch, push, server, merge | pending |
 
 ## P0
@@ -113,6 +113,13 @@ Started (UTC): 2026-12-25T08:46:09Z
   no Authorization, no cookie at all and no `X-Tenant-ID` upstream on it; the policy partitions per client address signed in or not
   (default 20/min, `RateLimiting:PublicVerifyPermitLimitPerMinute`, clamped 1..2000); `/verify/training/` joins `PathSegmentRedactor`'s
   defaults and the gateway's `GatewayAudit:RedactedPathSegments`; the 429 log line goes through the redactor.
+- (P-10) `IArchivable` (`ArchivedAt`, `ArchivedBy`, nullable) on the course, the e-learning course, the qualification code and the
+  provider; `Archive`/`Restore` (write policy) replace the four `Delete`s; an archived item takes no edit (nor a module, a lesson or a
+  publish), is marked «مؤرشف» in its list, is offered in no pick-list (nomination, direct enrollment, course provider, ESS catalogue) and
+  is refused in a post (a nomination, an enrollment through the service, a course's provider, a plan's or a code's free list naming a
+  newly added archived course). `TrainingRecordGuard` in `SaveChanges`/`SaveChangesAsync` refuses the delete of any entity of
+  `HR.Training.Domain.Entities` (the global index included). Every cascade of the service's relations became Restrict (result, modules,
+  lessons, learning enrollments, learning certificate); the provider's SetNull stays (no delete reaches it).
 - (P-4) Persona `a-training-approver` at agency A HQ ordinal 56; demo user `e2e-training-approver`. Counts: agency A 60, users 81,
   directory 72.
 
@@ -126,6 +133,6 @@ Started (UTC): 2026-12-25T08:46:09Z
 ## Next step
 
 
-P6: move `artifacts/plan80/wip/p6/` (IArchivable, TrainingRecordGuard, TrainingArchive) into the tree; archive fields on the four kinds;
-Archive/Restore in place of the four Deletes; edits refused when archived; the pick-lists and posts; the cascades to Restrict; the guard in
-`TrainingDbContext.SaveChanges*`; the migration; unit tests of the guard.
+P7: AcTbh80TrainingPathTests and AcTbh80VpsChecks are written, the group `training` is in ci-scope.json and ci.yml (identity job 66/91),
+ac-ownership has its row, the event documents and the query inventory are updated. Next: the unit suite whole (alone), the reference
+check (subagent), the independent review (subagent), fixes, then every image and one stack.

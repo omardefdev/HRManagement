@@ -67,6 +67,12 @@ namespace HR.Training.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("ArchivedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ArchivedBy")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Category")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
@@ -346,6 +352,12 @@ namespace HR.Training.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("ArchivedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ArchivedBy")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasColumnType("text");
@@ -546,6 +558,12 @@ namespace HR.Training.Infrastructure.Migrations
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ArchivedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ArchivedBy")
                         .HasColumnType("uuid");
 
                     b.Property<string>("Code")
@@ -789,6 +807,12 @@ namespace HR.Training.Infrastructure.Migrations
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ArchivedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ArchivedBy")
                         .HasColumnType("uuid");
 
                     b.Property<string>("ContactInfo")
@@ -1191,7 +1215,7 @@ namespace HR.Training.Infrastructure.Migrations
                     b.HasOne("HR.Training.Domain.Entities.ELearningCourse", "ELearningCourse")
                         .WithMany("Modules")
                         .HasForeignKey("ELearningCourseId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("ELearningCourse");
@@ -1202,7 +1226,7 @@ namespace HR.Training.Infrastructure.Migrations
                     b.HasOne("HR.Training.Domain.Entities.LearningEnrollment", "LearningEnrollment")
                         .WithOne("Certificate")
                         .HasForeignKey("HR.Training.Domain.Entities.LearningCertificate", "LearningEnrollmentId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("LearningEnrollment");
@@ -1213,7 +1237,7 @@ namespace HR.Training.Infrastructure.Migrations
                     b.HasOne("HR.Training.Domain.Entities.ELearningCourse", "ELearningCourse")
                         .WithMany("Enrollments")
                         .HasForeignKey("ELearningCourseId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("ELearningCourse");
@@ -1224,7 +1248,7 @@ namespace HR.Training.Infrastructure.Migrations
                     b.HasOne("HR.Training.Domain.Entities.CourseModule", "CourseModule")
                         .WithMany("Lessons")
                         .HasForeignKey("CourseModuleId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("CourseModule");
@@ -1273,7 +1297,7 @@ namespace HR.Training.Infrastructure.Migrations
                     b.HasOne("HR.Training.Domain.Entities.TrainingEnrollment", "Enrollment")
                         .WithOne("Result")
                         .HasForeignKey("HR.Training.Domain.Entities.TrainingResult", "EnrollmentId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Enrollment");

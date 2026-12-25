@@ -43,7 +43,8 @@ public class TrainingEnrollmentsController : Controller
 
     private async Task PopulateCoursesAsync() =>
         ViewBag.Courses = new SelectList(
-            await _db.TrainingCourses.AsNoTracking().OrderBy(c => c.Code).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "TitleAr");
+            await _db.TrainingCourses.AsNoTracking().Where(c => c.ArchivedAt == null)
+                .OrderBy(c => c.Code).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "TitleAr");
 
     /// <summary>PLAN-80 (P-5, D-80-1): the direct enrollment is the approver's act, with a written reason; the organiser nominates.</summary>
     [Authorize(Policy = HrManagementPolicies.HrTrainingApprove)]
