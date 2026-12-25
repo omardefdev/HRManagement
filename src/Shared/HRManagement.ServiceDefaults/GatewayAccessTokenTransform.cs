@@ -45,6 +45,9 @@ public sealed class GatewayAccessTokenTransformProvider : ITransformProvider
         // HCM-030 (H5): the candidate portal session cookie reaches HR.Core on the careers route only. FIX-CAREERS-REF: HR.Core's
         // flash cookie (scoped to /careers there, no identity) crosses too, so the confirmation page shows the reference number.
         var forwardCareersSession = GatewayUpstreamCookieForwarding.IsCareersRoute(context.Route.RouteId, pathPattern);
+        // PLAN-80 (P-9): on the public verification route nothing of the visitor goes upstream — a signed-in visitor's token would make
+        // HR.Training read in his agency (a token's agency wins over an entered one) instead of the certificate's.
+        var publicVerify = GatewayUpstreamCookieForwarding.IsPublicVerifyRoute(context.Route.RouteId, pathPattern);
 
         // PLAN-65 (AC-03): a module's org-scope denial reaches the gateway's audit row, and its headers stop here.
         context.AddResponseTransform(responseContext =>
@@ -59,8 +62,9 @@ public sealed class GatewayAccessTokenTransformProvider : ITransformProvider
             // HCM-030 (H5): the public candidate portal never receives staff credentials. A signed-in staff browser
             // (or a client Bearer header) would otherwise authenticate upstream, and HR.Core's TenantContext prefers the
             // token's tenant_id claim over the portal session tenant (DECISIONS H.1).
-            var accessToken = forwardCareersSession ? null : await httpContext.GetTokenAsync("access_token");
-            if (forwardCareersSession)
+            var anonymousUpstream = forwardCareersSession || publicVerify;
+            var accessToken = anonymousUpstream ? null : await httpContext.GetTokenAsync("access_token");
+            if (anonymousUpstream)
             {
                 transformContext.ProxyRequest.Headers.Authorization = null;
             }
@@ -78,7 +82,7 @@ public sealed class GatewayAccessTokenTransformProvider : ITransformProvider
             }
 
             transformContext.ProxyRequest.Headers.Remove("Cookie");
-            if (httpContext.Request.Headers.TryGetValue("Cookie", out var incomingCookies))
+            if (!publicVerify && httpContext.Request.Headers.TryGetValue("Cookie", out var incomingCookies))
             {
                 var upstreamCookies = GatewayUpstreamCookieForwarding.BuildUpstreamCookieHeader(
                     incomingCookies.ToString(),
@@ -99,7 +103,10 @@ public sealed class GatewayAccessTokenTransformProvider : ITransformProvider
                     correlationIdValue);
             }
 
-            ForwardResolvedTenant(transformContext.ProxyRequest, httpContext);
+            if (publicVerify)
+                transformContext.ProxyRequest.Headers.Remove(TenantIdMiddleware.HeaderName);
+            else
+                ForwardResolvedTenant(transformContext.ProxyRequest, httpContext);
 
             var configuration = httpContext.RequestServices.GetRequiredService<IConfiguration>();
             var proofPath = transformContext.Path;

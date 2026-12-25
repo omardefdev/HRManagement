@@ -28,6 +28,15 @@ public static class GatewayUpstreamCookieForwarding
     /// <summary>Gateway route id of the anonymous citizen careers portal (gateway appsettings <c>ReverseProxy:Routes</c>).</summary>
     public const string CareersRouteId = "careers-public";
 
+    /// <summary>
+    /// PLAN-80 (P-9): gateway route id of the anonymous public verification of a training certificate (<c>/verify/training/{code}</c>).
+    /// Nothing of the visitor crosses on it: no credential, no cookie at all, no agency header.
+    /// </summary>
+    public const string PublicVerifyRouteId = "training-certificate-verify";
+
+    /// <summary>The public verification's path prefix at the gateway's root.</summary>
+    public const string PublicVerifyPathPrefix = "/verify/training";
+
     public static string? BuildAntiforgeryCookieHeader(string? cookieHeader) =>
         BuildUpstreamCookieHeader(cookieHeader, forwardCareersSession: false);
 
@@ -60,6 +69,12 @@ public static class GatewayUpstreamCookieForwarding
 
         return forwardedParts.Count == 0 ? null : string.Join("; ", forwardedParts);
     }
+
+    /// <summary>PLAN-80 (P-9): true for the public verification route — its id, or a path pattern under <see cref="PublicVerifyPathPrefix"/>.</summary>
+    public static bool IsPublicVerifyRoute(string? routeId, string? pathPattern) =>
+        string.Equals(routeId, PublicVerifyRouteId, StringComparison.Ordinal)
+        || (!string.IsNullOrEmpty(pathPattern)
+            && pathPattern.StartsWith(PublicVerifyPathPrefix + "/", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// True for the careers route: route id <see cref="CareersRouteId"/>, or a path pattern under

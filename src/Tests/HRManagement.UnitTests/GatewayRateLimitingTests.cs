@@ -106,6 +106,44 @@ public sealed class GatewayRateLimitingTests
         Assert.Equal(StatusCodes.Status200OK, (await gateway.SendAsync("203.0.113.4")).StatusCode);
     }
 
+    /// <summary>
+    /// PLAN-80 (P-9): the public verification's own limit — per client address, signed in or not: after the limit one address gets 429 at
+    /// once (the gateway's answer), another address is left alone, and a signed-in visitor does not escape it under his user's partition.
+    /// </summary>
+    [Fact]
+    public async Task The_public_verification_limit_answers_429_per_address_and_leaves_another_address_alone()
+    {
+        using var gateway = new LimitedGateway(new GatewayRateLimitSettings(600, 600, ExemptStaticAssets: true, PublicVerifyPermitLimit: 2));
+        var verify = new Endpoint(
+            _ => Task.CompletedTask,
+            new EndpointMetadataCollection(new EnableRateLimitingAttribute(GatewayRateLimiting.PublicVerifyPolicyName)),
+            "training-certificate-verify route");
+
+        Assert.Equal(StatusCodes.Status200OK, (await gateway.SendAsync("203.0.113.10", verify)).StatusCode);
+        Assert.Equal(StatusCodes.Status200OK, (await gateway.SendAsync("203.0.113.10", verify, signedInAs: "visitor-1")).StatusCode);
+        var rejected = await gateway.SendAsync("203.0.113.10", verify, signedInAs: "visitor-2");
+
+        Assert.Equal(StatusCodes.Status429TooManyRequests, rejected.StatusCode);
+        Assert.Equal(GatewayRateLimiting.RejectionText, rejected.Body);
+        Assert.Equal(StatusCodes.Status200OK, (await gateway.SendAsync("203.0.113.11", verify)).StatusCode);
+        Assert.Contains("by the public-verify limiter (ip partition, 2 per minute)", Assert.Single(gateway.Warnings), StringComparison.Ordinal);
+        Assert.DoesNotContain("203.0.113", Assert.Single(gateway.Warnings), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(null, 20)]
+    [InlineData("0", 1)]
+    [InlineData("5", 5)]
+    [InlineData("5000", 2000)]
+    public void The_public_verification_limit_comes_from_configuration(string? configured, int expected)
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            [GatewayRateLimiting.PublicVerifyPermitLimitKey] = configured
+        }).Build();
+        Assert.Equal(expected, GatewayRateLimiting.Settings(configuration).PublicVerifyPermitLimit);
+    }
+
     [Theory]
     [InlineData(null, 120)]
     [InlineData("10", 30)]
@@ -157,10 +195,15 @@ public sealed class GatewayRateLimitingTests
         private readonly LogCollector _logs = new();
 
         public LimitedGateway(int permitLimit)
+            : this(new GatewayRateLimitSettings(permitLimit, permitLimit, ExemptStaticAssets: true))
+        {
+        }
+
+        public LimitedGateway(GatewayRateLimitSettings settings)
         {
             var services = new ServiceCollection();
             services.AddLogging(logging => logging.AddProvider(_logs));
-            services.AddRateLimiter(options => GatewayRateLimiting.Configure(options, permitLimit));
+            services.AddRateLimiter(options => GatewayRateLimiting.Configure(options, settings));
             _services = services.BuildServiceProvider();
 
             var app = new ApplicationBuilder(_services);
@@ -189,10 +232,13 @@ public sealed class GatewayRateLimitingTests
                 .Select(e => e.Message)
                 .ToList();
 
-        public async Task<Sent> SendAsync(string clientIp, Endpoint? endpoint = null)
+        public async Task<Sent> SendAsync(string clientIp, Endpoint? endpoint = null, string? signedInAs = null)
         {
             var http = new DefaultHttpContext { RequestServices = _services };
             http.Connection.RemoteIpAddress = IPAddress.Parse(clientIp);
+            if (signedInAs is not null)
+                http.User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity(
+                    [new System.Security.Claims.Claim("sub", signedInAs)], "Cookies"));
             http.Request.Method = HttpMethods.Get;
             http.Request.Path = ModulePath;
             http.Response.Body = new MemoryStream();

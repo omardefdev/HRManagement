@@ -10,9 +10,9 @@ Started (UTC): 2026-12-25T08:46:09Z
 | P1 — the approver's role and who acted | done |
 | P2 — one way into a course | done |
 | P3 — the mission, and Payroll | done |
-| P4 — the certificate | next |
-| P5 — the public verification | pending |
-| P6 — nothing is erased | pending |
+| P4 — the certificate | done (one commit for P4.1 and P4.2) |
+| P5 — the public verification | done |
+| P6 — nothing is erased | next |
 | P7 — acceptance class, older tests, review, stack | pending |
 | P8 — release branch, push, server, merge | pending |
 
@@ -93,6 +93,26 @@ Started (UTC): 2026-12-25T08:46:09Z
   Payroll.Infrastructure's DI); the handler writes nothing while it is off. On: one approved system row with `SourceReference`
   `mission-allowance:<id>`, unique per agency (`IX_PayrollAdjustments_Tenant_SourceReference`); the reason names destination and decision.
   `MissionAllowanceAmount` and the fingerprint are untouched. The configuration page shows the switch's state.
+- (P-8) `TrainingCertificate` (tenant table: code, kind, enrollment, employee, course title and code at the issue, score, masked
+  holder, issue time, legacy number, status, revocation) and `TrainingCertificateCodes` (global: `Code` key, `AgencyId`). The code is
+  `RandomNumberGenerator.GetString` over Crockford's 32 symbols; a lookup ignores case, spaces and hyphens. `TrainingCertificateService`
+  reads the holder's name once (`IHrCoreLookupClient`, label = full name; HR.Core down → nothing saved, «تعذّر قراءة اسم الموظف…»),
+  stages the certificate and its index row, publishes `ITrainingCompleted` under `DeterministicMessageId.For<ITrainingCompleted>(certificate)`
+  in its shape of today, and saves once with what the caller staged. A failure (below `TrainingPassMark.For(course.PassMark)`, default 60)
+  is `Failed` (4): result, completion step, no certificate, no file, no message. The e-learning path issues on its first 100 % only (the
+  register decides), so a later 100 % publishes nothing. The staff API keeps route and shape (code or legacy number; `Status` Valid/Revoked).
+  The migration's step copies every completed classroom enrollment with a number and every LearningCertificate (old numbers kept, revoked
+  kept, no holder name). The seeders no longer write `CertificateNo` or `LearningCertificates`.
+- (P-8) `hr-core.lookup` for svc-hr-training in: the wiring matrix (urls, scopes, registrations, calls), `docker-compose.services.yml`,
+  `docker-compose.local.yml`, the k8s wiring patch, `Program.cs`; `AcPol49VpsChecks.Pol49WithoutCoreAddress` loses hr-training-web;
+  `docs/SERVICE_WIRING_MATRIX.md` re-rendered (`scripts/int037-render-wiring-doc.ps1`).
+- (P-9) The public page is `PublicCertificateVerificationController` (`[AllowAnonymous]`, `[OrgScopeNotApplicable]`, one GET) with a
+  layout-less view; the lookup (`TrainingCertificatePublicLookup`, Infrastructure) reads the global index with no agency and enters the
+  row's agency with `TenantIdFlow.Enter` — no controller enters an agency, so `Ops069SystemBypassArchitectureTests` is unchanged. The
+  gateway's route `training-certificate-verify` (`/verify/training/{code}`, GET, `RateLimiterPolicy: public-verify`): the transform sends
+  no Authorization, no cookie at all and no `X-Tenant-ID` upstream on it; the policy partitions per client address signed in or not
+  (default 20/min, `RateLimiting:PublicVerifyPermitLimitPerMinute`, clamped 1..2000); `/verify/training/` joins `PathSegmentRedactor`'s
+  defaults and the gateway's `GatewayAudit:RedactedPathSegments`; the 429 log line goes through the redactor.
 - (P-4) Persona `a-training-approver` at agency A HQ ordinal 56; demo user `e2e-training-approver`. Counts: agency A 60, users 81,
   directory 72.
 
@@ -106,8 +126,6 @@ Started (UTC): 2026-12-25T08:46:09Z
 ## Next step
 
 
-P4: move the drafts in `artifacts/plan80/wip/` (domain: CertificateKind/Status, TrainingCertificate, TrainingCertificateCode,
-CertificateCode, TrainingPassMark; infrastructure: TrainingCertificateService, TrainingCertificatePublicLookup; web: the staff's
-TrainingCertificatesController and the public controller with their views; `CertificateRegisterStep.sql.txt`) into the tree; then
-`EnrollmentStatus.Failed` (4), `TrainingCourse.PassMark`, `Complete` by the mark, the ESS path through the service, the staff API on the
-register, the wiring of `hr-core.lookup` (five places), the migration with the step, the seeders, the tests.
+P6: move `artifacts/plan80/wip/p6/` (IArchivable, TrainingRecordGuard, TrainingArchive) into the tree; archive fields on the four kinds;
+Archive/Restore in place of the four Deletes; edits refused when archived; the pick-lists and posts; the cascades to Restrict; the guard in
+`TrainingDbContext.SaveChanges*`; the migration; unit tests of the guard.

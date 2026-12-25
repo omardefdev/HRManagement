@@ -59,7 +59,8 @@ public class GatewayAuditPathRedactionTests
     [Fact]
     public void The_prefixes_come_from_the_setting_and_the_default_is_the_file_link()
     {
-        Assert.Equal(["/api/files/links/"], PathSegmentRedactor.FromConfiguration(new ConfigurationBuilder().Build()).Prefixes);
+        // PLAN-80 (P-9): and a training certificate's code on its public page.
+        Assert.Equal(["/api/files/links/", "/verify/training/"], PathSegmentRedactor.FromConfiguration(new ConfigurationBuilder().Build()).Prefixes);
 
         var configured = PathSegmentRedactor.FromConfiguration(new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
@@ -75,6 +76,27 @@ public class GatewayAuditPathRedactionTests
         configured.Redact("/api/portal/invite/warm");
         Assert.Equal("/api/portal/invite/[redacted]", configured.Redact("/api/portal/invite/OneTimeValue9"));
     }
+
+    /// <summary>PLAN-80 (P-9): a certificate's code on the public page is kept neither in a path nor in a log line (a made-up code).</summary>
+    [Theory]
+    [InlineData("/verify/training/ABCD-EFGH-JKMN-PQRS", "/verify/training/[redacted]")]
+    [InlineData("/Verify/Training/abcdefghjkmnpqrs", "/Verify/Training/[redacted]")]
+    [InlineData("Request starting HTTP/1.1 GET http://hr-gateway:8080/verify/training/ABCD-EFGH-JKMN-PQRS - - -",
+        "Request starting HTTP/1.1 GET http://hr-gateway:8080/verify/training/[redacted] - - -")]
+    public void The_public_verification_drops_the_certificates_code(string text, string expected)
+    {
+        // A compiled pattern's first match can pass its 250 ms timeout on a loaded machine (the placeholder alone, by design): warm both.
+        var gateway = GatewayAuditPathRedactor.FromConfiguration(GatewayConfiguration());
+        Redactor.Redact("/verify/training/warm");
+        gateway.Redact("/verify/training/warm");
+        Assert.Equal(expected, Redactor.Redact(text));
+        Assert.Equal(expected, gateway.Redact(text));
+    }
+
+    /// <summary>The gateway's own settings file names both prefixes.</summary>
+    private static IConfiguration GatewayConfiguration() => new ConfigurationBuilder()
+        .AddJsonFile(HRManagement.TestSupport.RepoPaths.Resolve("src", "Gateway", "HRManagement.Gateway", "appsettings.json"))
+        .Build();
 
     [Fact]
     public void A_log_text_has_no_line_break()

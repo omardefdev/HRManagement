@@ -241,6 +241,39 @@ public class GatewayUpstreamCookieForwardingTests
         Assert.Equal("Bearer client-token", clientBearer.Authorization);
     }
 
+    /// <summary>
+    /// PLAN-80 (P-9): on the public verification route nothing of the visitor goes upstream — no Authorization (a signed-in visitor's token
+    /// or a client's Bearer), no cookie at all (not even antiforgery, the flash cookie or the careers session), and no agency header (the
+    /// one the gateway resolved for a signed-in visitor would make HR.Training read in his agency).
+    /// </summary>
+    [Theory]
+    [InlineData("training-certificate-verify", "/verify/training/{code}")]
+    [InlineData(null, "/verify/training/{code}")]
+    public async Task Transform_sends_no_credential_cookie_or_agency_upstream_on_the_public_verification_route(string? routeId, string pathPattern)
+    {
+        var id = routeId ?? "some-verify-route";
+        var signedIn = await RunTransformAsync(id, pathPattern, "/verify/training/ABCD-EFGH-JKMN-PQRS", BrowserCookiesWithFlash,
+            accessToken: "staff-token", resolvedTenant: Guid.NewGuid());
+        var clientBearer = await RunTransformAsync(id, pathPattern, "/verify/training/ABCD-EFGH-JKMN-PQRS", BrowserCookiesWithFlash,
+            incomingAuthorization: "Bearer client-token", resolvedTenant: Guid.NewGuid());
+
+        Assert.Equal((null, null, null), (signedIn.Cookie, signedIn.Authorization, signedIn.Tenant));
+        Assert.Equal((null, null, null), (clientBearer.Cookie, clientBearer.Authorization, clientBearer.Tenant));
+        Assert.True(GatewayUpstreamCookieForwarding.IsPublicVerifyRoute(id, pathPattern));
+        Assert.False(GatewayUpstreamCookieForwarding.IsCareersRoute(id, pathPattern));
+    }
+
+    [Fact]
+    public async Task Transform_on_a_staff_route_still_forwards_the_resolved_agency()
+    {
+        var tenant = Guid.NewGuid();
+        var staff = await RunTransformAsync("hr-training-ui", "/ui/hr-training/{**catch-all}", "/ui/hr-training/TrainingCertificates",
+            BrowserCookies, accessToken: "staff-token", resolvedTenant: tenant);
+        Assert.Equal(tenant.ToString("D"), staff.Tenant);
+        Assert.False(GatewayUpstreamCookieForwarding.IsPublicVerifyRoute("hr-training-ui", "/ui/hr-training/{**catch-all}"));
+        Assert.False(GatewayUpstreamCookieForwarding.IsPublicVerifyRoute("x", "/verifyx/training/{code}"));
+    }
+
     /// <summary>Builds the provider's transforms for a route and runs them on one request; returns the upstream Cookie header.</summary>
     private static async Task<string?> RunRequestTransformAsync(
         string routeId,
@@ -253,13 +286,14 @@ public class GatewayUpstreamCookieForwardingTests
     /// Builds the provider's transforms for a route and runs them on one request; returns the upstream Cookie and
     /// Authorization headers. <paramref name="accessToken"/> simulates a signed-in gateway user (saved OIDC token).
     /// </summary>
-    private static async Task<(string? Cookie, string? Authorization)> RunTransformAsync(
+    private static async Task<(string? Cookie, string? Authorization, string? Tenant)> RunTransformAsync(
         string routeId,
         string pathPattern,
         string requestPath,
         string cookieHeader,
         string? accessToken = null,
-        string? incomingAuthorization = null)
+        string? incomingAuthorization = null,
+        Guid? resolvedTenant = null)
     {
         var services = new ServiceCollection()
             .AddSingleton<IAuthenticationService>(new TokenAuthenticationService(accessToken))
@@ -280,6 +314,8 @@ public class GatewayUpstreamCookieForwardingTests
         httpContext.Request.Headers.Cookie = cookieHeader;
         if (incomingAuthorization is not null)
             httpContext.Request.Headers.Authorization = incomingAuthorization;
+        if (resolvedTenant is Guid tenant)
+            httpContext.Items[TenantIdMiddleware.ItemKey] = tenant;
 
         using var proxyRequest = new HttpRequestMessage(HttpMethod.Get, "http://upstream" + requestPath);
         // As YARP copies request headers before transforms run, the browser Cookie (and Authorization) headers start on
@@ -287,6 +323,8 @@ public class GatewayUpstreamCookieForwardingTests
         proxyRequest.Headers.TryAddWithoutValidation("Cookie", cookieHeader);
         if (incomingAuthorization is not null)
             proxyRequest.Headers.TryAddWithoutValidation("Authorization", incomingAuthorization);
+        // A client's own agency header, as YARP copies it; the transform drops it (PLAN-65) and writes back the resolved one, if any.
+        proxyRequest.Headers.TryAddWithoutValidation(TenantIdMiddleware.HeaderName, Guid.NewGuid().ToString("D"));
         var transformContext = new RequestTransformContext
         {
             HttpContext = httpContext,
@@ -300,7 +338,8 @@ public class GatewayUpstreamCookieForwardingTests
 
         return (
             proxyRequest.Headers.TryGetValues("Cookie", out var values) ? string.Join("; ", values) : null,
-            proxyRequest.Headers.Authorization?.ToString());
+            proxyRequest.Headers.Authorization?.ToString(),
+            proxyRequest.Headers.TryGetValues(TenantIdMiddleware.HeaderName, out var tenants) ? string.Join(",", tenants) : null);
     }
 
     /// <summary>No gateway session, or (with a token) a signed-in gateway user whose OIDC tokens were saved.</summary>
