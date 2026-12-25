@@ -84,9 +84,16 @@ Started (UTC): 2026-12-25T08:46:09Z
 
 ## Open issues
 
+- 2026-12-25 09:32 UTC: battery at 11 % with the charger connected (it had run on battery since P0). Work goes on while it charges; no
+  image build or stack below 30 %.
+
 - Disk: 9.7 GB free; P7's image builds need 15 GB (prune again, then this checkout's Release bin/obj).
 
 ## Next step
+
+(P2 in progress: the service, the index, the migration `TBH080_OneOpenEnrollment` with `OpenEnrollmentStep`, the seeder, the direct
+enrollment and both tests are written but not yet built and run — build `HRManagement.IntegrationTests` and `HRManagement.UnitTests`,
+run `Tbh080` with `RUN_TESTCONTAINERS=true`, then commit P2.)
 
 P2: `TrainingEnrollmentService`, the nomination's approval and the direct enrollment through it (the last bound action leaves the list,
 ceiling 0), the partial unique index, the migration's data step, the seeders, `Tbh080EnrollmentServiceTests` and
