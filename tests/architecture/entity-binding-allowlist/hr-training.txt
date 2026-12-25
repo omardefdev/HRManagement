@@ -1,4 +1,3 @@
 # PLAN-51 (§6, P-8): the actions of hr-training that bind a persistence entity. A list that only shrinks
 # (MassAssignmentArchitectureTests); each row is signed by the plan that owns it. Key | reason.
-# PLAN-80 (P-4): thirteen rows left for input models (TrainingInputs); the direct enrollment leaves in P-5.
-TrainingEnrollments.Create | IAM-F: view models outside HR.Movements are wave 2 (G-IAM-10); the scan found it when PLAN-51 extended it to all fifteen assemblies
+# PLAN-80 (P-4, P-5): every form of hr-training takes an input model (TrainingInputs); the list is empty and its ceiling 0.

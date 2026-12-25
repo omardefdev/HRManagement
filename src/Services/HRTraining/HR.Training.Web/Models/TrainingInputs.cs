@@ -203,6 +203,23 @@ public class TrainingNominationInput
     public Guid? TrainingPlanId { get; set; }
 }
 
+/// <summary>PLAN-80 (P-5, D-80-1): the approver's direct enrollment — the employee, the course and the written reason.</summary>
+public class DirectEnrollmentInput
+{
+    [Required(ErrorMessage = "الموظف مطلوب")]
+    [Display(Name = "الموظف")]
+    public Guid? EmployeeId { get; set; }
+
+    [Required(ErrorMessage = "الدورة مطلوبة")]
+    [Display(Name = "الدورة")]
+    public Guid? CourseId { get; set; }
+
+    /// <summary>Required by <c>TrainingEnrollmentService</c>, which refuses an empty one with its message.</summary>
+    [Display(Name = "سبب التسجيل المباشر")]
+    [StringLength(1000)]
+    public string? Reason { get; set; }
+}
+
 /// <summary>A mission's fields while it is proposed. Its status, review and decision are the server's.</summary>
 public class MissionFileInput
 {

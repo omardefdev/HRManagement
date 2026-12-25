@@ -35,6 +35,8 @@ builder.Services.AddDbContext<TrainingDbContext>((sp, options) =>
                sp.GetRequiredService<NpgsqlTenantSessionInterceptor>()));
 
 builder.Services.AddScoped<DbContext>(sp => sp.GetRequiredService<TrainingDbContext>());
+// PLAN-80 (P-5): the only code that adds a classroom enrollment.
+builder.Services.AddScoped<HR.Training.Infrastructure.Services.TrainingEnrollmentService>();
 builder.Services.AddServiceMassTransit(builder.Configuration,
     configureOutbox: x => x.AddPostgresOutbox<TrainingDbContext>(consumerOutbox: true),
     consumerAssembly: typeof(EmployeeCreatedConsumer).Assembly);

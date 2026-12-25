@@ -1,6 +1,7 @@
 using System.Text.Json;
 using HR.Training.Domain.Entities;
 using HR.Training.Domain.Enums;
+using HR.Training.Domain.Services;
 using HRManagement.ServiceDefaults;
 using HRManagement.ServiceDefaults.Seeding;
 using HRManagement.SharedKernel.Enums;
@@ -16,6 +17,9 @@ namespace HR.Training.Infrastructure.Data;
 public static class DemoTrainingSeeder
 {
     private static Guid TenantId => AcceptanceSeedExecution.TenantId;
+
+    /// <summary>PLAN-80 (P-5): the first step's evidence of a seeded open enrollment.</summary>
+    public const string SeedEvidence = "seed";
     private static string ScopedCode(string code) => AcceptanceSeedExecution.CurrentAgency is { } agency
         ? $"{agency.Code}-{code}"
         : code;
@@ -171,6 +175,8 @@ public static class DemoTrainingSeeder
         DateTime now,
         CancellationToken ct)
     {
+        // PLAN-80 (P-5): an employee holds one open enrollment per course, and every open one has its checklist with the first step marked.
+        var open = new HashSet<(Guid Employee, Guid Course)>();
         for (var i = 0; i < AcceptanceSeedExecution.TrainingEnrollmentCount; i++)
         {
             var empIndex = i % DemoSeedIds.EmployeeCount;
@@ -184,6 +190,10 @@ public static class DemoTrainingSeeder
                 < 9 => EnrollmentStatus.Enrolled,
                 _ => EnrollmentStatus.Cancelled,
             };
+            var duplicate = TrainingEnrollmentRules.IsOpen(status)
+                && !open.Add((DemoSeedIds.EmployeeId(empIndex), DemoSeedIds.TrainingCourseId(courseIndex)));
+            if (duplicate)
+                status = EnrollmentStatus.Cancelled;
 
             var enrollment = new TrainingEnrollment
             {
@@ -199,12 +209,21 @@ public static class DemoTrainingSeeder
                     ? ScopedCode($"CERT-{enrolledAt.Year}-{(i + 1):D4}")
                     : null,
                 CancelledAt = status == EnrollmentStatus.Cancelled ? enrolledAt.AddDays(rng.Next(2, 20)) : null,
-                CancellationReason = status == EnrollmentStatus.Cancelled ? "انسحاب الموظف أو تعارض الدوام" : null,
+                CancellationReason = status != EnrollmentStatus.Cancelled ? null
+                    : duplicate ? "تسجيل مكرر — أُلغي عند فرض تسجيل مفتوح واحد لكل موظف ودورة" : "انسحاب الموظف أو تعارض الدوام",
                 CreatedAt = enrolledAt,
                 UpdatedAt = now,
             };
 
             db.TrainingEnrollments.Add(enrollment);
+            if (TrainingEnrollmentRules.IsOpen(status))
+            {
+                var checklist = TrainingChecklistDefaults.CreateFor(enrollment.Id).ToList();
+                foreach (var step in checklist)
+                    step.TenantId = TenantId;
+                TrainingChecklistDefaults.Mark(checklist.Single(c => c.Step == TrainingChecklistStep.Enrolled), null, SeedEvidence);
+                db.TrainingChecklists.AddRange(checklist);
+            }
 
             if (status is EnrollmentStatus.Completed or EnrollmentStatus.Attended)
             {

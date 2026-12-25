@@ -473,6 +473,9 @@ namespace HR.Training.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<int?>("Basis")
+                        .HasColumnType("integer");
+
                     b.Property<string>("CancellationReason")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
@@ -496,14 +499,24 @@ namespace HR.Training.Infrastructure.Migrations
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("DirectReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
                     b.Property<Guid>("EmployeeId")
                         .HasColumnType("uuid");
 
                     b.Property<DateTime>("EnrolledAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("EnrolledBy")
+                        .HasColumnType("uuid");
+
                     b.Property<decimal?>("FinalScore")
                         .HasColumnType("numeric");
+
+                    b.Property<Guid?>("NominationId")
+                        .HasColumnType("uuid");
 
                     b.Property<int>("Status")
                         .HasColumnType("integer");
@@ -526,6 +539,11 @@ namespace HR.Training.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CourseId");
+
+                    b.HasIndex("TenantId", "CourseId", "EmployeeId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_TrainingEnrollments_OpenPerEmployeeCourse")
+                        .HasFilter("\"Status\" IN (0, 1)");
 
                     b.ToTable("TrainingEnrollments");
                 });

@@ -8,8 +8,8 @@ Started (UTC): 2026-12-25T08:46:09Z
 |---|---|
 | P0 — start, preconditions, readings | done |
 | P1 — the approver's role and who acted | done |
-| P2 — one way into a course | next |
-| P3 — the mission, and Payroll | pending |
+| P2 — one way into a course | done |
+| P3 — the mission, and Payroll | next |
 | P4 — the certificate | pending |
 | P5 — the public verification | pending |
 | P6 — nothing is erased | pending |
@@ -79,6 +79,12 @@ Started (UTC): 2026-12-25T08:46:09Z
 - (P-4) The e-learning course's form loses `IsPublished`: publishing stays the approver's `TogglePublish`, which the organiser's Edit
   could bypass before.
 - (P-4) The concurrency token is PostgreSQL's `xmin` (no column); a lost race is answered by `ConcurrencyConflictMiddleware`.
+- (P-5) `TrainingEnrollmentService` (Infrastructure) saves the enrollment, its four checklist rows and its first step (evidence
+  `nomination:<id>` or `direct:<approver id>`, the approver as `CompletedBy`) with whatever the caller staged, in one save; a unique
+  violation of `IX_TrainingEnrollments_OpenPerEmployeeCourse` (`TenantId, CourseId, EmployeeId` where `Status IN (0, 1)`) is the refusal.
+  The enrollment keeps `Basis`, `NominationId`, `DirectReason`, `EnrolledBy` (all nullable). Approved (1) and executed (4) nominations
+  count as approved for the migration's evidence. The demo seeder cancels a duplicate open row it would make (the count stays 420) and
+  marks the first step of every open one with the evidence `seed`.
 - (P-4) Persona `a-training-approver` at agency A HQ ordinal 56; demo user `e2e-training-approver`. Counts: agency A 60, users 81,
   directory 72.
 
@@ -91,10 +97,8 @@ Started (UTC): 2026-12-25T08:46:09Z
 
 ## Next step
 
-(P2 in progress: the service, the index, the migration `TBH080_OneOpenEnrollment` with `OpenEnrollmentStep`, the seeder, the direct
-enrollment and both tests are written but not yet built and run — build `HRManagement.IntegrationTests` and `HRManagement.UnitTests`,
-run `Tbh080` with `RUN_TESTCONTAINERS=true`, then commit P2.)
 
-P2: `TrainingEnrollmentService`, the nomination's approval and the direct enrollment through it (the last bound action leaves the list,
-ceiling 0), the partial unique index, the migration's data step, the seeders, `Tbh080EnrollmentServiceTests` and
-`Tbh080EnrollmentUniquenessTests`.
+P3.1: `MissionStatus` gains `Reviewed` (4) and `Rejected` (5); `Review` / `Approve` (decision number and day) / `Reject` (reason); the
+same-person rule; `IMissionApproved` grows by `DecisionNumber` and `DecisionDate`, published once with `DeterministicMessageId`.
+P3.2: Payroll's inbox on `MissionApprovedConsumer`, the switch `Training:Missions:AllowancesEnabled`, `PayrollAdjustment.SourceReference`,
+the handler, the configuration page's line, `Tbh080MissionAllowancePostgresTests`.

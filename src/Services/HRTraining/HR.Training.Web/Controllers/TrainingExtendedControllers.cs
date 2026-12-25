@@ -3,6 +3,7 @@ using HR.Training.Domain.Entities;
 using HR.Training.Domain.Enums;
 using HR.Training.Domain.Services;
 using HR.Training.Infrastructure.Data;
+using HR.Training.Infrastructure.Services;
 using HR.Training.Web.Models;
 using HRManagement.MessageContracts.Events;
 using HRManagement.ServiceDefaults;
@@ -251,7 +252,7 @@ public class TrainingProvidersController(TrainingDbContext db) : Controller
     }
 }
 
-public class TrainingNominationsController(TrainingDbContext db) : Controller
+public class TrainingNominationsController(TrainingDbContext db, TrainingEnrollmentService enrollments) : Controller
 {
     public async Task<IActionResult> Index() =>
         View(await db.TrainingNominations.AsNoTracking().Include(n => n.Course).OrderByDescending(x => x.NominatedAt).Take(SearchFilterBase.MaxPageSize).ToListAsync());
@@ -299,9 +300,10 @@ public class TrainingNominationsController(TrainingDbContext db) : Controller
     {
         var n = await db.TrainingNominations.Include(x => x.Course).AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
         if (n == null) return NotFound();
-        var enrollment = await db.TrainingEnrollments
-            .AsNoTracking()
-            .FirstOrDefaultAsync(e => e.EmployeeId == n.EmployeeId && e.CourseId == n.CourseId);
+        // PLAN-80 (P-5): the enrollment this nomination made, else the employee's open one in the course.
+        var enrollment = await db.TrainingEnrollments.AsNoTracking().FirstOrDefaultAsync(e => e.NominationId == n.Id)
+            ?? await db.TrainingEnrollments.AsNoTracking().FirstOrDefaultAsync(e => e.EmployeeId == n.EmployeeId && e.CourseId == n.CourseId
+                && (e.Status == EnrollmentStatus.Enrolled || e.Status == EnrollmentStatus.Attended));
         ViewBag.Enrollment = enrollment;
         return View(n);
     }
@@ -325,23 +327,9 @@ public class TrainingNominationsController(TrainingDbContext db) : Controller
             return RedirectToAction(nameof(Details), new { id });
         }
 
-        var exists = await db.TrainingEnrollments.AnyAsync(e => e.EmployeeId == n.EmployeeId && e.CourseId == n.CourseId);
-        if (exists)
-        {
-            TempData["Error"] = "الموظف مسجل في هذه الدورة مسبقاً";
-            return RedirectToAction(nameof(Details), new { id });
-        }
-
         n.Status = ApprovalStatus.Approved;
         n.DecidedBy = actor;
         n.DecidedAt = DateTime.UtcNow;
-        db.TrainingEnrollments.Add(new TrainingEnrollment
-        {
-            CourseId = n.CourseId,
-            EmployeeId = n.EmployeeId,
-            EnrolledAt = DateTime.UtcNow,
-            Status = EnrollmentStatus.Enrolled
-        });
 
         if (n.TrainingPlanId.HasValue)
         {
@@ -363,7 +351,14 @@ public class TrainingNominationsController(TrainingDbContext db) : Controller
             }
         }
 
-        await db.SaveChangesAsync();
+        // PLAN-80 (P-5): the enrollment, its checklist and its first step are saved with the nomination's approval; a refusal (an open
+        // enrollment of the employee in the course) writes nothing and the nomination stays pending.
+        var outcome = await enrollments.EnrollFromNominationAsync(n, actor!.Value);
+        if (!outcome.Enrolled)
+        {
+            TempData["Error"] = outcome.Refusal;
+            return RedirectToAction(nameof(Details), new { id });
+        }
         TempData["Success"] = "تم اعتماد الترشيح وتسجيل الموظف في الدورة";
         return RedirectToAction(nameof(Details), new { id });
     }

@@ -7,6 +7,8 @@ using HR.Training.Domain.Entities;
 using HR.Training.Domain.Enums;
 using HR.Training.Domain.Services;
 using HR.Training.Infrastructure.Data;
+using HR.Training.Infrastructure.Services;
+using HR.Training.Web.Models;
 using HRManagement.MessageContracts.Events;
 using HRManagement.ServiceDefaults;
 using HRManagement.SharedKernel.ViewModels;
@@ -18,12 +20,15 @@ public class TrainingEnrollmentsController : Controller
     private readonly TrainingDbContext _db;
     private readonly IPublishEndpoint _publish;
     private readonly IFileReferenceClient _fileRefs;
+    private readonly TrainingEnrollmentService _enrollments;
 
-    public TrainingEnrollmentsController(TrainingDbContext db, IPublishEndpoint publish, IFileReferenceClient fileRefs)
+    public TrainingEnrollmentsController(
+        TrainingDbContext db, IPublishEndpoint publish, IFileReferenceClient fileRefs, TrainingEnrollmentService enrollments)
     {
         _db = db;
         _publish = publish;
         _fileRefs = fileRefs;
+        _enrollments = enrollments;
     }
 
     public async Task<IActionResult> Index()
@@ -38,38 +43,38 @@ public class TrainingEnrollmentsController : Controller
             .ToListAsync());
     }
 
-    public async Task<IActionResult> Create()
-    {
+    private async Task PopulateCoursesAsync() =>
         ViewBag.Courses = new SelectList(
             await _db.TrainingCourses.AsNoTracking().OrderBy(c => c.Code).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "TitleAr");
-        return View(new TrainingEnrollment { EnrolledAt = DateTime.UtcNow, Status = EnrollmentStatus.Enrolled });
+
+    /// <summary>PLAN-80 (P-5, D-80-1): the direct enrollment is the approver's act, with a written reason; the organiser nominates.</summary>
+    [Authorize(Policy = HrManagementPolicies.HrTrainingApprove)]
+    public async Task<IActionResult> Create()
+    {
+        await PopulateCoursesAsync();
+        return View(new DirectEnrollmentInput());
     }
 
-    [Authorize(Policy = HrManagementPolicies.HrTrainingWrite)]
+    [Authorize(Policy = HrManagementPolicies.HrTrainingApprove)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(TrainingEnrollment model)
+    public async Task<IActionResult> Create(DirectEnrollmentInput input)
     {
-        if (!ModelState.IsValid)
+        var actor = TrainingActor.Id(User);
+        if (actor is null) return Forbid();
+        if (ModelState.IsValid)
         {
-            ViewBag.Courses = new SelectList(await _db.TrainingCourses.AsNoTracking().OrderBy(c => c.Code).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "TitleAr");
-            return View(model);
+            var outcome = await _enrollments.EnrollDirectlyAsync(input.CourseId!.Value, input.EmployeeId!.Value, input.Reason, actor.Value);
+            if (outcome.Enrolled)
+            {
+                TempData["Success"] = "تم تسجيل الموظف في الدورة";
+                return RedirectToAction(nameof(Details), new { id = outcome.Enrollment!.Id });
+            }
+            ModelState.AddModelError(string.Empty, outcome.Refusal!);
         }
-        model.EnrolledAt = DateTime.UtcNow;
-        model.Status = EnrollmentStatus.Enrolled;
-        _db.TrainingEnrollments.Add(model);
-        await _db.SaveChangesAsync();
 
-        foreach (var step in TrainingChecklistDefaults.CreateFor(model.Id))
-            _db.TrainingChecklists.Add(step);
-        await _db.SaveChangesAsync();
-        var enrolled = await _db.TrainingChecklists.FirstAsync(c =>
-            c.EnrollmentId == model.Id && c.Step == TrainingChecklistStep.Enrolled);
-        TrainingChecklistDefaults.Mark(enrolled, null, $"enrollment:{model.Id}");
-        await _db.SaveChangesAsync();
-
-        TempData["Success"] = "تم تسجيل الموظف في الدورة";
-        return RedirectToAction(nameof(Index));
+        await PopulateCoursesAsync();
+        return View(input);
     }
 
     public async Task<IActionResult> Details(Guid id)
@@ -148,6 +153,8 @@ public class TrainingEnrollmentsController : Controller
             }
         }
 
+        var actor = TrainingActor.Id(User);
+        if (actor is null) return Forbid();
         var completedAt = DateTime.UtcNow;
         e.Status = EnrollmentStatus.Completed;
         e.CertificateNo = LearningCompletionRules.GenerateCertificateNumber(
@@ -160,6 +167,7 @@ public class TrainingEnrollmentsController : Controller
                 EnrollmentId = e.Id,
                 Score = vm.Score,
                 EvaluationNotes = vm.EvaluationNotes,
+                GradedBy = actor,
                 GradedAt = completedAt
             });
         }
@@ -169,10 +177,10 @@ public class TrainingEnrollmentsController : Controller
 
         var completedStep = checklist.FirstOrDefault(c => c.Step == TrainingChecklistStep.Completed);
         if (completedStep is not null && !completedStep.IsCompleted)
-            TrainingChecklistDefaults.Mark(completedStep, null, $"score:{vm.Score}");
+            TrainingChecklistDefaults.Mark(completedStep, actor, $"score:{vm.Score}");
         var certStep = checklist.FirstOrDefault(c => c.Step == TrainingChecklistStep.CertificateIssued);
         if (certStep is not null && !certStep.IsCompleted)
-            TrainingChecklistDefaults.Mark(certStep, null, e.CertificateNo!);
+            TrainingChecklistDefaults.Mark(certStep, actor, e.CertificateNo!);
 
 
         await _publish.Publish<ITrainingCompleted>(new

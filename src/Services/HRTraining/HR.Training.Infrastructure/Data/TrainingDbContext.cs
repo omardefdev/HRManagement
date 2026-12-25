@@ -1,5 +1,6 @@
 using HRManagement.ServiceDefaults.Tenancy;
 using HR.Training.Domain.Entities;
+using HR.Training.Domain.Services;
 using HRManagement.ServiceDefaults;
 using HRManagement.SharedKernel.Entities;
 using HRManagement.SharedKernel.Tenancy;
@@ -58,7 +59,14 @@ public class TrainingDbContext : TenantAwareDbContext
         {
             entity.Property(e => e.CertificateNo).HasMaxLength(100);
             entity.Property(e => e.CancellationReason).HasMaxLength(500);
+            entity.Property(e => e.DirectReason).HasMaxLength(1000);
             entity.ConfigureOptimisticConcurrency(this);
+            // PLAN-80 (P-5): one open enrollment (Enrolled, Attended) per agency, course and employee. A completed, failed or cancelled one
+            // does not stand in the way of a new one. TrainingEnrollmentService takes the refusal as «already enrolled».
+            entity.HasIndex(e => new { e.TenantId, e.CourseId, e.EmployeeId })
+                  .IsUnique()
+                  .HasFilter("\"Status\" IN (0, 1)")
+                  .HasDatabaseName(TrainingEnrollmentRules.OpenIndexName);
             entity.HasOne(e => e.Result)
                   .WithOne(e => e.Enrollment)
                   .HasForeignKey<TrainingResult>(e => e.EnrollmentId)
