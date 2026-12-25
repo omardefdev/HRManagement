@@ -172,7 +172,8 @@ public class MedicalDecisionIssuedConsumer(IMediator mediator, ILogger<MedicalDe
             m.EmployeeId,
             SeparationType.Medical,
             DateOnly.FromDateTime(m.EffectiveDate),
-            m.Notes,
+            // PLAN-79 (P-7, D-79-2): no reason from the message — Notes is deprecated and read by nobody; HR writes the Draft's own.
+            null,
             m.MedicalRef,
             // With no report id there is no source reference, so no evidence either: HR enters the report's reference before the
             // submission (rule 4), never a placeholder.

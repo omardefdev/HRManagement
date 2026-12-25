@@ -18,6 +18,7 @@ namespace HR.Health.Web.Controllers;
 /// emergency override — an urgent fitness recommendation («لياقة للعمل») with a reason, saved in the recommendation's save and reviewed
 /// by a second clinician within its hours. An issued recommendation keeps its employee and its type: its edit corrects the details only.
 /// </summary>
+[OrgScoped(typeof(MedicalRecommendation))]
 public class MedicalRecommendationsController(
     HealthDbContext db,
     IPublishEndpoint publish,
@@ -39,7 +40,8 @@ public class MedicalRecommendationsController(
         var clinical = await authorization.AuthorizeAsync(User, HttpContext, HrManagementPolicies.HrHealthClinical);
         if (!clinical.Succeeded)
             return RedirectToAction("Index", "Dashboard");
-        return View(await db.MedicalRecommendations.AsNoTracking().OrderByDescending(x => x.IssuedAt).Take(SearchFilterBase.MaxPageSize).ToListAsync());
+        var query = await db.MedicalRecommendations.AsNoTracking().InOrgScopeAsync(HttpContext, db);
+        return View(await query.OrderByDescending(x => x.IssuedAt).Take(SearchFilterBase.MaxPageSize).ToListAsync());
     }
 
     [Authorize(Policy = HrManagementPolicies.HrHealthClinical)]

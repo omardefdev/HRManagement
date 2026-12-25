@@ -163,7 +163,8 @@ public class AcMov72ConflictGateTests
                               $"WHERE \"TransferRequestId\"='{transfer:D}' LIMIT 1), '');"),
         state => state.Split('|')[0] is "Completed" or "AwaitingIntervention" or "Cancelled", SagaWindow);
 
-    private static async Task ExecuteTransferAsync(ScreenSession movements, string step, Guid transfer)
+    /// <summary>PLAN-79: shared with AC-TBH-79b (a transfer executed, its saga ended).</summary>
+    internal static async Task ExecuteTransferAsync(ScreenSession movements, string step, Guid transfer)
     {
         var page = await movements.PostAsync(step, $"ui/hr-movements/TransferRequests/Details/{transfer:D}", $"ui/hr-movements/TransferRequests/Execute/{transfer:D}");
         Assert.True(await StatusAsync("TransferRequests", transfer) == "4|false", $"{step}: the execution was refused: {page.Alerts}");

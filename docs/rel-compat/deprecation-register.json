@@ -50,6 +50,45 @@
       "consumerIds": ["gateway-hr-core", "ext-agency-onboarding-sync"],
       "noticeDays": 90,
       "notes": "Response expand+migrate; old field still populated in N/N-1"
+    },
+    {
+      "id": "DEP-2026-004",
+      "artifactType": "event",
+      "service": "HR.Health",
+      "surface": "IMedicalDecisionIssued",
+      "fieldOrParameter": "Notes",
+      "replacement": "none: no clinical text leaves HR.Health (PLAN-79, D-79-2); the decision's code and reference are the message",
+      "announcedRelease": "2026.Q4.2",
+      "warnRelease": "2027.Q1.1",
+      "earliestRemovalRelease": "2027.Q2.1",
+      "status": "announced",
+      "owner": "hr-health",
+      "consumerIds": [
+        "Records.Archive",
+        "HR.Contracts"
+      ],
+      "noticeDays": 90,
+      "schemaVersion": 1,
+      "notes": "PLAN-79 (P-7): sent empty since PLAN-78 and read by no consumer since PLAN-79 (Tbh079ContractTextGuardTests); removed only as a major change after this window"
+    },
+    {
+      "id": "DEP-2026-005",
+      "artifactType": "event",
+      "service": "HR.Health",
+      "surface": "IMedicalRecommendationIssued",
+      "fieldOrParameter": "Details",
+      "replacement": "none: no clinical text leaves HR.Health (PLAN-79, D-79-2); the recommendation's type and id are the message",
+      "announcedRelease": "2026.Q4.2",
+      "warnRelease": "2027.Q1.1",
+      "earliestRemovalRelease": "2027.Q2.1",
+      "status": "announced",
+      "owner": "hr-health",
+      "consumerIds": [
+        "Records.Archive"
+      ],
+      "noticeDays": 90,
+      "schemaVersion": 2,
+      "notes": "PLAN-79 (P-7): sent empty since before PLAN-78 and read by no consumer since PLAN-79 (Tbh079ContractTextGuardTests); removed only as a major change after this window"
     }
   ],
   "policy": {

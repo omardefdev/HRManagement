@@ -433,6 +433,48 @@
       "enabled": true
     },
     {
+      "id": "a-clinician-br1",
+      "username": "acc-a-clinician-br1",
+      "passwordEnv": "ACCEPTANCE_A_CLINICIAN_BR1_PASSWORD",
+      "roles": [
+        "hr-health",
+        "hr-health-clinical",
+        "branch-manager"
+      ],
+      "tenantCode": "AGENCY-A",
+      "tenantId": "a0000001-0000-4000-8000-000000000001",
+      "employeeSiteCode": "RIF",
+      "employeeOrdinal": 2,
+      "scopeSiteCode": "RIF",
+      "purpose": "PLAN-79 (P-5, D-IAM-3): a clinician restricted to the Rural Damascus branch - branch-manager with the unit acc-br1-mgr is scoped to, beside the clinical roles; AC-TBH-79's first branch",
+      "scopeOrgUnitId": "a0000001-0000-4000-8000-000000000102",
+      "scenarios": [
+        "AC-TBH-79"
+      ],
+      "enabled": true
+    },
+    {
+      "id": "a-clinician-br2",
+      "username": "acc-a-clinician-br2",
+      "passwordEnv": "ACCEPTANCE_A_CLINICIAN_BR2_PASSWORD",
+      "roles": [
+        "hr-health",
+        "hr-health-clinical",
+        "branch-manager"
+      ],
+      "tenantCode": "AGENCY-A",
+      "tenantId": "a0000001-0000-4000-8000-000000000001",
+      "employeeSiteCode": "ALEP",
+      "employeeOrdinal": 2,
+      "scopeSiteCode": "ALEP",
+      "purpose": "PLAN-79 (P-5, D-IAM-3): a clinician restricted to the Aleppo branch - branch-manager with the unit acc-br2-mgr is scoped to, beside the clinical roles; AC-TBH-79's second branch",
+      "scopeOrgUnitId": "a0000001-0000-4000-8000-000000000104",
+      "scenarios": [
+        "AC-TBH-79"
+      ],
+      "enabled": true
+    },
+    {
       "id": "a-movements",
       "username": "acc-a-movements",
       "passwordEnv": "ACCEPTANCE_A_MOVEMENTS_PASSWORD",

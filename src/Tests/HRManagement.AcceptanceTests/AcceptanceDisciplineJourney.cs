@@ -117,8 +117,11 @@ internal static class DisciplineJourney
         return value;
     }
 
-    /// <summary>An employee of agency A's HQ, hired by HR.Core's form for this class (the redirect names his id).</summary>
-    public static async Task<Guid> HireAsync(EvidenceRecorder recorder, string tag)
+    /// <summary>
+    /// An employee of agency A's HQ — or of <paramref name="orgUnit"/> (PLAN-79: a branch's employee) — hired by HR.Core's form for this
+    /// class (the redirect names his id).
+    /// </summary>
+    public static async Task<Guid> HireAsync(EvidenceRecorder recorder, string tag, Guid? orgUnit = null)
     {
         var suffix = string.Concat(Guid.NewGuid().ToString("N")[..8].Select(c => (char)('a' + Convert.ToInt32(c.ToString(), 16))));
         using var central = await ScreenSession.OpenAsync(Central, recorder);
@@ -132,7 +135,7 @@ internal static class DisciplineJourney
                 ["BirthDate"] = "1990-03-15",
                 ["Gender"] = "Male",
                 ["MaritalStatus"] = "Single",
-                ["PrimaryOrgUnitId"] = AcceptanceSeedIds.HqOrgUnitId.ToString("D"),
+                ["PrimaryOrgUnitId"] = (orgUnit ?? AcceptanceSeedIds.HqOrgUnitId).ToString("D"),
                 ["HireDate"] = Iso(Today().AddYears(-2))
             });
         var id = Regex.Match(created.Location ?? "", @"/Employees/Details/([0-9a-fA-F-]{36})");

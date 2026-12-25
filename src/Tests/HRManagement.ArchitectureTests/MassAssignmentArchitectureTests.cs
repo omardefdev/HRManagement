@@ -22,7 +22,8 @@ public sealed class MassAssignmentArchitectureTests
     {
         // PLAN-51 (P-8): HR.Movements binds view models; the rest is wave 2 (IAM-F, G-IAM-10).
         ["hr-movements"] = 0,
-        ["hr-health"] = 14,
+        // 14 until PLAN-79 (P-4, P-6): every form of hr-health takes an input model (HealthRecordInputs, WorkplaceAccidentModels).
+        ["hr-health"] = 0,
         // 16 until PLAN-53 replaced five entity bindings with view models: the pay profile form (PayProfileChangeRequestViewModel) and
         // the Create and Edit forms of the grades and the salary scales (PayGradeChangeViewModel, SalaryScaleChangeViewModel).
         // 11 until PLAN-56 removed the manual salary line (`PayrollRuns.AddSalaryLine`): a manual change is an approved adjustment.

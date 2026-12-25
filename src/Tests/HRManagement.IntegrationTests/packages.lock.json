@@ -1183,6 +1183,19 @@
           "SQLitePCLRaw.bundle_e_sqlite3": "[2.1.12, )"
         }
       },
+      "hr.health.web": {
+        "type": "Project",
+        "dependencies": {
+          "HR.Health.Domain": "[1.0.0, )",
+          "HR.Health.Infrastructure": "[1.0.0, )",
+          "HRManagement.MessageContracts": "[1.0.0, )",
+          "HRManagement.ServiceDefaults": "[1.0.0, )",
+          "HRManagement.SharedKernel": "[1.0.0, )",
+          "HRManagement.Web.Shared": "[1.0.0, )",
+          "MassTransit": "[8.5.10, )",
+          "SQLitePCLRaw.bundle_e_sqlite3": "[2.1.12, )"
+        }
+      },
       "hr.movements.domain": {
         "type": "Project",
         "dependencies": {
