@@ -1,5 +1,9 @@
 @model HR.Training.Domain.Entities.LearningEnrollment
-@{ ViewData["Title"] = "شهادة إتمام"; }
+@{
+    ViewData["Title"] = "شهادة إتمام";
+    var certificate = (HR.Training.Domain.Entities.TrainingCertificate)ViewBag.Certificate;
+    var publicPath = HR.Training.Web.Controllers.TrainingCertificatesController.PublicPath(certificate.Code);
+}
 <div class="card">
     <div class="card-body text-center p-5 hr-certificate-frame">
         <h2 class="mb-4">شهادة إتمام دورة</h2>
@@ -8,7 +12,8 @@
         <p class="mb-1">عدد الساعات التقديرية: @(Model.ELearningCourse?.EstimatedHours) ساعة</p>
         <p class="mb-1">تاريخ الإكمال: @Html.HrDate(Model.CompletedAt)</p>
         <hr class="w-50 mx-auto" />
-        <p class="text-muted mb-0">رقم الشهادة: <strong>@Model.Certificate?.CertificateNo</strong></p>
+        <p class="text-muted mb-1">رمز الشهادة: <strong dir="ltr">@HR.Training.Domain.Services.CertificateCode.Format(certificate.Code)</strong> — @Html.HrEnumDisplay(certificate.Status)</p>
+        <p class="text-muted mb-0">يتحقق منها أي شخص على: <a href="@publicPath" dir="ltr" target="_blank" rel="noopener">@publicPath</a></p>
     </div>
     <div class="card-footer text-center">
         <a asp-action="MyLearning" class="btn btn-link">رجوع</a>

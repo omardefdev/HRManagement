@@ -456,12 +456,14 @@
       "clientId": "svc-hr-training",
       "secretEnv": "SVC_HR_TRAINING_CLIENT_SECRET",
       "urls": {
+        "Integration__HrCoreBaseUrl": "http://hr-core-web:8080",
         "Integration__FileStorageBaseUrl": "http://file-storage-web:8080"
       },
-      "scopes": ["file-storage.references"],
-      "registrations": ["AddHrFileReferenceClient"],
+      "scopes": ["file-storage.references", "hr-core.lookup"],
+      "registrations": ["AddHrFileReferenceClient", "AddHrCoreLookupClient"],
       "calls": [
-        { "client": "AddHrFileReferenceClient", "endpoint": "file-storage.references", "scope": "file-storage.references" }
+        { "client": "AddHrFileReferenceClient", "endpoint": "file-storage.references", "scope": "file-storage.references" },
+        { "client": "AddHrCoreLookupClient", "endpoint": "hr-core.lookup.by-ids", "scope": "hr-core.lookup" }
       ],
       "legalPacks": []
     },

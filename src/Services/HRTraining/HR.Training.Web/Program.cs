@@ -7,6 +7,7 @@ using HRManagement.ServiceDefaults.Localization;
 using HRManagement.ServiceDefaults.Seeding;
 using HR.Training.Infrastructure.Consumers;
 using HR.Training.Infrastructure.Data;
+using HRManagement.ServiceDefaults.Integration;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Host.UseHrManagementSerilog();
@@ -37,6 +38,10 @@ builder.Services.AddDbContext<TrainingDbContext>((sp, options) =>
 builder.Services.AddScoped<DbContext>(sp => sp.GetRequiredService<TrainingDbContext>());
 // PLAN-80 (P-5): the only code that adds a classroom enrollment.
 builder.Services.AddScoped<HR.Training.Infrastructure.Services.TrainingEnrollmentService>();
+// PLAN-80 (P-8, P-9): the one issuing code for both paths, the holder's name from HR.Core (hr-core.lookup), and the public lookup.
+builder.Services.AddHrCoreLookupClient(builder.Configuration);
+builder.Services.AddScoped<HR.Training.Infrastructure.Services.TrainingCertificateService>();
+builder.Services.AddScoped<HR.Training.Infrastructure.Services.TrainingCertificatePublicLookup>();
 builder.Services.AddServiceMassTransit(builder.Configuration,
     configureOutbox: x => x.AddPostgresOutbox<TrainingDbContext>(consumerOutbox: true),
     consumerAssembly: typeof(EmployeeCreatedConsumer).Assembly);

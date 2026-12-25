@@ -27,6 +27,11 @@ public class TrainingCourse : AuditableEntity
     [Display(Name = "مقدم التدريب")]
     public Guid? ProviderId { get; set; }
 
+    /// <summary>PLAN-80 (P-8, D-TBH-10): the course's pass mark out of 100; <c>TrainingPassMark.Default</c> (60) where it sets none.</summary>
+    [Display(Name = "درجة النجاح")]
+    [Range(0, 100)]
+    public int? PassMark { get; set; }
+
     [ForeignKey(nameof(ProviderId))]
     public virtual TrainingProvider? Provider { get; set; }
 

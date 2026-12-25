@@ -1,5 +1,8 @@
 @model IReadOnlyList<HR.Training.Domain.Entities.LearningEnrollment>
-@{ ViewData["Title"] = "تعلّمي"; }
+@{
+    ViewData["Title"] = "تعلّمي";
+    var certified = ViewBag.CertifiedEnrollmentIds as IReadOnlyList<Guid> ?? [];
+}
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
         <h3 class="card-title mb-0">دوراتي الإلكترونية</h3>
@@ -30,7 +33,7 @@
                         </div>
                         <button type="submit" class="btn btn-outline-primary btn-sm">حفظ</button>
                     </form>
-                    @if (e.Certificate != null)
+                    @if (certified.Contains(e.Id))
                     {
                         <a asp-action="Certificate" asp-route-enrollmentId="@e.Id" class="btn btn-success btn-sm">عرض الشهادة</a>
                     }

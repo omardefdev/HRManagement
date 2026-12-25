@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Authorization;
-using MassTransit;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
@@ -9,7 +8,6 @@ using HR.Training.Domain.Services;
 using HR.Training.Infrastructure.Data;
 using HR.Training.Infrastructure.Services;
 using HR.Training.Web.Models;
-using HRManagement.MessageContracts.Events;
 using HRManagement.ServiceDefaults;
 using HRManagement.SharedKernel.ViewModels;
 
@@ -18,17 +16,17 @@ namespace HR.Training.Web.Controllers;
 public class TrainingEnrollmentsController : Controller
 {
     private readonly TrainingDbContext _db;
-    private readonly IPublishEndpoint _publish;
     private readonly IFileReferenceClient _fileRefs;
     private readonly TrainingEnrollmentService _enrollments;
+    private readonly TrainingCertificateService _certificates;
 
     public TrainingEnrollmentsController(
-        TrainingDbContext db, IPublishEndpoint publish, IFileReferenceClient fileRefs, TrainingEnrollmentService enrollments)
+        TrainingDbContext db, IFileReferenceClient fileRefs, TrainingEnrollmentService enrollments, TrainingCertificateService certificates)
     {
         _db = db;
-        _publish = publish;
         _fileRefs = fileRefs;
         _enrollments = enrollments;
+        _certificates = certificates;
     }
 
     public async Task<IActionResult> Index()
@@ -87,9 +85,13 @@ public class TrainingEnrollmentsController : Controller
         if (e == null) return NotFound();
         ViewBag.Checklist = await _db.TrainingChecklists.AsNoTracking()
             .Where(c => c.EnrollmentId == id).OrderBy(c => c.Step).ToListAsync();
+        // PLAN-80 (P-8): the enrollment's certificate is the register's; the old CertificateNo column is read by nobody.
+        ViewBag.Certificate = await _certificates.OfAsync(CertificateKind.Classroom, id);
+        ViewBag.PassMark = TrainingPassMark.For(e.Course?.PassMark);
         return View(e);
     }
 
+    [Authorize(Policy = HrManagementPolicies.HrTrainingWrite)]
     public async Task<IActionResult> Complete(Guid id)
     {
         var e = await _db.TrainingEnrollments
@@ -97,14 +99,17 @@ public class TrainingEnrollmentsController : Controller
             .Include(x => x.Course)
             .FirstOrDefaultAsync(x => x.Id == id);
         if (e == null) return NotFound();
-        if (e.Status is EnrollmentStatus.Completed or EnrollmentStatus.Cancelled)
+        if (!TrainingEnrollmentRules.IsOpen(e.Status))
         {
-            TempData["Warning"] = "التسجيل مكتمل أو ملغى";
+            TempData["Warning"] = NotOpen;
             return RedirectToAction(nameof(Details), new { id });
         }
 
+        ViewBag.PassMark = TrainingPassMark.For(e.Course?.PassMark);
         return View(e);
     }
+
+    public const string NotOpen = "التسجيل مكتمل أو راسب أو ملغى";
 
     public class CompleteVm
     {
@@ -114,6 +119,12 @@ public class TrainingEnrollmentsController : Controller
         public string? EvaluationNotes { get; set; }
     }
 
+    /// <summary>
+    /// PLAN-80 (P-8, D-TBH-10): the result by the course's pass mark. Below it the enrollment is Failed — the result and the completion step
+    /// are recorded, and there is no certificate, no file and no message. At or above it the enrollment is Completed, and the certificate is
+    /// issued by <see cref="TrainingCertificateService"/>, which publishes <c>ITrainingCompleted</c> once, in the same save. The first step's
+    /// evidence is still the gate.
+    /// </summary>
     [Authorize(Policy = HrManagementPolicies.HrTrainingWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
@@ -124,10 +135,15 @@ public class TrainingEnrollmentsController : Controller
             .Include(x => x.Course)
             .FirstOrDefaultAsync(x => x.Id == vm.EnrollmentId);
         if (e == null) return NotFound();
-        if (e.Status is EnrollmentStatus.Completed or EnrollmentStatus.Cancelled)
+        if (!TrainingEnrollmentRules.IsOpen(e.Status))
         {
-            TempData["Warning"] = "التسجيل مكتمل أو ملغى";
+            TempData["Warning"] = NotOpen;
             return RedirectToAction(nameof(Details), new { id = e.Id });
+        }
+        if (!TrainingPassMark.IsValidScore(vm.Score))
+        {
+            TempData["Error"] = TrainingPassMark.ScoreOutOfRange;
+            return RedirectToAction(nameof(Complete), new { id = e.Id });
         }
 
         var checklist = await _db.TrainingChecklists.Where(c => c.EnrollmentId == e.Id).ToListAsync();
@@ -137,29 +153,42 @@ public class TrainingEnrollmentsController : Controller
             return RedirectToAction(nameof(Details), new { id = e.Id });
         }
 
-        if (vm.CertificateFileId.HasValue)
+        var actor = TrainingActor.Id(User);
+        if (actor is null) return Forbid();
+        var passed = TrainingPassMark.Passes(vm.Score, TrainingPassMark.For(e.Course?.PassMark));
+
+        // Before any write: the holder's name, read once from HR.Core (a pass only).
+        string? holder = null;
+        if (passed)
         {
-            try
+            holder = await _certificates.MaskedHolderAsync(e.EmployeeId);
+            if (holder is null)
             {
-                await _fileRefs.RegisterReferenceAsync(
-                    vm.CertificateFileId.Value,
-                    FileReferenceClientExtensions.BuildHolderKey(
-                        HrFileServices.HrTraining, nameof(TrainingEnrollment), e.Id, nameof(TrainingEnrollment.CertificateFileId)));
-            }
-            catch (Exception ex)
-            {
-                TempData["Error"] = $"مرفق الشهادة مرفوض (FILE-002): {ex.Message}";
+                TempData["Error"] = TrainingCertificateService.HolderUnavailable;
                 return RedirectToAction(nameof(Complete), new { id = e.Id });
+            }
+
+            if (vm.CertificateFileId.HasValue)
+            {
+                try
+                {
+                    await _fileRefs.RegisterReferenceAsync(
+                        vm.CertificateFileId.Value,
+                        FileReferenceClientExtensions.BuildHolderKey(
+                            HrFileServices.HrTraining, nameof(TrainingEnrollment), e.Id, nameof(TrainingEnrollment.CertificateFileId)));
+                }
+                catch (Exception ex)
+                {
+                    TempData["Error"] = $"مرفق الشهادة مرفوض (FILE-002): {ex.Message}";
+                    return RedirectToAction(nameof(Complete), new { id = e.Id });
+                }
             }
         }
 
-        var actor = TrainingActor.Id(User);
-        if (actor is null) return Forbid();
         var completedAt = DateTime.UtcNow;
-        e.Status = EnrollmentStatus.Completed;
-        e.CertificateNo = LearningCompletionRules.GenerateCertificateNumber(
-            e.Course?.Code ?? "CRS", e.EmployeeId, DateOnly.FromDateTime(completedAt));
-
+        e.Status = passed ? EnrollmentStatus.Completed : EnrollmentStatus.Failed;
+        e.FinalScore = vm.Score;
+        e.CertificateFileId = passed ? vm.CertificateFileId : null;
         if (e.Result == null)
         {
             _db.TrainingResults.Add(new TrainingResult
@@ -172,35 +201,27 @@ public class TrainingEnrollmentsController : Controller
             });
         }
 
-        e.CertificateFileId = vm.CertificateFileId;
-        e.FinalScore = vm.Score;
-
         var completedStep = checklist.FirstOrDefault(c => c.Step == TrainingChecklistStep.Completed);
         if (completedStep is not null && !completedStep.IsCompleted)
             TrainingChecklistDefaults.Mark(completedStep, actor, $"score:{vm.Score}");
-        var certStep = checklist.FirstOrDefault(c => c.Step == TrainingChecklistStep.CertificateIssued);
-        if (certStep is not null && !certStep.IsCompleted)
-            TrainingChecklistDefaults.Mark(certStep, actor, e.CertificateNo!);
 
-
-        await _publish.Publish<ITrainingCompleted>(new
+        if (!passed)
         {
-            EmployeeId = e.EmployeeId,
-            CourseId = e.CourseId,
-            Score = vm.Score,
-            CertificateFileId = e.CertificateFileId,
-            CompletedAt = completedAt,
-            CourseTitleAr = e.Course?.TitleAr ?? string.Empty,
-            CourseCode = e.Course?.Code ?? string.Empty,
-            ProviderId = e.Course?.ProviderId,
-            DurationDays = e.Course?.DurationDays ?? 0,
-            CorrelationId = Guid.NewGuid(),
-            SourceSystem = "HR.Training",
-            SchemaVersion = 3
-        });
-        await _db.SaveChangesAsync();
+            await _db.SaveChangesAsync();
+            TempData["Success"] = "سُجّلت النتيجة: راسب — لا تصدر شهادة";
+            return RedirectToAction(nameof(Details), new { id = e.Id });
+        }
 
-        TempData["Success"] = $"تم تسجيل إتمام التدريب — رقم الشهادة {e.CertificateNo}";
+        var certificate = await _certificates.IssueAsync(new CertificateRequest(
+            CertificateKind.Classroom, e.Id, e.EmployeeId, e.CourseId, e.Course?.TitleAr ?? string.Empty, e.Course?.Code, vm.Score, completedAt,
+            e.CertificateFileId, e.Course?.ProviderId, e.Course?.DurationDays), holder!, issued =>
+        {
+            var certStep = checklist.FirstOrDefault(c => c.Step == TrainingChecklistStep.CertificateIssued);
+            if (certStep is not null && !certStep.IsCompleted)
+                TrainingChecklistDefaults.Mark(certStep, actor, $"certificate:{issued.Id:D}");
+        });
+
+        TempData["Success"] = $"تم تسجيل إتمام التدريب — رمز الشهادة {CertificateCode.Format(certificate.Code)}";
         return RedirectToAction(nameof(Details), new { id = e.Id });
     }
 
@@ -211,9 +232,9 @@ public class TrainingEnrollmentsController : Controller
     {
         var e = await _db.TrainingEnrollments.FindAsync(id);
         if (e == null) return NotFound();
-        if (e.Status is EnrollmentStatus.Completed or EnrollmentStatus.Cancelled)
+        if (!TrainingEnrollmentRules.IsOpen(e.Status))
         {
-            TempData["Error"] = "لا يمكن إلغاء تسجيل مكتمل أو ملغى";
+            TempData["Error"] = "لا يمكن إلغاء تسجيل مكتمل أو راسب أو ملغى";
             return RedirectToAction(nameof(Details), new { id });
         }
         e.Status = EnrollmentStatus.Cancelled;

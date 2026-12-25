@@ -121,6 +121,30 @@ public static class DemoTrainingSeeder
         await SeedELearningDemoAsync(db, rng, now, ct);
     }
 
+    /// <summary>PLAN-80 (P-8): a seeded certificate of the register under a random code, with its row in the global index.</summary>
+    private static void AddCertificate(TrainingDbContext db, CertificateKind kind, Guid enrollmentId, Guid employeeId, Guid courseId,
+        string title, string? courseCode, decimal? score, DateTime issuedAt)
+    {
+        var code = CertificateCode.New();
+        db.TrainingCertificates.Add(new TrainingCertificate
+        {
+            TenantId = TenantId,
+            Code = code,
+            Kind = kind,
+            EnrollmentId = enrollmentId,
+            EmployeeId = employeeId,
+            CourseId = courseId,
+            CourseTitleAr = title.Length > 200 ? title[..200] : title,
+            CourseCode = courseCode,
+            Score = score,
+            IssuedAt = issuedAt,
+            Status = CertificateStatus.Valid,
+            CreatedAt = issuedAt,
+            UpdatedAt = issuedAt,
+        });
+        db.TrainingCertificateCodes.Add(new TrainingCertificateCode { Code = code, AgencyId = TenantId });
+    }
+
     private static async Task SeedProvidersAsync(TrainingDbContext db, DateTime now, CancellationToken ct)
     {
         for (var i = 0; i < Providers.Length; i++)
@@ -205,9 +229,6 @@ public static class DemoTrainingSeeder
                 FinalScore = status is EnrollmentStatus.Completed or EnrollmentStatus.Attended
                     ? 60 + rng.Next(0, 41)
                     : null,
-                CertificateNo = status == EnrollmentStatus.Completed
-                    ? ScopedCode($"CERT-{enrolledAt.Year}-{(i + 1):D4}")
-                    : null,
                 CancelledAt = status == EnrollmentStatus.Cancelled ? enrolledAt.AddDays(rng.Next(2, 20)) : null,
                 CancellationReason = status != EnrollmentStatus.Cancelled ? null
                     : duplicate ? "تسجيل مكرر — أُلغي عند فرض تسجيل مفتوح واحد لكل موظف ودورة" : "انسحاب الموظف أو تعارض الدوام",
@@ -223,6 +244,15 @@ public static class DemoTrainingSeeder
                     step.TenantId = TenantId;
                 TrainingChecklistDefaults.Mark(checklist.Single(c => c.Step == TrainingChecklistStep.Enrolled), null, SeedEvidence);
                 db.TrainingChecklists.AddRange(checklist);
+            }
+
+            if (status == EnrollmentStatus.Completed)
+            {
+                // PLAN-80 (P-8): a seeded pass's certificate is a row of the register with its index row (no holder's name: the seed asks
+                // HR.Core nothing); its score is at or above the default mark.
+                AddCertificate(db, CertificateKind.Classroom, enrollment.Id, enrollment.EmployeeId, enrollment.CourseId,
+                    Courses[courseIndex].titleAr, ScopedCode(Courses[courseIndex].code), enrollment.FinalScore,
+                    enrolledAt.AddDays(Courses[courseIndex].days));
             }
 
             if (status is EnrollmentStatus.Completed or EnrollmentStatus.Attended)
@@ -510,19 +540,15 @@ public static class DemoTrainingSeeder
 
         await db.SaveChangesAsync(ct);
 
+        // PLAN-80 (P-8): the e-learning certificates are rows of the one register; LearningCertificates is written by nobody.
+        var titles = await db.ELearningCourses.AsNoTracking().ToDictionaryAsync(c => c.Id, c => (c.TitleAr, c.Code), ct);
         var certCount = Math.Min(60, completedEnrollments.Count);
         for (var i = 0; i < certCount; i++)
         {
             var enrollment = completedEnrollments[i];
-            db.LearningCertificates.Add(new LearningCertificate
-            {
-                TenantId = TenantId,
-                LearningEnrollmentId = enrollment.Id,
-                CertificateNo = ScopedCode($"ELC-{(enrollment.CompletedAt ?? now).Year}-{(i + 1):D4}"),
-                IssuedAt = enrollment.CompletedAt ?? now,
-                CreatedAt = enrollment.CompletedAt ?? now,
-                UpdatedAt = now,
-            });
+            var (title, code) = titles.TryGetValue(enrollment.ELearningCourseId, out var t) ? t : ("—", null as string);
+            AddCertificate(db, CertificateKind.ELearning, enrollment.Id, enrollment.EmployeeId, enrollment.ELearningCourseId,
+                title, code, 100m, enrollment.CompletedAt ?? now);
         }
 
         await db.SaveChangesAsync(ct);

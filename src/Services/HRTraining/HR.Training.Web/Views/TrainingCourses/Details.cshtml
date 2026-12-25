@@ -20,6 +20,7 @@
             <tr><th>الاسم بالإنكليزي</th><td>@(Model.TitleEn ?? "—")</td></tr>
             <tr><th>المدة</th><td>@Model.DurationDays أيام</td></tr>
             <tr><th>المزود</th><td>@(Model.Provider?.Name ?? "—")</td></tr>
+            <tr><th>درجة النجاح</th><td>@HR.Training.Domain.Services.TrainingPassMark.For(Model.PassMark) من 100@(Model.PassMark is null ? " (الافتراضية)" : "")</td></tr>
             @if (!string.IsNullOrEmpty(Model.Description)) { <tr><th>الوصف</th><td>@Model.Description</td></tr> }
         </table>
         @if (Model.Enrollments.Any())

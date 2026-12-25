@@ -1,0 +1,26 @@
+@model IReadOnlyList<HR.Training.Domain.Entities.TrainingCertificate>
+@using HR.Training.Domain.Services
+@{ ViewData["Title"] = "سجل الشهادات"; }
+<div class="card">
+    <div class="card-header"><h3 class="card-title mb-0">سجل الشهادات</h3></div>
+    <div class="card-body p-0">
+        <table class="table table-striped mb-0">
+            <thead><tr><th>الرمز</th><th>الموظف</th><th>الدورة</th><th>المسار</th><th>الإصدار</th><th>الحالة</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var c in Model)
+                {
+                    <tr>
+                        <td dir="ltr">@CertificateCode.Format(c.Code)</td>
+                        <td>@Html.HrEmployeeName(c.EmployeeId)</td>
+                        <td>@c.CourseTitleAr</td>
+                        <td>@Html.HrEnumDisplay(c.Kind)</td>
+                        <td>@Html.HrDate(c.IssuedAt)</td>
+                        <td>@Html.HrEnumDisplay(c.Status)</td>
+                        <td><a asp-action="Details" asp-route-id="@c.Id" class="btn btn-outline-info btn-xs">تفاصيل</a></td>
+                    </tr>
+                }
+                @if (!Model.Any()) { <tr><td colspan="7" class="text-center text-muted py-3">لا توجد شهادات</td></tr> }
+            </tbody>
+        </table>
+    </div>
+</div>

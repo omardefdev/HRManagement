@@ -5,6 +5,7 @@
     ViewData["Title"] = "تفاصيل التسجيل";
     var mayWrite = (await Authz.AuthorizeAsync(User, HrManagementPolicies.HrTrainingWrite)).Succeeded;
     var checklist = ViewBag.Checklist as IReadOnlyList<HR.Training.Domain.Entities.TrainingChecklist> ?? [];
+    var certificate = ViewBag.Certificate as HR.Training.Domain.Entities.TrainingCertificate;
 }
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
@@ -14,6 +15,7 @@
     <div class="card-body">
         @if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
         @if (TempData["Warning"] != null) { <div class="alert alert-warning">@TempData["Warning"]</div> }
+        @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
 
         <table class="table table-borderless table-sm w-auto">
             <tr><th>الموظف</th><td><span data-hr-employee-id="@Model.EmployeeId">جاري التحميل...</span></td></tr>
@@ -24,7 +26,12 @@
             <tr><th>أساس التسجيل</th><td>@(Model.Basis is { } basis ? Html.HrEnumDisplay(basis) : "سابق لتوثيق الأساس")</td></tr>
             @if (Model.EnrolledBy.HasValue) { <tr><th>سجّله</th><td>@Html.HrUserName(Model.EnrolledBy)</td></tr> }
             @if (!string.IsNullOrEmpty(Model.DirectReason)) { <tr><th>سبب التسجيل المباشر</th><td>@Model.DirectReason</td></tr> }
+            <tr><th>درجة النجاح</th><td>@ViewBag.PassMark من 100</td></tr>
             @if (Model.FinalScore != null) { <tr><th>الدرجة</th><td>@Model.FinalScore</td></tr> }
+            @if (certificate != null)
+            {
+                <tr><th>الشهادة</th><td><a asp-controller="TrainingCertificates" asp-action="Details" asp-route-id="@certificate.Id">@HR.Training.Domain.Services.CertificateCode.Format(certificate.Code)</a> — @Html.HrEnumDisplay(certificate.Status)</td></tr>
+            }
             @if (Model.CertificateFileId.HasValue) { <tr><th>الشهادة</th><td>@await Html.PartialAsync("_FileDisplayLink", (Model.CertificateFileId, "عرض الشهادة"))</td></tr> }
         </table>
 
@@ -46,7 +53,7 @@
                 {
                     <tr><td>@Html.HrEnumDisplay(step.Step)</td><td>@(step.IsCompleted ? "نعم" : "لا")</td><td>@Html.HrUserName(step.CompletedBy)</td><td>@Html.HrDateTime(step.CompletedAt)</td></tr>
                 }
-                @if (!checklist.Any()) { <tr><td colspan="4" class="text-center text-muted">لا خطوات مسجّلة</td></tr> }
+                @if (!checklist.Any()) { <tr><td colspan="4" class="text-center text-muted">لا توجد خطوات مسجّلة</td></tr> }
             </tbody>
         </table>
 

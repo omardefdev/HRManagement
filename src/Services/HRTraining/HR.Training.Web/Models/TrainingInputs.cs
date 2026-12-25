@@ -34,8 +34,14 @@ public class TrainingCourseInput
     [Display(Name = "مقدم التدريب")]
     public Guid? ProviderId { get; set; }
 
+    /// <summary>PLAN-80 (P-8): empty for the default mark (60).</summary>
+    [Display(Name = "درجة النجاح (من 100)")]
+    [Range(0, 100, ErrorMessage = "درجة النجاح بين 0 و100")]
+    public int? PassMark { get; set; }
+
     public static TrainingCourseInput From(TrainingCourse c) => new()
     {
+        PassMark = c.PassMark,
         Code = c.Code,
         TitleAr = c.TitleAr,
         TitleEn = c.TitleEn,
@@ -52,6 +58,7 @@ public class TrainingCourseInput
         c.Description = Description;
         c.DurationDays = DurationDays;
         c.ProviderId = ProviderId;
+        c.PassMark = PassMark;
     }
 }
 

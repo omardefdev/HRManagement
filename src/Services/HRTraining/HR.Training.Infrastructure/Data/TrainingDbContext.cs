@@ -27,6 +27,8 @@ public class TrainingDbContext : TenantAwareDbContext
     public DbSet<LearningEnrollment> LearningEnrollments => Set<LearningEnrollment>();
     public DbSet<LearningCertificate> LearningCertificates => Set<LearningCertificate>();
     public DbSet<TrainingChecklist> TrainingChecklists => Set<TrainingChecklist>();
+    public DbSet<TrainingCertificate> TrainingCertificates => Set<TrainingCertificate>();
+    public DbSet<TrainingCertificateCode> TrainingCertificateCodes => Set<TrainingCertificateCode>();
     public DbSet<OrgUnitSnapshot> OrgUnitSnapshots => Set<OrgUnitSnapshot>();
     public DbSet<EmployeeOrgUnitSnapshot> EmployeeOrgUnitSnapshots => Set<EmployeeOrgUnitSnapshot>();
     public DbSet<HRManagement.SharedKernel.Entities.EntityAuditLog> AuditLogs => Set<HRManagement.SharedKernel.Entities.EntityAuditLog>();
@@ -141,6 +143,29 @@ public class TrainingDbContext : TenantAwareDbContext
         modelBuilder.Entity<LearningCertificate>(entity =>
         {
             entity.HasIndex(e => e.CertificateNo).IsUnique();
+        });
+
+        // PLAN-80 (P-8): the one register of certificates (a tenant table), and the global index of their codes (no TenantId column).
+        modelBuilder.Entity<TrainingCertificate>(entity =>
+        {
+            entity.Property(e => e.Code).HasMaxLength(CertificateCode.Length);
+            entity.Property(e => e.CourseTitleAr).HasMaxLength(200);
+            entity.Property(e => e.CourseCode).HasMaxLength(100);
+            entity.Property(e => e.HolderMaskedName).HasMaxLength(200);
+            entity.Property(e => e.LegacyNumber).HasMaxLength(100);
+            entity.Property(e => e.RevocationReason).HasMaxLength(1000);
+            entity.HasIndex(e => e.Code).IsUnique();
+            entity.HasIndex(e => new { e.Kind, e.EnrollmentId }).IsUnique();
+            entity.HasIndex(e => e.LegacyNumber);
+            entity.HasIndex(e => e.EmployeeId);
+            entity.ConfigureOptimisticConcurrency(this);
+        });
+
+        modelBuilder.Entity<TrainingCertificateCode>(entity =>
+        {
+            entity.ToTable("TrainingCertificateCodes");
+            entity.HasKey(e => e.Code);
+            entity.Property(e => e.Code).HasMaxLength(CertificateCode.Length).ValueGeneratedNever();
         });
 
         modelBuilder.ConfigureMassTransitOutbox();
