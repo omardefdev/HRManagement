@@ -1,6 +1,12 @@
 # PLAN-80 progress
 
 Started (UTC): 2026-12-25T08:46:09Z
+Resumed (UTC): 2026-12-25T22:58:15Z — the notebook powered off on battery (boot ended 14:01 UTC) after a network drop (EAI_AGAIN) had
+stopped the session and both subagents at ~12:35 UTC; back on the charger at 7 %.
+
+Stand-stills:
+- 2026-12-25 ~12:35 → 22:58 UTC (~10 h 20 min): a network drop ended the session's turn and the two subagents (reference check, review);
+  the machine then ran on battery until it powered off at 14:01 UTC; restarted on the charger at 22:54 UTC.
 
 ## Phases
 

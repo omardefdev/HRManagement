@@ -35,8 +35,8 @@ See also [MESSAGE_EVENT_MATRIX.md](./MESSAGE_EVENT_MATRIX.md), [IDEMPOTENCY_STRA
 | `ILeaveApproved` / `IAdvanceApproved` | HR.Contracts | Payroll, HR.Core, Archive |
 | `ITransferExecuted` | HR.Movements | Payroll, Auth.Directory, HR.Core, Admin.Logistics |
 | `ISecondmentExecuted` | HR.Movements | Payroll, Auth.Directory |
-| `ITrainingCompleted` | HR.Training | HR.Core, Payroll (training premiums when enabled) |
-| `IMissionApproved` | HR.Training | Payroll |
+| `ITrainingCompleted` | HR.Training (PLAN-80: a pass only, one per certificate) | HR.Core, Payroll (training premiums when enabled) |
+| `IMissionApproved` | HR.Training (PLAN-80: after the review, by an administrative decision) | Payroll (PLAN-80: with its inbox; writes nothing while `Training:Missions:AllowancesEnabled` is off, one row with the reference `mission-allowance:<id>` when on) |
 | `IMedicalRecommendationIssued` | HR.Health | Compliance (Payroll's consumer removed by PLAN-78: a single recommendation moves no money) |
 | `IMedicalDecisionIssued` | HR.Health | HR.Contracts, HR.Movements, Payroll (PLAN-78: published at the director's approval) |
 | `IMedicalDecisionRevised` | HR.Health | HR.Contracts, HR.Movements, Payroll, HR.Core (PLAN-78) |

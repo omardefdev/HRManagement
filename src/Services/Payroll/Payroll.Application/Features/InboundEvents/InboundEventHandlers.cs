@@ -594,8 +594,7 @@ public class HandleMissionApprovedHandler(IPayrollRepository repository, IOption
             EmployeeId = request.EmployeeId,
             Amount = amount,
             AdjustmentReason = reason.Length > 500 ? reason[..500] : reason,
-            Origin = ManualInputOrigin.System,
-            ApprovalStatus = ManualInputApprovalStatus.Approved,
+            // Of system origin and approved: the entity's own defaults (PLAN-54); only the manual input commands set them.
             SourceReference = reference
         }, cancellationToken);
         try
