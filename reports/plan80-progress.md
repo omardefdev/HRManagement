@@ -7,8 +7,8 @@ Started (UTC): 2026-12-25T08:46:09Z
 | Phase | Status |
 |---|---|
 | P0 — start, preconditions, readings | done |
-| P1 — the approver's role and who acted | next |
-| P2 — one way into a course | pending |
+| P1 — the approver's role and who acted | done |
+| P2 — one way into a course | next |
 | P3 — the mission, and Payroll | pending |
 | P4 — the certificate | pending |
 | P5 — the public verification | pending |
@@ -71,6 +71,16 @@ Started (UTC): 2026-12-25T08:46:09Z
 ## Decisions
 
 - (P-1) No plan file: this prompt is the specification.
+- (P-4) The same-person rules live in `TrainingSeparationOfDuties` (domain): a nomination's decider ≠ `NominatedBy`; a plan's approver ∉
+  {`CreatedBy`, `EditedBy`} — `EditedBy` is a new column set only by the plan's Create and Edit, not `UpdatedBy` (which any later save,
+  e.g. a nomination's approval appending to `PlannedCourses`, overwrites, so an edit in between would defeat it); a mission's decider ∉
+  {`CreatedBy`, `ReviewedBy`}. An unknown actor never decides.
+- (P-4) Actors are shown with `Html.HrUserName(id)` (the gateway's registry fills the name); no name column is stored.
+- (P-4) The e-learning course's form loses `IsPublished`: publishing stays the approver's `TogglePublish`, which the organiser's Edit
+  could bypass before.
+- (P-4) The concurrency token is PostgreSQL's `xmin` (no column); a lost race is answered by `ConcurrencyConflictMiddleware`.
+- (P-4) Persona `a-training-approver` at agency A HQ ordinal 56; demo user `e2e-training-approver`. Counts: agency A 60, users 81,
+  directory 72.
 
 ## Open issues
 
@@ -78,5 +88,6 @@ Started (UTC): 2026-12-25T08:46:09Z
 
 ## Next step
 
-P1: the role `hr-training-approver` in its five places, `TrainingActor`, input models for the fourteen actions, the same-person rules,
-concurrency tokens, the pages' buttons, the persona and the demo user, `Tbh080SodTests`.
+P2: `TrainingEnrollmentService`, the nomination's approval and the direct enrollment through it (the last bound action leaves the list,
+ceiling 0), the partial unique index, the migration's data step, the seeders, `Tbh080EnrollmentServiceTests` and
+`Tbh080EnrollmentUniquenessTests`.

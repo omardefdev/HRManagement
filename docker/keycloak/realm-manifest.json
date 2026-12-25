@@ -167,6 +167,10 @@
     {
       "name": "hr-health-director",
       "description": "PLAN-78 (D-78-1): occupational-health director - forms the medical committees and approves their decisions"
+    },
+    {
+      "name": "hr-training-approver",
+      "description": "PLAN-80 (D-TBH-11): training approver - decides nominations, plans and missions he did not make, and revokes certificates"
     }
   ],
   "defaultDefaultClientScopes": [],
@@ -1190,6 +1194,21 @@
       "lastName": "HealthDirector",
       "realmRoles": [
         "hr-health-director",
+        "offline_access"
+      ],
+      "attributes": {
+        "tenant_id": [
+          "00000000-0000-4000-8000-000000000001"
+        ]
+      }
+    },
+    {
+      "username": "e2e-training-approver",
+      "email": "e2e-training-approver@hrm.local",
+      "firstName": "E2E",
+      "lastName": "TrainingApprover",
+      "realmRoles": [
+        "hr-training-approver",
         "offline_access"
       ],
       "attributes": {

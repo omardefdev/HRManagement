@@ -2,6 +2,7 @@ using HRManagement.ServiceDefaults;
 using Microsoft.AspNetCore.Authorization;
 using HR.Training.Domain.Entities;
 using HR.Training.Infrastructure.Data;
+using HR.Training.Web.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
@@ -20,20 +21,22 @@ public class TrainingCoursesController(TrainingDbContext db) : Controller
     public async Task<IActionResult> Create()
     {
         await PopulateProviders();
-        return View(new TrainingCourse { DurationDays = 1 });
+        return View(new TrainingCourseInput());
     }
 
     [Authorize(Policy = HrManagementPolicies.HrTrainingWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(TrainingCourse model)
+    public async Task<IActionResult> Create(TrainingCourseInput input)
     {
         if (!ModelState.IsValid)
         {
             await PopulateProviders();
-            return View(model);
+            return View(input);
         }
-        db.TrainingCourses.Add(model);
+        var course = new TrainingCourse();
+        input.ApplyTo(course);
+        db.TrainingCourses.Add(course);
         await db.SaveChangesAsync();
         TempData["Success"] = "تم إضافة الدورة";
         return RedirectToAction(nameof(Index));
@@ -56,28 +59,24 @@ public class TrainingCoursesController(TrainingDbContext db) : Controller
         var c = await db.TrainingCourses.FindAsync(id);
         if (c == null) return NotFound();
         await PopulateProviders();
-        return View(c);
+        ViewData["Id"] = id;
+        return View(TrainingCourseInput.From(c));
     }
 
     [Authorize(Policy = HrManagementPolicies.HrTrainingWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(Guid id, TrainingCourse model)
+    public async Task<IActionResult> Edit(Guid id, TrainingCourseInput input)
     {
-        if (id != model.Id) return BadRequest();
         var c = await db.TrainingCourses.FindAsync(id);
         if (c == null) return NotFound();
         if (!ModelState.IsValid)
         {
             await PopulateProviders();
-            return View(model);
+            ViewData["Id"] = id;
+            return View(input);
         }
-        c.Code = model.Code;
-        c.TitleAr = model.TitleAr;
-        c.TitleEn = model.TitleEn;
-        c.Description = model.Description;
-        c.DurationDays = model.DurationDays;
-        c.ProviderId = model.ProviderId;
+        input.ApplyTo(c);
         await db.SaveChangesAsync();
         TempData["Success"] = "تم تحديث الدورة";
         return RedirectToAction(nameof(Details), new { id });

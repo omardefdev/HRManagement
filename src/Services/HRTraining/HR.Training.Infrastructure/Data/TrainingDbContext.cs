@@ -58,6 +58,7 @@ public class TrainingDbContext : TenantAwareDbContext
         {
             entity.Property(e => e.CertificateNo).HasMaxLength(100);
             entity.Property(e => e.CancellationReason).HasMaxLength(500);
+            entity.ConfigureOptimisticConcurrency(this);
             entity.HasOne(e => e.Result)
                   .WithOne(e => e.Enrollment)
                   .HasForeignKey<TrainingResult>(e => e.EnrollmentId)
@@ -80,16 +81,20 @@ public class TrainingDbContext : TenantAwareDbContext
         modelBuilder.Entity<MissionFile>(entity =>
         {
             entity.HasIndex(e => e.EmployeeId);
+            // PLAN-80 (P-4): two decisions at once — one wins, the other is refused (ConcurrencyConflictMiddleware).
+            entity.ConfigureOptimisticConcurrency(this);
         });
 
         modelBuilder.Entity<TrainingNomination>(entity =>
         {
             entity.HasIndex(e => new { e.EmployeeId, e.CourseId });
+            entity.ConfigureOptimisticConcurrency(this);
         });
 
         modelBuilder.Entity<TrainingPlan>(entity =>
         {
             entity.HasIndex(e => new { e.Year, e.OrgUnitId });
+            entity.ConfigureOptimisticConcurrency(this);
         });
 
         modelBuilder.Entity<ELearningCourse>(entity =>

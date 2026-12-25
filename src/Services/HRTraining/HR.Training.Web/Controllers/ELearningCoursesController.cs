@@ -2,6 +2,7 @@ using HRManagement.ServiceDefaults;
 using Microsoft.AspNetCore.Authorization;
 using HR.Training.Domain.Entities;
 using HR.Training.Infrastructure.Data;
+using HR.Training.Web.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using HRManagement.SharedKernel.ViewModels;
@@ -17,42 +18,40 @@ public class ELearningCoursesController(TrainingDbContext db) : Controller
             .Take(SearchFilterBase.MaxPageSize)
             .ToListAsync());
 
-    public IActionResult Create() => View(new ELearningCourse());
+    public IActionResult Create() => View(new ELearningCourseInput());
 
     [Authorize(Policy = HrManagementPolicies.HrTrainingWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(ELearningCourse model)
+    public async Task<IActionResult> Create(ELearningCourseInput input)
     {
-        if (!ModelState.IsValid) return View(model);
-        db.ELearningCourses.Add(model);
+        if (!ModelState.IsValid) return View(input);
+        // PLAN-80 (P-4): a new course is not published; publishing is the approver's TogglePublish.
+        var course = new ELearningCourse { IsPublished = false };
+        input.ApplyTo(course);
+        db.ELearningCourses.Add(course);
         await db.SaveChangesAsync();
         TempData["Success"] = "تم إنشاء الدورة الإلكترونية";
-        return RedirectToAction(nameof(Details), new { id = model.Id });
+        return RedirectToAction(nameof(Details), new { id = course.Id });
     }
 
     public async Task<IActionResult> Edit(Guid id)
     {
         var course = await db.ELearningCourses.FindAsync(id);
         if (course == null) return NotFound();
-        return View(course);
+        ViewData["Id"] = id;
+        return View(ELearningCourseInput.From(course));
     }
 
     [Authorize(Policy = HrManagementPolicies.HrTrainingWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(Guid id, ELearningCourse model)
+    public async Task<IActionResult> Edit(Guid id, ELearningCourseInput input)
     {
-        if (id != model.Id) return BadRequest();
         var course = await db.ELearningCourses.FindAsync(id);
         if (course == null) return NotFound();
-        if (!ModelState.IsValid) return View(model);
-        course.Code = model.Code;
-        course.TitleAr = model.TitleAr;
-        course.Description = model.Description;
-        course.Category = model.Category;
-        course.EstimatedHours = model.EstimatedHours;
-        course.IsPublished = model.IsPublished;
+        if (!ModelState.IsValid) { ViewData["Id"] = id; return View(input); }
+        input.ApplyTo(course);
         await db.SaveChangesAsync();
         TempData["Success"] = "تم تحديث الدورة";
         return RedirectToAction(nameof(Details), new { id });
