@@ -19,8 +19,8 @@ Stand-stills:
 | P4 — the certificate | done (one commit for P4.1 and P4.2) |
 | P5 — the public verification | done |
 | P6 — nothing is erased | done |
-| P7 — acceptance class, older tests, review, stack | in progress |
-| P8 — release branch, push, server, merge | pending |
+| P7 — acceptance class, older tests, review, stack | done — every image built once after the fixes (the twelve the fixes do not reach before them); one stack (second start, RabbitMQ's cookie race on the first); AC-TBH-80 5/5 (1 min 10 s); `down -v` |
+| P8 — release branch, push, server, merge | in progress |
 
 ## P0
 
@@ -156,6 +156,5 @@ Stand-stills:
 
 ## Next step
 
-Images: the twelve that the fixes do not reach are building (`artifacts/plan80/build-images.ps1 -Skip hr-training-web,payroll-web,
-hr-gateway -SkipMigrator`, log `artifacts/plan80/build-images.log`). Then: build the unit and integration test projects and run `Tbh080`
-(and `MassTransitConsumerTests`); then `-Only hr-training-web,payroll-web,hr-gateway` and the migrator; then one stack and AC-TBH-80.
+P8: `release/plan-80` from `origin/main` (unchanged, 63b04fec) with the feature merged `--no-ff`; the final report, the documents, the
+deferred list and `reports/plan80-pr.md` committed; the checks before the push (P-12); push; PR; the demo inside CI's wait; merge on green.
