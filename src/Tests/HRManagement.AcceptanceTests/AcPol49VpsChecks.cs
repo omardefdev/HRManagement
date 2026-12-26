@@ -31,8 +31,11 @@ public partial class AcOps36VpsBootTests
     private static readonly string[] Pol49WithoutClient =
         ["hr-health-web", "hr-movements-web", "hr-training-web", "payroll-web", "records-archive-web", "it-infra-web", "dev-analytics-web", "compliance-web"];
 
-    /// <summary>The three of them whose only reader of HR.Core's address was that client: the key is gone from their environment.</summary>
-    private static readonly string[] Pol49WithoutCoreAddress = ["hr-health-web", "hr-training-web", "dev-analytics-web"];
+    /// <summary>
+    /// The services whose only reader of HR.Core's address was that client: the key is gone from their environment. PLAN-80 (P-8): hr-training-web
+    /// reads it again, for the holder's name on a certificate (AddHrCoreLookupClient, hr-core.lookup).
+    /// </summary>
+    private static readonly string[] Pol49WithoutCoreAddress = ["hr-health-web", "dev-analytics-web"];
 
     /// <summary>The service that asks for each governed domain, and the compose service whose configuration says in which mode.</summary>
     private static readonly (string Service, string[] Domains)[] Pol49ModeHolders =
@@ -330,7 +333,7 @@ public partial class AcOps36VpsBootTests
             "the custody rules R-PRIV-EVIDENCE, R-PRIV-WF and R-HIGH-APPROVAL carry action=Assign, and R-LEAVE-SELF carries action=Approve.\n" +
             "docker logs (hr-core-web): the last start-up read the twenty national templates and lists 0 rules of effective versions the validator refuses and 0 agency override rules; neither part failed, and there is no unhandled exception.\n" +
             "docker exec (the four services): ASPNETCORE_ENVIRONMENT=Production; PolicyEngine of the files and the environment: every governed domain Shadow, none Enforce, none set for a domain out of scope.\n" +
-            "docker inspect: the eight services of this release that no longer register the policy client (the unit guard proves the removal) are running and healthy; hr-health-web, hr-training-web and dev-analytics-web have no Integration__HrCoreBaseUrl.");
+            "docker inspect: the eight services of this release that no longer register the policy client (the unit guard proves the removal) are running and healthy; hr-health-web and dev-analytics-web have no Integration__HrCoreBaseUrl (hr-training-web has it again since PLAN-80).");
         recorder.WriteResult("Pass");
     }
 

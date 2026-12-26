@@ -94,6 +94,13 @@
             <dd class="col-sm-8">@await Html.PartialAsync("_UserDisplayName", (object?)v.PublishedBy) @Html.HrDateTime(v.PublishedAt, "")</dd>
         </dl>
 
+        @* PLAN-80 (P-7, D-TBH-8): where the mission allowance stands on this server, whatever amount the version holds. *@
+        <div class="alert @(Model.MissionAllowancesEnabled ? "alert-warning" : "alert-secondary")" data-testid="mission-allowance-state">
+            @(Model.MissionAllowancesEnabled
+                ? "بدل الإيفاد مفعَّل: يُصرف مرة واحدة لكل إيفاد بقرار إداري"
+                : "بدل الإيفاد معطَّل على هذا الخادم حتى يثبت سنده القانوني")
+        </div>
+
         <h5>الحقول العددية ومراجعها</h5>
         <div class="table-responsive">
             <table class="table table-sm table-bordered" data-testid="framework-fields">

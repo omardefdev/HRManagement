@@ -46,6 +46,14 @@ public class PayrollAdjustment : AuditableEntity, IManualPayInput
     [Display(Name = "تصحيح للتشغيل المرحّل")]
     public Guid? TargetSourceRunId { get; set; }
 
+    /// <summary>
+    /// PLAN-80 (P-7): the upstream fact a system adjustment pays, once per agency (a unique index where set) — for a mission's allowance
+    /// <c>mission-allowance:&lt;mission id&gt;</c>. Null for every other adjustment.
+    /// </summary>
+    [MaxLength(200)]
+    [Display(Name = "مرجع المصدر")]
+    public string? SourceReference { get; set; }
+
     public PayrollRun? PayrollRun { get; set; }
 
     public PayrollRun? TargetSourceRun { get; set; }

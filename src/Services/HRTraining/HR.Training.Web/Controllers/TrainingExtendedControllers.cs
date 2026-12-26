@@ -3,8 +3,11 @@ using HR.Training.Domain.Entities;
 using HR.Training.Domain.Enums;
 using HR.Training.Domain.Services;
 using HR.Training.Infrastructure.Data;
+using HR.Training.Infrastructure.Services;
+using HR.Training.Web.Models;
 using HRManagement.MessageContracts.Events;
 using HRManagement.ServiceDefaults;
+using HRManagement.ServiceDefaults.Messaging;
 using HRManagement.SharedKernel.Enums;
 using HRManagement.SharedKernel.ViewModels;
 using MassTransit;
@@ -17,18 +20,31 @@ namespace HR.Training.Web.Controllers;
 
 public class TrainingPlansController(TrainingDbContext db) : Controller
 {
+    /// <summary>PLAN-80 (P-10): a plan's courses name no archived course it did not name before.</summary>
+    private async Task RefuseArchivedCoursesAsync(string? posted, string? before)
+    {
+        var added = TrainingArchive.IdsIn(posted).Except(TrainingArchive.IdsIn(before)).ToList();
+        if (added.Count > 0 && await db.TrainingCourses.AsNoTracking().AnyAsync(c => added.Contains(c.Id) && c.ArchivedAt != null))
+            ModelState.AddModelError(nameof(TrainingPlanInput.PlannedCourses), TrainingArchive.ArchivedCourseNamed);
+    }
+
     public async Task<IActionResult> Index() =>
         View(await db.TrainingPlans.AsNoTracking().OrderByDescending(x => x.Year).Take(SearchFilterBase.MaxPageSize).ToListAsync());
 
-    public IActionResult Create() => View(new TrainingPlan { Year = DateTime.UtcNow.Year });
+    public IActionResult Create() => View(new TrainingPlanInput { Year = DateTime.UtcNow.Year });
 
     [Authorize(Policy = HrManagementPolicies.HrTrainingWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(TrainingPlan model)
+    public async Task<IActionResult> Create(TrainingPlanInput input)
     {
-        if (!ModelState.IsValid) return View(model);
-        db.TrainingPlans.Add(model);
+        await RefuseArchivedCoursesAsync(input.PlannedCourses, null);
+        if (!ModelState.IsValid) return View(input);
+        var actor = TrainingActor.Id(User);
+        if (actor is null) return Forbid();
+        var plan = new TrainingPlan { CreatedBy = actor, EditedBy = actor };
+        input.ApplyTo(plan);
+        db.TrainingPlans.Add(plan);
         await db.SaveChangesAsync();
         TempData["Success"] = "تم إنشاء خطة التدريب";
         return RedirectToAction(nameof(Index));
@@ -46,22 +62,25 @@ public class TrainingPlansController(TrainingDbContext db) : Controller
         var p = await db.TrainingPlans.FindAsync(id);
         if (p == null) return NotFound();
         if (p.ApprovedAt != null) { TempData["Error"] = "لا يمكن تعديل خطة معتمدة"; return RedirectToAction(nameof(Details), new { id }); }
-        return View(p);
+        ViewData["Id"] = id;
+        return View(TrainingPlanInput.From(p));
     }
 
     [Authorize(Policy = HrManagementPolicies.HrTrainingWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(Guid id, TrainingPlan model)
+    public async Task<IActionResult> Edit(Guid id, TrainingPlanInput input)
     {
-        if (id != model.Id) return BadRequest();
         var p = await db.TrainingPlans.FindAsync(id);
         if (p == null) return NotFound();
         if (p.ApprovedAt != null) { TempData["Error"] = "لا يمكن تعديل خطة معتمدة"; return RedirectToAction(nameof(Details), new { id }); }
-        if (!ModelState.IsValid) return View(model);
-        p.Year = model.Year;
-        p.OrgUnitId = model.OrgUnitId;
-        p.PlannedCourses = model.PlannedCourses;
+        await RefuseArchivedCoursesAsync(input.PlannedCourses, p.PlannedCourses);
+        if (!ModelState.IsValid) { ViewData["Id"] = id; return View(input); }
+        var actor = TrainingActor.Id(User);
+        if (actor is null) return Forbid();
+        input.ApplyTo(p);
+        // PLAN-80 (P-4): the last who prepared the plan's content; the approver must be neither him nor its creator.
+        p.EditedBy = actor;
         await db.SaveChangesAsync();
         TempData["Success"] = "تم تحديث خطة التدريب";
         return RedirectToAction(nameof(Details), new { id });
@@ -75,7 +94,13 @@ public class TrainingPlansController(TrainingDbContext db) : Controller
         var p = await db.TrainingPlans.FindAsync(id);
         if (p == null) return NotFound();
         if (p.ApprovedAt != null) { TempData["Error"] = "الخطة معتمدة مسبقاً"; return RedirectToAction(nameof(Details), new { id }); }
-        p.ApprovedBy = Guid.Empty;
+        var actor = TrainingActor.Id(User);
+        if (!TrainingSeparationOfDuties.MayApprovePlan(actor, p.CreatedBy, TrainingSeparationOfDuties.LastEditor(p.EditedBy, p.UpdatedBy)))
+        {
+            TempData["Error"] = actor is null ? TrainingSeparationOfDuties.UnknownActor : TrainingSeparationOfDuties.PlanSameActor;
+            return RedirectToAction(nameof(Details), new { id });
+        }
+        p.ApprovedBy = actor;
         p.ApprovedAt = DateTime.UtcNow;
         await db.SaveChangesAsync();
         TempData["Success"] = "تم اعتماد خطة التدريب";
@@ -85,18 +110,29 @@ public class TrainingPlansController(TrainingDbContext db) : Controller
 
 public class QualificationCodesController(TrainingDbContext db) : Controller
 {
+    /// <summary>PLAN-80 (P-10): a code's required courses name no archived course it did not name before.</summary>
+    private async Task RefuseArchivedCoursesAsync(string? posted, string? before)
+    {
+        var added = TrainingArchive.IdsIn(posted).Except(TrainingArchive.IdsIn(before)).ToList();
+        if (added.Count > 0 && await db.TrainingCourses.AsNoTracking().AnyAsync(c => added.Contains(c.Id) && c.ArchivedAt != null))
+            ModelState.AddModelError(nameof(QualificationCodeInput.RequiredCourses), TrainingArchive.ArchivedCourseNamed);
+    }
+
     public async Task<IActionResult> Index() =>
         View(await db.QualificationCodes.AsNoTracking().OrderBy(x => x.Code).Take(SearchFilterBase.MaxPageSize).ToListAsync());
 
-    public IActionResult Create() => View(new QualificationCode());
+    public IActionResult Create() => View(new QualificationCodeInput());
 
     [Authorize(Policy = HrManagementPolicies.HrTrainingWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(QualificationCode model)
+    public async Task<IActionResult> Create(QualificationCodeInput input)
     {
-        if (!ModelState.IsValid) return View(model);
-        db.QualificationCodes.Add(model);
+        await RefuseArchivedCoursesAsync(input.RequiredCourses, null);
+        if (!ModelState.IsValid) return View(input);
+        var code = new QualificationCode();
+        input.ApplyTo(code);
+        db.QualificationCodes.Add(code);
         await db.SaveChangesAsync();
         TempData["Success"] = "تم إضافة رمز التأهيل";
         return RedirectToAction(nameof(Index));
@@ -113,38 +149,54 @@ public class QualificationCodesController(TrainingDbContext db) : Controller
     {
         var q = await db.QualificationCodes.FindAsync(id);
         if (q == null) return NotFound();
-        return View(q);
+        if (q.ArchivedAt is not null) { TempData["Error"] = TrainingArchive.NotEditable; return RedirectToAction(nameof(Details), new { id }); }
+        ViewData["Id"] = id;
+        return View(QualificationCodeInput.From(q));
     }
 
     [Authorize(Policy = HrManagementPolicies.HrTrainingWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(Guid id, QualificationCode model)
+    public async Task<IActionResult> Edit(Guid id, QualificationCodeInput input)
     {
-        if (id != model.Id) return BadRequest();
         var q = await db.QualificationCodes.FindAsync(id);
         if (q == null) return NotFound();
-        if (!ModelState.IsValid) return View(model);
-        q.Code = model.Code;
-        q.TitleAr = model.TitleAr;
-        q.TitleEn = model.TitleEn;
-        q.RequiredCourses = model.RequiredCourses;
+        if (q.ArchivedAt is not null) { TempData["Error"] = TrainingArchive.NotEditable; return RedirectToAction(nameof(Details), new { id }); }
+        await RefuseArchivedCoursesAsync(input.RequiredCourses, q.RequiredCourses);
+        if (!ModelState.IsValid) { ViewData["Id"] = id; return View(input); }
+        input.ApplyTo(q);
         await db.SaveChangesAsync();
         TempData["Success"] = "تم تحديث رمز التأهيل";
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    /// <summary>PLAN-80 (P-10): archived instead of deleted; its gap analyses and the courses it names stay as they are.</summary>
+    [Authorize(Policy = HrManagementPolicies.HrTrainingWrite)]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Archive(Guid id)
+    {
+        var item = await db.QualificationCodes.FindAsync(id);
+        if (item == null) return NotFound();
+        var actor = TrainingActor.Id(User);
+        if (actor is null) return Forbid();
+        var refusal = TrainingArchive.TryArchive(item, actor.Value, DateTime.UtcNow);
+        if (refusal is null) await db.SaveChangesAsync();
+        TempData[refusal is null ? "Success" : "Error"] = refusal ?? "أُرشف رمز التأهيل";
         return RedirectToAction(nameof(Details), new { id });
     }
 
     [Authorize(Policy = HrManagementPolicies.HrTrainingWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Delete(Guid id)
+    public async Task<IActionResult> Restore(Guid id)
     {
-        var q = await db.QualificationCodes.FindAsync(id);
-        if (q == null) return NotFound();
-        db.QualificationCodes.Remove(q);
-        await db.SaveChangesAsync();
-        TempData["Success"] = "تم حذف رمز التأهيل";
-        return RedirectToAction(nameof(Index));
+        var item = await db.QualificationCodes.FindAsync(id);
+        if (item == null) return NotFound();
+        var refusal = TrainingArchive.TryRestore(item);
+        if (refusal is null) await db.SaveChangesAsync();
+        TempData[refusal is null ? "Success" : "Error"] = refusal ?? "أُعيد من الأرشيف";
+        return RedirectToAction(nameof(Details), new { id });
     }
 
     public async Task<IActionResult> GapAnalysis(Guid qualificationCodeId, Guid employeeId)
@@ -180,15 +232,17 @@ public class TrainingProvidersController(TrainingDbContext db) : Controller
     public async Task<IActionResult> Index() =>
         View(await db.TrainingProviders.AsNoTracking().OrderBy(x => x.Name).Take(SearchFilterBase.MaxPageSize).ToListAsync());
 
-    public IActionResult Create() => View(new TrainingProvider());
+    public IActionResult Create() => View(new TrainingProviderInput());
 
     [Authorize(Policy = HrManagementPolicies.HrTrainingWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(TrainingProvider model)
+    public async Task<IActionResult> Create(TrainingProviderInput input)
     {
-        if (!ModelState.IsValid) return View(model);
-        db.TrainingProviders.Add(model);
+        if (!ModelState.IsValid) return View(input);
+        var provider = new TrainingProvider();
+        input.ApplyTo(provider);
+        db.TrainingProviders.Add(provider);
         await db.SaveChangesAsync();
         TempData["Success"] = "تم إضافة مزود التدريب";
         return RedirectToAction(nameof(Index));
@@ -205,65 +259,99 @@ public class TrainingProvidersController(TrainingDbContext db) : Controller
     {
         var p = await db.TrainingProviders.FindAsync(id);
         if (p == null) return NotFound();
-        return View(p);
+        if (p.ArchivedAt is not null) { TempData["Error"] = TrainingArchive.NotEditable; return RedirectToAction(nameof(Details), new { id }); }
+        ViewData["Id"] = id;
+        return View(TrainingProviderInput.From(p));
     }
 
     [Authorize(Policy = HrManagementPolicies.HrTrainingWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(Guid id, TrainingProvider model)
+    public async Task<IActionResult> Edit(Guid id, TrainingProviderInput input)
     {
-        if (id != model.Id) return BadRequest();
         var p = await db.TrainingProviders.FindAsync(id);
         if (p == null) return NotFound();
-        if (!ModelState.IsValid) return View(model);
-        p.Name = model.Name;
-        p.ContactInfo = model.ContactInfo;
-        p.Country = model.Country;
+        if (p.ArchivedAt is not null) { TempData["Error"] = TrainingArchive.NotEditable; return RedirectToAction(nameof(Details), new { id }); }
+        if (!ModelState.IsValid) { ViewData["Id"] = id; return View(input); }
+        input.ApplyTo(p);
         await db.SaveChangesAsync();
         TempData["Success"] = "تم تحديث مزود التدريب";
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    /// <summary>PLAN-80 (P-10): archived instead of deleted; its courses stay as they are.</summary>
+    [Authorize(Policy = HrManagementPolicies.HrTrainingWrite)]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Archive(Guid id)
+    {
+        var item = await db.TrainingProviders.FindAsync(id);
+        if (item == null) return NotFound();
+        var actor = TrainingActor.Id(User);
+        if (actor is null) return Forbid();
+        var refusal = TrainingArchive.TryArchive(item, actor.Value, DateTime.UtcNow);
+        if (refusal is null) await db.SaveChangesAsync();
+        TempData[refusal is null ? "Success" : "Error"] = refusal ?? "أُرشف مقدم التدريب";
         return RedirectToAction(nameof(Details), new { id });
     }
 
     [Authorize(Policy = HrManagementPolicies.HrTrainingWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Delete(Guid id)
+    public async Task<IActionResult> Restore(Guid id)
     {
-        var p = await db.TrainingProviders.FindAsync(id);
-        if (p == null) return NotFound();
-        db.TrainingProviders.Remove(p);
-        await db.SaveChangesAsync();
-        TempData["Success"] = "تم حذف مزود التدريب";
-        return RedirectToAction(nameof(Index));
+        var item = await db.TrainingProviders.FindAsync(id);
+        if (item == null) return NotFound();
+        var refusal = TrainingArchive.TryRestore(item);
+        if (refusal is null) await db.SaveChangesAsync();
+        TempData[refusal is null ? "Success" : "Error"] = refusal ?? "أُعيد من الأرشيف";
+        return RedirectToAction(nameof(Details), new { id });
     }
 }
 
-public class TrainingNominationsController(TrainingDbContext db) : Controller
+public class TrainingNominationsController(TrainingDbContext db, TrainingEnrollmentService enrollments) : Controller
 {
     public async Task<IActionResult> Index() =>
         View(await db.TrainingNominations.AsNoTracking().Include(n => n.Course).OrderByDescending(x => x.NominatedAt).Take(SearchFilterBase.MaxPageSize).ToListAsync());
 
+    private async Task PopulateNominationListsAsync()
+    {
+        // PLAN-80 (P-10): an archived course takes no nomination.
+        ViewBag.Courses = new SelectList(await db.TrainingCourses.AsNoTracking().Where(c => c.ArchivedAt == null)
+            .OrderBy(c => c.Code).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "TitleAr");
+        ViewBag.TrainingPlans = new SelectList(await db.TrainingPlans.AsNoTracking().OrderByDescending(p => p.Year).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "Year");
+    }
+
     public async Task<IActionResult> Create()
     {
-        ViewBag.Courses = new SelectList(await db.TrainingCourses.AsNoTracking().OrderBy(c => c.Code).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "TitleAr");
-        ViewBag.TrainingPlans = new SelectList(await db.TrainingPlans.AsNoTracking().OrderByDescending(p => p.Year).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "Year");
-        return View(new TrainingNomination { NominatedAt = DateTime.UtcNow, Status = ApprovalStatus.Pending });
+        await PopulateNominationListsAsync();
+        return View(new TrainingNominationInput());
     }
 
     [Authorize(Policy = HrManagementPolicies.HrTrainingWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(TrainingNomination model)
+    public async Task<IActionResult> Create(TrainingNominationInput input)
     {
+        if (input.CourseId is Guid courseId && await db.TrainingCourses.AsNoTracking().AnyAsync(c => c.Id == courseId && c.ArchivedAt != null))
+            ModelState.AddModelError(nameof(TrainingNominationInput.CourseId), TrainingArchive.CourseArchived);
         if (!ModelState.IsValid)
         {
-            ViewBag.Courses = new SelectList(await db.TrainingCourses.AsNoTracking().OrderBy(c => c.Code).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "TitleAr");
-            return View(model);
+            await PopulateNominationListsAsync();
+            return View(input);
         }
-        model.NominatedAt = DateTime.UtcNow;
-        model.Status = ApprovalStatus.Pending;
-        db.TrainingNominations.Add(model);
+        var actor = TrainingActor.Id(User);
+        if (actor is null) return Forbid();
+        db.TrainingNominations.Add(new TrainingNomination
+        {
+            EmployeeId = input.EmployeeId!.Value,
+            CourseId = input.CourseId!.Value,
+            TrainingPlanId = input.TrainingPlanId,
+            // PLAN-80 (P-4): who nominated is the session's user, never a value of the form.
+            NominatedBy = actor,
+            NominatedAt = DateTime.UtcNow,
+            Status = ApprovalStatus.Pending
+        });
         await db.SaveChangesAsync();
         TempData["Success"] = "تم تسجيل الترشيح";
         return RedirectToAction(nameof(Index));
@@ -273,9 +361,10 @@ public class TrainingNominationsController(TrainingDbContext db) : Controller
     {
         var n = await db.TrainingNominations.Include(x => x.Course).AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
         if (n == null) return NotFound();
-        var enrollment = await db.TrainingEnrollments
-            .AsNoTracking()
-            .FirstOrDefaultAsync(e => e.EmployeeId == n.EmployeeId && e.CourseId == n.CourseId);
+        // PLAN-80 (P-5): the enrollment this nomination made, else the employee's open one in the course.
+        var enrollment = await db.TrainingEnrollments.AsNoTracking().FirstOrDefaultAsync(e => e.NominationId == n.Id)
+            ?? await db.TrainingEnrollments.AsNoTracking().FirstOrDefaultAsync(e => e.EmployeeId == n.EmployeeId && e.CourseId == n.CourseId
+                && (e.Status == EnrollmentStatus.Enrolled || e.Status == EnrollmentStatus.Attended));
         ViewBag.Enrollment = enrollment;
         return View(n);
     }
@@ -292,22 +381,16 @@ public class TrainingNominationsController(TrainingDbContext db) : Controller
             TempData["Error"] = "الترشيح ليس قيد الانتظار";
             return RedirectToAction(nameof(Details), new { id });
         }
-
-        var exists = await db.TrainingEnrollments.AnyAsync(e => e.EmployeeId == n.EmployeeId && e.CourseId == n.CourseId);
-        if (exists)
+        var actor = TrainingActor.Id(User);
+        if (!TrainingSeparationOfDuties.MayDecideNomination(actor, n.NominatedBy))
         {
-            TempData["Error"] = "الموظف مسجل في هذه الدورة مسبقاً";
+            TempData["Error"] = actor is null ? TrainingSeparationOfDuties.UnknownActor : TrainingSeparationOfDuties.NominationSameActor;
             return RedirectToAction(nameof(Details), new { id });
         }
 
         n.Status = ApprovalStatus.Approved;
-        db.TrainingEnrollments.Add(new TrainingEnrollment
-        {
-            CourseId = n.CourseId,
-            EmployeeId = n.EmployeeId,
-            EnrolledAt = DateTime.UtcNow,
-            Status = EnrollmentStatus.Enrolled
-        });
+        n.DecidedBy = actor;
+        n.DecidedAt = DateTime.UtcNow;
 
         if (n.TrainingPlanId.HasValue)
         {
@@ -329,7 +412,14 @@ public class TrainingNominationsController(TrainingDbContext db) : Controller
             }
         }
 
-        await db.SaveChangesAsync();
+        // PLAN-80 (P-5): the enrollment, its checklist and its first step are saved with the nomination's approval; a refusal (an open
+        // enrollment of the employee in the course) writes nothing and the nomination stays pending.
+        var outcome = await enrollments.EnrollFromNominationAsync(n, actor!.Value);
+        if (!outcome.Enrolled)
+        {
+            TempData["Error"] = outcome.Refusal;
+            return RedirectToAction(nameof(Details), new { id });
+        }
         TempData["Success"] = "تم اعتماد الترشيح وتسجيل الموظف في الدورة";
         return RedirectToAction(nameof(Details), new { id });
     }
@@ -342,7 +432,15 @@ public class TrainingNominationsController(TrainingDbContext db) : Controller
         var n = await db.TrainingNominations.FindAsync(id);
         if (n == null) return NotFound();
         if (n.Status != ApprovalStatus.Pending) { TempData["Error"] = "الترشيح ليس قيد الانتظار"; return RedirectToAction(nameof(Details), new { id }); }
+        var actor = TrainingActor.Id(User);
+        if (!TrainingSeparationOfDuties.MayDecideNomination(actor, n.NominatedBy))
+        {
+            TempData["Error"] = actor is null ? TrainingSeparationOfDuties.UnknownActor : TrainingSeparationOfDuties.NominationSameActor;
+            return RedirectToAction(nameof(Details), new { id });
+        }
         n.Status = ApprovalStatus.Rejected;
+        n.DecidedBy = actor;
+        n.DecidedAt = DateTime.UtcNow;
         await db.SaveChangesAsync();
         TempData["Success"] = "تم رفض الترشيح";
         return RedirectToAction(nameof(Details), new { id });
@@ -354,20 +452,19 @@ public class MissionFilesController(TrainingDbContext db, IPublishEndpoint publi
     public async Task<IActionResult> Index() =>
         View(await db.MissionFiles.AsNoTracking().OrderByDescending(x => x.StartDate).Take(SearchFilterBase.MaxPageSize).ToListAsync());
 
-    public IActionResult Create() => View(new MissionFile
-    {
-        StartDate = DateOnly.FromDateTime(DateTime.UtcNow),
-        Status = MissionStatus.Proposed
-    });
+    public IActionResult Create() => View(new MissionFileInput { StartDate = DateOnly.FromDateTime(DateTime.UtcNow) });
 
     [Authorize(Policy = HrManagementPolicies.HrTrainingWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(MissionFile model)
+    public async Task<IActionResult> Create(MissionFileInput input)
     {
-        if (!ModelState.IsValid) return View(model);
-        model.Status = MissionStatus.Proposed;
-        db.MissionFiles.Add(model);
+        if (!ModelState.IsValid) return View(input);
+        var actor = TrainingActor.Id(User);
+        if (actor is null) return Forbid();
+        var mission = new MissionFile { Status = MissionStatus.Proposed, CreatedBy = actor, EditedBy = actor };
+        input.ApplyTo(mission);
+        db.MissionFiles.Add(mission);
         await db.SaveChangesAsync();
         TempData["Success"] = "تم إنشاء ملف البعثة";
         return RedirectToAction(nameof(Index));
@@ -384,41 +481,75 @@ public class MissionFilesController(TrainingDbContext db, IPublishEndpoint publi
     {
         var m = await db.MissionFiles.FindAsync(id);
         if (m == null) return NotFound();
-        if (m.Status != MissionStatus.Proposed) { TempData["Error"] = "لا يمكن تعديل بعثة غير مقترحة"; return RedirectToAction(nameof(Details), new { id }); }
-        return View(m);
+        if (!MissionRules.MayEdit(m.Status)) { TempData["Error"] = MissionRules.NotProposed; return RedirectToAction(nameof(Details), new { id }); }
+        ViewData["Id"] = id;
+        return View(MissionFileInput.From(m));
     }
 
     [Authorize(Policy = HrManagementPolicies.HrTrainingWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(Guid id, MissionFile model)
+    public async Task<IActionResult> Edit(Guid id, MissionFileInput input)
     {
-        if (id != model.Id) return BadRequest();
         var m = await db.MissionFiles.FindAsync(id);
         if (m == null) return NotFound();
-        if (m.Status != MissionStatus.Proposed) { TempData["Error"] = "لا يمكن تعديل بعثة غير مقترحة"; return RedirectToAction(nameof(Details), new { id }); }
-        if (!ModelState.IsValid) return View(model);
-        m.EmployeeId = model.EmployeeId;
-        m.Destination = model.Destination;
-        m.StartDate = model.StartDate;
-        m.EndDate = model.EndDate;
-        m.Purpose = model.Purpose;
-        m.Sponsor = model.Sponsor;
-        m.Documents = model.Documents;
+        if (!MissionRules.MayEdit(m.Status)) { TempData["Error"] = MissionRules.NotProposed; return RedirectToAction(nameof(Details), new { id }); }
+        if (!ModelState.IsValid) { ViewData["Id"] = id; return View(input); }
+        var editor = TrainingActor.Id(User);
+        if (editor is null) return Forbid();
+        input.ApplyTo(m);
+        // PLAN-80 (review): the last who prepared the mission; its decider must be neither him, its creator nor its reviewer.
+        m.EditedBy = editor;
         await db.SaveChangesAsync();
         TempData["Success"] = "تم تحديث ملف البعثة";
         return RedirectToAction(nameof(Details), new { id });
     }
 
-    [Authorize(Policy = HrManagementPolicies.HrTrainingApprove)]
+    /// <summary>PLAN-80 (P-6): the first step — the organiser reviews a proposed mission; its creator may review his own.</summary>
+    [Authorize(Policy = HrManagementPolicies.HrTrainingWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Approve(Guid id)
+    public async Task<IActionResult> Review(Guid id)
     {
         var m = await db.MissionFiles.FindAsync(id);
         if (m == null) return NotFound();
-        if (m.Status != MissionStatus.Proposed) { TempData["Error"] = "البعثة ليست مقترحة"; return RedirectToAction(nameof(Details), new { id }); }
+        if (!MissionRules.MayReview(m.Status)) { TempData["Error"] = MissionRules.NotProposed; return RedirectToAction(nameof(Details), new { id }); }
+        var actor = TrainingActor.Id(User);
+        if (actor is null) return Forbid();
+        m.Status = MissionStatus.Reviewed;
+        m.ReviewedBy = actor;
+        m.ReviewedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync();
+        TempData["Success"] = "تمت مراجعة الإيفاد وأُحيل إلى المعتمد";
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    /// <summary>
+    /// PLAN-80 (P-6): the second step — the approver, neither the mission's creator nor its reviewer, approves a reviewed mission by its
+    /// administrative decision. <see cref="IMissionApproved"/> is published once, in this save, under the mission's deterministic id.
+    /// </summary>
+    [Authorize(Policy = HrManagementPolicies.HrTrainingApprove)]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Approve(Guid id, MissionDecisionInput input)
+    {
+        var m = await db.MissionFiles.FindAsync(id);
+        if (m == null) return NotFound();
+        if (!MissionRules.MayDecide(m.Status)) { TempData["Error"] = MissionRules.NotReviewed; return RedirectToAction(nameof(Details), new { id }); }
+        var refusal = MissionRules.DecisionRefusal(input.DecisionNumber, input.DecisionDate, DamascusToday());
+        if (refusal is not null) { TempData["Error"] = refusal; return RedirectToAction(nameof(Details), new { id }); }
+        var actor = TrainingActor.Id(User);
+        if (!TrainingSeparationOfDuties.MayDecideMission(actor, m.CreatedBy, m.EditedBy, m.ReviewedBy))
+        {
+            TempData["Error"] = actor is null ? TrainingSeparationOfDuties.UnknownActor : TrainingSeparationOfDuties.MissionSameActor;
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
         m.Status = MissionStatus.Approved;
+        m.DecidedBy = actor;
+        m.DecidedAt = DateTime.UtcNow;
+        m.DecisionNumber = input.DecisionNumber!.Trim();
+        m.DecisionDate = input.DecisionDate;
 
         await publish.Publish<IMissionApproved>(new
         {
@@ -427,11 +558,41 @@ public class MissionFilesController(TrainingDbContext db, IPublishEndpoint publi
             m.Destination,
             StartDate = m.StartDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
             EndDate = m.EndDate?.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc) ?? new DateTime(DateTime.MaxValue.Ticks, DateTimeKind.Utc),
-            CorrelationId = Guid.NewGuid(),
-            SourceSystem = "HR.Training"
-        });
+            CorrelationId = m.Id,
+            SourceSystem = "HR.Training",
+            TenantId = (Guid?)m.TenantId,
+            DecisionNumber = m.DecisionNumber,
+            DecisionDate = m.DecisionDate,
+        }, ctx => ctx.MessageId = DeterministicMessageId.For<IMissionApproved>(m.Id));
         await db.SaveChangesAsync();
-        TempData["Success"] = "تم اعتماد البعثة ونشر الحدث";
+        TempData["Success"] = "تم اعتماد الإيفاد بقرار إداري";
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    /// <summary>PLAN-80 (P-6): the approver rejects a reviewed mission with a reason; a rejection is final.</summary>
+    [Authorize(Policy = HrManagementPolicies.HrTrainingApprove)]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Reject(Guid id, string? reason)
+    {
+        var m = await db.MissionFiles.FindAsync(id);
+        if (m == null) return NotFound();
+        if (!MissionRules.MayDecide(m.Status)) { TempData["Error"] = MissionRules.NotReviewed; return RedirectToAction(nameof(Details), new { id }); }
+        if (string.IsNullOrWhiteSpace(reason)) { TempData["Error"] = MissionRules.RejectionReasonRequired; return RedirectToAction(nameof(Details), new { id }); }
+        var actor = TrainingActor.Id(User);
+        if (!TrainingSeparationOfDuties.MayDecideMission(actor, m.CreatedBy, m.EditedBy, m.ReviewedBy))
+        {
+            TempData["Error"] = actor is null ? TrainingSeparationOfDuties.UnknownActor : TrainingSeparationOfDuties.MissionSameActor;
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        var trimmed = reason.Trim();
+        m.Status = MissionStatus.Rejected;
+        m.DecidedBy = actor;
+        m.DecidedAt = DateTime.UtcNow;
+        m.RejectionReason = trimmed.Length > MissionRules.RejectionReasonMaxLength ? trimmed[..MissionRules.RejectionReasonMaxLength] : trimmed;
+        await db.SaveChangesAsync();
+        TempData["Success"] = "تم رفض الإيفاد";
         return RedirectToAction(nameof(Details), new { id });
     }
 
@@ -442,7 +603,7 @@ public class MissionFilesController(TrainingDbContext db, IPublishEndpoint publi
     {
         var m = await db.MissionFiles.FindAsync(id);
         if (m == null) return NotFound();
-        if (m.Status != MissionStatus.Approved) { TempData["Error"] = "البعثة ليست معتمدة"; return RedirectToAction(nameof(Details), new { id }); }
+        if (!MissionRules.MayMarkOngoing(m.Status)) { TempData["Error"] = "البعثة ليست معتمدة"; return RedirectToAction(nameof(Details), new { id }); }
         m.Status = MissionStatus.Ongoing;
         await db.SaveChangesAsync();
         TempData["Success"] = "تم تحويل البعثة إلى جارية";
@@ -456,12 +617,15 @@ public class MissionFilesController(TrainingDbContext db, IPublishEndpoint publi
     {
         var m = await db.MissionFiles.FindAsync(id);
         if (m == null) return NotFound();
-        if (m.Status != MissionStatus.Ongoing) { TempData["Error"] = "البعثة ليست جارية"; return RedirectToAction(nameof(Details), new { id }); }
+        if (!MissionRules.MayComplete(m.Status)) { TempData["Error"] = "البعثة ليست جارية"; return RedirectToAction(nameof(Details), new { id }); }
         m.Status = MissionStatus.Completed;
         await db.SaveChangesAsync();
         TempData["Success"] = "تم إكمال البعثة";
         return RedirectToAction(nameof(Details), new { id });
     }
+
+    private static DateOnly DamascusToday() =>
+        DateOnly.FromDateTime(HRManagement.ServiceDefaults.Localization.HrLocalTime.ToLocal(DateTime.UtcNow, HRManagement.ServiceDefaults.Localization.HrLocalTime.Zone));
 }
 
 public class TrainingResultsController(TrainingDbContext db) : Controller

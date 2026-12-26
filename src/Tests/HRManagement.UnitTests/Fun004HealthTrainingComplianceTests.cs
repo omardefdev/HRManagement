@@ -100,12 +100,15 @@ public class Fun004TrainingCertTests
         Assert.True(TrainingChecklistDefaults.PreCompleteGate(items));
     }
 
+    /// <summary>PLAN-80 (P-8): the number built from the course, the day and the employee gave way to a random code a lookup reads back.</summary>
     [Fact]
     public void Certificate_number_and_verify_format()
     {
-        var no = LearningCompletionRules.GenerateCertificateNumber("ABC", Guid.NewGuid(), DateOnly.FromDateTime(DateTime.UtcNow));
-        Assert.True(CertificateVerificationRules.IsValidFormat(no));
-        Assert.False(CertificateVerificationRules.IsValidFormat("bad"));
+        var code = CertificateCode.New();
+        Assert.True(CertificateCode.TryNormalize(CertificateCode.Format(code).ToLowerInvariant(), out var typed));
+        Assert.Equal(code, typed);
+        Assert.False(CertificateCode.TryNormalize("bad", out _));
+        Assert.False(CertificateCode.TryNormalize("CERT-ABC-20260612-111111", out _));
     }
 }
 

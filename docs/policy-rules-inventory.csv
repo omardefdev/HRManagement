@@ -71,6 +71,8 @@
 "src/Services/HRMovements/HR.Movements.Domain/Services/TransferWorkflowRules.cs","HRMovements","Movements.Transfer","محلي"
 "src/Services/HRMovements/HR.Movements.Domain/Services/WorkforceGapAnalysisRules.cs","HRMovements","Movements.Workforce","محلي"
 "src/Services/HRTraining/HR.Training.Domain/Services/LearningCompletionRules.cs","HRTraining","Training.Learning","محلي"
+"src/Services/HRTraining/HR.Training.Domain/Services/MissionRules.cs","HRTraining","Training.Learning","محلي"
+"src/Services/HRTraining/HR.Training.Domain/Services/TrainingEnrollmentRules.cs","HRTraining","Training.Learning","محلي"
 "src/Services/IDCard/IDCard.Domain/Services/CardHolderRules.cs","IDCard","IDCard.Lifecycle","محكوم"
 "src/Services/IDCard/IDCard.Domain/Services/CardIssuanceRules.cs","IDCard","IDCard.Lifecycle","محكوم"
 "src/Services/IDCard/IDCard.Domain/Services/CardStepRules.cs","IDCard","IDCard.Lifecycle","محكوم"

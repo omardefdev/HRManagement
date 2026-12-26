@@ -5,7 +5,11 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace HRManagement.Gateway.Services;
 
 /// <summary>The gateway's per-minute limits (each clamped to 30..2000) and whether static assets are exempt.</summary>
-public sealed record GatewayRateLimitSettings(int AnonymousPermitLimit, int AuthenticatedPermitLimit, bool ExemptStaticAssets);
+public sealed record GatewayRateLimitSettings(
+    int AnonymousPermitLimit,
+    int AuthenticatedPermitLimit,
+    bool ExemptStaticAssets,
+    int PublicVerifyPermitLimit = GatewayRateLimiting.DefaultPublicVerifyPermitLimit);
 
 /// <summary>
 /// SEC-002: the gateway's request limits. A global fixed one-minute window partitioned by
@@ -23,6 +27,14 @@ public sealed record GatewayRateLimitSettings(int AnonymousPermitLimit, int Auth
 public static class GatewayRateLimiting
 {
     public const string UiPolicyName = "gateway-ui";
+
+    /// <summary>
+    /// PLAN-80 (P-9): the public verification route's own limit, per client address, signed in or not
+    /// (<c>RateLimiting:PublicVerifyPermitLimitPerMinute</c>, default 20, clamped to 1..2000), on top of the global one.
+    /// </summary>
+    public const string PublicVerifyPolicyName = "public-verify";
+    public const string PublicVerifyPermitLimitKey = "RateLimiting:PublicVerifyPermitLimitPerMinute";
+    public const int DefaultPublicVerifyPermitLimit = 20;
     public const string PermitLimitKey = "RateLimiting:PermitLimitPerMinute";
     public const string AuthenticatedPermitLimitKey = "RateLimiting:AuthenticatedPermitLimitPerMinute";
     public const string ExemptStaticAssetsKey = "RateLimiting:ExemptStaticAssets";
@@ -46,8 +58,12 @@ public static class GatewayRateLimiting
             MinimumPermitLimit,
             MaximumPermitLimit);
 
+    public static int PublicVerifyPermitLimit(IConfiguration configuration) =>
+        Math.Clamp(configuration.GetValue(PublicVerifyPermitLimitKey, DefaultPublicVerifyPermitLimit), 1, MaximumPermitLimit);
+
     public static GatewayRateLimitSettings Settings(IConfiguration configuration) =>
-        new(PermitLimit(configuration), AuthenticatedPermitLimit(configuration), configuration.GetValue(ExemptStaticAssetsKey, true));
+        new(PermitLimit(configuration), AuthenticatedPermitLimit(configuration), configuration.GetValue(ExemptStaticAssetsKey, true),
+            PublicVerifyPermitLimit(configuration));
 
     /// <summary>One limit for anonymous and signed-in callers alike, static assets exempt.</summary>
     public static void Configure(RateLimiterOptions options, int permitLimit) =>
@@ -77,6 +93,7 @@ public static class GatewayRateLimiting
             return RejectAsync(context, "global", partition.KindName, limit, ct);
         };
         options.AddPolicy(UiPolicyName, new UiPolicy(settings.AnonymousPermitLimit));
+        options.AddPolicy(PublicVerifyPolicyName, new PublicVerifyPolicy(settings.PublicVerifyPermitLimit));
     }
 
     private static FixedWindowRateLimiterOptions WindowOptions(int permitLimit) => new()
@@ -98,10 +115,13 @@ public static class GatewayRateLimiting
         // A fixed window reports the whole window, not the time left in it, so this is an upper bound.
         var retryAfter = context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var leaseRetryAfter) ? leaseRetryAfter : Window;
         var retryAfterSeconds = (int)Math.Ceiling(retryAfter.TotalSeconds);
-        // Path.Value only: Request.Method and Request.Path are cs/log-forging sources for the CodeQL gate.
+        // Path.Value only: Request.Method and Request.Path are cs/log-forging sources for the CodeQL gate. PLAN-80 (P-9): through the
+        // path redactor, so a certificate's code (or a link's token) is never logged.
+        var redactor = http.RequestServices.GetService<HRManagement.Gateway.Middleware.GatewayAuditPathRedactor>()
+                       ?? HRManagement.Gateway.Middleware.GatewayAuditPathRedactor.Default;
         http.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(GatewayRateLimiting)).LogWarning(
             "Gateway rate limit: {Path} answered 429 by the {Limiter} limiter ({PartitionKind} partition, {PermitLimit} per minute), retry after {RetryAfterSeconds} s",
-            http.Request.Path.Value,
+            redactor.ForLog(http.Request.Path.Value),
             limiter,
             partitionKind,
             permitLimit,
@@ -112,6 +132,27 @@ public static class GatewayRateLimiting
         http.Response.Headers.RetryAfter = retryAfterSeconds.ToString(CultureInfo.InvariantCulture);
         http.Response.ContentType = "text/plain; charset=utf-8";
         await http.Response.WriteAsync(RejectionText, cancellationToken);
+    }
+
+    /// <summary>
+    /// PLAN-80 (P-9): <c>public-verify</c> — one window per client address, whether the visitor is signed in or not (a signed-in visitor
+    /// does not escape it under his user's partition), with its own rejection log line that names no address and no code.
+    /// </summary>
+    private sealed class PublicVerifyPolicy : IRateLimiterPolicy<string>
+    {
+        private readonly FixedWindowRateLimiterOptions _window;
+
+        public PublicVerifyPolicy(int permitLimit)
+        {
+            _window = WindowOptions(permitLimit);
+            OnRejected = (context, ct) => RejectAsync(context, PublicVerifyPolicyName, "ip", permitLimit, ct);
+        }
+
+        public Func<OnRejectedContext, CancellationToken, ValueTask>? OnRejected { get; }
+
+        public RateLimitPartition<string> GetPartition(HttpContext httpContext) =>
+            RateLimitPartition.GetFixedWindowLimiter(
+                "verify-ip:" + (httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown"), _ => _window);
     }
 
     /// <summary><c>gateway-ui</c>: the same window under one partition key, with its own rejection log line.</summary>

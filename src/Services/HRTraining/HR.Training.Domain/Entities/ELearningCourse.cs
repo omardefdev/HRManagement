@@ -4,7 +4,7 @@ using HRManagement.SharedKernel.Entities;
 namespace HR.Training.Domain.Entities;
 
 [Display(Name = "دورة تعلّم إلكتروني")]
-public class ELearningCourse : AuditableEntity
+public class ELearningCourse : AuditableEntity, IArchivable
 {
     [Required(ErrorMessage = "كود الدورة مطلوب")]
     [Display(Name = "كود الدورة")]
@@ -32,4 +32,11 @@ public class ELearningCourse : AuditableEntity
 
     public virtual ICollection<CourseModule> Modules { get; set; } = new List<CourseModule>();
     public virtual ICollection<LearningEnrollment> Enrollments { get; set; } = new List<LearningEnrollment>();
+
+    /// <summary>PLAN-80 (P-10): when it was archived (never deleted); null while it is in use.</summary>
+    [Display(Name = "تاريخ الأرشفة")]
+    public DateTime? ArchivedAt { get; set; }
+
+    [Display(Name = "أرشفه")]
+    public Guid? ArchivedBy { get; set; }
 }

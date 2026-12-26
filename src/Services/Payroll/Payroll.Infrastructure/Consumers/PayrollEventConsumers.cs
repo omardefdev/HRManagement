@@ -363,13 +363,22 @@ internal static class MovementLegacyMessages
     }
 }
 
-public class MissionApprovedConsumer(IMediator mediator) : IConsumer<IMissionApproved>
+/// <summary>
+/// PLAN-80 (P-7): a mission's message with its inbox — a message recorded is skipped, and a message is recorded when its work is done,
+/// also when that work is nothing (the allowance's switch off, no decision, no amount).
+/// </summary>
+public class MissionApprovedConsumer(IMediator mediator, PayrollDbContext db) : IConsumer<IMissionApproved>
 {
     public async Task Consume(ConsumeContext<IMissionApproved> context)
     {
+        if (await db.ShouldSkipAsync(context, nameof(MissionApprovedConsumer), context.CancellationToken))
+            return;
+
         var m = context.Message;
-        await mediator.Send(new HandleMissionApprovedCommand(m.MissionFileId, m.EmployeeId, m.Destination),
+        await mediator.Send(new HandleMissionApprovedCommand(m.MissionFileId, m.EmployeeId, m.Destination, m.DecisionNumber, m.DecisionDate),
             context.CancellationToken);
+
+        await db.TryRecordAsync(context, nameof(MissionApprovedConsumer), context.CancellationToken);
     }
 }
 

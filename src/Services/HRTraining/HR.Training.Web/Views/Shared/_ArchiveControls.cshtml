@@ -1,0 +1,18 @@
+@model (Guid Id, DateTime? ArchivedAt, string Noun)
+@inject IAuthorizationService Authz
+@* PLAN-80 (P-10): an item is archived, never deleted; an archive can be undone. Only who passes the write policy sees the buttons. *@
+@if ((await Authz.AuthorizeAsync(User, HrManagementPolicies.HrTrainingWrite)).Succeeded)
+{
+    if (Model.ArchivedAt is null)
+    {
+        <form asp-action="Archive" asp-route-id="@Model.Id" method="post" class="d-inline"
+              data-hr-confirm="أرشفة @Model.Noun؟ لا يُعرض بعدها لترشيح أو تسجيل جديد، ويبقى كل ما سُجّل عليه."
+              data-hr-confirm-title="تأكيد الأرشفة"
+              data-hr-confirm-variant="warning"
+              data-hr-confirm-label="أرشفة">@Html.AntiForgeryToken()<button type="submit" class="btn btn-outline-warning btn-sm">أرشفة</button></form>
+    }
+    else
+    {
+        <form asp-action="Restore" asp-route-id="@Model.Id" method="post" class="d-inline">@Html.AntiForgeryToken()<button type="submit" class="btn btn-outline-secondary btn-sm">إعادة من الأرشيف</button></form>
+    }
+}

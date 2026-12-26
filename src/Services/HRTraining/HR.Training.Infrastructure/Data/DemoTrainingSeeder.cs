@@ -1,6 +1,7 @@
 using System.Text.Json;
 using HR.Training.Domain.Entities;
 using HR.Training.Domain.Enums;
+using HR.Training.Domain.Services;
 using HRManagement.ServiceDefaults;
 using HRManagement.ServiceDefaults.Seeding;
 using HRManagement.SharedKernel.Enums;
@@ -16,6 +17,9 @@ namespace HR.Training.Infrastructure.Data;
 public static class DemoTrainingSeeder
 {
     private static Guid TenantId => AcceptanceSeedExecution.TenantId;
+
+    /// <summary>PLAN-80 (P-5): the first step's evidence of a seeded open enrollment.</summary>
+    public const string SeedEvidence = "seed";
     private static string ScopedCode(string code) => AcceptanceSeedExecution.CurrentAgency is { } agency
         ? $"{agency.Code}-{code}"
         : code;
@@ -117,6 +121,30 @@ public static class DemoTrainingSeeder
         await SeedELearningDemoAsync(db, rng, now, ct);
     }
 
+    /// <summary>PLAN-80 (P-8): a seeded certificate of the register under a random code, with its row in the global index.</summary>
+    private static void AddCertificate(TrainingDbContext db, CertificateKind kind, Guid enrollmentId, Guid employeeId, Guid courseId,
+        string title, string? courseCode, decimal? score, DateTime issuedAt)
+    {
+        var code = CertificateCode.New();
+        db.TrainingCertificates.Add(new TrainingCertificate
+        {
+            TenantId = TenantId,
+            Code = code,
+            Kind = kind,
+            EnrollmentId = enrollmentId,
+            EmployeeId = employeeId,
+            CourseId = courseId,
+            CourseTitleAr = title.Length > 200 ? title[..200] : title,
+            CourseCode = courseCode,
+            Score = score,
+            IssuedAt = issuedAt,
+            Status = CertificateStatus.Valid,
+            CreatedAt = issuedAt,
+            UpdatedAt = issuedAt,
+        });
+        db.TrainingCertificateCodes.Add(new TrainingCertificateCode { Code = code, AgencyId = TenantId });
+    }
+
     private static async Task SeedProvidersAsync(TrainingDbContext db, DateTime now, CancellationToken ct)
     {
         for (var i = 0; i < Providers.Length; i++)
@@ -171,6 +199,8 @@ public static class DemoTrainingSeeder
         DateTime now,
         CancellationToken ct)
     {
+        // PLAN-80 (P-5): an employee holds one open enrollment per course, and every open one has its checklist with the first step marked.
+        var open = new HashSet<(Guid Employee, Guid Course)>();
         for (var i = 0; i < AcceptanceSeedExecution.TrainingEnrollmentCount; i++)
         {
             var empIndex = i % DemoSeedIds.EmployeeCount;
@@ -184,6 +214,10 @@ public static class DemoTrainingSeeder
                 < 9 => EnrollmentStatus.Enrolled,
                 _ => EnrollmentStatus.Cancelled,
             };
+            var duplicate = TrainingEnrollmentRules.IsOpen(status)
+                && !open.Add((DemoSeedIds.EmployeeId(empIndex), DemoSeedIds.TrainingCourseId(courseIndex)));
+            if (duplicate)
+                status = EnrollmentStatus.Cancelled;
 
             var enrollment = new TrainingEnrollment
             {
@@ -195,16 +229,31 @@ public static class DemoTrainingSeeder
                 FinalScore = status is EnrollmentStatus.Completed or EnrollmentStatus.Attended
                     ? 60 + rng.Next(0, 41)
                     : null,
-                CertificateNo = status == EnrollmentStatus.Completed
-                    ? ScopedCode($"CERT-{enrolledAt.Year}-{(i + 1):D4}")
-                    : null,
                 CancelledAt = status == EnrollmentStatus.Cancelled ? enrolledAt.AddDays(rng.Next(2, 20)) : null,
-                CancellationReason = status == EnrollmentStatus.Cancelled ? "انسحاب الموظف أو تعارض الدوام" : null,
+                CancellationReason = status != EnrollmentStatus.Cancelled ? null
+                    : duplicate ? "تسجيل مكرر — أُلغي عند فرض تسجيل مفتوح واحد لكل موظف ودورة" : "انسحاب الموظف أو تعارض الدوام",
                 CreatedAt = enrolledAt,
                 UpdatedAt = now,
             };
 
             db.TrainingEnrollments.Add(enrollment);
+            if (TrainingEnrollmentRules.IsOpen(status))
+            {
+                var checklist = TrainingChecklistDefaults.CreateFor(enrollment.Id).ToList();
+                foreach (var step in checklist)
+                    step.TenantId = TenantId;
+                TrainingChecklistDefaults.Mark(checklist.Single(c => c.Step == TrainingChecklistStep.Enrolled), null, SeedEvidence);
+                db.TrainingChecklists.AddRange(checklist);
+            }
+
+            if (status == EnrollmentStatus.Completed)
+            {
+                // PLAN-80 (P-8): a seeded pass's certificate is a row of the register with its index row (no holder's name: the seed asks
+                // HR.Core nothing); its score is at or above the default mark.
+                AddCertificate(db, CertificateKind.Classroom, enrollment.Id, enrollment.EmployeeId, enrollment.CourseId,
+                    Courses[courseIndex].titleAr, ScopedCode(Courses[courseIndex].code), enrollment.FinalScore,
+                    enrolledAt.AddDays(Courses[courseIndex].days));
+            }
 
             if (status is EnrollmentStatus.Completed or EnrollmentStatus.Attended)
             {
@@ -307,7 +356,8 @@ public static class DemoTrainingSeeder
         DateOnly today,
         CancellationToken ct)
     {
-        var statuses = Enum.GetValues<MissionStatus>();
+        // PLAN-80 (P-6): the four statuses of before the two steps; the demo's missions are not reviewed or rejected by a seed.
+        MissionStatus[] statuses = [MissionStatus.Proposed, MissionStatus.Approved, MissionStatus.Ongoing, MissionStatus.Completed];
 
         for (var i = 0; i < 20; i++)
         {
@@ -490,19 +540,15 @@ public static class DemoTrainingSeeder
 
         await db.SaveChangesAsync(ct);
 
+        // PLAN-80 (P-8): the e-learning certificates are rows of the one register; LearningCertificates is written by nobody.
+        var titles = await db.ELearningCourses.AsNoTracking().ToDictionaryAsync(c => c.Id, c => (c.TitleAr, c.Code), ct);
         var certCount = Math.Min(60, completedEnrollments.Count);
         for (var i = 0; i < certCount; i++)
         {
             var enrollment = completedEnrollments[i];
-            db.LearningCertificates.Add(new LearningCertificate
-            {
-                TenantId = TenantId,
-                LearningEnrollmentId = enrollment.Id,
-                CertificateNo = ScopedCode($"ELC-{(enrollment.CompletedAt ?? now).Year}-{(i + 1):D4}"),
-                IssuedAt = enrollment.CompletedAt ?? now,
-                CreatedAt = enrollment.CompletedAt ?? now,
-                UpdatedAt = now,
-            });
+            var (title, code) = titles.TryGetValue(enrollment.ELearningCourseId, out var t) ? t : ("—", null as string);
+            AddCertificate(db, CertificateKind.ELearning, enrollment.Id, enrollment.EmployeeId, enrollment.ELearningCourseId,
+                title, code, 100m, enrollment.CompletedAt ?? now);
         }
 
         await db.SaveChangesAsync(ct);

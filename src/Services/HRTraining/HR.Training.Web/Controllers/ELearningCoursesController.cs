@@ -2,6 +2,8 @@ using HRManagement.ServiceDefaults;
 using Microsoft.AspNetCore.Authorization;
 using HR.Training.Domain.Entities;
 using HR.Training.Infrastructure.Data;
+using HR.Training.Web.Models;
+using HR.Training.Domain.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using HRManagement.SharedKernel.ViewModels;
@@ -17,42 +19,42 @@ public class ELearningCoursesController(TrainingDbContext db) : Controller
             .Take(SearchFilterBase.MaxPageSize)
             .ToListAsync());
 
-    public IActionResult Create() => View(new ELearningCourse());
+    public IActionResult Create() => View(new ELearningCourseInput());
 
     [Authorize(Policy = HrManagementPolicies.HrTrainingWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(ELearningCourse model)
+    public async Task<IActionResult> Create(ELearningCourseInput input)
     {
-        if (!ModelState.IsValid) return View(model);
-        db.ELearningCourses.Add(model);
+        if (!ModelState.IsValid) return View(input);
+        // PLAN-80 (P-4): a new course is not published; publishing is the approver's TogglePublish.
+        var course = new ELearningCourse { IsPublished = false };
+        input.ApplyTo(course);
+        db.ELearningCourses.Add(course);
         await db.SaveChangesAsync();
         TempData["Success"] = "تم إنشاء الدورة الإلكترونية";
-        return RedirectToAction(nameof(Details), new { id = model.Id });
+        return RedirectToAction(nameof(Details), new { id = course.Id });
     }
 
     public async Task<IActionResult> Edit(Guid id)
     {
         var course = await db.ELearningCourses.FindAsync(id);
         if (course == null) return NotFound();
-        return View(course);
+        if (course.ArchivedAt is not null) { TempData["Error"] = TrainingArchive.NotEditable; return RedirectToAction(nameof(Details), new { id }); }
+        ViewData["Id"] = id;
+        return View(ELearningCourseInput.From(course));
     }
 
     [Authorize(Policy = HrManagementPolicies.HrTrainingWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(Guid id, ELearningCourse model)
+    public async Task<IActionResult> Edit(Guid id, ELearningCourseInput input)
     {
-        if (id != model.Id) return BadRequest();
         var course = await db.ELearningCourses.FindAsync(id);
         if (course == null) return NotFound();
-        if (!ModelState.IsValid) return View(model);
-        course.Code = model.Code;
-        course.TitleAr = model.TitleAr;
-        course.Description = model.Description;
-        course.Category = model.Category;
-        course.EstimatedHours = model.EstimatedHours;
-        course.IsPublished = model.IsPublished;
+        if (course.ArchivedAt is not null) { TempData["Error"] = TrainingArchive.NotEditable; return RedirectToAction(nameof(Details), new { id }); }
+        if (!ModelState.IsValid) { ViewData["Id"] = id; return View(input); }
+        input.ApplyTo(course);
         await db.SaveChangesAsync();
         TempData["Success"] = "تم تحديث الدورة";
         return RedirectToAction(nameof(Details), new { id });
@@ -76,6 +78,7 @@ public class ELearningCoursesController(TrainingDbContext db) : Controller
     {
         var course = await db.ELearningCourses.FindAsync(courseId);
         if (course == null) return NotFound();
+        if (course.ArchivedAt is not null) { TempData["Error"] = TrainingArchive.NotEditable; return RedirectToAction(nameof(Details), new { id = courseId }); }
         if (string.IsNullOrWhiteSpace(title))
         {
             TempData["Error"] = "عنوان الوحدة مطلوب";
@@ -94,6 +97,8 @@ public class ELearningCoursesController(TrainingDbContext db) : Controller
     {
         var module = await db.CourseModules.FindAsync(moduleId);
         if (module == null) return NotFound();
+        if (await db.ELearningCourses.AsNoTracking().AnyAsync(c => c.Id == module.ELearningCourseId && c.ArchivedAt != null))
+        { TempData["Error"] = TrainingArchive.NotEditable; return RedirectToAction(nameof(Details), new { id = courseId }); }
         if (string.IsNullOrWhiteSpace(title))
         {
             TempData["Error"] = "عنوان الدرس مطلوب";
@@ -112,22 +117,39 @@ public class ELearningCoursesController(TrainingDbContext db) : Controller
     {
         var course = await db.ELearningCourses.FindAsync(id);
         if (course == null) return NotFound();
+        if (course.ArchivedAt is not null) { TempData["Error"] = TrainingArchive.NotEditable; return RedirectToAction(nameof(Details), new { id }); }
         course.IsPublished = !course.IsPublished;
         await db.SaveChangesAsync();
         TempData["Success"] = course.IsPublished ? "تم نشر الدورة" : "تم إلغاء نشر الدورة";
         return RedirectToAction(nameof(Details), new { id });
     }
 
+    /// <summary>PLAN-80 (P-10): archived instead of deleted; its learners, their progress and their certificates stay as they are.</summary>
     [Authorize(Policy = HrManagementPolicies.HrTrainingWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Delete(Guid id)
+    public async Task<IActionResult> Archive(Guid id)
     {
-        var course = await db.ELearningCourses.FindAsync(id);
-        if (course == null) return NotFound();
-        db.ELearningCourses.Remove(course);
-        await db.SaveChangesAsync();
-        TempData["Success"] = "تم حذف الدورة";
-        return RedirectToAction(nameof(Index));
+        var item = await db.ELearningCourses.FindAsync(id);
+        if (item == null) return NotFound();
+        var actor = TrainingActor.Id(User);
+        if (actor is null) return Forbid();
+        var refusal = TrainingArchive.TryArchive(item, actor.Value, DateTime.UtcNow);
+        if (refusal is null) await db.SaveChangesAsync();
+        TempData[refusal is null ? "Success" : "Error"] = refusal ?? "أُرشفت الدورة الإلكترونية";
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    [Authorize(Policy = HrManagementPolicies.HrTrainingWrite)]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Restore(Guid id)
+    {
+        var item = await db.ELearningCourses.FindAsync(id);
+        if (item == null) return NotFound();
+        var refusal = TrainingArchive.TryRestore(item);
+        if (refusal is null) await db.SaveChangesAsync();
+        TempData[refusal is null ? "Success" : "Error"] = refusal ?? "أُعيد من الأرشيف";
+        return RedirectToAction(nameof(Details), new { id });
     }
 }

@@ -16,8 +16,16 @@ public class TrainingNomination : BaseEntity
     [Display(Name = "الدورة")]
     public Guid CourseId { get; set; }
 
+    /// <summary>PLAN-80 (P-4): the user who nominated — the session's, never the form's. Before PLAN-80 a form's value (often an employee's id).</summary>
     [Display(Name = "رشّح بواسطة")]
     public Guid? NominatedBy { get; set; }
+
+    /// <summary>PLAN-80 (P-4): who approved or rejected the nomination, and when — never its nominator.</summary>
+    [Display(Name = "بتّ فيه")]
+    public Guid? DecidedBy { get; set; }
+
+    [Display(Name = "تاريخ البتّ")]
+    public DateTime? DecidedAt { get; set; }
 
     [Display(Name = "تاريخ الترشيح")]
     public DateTime NominatedAt { get; set; }

@@ -2858,6 +2858,10 @@ namespace Payroll.Infrastructure.Migrations
                     b.Property<Guid?>("PayrollRunId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("SourceReference")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<Guid?>("TargetSourceRunId")
                         .HasColumnType("uuid");
 
@@ -2885,6 +2889,11 @@ namespace Payroll.Infrastructure.Migrations
 
                     b.HasIndex("TenantId", "ApprovalStatus")
                         .HasDatabaseName("IX_PayrollAdjustments_Tenant_ApprovalStatus");
+
+                    b.HasIndex("TenantId", "SourceReference")
+                        .IsUnique()
+                        .HasDatabaseName("IX_PayrollAdjustments_Tenant_SourceReference")
+                        .HasFilter("\"SourceReference\" IS NOT NULL");
 
                     b.ToTable("PayrollAdjustments");
                 });

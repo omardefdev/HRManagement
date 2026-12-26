@@ -1,14 +1,24 @@
 @model HR.Training.Domain.Entities.ELearningCourse
-@{ ViewData["Title"] = "تفاصيل الدورة الإلكترونية"; }
+@inject IAuthorizationService Authz
+@{
+    ViewData["Title"] = "تفاصيل الدورة الإلكترونية";
+    var mayWrite = (await Authz.AuthorizeAsync(User, HrManagementPolicies.HrTrainingWrite)).Succeeded;
+    var mayApprove = (await Authz.AuthorizeAsync(User, HrManagementPolicies.HrTrainingApprove)).Succeeded;
+    var archived = Model.ArchivedAt is not null;
+}
 <div class="card mb-3">
     <div class="card-header d-flex justify-content-between align-items-center">
         <h3 class="mb-0">@Model.TitleAr <small class="text-muted">(@Model.Code)</small></h3>
         <div>
-            <form asp-action="TogglePublish" asp-route-id="@Model.Id" method="post" class="d-inline">
-                @Html.AntiForgeryToken()
-                <button type="submit" class="btn btn-outline-@(Model.IsPublished ? "warning" : "success") btn-sm">@(Model.IsPublished ? "إلغاء النشر" : "نشر")</button>
-            </form>
-            <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-outline-secondary btn-sm">تعديل</a>
+            @if (mayApprove && !archived)
+            {
+                <form asp-action="TogglePublish" asp-route-id="@Model.Id" method="post" class="d-inline">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn btn-outline-@(Model.IsPublished ? "warning" : "success") btn-sm">@(Model.IsPublished ? "إلغاء النشر" : "نشر")</button>
+                </form>
+            }
+            @if (mayWrite && !archived) { <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-outline-secondary btn-sm">تعديل</a> }
+            <partial name="_ArchiveControls" model="@((Model.Id, Model.ArchivedAt, "الدورة الإلكترونية"))" />
             <a asp-action="Index" class="btn btn-link">رجوع</a>
         </div>
     </div>
@@ -17,9 +27,13 @@
         <span class="badge bg-secondary">@Model.EstimatedHours ساعة</span>
         <span class="badge @(Model.IsPublished ? "bg-success" : "bg-secondary")">@(Model.IsPublished ? "منشورة" : "مسودة")</span>
         <span class="badge bg-info">@Model.Enrollments.Count ملتحق</span>
+        @if (archived) { <span class="badge bg-dark">@HR.Training.Domain.Services.TrainingArchive.ArchivedMark — @Html.HrDate(Model.ArchivedAt)</span> }
+        @if (TempData["Error"] != null) { <div class="alert alert-danger mt-2">@TempData["Error"]</div> }
     </div>
 </div>
 
+@if (mayWrite && !archived)
+{
 <div class="card mb-3">
     <div class="card-header"><h5 class="mb-0">إضافة وحدة</h5></div>
     <div class="card-body">
@@ -32,6 +46,7 @@
         </form>
     </div>
 </div>
+}
 
 @foreach (var m in Model.Modules.OrderBy(m => m.Order))
 {
@@ -66,6 +81,8 @@
                 </tbody>
             </table>
         </div>
+        @if (mayWrite && !archived)
+        {
         <div class="card-footer">
             <form asp-action="AddLesson" method="post">
                 @Html.AntiForgeryToken()
@@ -90,6 +107,7 @@
                 </div>
             </form>
         </div>
+        }
     </div>
 }
 @if (!Model.Modules.Any()) { <p class="text-center text-muted">لا وحدات بعد — أضِف وحدة لبدء بناء المحتوى.</p> }

@@ -113,16 +113,23 @@ public class LearningCompletionRulesTests
         Assert.Equal(60, TrainingServices.LearningCompletionRules.ClampProgress(60));
     }
 
+    /// <summary>
+    /// PLAN-80 (P-8, G-TBH-07): a certificate's code carries nothing of the course, the day or the employee — two codes for the same course,
+    /// employee and day differ, and neither holds the course's code or the employee's id.
+    /// </summary>
     [Fact]
     public void Certificate_Number_Is_Deterministic_And_Formatted()
     {
         var employeeId = Guid.Parse("11111111-2222-3333-4444-555555555555");
-        var date = new DateOnly(2026, 6, 12);
 
-        var first = TrainingServices.LearningCompletionRules.GenerateCertificateNumber("gov-101", employeeId, date);
-        var second = TrainingServices.LearningCompletionRules.GenerateCertificateNumber("gov-101", employeeId, date);
+        var first = TrainingServices.CertificateCode.New();
+        var second = TrainingServices.CertificateCode.New();
 
-        Assert.Equal(first, second);
-        Assert.StartsWith("CERT-GOV-101-20260612-", first);
+        Assert.NotEqual(first, second);
+        Assert.Equal(TrainingServices.CertificateCode.Length, first.Length);
+        Assert.DoesNotContain("GOV", first, StringComparison.Ordinal);
+        Assert.DoesNotContain(employeeId.ToString("N")[..6].ToUpperInvariant(), first, StringComparison.Ordinal);
+        Assert.Matches("^[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$",
+            TrainingServices.CertificateCode.Format(first));
     }
 }

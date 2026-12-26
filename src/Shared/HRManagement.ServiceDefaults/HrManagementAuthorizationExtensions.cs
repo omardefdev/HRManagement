@@ -42,7 +42,11 @@ public static class HrManagementAuthorizationExtensions
                 HrManagementRoles.Admin, HrManagementRoles.HrHealthClinical, HrManagementRoles.HrHealthDirector);
             options.RolesPolicy(HrManagementPolicies.HrHealthDirector, HrManagementRoles.HrHealthDirector);
             AddModulePolicy(options, HrManagementPolicies.ModuleHrMovements, HrManagementRoles.HrMovements);
-            AddModulePolicy(options, HrManagementPolicies.ModuleHrTraining, HrManagementRoles.HrTraining);
+            // PLAN-80 (P-4): the approver enters the module like the organiser; his acts name the approval policy.
+            options.AddPolicy(HrManagementPolicies.ModuleHrTraining, p => p.RequireAssertion(c =>
+                c.User.IsInRole(HrManagementRoles.Admin)
+                || c.User.IsInRole(HrManagementRoles.HrTraining)
+                || c.User.IsInRole(HrManagementRoles.HrTrainingApprover)));
             AddModulePolicy(options, HrManagementPolicies.ModulePayroll, HrManagementRoles.Payroll);
             AddModulePolicy(options, HrManagementPolicies.ModuleIdCard, HrManagementRoles.IdCard);
             AddModulePolicy(options, HrManagementPolicies.ModuleRecordsArchive, HrManagementRoles.RecordsArchive);
@@ -201,7 +205,8 @@ public static class HrManagementAuthorizationExtensions
             options.RolesPolicy(HrManagementPolicies.PayrollWrite, HrManagementRoles.Admin, HrManagementRoles.Payroll);
             options.RolesPolicy(HrManagementPolicies.HrMovementsApprove, HrManagementRoles.Admin, HrManagementRoles.HrMovements);
             options.RolesPolicy(HrManagementPolicies.HrTrainingWrite, HrManagementRoles.Admin, HrManagementRoles.HrTraining);
-            options.RolesPolicy(HrManagementPolicies.HrTrainingApprove, HrManagementRoles.Admin, HrManagementRoles.HrTraining);
+            // PLAN-80 (P-4, D-TBH-11): who approves is another person in another role — hr-training prepares, hr-training-approver decides.
+            options.RolesPolicy(HrManagementPolicies.HrTrainingApprove, HrManagementRoles.Admin, HrManagementRoles.HrTrainingApprover);
             options.RolesPolicy(HrManagementPolicies.HrHealthWrite, HrManagementRoles.Admin, HrManagementRoles.HrHealth, HrManagementRoles.HrHealthClinical);
             options.RolesPolicy(HrManagementPolicies.HrHealthApprove, HrManagementRoles.Admin, HrManagementRoles.HrHealth, HrManagementRoles.HrHealthClinical);
             options.RolesPolicy(HrManagementPolicies.ComplianceWrite, HrManagementRoles.Admin, HrManagementRoles.Compliance);

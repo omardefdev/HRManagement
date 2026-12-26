@@ -42,6 +42,9 @@ public static class DependencyInjection
                 configuration.GetSection(Payroll.Application.Options.PayrollBatchOptions.SectionName));
             services.Configure<Payroll.Application.Options.PayrollActivationOptions>(
                 configuration.GetSection(Payroll.Application.Options.PayrollActivationOptions.SectionName));
+            // PLAN-80 (P-7, D-TBH-8): the mission allowance's switch, off unless the host's configuration turns it on.
+            services.Configure<Payroll.Application.Options.MissionAllowanceOptions>(
+                configuration.GetSection(Payroll.Application.Options.MissionAllowanceOptions.SectionName));
             services.AddHrPayrollExternalIntegrations(configuration);
             services.AddHrCoreLookupClient(configuration);
             services.AddHrCoreServiceRegimeClient(configuration);

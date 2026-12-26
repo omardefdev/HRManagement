@@ -19,12 +19,4 @@ public static class LearningCompletionRules
 
     /// <summary>يقصُر النسبة على المجال 0..100.</summary>
     public static int ClampProgress(int progressPercent) => Math.Clamp(progressPercent, 0, 100);
-
-    /// <summary>رقم شهادة فريد قابل للتكرار حتمياً بناءً على الدورة والموظف وتاريخ الإكمال.</summary>
-    public static string GenerateCertificateNumber(string courseCode, Guid employeeId, DateOnly completedOn)
-    {
-        var code = string.IsNullOrWhiteSpace(courseCode) ? "CRS" : courseCode.Trim().ToUpperInvariant();
-        var emp = employeeId.ToString("N")[..6].ToUpperInvariant();
-        return $"CERT-{code}-{completedOn:yyyyMMdd}-{emp}";
-    }
 }

@@ -133,3 +133,27 @@ one section per plan, for PLAN-83 to do once for the wave.
    also opens HR.Core's branch pages to him.
 10. **The protector's holder is one per process** (`ClinicalFieldProtection`): enough for one host per process; a test process that started
     two HR.Health hosts with two rings at once would share the last one set.
+
+## PLAN-80 — the governed training path (TBH-C)
+
+1. **The older server checks** (PLAN-36..79) and **the picture's baseline and comparison** after PLAN-80's deploy: PLAN-80 ran only its own
+   four checks (`AcTbh80VpsChecks.cs`) and the smoke.
+2. **FUN-004's documents** (`docs/FUN_004_EXCEPTION_PATHS.md`, `docs/FUN_004_JOURNEY_MATRIX.md`, `docs/FUN_004_VERIFICATION.md`: the governed
+   path nomination → approval → enrollment → completion, the approver's role, the pass mark and the failure, the register and the public
+   verification, the revocation, the archive in place of the delete) and **the UAT pack** (the organiser and the approver as two people).
+3. **The privacy register's line for the public page** (PRV): what a stranger sees — the masked name, the course's title, the day, the status —
+   and that the full name is read once from HR.Core and never kept.
+4. **The evidence lines of the cards FUN-004, HCM-005 and PAY-001** (`docs/completion-backlog/`), naming AC-TBH-80 and the PR's run.
+5. **The rows of this plan's decisions** (D-TBH-8, D-TBH-10, D-TBH-11, D-80-1) in `docs/OWNER_DECISIONS_REGISTER.md`, with the rules as built that
+   wait for the owner's word (`reports/plan80-final-report.md`).
+6. **A browser journey of the buttons**: the nomination's approval and rejection, the direct enrollment with its reason, the mission's review,
+   approval by decision and rejection, the revocation, the archive and the restore, each button as each role sees it.
+7. **Dropping the old certificate column and table** (`TrainingEnrollments.CertificateNo`, `LearningCertificates`) once no release reads them.
+8. **A holder's name for the certificates from before PLAN-80** (their public page shows «غير مسجَّل»), by a one-time lookup in HR.Core.
+9. **A message for a revoked certificate**, so that HR.Core's qualification follows the revocation (today it stays).
+10. **The training premium's inbox, reference and decision** (TBH-D): `TrainingCompletedConsumer` in Payroll has no inbox and no reference; from
+    PLAN-80 it receives one message per certificate, for a pass only.
+11. **The three `Code` indexes of HR.Training are unique across agencies** (`TrainingCourses`, `QualificationCodes`, `ELearningCourses`): two
+    agencies cannot use one course code.
+12. **A mission as an enrollment's basis**: a mission's decision names no course today; the basis is a nomination or a direct enrollment.
+13. **HR.Training's branch scope** (IAM-H): its controllers stay «latent» rows of the org-scope list; the two new ones declare their stance.

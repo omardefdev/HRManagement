@@ -1,4 +1,4 @@
-@model HR.Training.Domain.Entities.TrainingCourse
+@model HR.Training.Web.Models.TrainingCourseInput
 @{ ViewData["Title"] = "دورة جديدة"; }
 <div class="card">
     <div class="card-header"><h3 class="mb-0">دورة جديدة</h3></div>
@@ -11,6 +11,7 @@
             <div class="mb-3"><label asp-for="Description" class="form-label"></label><textarea asp-for="Description" class="form-control"></textarea><span asp-validation-for="Description" class="text-danger"></span></div>
             <div class="mb-3"><label asp-for="DurationDays" class="form-label"></label><input asp-for="DurationDays" class="form-control" type="number" /><span asp-validation-for="DurationDays" class="text-danger"></span></div>
             <div class="mb-3"><label asp-for="ProviderId" class="form-label"></label><select asp-for="ProviderId" asp-items="ViewBag.Providers" class="form-control"><option value="">— بدون —</option></select><span asp-validation-for="ProviderId" class="text-danger"></span></div>
+            <div class="mb-3"><label asp-for="PassMark" class="form-label"></label><input asp-for="PassMark" class="form-control" type="number" min="0" max="100" placeholder="60" /><span class="form-text">اتركه فارغاً لدرجة النجاح الافتراضية (60).</span><span asp-validation-for="PassMark" class="text-danger"></span></div>
             <button type="submit" class="btn btn-primary">حفظ</button>
             <a asp-action="Index" class="btn btn-link">إلغاء</a>
         </form>
