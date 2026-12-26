@@ -32,6 +32,10 @@ public class MissionFile : AuditableEntity
     [Display(Name = "الحالة")]
     public MissionStatus Status { get; set; }
 
+    /// <summary>PLAN-80 (review): who last prepared the mission's content (its creation or its last edit) — never its decider.</summary>
+    [Display(Name = "آخر من أعدّه")]
+    public Guid? EditedBy { get; set; }
+
     /// <summary>PLAN-80 (P-6): the organiser's review, the first of the two steps.</summary>
     [Display(Name = "راجعه")]
     public Guid? ReviewedBy { get; set; }

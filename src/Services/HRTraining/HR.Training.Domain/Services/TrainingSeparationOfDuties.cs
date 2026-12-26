@@ -20,7 +20,13 @@ public static class TrainingSeparationOfDuties
     public static bool MayApprovePlan(Guid? actor, Guid? createdBy, Guid? editedBy) =>
         actor is Guid a && a != Guid.Empty && createdBy != a && editedBy != a;
 
-    /// <summary>A mission is approved or rejected by someone who neither created it nor reviewed it.</summary>
-    public static bool MayDecideMission(Guid? actor, Guid? createdBy, Guid? reviewedBy) =>
-        actor is Guid a && a != Guid.Empty && createdBy != a && reviewedBy != a;
+    /// <summary>A mission is approved or rejected by someone who neither created it, last edited it, nor reviewed it.</summary>
+    public static bool MayDecideMission(Guid? actor, Guid? createdBy, Guid? editedBy, Guid? reviewedBy) =>
+        actor is Guid a && a != Guid.Empty && createdBy != a && editedBy != a && reviewedBy != a;
+
+    /// <summary>
+    /// The last who prepared a record: its own <c>EditedBy</c>, or — for a row from before PLAN-80, which has none — the audit's
+    /// <c>UpdatedBy</c>.
+    /// </summary>
+    public static Guid? LastEditor(Guid? editedBy, Guid? updatedBy) => editedBy ?? updatedBy;
 }

@@ -296,6 +296,9 @@ namespace HR.Training.Infrastructure.Migrations
                     b.Property<string>("Documents")
                         .HasColumnType("jsonb");
 
+                    b.Property<Guid?>("EditedBy")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid>("EmployeeId")
                         .HasColumnType("uuid");
 

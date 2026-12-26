@@ -37,15 +37,26 @@ public class Tbh080SodTests
     }
 
     [Fact]
-    public void A_mission_is_decided_by_neither_its_creator_nor_its_reviewer()
+    public void A_mission_is_decided_by_neither_its_creator_its_last_editor_nor_its_reviewer()
     {
-        Assert.False(TrainingSeparationOfDuties.MayDecideMission(Maker, Maker, Editor));
-        Assert.False(TrainingSeparationOfDuties.MayDecideMission(Editor, Maker, Editor));
+        var reviewer = Guid.NewGuid();
+        Assert.False(TrainingSeparationOfDuties.MayDecideMission(Maker, Maker, Maker, reviewer));
+        Assert.False(TrainingSeparationOfDuties.MayDecideMission(reviewer, Maker, Maker, reviewer));
+        // An edit in between: the editor does not decide what he wrote, though he neither created nor reviewed it.
+        Assert.False(TrainingSeparationOfDuties.MayDecideMission(Editor, Maker, Editor, reviewer));
         // The creator may review his own mission; he still does not decide it.
-        Assert.False(TrainingSeparationOfDuties.MayDecideMission(Maker, Maker, Maker));
-        Assert.True(TrainingSeparationOfDuties.MayDecideMission(Other, Maker, Editor));
-        Assert.True(TrainingSeparationOfDuties.MayDecideMission(Other, null, null));
-        Assert.False(TrainingSeparationOfDuties.MayDecideMission(null, Maker, Editor));
+        Assert.False(TrainingSeparationOfDuties.MayDecideMission(Maker, Maker, Maker, Maker));
+        Assert.True(TrainingSeparationOfDuties.MayDecideMission(Other, Maker, Editor, reviewer));
+        Assert.True(TrainingSeparationOfDuties.MayDecideMission(Other, null, null, null));
+        Assert.False(TrainingSeparationOfDuties.MayDecideMission(null, Maker, Editor, reviewer));
+    }
+
+    [Fact]
+    public void A_row_from_before_the_plan_takes_its_audits_last_editor()
+    {
+        Assert.Equal(Editor, TrainingSeparationOfDuties.LastEditor(null, Editor));
+        Assert.Equal(Maker, TrainingSeparationOfDuties.LastEditor(Maker, Editor));
+        Assert.False(TrainingSeparationOfDuties.MayApprovePlan(Editor, Maker, TrainingSeparationOfDuties.LastEditor(null, Editor)));
     }
 
     [Fact]

@@ -115,7 +115,11 @@ public class TrainingEnrollmentsController : Controller
     public class CompleteVm
     {
         public Guid EnrollmentId { get; set; }
-        public decimal Score { get; set; }
+
+        /// <summary>PLAN-80 (review): required and read invariantly («72.5» from a number field binds in ar-SY too); nothing is 0 by default.</summary>
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = TrainingPassMark.ScoreOutOfRange)]
+        [ModelBinder(typeof(HRManagement.ServiceDefaults.Localization.HrInvariantDecimalModelBinder))]
+        public decimal? Score { get; set; }
         public Guid? CertificateFileId { get; set; }
         public string? EvaluationNotes { get; set; }
     }
@@ -141,7 +145,7 @@ public class TrainingEnrollmentsController : Controller
             TempData["Warning"] = NotOpen;
             return RedirectToAction(nameof(Details), new { id = e.Id });
         }
-        if (!TrainingPassMark.IsValidScore(vm.Score))
+        if (!ModelState.IsValid || vm.Score is not decimal score || !TrainingPassMark.IsValidScore(score))
         {
             TempData["Error"] = TrainingPassMark.ScoreOutOfRange;
             return RedirectToAction(nameof(Complete), new { id = e.Id });
@@ -156,7 +160,7 @@ public class TrainingEnrollmentsController : Controller
 
         var actor = TrainingActor.Id(User);
         if (actor is null) return Forbid();
-        var passed = TrainingPassMark.Passes(vm.Score, TrainingPassMark.For(e.Course?.PassMark));
+        var passed = TrainingPassMark.Passes(score, TrainingPassMark.For(e.Course?.PassMark));
 
         // Before any write: the holder's name, read once from HR.Core (a pass only).
         string? holder = null;
@@ -188,14 +192,14 @@ public class TrainingEnrollmentsController : Controller
 
         var completedAt = DateTime.UtcNow;
         e.Status = passed ? EnrollmentStatus.Completed : EnrollmentStatus.Failed;
-        e.FinalScore = vm.Score;
+        e.FinalScore = score;
         e.CertificateFileId = passed ? vm.CertificateFileId : null;
         if (e.Result == null)
         {
             _db.TrainingResults.Add(new TrainingResult
             {
                 EnrollmentId = e.Id,
-                Score = vm.Score,
+                Score = score,
                 EvaluationNotes = vm.EvaluationNotes,
                 GradedBy = actor,
                 GradedAt = completedAt
@@ -204,7 +208,7 @@ public class TrainingEnrollmentsController : Controller
 
         var completedStep = checklist.FirstOrDefault(c => c.Step == TrainingChecklistStep.Completed);
         if (completedStep is not null && !completedStep.IsCompleted)
-            TrainingChecklistDefaults.Mark(completedStep, actor, $"score:{vm.Score}");
+            TrainingChecklistDefaults.Mark(completedStep, actor, $"score:{score}");
 
         if (!passed)
         {
@@ -214,7 +218,7 @@ public class TrainingEnrollmentsController : Controller
         }
 
         var certificate = await _certificates.IssueAsync(new CertificateRequest(
-            CertificateKind.Classroom, e.Id, e.EmployeeId, e.CourseId, e.Course?.TitleAr ?? string.Empty, e.Course?.Code, vm.Score, completedAt,
+            CertificateKind.Classroom, e.Id, e.EmployeeId, e.CourseId, e.Course?.TitleAr ?? string.Empty, e.Course?.Code, score, completedAt,
             e.CertificateFileId, e.Course?.ProviderId, e.Course?.DurationDays), holder!, issued =>
         {
             var certStep = checklist.FirstOrDefault(c => c.Step == TrainingChecklistStep.CertificateIssued);

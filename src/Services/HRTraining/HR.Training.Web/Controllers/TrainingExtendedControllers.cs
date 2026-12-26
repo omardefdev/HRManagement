@@ -95,7 +95,7 @@ public class TrainingPlansController(TrainingDbContext db) : Controller
         if (p == null) return NotFound();
         if (p.ApprovedAt != null) { TempData["Error"] = "الخطة معتمدة مسبقاً"; return RedirectToAction(nameof(Details), new { id }); }
         var actor = TrainingActor.Id(User);
-        if (!TrainingSeparationOfDuties.MayApprovePlan(actor, p.CreatedBy, p.EditedBy))
+        if (!TrainingSeparationOfDuties.MayApprovePlan(actor, p.CreatedBy, TrainingSeparationOfDuties.LastEditor(p.EditedBy, p.UpdatedBy)))
         {
             TempData["Error"] = actor is null ? TrainingSeparationOfDuties.UnknownActor : TrainingSeparationOfDuties.PlanSameActor;
             return RedirectToAction(nameof(Details), new { id });
@@ -462,7 +462,7 @@ public class MissionFilesController(TrainingDbContext db, IPublishEndpoint publi
         if (!ModelState.IsValid) return View(input);
         var actor = TrainingActor.Id(User);
         if (actor is null) return Forbid();
-        var mission = new MissionFile { Status = MissionStatus.Proposed, CreatedBy = actor };
+        var mission = new MissionFile { Status = MissionStatus.Proposed, CreatedBy = actor, EditedBy = actor };
         input.ApplyTo(mission);
         db.MissionFiles.Add(mission);
         await db.SaveChangesAsync();
@@ -495,7 +495,11 @@ public class MissionFilesController(TrainingDbContext db, IPublishEndpoint publi
         if (m == null) return NotFound();
         if (!MissionRules.MayEdit(m.Status)) { TempData["Error"] = MissionRules.NotProposed; return RedirectToAction(nameof(Details), new { id }); }
         if (!ModelState.IsValid) { ViewData["Id"] = id; return View(input); }
+        var editor = TrainingActor.Id(User);
+        if (editor is null) return Forbid();
         input.ApplyTo(m);
+        // PLAN-80 (review): the last who prepared the mission; its decider must be neither him, its creator nor its reviewer.
+        m.EditedBy = editor;
         await db.SaveChangesAsync();
         TempData["Success"] = "تم تحديث ملف البعثة";
         return RedirectToAction(nameof(Details), new { id });
@@ -535,7 +539,7 @@ public class MissionFilesController(TrainingDbContext db, IPublishEndpoint publi
         var refusal = MissionRules.DecisionRefusal(input.DecisionNumber, input.DecisionDate, DamascusToday());
         if (refusal is not null) { TempData["Error"] = refusal; return RedirectToAction(nameof(Details), new { id }); }
         var actor = TrainingActor.Id(User);
-        if (!TrainingSeparationOfDuties.MayDecideMission(actor, m.CreatedBy, m.ReviewedBy))
+        if (!TrainingSeparationOfDuties.MayDecideMission(actor, m.CreatedBy, m.EditedBy, m.ReviewedBy))
         {
             TempData["Error"] = actor is null ? TrainingSeparationOfDuties.UnknownActor : TrainingSeparationOfDuties.MissionSameActor;
             return RedirectToAction(nameof(Details), new { id });
@@ -576,7 +580,7 @@ public class MissionFilesController(TrainingDbContext db, IPublishEndpoint publi
         if (!MissionRules.MayDecide(m.Status)) { TempData["Error"] = MissionRules.NotReviewed; return RedirectToAction(nameof(Details), new { id }); }
         if (string.IsNullOrWhiteSpace(reason)) { TempData["Error"] = MissionRules.RejectionReasonRequired; return RedirectToAction(nameof(Details), new { id }); }
         var actor = TrainingActor.Id(User);
-        if (!TrainingSeparationOfDuties.MayDecideMission(actor, m.CreatedBy, m.ReviewedBy))
+        if (!TrainingSeparationOfDuties.MayDecideMission(actor, m.CreatedBy, m.EditedBy, m.ReviewedBy))
         {
             TempData["Error"] = actor is null ? TrainingSeparationOfDuties.UnknownActor : TrainingSeparationOfDuties.MissionSameActor;
             return RedirectToAction(nameof(Details), new { id });

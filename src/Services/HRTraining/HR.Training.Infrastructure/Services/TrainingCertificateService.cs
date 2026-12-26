@@ -52,7 +52,9 @@ public sealed class TrainingCertificateService(
             var items = await lookup.GetEmployeesByIdsAsync([employeeId], ct);
             return CertificateCode.MaskName(items.FirstOrDefault(i => i.Id == employeeId)?.Label);
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException)
+        // Any failure of the lookup (a refusal, a time-out, an open circuit of the resilience pipeline) issues nothing; only the request's
+        // own cancellation propagates.
+        catch (Exception ex) when (!ct.IsCancellationRequested)
         {
             _logger.LogWarning(ex, "HR.Core's lookup did not answer for a certificate's holder; nothing was issued.");
             return null;

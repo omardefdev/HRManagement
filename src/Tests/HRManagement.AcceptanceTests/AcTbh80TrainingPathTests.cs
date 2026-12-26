@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using System.Text.RegularExpressions;
 using HRManagement.MessageContracts.Events;
 using HRManagement.ServiceDefaults;
 using HRManagement.ServiceDefaults.Messaging;
@@ -12,8 +13,9 @@ namespace HRManagement.AcceptanceTests;
 /// steps by an administrative decision and Payroll pays nothing for it while the allowance is off; a certificate only for who passed, under a
 /// random code a stranger verifies on a public page that shows no id; a revocation with its reason; nothing is erased. Every scenario hires its
 /// own employees by HR.Core's form, creates its own courses, plans and missions with codes of its own, posts every step through the form its
-/// page renders, builds every date from today and relies on no other. The evidence records ids, statuses, counts and booleans — never a
-/// certificate's code or a person's name; the public page's address is recorded without its code.
+/// page renders, builds every date from today and relies on no other. Its own evidence records ids, statuses, counts and booleans — never a
+/// certificate's code or a person's name; the public page's address is recorded without its code. (The hire helper's http capture holds the
+/// made-up names of the employees it hires, as for every class that hires.)
 /// </summary>
 [Trait("Plan", "80")]
 [Trait("Wave", "2A")]
@@ -197,7 +199,8 @@ public class AcTbh80TrainingPathTests
             Timeout = TimeSpan.FromMinutes(2)
         };
         using var response = await http.GetAsync($"verify/training/{Uri.EscapeDataString(typed)}");
-        var body = await response.Content.ReadAsStringAsync();
+        // Razor encodes Arabic as character references: compare the decoded text.
+        var body = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync());
         return new PublicAnswer((int)response.StatusCode, body, response.Headers.CacheControl?.ToString(),
             response.Headers.TryGetValues("X-Robots-Tag", out var robots) ? string.Join(",", robots) : null,
             response.Content.Headers.ContentType?.MediaType);
@@ -440,7 +443,7 @@ public class AcTbh80TrainingPathTests
         var receipts = await CustodyJourney.PollAsync(() => CustodyJourney.CountAsync(Payroll,
             $"SELECT count(*) FROM \"IntegrationMessageReceipts\" WHERE \"MessageId\"='{messageId:D}' AND \"ConsumerType\"='MissionApprovedConsumer';"), 1, Window);
         var adjustmentsAfter = await CustodyJourney.CountAsync(Payroll, $"SELECT count(*) FROM \"PayrollAdjustments\" WHERE \"EmployeeId\"='{employee:D}';");
-        Assert.Equal((1L, 0L), (receipts, adjustmentsAfter));
+        Assert.Equal((1L, 0L, 0L), (receipts, adjustmentsBefore, adjustmentsAfter));
 
         // Payroll's configuration page says the allowance is off.
         var configuration = await CustodyJourney.ScalarAsync(Payroll,
@@ -513,7 +516,9 @@ public class AcTbh80TrainingPathTests
         var easyCode = await Db($"SELECT \"Code\" FROM \"TrainingCourses\" WHERE \"Id\"='{easy:D}';");
         var oldNumber = $"CERT-{easyCode.ToUpperInvariant()}-{Today():yyyyMMdd}-{employee.ToString("N")[..6].ToUpperInvariant()}";
         var answers = new[] { await PublicAsync(Grouped(invented)), await PublicAsync("not-a-code!"), await PublicAsync(oldNumber) };
-        var oneAnswer = answers.Select(a => (a.Status, a.Body, a.CacheControl, a.Robots, a.ContentType)).Distinct().Count();
+        // Each response carries its own CSP nonce on the page's style: the one answer is everything else.
+        var oneAnswer = answers.Select(a => (a.Status, Regex.Replace(a.Body, @"\snonce=""[^""]*""", ""), a.CacheControl, a.Robots, a.ContentType))
+            .Distinct().Count();
         var negatives = new
         {
             statuses = answers.Select(a => a.Status).ToArray(),
@@ -522,7 +527,8 @@ public class AcTbh80TrainingPathTests
         };
         for (var i = 0; i < answers.Length; i++)
             s.Recorder.CaptureHttp($"public-negative-{i + 1}", "GET", "/verify/training/<typed>", answers[i].Status);
-        Assert.Equal((new[] { 404, 404, 404 }, true, true), (negatives.statuses, negatives.sameAnswer, negatives.text));
+        Assert.Equal(new[] { 404, 404, 404 }, negatives.statuses);
+        Assert.True(negatives.sameAnswer && negatives.text, "The public page's 404 differs between an invented code, a malformed one and an old number.");
 
         s.Checks(new
         {
@@ -610,7 +616,7 @@ public class AcTbh80TrainingPathTests
         await PostAsync(Organiser, "ui/hr-training/QualificationCodes/Create", "Create",
             new Dictionary<string, string> { ["Code"] = qualificationCode, ["TitleAr"] = "مؤهل اختبار القبول" });
         var qualificationId = await IdAsync($"SELECT coalesce((SELECT \"Id\"::text FROM \"QualificationCodes\" WHERE \"Code\"='{qualificationCode}'), 'none');", "The qualification code");
-        var eCode = $"AC80E-{Upper(tag)}"[..20];
+        var eCode = $"AC80E-{Upper(tag)}";
         await PostAsync(Organiser, "ui/hr-training/ELearningCourses/Create", "Create",
             new Dictionary<string, string> { ["Code"] = eCode, ["TitleAr"] = "دورة إلكترونية لاختبار القبول", ["EstimatedHours"] = "2" });
         var eCourseId = await IdAsync($"SELECT coalesce((SELECT \"Id\"::text FROM \"ELearningCourses\" WHERE \"Code\"='{eCode}'), 'none');", "The e-learning course");

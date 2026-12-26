@@ -32,6 +32,8 @@
     </div>
 </div>
 
+@if (mayWrite && !archived)
+{
 <div class="card mb-3">
     <div class="card-header"><h5 class="mb-0">إضافة وحدة</h5></div>
     <div class="card-body">
@@ -44,6 +46,7 @@
         </form>
     </div>
 </div>
+}
 
 @foreach (var m in Model.Modules.OrderBy(m => m.Order))
 {
@@ -78,6 +81,8 @@
                 </tbody>
             </table>
         </div>
+        @if (mayWrite && !archived)
+        {
         <div class="card-footer">
             <form asp-action="AddLesson" method="post">
                 @Html.AntiForgeryToken()
@@ -102,6 +107,7 @@
                 </div>
             </form>
         </div>
+        }
     </div>
 }
 @if (!Model.Modules.Any()) { <p class="text-center text-muted">لا وحدات بعد — أضِف وحدة لبدء بناء المحتوى.</p> }

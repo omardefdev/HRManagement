@@ -14,7 +14,8 @@ namespace HR.Training.Infrastructure.Migrations
         /// others are cancelled (3) with the duplicate's reason; no completed enrollment is touched. (2) Every open enrollment with no first
         /// step gets its four checklist rows (TrainingChecklistDefaults: owner hr-training; 24, 720, 48 and 24 hours; the last not
         /// required), the first marked: its evidence names the approved (1) or executed (4) nomination of that employee and course where
-        /// there is one, else the fixed word «before-plan-80»; who marked it stays empty. SQL in the migration's transaction, never through
+        /// there is one, else the fixed word «before-plan-80»; who marked it stays empty. (3) An open enrollment whose first step exists
+        /// but was never marked, or carries no evidence (an older three-save Create that stopped half-way), is marked the same way. SQL in the migration's transaction, never through
         /// the context (no audit row); FORCE is lifted on the three tables and put back as it was, so it covers every agency; a second run
         /// finds nothing to do. A test runs this constant (Tbh080EnrollmentUniquenessTests).
         /// </summary>
@@ -63,6 +64,19 @@ namespace HR.Training.Infrastructure.Migrations
                 ) t
                 CROSS JOIN (VALUES (0, 24, true), (1, 720, true), (2, 48, true), (3, 24, false)) AS s(step, sla, required)
                 ON CONFLICT ("EnrollmentId", "Step") DO NOTHING;
+
+                UPDATE "TrainingChecklists" c
+                SET "IsCompleted" = true,
+                    "CompletedAt" = coalesce(c."CompletedAt", now()),
+                    "UpdatedAt" = now(),
+                    "EvidenceRef" = coalesce('nomination:' || (
+                        SELECT n."Id"::text FROM "TrainingNominations" n
+                        WHERE n."TenantId" = e."TenantId" AND n."EmployeeId" = e."EmployeeId" AND n."CourseId" = e."CourseId"
+                          AND n."Status" IN (1, 4)
+                        ORDER BY n."NominatedAt" DESC, n."Id" DESC LIMIT 1), 'before-plan-80')
+                FROM "TrainingEnrollments" e
+                WHERE c."EnrollmentId" = e."Id" AND c."Step" = 0 AND e."Status" IN (0, 1)
+                  AND (NOT c."IsCompleted" OR coalesce(btrim(c."EvidenceRef"), '') = '');
 
                 IF force_enrollments THEN EXECUTE 'ALTER TABLE "TrainingEnrollments" FORCE ROW LEVEL SECURITY'; END IF;
                 IF force_checklists THEN EXECUTE 'ALTER TABLE "TrainingChecklists" FORCE ROW LEVEL SECURITY'; END IF;

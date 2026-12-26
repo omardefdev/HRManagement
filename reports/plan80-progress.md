@@ -136,9 +136,26 @@ Stand-stills:
 
 - Disk: 9.7 GB free; P7's image builds need 15 GB (prune again, then this checkout's Release bin/obj).
 
+## P7 — the reference check and the review
+
+- **Reference check** (subagent, read-only): 4 breaks fixed — the public page's Arabic read without `WebUtility.HtmlDecode`; the 404s
+  compared with their per-response CSP nonce; a tuple holding an `int[]` in an assertion; a slice past a string's end. Server checks: the
+  anonymous request through `NewClient()` (the demo's IP and CA), the switch's `printenv` judged by its exit code. 80c also asserts the
+  employee had no adjustment before. Noted: the hire helper's http capture holds its made-up names (as every hiring class).
+- **Review** (subagent, read-only), all fixed: (1, high) `CompleteVm.Score` is `decimal?`, `[Required]`, bound invariantly
+  (`HrInvariantDecimalModelBinder`) and refused when it did not bind — before, «72.5» in ar-SY bound to 0 and failed the employee; the
+  form's default 100 is gone. (2) any failure of HR.Core's lookup (an open circuit included) is the message, not a 500. (3) a mission keeps
+  its `EditedBy` (create, edit; migration `TBH080_MissionEditor`) and its decider is neither creator, last editor nor reviewer; a plan from
+  before PLAN-80 takes the audit's `UpdatedBy` as its last editor. (4) Payroll's lost race clears the tracker so the receipt is saved.
+  (5) the data step also marks an existing unmarked first step (test extended). (6) the public action answers a signed-in caller (a module
+  route) the one 404. (7) the create buttons and the e-learning module/lesson forms are shown to the write policy only (and not on an
+  archived course).
+- Two unit failures of the whole suite (8843/8845) fixed: Payroll's guard that only manual-input commands set an input's approval state or
+  origin (the handler now relies on the entity's defaults), and `docs/policy-rules-inventory.csv` (re-generated).
+- `main`'s scheduled run 51757666089: green.
+
 ## Next step
 
-
-P7: AcTbh80TrainingPathTests and AcTbh80VpsChecks are written, the group `training` is in ci-scope.json and ci.yml (identity job 66/91),
-ac-ownership has its row, the event documents and the query inventory are updated. Next: the unit suite whole (alone), the reference
-check (subagent), the independent review (subagent), fixes, then every image and one stack.
+Images: the twelve that the fixes do not reach are building (`artifacts/plan80/build-images.ps1 -Skip hr-training-web,payroll-web,
+hr-gateway -SkipMigrator`, log `artifacts/plan80/build-images.log`). Then: build the unit and integration test projects and run `Tbh080`
+(and `MassTransitConsumerTests`); then `-Only hr-training-web,payroll-web,hr-gateway` and the migrator; then one stack and AC-TBH-80.

@@ -117,6 +117,7 @@ public sealed class Tbh080EnrollmentUniquenessTests(PostgreSqlFixture fixture)
         var (employee, nominated, bare, otherAgencyEmployee) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
         var (oldest, middle, newest, completed, nominatedEnrollment, bareEnrollment, withSteps, otherOld, otherNew) =
             (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var (unmarked, unmarkedEmployee) = (Guid.NewGuid(), Guid.NewGuid());
         var (approvedNomination, rejectedNomination) = (Guid.NewGuid(), Guid.NewGuid());
         string Course(Guid id, Guid tenant) => $"('{id:D}', '{tenant:D}', now(), now(), 'C80-{id:N}', 'دورة', 1)";
         string Enrollment(Guid id, Guid tenant, Guid who, Guid what, string at, int status) =>
@@ -133,14 +134,16 @@ public sealed class Tbh080EnrollmentUniquenessTests(PostgreSqlFixture fixture)
               {Enrollment(bareEnrollment, Agency, bare, course, "2026-03-01", 1)},
               {Enrollment(withSteps, Agency, otherAgencyEmployee, course, "2026-03-01", 0)},
               {Enrollment(otherOld, Other, otherAgencyEmployee, otherCourse, "2026-01-01", 0)},
-              {Enrollment(otherNew, Other, otherAgencyEmployee, otherCourse, "2026-04-01", 0)};
+              {Enrollment(otherNew, Other, otherAgencyEmployee, otherCourse, "2026-04-01", 0)},
+              {Enrollment(unmarked, Agency, unmarkedEmployee, course, "2026-03-05", 0)};
             INSERT INTO "TrainingNominations" ("Id", "TenantId", "CreatedAt", "UpdatedAt", "EmployeeId", "CourseId", "NominatedAt", "Status") VALUES
               ('{approvedNomination:D}', '{Agency:D}', now(), now(), '{nominated:D}', '{course:D}', '2026-02-20', 1),
               ('{rejectedNomination:D}', '{Agency:D}', now(), now(), '{bare:D}', '{course:D}', '2026-02-20', 2);
             INSERT INTO "TrainingChecklists" ("Id", "TenantId", "CreatedAt", "UpdatedAt", "EnrollmentId", "Step", "IsCompleted", "IsRequired",
                                               "OwnerRole", "SlaHours", "EvidenceRef", "CompletedAt") VALUES
               (gen_random_uuid(), '{Agency:D}', now(), now(), '{withSteps:D}', 0, true, true, 'hr-training', 24, 'enrollment:{withSteps:D}', now()),
-              (gen_random_uuid(), '{Agency:D}', now(), now(), '{withSteps:D}', 1, false, true, 'hr-training', 720, NULL, NULL);
+              (gen_random_uuid(), '{Agency:D}', now(), now(), '{withSteps:D}', 1, false, true, 'hr-training', 720, NULL, NULL),
+              (gen_random_uuid(), '{Agency:D}', now(), now(), '{unmarked:D}', 0, false, true, 'hr-training', 24, NULL, NULL);
             """);
 
         // As in production: a non-superuser owner under forced row security runs the migrations.
@@ -191,6 +194,8 @@ public sealed class Tbh080EnrollmentUniquenessTests(PostgreSqlFixture fixture)
         Assert.Equal("4|before-plan-80|true|-", await Pol047Pg.ScalarAsync<string>(admin, Steps(otherNew)));
         // One that had its first step keeps it as it was.
         Assert.Equal($"2|enrollment:{withSteps:D}|true|-", await Pol047Pg.ScalarAsync<string>(admin, Steps(withSteps)));
+        // One whose first step existed unmarked (an older Create stopped half-way) is marked, and gets nothing else.
+        Assert.Equal("1|before-plan-80|true|-", await Pol047Pg.ScalarAsync<string>(admin, Steps(unmarked)));
         // A cancelled duplicate and a completed enrollment get nothing.
         Assert.Equal("0|none", await Pol047Pg.ScalarAsync<string>(admin, Steps(oldest)));
         Assert.Equal("0|none", await Pol047Pg.ScalarAsync<string>(admin, Steps(completed)));

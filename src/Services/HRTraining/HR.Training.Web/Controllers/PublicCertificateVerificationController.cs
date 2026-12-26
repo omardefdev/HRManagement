@@ -28,7 +28,9 @@ public class PublicCertificateVerificationController(TrainingCertificatePublicLo
     {
         Response.Headers.CacheControl = "no-store";
         Response.Headers["X-Robots-Tag"] = "noindex";
-        var found = await lookup.FindAsync(code, ct);
+        // PLAN-80 (review): the page is the public route's alone. A module route (/ui/hr-training/…, /api/hr-training/…) reaches this
+        // action with the staff's token and outside the public limit: a signed-in caller gets the one answer and nothing is read.
+        var found = User.Identity?.IsAuthenticated == true ? null : await lookup.FindAsync(code, ct);
         if (found is null)
             Response.StatusCode = StatusCodes.Status404NotFound;
         return View("Verify", found);

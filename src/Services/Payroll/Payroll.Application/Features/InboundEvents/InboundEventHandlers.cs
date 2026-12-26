@@ -603,7 +603,9 @@ public class HandleMissionApprovedHandler(IPayrollRepository repository, IOption
         }
         catch (DbUpdateException ex) when (ConcurrencyExtensions.IsUniqueViolation(ex, PayrollAdjustmentReferences.UniqueIndexName))
         {
-            // Another delivery of the same mission's message wrote the row first: the allowance is paid once.
+            // Another delivery of the same mission's message wrote the row first: the allowance is paid once. The refused row leaves the
+            // tracker, so the consumer's receipt is saved alone.
+            repository.ClearChangeTracker();
         }
     }
 }

@@ -64,7 +64,11 @@ public partial class AcOps36VpsBootTests
     public void AC_TBH_80_vps_payroll_does_not_set_the_allowance_switch_and_holds_no_mission_allowance()
     {
         var recorder = StartTbh80("allowance", "Demo server, read: payroll-web's environment does not set Training__Missions__AllowancesEnabled; Payroll holds no adjustment with a mission allowance's reference");
-        var switchSet = Sh($"docker exec {ContainerOf("payroll-web")} printenv Training__Missions__AllowancesEnabled").Output.Trim().Length > 0;
+        var container = ContainerOf("payroll-web");
+        Assert.False(string.IsNullOrEmpty(container), "payroll-web's container was not found.");
+        var (code, value) = Sh($"docker exec {container} printenv Training__Missions__AllowancesEnabled");
+        // printenv exits 1 with nothing when the variable is not set.
+        var switchSet = code == 0 && value.Trim().Length > 0;
         var allowances = Sql("payroll_db",
             "select count(*) from \"PayrollAdjustments\" where \"SourceReference\" like 'mission-allowance:%'").Single();
         recorder.WriteScenarioDbChecks(new { switchSet, allowances });
@@ -77,11 +81,11 @@ public partial class AcOps36VpsBootTests
     public async Task AC_TBH_80_vps_an_invented_code_answers_404_from_outside_and_the_register_200_to_the_administrator()
     {
         var recorder = StartTbh80("public", $"Demo server: GET /verify/training/<an invented code> from outside with no session answers 404 with the page's one answer; the certificates' register answers 200 to {Tbh80Admin}");
-        using var anonymous = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
+        using var anonymous = NewClient();
         // An invented code of the right shape (made up here, held by no certificate); the address is recorded without it.
         var invented = string.Concat(Enumerable.Range(0, 16).Select(i => "0123456789ABCDEFGHJKMNPQRSTVWXYZ"[Random.Shared.Next(32)]));
         using var page = await anonymous.GetAsync($"https://{AppDomain}/verify/training/{invented}");
-        var body = await page.Content.ReadAsStringAsync();
+        var body = WebUtility.HtmlDecode(await page.Content.ReadAsStringAsync());
         var publicPage = new
         {
             status = (int)page.StatusCode,
