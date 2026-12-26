@@ -1,11 +1,15 @@
-@model HR.Training.Domain.Entities.TrainingEnrollment
-@{ ViewData["Title"] = "تسجيل في دورة"; }
+@model HR.Training.Web.Models.DirectEnrollmentInput
+@{ ViewData["Title"] = "تسجيل مباشر في دورة"; }
 <div class="card">
+    <div class="card-header"><h3 class="card-title mb-0">تسجيل مباشر في دورة</h3></div>
     <form asp-action="Create" method="post">
         @Html.AntiForgeryToken()
         <div class="card-body">
+            <p class="text-muted">التسجيل المباشر قرار المعتمد ويُسجَّل سببه؛ يقدّم المنظّم ترشيحاً بدلاً منه.</p>
+            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
             <div class="mb-3"><label asp-for="EmployeeId" class="form-label"></label><select asp-for="EmployeeId" class="form-control form-select" data-hr-picker="employee" data-placeholder="ابحث عن موظف..."><option value="">— اختر موظف —</option></select><span asp-validation-for="EmployeeId" class="text-danger"></span></div>
             <div class="mb-3"><label asp-for="CourseId" class="form-label"></label><select asp-for="CourseId" asp-items="ViewBag.Courses" class="form-control"><option value="">اختر دورة</option></select><span asp-validation-for="CourseId" class="text-danger"></span></div>
+            <div class="mb-3"><label asp-for="Reason" class="form-label"></label><textarea asp-for="Reason" class="form-control" rows="3"></textarea><span asp-validation-for="Reason" class="text-danger"></span></div>
         </div>
         <div class="card-footer"><button type="submit" class="btn btn-primary">تسجيل</button> <a asp-action="Index" class="btn btn-secondary">إلغاء</a></div>
     </form>

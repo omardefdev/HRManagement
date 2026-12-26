@@ -1,4 +1,5 @@
 using HRManagement.MessageContracts.Events;
+using HRManagement.ServiceDefaults;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -560,35 +561,52 @@ public class HandleAdvanceApprovedHandler(IPayrollRepository repository)
     }
 }
 
-public record HandleMissionApprovedCommand(Guid MissionFileId, Guid EmployeeId, string Destination) : IRequest;
+public record HandleMissionApprovedCommand(
+    Guid MissionFileId, Guid EmployeeId, string Destination, string? DecisionNumber = null, DateOnly? DecisionDate = null) : IRequest;
 
-public class HandleMissionApprovedHandler(IPayrollRepository repository)
+/// <summary>
+/// PLAN-80 (P-7, D-TBH-8): no money before the decision, and never twice. While the allowance's switch is off (the default) a mission's
+/// message writes nothing — no allowance and none of the zero-amount rows written before PLAN-80. On, one adjustment, and only when the
+/// message carries its administrative decision's number and the active configuration's <c>MissionAllowanceAmount</c> is above zero: of
+/// system origin, approved, its reason naming the destination and the decision, its reference <c>mission-allowance:&lt;id&gt;</c>, which
+/// a unique index holds to one row per agency (a second delivery, or two at once, find it and stop).
+/// </summary>
+public class HandleMissionApprovedHandler(IPayrollRepository repository, IOptions<MissionAllowanceOptions>? options = null)
     : IRequestHandler<HandleMissionApprovedCommand>
 {
     public async Task Handle(HandleMissionApprovedCommand request, CancellationToken cancellationToken)
     {
+        if (options?.Value.AllowancesEnabled != true || string.IsNullOrWhiteSpace(request.DecisionNumber))
+            return;
+
         var config = await repository.GetActiveConfigurationAsync(cancellationToken);
-        var marker = $"Mission-{request.MissionFileId}";
         var amount = config?.MissionAllowanceAmount ?? 0;
+        if (amount <= 0)
+            return;
 
-        if (amount != 0)
-        {
-            await repository.AddAsync(new PayrollAdjustment
-            {
-                EmployeeId = request.EmployeeId,
-                Amount = amount,
-                AdjustmentReason = $"بدل ابتعاث — {request.Destination} — {marker}"
-            }, cancellationToken);
-        }
+        var reference = PayrollAdjustmentReferences.MissionAllowance(request.MissionFileId);
+        if (await repository.PayrollAdjustments.AsNoTracking().AnyAsync(a => a.SourceReference == reference, cancellationToken))
+            return;
 
+        var reason = $"بدل إيفاد — {request.Destination} — القرار الإداري {request.DecisionNumber!.Trim()}";
         await repository.AddAsync(new PayrollAdjustment
         {
             EmployeeId = request.EmployeeId,
-            Amount = 0,
-            AdjustmentReason = $"مهمة — {request.Destination} — {marker}"
+            Amount = amount,
+            AdjustmentReason = reason.Length > 500 ? reason[..500] : reason,
+            // Of system origin and approved: the entity's own defaults (PLAN-54); only the manual input commands set them.
+            SourceReference = reference
         }, cancellationToken);
-
-        await repository.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await repository.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (ConcurrencyExtensions.IsUniqueViolation(ex, PayrollAdjustmentReferences.UniqueIndexName))
+        {
+            // Another delivery of the same mission's message wrote the row first: the allowance is paid once. The refused row leaves the
+            // tracker, so the consumer's receipt is saved alone.
+            repository.ClearChangeTracker();
+        }
     }
 }
 

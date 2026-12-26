@@ -26,6 +26,12 @@ public static class HrManagementRoles
 
     public const string HrMovements = "hr-movements";
     public const string HrTraining = "hr-training";
+
+    /// <summary>
+    /// PLAN-80 (D-TBH-11): the training approver — approves or rejects a nomination, a plan and a mission he did not make, enrolls an
+    /// employee directly with a written reason, and revokes a certificate. The organiser (hr-training) prepares; he decides.
+    /// </summary>
+    public const string HrTrainingApprover = "hr-training-approver";
     public const string Payroll = "payroll";
     public const string PayrollProcessor = "payroll-processor";
     public const string PayrollApprover = "payroll-approver";
@@ -88,7 +94,8 @@ public static class HrManagementRoles
         Admin, HrCore, HrCoreSupervisory, HrCoreExecutive, HrContracts, HrHealth, HrHealthClinical, HrMovements, HrTraining,
         Payroll, PayrollProcessor, PayrollApprover, PayrollPoster, PayrollReverser, IdCard, RecordsArchive, AdminLogistics,
         ItInfra, DevAnalytics, Compliance, AuthDirectory, FileStorage, HrManagementApprover, BranchManager, HrEmployee,
-        PlatformAdmin, Auditor, HrExamMarker, WorkflowAdmin, PolicyAuthor, PolicyApprover, ErInvestigator, ErDecisionAuthority, HrHealthDirector
+        PlatformAdmin, Auditor, HrExamMarker, WorkflowAdmin, PolicyAuthor, PolicyApprover, ErInvestigator, ErDecisionAuthority, HrHealthDirector,
+        HrTrainingApprover
     ];
 }
 

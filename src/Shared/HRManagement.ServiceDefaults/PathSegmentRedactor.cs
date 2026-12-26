@@ -16,7 +16,10 @@ public sealed class PathSegmentRedactor
 {
     public const string ConfigurationKey = "GatewayAudit:RedactedPathSegments";
     public const string Placeholder = "[redacted]";
-    public static readonly IReadOnlyList<string> DefaultPrefixes = ["/api/files/links/"];
+    /// <summary>
+    /// A File.Storage link's token, and — PLAN-80 (P-9) — a training certificate's code on its public page: each opens something by itself.
+    /// </summary>
+    public static readonly IReadOnlyList<string> DefaultPrefixes = ["/api/files/links/", "/verify/training/"];
 
     public static PathSegmentRedactor Default { get; } = new(DefaultPrefixes);
 

@@ -55,8 +55,9 @@ public class GatewayRoutingConfigurationTests
     public void Upstream_health_routes_are_not_anonymous()
     {
         // SEC-001 (PLAN-35): an "Anonymous" YARP policy adds AllowAnonymous metadata, and GatewayPathAuthorizationMiddleware
-        // then skips its GatewayDashboard check, so /health/upstreams/* answered 200 to anyone (snapshot 544ba7a). Only the
-        // public careers site may be anonymous.
+        // then skips its GatewayDashboard check, so /health/upstreams/* answered 200 to anyone (snapshot 544ba7a). Only two routes
+        // may be anonymous: the public careers site (HCM-030, citizens apply with no account) and — PLAN-80 (P-9, D-TBH-10) — the
+        // public verification of a training certificate by its code (a stranger checks a certificate with no account).
         var config = LoadGatewayConfiguration();
         var routes = config.GetSection("ReverseProxy:Routes").GetChildren().ToList();
 
@@ -69,7 +70,7 @@ public class GatewayRoutingConfigurationTests
             .Where(r => string.Equals(r["AuthorizationPolicy"], "Anonymous", StringComparison.OrdinalIgnoreCase))
             .Select(r => r.Key)
             .ToList();
-        Assert.Equal(["careers-public"], anonymous);
+        Assert.Equal(["careers-public", "training-certificate-verify"], anonymous);
     }
 
     [Fact]
@@ -132,6 +133,30 @@ public class GatewayRoutingConfigurationTests
         var config = LoadGatewayConfiguration();
         var catalog = new GatewayModuleCatalog(config);
         Assert.Equal(14, catalog.Modules.Count);
+    }
+
+    /// <summary>
+    /// PLAN-80 (P-9): the public verification is one exact address — <c>/verify/training/{code}</c>, GET only, no catch-all — to HR.Training,
+    /// anonymous, under its own rate limit per client address.
+    /// </summary>
+    [Fact]
+    public void The_public_verification_route_is_anonymous_exact_get_only_and_limited()
+    {
+        var config = LoadGatewayConfiguration();
+        var route = config.GetSection($"ReverseProxy:Routes:{GatewayUpstreamCookieForwarding.PublicVerifyRouteId}");
+        Assert.True(route.Exists());
+        Assert.Equal("Anonymous", route["AuthorizationPolicy"]);
+        Assert.Equal("hr-training-cluster", route["ClusterId"]);
+        Assert.Equal("/verify/training/{code}", route["Match:Path"]);
+        Assert.Equal(["GET"], route.GetSection("Match:Methods").GetChildren().Select(m => m.Value));
+        Assert.Equal(HRManagement.Gateway.Services.GatewayRateLimiting.PublicVerifyPolicyName, route["RateLimiterPolicy"]);
+        Assert.False(route.GetSection("Transforms").Exists());
+        var verifyRoutes = config.GetSection("ReverseProxy:Routes").GetChildren()
+            .Where(r => (r["Match:Path"] ?? "").StartsWith("/verify", StringComparison.OrdinalIgnoreCase))
+            .Select(r => r.Key)
+            .ToList();
+        Assert.Equal([GatewayUpstreamCookieForwarding.PublicVerifyRouteId], verifyRoutes);
+        Assert.DoesNotContain("catch-all", route["Match:Path"] ?? "", StringComparison.Ordinal);
     }
 
     [Fact]

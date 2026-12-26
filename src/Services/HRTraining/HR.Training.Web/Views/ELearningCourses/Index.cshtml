@@ -1,9 +1,13 @@
 @model IReadOnlyList<HR.Training.Domain.Entities.ELearningCourse>
-@{ ViewData["Title"] = "دورات التعلّم الإلكتروني"; }
+@inject IAuthorizationService Authz
+@{
+    ViewData["Title"] = "دورات التعلّم الإلكتروني";
+    var mayWrite = (await Authz.AuthorizeAsync(User, HrManagementPolicies.HrTrainingWrite)).Succeeded;
+}
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
         <h3 class="card-title mb-0">التعلّم الإلكتروني</h3>
-        <a asp-action="Create" class="btn btn-primary btn-sm">دورة جديدة</a>
+        @if (mayWrite) { <a asp-action="Create" class="btn btn-primary btn-sm">دورة جديدة</a> }
     </div>
     <div class="card-body p-0">
         <table class="table table-striped mb-0">
@@ -13,7 +17,7 @@
                 {
                     <tr>
                         <td>@x.Code</td>
-                        <td>@x.TitleAr</td>
+                        <td>@x.TitleAr @if (x.ArchivedAt is not null) { <span class="badge bg-dark ms-1">@HR.Training.Domain.Services.TrainingArchive.ArchivedMark</span> }</td>
                         <td>@(x.Category ?? "—")</td>
                         <td>@x.EstimatedHours</td>
                         <td>@(x.IsPublished ? "منشورة" : "مسودة")</td>

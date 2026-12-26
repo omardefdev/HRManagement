@@ -67,6 +67,12 @@ namespace HR.Training.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("ArchivedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ArchivedBy")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Category")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
@@ -270,12 +276,28 @@ namespace HR.Training.Infrastructure.Migrations
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("DecidedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly?>("DecisionDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("DecisionNumber")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<string>("Destination")
                         .IsRequired()
                         .HasColumnType("text");
 
                     b.Property<string>("Documents")
                         .HasColumnType("jsonb");
+
+                    b.Property<Guid?>("EditedBy")
+                        .HasColumnType("uuid");
 
                     b.Property<Guid>("EmployeeId")
                         .HasColumnType("uuid");
@@ -285,6 +307,16 @@ namespace HR.Training.Infrastructure.Migrations
 
                     b.Property<string>("Purpose")
                         .HasColumnType("text");
+
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ReviewedBy")
+                        .HasColumnType("uuid");
 
                     b.Property<string>("Sponsor")
                         .HasColumnType("text");
@@ -304,6 +336,12 @@ namespace HR.Training.Infrastructure.Migrations
                     b.Property<Guid?>("UpdatedBy")
                         .HasColumnType("uuid");
 
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
                     b.HasKey("Id");
 
                     b.HasIndex("EmployeeId");
@@ -315,6 +353,12 @@ namespace HR.Training.Infrastructure.Migrations
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ArchivedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ArchivedBy")
                         .HasColumnType("uuid");
 
                     b.Property<string>("Code")
@@ -352,6 +396,109 @@ namespace HR.Training.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("QualificationCodes");
+                });
+
+            modelBuilder.Entity("HR.Training.Domain.Entities.TrainingCertificate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("CourseCode")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid>("CourseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CourseTitleAr")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("EnrollmentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("HolderMaskedName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime>("IssuedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("LegacyNumber")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("RevocationReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("RevokedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("Score")
+                        .HasColumnType("numeric");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.HasIndex("EmployeeId");
+
+                    b.HasIndex("LegacyNumber");
+
+                    b.HasIndex("Kind", "EnrollmentId")
+                        .IsUnique();
+
+                    b.ToTable("TrainingCertificates");
+                });
+
+            modelBuilder.Entity("HR.Training.Domain.Entities.TrainingCertificateCode", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<Guid>("AgencyId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Code");
+
+                    b.ToTable("TrainingCertificateCodes", (string)null);
                 });
 
             modelBuilder.Entity("HR.Training.Domain.Entities.TrainingChecklist", b =>
@@ -416,6 +563,12 @@ namespace HR.Training.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("ArchivedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ArchivedBy")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasColumnType("text");
@@ -430,6 +583,9 @@ namespace HR.Training.Infrastructure.Migrations
                         .HasColumnType("text");
 
                     b.Property<int>("DurationDays")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("PassMark")
                         .HasColumnType("integer");
 
                     b.Property<Guid?>("ProviderId")
@@ -467,6 +623,9 @@ namespace HR.Training.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<int?>("Basis")
+                        .HasColumnType("integer");
+
                     b.Property<string>("CancellationReason")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
@@ -490,14 +649,24 @@ namespace HR.Training.Infrastructure.Migrations
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("DirectReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
                     b.Property<Guid>("EmployeeId")
                         .HasColumnType("uuid");
 
                     b.Property<DateTime>("EnrolledAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("EnrolledBy")
+                        .HasColumnType("uuid");
+
                     b.Property<decimal?>("FinalScore")
                         .HasColumnType("numeric");
+
+                    b.Property<Guid?>("NominationId")
+                        .HasColumnType("uuid");
 
                     b.Property<int>("Status")
                         .HasColumnType("integer");
@@ -511,9 +680,20 @@ namespace HR.Training.Infrastructure.Migrations
                     b.Property<Guid?>("UpdatedBy")
                         .HasColumnType("uuid");
 
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CourseId");
+
+                    b.HasIndex("TenantId", "CourseId", "EmployeeId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_TrainingEnrollments_OpenPerEmployeeCourse")
+                        .HasFilter("\"Status\" IN (0, 1)");
 
                     b.ToTable("TrainingEnrollments");
                 });
@@ -529,6 +709,12 @@ namespace HR.Training.Infrastructure.Migrations
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("DecidedBy")
+                        .HasColumnType("uuid");
 
                     b.Property<Guid>("EmployeeId")
                         .HasColumnType("uuid");
@@ -550,6 +736,12 @@ namespace HR.Training.Infrastructure.Migrations
 
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
 
                     b.HasKey("Id");
 
@@ -580,6 +772,9 @@ namespace HR.Training.Infrastructure.Migrations
                     b.Property<Guid?>("CreatedBy")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("EditedBy")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid?>("OrgUnitId")
                         .HasColumnType("uuid");
 
@@ -598,6 +793,12 @@ namespace HR.Training.Infrastructure.Migrations
                     b.Property<int>("Year")
                         .HasColumnType("integer");
 
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Year", "OrgUnitId");
@@ -609,6 +810,12 @@ namespace HR.Training.Infrastructure.Migrations
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ArchivedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ArchivedBy")
                         .HasColumnType("uuid");
 
                     b.Property<string>("ContactInfo")
@@ -1011,7 +1218,7 @@ namespace HR.Training.Infrastructure.Migrations
                     b.HasOne("HR.Training.Domain.Entities.ELearningCourse", "ELearningCourse")
                         .WithMany("Modules")
                         .HasForeignKey("ELearningCourseId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("ELearningCourse");
@@ -1022,7 +1229,7 @@ namespace HR.Training.Infrastructure.Migrations
                     b.HasOne("HR.Training.Domain.Entities.LearningEnrollment", "LearningEnrollment")
                         .WithOne("Certificate")
                         .HasForeignKey("HR.Training.Domain.Entities.LearningCertificate", "LearningEnrollmentId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("LearningEnrollment");
@@ -1033,7 +1240,7 @@ namespace HR.Training.Infrastructure.Migrations
                     b.HasOne("HR.Training.Domain.Entities.ELearningCourse", "ELearningCourse")
                         .WithMany("Enrollments")
                         .HasForeignKey("ELearningCourseId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("ELearningCourse");
@@ -1044,7 +1251,7 @@ namespace HR.Training.Infrastructure.Migrations
                     b.HasOne("HR.Training.Domain.Entities.CourseModule", "CourseModule")
                         .WithMany("Lessons")
                         .HasForeignKey("CourseModuleId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("CourseModule");
@@ -1093,7 +1300,7 @@ namespace HR.Training.Infrastructure.Migrations
                     b.HasOne("HR.Training.Domain.Entities.TrainingEnrollment", "Enrollment")
                         .WithOne("Result")
                         .HasForeignKey("HR.Training.Domain.Entities.TrainingResult", "EnrollmentId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Enrollment");

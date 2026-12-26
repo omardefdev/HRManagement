@@ -44,10 +44,3 @@ public static class TrainingChecklistDefaults
         item.EvidenceRef = evidence.Trim();
     }
 }
-
-public static class CertificateVerificationRules
-{
-    public static bool IsValidFormat(string? certificateNo) =>
-        !string.IsNullOrWhiteSpace(certificateNo)
-        && certificateNo.Trim().StartsWith("CERT-", StringComparison.OrdinalIgnoreCase);
-}

@@ -11,12 +11,14 @@ spec:
       containers:
         - name: app
           env:
+            - name: Integration__HrCoreBaseUrl
+              value: http://hr-core-web:8080
             - name: Integration__FileStorageBaseUrl
               value: http://file-storage-web:8080
             - name: ServiceIdentity__ClientId
               value: svc-hr-training
             - name: ServiceIdentity__Scope
-              value: file-storage.references
+              value: file-storage.references hr-core.lookup
             - name: ServiceIdentity__ClientSecret
               valueFrom:
                 secretKeyRef:

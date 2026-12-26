@@ -1,9 +1,18 @@
 @model IReadOnlyList<HR.Training.Domain.Entities.TrainingEnrollment>
-@{ ViewData["Title"] = "تسجيلات التدريب"; }
+@inject IAuthorizationService Authz
+@{
+    ViewData["Title"] = "تسجيلات التدريب";
+    var mayWrite = (await Authz.AuthorizeAsync(User, HrManagementPolicies.HrTrainingWrite)).Succeeded;
+    var mayApprove = (await Authz.AuthorizeAsync(User, HrManagementPolicies.HrTrainingApprove)).Succeeded;
+}
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
         <h3 class="card-title mb-0">التسجيلات</h3>
-        <a asp-action="Create" class="btn btn-primary btn-sm">تسجيل جديد</a>
+        <div class="d-flex gap-2">
+            @* PLAN-80 (P-5): the organiser nominates; the direct enrollment, with its reason, is the approver's. *@
+            @if (mayWrite) { <a asp-controller="TrainingNominations" asp-action="Create" class="btn btn-primary btn-sm">ترشيح جديد</a> }
+            @if (mayApprove) { <a asp-action="Create" class="btn btn-outline-primary btn-sm">تسجيل مباشر</a> }
+        </div>
     </div>
     <div class="card-body p-0">
         <table class="table table-striped mb-0">
@@ -18,15 +27,14 @@
                         <td>@(x.Result != null ? x.Result.Score.ToString() : "—")</td>
                         <td>
                             <a asp-action="Details" asp-route-id="@x.Id" class="btn btn-outline-info btn-xs">تفاصيل</a>
-                            @if (x.Result == null)
+                            @if (x.Result == null && mayWrite && (x.Status == HR.Training.Domain.Enums.EnrollmentStatus.Enrolled || x.Status == HR.Training.Domain.Enums.EnrollmentStatus.Attended))
                             {
                                 <a asp-action="Complete" asp-route-id="@x.Id" class="btn btn-sm btn-success">إتمام</a>
                             }
                         </td>
                     </tr>
                 }
-                @if (!Model.Any()) { <tr><td colspan="5" class="text-center text-muted py-4">لا تسجيلات</td></tr> }
-            @if (!(Model).Any())
+            @if (!Model.Any())
                 {
                     <tr><td colspan="5"><partial name="_HrEmptyState" model="@("لا توجد سجلات لعرضها.")" /></td></tr>
                 }

@@ -28,7 +28,8 @@ public sealed class MassAssignmentArchitectureTests
         // the Create and Edit forms of the grades and the salary scales (PayGradeChangeViewModel, SalaryScaleChangeViewModel).
         // 11 until PLAN-56 removed the manual salary line (`PayrollRuns.AddSalaryLine`): a manual change is an approved adjustment.
         ["payroll"] = 6,
-        ["hr-training"] = 14,
+        // 14 until PLAN-80 (P-4, P-5): every form of hr-training takes an input model (TrainingInputs, DirectEnrollmentInput).
+        ["hr-training"] = 0,
         ["it-infra"] = 14,
         ["dev-analytics"] = 12,
         ["records-archive"] = 12,

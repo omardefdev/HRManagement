@@ -12,6 +12,12 @@ public interface IMissionApproved
 
     Guid? TenantId => null;
 
+    /// <summary>PLAN-80 (P-6, REL-004 additive): the administrative decision's number; set by HR.Training from PLAN-80, null before.</summary>
+    string? DecisionNumber => null;
+
+    /// <summary>PLAN-80 (P-6, REL-004 additive): the administrative decision's day; set by HR.Training from PLAN-80, null before.</summary>
+    DateOnly? DecisionDate => null;
+
 
     int SchemaVersion => 1;
 }

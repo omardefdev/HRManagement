@@ -433,6 +433,23 @@
       "enabled": true
     },
     {
+      "id": "a-training-approver",
+      "username": "acc-a-training-approver",
+      "passwordEnv": "ACCEPTANCE_A_TRAINING_APPROVER_PASSWORD",
+      "roles": [
+        "hr-training-approver"
+      ],
+      "tenantCode": "AGENCY-A",
+      "tenantId": "a0000001-0000-4000-8000-000000000001",
+      "employeeSiteCode": "HQ",
+      "employeeOrdinal": 56,
+      "purpose": "PLAN-80 (D-TBH-11): the training approver of AC-TBH-80 - approves or rejects the nominations, plans and missions acc-a-training prepares, enrolls directly with a reason and revokes a certificate; holds no other role",
+      "scenarios": [
+        "AC-TBH-80"
+      ],
+      "enabled": true
+    },
+    {
       "id": "a-clinician-br1",
       "username": "acc-a-clinician-br1",
       "passwordEnv": "ACCEPTANCE_A_CLINICIAN_BR1_PASSWORD",

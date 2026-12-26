@@ -1,25 +1,25 @@
 @model HR.Training.Domain.Entities.TrainingCourse
+@inject IAuthorizationService Authz
 @{ ViewData["Title"] = "تفاصيل الدورة"; }
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
         <h3 class="card-title mb-0">@Model.TitleAr</h3>
         <div>
-            <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-outline-primary btn-sm">تعديل</a>
-            <form asp-action="Delete" asp-route-id="@Model.Id" method="post" class="d-inline"
-                  data-hr-confirm="حذف الدورة؟"
-                  data-hr-confirm-title="تأكيد الحذف"
-                  data-hr-confirm-variant="danger"
-                  data-hr-confirm-label="حذف">@Html.AntiForgeryToken()<button type="submit" class="btn btn-outline-danger btn-sm">حذف</button></form>
+            @if (Model.ArchivedAt is null && (await Authz.AuthorizeAsync(User, HrManagementPolicies.HrTrainingWrite)).Succeeded) { <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-outline-primary btn-sm">تعديل</a> }
+            <partial name="_ArchiveControls" model="@((Model.Id, Model.ArchivedAt, "الدورة"))" />
             <a asp-action="Index" class="btn btn-secondary btn-sm">القائمة</a>
         </div>
     </div>
     <div class="card-body">
+        @if (Model.ArchivedAt is not null) { <div class="alert alert-secondary">@HR.Training.Domain.Services.TrainingArchive.ArchivedMark — @Html.HrDateTime(Model.ArchivedAt) — @Html.HrUserName(Model.ArchivedBy)</div> }
+        @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
         @if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
         <table class="table table-borderless table-sm w-auto">
             <tr><th>الكود</th><td>@Model.Code</td></tr>
             <tr><th>الاسم بالإنكليزي</th><td>@(Model.TitleEn ?? "—")</td></tr>
             <tr><th>المدة</th><td>@Model.DurationDays أيام</td></tr>
             <tr><th>المزود</th><td>@(Model.Provider?.Name ?? "—")</td></tr>
+            <tr><th>درجة النجاح</th><td>@HR.Training.Domain.Services.TrainingPassMark.For(Model.PassMark) من 100@(Model.PassMark is null ? " (الافتراضية)" : "")</td></tr>
             @if (!string.IsNullOrEmpty(Model.Description)) { <tr><th>الوصف</th><td>@Model.Description</td></tr> }
         </table>
         @if (Model.Enrollments.Any())

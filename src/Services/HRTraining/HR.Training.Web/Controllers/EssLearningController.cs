@@ -2,10 +2,9 @@ using HR.Training.Domain.Entities;
 using HR.Training.Domain.Enums;
 using HR.Training.Domain.Services;
 using HR.Training.Infrastructure.Data;
-using HRManagement.MessageContracts.Events;
+using HR.Training.Infrastructure.Services;
 using HRManagement.ServiceDefaults;
 using HRManagement.SharedKernel.ViewModels;
-using MassTransit;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -17,7 +16,7 @@ namespace HR.Training.Web.Controllers;
 [Route("[controller]")]
 // PLAN-51 (§4, P-6): replaces the module filter's name list; it names the class policy every action here already requires.
 [ModulePolicyOverride(HrManagementPolicies.ModuleEss)]
-public class EssLearningController(TrainingDbContext db, IPublishEndpoint publish) : Controller
+public class EssLearningController(TrainingDbContext db, TrainingCertificateService certificates) : Controller
 {
     [HttpGet("")]
     [HttpGet("Index")]
@@ -25,7 +24,7 @@ public class EssLearningController(TrainingDbContext db, IPublishEndpoint publis
     {
         var employeeId = HrOrgScopeVisibility.GetEmployeeId(User);
         var courses = await db.ELearningCourses
-            .Where(c => c.IsPublished)
+            .Where(c => c.IsPublished && c.ArchivedAt == null)
             .OrderBy(c => c.TitleAr)
             .AsNoTracking()
             .Take(SearchFilterBase.MaxPageSize)
@@ -49,7 +48,7 @@ public class EssLearningController(TrainingDbContext db, IPublishEndpoint publis
         if (employeeId is null) return Forbid();
 
         var course = await db.ELearningCourses.FindAsync(courseId);
-        if (course is null || !course.IsPublished)
+        if (course is null || !course.IsPublished || course.ArchivedAt is not null)
         {
             TempData["Error"] = "الدورة غير متاحة";
             return RedirectToAction(nameof(Index));
@@ -79,11 +78,16 @@ public class EssLearningController(TrainingDbContext db, IPublishEndpoint publis
 
         var enrollments = await db.LearningEnrollments
             .Include(e => e.ELearningCourse)
-            .Include(e => e.Certificate)
             .Where(e => e.EmployeeId == employeeId.Value)
             .OrderByDescending(e => e.EnrolledAt)
             .Take(SearchFilterBase.MaxPageSize)
             .AsNoTracking()
+            .ToListAsync();
+        // PLAN-80 (P-8): the employee's certificates are the register's.
+        var ids = enrollments.Select(e => e.Id).ToList();
+        ViewBag.CertifiedEnrollmentIds = await db.TrainingCertificates.AsNoTracking()
+            .Where(c => c.Kind == CertificateKind.ELearning && ids.Contains(c.EnrollmentId) && c.EmployeeId == employeeId.Value)
+            .Select(c => c.EnrollmentId)
             .ToListAsync();
         return View(enrollments);
     }
@@ -97,49 +101,41 @@ public class EssLearningController(TrainingDbContext db, IPublishEndpoint publis
 
         var enrollment = await db.LearningEnrollments
             .Include(e => e.ELearningCourse)
-            .Include(e => e.Certificate)
             .FirstOrDefaultAsync(e => e.Id == enrollmentId && e.EmployeeId == employeeId.Value);
         if (enrollment is null) return NotFound();
 
         enrollment.ProgressPercent = LearningCompletionRules.ClampProgress(progressPercent);
         enrollment.Status = LearningCompletionRules.StatusFor(enrollment.ProgressPercent);
 
-        if (LearningCompletionRules.IsComplete(enrollment.ProgressPercent))
-        {
-            enrollment.CompletedAt ??= DateTime.UtcNow;
-            if (enrollment.Certificate is null)
-            {
-                var completedOn = DateOnly.FromDateTime(enrollment.CompletedAt!.Value);
-                db.LearningCertificates.Add(new LearningCertificate
-                {
-                    LearningEnrollmentId = enrollment.Id,
-                    CertificateNo = LearningCompletionRules.GenerateCertificateNumber(
-                        enrollment.ELearningCourse?.Code ?? "CRS", enrollment.EmployeeId, completedOn),
-                    IssuedAt = enrollment.CompletedAt!.Value
-                });
-                TempData["Success"] = "أكملت الدورة وتم إصدار شهادتك";
-            }
-
-            await publish.Publish<ITrainingCompleted>(new
-            {
-                EmployeeId = enrollment.EmployeeId,
-                CourseId = enrollment.ELearningCourseId,
-                Score = 100m,
-                CertificateFileId = (Guid?)null,
-                CompletedAt = enrollment.CompletedAt!.Value,
-                CourseTitleAr = enrollment.ELearningCourse?.TitleAr,
-                CourseCode = enrollment.ELearningCourse?.Code,
-                SourceSystem = "HR.Training.EssLearning",
-                SchemaVersion = 3
-            });
-        }
-        else
+        if (!LearningCompletionRules.IsComplete(enrollment.ProgressPercent))
         {
             enrollment.CompletedAt = null;
+            await db.SaveChangesAsync();
+            TempData["Success"] = "تم تحديث نسبة الإنجاز";
+            return RedirectToAction(nameof(MyLearning));
         }
 
-        await db.SaveChangesAsync();
-        TempData["Success"] ??= "تم تحديث نسبة الإنجاز";
+        enrollment.CompletedAt ??= DateTime.UtcNow;
+        // PLAN-80 (P-8): the first completion issues the certificate and its one message; a later post of 100 % issues and publishes nothing.
+        if (await certificates.OfAsync(CertificateKind.ELearning, enrollment.Id) is not null)
+        {
+            await db.SaveChangesAsync();
+            TempData["Success"] = "تم تحديث نسبة الإنجاز";
+            return RedirectToAction(nameof(MyLearning));
+        }
+
+        var holder = await certificates.MaskedHolderAsync(enrollment.EmployeeId);
+        if (holder is null)
+        {
+            TempData["Error"] = TrainingCertificateService.HolderUnavailable;
+            return RedirectToAction(nameof(MyLearning));
+        }
+
+        await certificates.IssueAsync(new CertificateRequest(
+            CertificateKind.ELearning, enrollment.Id, enrollment.EmployeeId, enrollment.ELearningCourseId,
+            enrollment.ELearningCourse?.TitleAr ?? string.Empty, enrollment.ELearningCourse?.Code, 100m, enrollment.CompletedAt.Value,
+            SourceSystem: "HR.Training.EssLearning"), holder);
+        TempData["Success"] = "أكملت الدورة وتم إصدار شهادتك";
         return RedirectToAction(nameof(MyLearning));
     }
 
@@ -151,10 +147,12 @@ public class EssLearningController(TrainingDbContext db, IPublishEndpoint publis
 
         var enrollment = await db.LearningEnrollments
             .Include(e => e.ELearningCourse)
-            .Include(e => e.Certificate)
             .AsNoTracking()
             .FirstOrDefaultAsync(e => e.Id == enrollmentId && e.EmployeeId == employeeId.Value);
-        if (enrollment?.Certificate is null) return NotFound();
+        if (enrollment is null) return NotFound();
+        var certificate = await certificates.OfAsync(CertificateKind.ELearning, enrollment.Id);
+        if (certificate is null || certificate.EmployeeId != employeeId.Value) return NotFound();
+        ViewBag.Certificate = certificate;
         return View(enrollment);
     }
 }

@@ -1,9 +1,13 @@
 @model IReadOnlyList<HR.Training.Domain.Entities.TrainingCourse>
-@{ ViewData["Title"] = "الدورات التدريبية"; }
+@inject IAuthorizationService Authz
+@{
+    ViewData["Title"] = "الدورات التدريبية";
+    var mayWrite = (await Authz.AuthorizeAsync(User, HrManagementPolicies.HrTrainingWrite)).Succeeded;
+}
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
         <h3 class="card-title mb-0">الدورات</h3>
-        <a asp-action="Create" class="btn btn-primary btn-sm">إضافة دورة</a>
+        @if (mayWrite) { <a asp-action="Create" class="btn btn-primary btn-sm">إضافة دورة</a> }
     </div>
     <div class="card-body p-0">
         <table class="table table-striped mb-0">
@@ -13,7 +17,7 @@
                 {
                     <tr>
                         <td>@x.Code</td>
-                        <td>@x.TitleAr</td>
+                        <td>@x.TitleAr @if (x.ArchivedAt is not null) { <span class="badge bg-dark ms-1">@HR.Training.Domain.Services.TrainingArchive.ArchivedMark</span> }</td>
                         <td>@x.DurationDays</td>
                         <td>@(x.Provider?.Name ?? "—")</td>
                         <td><a asp-action="Details" asp-route-id="@x.Id" class="btn btn-outline-info btn-xs">تفاصيل</a></td>

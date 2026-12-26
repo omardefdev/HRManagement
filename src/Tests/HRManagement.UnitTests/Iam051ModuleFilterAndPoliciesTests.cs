@@ -128,7 +128,8 @@ public sealed class Iam051ModuleFilterAndPoliciesTests
     [Theory]
     [InlineData(HrManagementPolicies.HrContractsWrite, HrManagementRoles.HrContracts, HrManagementRoles.HrManagementApprover)]
     [InlineData(HrManagementPolicies.HrTrainingWrite, HrManagementRoles.HrTraining, HrManagementRoles.HrCore)]
-    [InlineData(HrManagementPolicies.HrTrainingApprove, HrManagementRoles.HrTraining, HrManagementRoles.HrEmployee)]
+    // PLAN-80 (P-4, D-TBH-11): the approver is another person in another role — hr-training prepares and no longer passes it.
+    [InlineData(HrManagementPolicies.HrTrainingApprove, HrManagementRoles.HrTrainingApprover, HrManagementRoles.HrTraining)]
     [InlineData(HrManagementPolicies.IdCardApprove, HrManagementRoles.IdCard, HrManagementRoles.HrCore)]
     [InlineData(HrManagementPolicies.RecordsArchiveApprove, HrManagementRoles.RecordsArchive, HrManagementRoles.Compliance)]
     [InlineData(HrManagementPolicies.DevAnalyticsWrite, HrManagementRoles.PlatformAdmin, HrManagementRoles.HrCore)]

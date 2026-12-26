@@ -18,6 +18,11 @@ public class TrainingPlan : AuditableEntity
     [Column(TypeName = "jsonb")]
     public string? PlannedCourses { get; set; }
 
+    /// <summary>PLAN-80 (P-4): who last prepared the plan's content (its creation or its last edit) — never its approver.</summary>
+    [Display(Name = "آخر من أعدّها")]
+    public Guid? EditedBy { get; set; }
+
+    /// <summary>PLAN-80 (P-4): the approving user's id (the session's). Before PLAN-80 an empty id.</summary>
     [Display(Name = "المعتمد")]
     public Guid? ApprovedBy { get; set; }
 

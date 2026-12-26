@@ -30,7 +30,8 @@ public class PayrollConfigurationsController(
     PayrollDbContext db,
     IMediator mediator,
     IPayrollRepository repository,
-    IPayrollCalendar calendar) : Controller
+    IPayrollCalendar calendar,
+    Microsoft.Extensions.Options.IOptions<Payroll.Application.Options.MissionAllowanceOptions> missionAllowance) : Controller
 {
     public async Task<IActionResult> Index(string? q, bool? isActive, PayrollConfigPublicationStatus? publicationStatus)
     {
@@ -75,7 +76,13 @@ public class PayrollConfigurationsController(
             .Where(a => a.PayrollConfigurationId == id && a.Status == "Active")
             .OrderByDescending(a => a.AttestedAt)
             .FirstOrDefaultAsync();
-        return new PayrollFrameworkDetailsViewModel { Version = config, Attestation = attestation, Refusal = refusal };
+        return new PayrollFrameworkDetailsViewModel
+        {
+            Version = config,
+            Attestation = attestation,
+            Refusal = refusal,
+            MissionAllowancesEnabled = missionAllowance.Value.AllowancesEnabled
+        };
     }
 
     // ------------------------------------------------------------------ create (PLAN-54 §1)
