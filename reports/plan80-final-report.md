@@ -98,8 +98,12 @@ hr-training-approver**; `M` = the module's door (before: hr-admin, hr-training; 
   cookie (a first-start race, the file readable a minute later); the second, with no reset, came up (≈20 min, verification Pass: 81 users,
   72 directory entries).
 - **AC-TBH-80 once: 5/5** (1 min 10 s). No certificate code in its evidence. Then `down -v`; nothing committed rewritten.
-- **Before the push:** see `artifacts/plan80/after-push.md` for the logs; the results are in the PR's text below the line if a step
-  answered other than green.
+- **Before the push** (on the release branch's HEAD): the Release build `-warnaserror` (0 warnings); the unit suite whole and alone
+  **8846/8846** (its first run's test host crashed after 5247 passed, with no failure; the rerun with `--blame-crash` passed whole); the
+  architecture project 459/459; the format check; this plan's integration tests and the suites of what it changed with
+  `RUN_TESTCONTAINERS=true` (Tbh080, Ops069, CrossTenantRls, Pay054, Gateway, MassTransitConsumerTests, Fun004, Rel004: 94/94); gitleaks,
+  actionlint, forbidden, nonprod; the locked restore; the scan for known vulnerabilities; the MassTransit InMemory step (737 passed,
+  4 skipped).
 
 ## Where this prompt departed from the plan — outcomes
 
