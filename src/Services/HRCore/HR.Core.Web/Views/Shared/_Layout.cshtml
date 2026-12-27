@@ -31,7 +31,7 @@
     else if (HR.Core.Web.Services.RecruitmentAppealAccess.IsComplianceOnly(User))
     {
         @* HCM-028 (F5): the compliance reviewer only reaches the appeal pages and the work inbox. *@
-        <li class="nav-header">نواة الموارد البشرية (HR.Core)</li>
+        <li class="nav-header">نواة الموارد البشرية</li>
         <li class="nav-item"><a asp-controller="WorkInbox" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-inbox"></i><p>صندوق العمل</p></a></li>
         <li class="nav-item"><a asp-controller="RecruitmentAppeals" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-gavel"></i><p>استئنافات التوظيف</p></a></li>
         @await Html.PartialAsync("_HrModuleNav")
@@ -44,7 +44,7 @@
     }
     else
     {
-    <li class="nav-header">نواة الموارد البشرية (HR.Core)</li>
+    <li class="nav-header">نواة الموارد البشرية</li>
 
     <li class="nav-item">
         <a asp-controller="Dashboard" asp-action="Index" class="nav-link">
@@ -122,7 +122,7 @@
         <li class="nav-item"><a asp-controller="RecruitmentAppeals" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-gavel"></i><p>استئنافات التوظيف</p></a></li>
     }
 
-    <li class="nav-header">الملاك والمناصب (EST-001)</li>
+    <li class="nav-header">الملاك والمناصب</li>
     <li class="nav-item"><a asp-controller="JobCatalog" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-book"></i><p>دليل الوظائف</p></a></li>
     <li class="nav-item"><a asp-controller="FundedPositions" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-chair"></i><p>المناصب الممولة</p></a></li>
     <li class="nav-item"><a asp-controller="EstablishmentChanges" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-clipboard-check"></i><p>طلبات تغيير الملاك</p></a></li>
@@ -168,7 +168,7 @@
     <li class="nav-item">
         <a asp-controller="ReferenceCatalog" asp-action="Index" asp-route-kind="Grade" class="nav-link">
             <i class="nav-icon fas fa-database"></i>
-            <p>المرجع الوطني (MDM)</p>
+            <p>المرجع الوطني</p>
         </a>
     </li>
 

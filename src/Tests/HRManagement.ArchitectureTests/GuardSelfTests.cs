@@ -441,7 +441,7 @@ public sealed class GuardSelfTests
 
     [Fact]
     public void An_internal_code_shown_as_secondary_text_is_not_part_of_the_label() =>
-        Assert.Empty(UiRules("<h3>المناصب الممولة <span class=\"hr-internal-code\">EST-001</span></h3>"));
+        Assert.Empty(UiRules("<label>الحد الأعلى للبدل <span class=\"hr-internal-code\">allowance.cap.max</span></label>"));
 
     [Theory]
     [InlineData("<span class=\"badge\">@requisition.Status</span>")]
@@ -589,4 +589,52 @@ public sealed class GuardSelfTests
         // An override that names the module's own door admits nobody from outside: no entry is needed.
         Assert.Empty(Reach(page with { ClassOverride = "Module.Payroll" }, linked));
     }
+
+    // --- PLAN-84 (P-10): the English that was left ---
+
+    [Theory]
+    [InlineData("@foreach (FundedPositionStatus s in Enum.GetValues<FundedPositionStatus>()) { <option value=\"@s\">@s</option> }")]
+    [InlineData("@foreach (var t in Enum.GetValues<EstablishmentChangeType>()) { if (x) { <option value=\"@t\" selected>@t</option> } }")]
+    [InlineData("@foreach (var k in Enum.GetValues(typeof(CatalogKind))) { <li>@k</li> }")]
+    public void A_loop_variable_over_an_enum_printed_raw_is_found(string planted) =>
+        Assert.Contains(InterfaceTextScanner.RawEnumLoop, UiRules(planted));
+
+    [Theory]
+    [InlineData("@foreach (FundedPositionStatus s in Enum.GetValues<FundedPositionStatus>()) { <option value=\"@s\">@Html.HrEnumDisplay(s)</option> }")]
+    [InlineData("@foreach (var k in Enum.GetValues(typeof(CatalogKind))) { <a asp-route-kind=\"@k\" data-x=\"@k\">رابط</a> }")]
+    public void A_loop_variable_through_the_helper_or_in_an_attribute_passes(string view) =>
+        Assert.DoesNotContain(InterfaceTextScanner.RawEnumLoop, UiRules(view));
+
+    private const string LayoutPath = "src/Services/HRCore/HR.Core.Web/Views/Shared/_Layout.cshtml";
+
+    [Theory]
+    [InlineData("<li class=\"nav-header\">نواة الموارد البشرية (HR.Core)</li>")]
+    [InlineData("<li class=\"nav-item\"><a asp-controller=\"X\" class=\"nav-link\"><i class=\"nav-icon fas fa-x\"></i><p>المرجع الوطني (MDM)</p></a></li>")]
+    [InlineData("<li><a class=\"dropdown-item\" href=\"/ui/x\"><i class=\"fas fa-x\"></i> Payroll review</a></li>")]
+    public void A_latin_word_in_a_menu_is_found(string planted) =>
+        Assert.Contains(InterfaceTextScanner.EnglishNav, UiRules(planted, LayoutPath));
+
+    [Theory]
+    [InlineData("<li class=\"nav-header\">نواة الموارد البشرية</li>")]
+    [InlineData("<li class=\"nav-item\"><a asp-controller=\"X\" class=\"nav-link\"><i class=\"nav-icon fas fa-x\"></i><p>مهام ETL</p></a></li>")]
+    [InlineData("<li><a class=\"dropdown-item\" href=\"@m.UiPath\"><i class=\"@m.IconClass\"></i> @m.TitleAr</a></li>")]
+    public void An_arabic_menu_an_abbreviation_and_a_razor_expression_pass(string view) =>
+        Assert.DoesNotContain(InterfaceTextScanner.EnglishNav, UiRules(view, LayoutPath));
+
+    [Fact]
+    public void A_menu_rule_reads_menus_only_and_a_title_rule_reads_every_view()
+    {
+        Assert.DoesNotContain(InterfaceTextScanner.EnglishNav, UiRules("<li class=\"nav-header\">Summary</li>"));
+        Assert.Contains(InterfaceTextScanner.EnglishNav, UiRules("@{ ViewData[\"Title\"] = \"استيراد موازنة (Stub)\"; }"));
+        Assert.DoesNotContain(InterfaceTextScanner.EnglishNav, UiRules("@{ ViewData[\"Title\"] = \"استيراد ملف CSV\"; }"));
+        Assert.DoesNotContain(InterfaceTextScanner.EnglishNav, UiRules("@{ ViewData[\"Title\"] = Model.Title; }"));
+    }
+
+    [Theory]
+    [InlineData("<h3>المناصب الممولة <span class=\"hr-internal-code\">EST-001</span></h3>", true)]
+    [InlineData("<label>مرجع قانوني <small class=\"text-muted hr-internal-code\">SYR-001</small></label>", true)]
+    [InlineData("<label>القاعدة <span class=\"hr-internal-code\">POL-049-SCOPE-RETIRE</span></label>", false)]
+    [InlineData("<label>القاعدة <span class=\"hr-internal-code\">max_days</span></label>", false)]
+    public void A_backlog_cards_id_as_an_internal_code_is_found(string view, bool flagged) =>
+        Assert.Equal(flagged, UiRules(view).Contains(InterfaceTextScanner.CardCode));
 }

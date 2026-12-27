@@ -968,8 +968,8 @@ button:focus:not(:focus-visible) {
     max-width: 350px;
 }
 
-/* PLAN-67 (P-5): an internal code (a card, a decision or an evidence reference) shown as secondary text, never inside the
-   user's sentence. */
+/* PLAN-67 (P-5): an internal code (a rule's key, a decision or an evidence reference) shown as secondary text, never inside the
+   user's sentence. PLAN-84 (P-10): a backlog card's id is never one of them. */
 .hr-internal-code {
     font-size: 0.75em;
     color: var(--sy-gray);
