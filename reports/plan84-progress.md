@@ -10,9 +10,9 @@ Resumed (UTC): 2026-12-27T20:28:18Z — the session restarted mid-P1 (the backgr
 | P0 start, preconditions, readings | done |
 | P1 grade vocabulary (HR.Core) | done (0f6037de) |
 | P2 pay grade from the reference | done (dc0a773c) |
-| P3 unit picker follows the branch | pending |
-| P4 links, direct entries, reach guard | pending |
-| P5 English left, three scanner rules | pending |
+| P3 unit picker follows the branch | done (9d763c93) |
+| P4 links, direct entries, reach guard | done (c5688144, e9f67a80) |
+| P5 English left, three scanner rules | done (daa99b69) |
 | P6 acceptance class, older tests, review, stack | pending |
 | P7 release, push, server, merge | pending |
 
@@ -45,6 +45,10 @@ Resumed (UTC): 2026-12-27T20:28:18Z — the session restarted mid-P1 (the backgr
 - **D-P84-3 (P-5):** `PayrollReferenceChangeApplier` takes `IPayGradeReferenceCheck` (Payroll.Application); Infrastructure's `HrCoreGradeReferenceCheck` maps `IHrCoreReferenceClient`'s three answers. The update path compares the stored code ordinally before asking. A code with `/` is escaped as `%2F`; HR.Core's routing keeps it encoded, so such a code is answered 404 — refused, fail-closed.
 - **D-P84-4 (P-13):** no IAM-053 integration test creates a grade or changes its code through the applier (they write rows directly, or update keeping `G5`/`G53`); they need no double. The unit test `Iam053ReferenceChangeTests` gets `GradeReferenceDouble.Any()`.
 
+- **D-P84-5 (P-3 recount, P-9):** the guard found three pages nobody linked that P-7 did not name — the employee's `Contacts`, `Qualifications` and `Documents` pages (`Index(employeeId)`); the employee's page now links each («عرض الكل»). Their rows name `Employees/Details.cshtml`.
+- **D-P84-6 (P-8):** seven direct entries (`HrDirectEntryCatalog`, Web.Shared): the four known ones plus `WorkInbox` «صندوق العمل», `ExamMarking` «تصحيح الامتحانات», `PolicyTemplates` «قوالب السياسات». HR.Core's layout gained a branch for a policy-only reader (shown «محرك السياسات» only); Payroll's layout shows the reviewer the review page only; Compliance's shows the authority his two pages.
+- **D-P84-7 (P-10):** the budget import's title became «استيراد موازنة (تجريبي)».
+
 ## Open issues
 
 - Disk 9.4 GB free: the build cache is pruned before P6's images.
@@ -53,4 +57,4 @@ Resumed (UTC): 2026-12-27T20:28:18Z — the session restarted mid-P1 (the backgr
 
 ## Next step
 
-P3: `under` on `GET api/lookup/org-units` (`[FromQuery, OrgScopeId(typeof(OrgScopeUnit))]`), the dependent-picker contract in `entity-pickers.js`, the position form's attributes, the `under` cases in `Ux084LookupTests`. `Ux084DemoGradesPostgresTests` is written but not run yet (runs with the Testcontainers set before the push).
+P6 step 1: search the test projects for what P1–P5 changed (the four menu texts, the two titles, the drop-down option texts, the card ids in headings, the lookups' answers, the gateway list, the pay grade form's GradeCode input) and adapt them; then P6 step 2, the acceptance class. `Ux084DemoGradesPostgresTests` is written but not run yet.
