@@ -22,6 +22,26 @@
                    asp-action="Index" asp-route-kind="JobClassification">التصنيفات الوظيفية</a>
             </li>
         </ul>
+        @if (Model.Kind == CatalogKind.Grade && Model.UnreferencedGrades.Any())
+        {
+            <div class="alert alert-warning" data-hr-unreferenced-grades>
+                <h4 class="h6 mb-2"><i class="fas fa-triangle-exclamation"></i> رموز مستعملة غير معرّفة في المرجع</h4>
+                <p class="mb-2 small">رموز درجات تحملها وظائف نشطة في الدليل أو مناصب ممولة، ولا يقبلها التحقق عند إنشاء منصب.</p>
+                <ul class="list-unstyled mb-0">
+                    @foreach (var used in Model.UnreferencedGrades)
+                    {
+                        <li class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                            <strong>@used.Code</strong>
+                            <span class="text-muted small">وظائف: @used.JobCount — مناصب: @used.PositionCount</span>
+                            @if (Model.CanWrite)
+                            {
+                                <a asp-action="Create" asp-route-kind="Grade" asp-route-code="@used.Code" class="btn btn-sm btn-outline-primary">إضافة رمز</a>
+                            }
+                        </li>
+                    }
+                </ul>
+            </div>
+        }
         <form method="get" class="row g-2 align-items-end">
             <input type="hidden" name="kind" value="@Model.Kind" />
             <div class="col-md-4">

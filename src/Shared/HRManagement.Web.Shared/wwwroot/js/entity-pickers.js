@@ -237,12 +237,30 @@ window.hrSharedUi = window.hrSharedUi || {};
         return ts;
     };
 
+    /**
+     * PLAN-84 (P-4): under the grade, the grade's name once a job is chosen — or, when the reference refuses the grade, the server's own
+     * sentence in the form's error style, before any post. The elements are optional: a form without them is unchanged.
+     */
+    function showGradeStatus(form, item) {
+        if (!form) return;
+        var nameEl = form.querySelector('[data-hr-grade-name]');
+        var issueEl = form.querySelector('[data-hr-grade-issue]');
+        var issue = item && item.gradeIssue ? String(item.gradeIssue) : '';
+        var name = item && !issue && item.gradeNameAr ? String(item.gradeNameAr) : '';
+        if (nameEl) nameEl.textContent = name ? 'الدرجة: ' + name : '';
+        if (issueEl) {
+            issueEl.textContent = issue;
+            issueEl.classList.toggle('d-none', !issue);
+        }
+    }
+
     ui.initJobCatalogPicker = function (selectEl) {
         if (!selectEl || selectEl.tomselect || typeof TomSelect === 'undefined') return;
         normalizeEmptyOption(selectEl);
         var placeholder = selectEl.getAttribute('data-placeholder') || 'ابحث في دليل الوظائف...';
         var isRtl = document.documentElement.getAttribute('dir') === 'rtl';
         var gradeInput = selectEl.form ? selectEl.form.querySelector('[name="GradeCode"]') : null;
+        var form = selectEl.form;
         var ts = new TomSelect(selectEl, {
             valueField: 'value',
             labelField: 'text',
@@ -277,6 +295,7 @@ window.hrSharedUi = window.hrSharedUi || {};
                     } else {
                         gradeInput.value = '';
                     }
+                    showGradeStatus(form, null);
                     return;
                 }
                 fetch(lookupBase() + '/api/lookup/job-catalog/' + encodeURIComponent(value), {
@@ -286,6 +305,7 @@ window.hrSharedUi = window.hrSharedUi || {};
                     .then(function (r) { return r.ok ? r.json() : null; })
                     .then(function (item) {
                         if (item && item.gradeCode) setGradeCodeValue(gradeInput, item.gradeCode);
+                        showGradeStatus(form, item);
                     })
                     .catch(function () { /* ignore */ });
             },
@@ -306,6 +326,7 @@ window.hrSharedUi = window.hrSharedUi || {};
                 .then(function (r) { return r.ok ? r.json() : null; })
                 .then(function (item) {
                     if (item && item.gradeCode && !gradeInput.value) setGradeCodeValue(gradeInput, item.gradeCode);
+                    showGradeStatus(form, item);
                 })
                 .catch(function () { /* ignore */ });
         }

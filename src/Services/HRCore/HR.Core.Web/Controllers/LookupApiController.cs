@@ -26,7 +26,8 @@ public class LookupApiController(
     IMemoryCache memoryCache,
     IConfiguration configuration,
     ITenantContext tenantContext,
-    IReferenceDataProvider referenceData) : ControllerBase
+    IReferenceDataProvider referenceData,
+    HR.Core.Infrastructure.Services.Establishment.EstablishmentReferenceValidator referenceValidator) : ControllerBase
 {
     private const int MinSearchLength = 2;
     private const int DefaultCacheSeconds = 120;
@@ -373,7 +374,12 @@ public class LookupApiController(
                 .ToList()
         };
 
-    public sealed record JobCatalogLookupDetailDto(Guid Id, string Label, string? Sublabel, string GradeCode);
+    /// <summary>
+    /// A job of the catalogue. PLAN-84 (P-4, REL-004 by addition): <paramref name="GradeNameAr"/> is the grade's name in the reference, and
+    /// <paramref name="GradeIssue"/> the establishment check's own sentence when the reference refuses the grade (absent otherwise).
+    /// </summary>
+    public sealed record JobCatalogLookupDetailDto(
+        Guid Id, string Label, string? Sublabel, string GradeCode, string? GradeNameAr = null, string? GradeIssue = null);
 
     public sealed record ReferenceLookupItemDto(string Code, string Label, string? Sublabel);
 
@@ -474,9 +480,16 @@ public class LookupApiController(
         var entry = await context.JobCatalogEntries
             .AsNoTracking()
             .Where(e => e.Id == id && e.IsActive)
-            .Select(e => new JobCatalogLookupDetailDto(e.Id, e.TitleAr, e.JobCode, e.GradeCode))
+            .Select(e => new JobCatalogLookupDetailDto(e.Id, e.TitleAr, e.JobCode, e.GradeCode, null, null))
             .FirstOrDefaultAsync(ct);
+        if (entry is null)
+            return NotFound();
 
-        return entry is null ? NotFound() : Ok(entry);
+        // PLAN-84 (P-4): what the position's form shows under the grade before any post — the same check the server runs at the save.
+        var issue = await referenceValidator.ValidateGradeCodeAsync(entry.GradeCode, ct: ct);
+        var grade = issue is null && !string.IsNullOrWhiteSpace(entry.GradeCode)
+            ? await referenceData.GetByCodeAsync(CatalogKind.Grade, entry.GradeCode.Trim(), ct)
+            : null;
+        return Ok(entry with { GradeNameAr = grade?.NameAr, GradeIssue = issue });
     }
 }

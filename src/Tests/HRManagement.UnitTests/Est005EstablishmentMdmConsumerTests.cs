@@ -21,7 +21,22 @@ public class Est005EstablishmentMdmConsumerTests
 
         var error = await validator.ValidateGradeCodeAsync("INVALID");
 
-        Assert.Equal("رمز الدرجة غير موجود أو غير نشط.", error);
+        // PLAN-84 (P-4): the refusal names the code and says where it is added.
+        Assert.Equal("رمز الدرجة «INVALID» غير موجود في المرجع الوطني أو غير نشط. يُضاف من «المرجع الوطني» ← «الدرجات».", error);
+    }
+
+    [Fact]
+    public async Task ValidateJobClassification_rejects_unknown_code_naming_it_and_where_it_is_added()
+    {
+        await using var db = CreateContext();
+        await EstablishmentMdmTestHelper.SeedReferenceCatalogAsync(db);
+        var validator = new EstablishmentReferenceValidator(new ReferenceDataProvider(db));
+
+        var error = await validator.ValidateJobClassificationAsync(" JC-NOPE ");
+
+        Assert.Equal(
+            "رمز التصنيف الوظيفي «JC-NOPE» غير موجود في المرجع الوطني أو غير نشط. يُضاف من «المرجع الوطني» ← «التصنيفات الوظيفية».",
+            error);
     }
 
     [Fact]

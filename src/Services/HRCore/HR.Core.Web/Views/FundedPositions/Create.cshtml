@@ -60,6 +60,8 @@
                        placeholder="— يُعبأ تلقائياً من دليل الوظائف —" />
                 <span asp-validation-for="GradeCode" class="text-danger"></span>
                 <div class="form-text">يُشتق من دليل الوظائف المختار ولا يمكن تعديله هنا.</div>
+                <div class="form-text" data-hr-grade-name aria-live="polite"></div>
+                <div class="text-danger small d-none" data-hr-grade-issue role="alert"></div>
             </div>
         </div>
         <div class="card-footer">
