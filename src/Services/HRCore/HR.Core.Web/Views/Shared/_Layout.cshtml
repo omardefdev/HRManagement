@@ -1,6 +1,16 @@
+@using Microsoft.AspNetCore.Authorization
+@inject Microsoft.AspNetCore.Authorization.IAuthorizationService Authz
 @{
     Layout = "_HrSharedLayout";
     ViewData["CurrentModuleSlug"] = "hr-core";
+    // PLAN-84 (P-7): a new link follows its page's policy where that policy is narrower than the module's door, and a central-only page's link
+    // is not shown to a branch user (read from the claims, no query). The links that were here before are left as they were.
+    var canManageDelegations = (await Authz.AuthorizeAsync(User, HRManagement.ServiceDefaults.HrManagementPolicies.ManageDelegations)).Succeeded;
+    var canWriteHrCore = (await Authz.AuthorizeAsync(User, HRManagement.ServiceDefaults.HrManagementPolicies.HrCoreWrite)).Succeeded;
+    var isCentral = HRManagement.ServiceDefaults.HrOrgScopeVisibility.GetScopeClaimResult(User).Kind == HRManagement.ServiceDefaults.OrgScopeClaimKind.NotScoped;
+    // PLAN-84 (P-8): a policy author or approver who holds no HR.Core role enters from outside the door; he is shown his pages only.
+    var passesDoor = (await Authz.AuthorizeAsync(User, HRManagement.ServiceDefaults.HrManagementPolicies.ModuleHrCore)).Succeeded;
+    var policyReaderOnly = !passesDoor && (await Authz.AuthorizeAsync(User, HRManagement.ServiceDefaults.HrManagementPolicies.PolicyReader)).Succeeded;
 }
 
 @section SidebarItems {
@@ -26,6 +36,12 @@
         <li class="nav-item"><a asp-controller="RecruitmentAppeals" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-gavel"></i><p>استئنافات التوظيف</p></a></li>
         @await Html.PartialAsync("_HrModuleNav")
     }
+    else if (policyReaderOnly)
+    {
+        <li class="nav-header">الحوكمة</li>
+        <li class="nav-item"><a asp-controller="PolicyTemplates" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-balance-scale"></i><p>محرك السياسات</p></a></li>
+        @await Html.PartialAsync("_HrModuleNav")
+    }
     else
     {
     <li class="nav-header">نواة الموارد البشرية (HR.Core)</li>
@@ -43,6 +59,8 @@
             <p>الموظفون</p>
         </a>
     </li>
+    <li class="nav-item"><a asp-controller="EmployeeCorrections" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-user-edit"></i><p>تصحيحات الموظفين</p></a></li>
+    <li class="nav-item"><a asp-controller="BenefitPlans" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-gift"></i><p>خطط المزايا</p></a></li>
 
     <li class="nav-item">
         <a asp-controller="OrgUnits" asp-action="Index" class="nav-link">
@@ -64,6 +82,10 @@
             <p>صندوق العمل</p>
         </a>
     </li>
+    @if (canManageDelegations)
+    {
+        <li class="nav-item"><a asp-controller="Delegations" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-user-clock"></i><p>تفويضات الاعتماد المؤقتة</p></a></li>
+    }
 
     <li class="nav-item">
         <a asp-controller="StatusHistory" asp-action="Index" class="nav-link">
@@ -87,6 +109,7 @@
     <li class="nav-item"><a asp-controller="FieldInspectionVisits" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-clipboard-check"></i><p>التفتيش الميداني</p></a></li>
     <li class="nav-item"><a asp-controller="DiwanCorrespondences" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-envelope-open-text"></i><p>سجل الديوان</p></a></li>
     <li class="nav-item"><a asp-controller="RecruitmentApplications" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-user-plus"></i><p>التوظيف والاستقطاب</p></a></li>
+    <li class="nav-item"><a asp-controller="OfferLetters" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-envelope-open"></i><p>خطابات العرض</p></a></li>
     <li class="nav-item"><a asp-controller="RecruitmentRequisitions" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-file-signature"></i><p>طلبات الشاغر</p></a></li>
     <li class="nav-item"><a asp-controller="Competitions" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-users-rectangle"></i><p>مسابقات التوظيف</p></a></li>
     <li class="nav-item"><a asp-controller="RecruitmentReports" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-chart-line"></i><p>تقارير التوظيف</p></a></li>
@@ -133,6 +156,15 @@
             <p>محرك السياسات</p>
         </a>
     </li>
+    @if (canWriteHrCore)
+    {
+        <li class="nav-item"><a asp-controller="CodePolicies" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-barcode"></i><p>سياسات الترميز</p></a></li>
+    }
+    @if (canWriteHrCore && isCentral)
+    {
+        <li class="nav-item"><a asp-controller="DataImport" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-file-import"></i><p>استيراد البيانات الأولية</p></a></li>
+    }
+    <li class="nav-item"><a asp-controller="ServiceRegimeExceptions" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-scale-unbalanced"></i><p>استثناءات نظام الخدمة</p></a></li>
     <li class="nav-item">
         <a asp-controller="ReferenceCatalog" asp-action="Index" asp-route-kind="Grade" class="nav-link">
             <i class="nav-icon fas fa-database"></i>
