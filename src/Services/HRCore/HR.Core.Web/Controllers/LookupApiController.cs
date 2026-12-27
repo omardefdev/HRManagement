@@ -187,11 +187,17 @@ public class LookupApiController(
         return Ok(new LookupPageDto(items, HasMore: false));
     }
 
+    /// <summary>
+    /// The units the caller may see. PLAN-84 (P-6, REL-004 by addition): the optional <paramref name="under"/> — a unit's id, a scope key, so a
+    /// branch user who names a unit outside his scope is refused (403) by the org-scope filter — narrows the answer to that unit and the units
+    /// below it, by the stored path (<c>EstablishmentScopeService.IsOrgUnitUnderScopeAsync</c>'s rule). An id that names no unit yields no unit.
+    /// </summary>
     [HttpGet("org-units")]
     public async Task<ActionResult<LookupPageDto>> SearchOrgUnits(
         [FromQuery] string? q,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
+        [FromQuery, OrgScopeId(typeof(OrgScopeUnit))] Guid? under = null,
         CancellationToken ct = default)
     {
         page = page < 1 ? 1 : page;
@@ -208,6 +214,18 @@ public class LookupApiController(
         var query = context.OrgUnits.AsNoTracking().AsQueryable();
         if (scope.MustFilter)
             query = query.Where(o => scope.AllowedOrgUnitIds.Contains(o.Id));
+
+        if (under is Guid parentId)
+        {
+            var parentPath = await context.OrgUnits.AsNoTracking()
+                .Where(o => o.Id == parentId)
+                .Select(o => o.MaterializedPath)
+                .FirstOrDefaultAsync(ct);
+            if (parentPath is null)
+                return Ok(new LookupPageDto([], HasMore: false));
+            var prefix = string.IsNullOrEmpty(parentPath) ? $"/{parentId:D}/" : parentPath;
+            query = query.Where(o => o.Id == parentId || o.MaterializedPath.StartsWith(prefix));
+        }
 
         if (!string.IsNullOrWhiteSpace(q))
         {

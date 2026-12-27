@@ -21,8 +21,71 @@ window.hrSharedUi = window.hrSharedUi || {};
             .replace(/'/g, '&#39;');
     }
 
-    function remoteLoad(path, query, callback) {
-        var url = lookupBase() + path + '?q=' + encodeURIComponent(query || '') + '&page=1&pageSize=30';
+    /**
+     * PLAN-84 (P-6): one contract for a picker that depends on another field of its form, by attributes alone:
+     *   data-hr-depends-on   the name of the parent field (a hidden field of that name wins over a disabled one — a locked scope);
+     *   data-hr-param        the query parameter that carries the parent's value on every load;
+     *   data-hr-empty-parent the text shown while the parent has no value (the picker is disabled meanwhile).
+     * When the parent changes, the picker drops its value and its loaded options and loads again. A page rendered with both values (after
+     * a post that failed) keeps the picker's value.
+     */
+    function dependencyOf(selectEl) {
+        var name = selectEl ? selectEl.getAttribute('data-hr-depends-on') : null;
+        if (!name || !selectEl.form) return null;
+        var candidates = Array.prototype.slice.call(selectEl.form.querySelectorAll('[name="' + name + '"]'));
+        var parent = candidates.filter(function (el) { return !el.disabled; })[0] || candidates[0];
+        if (!parent) return null;
+        return {
+            parent: parent,
+            param: selectEl.getAttribute('data-hr-param') || name,
+            emptyText: selectEl.getAttribute('data-hr-empty-parent') || '',
+            value: function () { return (parent.value || '').trim(); }
+        };
+    }
+
+    function dependencyQuery(selectEl) {
+        var dep = dependencyOf(selectEl);
+        if (!dep) return '';
+        return '&' + encodeURIComponent(dep.param) + '=' + encodeURIComponent(dep.value());
+    }
+
+    function dependencyMissing(selectEl) {
+        var dep = dependencyOf(selectEl);
+        return !!dep && !dep.value();
+    }
+
+    ui.bindDependentPicker = function (selectEl, ts) {
+        var dep = dependencyOf(selectEl);
+        if (!dep || !ts) return;
+        var placeholder = selectEl.getAttribute('data-placeholder') || '';
+
+        function sync() {
+            var input = ts.control_input;
+            if (dep.value()) {
+                ts.enable();
+                if (input) input.setAttribute('placeholder', placeholder);
+            } else {
+                ts.disable();
+                if (input) input.setAttribute('placeholder', dep.emptyText);
+            }
+        }
+
+        dep.parent.addEventListener('change', function () {
+            ts.clear(true);
+            ts.clearOptions();
+            ts.loadedSearches = {};
+            sync();
+            if (dep.value()) ts.load('');
+        });
+        sync();
+    };
+
+    function remoteLoad(path, query, callback, selectEl) {
+        if (dependencyMissing(selectEl)) {
+            callback([]);
+            return;
+        }
+        var url = lookupBase() + path + '?q=' + encodeURIComponent(query || '') + '&page=1&pageSize=30' + dependencyQuery(selectEl);
         fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
             .then(function (r) {
                 if (!r.ok) throw new Error('lookup failed');
@@ -103,7 +166,7 @@ window.hrSharedUi = window.hrSharedUi || {};
             plugins: ['dropdown_input'],
             dir: isRtl ? 'rtl' : 'ltr',
             load: function (query, callback) {
-                remoteLoad('/api/lookup/employees', query, callback);
+                remoteLoad('/api/lookup/employees', query, callback, selectEl);
             },
             shouldLoad: function (query) {
                 return query.length >= 1;
@@ -127,6 +190,7 @@ window.hrSharedUi = window.hrSharedUi || {};
             }
         });
         loadSelected('/api/lookup/employees', selectEl.value, selectEl);
+        ui.bindDependentPicker(selectEl, ts);
         return ts;
     };
 
@@ -272,7 +336,7 @@ window.hrSharedUi = window.hrSharedUi || {};
             dir: isRtl ? 'rtl' : 'ltr',
             preload: true,
             load: function (query, callback) {
-                remoteLoad('/api/lookup/job-catalog', query, callback);
+                remoteLoad('/api/lookup/job-catalog', query, callback, selectEl);
             },
             shouldLoad: function (query) {
                 return query.length === 0 || query.length >= 2;
@@ -318,6 +382,7 @@ window.hrSharedUi = window.hrSharedUi || {};
             }
         });
         loadSelected('/api/lookup/job-catalog', selectEl.value, selectEl);
+        ui.bindDependentPicker(selectEl, ts);
         if (selectEl.value && gradeInput) {
             fetch(lookupBase() + '/api/lookup/job-catalog/' + encodeURIComponent(selectEl.value), {
                 credentials: 'same-origin',
@@ -531,7 +596,7 @@ window.hrSharedUi = window.hrSharedUi || {};
             dir: isRtl ? 'rtl' : 'ltr',
             preload: true,
             load: function (query, callback) {
-                remoteLoad('/api/lookup/org-units', query, callback);
+                remoteLoad('/api/lookup/org-units', query, callback, selectEl);
             },
             shouldLoad: function (query) {
                 return query.length === 0 || query.length >= 2;
@@ -555,6 +620,7 @@ window.hrSharedUi = window.hrSharedUi || {};
             }
         });
         loadSelected('/api/lookup/org-units', selectEl.value, selectEl);
+        ui.bindDependentPicker(selectEl, ts);
         return ts;
     };
 

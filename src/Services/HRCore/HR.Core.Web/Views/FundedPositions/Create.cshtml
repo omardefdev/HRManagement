@@ -39,7 +39,9 @@
             <div class="mb-3">
                 <label asp-for="OrgUnitId" class="form-label"></label>
                 <select asp-for="OrgUnitId" class="form-select" data-hr-picker="org-unit"
-                        data-placeholder="ابحث عن وحدة تنظيمية ضمن النطاق...">
+                        data-placeholder="ابحث عن وحدة تنظيمية ضمن النطاق..."
+                        data-hr-depends-on="ScopeOrgUnitId" data-hr-param="under"
+                        data-hr-empty-parent="اختر الفرع أو المركزية أولاً">
                     <option value="">— اختر الوحدة —</option>
                 </select>
                 <span asp-validation-for="OrgUnitId" class="text-danger"></span>
