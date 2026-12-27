@@ -1,14 +1,15 @@
 # PLAN-84 progress
 
 Started (UTC): 2026-12-27T20:05:51Z
+Resumed (UTC): 2026-12-27T20:28:18Z — the session restarted mid-P1 (the background build had finished with one compile error).
 
 ## Phases
 
 | Phase | Status |
 |---|---|
 | P0 start, preconditions, readings | done |
-| P1 grade vocabulary (HR.Core) | pending |
-| P2 pay grade from the reference | pending |
+| P1 grade vocabulary (HR.Core) | done (0f6037de) |
+| P2 pay grade from the reference | done (dc0a773c) |
 | P3 unit picker follows the branch | pending |
 | P4 links, direct entries, reach guard | pending |
 | P5 English left, three scanner rules | pending |
@@ -40,6 +41,10 @@ Started (UTC): 2026-12-27T20:05:51Z
 
 - **D-P84-1 (P-8 reading):** direct entries go beyond the known four where the reading found an outside audience with no link: `WorkInbox` («صندوق العمل»), `ExamMarking` («جلسات التصحيح»), `PolicyTemplates` («محرك السياسات»). Their audiences (compliance, admin-logistics, idcard, the authority, exam markers, policy-only roles) never pass `ModuleHrCore`, so the gateway shows them no HR.Core link. Links only; no policy changes.
 
+- **D-P84-2 (P-4):** the card on the reference's page and the PostgreSQL test read one service, `UnreferencedGradeCodeReport`, which asks the validator for each code in use — the card and the form cannot disagree.
+- **D-P84-3 (P-5):** `PayrollReferenceChangeApplier` takes `IPayGradeReferenceCheck` (Payroll.Application); Infrastructure's `HrCoreGradeReferenceCheck` maps `IHrCoreReferenceClient`'s three answers. The update path compares the stored code ordinally before asking. A code with `/` is escaped as `%2F`; HR.Core's routing keeps it encoded, so such a code is answered 404 — refused, fail-closed.
+- **D-P84-4 (P-13):** no IAM-053 integration test creates a grade or changes its code through the applier (they write rows directly, or update keeping `G5`/`G53`); they need no double. The unit test `Iam053ReferenceChangeTests` gets `GradeReferenceDouble.Any()`.
+
 ## Open issues
 
 - Disk 9.4 GB free: the build cache is pruned before P6's images.
@@ -48,4 +53,4 @@ Started (UTC): 2026-12-27T20:05:51Z
 
 ## Next step
 
-P1: the demo's reference patch (`DemoMdmReferencePatch`), the validator's two sentences, the job's answer and the form's help line, the card on the reference's page, and the tests.
+P3: `under` on `GET api/lookup/org-units` (`[FromQuery, OrgScopeId(typeof(OrgScopeUnit))]`), the dependent-picker contract in `entity-pickers.js`, the position form's attributes, the `under` cases in `Ux084LookupTests`. `Ux084DemoGradesPostgresTests` is written but not run yet (runs with the Testcontainers set before the push).
