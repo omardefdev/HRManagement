@@ -87,7 +87,7 @@ public class AcUx84ReachAndGradesTests
     {
         var s = await StartAsync("84a", "A link to every page: each of P-7's seventeen menu links and two portal cards, read from the page and followed, as a person who may open it; the supervisory reader sees none of the three narrower links, the branch manager sees the code policies and not the data import, and each page asked by its address by who was not shown its link is refused",
             Central, BranchManager, Reader, ContractsMaker, Movements, ComplianceUser, PayrollProcessor, Employee);
-        s.Before(new { pages = 19 });
+        s.Before(new { startPages = new[] { "ui/hr-core/Employees", "ui/hr-contracts/Contracts", "ui/hr-movements/TransferRequests", "ui/compliance/Complaints", "ui/payroll/PayrollRuns", "ui/hr-core/EssPortal" } });
 
         var followed = new List<object>();
         foreach (var (controller, title) in new[]
@@ -111,7 +111,8 @@ public class AcUx84ReachAndGradesTests
         followed.Add(await FollowAsync(Employee, "ui/hr-core/EssPortal", "EssLearning", "التعلّم الإلكتروني"));
 
         // Negatives: the supervisory reader enters HR.Core and is shown none of the three narrower links; each answers him a refusal.
-        var (_, readerMenu) = await OpenAsync(Reader, "ui/hr-core/Employees");
+        var (readerStatus, readerMenu) = await OpenAsync(Reader, "ui/hr-core/Employees");
+        Assert.True(readerStatus == HttpStatusCode.OK, $"{Reader}: ui/hr-core/Employees answered {(int)readerStatus}");
         var readerLinks = new { codePolicies = LinksTo(readerMenu, "CodePolicies").Count, dataImport = LinksTo(readerMenu, "DataImport").Count, delegations = LinksTo(readerMenu, "Delegations").Count };
         var readerDirect = new
         {
@@ -121,7 +122,8 @@ public class AcUx84ReachAndGradesTests
         };
 
         // The branch manager: the code policies are shown and open; the data import (central only) is not shown and is refused.
-        var (_, branchMenu) = await OpenAsync(BranchManager, "ui/hr-core/Employees");
+        var (branchStatus, branchMenu) = await OpenAsync(BranchManager, "ui/hr-core/Employees");
+        Assert.True(branchStatus == HttpStatusCode.OK, $"{BranchManager}: ui/hr-core/Employees answered {(int)branchStatus}");
         var branchCodePolicies = await FollowAsync(BranchManager, "ui/hr-core/Employees", "CodePolicies", "سياسات الترميز");
         var branchDataImportShown = LinksTo(branchMenu, "DataImport").Count;
         var branchDataImport = (int)(await OpenAsync(BranchManager, "ui/hr-core/DataImport")).Status;
@@ -230,10 +232,12 @@ public class AcUx84ReachAndGradesTests
             Central, BranchManager);
 
         var managerBranch = Guid.Parse(AcceptanceHarness.RequirePersona(BranchManager).ScopeOrgUnitId!);
-        var otherBranch = Guid.Parse(await CustodyJourney.ScalarAsync(Core,
+        var otherBranchRow = await CustodyJourney.ScalarAsync(Core,
             $"SELECT coalesce((SELECT b.\"Id\"::text FROM \"OrgUnits\" b JOIN \"OrgUnits\" r ON r.\"Id\" = b.\"ParentId\" WHERE b.\"TenantId\"='{TenantA}' " +
             $"AND r.\"ParentId\" IS NULL AND b.\"Id\" <> '{managerBranch:D}' AND EXISTS (SELECT 1 FROM \"OrgUnits\" c WHERE c.\"ParentId\" = b.\"Id\") " +
-            "ORDER BY b.\"Code\" LIMIT 1), 'none');"));
+            "ORDER BY b.\"Code\" LIMIT 1), 'none');");
+        AcceptanceGate.RequireData(s.Recorder, otherBranchRow != "none", "لا يوجد فرع آخر فيه وحدات", "Agency A has no other branch with units below it.");
+        var otherBranch = Guid.Parse(otherBranchRow);
         string UnderSql(Guid branch) =>
             $"SELECT coalesce(string_agg(u.\"Id\"::text, ',' ORDER BY u.\"Id\"), 'none') FROM \"OrgUnits\" u, \"OrgUnits\" b WHERE b.\"Id\"='{branch:D}' " +
             $"AND u.\"TenantId\"='{TenantA}' AND (u.\"Id\" = b.\"Id\" OR starts_with(u.\"MaterializedPath\", b.\"MaterializedPath\"));";
@@ -252,9 +256,11 @@ public class AcUx84ReachAndGradesTests
         var managerAnswer = await LookupUnderAsync(BranchManager, otherBranch, managerStatuses);
 
         // The server's refusal stays: a branch and a unit of another branch, posted by the form central-a is shown.
-        var foreignUnit = Guid.Parse(await CustodyJourney.ScalarAsync(Core,
+        var foreignUnitRow = await CustodyJourney.ScalarAsync(Core,
             $"SELECT coalesce((SELECT u.\"Id\"::text FROM \"OrgUnits\" u, \"OrgUnits\" b WHERE b.\"Id\"='{managerBranch:D}' AND u.\"TenantId\"='{TenantA}' " +
-            "AND starts_with(u.\"MaterializedPath\", b.\"MaterializedPath\") AND u.\"Id\" <> b.\"Id\" ORDER BY u.\"Code\" LIMIT 1), 'none');"));
+            "AND starts_with(u.\"MaterializedPath\", b.\"MaterializedPath\") AND u.\"Id\" <> b.\"Id\" ORDER BY u.\"Code\" LIMIT 1), 'none');");
+        AcceptanceGate.RequireData(s.Recorder, foreignUnitRow != "none", "لا توجد وحدة تحت فرع المدير", "The branch manager's branch has no unit below it.");
+        var foreignUnit = Guid.Parse(foreignUnitRow);
         var job = await CustodyJourney.ScalarAsync(Core,
             $"SELECT coalesce((SELECT \"Id\"::text || '|' || \"GradeCode\" FROM \"JobCatalogEntries\" WHERE \"TenantId\"='{TenantA}' AND \"IsActive\" ORDER BY \"JobCode\" LIMIT 1), 'none');");
         AcceptanceGate.RequireData(s.Recorder, job != "none", "لا توجد وظيفة نشطة في دليل الوكالة", "Agency A has no active job in its catalogue.");
@@ -337,22 +343,41 @@ public class AcUx84ReachAndGradesTests
         var requestsAfterRefusal = await CustodyJourney.CountAsync(Payroll, requestsSql);
 
         var entry = await AcceptanceReferenceGrades.AddAsync(central, "84d-reference", code, "درجة اختبار الخطة 84");
-        var accepted = await processor.PostAsync("84d-accepted", createPage, "ui/payroll/PayGrades/Create", fields);
-        var request = await CustodyJourney.ScalarAsync(Payroll,
-            $"SELECT coalesce((SELECT \"Id\"::text || '|' || \"State\"::text FROM \"PayrollReferenceChangeRequests\" WHERE \"TenantId\"='{TenantA}' AND \"Reason\"='{reason}'), 'none');");
-        Assert.True(request != "none", $"The request was not made once the code was in the reference: {accepted.Alerts}");
-        var (requestId, pendingState) = (request.Split('|')[0], request.Split('|')[1]);
+        ScreenPage accepted;
+        string request = "none";
+        string finalState;
+        string codeActive;
+        long payGrades;
+        try
+        {
+            accepted = await processor.PostAsync("84d-accepted", createPage, "ui/payroll/PayGrades/Create", fields);
+            request = await CustodyJourney.ScalarAsync(Payroll,
+                $"SELECT coalesce((SELECT \"Id\"::text || '|' || \"State\"::text FROM \"PayrollReferenceChangeRequests\" WHERE \"TenantId\"='{TenantA}' AND \"Reason\"='{reason}'), 'none');");
+            Assert.True(request != "none", $"The request was not made once the code was in the reference: {accepted.Alerts}");
+        }
+        finally
+        {
+            // What the scenario leaves, also when a step above failed: a cancelled request, and its code inactive in the reference.
+            if (request != "none")
+            {
+                var open = request.Split('|')[0];
+                await processor.PostAsync("84d-cancel", $"ui/payroll/PayrollReferenceChanges/Details/{open}", $"ui/payroll/PayrollReferenceChanges/Cancel/{open}",
+                    new Dictionary<string, string> { ["reason"] = $"{Ac}: انتهى السيناريو" });
+            }
 
-        await processor.PostAsync("84d-cancel", $"ui/payroll/PayrollReferenceChanges/Details/{requestId}", $"ui/payroll/PayrollReferenceChanges/Cancel/{requestId}",
-            new Dictionary<string, string> { ["reason"] = $"{Ac}: انتهى السيناريو" });
-        var finalState = await CustodyJourney.ScalarAsync(Payroll, $"SELECT \"State\"::text FROM \"PayrollReferenceChangeRequests\" WHERE \"Id\"='{requestId}';");
-        await AcceptanceReferenceGrades.DeactivateAsync(central, "84d-deactivate", entry);
-        var codeActive = await CustodyJourney.ScalarAsync(Core, $"SELECT \"IsActive\"::text FROM \"ReferenceCatalogEntries\" WHERE \"Id\"='{entry:D}';");
-        var payGrades = await CustodyJourney.CountAsync(Payroll, $"SELECT count(*) FROM \"PayGrades\" WHERE \"TenantId\"='{TenantA}' AND \"GradeCode\"='{code}';");
+            await AcceptanceReferenceGrades.DeactivateAsync(central, "84d-deactivate", entry);
+        }
+
+        var (requestId, pendingState) = (request.Split('|')[0], request.Split('|')[1]);
+        finalState = await CustodyJourney.ScalarAsync(Payroll, $"SELECT \"State\"::text FROM \"PayrollReferenceChangeRequests\" WHERE \"Id\"='{requestId}';");
+        codeActive = await CustodyJourney.ScalarAsync(Core, $"SELECT \"IsActive\"::text FROM \"ReferenceCatalogEntries\" WHERE \"Id\"='{entry:D}';");
+        payGrades = await CustodyJourney.CountAsync(Payroll, $"SELECT count(*) FROM \"PayGrades\" WHERE \"TenantId\"='{TenantA}' AND \"GradeCode\"='{code}';");
 
         // The job's answer for a seeded job of agency A: the grade's name, and no issue.
         var job = await CustodyJourney.ScalarAsync(Core,
-            $"SELECT coalesce((SELECT \"Id\"::text FROM \"JobCatalogEntries\" WHERE \"TenantId\"='{TenantA}' AND \"IsActive\" ORDER BY \"JobCode\" LIMIT 1), 'none');");
+            $"SELECT coalesce((SELECT j.\"Id\"::text FROM \"JobCatalogEntries\" j WHERE j.\"TenantId\"='{TenantA}' AND j.\"IsActive\" AND EXISTS (SELECT 1 FROM \"ReferenceCatalogEntries\" r " +
+            $"WHERE r.\"TenantId\"='{TenantA}' AND r.\"CatalogKind\"='Grade' AND r.\"Code\"=j.\"GradeCode\" AND r.\"IsActive\" AND r.\"ValidTo\" IS NULL) ORDER BY j.\"JobCode\" LIMIT 1), 'none');");
+        AcceptanceGate.RequireData(s.Recorder, job != "none", "لا توجد وظيفة درجتها في المرجع", "Agency A has no active job whose grade is in its reference.");
         string? gradeName;
         bool issue;
         using (var http = await AcS2s42TrustBoundaryTests.UiClientAsync(Central))

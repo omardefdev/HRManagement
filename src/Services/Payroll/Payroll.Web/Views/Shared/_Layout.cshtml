@@ -6,7 +6,9 @@
     // PLAN-84 (P-8): the module's users see the whole menu; a role from outside the door (the independent reviewer) sees only the pages
     // whose policy he passes — today the review's page.
     var isModuleUser = (await Authz.AuthorizeAsync(User, HRManagement.ServiceDefaults.HrManagementPolicies.ModulePayroll)).Succeeded;
-    var isReviewer = (await Authz.AuthorizeAsync(User, HRManagement.ServiceDefaults.HrManagementPolicies.PayrollAuditReview)).Succeeded;
+    // The review's page is central only ([OrgScopeCentralOnly]): not shown to a branch user.
+    var isReviewer = (await Authz.AuthorizeAsync(User, HRManagement.ServiceDefaults.HrManagementPolicies.PayrollAuditReview)).Succeeded
+                     && HRManagement.ServiceDefaults.HrOrgScopeVisibility.GetScopeClaimResult(User).Kind == HRManagement.ServiceDefaults.OrgScopeClaimKind.NotScoped;
 }
 
 @section SidebarItems {

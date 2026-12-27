@@ -27,7 +27,9 @@ internal static class AcceptanceReferenceGrades
     public static async Task DeactivateAsync(ScreenSession central, string step, Guid id)
     {
         var page = await central.PostAsync(step, $"{Ui}/Details/{id:D}", $"{Ui}/Deactivate/{id:D}", new Dictionary<string, string>());
-        Assert.True(page.Status is HttpStatusCode.Redirect or HttpStatusCode.Found,
-            $"{step}: the entry was not deactivated ({(int)page.Status}): {page.Alerts}");
+        // A refusal redirects to the entry's page with its reason; a deactivation to the list.
+        Assert.True(page.Status is HttpStatusCode.Redirect or HttpStatusCode.Found
+                    && !(page.Location ?? string.Empty).Contains("/Details/", StringComparison.OrdinalIgnoreCase),
+            $"{step}: the entry was not deactivated ({(int)page.Status}, {page.Location}): {page.Alerts}");
     }
 }

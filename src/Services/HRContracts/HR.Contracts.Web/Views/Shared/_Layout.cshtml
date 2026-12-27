@@ -1,9 +1,25 @@
+@using Microsoft.AspNetCore.Authorization
+@inject Microsoft.AspNetCore.Authorization.IAuthorizationService Authz
 @{
     Layout = "_HrSharedLayout";
     ViewData["CurrentModuleSlug"] = "hr-contracts";
+    // PLAN-84 (P-8): the module's users see the whole menu; an HR.Core officer who arrives by the hire wizard (HrContracts.HireView, from
+    // HR.Core's recruitment pages) sees that page only.
+    var isModuleUser = (await Authz.AuthorizeAsync(User, HRManagement.ServiceDefaults.HrManagementPolicies.ModuleHrContracts)).Succeeded;
+    var canHire = (await Authz.AuthorizeAsync(User, HRManagement.ServiceDefaults.HrManagementPolicies.HrContractsHireView)).Succeeded;
 }
 
 @section SidebarItems {
+    @if (!isModuleUser)
+    {
+        @if (canHire)
+        {
+            <li class="nav-header">العقود والخدمة</li>
+            <li class="nav-item"><a asp-controller="HireWizard" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-user-plus"></i><p>معالج التعيين</p></a></li>
+        }
+    }
+    else
+    {
     <li class="nav-item"><a asp-controller="Dashboard" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-tachometer-alt"></i><p>لوحة التحكم</p></a></li>
     <li class="nav-header">العقود والخدمة</li>
     <li class="nav-item"><a asp-controller="Contracts" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-file-signature"></i><p>العقود</p></a></li>
@@ -25,6 +41,7 @@
     <li class="nav-header">الإعدادات والمراجع</li>
     <li class="nav-item"><a asp-controller="ContractTypes" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-list"></i><p>أنواع العقود</p></a></li>
     <li class="nav-item"><a asp-controller="ContractTypeRegimeMaps" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-link"></i><p>ربط أنواع العقود بأنظمة الخدمة</p></a></li>
+    }
     @await Html.PartialAsync("_HrModuleNav")
 }
 

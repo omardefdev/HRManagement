@@ -13,7 +13,8 @@ namespace HR.Core.Web.Controllers;
 public class ReferenceCatalogController(
     IReferenceCatalogAdminService adminService,
     EstablishmentScopeService establishmentScope,
-    HR.Core.Infrastructure.Services.Establishment.UnreferencedGradeCodeReport unreferencedGrades) : Controller
+    HR.Core.Infrastructure.Services.Establishment.UnreferencedGradeCodeReport unreferencedGrades,
+    IAuthorizationService authorization) : Controller
 {
     public async Task<IActionResult> Index(ReferenceCatalogIndexViewModel filter, CancellationToken ct)
     {
@@ -33,6 +34,8 @@ public class ReferenceCatalogController(
             filter.PageSize,
             ct);
         filter.CanWrite = true;
+        // PLAN-84 (review): the card's «إضافة رمز» only for who may open the create form (HrCoreWrite); the header's is left as it was.
+        filter.CanAddCode = (await authorization.AuthorizeAsync(User, HrManagementPolicies.HrCoreWrite)).Succeeded;
         // PLAN-84 (P-4): on the grades' tab, the codes in use that the check refuses, each with its «إضافة رمز».
         if (filter.Kind == CatalogKind.Grade)
             filter.UnreferencedGrades = await unreferencedGrades.ListAsync(ct);

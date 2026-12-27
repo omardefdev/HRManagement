@@ -239,8 +239,10 @@ public class LookupApiController(
                 (o.NameEn != null && o.NameEn.Contains(term)));
         }
 
+        // PLAN-84 (review): a stable order across pages — names repeat between branches.
         var items = await query
             .OrderBy(o => o.NameAr)
+            .ThenBy(o => o.Id)
             .Skip(skip)
             .Take(pageSize + 1)
             .Select(o => new LookupItemDto(o.Id, o.NameAr, o.Code))
@@ -505,8 +507,9 @@ public class LookupApiController(
 
         // PLAN-84 (P-4): what the position's form shows under the grade before any post — the same check the server runs at the save.
         var issue = await referenceValidator.ValidateGradeCodeAsync(entry.GradeCode, ct: ct);
+        // The entry the check accepted (through a replaced code too), so the name and the check cannot disagree.
         var grade = issue is null && !string.IsNullOrWhiteSpace(entry.GradeCode)
-            ? await referenceData.GetByCodeAsync(CatalogKind.Grade, entry.GradeCode.Trim(), ct)
+            ? await referenceData.ResolveEffectiveAsync(CatalogKind.Grade, entry.GradeCode.Trim(), DateTime.UtcNow, ct)
             : null;
         return Ok(entry with { GradeNameAr = grade?.NameAr, GradeIssue = issue });
     }

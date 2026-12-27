@@ -13,7 +13,7 @@ Resumed (UTC): 2026-12-27T20:28:18Z — the session restarted mid-P1 (the backgr
 | P3 unit picker follows the branch | done (9d763c93) |
 | P4 links, direct entries, reach guard | done (c5688144, e9f67a80) |
 | P5 English left, three scanner rules | done (daa99b69) |
-| P6 acceptance class, older tests, review, stack | pending |
+| P6 acceptance class, older tests, review, stack | in progress — BLOCKED on two links (below) |
 | P7 release, push, server, merge | pending |
 
 ## Preconditions (P0)
@@ -49,7 +49,15 @@ Resumed (UTC): 2026-12-27T20:28:18Z — the session restarted mid-P1 (the backgr
 - **D-P84-6 (P-8):** seven direct entries (`HrDirectEntryCatalog`, Web.Shared): the four known ones plus `WorkInbox` «صندوق العمل», `ExamMarking` «تصحيح الامتحانات», `PolicyTemplates` «قوالب السياسات». HR.Core's layout gained a branch for a policy-only reader (shown «محرك السياسات» only); Payroll's layout shows the reviewer the review page only; Compliance's shows the authority his two pages.
 - **D-P84-7 (P-10):** the budget import's title became «استيراد موازنة (تجريبي)».
 
+- **D-P84-8 (review fixes):** the reference client answers «could not ask» for any exception but the caller's cancellation (Polly's breaker and timeout, a refused token); the position form keeps a posted unit; the card's «إضافة رمز» follows `HrCoreWrite` (the header's is left as it was); the unit lookup orders by name then id; the job's answer names the entry the check accepted (`ResolveEffectiveAsync`); HR.Contracts and HR.Movements show their whole menu only to who passes their door (P-8: an HR.Core officer arriving by the hire wizard sees that page only; an outside approver sees none of the lists); Payroll's review link is central only; `ServiceRegimeExceptions/Index.cshtml` keeps its line endings; `raw-enum-loop` also reads `@v.ToString()`; the reach guard checks that a direct entry's `Index` names no narrower policy. The grade code is already trimmed at the submission (no change).
+- Run here: the whole unit suite (8874 passed), the architecture project, the integration tests `Ux084|Iam053|Ops069|CrossTenantRls` with Testcontainers (72 passed, `Ux084DemoGradesPostgresTests` included).
+
 ## Open issues
+
+- **BLOCKED (Stop: «a link cannot be shown to its audience without changing a page's policy»), found by both reviews:**
+  1. **«التعلّم الإلكتروني» card → `/ui/hr-training/EssLearning`:** the gateway's self-service list (`Gateway:Ess:AllowedControllers`, `GatewayEssOptions.DefaultAllowedControllers`) has no `hr-training` key, so the path keeps `Module.HrTraining` and a plain employee gets 403 (`GatewayEssRoutingTests` pins `NotEss`). D-84-4's premise «open to him by its address today» does not hold through the gateway. Options: (a) add `"hr-training": ["EssLearning"]` to the gateway's self-service list (a gateway rule the «Never» list forbids without the owner's word); (b) drop the card and defer the page's reach.
+  2. **«سلّم العقوبات» for the final authority:** `DisciplinaryCatalogController.Index` keeps `[Authorize(ModuleCompliance)]` and the gateway has no `Index` row for it; the authority gets 403 on the list (he reaches versions' Details). Options: (a) open the list to `ComplianceCatalogAccess` (a page policy change); (b) drop the direct entry and the authority's menu link; he keeps «الاستئنافات التأديبية».
+- Disk: 16 GB free after the cache prune and the Release folders' removal.
 
 - Disk 9.4 GB free: the build cache is pruned before P6's images.
 
@@ -57,4 +65,4 @@ Resumed (UTC): 2026-12-27T20:28:18Z — the session restarted mid-P1 (the backgr
 
 ## Next step
 
-P6 step 1: search the test projects for what P1–P5 changed (the four menu texts, the two titles, the drop-down option texts, the card ids in headings, the lookups' answers, the gateway list, the pay grade form's GradeCode input) and adapt them; then P6 step 2, the acceptance class. `Ux084DemoGradesPostgresTests` is written but not run yet.
+Wait for the owner's word on the two links (Open issues). Then apply it (product + `HrDirectEntryCatalog` + layouts + `AcUx84ReachAndGradesTests` a/b + list rows), rerun the architecture project, commit `test(ux084): … review fixes`, and go on to P6 step 4: the six images (HR.Core, Payroll, HR.Contracts, HR.Movements, Compliance, gateway — plus HR.Training if option 1a), the one stack, AC-UX-84 and AC-MOV-73's scenario.

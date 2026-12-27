@@ -192,6 +192,12 @@ public sealed class NavigationReachabilityTests
             var view = InterfaceTextScanner.ViewFiles().Single(v => InterfaceTextScanner.ProjectOf(v) == entry.Project
                                                                    && v.EndsWith($"/Views/{entry.Controller}/Index.cshtml", StringComparison.Ordinal));
             Assert.Contains($"ViewData[\"Title\"] = \"{entry.TitleAr}\"", Read(view), StringComparison.Ordinal);
+            // PLAN-84 (review): the entry's audience must open the list itself — its Index names no policy narrower than the override.
+            var service = WebAssemblyCatalog.Entries.Single(e => e.AssemblyName == entry.Project).Service;
+            var index = ActionCatalog.Of(service).Where(a => a.ControllerName == entry.Controller && a.Method.Name == "Index" && !a.IsWrite).ToList();
+            Assert.True(index.Count > 0, $"direct entry {entry.Controller}: no Index action");
+            Assert.All(index, a => Assert.True(a.ActionPolicies.All(p => p == entry.PagePolicy),
+                $"direct entry {entry.Controller}: its Index names {string.Join(", ", a.ActionPolicies)}, which its audience may not pass"));
         }
     }
 }

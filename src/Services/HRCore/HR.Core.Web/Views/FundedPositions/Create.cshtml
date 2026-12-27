@@ -43,6 +43,11 @@
                         data-hr-depends-on="ScopeOrgUnitId" data-hr-param="under"
                         data-hr-empty-parent="اختر الفرع أو المركزية أولاً">
                     <option value="">— اختر الوحدة —</option>
+                    @* PLAN-84 (P-6): after a post that failed, the posted unit stays chosen; the picker fills in its name. *@
+                    @if (Model.OrgUnitId is Guid postedUnit && postedUnit != Guid.Empty)
+                    {
+                        <option value="@postedUnit" selected>—</option>
+                    }
                 </select>
                 <span asp-validation-for="OrgUnitId" class="text-danger"></span>
                 <div class="form-text">افتح القائمة لعرض الوحدات، أو اكتب حرفين للبحث.</div>

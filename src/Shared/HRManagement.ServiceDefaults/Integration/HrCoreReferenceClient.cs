@@ -54,12 +54,10 @@ public sealed class HrCoreReferenceClient(IHttpClientFactory httpClientFactory) 
                 _ => ReferenceCodeAnswer.Unavailable
             };
         }
-        catch (HttpRequestException)
+        catch (Exception) when (!ct.IsCancellationRequested)
         {
-            return ReferenceCodeAnswer.Unavailable;
-        }
-        catch (TaskCanceledException) when (!ct.IsCancellationRequested)
-        {
+            // A network failure, a timeout, the resilience pipeline's open breaker or rejected timeout, a token the identity provider
+            // refused: HR.Core could not be asked, and the caller refuses (D-84-3). Only the caller's own cancellation propagates.
             return ReferenceCodeAnswer.Unavailable;
         }
     }

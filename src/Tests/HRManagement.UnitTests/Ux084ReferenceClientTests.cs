@@ -53,6 +53,21 @@ public sealed class Ux084ReferenceClientTests
     }
 
     [Fact]
+    public async Task An_open_breaker_or_a_refused_token_is_could_not_ask_and_the_callers_own_cancellation_propagates()
+    {
+        // The resilience pipeline throws its own exceptions (an open breaker, a rejected timeout); the token provider an InvalidOperationException.
+        var (breaker, _) = Client(_ => throw new Polly.CircuitBreaker.BrokenCircuitException("open"));
+        var (token, _) = Client(_ => throw new InvalidOperationException("token endpoint answered 401"));
+        var (cancelled, _) = Client(_ => throw new TaskCanceledException("caller"));
+
+        Assert.Equal(ReferenceCodeAnswer.Unavailable, await breaker.CheckAsync("Grade", "G5"));
+        Assert.Equal(ReferenceCodeAnswer.Unavailable, await token.CheckAsync("Grade", "G5"));
+        using var cts = new CancellationTokenSource();
+        await cts.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cancelled.CheckAsync("Grade", "G5", cts.Token));
+    }
+
+    [Fact]
     public async Task A_code_with_a_slash_or_a_space_stays_one_escaped_segment_of_the_path()
     {
         var (client, handler) = Client(_ => new HttpResponseMessage(HttpStatusCode.NotFound));

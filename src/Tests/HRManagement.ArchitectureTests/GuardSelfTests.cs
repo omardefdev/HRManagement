@@ -596,6 +596,7 @@ public sealed class GuardSelfTests
     [InlineData("@foreach (FundedPositionStatus s in Enum.GetValues<FundedPositionStatus>()) { <option value=\"@s\">@s</option> }")]
     [InlineData("@foreach (var t in Enum.GetValues<EstablishmentChangeType>()) { if (x) { <option value=\"@t\" selected>@t</option> } }")]
     [InlineData("@foreach (var k in Enum.GetValues(typeof(CatalogKind))) { <li>@k</li> }")]
+    [InlineData("@foreach (var k in Enum.GetValues<CatalogKind>()) { <option value=\"@k\">@k.ToString()</option> }")]
     public void A_loop_variable_over_an_enum_printed_raw_is_found(string planted) =>
         Assert.Contains(InterfaceTextScanner.RawEnumLoop, UiRules(planted));
 

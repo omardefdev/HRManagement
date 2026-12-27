@@ -33,7 +33,7 @@
                         <li class="d-flex flex-wrap align-items-center gap-2 mb-1">
                             <strong>@used.Code</strong>
                             <span class="text-muted small">وظائف: @used.JobCount — مناصب: @used.PositionCount</span>
-                            @if (Model.CanWrite)
+                            @if (Model.CanAddCode)
                             {
                                 <a asp-action="Create" asp-route-kind="Grade" asp-route-code="@used.Code" class="btn btn-sm btn-outline-primary">إضافة رمز</a>
                             }

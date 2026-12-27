@@ -226,7 +226,8 @@ public static partial class InterfaceTextScanner
             if (open < 0)
                 continue;
             var body = clean[open..MatchingBrace(clean, open)];
-            foreach (Match use in Regex.Matches(body, @"(?<![\w@])@" + Regex.Escape(variable) + @"(?![\w.(\[?!])"))
+            // The variable alone, or its ToString() (the raw name too); a member or a helper call is read elsewhere.
+            foreach (Match use in Regex.Matches(body, @"(?<![\w@])@\(?" + Regex.Escape(variable) + @"(?:\.ToString\(\s*\)|(?![\w.(\[?!]))"))
             {
                 var at = open + use.Index;
                 if (IsVisiblePosition(clean, at))

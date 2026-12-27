@@ -13,6 +13,10 @@ public sealed class ReferenceCatalogIndexViewModel : SearchFilterBase
     public IReadOnlyList<ReferenceCatalogListItem> Items { get; set; } = [];
     public bool CanWrite { get; set; }
 
+    /// <summary>PLAN-84: who passes HrCoreWrite, the create form's policy (the card's «إضافة رمز»).</summary>
+    [Microsoft.AspNetCore.Mvc.ModelBinding.BindNever]
+    public bool CanAddCode { get; set; }
+
     /// <summary>PLAN-84 (P-4): the grade codes in use (active jobs, funded positions) that the establishment's check refuses.</summary>
     [Microsoft.AspNetCore.Mvc.ModelBinding.BindNever]
     public IReadOnlyList<HR.Core.Infrastructure.Services.Establishment.UnreferencedGradeCode> UnreferencedGrades { get; set; } = [];
