@@ -66,6 +66,7 @@ governed policy domain registers it (`PolicyDomainCatalog`), and `Pol049PolicyDo
 | `payroll-web` | `AddHrCoreLookupClient` | `POST /api/lookup/employees/by-ids` | hr-core-web | `HrManagementPolicies.HrCoreLookup` | `hr-core.lookup` |  |
 | `payroll-web` | `AddHrCoreServiceRegimeClient` | `POST /api/internal/service-regime/payroll-blockers` | hr-core-web | `ServicePolicies.HrCoreInternalS2S` | `hr-core.lookup` |  |
 | `payroll-web` | `AddHrCoreServiceRecordClient` | `GET /api/internal/employees/{employeeId}/service-record` | hr-core-web | `ServicePolicies.HrCoreServiceRecordS2S` | `hr-core.lookup` |  |
+| `payroll-web` | `AddHrCoreReferenceClient` | `GET /api/lookup/reference-data/{kind}/{code}` | hr-core-web | `HrManagementPolicies.HrCoreLookup` | `hr-core.lookup` |  |
 | `payroll-web` | `AddHrCoreAgencyDirectory` | `GET /api/internal/agencies` | hr-core-web | `ServicePolicies.HrCoreAgencyDirectory` | `hr-core.lookup` |  |
 | `idcard-web` | `AddHrCodeGeneration` | `POST /api/internal/codes/generate` | hr-core-web | `ServicePolicies.CodeGenerate` | `hr-core.workflow` |  |
 | `idcard-web` | `AddHrCoreEmployeeStatusClient` | `GET /api/internal/employees/{employeeId}/status` | hr-core-web | `ServicePolicies.HrCoreEmployeeStatusS2S` | `hr-core.lookup` |  |
@@ -124,6 +125,7 @@ governed policy domain registers it (`PolicyDomainCatalog`), and `Pol049PolicyDo
 | `AddDirectorySyncClient` | `src/Services/ITInfrastructure/IT.Infra.Infrastructure/Integration/HttpDirectoryEntrySyncClient.cs` | `Services__AuthDirectory__BaseUrl` | `it-infra-web` |
 | `AddEmployeeLifecycleGate` | `src/Services/HRContracts/HR.Contracts.Infrastructure/DependencyInjection.cs` | `Integration__HrCoreBaseUrl` | `hr-contracts-web` |
 | `AddHrCoreServiceRecordClient` | `src/Shared/HRManagement.ServiceDefaults/Integration/HrCoreServiceRecordClient.cs` | `Integration__HrCoreBaseUrl` | `hr-contracts-web`, `payroll-web` |
+| `AddHrCoreReferenceClient` | `src/Shared/HRManagement.ServiceDefaults/Integration/HrCoreReferenceClient.cs` | `Integration__HrCoreBaseUrl` | `payroll-web` |
 | `AddHrCoreEmployeeStatusClient` | `src/Services/IDCard/IDCard.Infrastructure/Services/HrCoreEmployeeStatusClient.cs` | `Integration__HrCoreBaseUrl` | `idcard-web` |
 | `AddHrCoreMovementEligibilityClient` | `src/Services/HRMovements/HR.Movements.Infrastructure/Services/EmployeeMovementEligibilityCheck.cs` | `Integration__HrCoreBaseUrl` | `hr-movements-web` |
 | `AddHrContractsOpenSeparationClient` | `src/Services/HRMovements/HR.Movements.Infrastructure/Services/EmployeeMovementEligibilityCheck.cs` | `Integration__HrContractsBaseUrl` | `hr-movements-web` |
