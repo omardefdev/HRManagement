@@ -185,8 +185,14 @@ public class AcUx84ReachAndGradesTests
 
         s.Checks(new
         {
-            auditorEntries, auditorMenu, investigatorEntries, investigatorAppeals, authorityEntries, authorityMenu,
-            processorDirectEntries = processorEntries.Count(e => e.StartsWith("/ui/payroll/", StringComparison.OrdinalIgnoreCase)), processorMenu,
+            auditorEntries,
+            auditorMenu,
+            investigatorEntries,
+            investigatorAppeals,
+            authorityEntries,
+            authorityMenu,
+            processorDirectEntries = processorEntries.Count(e => e.StartsWith("/ui/payroll/", StringComparison.OrdinalIgnoreCase)),
+            processorMenu,
         });
         Assert.True(auditorMenu.review > 0 && auditorMenu.runs == 0, $"Payroll's menu for the auditor: {auditorMenu}");
         Assert.Equal(0, investigatorAppeals);
@@ -273,9 +279,17 @@ public class AcUx84ReachAndGradesTests
 
         s.Checks(new
         {
-            expectedUnits = expected.Count, answeredUnits = answered.Count, same = expected.SequenceEqual(answered), pages = statuses.Count,
-            formStatus = (int)formStatus, dependency, managerStatuses, managerUnits = managerAnswer.Count,
-            refusedWithSentence, changesBefore, changesAfter,
+            expectedUnits = expected.Count,
+            answeredUnits = answered.Count,
+            same = expected.SequenceEqual(answered),
+            pages = statuses.Count,
+            formStatus = (int)formStatus,
+            dependency,
+            managerStatuses,
+            managerUnits = managerAnswer.Count,
+            refusedWithSentence,
+            changesBefore,
+            changesAfter,
         });
         Assert.True(expected.Count > 1, "The other branch holds no unit below it.");
         Assert.Equal(expected, answered);
@@ -352,8 +366,18 @@ public class AcUx84ReachAndGradesTests
 
         s.Checks(new
         {
-            code, refusedStatus = (int)refused.Status, refusedSays, requestsAfterRefusal, referenceEntry = entry,
-            acceptedStatus = (int)accepted.Status, pendingState, finalState, codeActive, payGrades, jobGradeNamed = gradeName is not null, jobIssue = issue,
+            code,
+            refusedStatus = (int)refused.Status,
+            refusedSays,
+            requestsAfterRefusal,
+            referenceEntry = entry,
+            acceptedStatus = (int)accepted.Status,
+            pendingState,
+            finalState,
+            codeActive,
+            payGrades,
+            jobGradeNamed = gradeName is not null,
+            jobIssue = issue,
         });
         Assert.True(refusedSays, $"The refusal does not name the code: {refused.Alerts}");
         Assert.Equal(0L, requestsAfterRefusal);
