@@ -1,0 +1,5 @@
+# PLAN-84 (P-9): pages of hr-contracts that are not linked from the module's _Layout.cshtml or the employee's portal, or that admit a role from
+# outside the module's door without a direct entry in the gateway's list. One row per controller: Controller | the view that links it | why.
+# NavigationReachabilityTests checks that the named view links the page. No ceiling: a page is linked, or named with its linking view.
+HireWizard | src/Services/HRContracts/HR.Contracts.Web/Views/Shared/_Layout.cshtml | HrContracts.HireView admits only who passes the module's door: the menu links it
+Home | src/Gateway/HRManagement.Gateway/Views/Shared/_HrGatewayModuleNav.cshtml | the module's root: the gateway's «الوحدات» list links it by the module's path

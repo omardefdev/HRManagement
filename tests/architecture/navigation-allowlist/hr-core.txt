@@ -1,0 +1,16 @@
+# PLAN-84 (P-9): pages of hr-core that are not linked from the module's _Layout.cshtml or the employee's portal, or that admit a role from
+# outside the module's door without a direct entry in the gateway's list. One row per controller: Controller | the view that links it | why.
+# NavigationReachabilityTests checks that the named view links the page. No ceiling: a page is linked, or named with its linking view.
+Approvals | src/Services/HRCore/HR.Core.Web/Views/WorkInbox/Index.cshtml | a record's approval page, opened from its row in the work inbox
+ApprovedCVs | src/Services/HRCore/HR.Core.Web/Views/Employees/Details.cshtml | a record's sub-page: the employee's approved CVs
+CandidatePortal | src/Services/HRCore/HR.Core.Web/Views/Shared/_PublicLayout.cshtml | a public page: the candidate's portal, linked by the public layout
+Contacts | src/Services/HRCore/HR.Core.Web/Views/Employees/Details.cshtml | a record's sub-page: the employee's contacts
+Documents | src/Services/HRCore/HR.Core.Web/Views/Employees/Details.cshtml | a record's sub-page: the employee's documents
+EmploymentRecords | src/Services/HRCore/HR.Core.Web/Views/Employees/Details.cshtml | a record's sub-page: the employee's employment records
+EssPortal | src/Gateway/HRManagement.Gateway/Views/Shared/_HrGatewayModuleNav.cshtml | the employee's portal (Module.Ess): the gateway's list links it for every employee
+EssTalent | src/Services/HRCore/HR.Core.Web/Views/EssPortal/Index.cshtml | self-service (Module.Ess): the employee reaches it by its card in the portal
+Home | src/Gateway/HRManagement.Gateway/Views/Shared/_HrGatewayModuleNav.cshtml | the module's root: the gateway's «الوحدات» list links it by the module's path
+PublicCareers | src/Services/HRCore/HR.Core.Web/Views/Shared/_PublicLayout.cshtml | a public page: the citizens' careers portal, linked by the public layout
+Qualifications | src/Services/HRCore/HR.Core.Web/Views/Employees/Details.cshtml | a record's sub-page: the employee's qualifications
+RecruitmentAppeals | src/Services/HRCore/HR.Core.Web/Views/Shared/_Layout.cshtml | compliance enters HR.Core by the work inbox's direct entry; the layout's compliance branch links the appeals
+SelectionCommittees | src/Services/HRCore/HR.Core.Web/Views/RecruitmentRequisitions/_CommitteePanel.cshtml | a requisition's sub-page: its selection committee

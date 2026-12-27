@@ -556,4 +556,37 @@ public sealed class GuardSelfTests
         Assert.Equal(["src/y.cshtml#printed-id#@y.CreatedBy"], CeilingChecks.Stale(["src/x.cshtml#raw-status#@x.Status"], list));
         Assert.Equal(["src/w.cshtml#raw-json#@w.ThenJson"], CeilingChecks.Unlisted(["src/x.cshtml#raw-status#@x.Status", "src/w.cshtml#raw-json#@w.ThenJson"], list));
     }
+
+    // --- PLAN-84 (P-9): no page without a link ---
+
+    private static IReadOnlyList<string> Reach(ReachPage page, string layout, string portal = "", params ReachRow[] rows) =>
+        NavigationReachabilityTests.Check([page], _ => layout, portal, _ => rows, path => path == "planted/Linking.cshtml" ? "<a href=\"/ui/hr-core/Planted\"></a><a href=\"/ui/payroll/Planted\"></a>" : "", []);
+
+    [Fact]
+    public void A_page_with_an_index_view_and_no_link_fails_the_reach_guard_and_passes_once_linked()
+    {
+        var page = new ReachPage("hr-core", "HR.Core.Web", "Planted", null, "Module.HrCore");
+
+        Assert.Single(Reach(page, "<a asp-controller=\"Other\">"));
+        Assert.Empty(Reach(page, "<li class=\"nav-item\"><a asp-controller=\"Planted\" asp-action=\"Index\">"));
+        Assert.Empty(Reach(page, "", "<a href=\"/ui/hr-core/Planted\">"));
+        // A row passes only when the view it names links the page, and is refused when the menu already links it.
+        Assert.Empty(Reach(page, "", "", new ReachRow("Planted", "planted/Linking.cshtml", "a record's sub-page")));
+        Assert.Single(Reach(page, "", "", new ReachRow("Planted", "planted/Missing.cshtml", "a record's sub-page")));
+        Assert.Single(Reach(page, "<a asp-controller=\"Planted\">", "", new ReachRow("Planted", "planted/Linking.cshtml", "stale")));
+    }
+
+    [Fact]
+    public void A_page_behind_an_override_for_an_outside_role_with_no_entry_fails_the_reach_guard()
+    {
+        var page = new ReachPage("payroll", "Payroll.Web", "Planted", "Payroll.AuditReview", "Module.Payroll");
+        var linked = "<a asp-controller=\"Planted\">";
+
+        Assert.Single(Reach(page, linked));
+        Assert.Empty(NavigationReachabilityTests.Check([page], _ => linked, "", _ => [], _ => "",
+            [new HRManagement.Web.Shared.Models.HrDirectEntry("Payroll.Web", "Planted", "Payroll.AuditReview", "Module.Payroll", "صفحة", "fas fa-x", "/ui/payroll/Planted", false, "a role")]));
+        Assert.Empty(Reach(page, linked, "", new ReachRow("Planted", "planted/Linking.cshtml", "its audience reaches it by this view")));
+        // An override that names the module's own door admits nobody from outside: no entry is needed.
+        Assert.Empty(Reach(page with { ClassOverride = "Module.Payroll" }, linked));
+    }
 }
