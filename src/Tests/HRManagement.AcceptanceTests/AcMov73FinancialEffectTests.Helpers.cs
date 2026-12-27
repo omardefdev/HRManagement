@@ -40,11 +40,15 @@ public partial class AcMov73FinancialEffectTests
         Assert.True(state == "1", $"{step}: the reference change was not applied (state {state}): {page.Alerts}");
     }
 
-    /// <summary>A grade of the class's own (code M73-…) in the active scale, requested by payroll-processor and approved by payroll-approver.</summary>
-    private static async Task<Grade> OwnGradeAsync(ScreenSession processor, ScreenSession payrollApprover, string step, decimal baseSalary)
+    /// <summary>
+    /// A grade of the class's own (code M73-…) in the active scale, requested by payroll-processor and approved by payroll-approver. PLAN-84
+    /// (D-COD-6): central-a adds the code to agency A's reference first, as a new pay grade's code is the reference's.
+    /// </summary>
+    private static async Task<Grade> OwnGradeAsync(ScreenSession central, ScreenSession processor, ScreenSession payrollApprover, string step, decimal baseSalary)
     {
         var scale = await ActiveScaleAsync();
         var code = $"M73-{Guid.NewGuid():N}"[..10].ToUpperInvariant();
+        await AcceptanceReferenceGrades.AddAsync(central, $"{step}-reference", code, "درجة اختبار الخطة 73");
         var reason = ChangeReason(step);
         var page = await processor.PostAsync($"{step}-request", $"{GradesUi}/Create?scaleId={scale:D}", $"{GradesUi}/Create", GradeForm(scale, code, baseSalary, reason));
         Assert.True(page.Status is HttpStatusCode.OK or HttpStatusCode.Redirect or HttpStatusCode.Found, $"{step}: the grade's request answered {(int)page.Status}: {page.Alerts}");

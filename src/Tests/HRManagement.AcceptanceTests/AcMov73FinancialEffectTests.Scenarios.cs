@@ -204,7 +204,8 @@ public partial class AcMov73FinancialEffectTests
         var stale = inside;
         var staleProfile = await ActiveProfileAsync(stale.EmployeeId);
         var staleCountsBefore = await CountsAsync(stale.EmployeeId, "TransferRequest:");
-        var own = await OwnGradeAsync(processor, payrollApprover, "73c3", 2_000_000m);
+        using var central = await ScreenSession.OpenAsync("central-a", s.Recorder);
+        var own = await OwnGradeAsync(central, processor, payrollApprover, "73c3", 2_000_000m);
         var staleTransfer = await TransferAsync(movements, "73c3-transfer", stale.EmployeeId, staleProfile.Unit ?? stale.OrgUnitId, OtherUnit(staleProfile.Unit ?? stale.OrgUnitId), Today, own.Code);
         var staleApproval = await AcMov72ConflictGateTests.ApproveAsync(approver, "73c3-approve", "TransferRequests", staleTransfer);
         Assert.True(await StatusAsync(staleTransfer) == "1|false", $"73c3: the approval was refused: {staleApproval.Alerts}");
