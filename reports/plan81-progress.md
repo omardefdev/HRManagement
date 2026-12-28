@@ -13,16 +13,33 @@ The specification is `docs/acceptance-plans/execution/PLAN-81-AGENT-PROMPT.md` (
 | P1 one complete item per event | done |
 | P2 the old items | done |
 | P3 «مؤرشف» only after the archive | done |
-| P4 forms, files, the branch | next |
-| P5 finding an item, the link by two | — |
+| P4 forms, files, the branch | done |
+| P5 finding an item, the link by two | next |
 | P6 the inventory export | — |
 | P7 acceptance class, older tests, review, stack | — |
 | P8 release, push, server, merge | — |
 
 ## Exact next step
 
-P4: the HTTP test that settles whether the archive's forms are refused today (`Arc081ArchiveHttpTests`, host `Iam052PgServiceHost`), then the
-input models, the files' reading, and the branch scope with the persona `a-archive-br1`.
+P5 step 1 (P-12): the index `(TenantId, CreatedAt)`, the filter object and the state's one expression, the paged list, the lookup controller and
+the picker `archive-item` in place of `_ArchiveItemField`'s capped select, the item's page, «ملف الموظف الأرشيفي», pages for the other lists.
+
+## P4 — what was built, and why so
+
+- **The fact the forms rest on** (a throwaway test posted each form as it was): items and classes saved; a paper file, a loan, an index entry and a
+  digital file answered 200 with no message and saved nothing — the bound entity's own item was «required».
+- An edit names its item and never moves it; neither a retention nor an employee is on an item's form. A class change leaves the retention.
+- A digital record has a file: a record without one says nothing a paper file does not. Its size and SHA-256 are the store's answer at the
+  registration; `ScanError` reads as «not scanned yet», `Infected`/`Quarantined` as refused (and the reference is given back).
+- The completeness proof asks again for the files whose checksum is empty, keeps what it learned even when it is refused, and ends with the next
+  change of files: a person proves again. An item with no digital file has nothing to prove.
+- A loan's state follows its dates; the page's button and the loans' form call one method.
+- **The branch:** an item is its employee's, through his present unit. The filter judges every id but one: the employee a branch clerk names in a
+  new item is judged by the action, because an employee the archive has not met is asked for first (P-6); another branch's, or unknown, is 404.
+- File.Storage's stance named «only the anonymous probe» as what a restricted user reaches; the new persona uploads there, so its reason was
+  rewritten. Its rules are unchanged: a file is read by its grant, and there is no list.
+- The guard for tables without an empty message caught P3's page «بانتظار الأرشفة» (its words, not its message); the whole architecture project
+  runs at every phase's end from here on, not its named classes.
 
 ## P3 — what was built, and why so
 

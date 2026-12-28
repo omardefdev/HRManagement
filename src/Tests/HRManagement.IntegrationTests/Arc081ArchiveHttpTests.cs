@@ -16,7 +16,9 @@ using Moq;
 using Records.Archive.Domain.Entities;
 using Records.Archive.Domain.Enums;
 using Records.Archive.Infrastructure.Data;
+using Records.Archive.Infrastructure.OrgScope;
 using Records.Archive.Infrastructure.Services;
+using Xunit.Abstractions;
 
 namespace HRManagement.IntegrationTests;
 
@@ -26,7 +28,7 @@ namespace HRManagement.IntegrationTests;
 /// </summary>
 [Collection("PostgreSql")]
 [Trait("Category", "Testcontainers")]
-public sealed class Arc081ArchiveHttpTests(PostgreSqlFixture fixture)
+public sealed class Arc081ArchiveHttpTests(PostgreSqlFixture fixture, ITestOutputHelper output)
 {
     private static readonly Guid Tenant = TenantDefaults.DefaultTenantId;
     private static readonly string Clean = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData("arc081"u8));
@@ -64,10 +66,12 @@ public sealed class Arc081ArchiveHttpTests(PostgreSqlFixture fixture)
         return result;
     }
 
+    /// <summary>The restricted user is acc-a-archive-br1 (P-11), the central one acc-a-archive.</summary>
     private Task<Iam052PgServiceHost<Records.Archive.Web.Controllers.ArchiveItemsController, ArchiveDbContext>> HostAsync() =>
         Iam052PgServiceHost<Records.Archive.Web.Controllers.ArchiveItemsController, ArchiveDbContext>.StartAsync(
-            fixture, "ArchiveDb", new OrgScopeKeyRegistry("records-archive"),
-            HrManagementRoles.RecordsArchive, $"{HrManagementRoles.RecordsArchive},{HrManagementRoles.FileStorage}",
+            fixture, "ArchiveDb", ArchiveOrgScopeKeys.Registry,
+            $"{HrManagementRoles.BranchManager},{HrManagementRoles.RecordsArchive},{HrManagementRoles.FileStorage}",
+            $"{HrManagementRoles.RecordsArchive},{HrManagementRoles.FileStorage}",
             "/ArchiveItems/Create", SeedAsync,
             services =>
             {
@@ -121,6 +125,81 @@ public sealed class Arc081ArchiveHttpTests(PostgreSqlFixture fixture)
         Assert.Equal(HttpStatusCode.OK, status);
         var span = Regex.Matches(html, "<span[^>]*field-validation-error[^>]*>[^<]*").Select(m => m.Value).Where(s => s.Contains($"data-valmsg-for=\"{field}\"")).ToList();
         Assert.True(span.Any(s => s.EndsWith(message, StringComparison.Ordinal)), $"{page} {field}: «{message}» is not beside its field: {string.Join(" | ", span)}");
+    }
+
+    [SkippableFact]
+    public async Task Another_branchs_record_is_404_on_every_action_and_no_list_shows_one()
+    {
+        Skip.IfNot(RealInfra.IsEnabled);
+        await using var host = await HostAsync();
+        var outcome = await Iam052ScopeHttp.RunAsync(host);
+        foreach (var line in outcome.Exercised)
+            output.WriteLine("ok   " + line);
+        foreach (var line in outcome.Skipped)
+            output.WriteLine("skip " + line);
+        Assert.Empty(host.Registry.Keys.Keys.Where(t => !host.Records.ContainsKey(t)).Select(t => t.Name));
+        Assert.True(outcome.Offenders.Count == 0, string.Join("\n", outcome.Offenders));
+        foreach (var controller in new[] { "ArchiveItemsController", "DigitalFileRecordsController", "PhysicalFileRecordsController", "LoanRecordsController", "ArchiveIndexEntriesController" })
+            Assert.Contains(outcome.Exercised, line => line.StartsWith(controller + ".", StringComparison.Ordinal));
+    }
+
+    [SkippableFact]
+    public async Task A_branch_clerk_archives_for_his_branch_only_and_the_central_items_and_classes_are_not_his()
+    {
+        Skip.IfNot(RealInfra.IsEnabled);
+        await using var host = await HostAsync();
+        using var branch = host.Restricted();
+        using var central = host.Central();
+        Task<T> Db<T>(Func<ArchiveDbContext, Task<T>> read) => host.WithDbAsync(d => read((ArchiveDbContext)d));
+        var recordClass = new DocumentClassification { TenantId = Tenant, Code = "PERS", NameAr = "ملفات", RetentionYears = 30 };
+        var agencys = new ArchiveItem { TenantId = Tenant, Title = "ملف شكوى", ReferenceNumber = "ARC-CENTRAL-1" };
+        var unplaced = new ArchiveItem { TenantId = Tenant, Title = "موظف بلا وحدة", ReferenceNumber = "ARC-CENTRAL-2", EmployeeId = Guid.NewGuid() };
+        await Db(async db =>
+        {
+            db.AddRange(recordClass, agencys, unplaced);
+            db.EmployeeOrgUnitSnapshots.Add(new EmployeeOrgUnitSnapshot { EmployeeId = unplaced.EmployeeId.Value, TenantId = Tenant });
+            return await db.SaveChangesAsync();
+        });
+
+        // The classes are central: refused to him, and no link leads there. An item of nobody, or of an employee with no unit, is central too.
+        Assert.Equal(HttpStatusCode.Forbidden, (await branch.GetAsync("/DocumentClassifications")).StatusCode);
+        var his = await PageAsync(branch, "/ArchiveItems");
+        Assert.DoesNotContain("/DocumentClassifications", his);
+        var all = await PageAsync(central, "/ArchiveItems");
+        Assert.Contains("/DocumentClassifications", all);
+        foreach (var item in new[] { agencys, unplaced })
+        {
+            Assert.DoesNotContain(item.Id.ToString(), his);
+            Assert.Contains(item.Id.ToString(), all);
+            Assert.Equal(HttpStatusCode.NotFound, (await branch.GetAsync($"/ArchiveItems/Details/{item.Id}")).StatusCode);
+        }
+
+        // His new item names an employee of his branch: nobody is a message; another branch's, met or not yet met, or unknown is 404.
+        (string, string?)[] Form(Guid? employee) => [("Title", "إضبارة فرع"), ("Format", "Physical"), ("ClassificationId", recordClass.Id.ToString()), ("EmployeeId", employee?.ToString())];
+        await RefusedAsync(branch, "/ArchiveItems/Create", "EmployeeId", "اختر موظفاً من فرعك", Form(null));
+        var (his1, foreign) = (Guid.NewGuid(), Guid.NewGuid());
+        _lookup.Know(his1, "موظف", host.OwnUnit);
+        _lookup.Know(foreign, "موظف", host.ForeignUnit);
+        foreach (var outside in new[] { host.Records[typeof(EmployeeOrgUnitSnapshot)].Foreign, foreign, Guid.NewGuid(), unplaced.EmployeeId.Value })
+            Assert.Equal(HttpStatusCode.NotFound, (await PostAsync(branch, "/ArchiveItems/Create", Form(outside))).Status);
+        Assert.Equal(0, _numbers);
+        Assert.False(await Db(db => db.EmployeeOrgUnitSnapshots.AnyAsync(s => s.EmployeeId == foreign)));
+        await SavedAsync(branch, "/ArchiveItems/Create", Form(his1));
+        var made = await Db(db => db.ArchiveItems.AsNoTracking().SingleAsync(i => i.Title == "إضبارة فرع"));
+        Assert.Equal((his1, host.OwnUnit), (made.EmployeeId!.Value, made.OrgUnitId!.Value));
+
+        // The button marks the overdue loans he sees.
+        var (ownLoan, foreignLoan) = host.Records[typeof(LoanRecord)];
+        Task<LoanStatus> StateAsync(Guid loan) => Db(db => db.LoanRecords.Where(l => l.Id == loan).Select(l => l.Status).SingleAsync());
+        var token = Regex.Match(await PageAsync(branch, "/LoanRecords"), "<input[^>]*name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"").Groups[1].Value;
+        using (var marked = await branch.PostAsync("/LoanRecords/OverdueLoanCheck", new FormUrlEncodedContent([new("__RequestVerificationToken", token)])))
+            Assert.Equal(HttpStatusCode.Redirect, marked.StatusCode);
+        Assert.Equal((LoanStatus.Overdue, LoanStatus.OnLoan), (await StateAsync(ownLoan), await StateAsync(foreignLoan)));
+
+        // A transfer moves the reach; the unit the item was archived under stays.
+        await Db(db => db.EmployeeOrgUnitSnapshots.Where(s => s.EmployeeId == his1).ExecuteUpdateAsync(s => s.SetProperty(e => e.PrimaryOrgUnitId, host.ForeignUnit)));
+        Assert.Equal(HttpStatusCode.NotFound, (await branch.GetAsync($"/ArchiveItems/Details/{made.Id}")).StatusCode);
+        Assert.Equal(host.OwnUnit, await Db(db => db.ArchiveItems.Where(i => i.Id == made.Id).Select(i => i.OrgUnitId!.Value).SingleAsync()));
     }
 
     [SkippableFact]

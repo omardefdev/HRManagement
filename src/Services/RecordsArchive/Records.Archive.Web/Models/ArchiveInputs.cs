@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using HRManagement.ServiceDefaults;
 using Records.Archive.Domain.Entities;
 using Records.Archive.Domain.Enums;
 using Records.Archive.Infrastructure.Services;
@@ -48,6 +49,7 @@ public class ArchiveItemInput
 /// <summary>A new item: also whose it is. An empty reference takes the next number.</summary>
 public class ArchiveItemCreateInput : ArchiveItemInput
 {
+    [NotOrgScopeKey("checked by the action: an employee the archive has not met is asked for first (P-6), then judged by his unit")]
     [Display(Name = "الموظف")]
     public Guid? EmployeeId { get; set; }
 

@@ -9,6 +9,7 @@ using HRManagement.ServiceDefaults.CodeGeneration;
 using HRManagement.ServiceDefaults.Seeding;
 using Records.Archive.Infrastructure.Consumers;
 using Records.Archive.Infrastructure.Data;
+using Records.Archive.Infrastructure.OrgScope;
 using Records.Archive.Infrastructure.Services;
 using HRManagement.ServiceDefaults.Integration;
 
@@ -20,7 +21,11 @@ builder.AddHrOpenTelemetry();
 builder.AddHrLocalization();
 
 builder.Services.AddControllersWithViews()
-    .AddHrModuleAuthorizeFilter(HrManagementPolicies.ModuleRecordsArchive, HrManagementPolicies.RecordsArchiveWrite);
+    .AddHrModuleAuthorizeFilter(HrManagementPolicies.ModuleRecordsArchive, HrManagementPolicies.RecordsArchiveWrite)
+    // PLAN-81 (P-11): an item is its employee's, through his present unit in the service's snapshot (ArchiveOrgScopeKeys); outside a
+    // restricted user's branch it does not exist for him (404).
+    .AddOrgScopeFilter<ArchiveDbContext>(ArchiveOrgScopeKeys.Service, ArchiveOrgScopeKeys.Configure);
+builder.Services.AddSnapshotOrgScopeProvider<ArchiveDbContext>();
 builder.Services.AddHrOpenApi("Records.Archive API");
 
 builder.Services.AddHttpContextAccessor();

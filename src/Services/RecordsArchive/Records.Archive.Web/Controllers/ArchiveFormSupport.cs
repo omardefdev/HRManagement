@@ -36,9 +36,9 @@ internal static class ArchiveFormSupport
         (await controller.HttpContext.RequestServices.GetRequiredService<IAuthorizationService>()
             .AuthorizeAsync(controller.User, HrManagementPolicies.FileStorageWrite)).Succeeded;
 
-    public static async Task<SelectList> ItemsAsync(ArchiveDbContext db, Guid? selected, CancellationToken ct)
+    public static async Task<SelectList> ItemsAsync(HttpContext http, ArchiveDbContext db, Guid? selected, CancellationToken ct)
     {
-        var items = await db.ArchiveItems.AsNoTracking().OrderByDescending(i => i.Id == selected).ThenByDescending(i => i.CreatedAt)
+        var items = await (await db.ArchiveItems.AsNoTracking().InOrgScopeAsync(http, db)).OrderByDescending(i => i.Id == selected).ThenByDescending(i => i.CreatedAt)
             .Take(SearchFilterBase.LookupMaxPageSize).Select(i => new { i.Id, Text = i.ReferenceNumber + " — " + i.Title }).ToListAsync(ct);
         return new SelectList(items, "Id", "Text", selected);
     }

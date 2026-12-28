@@ -11,6 +11,7 @@ using Records.Archive.Web.Models;
 
 namespace Records.Archive.Web.Controllers;
 
+[OrgScopeCentralOnly("PLAN-81 (P-11): the classes of documents and their retention are the agency's, central")]
 public class DocumentClassificationsController(ArchiveDbContext db) : Controller
 {
     private const string CodeTakenMessage = "هذا الرمز مستعمل في تصنيف آخر.";
@@ -78,10 +79,11 @@ public class DocumentClassificationsController(ArchiveDbContext db) : Controller
     }
 }
 
+[OrgScoped(typeof(LoanRecord))]
 public class LoanRecordsController(ArchiveDbContext db, ArchiveLoans loans) : Controller
 {
     public async Task<IActionResult> Index() =>
-        View(await db.LoanRecords.AsNoTracking().Include(l => l.ArchiveItem).OrderByDescending(x => x.LoanDate).Take(SearchFilterBase.MaxPageSize).ToListAsync());
+        View(await (await db.LoanRecords.AsNoTracking().InOrgScopeAsync(HttpContext, db)).Include(l => l.ArchiveItem).OrderByDescending(x => x.LoanDate).Take(SearchFilterBase.MaxPageSize).ToListAsync());
 
     public async Task<IActionResult> Details(Guid id)
     {
@@ -141,7 +143,8 @@ public class LoanRecordsController(ArchiveDbContext db, ArchiveLoans loans) : Co
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> OverdueLoanCheck()
     {
-        var overdue = await db.LoanRecords
+        // PLAN-81 (P-11): a branch user marks the loans he sees, no others.
+        var overdue = await (await db.LoanRecords.InOrgScopeAsync(HttpContext, db))
             .Where(l => l.ReturnedDate == null && l.DueDate < DateTime.UtcNow && l.Status != LoanStatus.Overdue)
             .Take(SearchFilterBase.MaxPageSize)
             .ToListAsync();
@@ -156,7 +159,7 @@ public class LoanRecordsController(ArchiveDbContext db, ArchiveLoans loans) : Co
 
     private async Task<IActionResult> FormAsync(LoanCreateInput model, CancellationToken ct)
     {
-        ViewBag.Items = await ArchiveFormSupport.ItemsAsync(db, model.ArchiveItemId, ct);
+        ViewBag.Items = await ArchiveFormSupport.ItemsAsync(HttpContext, db, model.ArchiveItemId, ct);
         return View(nameof(Create), model);
     }
 
@@ -168,10 +171,11 @@ public class LoanRecordsController(ArchiveDbContext db, ArchiveLoans loans) : Co
     }
 }
 
+[OrgScoped(typeof(PhysicalFileRecord))]
 public class PhysicalFileRecordsController(ArchiveDbContext db) : Controller
 {
     public async Task<IActionResult> Index() =>
-        View(await db.PhysicalFileRecords.AsNoTracking().Include(p => p.ArchiveItem).OrderByDescending(x => x.CreatedAt).Take(SearchFilterBase.MaxPageSize).ToListAsync());
+        View(await (await db.PhysicalFileRecords.AsNoTracking().InOrgScopeAsync(HttpContext, db)).Include(p => p.ArchiveItem).OrderByDescending(x => x.CreatedAt).Take(SearchFilterBase.MaxPageSize).ToListAsync());
 
     public async Task<IActionResult> Details(Guid id)
     {
@@ -226,7 +230,7 @@ public class PhysicalFileRecordsController(ArchiveDbContext db) : Controller
 
     private async Task<IActionResult> FormAsync(PhysicalFileCreateInput model, CancellationToken ct)
     {
-        ViewBag.Items = await ArchiveFormSupport.ItemsAsync(db, model.ArchiveItemId, ct);
+        ViewBag.Items = await ArchiveFormSupport.ItemsAsync(HttpContext, db, model.ArchiveItemId, ct);
         return View(nameof(Create), model);
     }
 
@@ -238,10 +242,11 @@ public class PhysicalFileRecordsController(ArchiveDbContext db) : Controller
     }
 }
 
+[OrgScoped(typeof(DigitalFileRecord))]
 public class DigitalFileRecordsController(ArchiveDbContext db, ArchiveDigitalFiles files) : Controller
 {
     public async Task<IActionResult> Index() =>
-        View(await db.DigitalFileRecords.AsNoTracking().Include(d => d.ArchiveItem).OrderByDescending(x => x.CreatedAt).Take(SearchFilterBase.MaxPageSize).ToListAsync());
+        View(await (await db.DigitalFileRecords.AsNoTracking().InOrgScopeAsync(HttpContext, db)).Include(d => d.ArchiveItem).OrderByDescending(x => x.CreatedAt).Take(SearchFilterBase.MaxPageSize).ToListAsync());
 
     public async Task<IActionResult> Details(Guid id)
     {
@@ -325,7 +330,7 @@ public class DigitalFileRecordsController(ArchiveDbContext db, ArchiveDigitalFil
     private async Task<IActionResult> FormAsync(DigitalFileCreateInput model, CancellationToken ct)
     {
         ViewBag.MayUpload = await this.MayUploadAsync();
-        ViewBag.Items = await ArchiveFormSupport.ItemsAsync(db, model.ArchiveItemId, ct);
+        ViewBag.Items = await ArchiveFormSupport.ItemsAsync(HttpContext, db, model.ArchiveItemId, ct);
         return View(nameof(Create), model);
     }
 
@@ -338,10 +343,11 @@ public class DigitalFileRecordsController(ArchiveDbContext db, ArchiveDigitalFil
     }
 }
 
+[OrgScoped(typeof(ArchiveIndexEntry))]
 public class ArchiveIndexEntriesController(ArchiveDbContext db) : Controller
 {
     public async Task<IActionResult> Index() =>
-        View(await db.ArchiveIndexEntries.AsNoTracking().Include(a => a.ArchiveItem).OrderBy(x => x.ArchiveItemId).Take(SearchFilterBase.MaxPageSize).ToListAsync());
+        View(await (await db.ArchiveIndexEntries.AsNoTracking().InOrgScopeAsync(HttpContext, db)).Include(a => a.ArchiveItem).OrderBy(x => x.ArchiveItemId).Take(SearchFilterBase.MaxPageSize).ToListAsync());
 
     public async Task<IActionResult> Details(Guid id)
     {
@@ -396,7 +402,7 @@ public class ArchiveIndexEntriesController(ArchiveDbContext db) : Controller
 
     private async Task<IActionResult> FormAsync(ArchiveIndexEntryCreateInput model, CancellationToken ct)
     {
-        ViewBag.Items = await ArchiveFormSupport.ItemsAsync(db, model.ArchiveItemId, ct);
+        ViewBag.Items = await ArchiveFormSupport.ItemsAsync(HttpContext, db, model.ArchiveItemId, ct);
         return View(nameof(Create), model);
     }
 

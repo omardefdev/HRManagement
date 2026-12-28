@@ -12,11 +12,13 @@ using HRManagement.SharedKernel.ViewModels;
 
 namespace Records.Archive.Web.Controllers;
 
-public class ArchiveItemsController(ArchiveDbContext db, ArchiveManualItems items, ArchiveLoans loans, ArchiveDigitalFiles files) : Controller
+[OrgScoped(typeof(ArchiveItem))]
+public class ArchiveItemsController(
+    ArchiveDbContext db, ArchiveManualItems items, ArchiveEmployeeUnits employeeUnits, ArchiveLoans loans, ArchiveDigitalFiles files) : Controller
 {
     public async Task<IActionResult> Index()
     {
-        return View(await db.ArchiveItems.AsNoTracking().OrderByDescending(x => x.CreatedAt).Take(SearchFilterBase.MaxPageSize).ToListAsync());
+        return View(await (await db.ArchiveItems.AsNoTracking().InOrgScopeAsync(HttpContext, db)).OrderByDescending(x => x.CreatedAt).Take(SearchFilterBase.MaxPageSize).ToListAsync());
     }
 
     public async Task<IActionResult> Details(Guid id)
@@ -42,6 +44,8 @@ public class ArchiveItemsController(ArchiveDbContext db, ArchiveManualItems item
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(ArchiveItemCreateInput model, CancellationToken ct)
     {
+        if (await OutsideTheBranchAsync(model, ct))
+            return NotFound();
         if (!ModelState.IsValid)
             return await FormAsync(model, ct);
         var (item, refusal) = await items.CreateAsync(model.ToDetails(), User.UserId(), ct);
@@ -78,6 +82,32 @@ public class ArchiveItemsController(ArchiveDbContext db, ArchiveManualItems item
 
         TempData["Success"] = "تم التحديث";
         return RedirectToAction(nameof(Details), new { id });
+    }
+
+    /// <summary>
+    /// PLAN-81 (P-11): a branch user's item names an employee of his branch; one of another branch, or unknown, does not exist for him. An
+    /// employee the archive has not met is asked for first (P-6), which is why the filter leaves this one id to the action.
+    /// </summary>
+    private async Task<bool> OutsideTheBranchAsync(ArchiveItemCreateInput model, CancellationToken ct)
+    {
+        var scope = await HttpContext.GetOrgScopeAsync();
+        if (!scope.MustFilter)
+            return false;
+        if (model.EmployeeId is not { } employee)
+        {
+            ModelState.AddModelError(nameof(model.EmployeeId), "اختر موظفاً من فرعك");
+            return false;
+        }
+
+        try
+        {
+            return (await employeeUnits.ResolveAsync(employee, ct)).OrgUnitId is not { } unit || !scope.AllowedOrgUnitIds.Contains(unit);
+        }
+        catch (ArchiveEmployeeUnitUnavailableException)
+        {
+            ModelState.AddModelError(nameof(model.EmployeeId), ArchiveManualItems.EmployeeUnavailableMessage);
+            return false;
+        }
     }
 
     private async Task<IActionResult> FormAsync(ArchiveItemCreateInput model, CancellationToken ct)

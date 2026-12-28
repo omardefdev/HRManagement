@@ -1,12 +1,17 @@
 @{
     Layout = "_HrSharedLayout";
     ViewData["CurrentModuleSlug"] = "records-archive";
+    // PLAN-81 (P-11): the classes of documents are central; a branch user gets no link to a page that refuses him.
+    var central = !(await HRManagement.ServiceDefaults.OrgScopeHttpContextExtensions.GetOrgScopeAsync(Context)).MustFilter;
 }
 
 @section SidebarItems {
     <li class="nav-header">الأرشيف والملفات</li>
     <li class="nav-item"><a asp-controller="ArchiveItems" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-archive"></i><p>عناصر الأرشيف</p></a></li>
-    <li class="nav-item"><a asp-controller="DocumentClassifications" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-tags"></i><p>تصنيفات الوثائق</p></a></li>
+    @if (central)
+    {
+        <li class="nav-item"><a asp-controller="DocumentClassifications" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-tags"></i><p>تصنيفات الوثائق</p></a></li>
+    }
     <li class="nav-item"><a asp-controller="LoanRecords" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-exchange-alt"></i><p>إعارة الملفات</p></a></li>
     <li class="nav-item"><a asp-controller="PhysicalFileRecords" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-file"></i><p>الملفات الورقية</p></a></li>
     <li class="nav-item"><a asp-controller="DigitalFileRecords" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-file-alt"></i><p>الملفات الرقمية</p></a></li>
