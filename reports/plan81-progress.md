@@ -1,0 +1,75 @@
+# PLAN-81 — progress
+
+Started (UTC): 2026-12-28T20:49:24Z
+
+The specification is `docs/acceptance-plans/execution/PLAN-81-AGENT-PROMPT.md` (the plan file is not in the tree, P-1). Branch
+`feature/plan-81-arc-archiving` from `572d9bf9`. Keep-awake: `artifacts/plan81/keepawake.pid`.
+
+## Phases
+
+| Phase | Status |
+|---|---|
+| P0 start, preconditions, readings | done |
+| P1 one complete item per event | next |
+| P2 the old items | — |
+| P3 «مؤرشف» only after the archive | — |
+| P4 forms, files, the branch | — |
+| P5 finding an item, the link by two | — |
+| P6 the inventory export | — |
+| P7 acceptance class, older tests, review, stack | — |
+| P8 release, push, server, merge | — |
+
+## Exact next step
+
+P1 step 1: the entities and the migration `ARC081_ItemSource` (the unit on the item, the reference unique in its agency, the two snapshot
+tables, `ArchiveEmployeeLinkRequests`, the index on (`TenantId`, `CreatedAt`), row security on the new tables).
+
+## P0 — what was found
+
+**Preconditions:** all five pass (no running session, PR #88 on `origin/main`, clean tree, ssh answers with the recorded key, the owner
+account's token has `repo` and `workflow`). The charger is online. **The disk has 11 GB free: below the 15 GB an image build needs — prune the
+build cache before P7.**
+
+**`main`:** the last finished push run (572d9bf9) is green. An older scheduled run failed on `AcHcm31CompetitionTests` 31e: the scenario marks
+the last two rows of a list ordered by a random exam number as absent, and by chance the objecting applicant was one of them. A flake of the
+test, not of this plan; a rerun answers it. Listed for the report.
+
+**The demo** runs `249986059e37` (a commit of `origin/main`), 43 GB free. Inventory, read-only:
+- 365 items: 300 of the seed (all with a class) and 65 approved leaves in `HRContracts/LeaveApprovals`, every title in the known form, none cut,
+  no class, employee or source. No other kind, no duplicate title, no title in an unknown form in a consumer's location.
+- Transactions: `LeaveAdvance` 62 `Archived` with the archive's answer in the history and a leave behind them, 3 `Completed` with a leave and no
+  answer; the seed's made-up rows, one per kind and state; 27 separations `Cancelled`, 1 `Draft`. No row in `HireCaseSagaStates`.
+- `hr-contracts-web-transaction-archived_error` holds 3 messages (the three leaves above); no archive `_error` queue holds any.
+- HR.Core has 32 units.
+- Databases are named `archive_db`, `hr_contracts_db`, `hr_core_db`.
+
+**HR.Contracts:** the five places are as the prompt says. `HireCaseSagaStates` keeps the ended row (`CurrentState = 'Completed'`, `UpdatedAt` the
+end). `PublishHireCaseHandler` sets `Completed` by `ExecuteUpdate` with no history row. Readers that take only `Archived`/`Cancelled` as closed:
+`HireWizardController.Index`, `HireCaseSupport.GetOpenAppointmentTransactionAsync`, `HireWorkflowRules` (`HasOpenAppointmentTransaction`,
+`IsRejectedOrCancelled`), `CardIssuedHireChecklistConsumer`, `EmployeeCreatedConsumer.TryMarkPersonalFileStepAsync`; `ProcessCandidateAccepted`
+and `HireCommencementWatcher` already handle `Completed`.
+
+**The images' folder:** `docker/DotnetService.Dockerfile` leaves `/app` to root; the gateway's audit folder is the model of the repair. The
+read-only roots of the compose files are not services that run export jobs; `deploy/k8s/base/pod-security/security-context-defaults.yaml` names a
+read-only root for the gateway and is a reference text.
+
+**The forms:** whether a post is refused is settled by one HTTP test in P4 — the host (`Iam052PgServiceHost`) needs the unit snapshots, which the
+archive gets in P1.
+
+**CI:** the last green PR run (52358976406): `prodlike-identity` 25 min, its stage 21.5. With this class about 40, times 1.5 = 60: the present
+limits (stage 66, job 91) stay, by QA-066's rule. `prodlike-final` waits for `prodlike` (83 min), which this plan does not lengthen.
+
+**What a new page must satisfy (PLAN-84):** a link in `_Layout.cshtml` for each `Index` view; no loop that prints a raw enum, no Latin word in a menu
+or a page's title, no card id on a page.
+
+## Decisions taken on the way
+
+(none yet)
+
+## Open issues
+
+- Defects seen for later: `AcHcm31CompetitionTests` 31e's flake (above).
+
+## Stood still
+
+(none)
