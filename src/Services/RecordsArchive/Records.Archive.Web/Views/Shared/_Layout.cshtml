@@ -11,6 +11,7 @@
     <li class="nav-item"><a asp-controller="ArchiveItems" asp-action="EmployeeFile" class="nav-link"><i class="nav-icon fas fa-user"></i><p>ملف الموظف الأرشيفي</p></a></li>
     @if (central)
     {
+        <li class="nav-item"><a asp-controller="ArchiveEmployeeLinks" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-link"></i><p>تحتاج ربطاً يدوياً</p></a></li>
         <li class="nav-item"><a asp-controller="DocumentClassifications" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-tags"></i><p>تصنيفات الوثائق</p></a></li>
     }
     <li class="nav-item"><a asp-controller="LoanRecords" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-exchange-alt"></i><p>إعارة الملفات</p></a></li>

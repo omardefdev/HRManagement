@@ -343,6 +343,121 @@ public sealed class Arc081ArchiveHttpTests(PostgreSqlFixture fixture, ITestOutpu
     }
 
     [SkippableFact]
+    public async Task An_item_with_no_employee_is_linked_by_two_people_and_by_no_one_alone()
+    {
+        Skip.IfNot(RealInfra.IsEnabled);
+        await using var host = await HostAsync();
+        var (maker, checker) = (Guid.NewGuid(), Guid.NewGuid());
+        const string roles = HrManagementRoles.RecordsArchive;
+        using var asks = host.CentralAs(maker, roles);
+        using var decides = host.CentralAs(checker, roles);
+        using var other = host.CentralAs(Guid.NewGuid(), roles);
+        using var branch = host.Restricted();
+        Task<T> Db<T>(Func<ArchiveDbContext, Task<T>> read) => host.WithDbAsync(d => read((ArchiveDbContext)d));
+        var employee = Guid.NewGuid();
+        _lookup.Know(employee, "موظف", host.OwnUnit);
+        ArchiveItem Of(string reference, string? type, string? place) => new()
+        {
+            TenantId = Tenant,
+            Title = "ملف " + reference,
+            ReferenceNumber = reference,
+            SourceType = type,
+            SourceId = type is null ? null : Guid.NewGuid(),
+            StorageLocation = place
+        };
+        var leave = Of("ARC-OLD-1", "leave-approval", "HRContracts/LeaveApprovals");
+        var unknown = Of("ARC-OLD-2", null, "HRContracts/Separations");
+        var complaint = Of("ARC-OLD-3", "complaint", "Compliance/Complaints");
+        var shelf = Of("ARC-OLD-4", null, "رف 9");
+        await Db(async db =>
+        {
+            db.AddRange(leave, unknown, complaint, shelf);
+            return await db.SaveChangesAsync();
+        });
+
+        // The list: what an event's item lacks. A complaint names no employee, and a shelf's old file is nobody's question; the page of each takes a request.
+        Assert.Equal(new[] { leave.Id, unknown.Id }.Select(i => i.ToString()).Order(), Listed(await PageAsync(asks, "/ArchiveEmployeeLinks")).Order());
+        foreach (var page in new[] { "/ArchiveEmployeeLinks", "/ArchiveEmployeeLinks/Pending", $"/ArchiveEmployeeLinks/Create?archiveItemId={leave.Id}" })
+            Assert.Equal(HttpStatusCode.Forbidden, (await branch.GetAsync(page)).StatusCode);
+        Assert.DoesNotContain("/ArchiveEmployeeLinks", await PageAsync(branch, "/ArchiveItems"));
+        Assert.Contains($"/ArchiveEmployeeLinks/Create?archiveItemId={shelf.Id}", await PageAsync(asks, $"/ArchiveItems/Details/{shelf.Id}"));
+
+        // A request: the employee and the reason; one open at a time, whoever asks, and none for an item that has its employee.
+        (string, string?)[] Form(Guid item, Guid? who, string? why) => [("ArchiveItemId", item.ToString()), ("EmployeeId", who?.ToString()), ("Reason", why)];
+        string Page(Guid item) => $"/ArchiveEmployeeLinks/Create?archiveItemId={item}";
+        await RefusedAsync(asks, Page(leave.Id), "EmployeeId", "الموظف مطلوب", Form(leave.Id, null, "السجل الورقي"));
+        await RefusedAsync(asks, Page(leave.Id), "Reason", ArchiveEmployeeLinks.ReasonRequiredMessage, Form(leave.Id, employee, null));
+        await RefusedAsync(asks, Page(leave.Id), "EmployeeId", ArchiveManualItems.EmployeeUnknownMessage, Form(leave.Id, Guid.NewGuid(), "السجل الورقي"));
+        await SavedAsync(asks, Page(leave.Id), Form(leave.Id, employee, "السجل الورقي"));
+        Assert.Contains(ArchiveEmployeeLinks.AlreadyAskedMessage, (await PostAsync(other, Page(leave.Id), Form(leave.Id, employee, "أنا أيضاً"))).Html);
+        var linked = host.Records[typeof(ArchiveItem)].Own;
+        Assert.Contains(ArchiveEmployeeLinks.HasEmployeeMessage, (await PostAsync(asks, Page(linked), Form(linked, employee, "خطأ"))).Html);
+        Assert.Equal(1, await Db(db => db.ArchiveEmployeeLinkRequests.CountAsync()));
+        var request = await Db(db => db.ArchiveEmployeeLinkRequests.Select(r => r.Id).SingleAsync());
+
+        async Task DecideAsync(HttpClient who, bool approve, string? note = null)
+        {
+            var token = WebUtility.HtmlDecode(Regex.Match(await PageAsync(who, "/ArchiveItems/Create"), "<input[^>]*name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"").Groups[1].Value);
+            using var answer = await who.PostAsync($"/ArchiveEmployeeLinks/Decide/{request}", new FormUrlEncodedContent(
+                [new("approve", approve ? "true" : "false"), new("note", note ?? string.Empty), new("__RequestVerificationToken", token)]));
+            Assert.Equal(HttpStatusCode.Redirect, answer.StatusCode);
+        }
+
+        Task<ArchiveEmployeeLinkStatus> StatusAsync() => Db(db => db.ArchiveEmployeeLinkRequests.Where(r => r.Id == request).Select(r => r.Status).SingleAsync());
+        Task<ArchiveItem> ItemAsync(Guid id) => Db(db => db.ArchiveItems.AsNoTracking().SingleAsync(i => i.Id == id));
+
+        // Who asked sees no button, and his post decides nothing; a refusal without a note neither.
+        Assert.DoesNotContain("name=\"approve\"", await PageAsync(asks, "/ArchiveEmployeeLinks/Pending"));
+        Assert.Contains("name=\"approve\"", await PageAsync(decides, "/ArchiveEmployeeLinks/Pending"));
+        await DecideAsync(asks, approve: true);
+        await DecideAsync(asks, approve: false, "أسحبه");
+        await DecideAsync(decides, approve: false);
+        Assert.Equal((ArchiveEmployeeLinkStatus.Pending, null), (await StatusAsync(), (await ItemAsync(leave.Id)).EmployeeId));
+
+        // Refused with a note: the row stays, the item is unchanged, and it may be asked again.
+        await DecideAsync(decides, approve: false, "السجل لموظف آخر");
+        Assert.Equal((ArchiveEmployeeLinkStatus.Rejected, null), (await StatusAsync(), (await ItemAsync(leave.Id)).EmployeeId));
+        await SavedAsync(asks, Page(leave.Id), Form(leave.Id, employee, "قرار الإجازة المرفق"));
+        request = await Db(db => db.ArchiveEmployeeLinkRequests.Where(r => r.Status == ArchiveEmployeeLinkStatus.Pending).Select(r => r.Id).SingleAsync());
+
+        // Two people decide at once, one yes and one no: one decision, and the item says the same as the request.
+        await Task.WhenAll(DecideAsync(decides, approve: true), DecideAsync(other, approve: false, "لا"));
+        var item = await ItemAsync(leave.Id);
+        var custody = await Db(db => db.CustodyEvents.AsNoTracking().Where(c => c.ArchiveItemId == leave.Id).ToListAsync());
+        if (await StatusAsync() == ArchiveEmployeeLinkStatus.Rejected)
+        {
+            Assert.Null(item.EmployeeId);
+            Assert.Empty(custody);
+            await SavedAsync(asks, Page(leave.Id), Form(leave.Id, employee, "مرة أخرى"));
+            request = await Db(db => db.ArchiveEmployeeLinkRequests.Where(r => r.Status == ArchiveEmployeeLinkStatus.Pending).Select(r => r.Id).SingleAsync());
+            await DecideAsync(decides, approve: true);
+            item = await ItemAsync(leave.Id);
+            custody = await Db(db => db.CustodyEvents.AsNoTracking().Where(c => c.ArchiveItemId == leave.Id).ToListAsync());
+        }
+
+        Assert.Equal((employee, host.OwnUnit), (item.EmployeeId!.Value, item.OrgUnitId!.Value));
+        var written = Assert.Single(custody);
+        Assert.Equal((ArchiveCustodyActions.EmployeeLinked, checker, maker), (written.Action, written.ActorUserId!.Value, ArchiveCustodyActions.RequesterOf(written)!.Value));
+        var shown = WebUtility.HtmlDecode(await PageAsync(asks, $"/ArchiveItems/Details/{leave.Id}"));
+        Assert.Contains("رُبط بموظف", shown);
+        Assert.Contains($"data-hr-user-id=\"{maker}\"", shown);
+        Assert.Contains($"data-hr-user-id=\"{checker}\"", shown);
+        // It is his branch's from now on, and the list no longer names it.
+        Assert.Equal(HttpStatusCode.OK, (await branch.GetAsync($"/ArchiveItems/Details/{leave.Id}")).StatusCode);
+        Assert.Equal([unknown.Id.ToString()], Listed(await PageAsync(asks, "/ArchiveEmployeeLinks")));
+
+        // An item that gained its employee while a request waited is not relinked.
+        await SavedAsync(asks, Page(unknown.Id), Form(unknown.Id, employee, "السجل"));
+        request = await Db(db => db.ArchiveEmployeeLinkRequests.Where(r => r.Status == ArchiveEmployeeLinkStatus.Pending).Select(r => r.Id).SingleAsync());
+        var foreign = host.Records[typeof(EmployeeOrgUnitSnapshot)].Foreign;
+        await Db(db => db.ArchiveItems.Where(i => i.Id == unknown.Id).ExecuteUpdateAsync(s => s.SetProperty(i => i.EmployeeId, foreign)));
+        await DecideAsync(decides, approve: true);
+        Assert.Equal((ArchiveEmployeeLinkStatus.Pending, foreign), (await StatusAsync(), (await ItemAsync(unknown.Id)).EmployeeId!.Value));
+        await DecideAsync(decides, approve: false, "عُرف موظفه");
+        Assert.Equal(ArchiveEmployeeLinkStatus.Rejected, await StatusAsync());
+    }
+
+    [SkippableFact]
     public async Task Every_form_saves_what_it_offers_and_nothing_else()
     {
         Skip.IfNot(RealInfra.IsEnabled);

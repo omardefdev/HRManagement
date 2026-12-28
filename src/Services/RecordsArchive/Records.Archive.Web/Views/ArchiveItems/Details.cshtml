@@ -15,7 +15,12 @@
             <dt class="col-sm-3">التصنيف</dt><dd class="col-sm-9">@(item.Classification?.NameAr ?? "—")</dd>
             <dt class="col-sm-3">الموظف</dt>
             <dd class="col-sm-9">
-                @if (item.EmployeeId is null) { <text>—</text> }
+                @if (item.EmployeeId is null)
+                {
+                    <span>—</span>
+                    @if (Model.LinkRequests.Any(r => r.Status == ArchiveEmployeeLinkStatus.Pending)) { <span class="badge bg-info">طلب ربط بانتظار قرار شخص آخر</span> }
+                    else { <a asp-controller="ArchiveEmployeeLinks" asp-action="Create" asp-route-archiveItemId="@item.Id" class="btn btn-sm btn-outline-primary">طلب ربط بموظف</a> }
+                }
                 else { <a asp-action="EmployeeFile" asp-route-employeeId="@item.EmployeeId">@Html.HrEmployeeName(item.EmployeeId)</a> }
             </dd>
             <dt class="col-sm-3">وحدته عند الأرشفة</dt><dd class="col-sm-9">@(Model.UnitNameAr ?? "—")</dd>
@@ -245,6 +250,31 @@
     </div>
 </div>
 
+@if (Model.LinkRequests.Any())
+{
+    <div class="card mb-3">
+        <div class="card-header">طلبات الربط بموظف</div>
+        <div class="card-body p-0">
+            <table class="table table-sm mb-0">
+                <thead><tr><th>الموظف</th><th>السبب</th><th>الطالب</th><th>الحالة</th><th>صاحب القرار</th><th>ملاحظة</th></tr></thead>
+                <tbody>
+                    @foreach (var x in Model.LinkRequests)
+                    {
+                        <tr>
+                            <td>@Html.HrEmployeeName(x.EmployeeId)</td>
+                            <td>@x.Reason</td>
+                            <td>@Html.HrUserName(x.RequestedBy)</td>
+                            <td>@Html.HrEnumDisplay(x.Status)</td>
+                            <td>@Html.HrUserName(x.DecidedBy)</td>
+                            <td>@(x.DecisionNote ?? "—")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
 <div class="card mb-3">
     <div class="card-header">سجل العهدة</div>
     <div class="card-body p-0">
@@ -257,7 +287,10 @@
                         <td>@ArchiveCustodyActions.NameOf(x.Action)</td>
                         <td>@Html.HrDateTime(x.OccurredAt)</td>
                         <td>@Html.HrUserName(x.ActorUserId ?? Guid.Empty)</td>
-                        <td>@(ArchiveCustodyActions.NoteOf(x) ?? "—")</td>
+                        <td>
+                            @if (ArchiveCustodyActions.RequesterOf(x) is { } requester) { <text>بطلب من @Html.HrUserName(requester)</text> }
+                            else { @(ArchiveCustodyActions.NoteOf(x) ?? "—") }
+                        </td>
                     </tr>
                 }
                 @if (!item.CustodyEvents.Any()) { <tr><td colspan="4" class="text-center text-muted py-3">لا توجد أحداث في سجل العهدة</td></tr> }

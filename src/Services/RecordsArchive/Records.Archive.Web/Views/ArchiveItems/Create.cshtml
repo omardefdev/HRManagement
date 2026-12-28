@@ -21,7 +21,7 @@
                     <option value="">— لا موظف —</option>
                     @if (Model.EmployeeId is { } employee)
                     {
-                        <option value="@employee" selected="selected">@employee</option>
+                        <option value="@employee" selected="selected">الموظف المختار</option>
                     }
                 </select>
                 <span asp-validation-for="EmployeeId" class="text-danger"></span>

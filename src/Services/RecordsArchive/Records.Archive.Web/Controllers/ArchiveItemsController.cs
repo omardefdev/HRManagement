@@ -54,7 +54,8 @@ public class ArchiveItemsController(
             await db.ArchiveItems.Where(i => i.Id == id).Select(ArchiveItemSearch.StateOf).SingleAsync(ct),
             await db.OrgUnitSnapshots.Where(u => u.Id == item.OrgUnitId).Select(u => u.NameAr).FirstOrDefaultAsync(ct),
             await db.ArchiveChecklists.AsNoTracking().Where(c => c.CorrelationId == id).OrderBy(c => c.Step).ToListAsync(ct),
-            await db.DisposalRecords.AsNoTracking().Where(d => d.ArchiveItemId == id).OrderByDescending(d => d.DisposalDate).ToListAsync(ct)));
+            await db.DisposalRecords.AsNoTracking().Where(d => d.ArchiveItemId == id).OrderByDescending(d => d.DisposalDate).ToListAsync(ct),
+            await db.ArchiveEmployeeLinkRequests.AsNoTracking().Where(r => r.ArchiveItemId == id).OrderByDescending(r => r.RequestedAt).ToListAsync(ct)));
     }
 
     public async Task<IActionResult> Create(CancellationToken ct) => await FormAsync(new ArchiveItemCreateInput(), ct);

@@ -17,4 +17,8 @@ public sealed record ArchiveClassCount(string? ClassNameAr, int Count);
 
 /// <summary>All an item holds.</summary>
 public sealed record ArchiveItemPage(
-    ArchiveItem Item, ArchiveItemState State, string? UnitNameAr, IReadOnlyList<ArchiveChecklist> Checklist, IReadOnlyList<DisposalRecord> Disposals);
+    ArchiveItem Item, ArchiveItemState State, string? UnitNameAr, IReadOnlyList<ArchiveChecklist> Checklist, IReadOnlyList<DisposalRecord> Disposals,
+    IReadOnlyList<ArchiveEmployeeLinkRequest> LinkRequests);
+
+/// <summary>An item that needs its employee named (P-13), and whether somebody has already asked.</summary>
+public sealed record ArchiveUnlinkedRow(Guid Id, string ReferenceNumber, string Title, string? SourceType, DateTime CreatedAt, bool IsAsked);

@@ -27,6 +27,7 @@ public static class ArchiveServiceCollectionExtensions
         services.AddScoped<ArchiveManualItems>();
         services.AddScoped<ArchiveLoans>();
         services.AddScoped<ArchiveDigitalFiles>();
+        services.AddScoped<ArchiveEmployeeLinks>();
         return services;
     }
 }

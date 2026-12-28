@@ -14,15 +14,15 @@ The specification is `docs/acceptance-plans/execution/PLAN-81-AGENT-PROMPT.md` (
 | P2 the old items | done |
 | P3 «مؤرشف» only after the archive | done |
 | P4 forms, files, the branch | done |
-| P5 finding an item, the link by two | next |
-| P6 the inventory export | — |
+| P5 finding an item, the link by two | done |
+| P6 the inventory export | next |
 | P7 acceptance class, older tests, review, stack | — |
 | P8 release, push, server, merge | — |
 
 ## Exact next step
 
-P5 step 2 (P-13): `ArchiveEmployeeLinks` (request, decide), «تحتاج ربطاً يدوياً» with its menu link, the request from an item's page, the
-two-person rule on the page and by a post, and its tests.
+P6 (P-14): the inventory's export — the list's filters, the requester's recorded scope, Arabic columns with names, one CSV or a ZIP of parts, the
+page «تصدير الجرد», and the container's writable folder.
 
 ## P5 — what was built, and why so
 
@@ -33,6 +33,10 @@ two-person rule on the page and by a post, and its tests.
   a keyword would come back and stay hidden. The list searches the index entries too.
 - `fromItem` is what sends a saved form back to the item's page; a form opened from its own list goes back there as before.
 - The item's page prints an event's evidence only where a person wrote it (a hold's reason, a disposal's note).
+- The link of an item with no employee (`ArchiveEmployeeLinks`): the decision holds the item's row, so two decisions, or a decision and an event
+  that names the employee, follow one another. The custody event's actor is who decided and its evidence names who asked.
+- A complaint's item is not on «تحتاج ربطاً يدوياً» (its event names no employee); its own page still takes a request.
+- P5's closing checks: solution 0/0, architecture 483/483, unit group 895/895, integration Arc081 13/13 and the HTTP class 7/7.
 
 ## P4 — what was built, and why so
 

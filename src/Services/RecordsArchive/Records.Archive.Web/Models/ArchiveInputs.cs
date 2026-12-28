@@ -182,6 +182,23 @@ public class DigitalFileCreateInput : DigitalFileInput
     public Guid? ArchiveItemId { get; set; }
 }
 
+/// <summary>P-13: whose an item with no employee is, and why the person says so.</summary>
+public class ArchiveEmployeeLinkInput
+{
+    [Required(ErrorMessage = "عنصر الأرشيف مطلوب")]
+    [Display(Name = "عنصر الأرشيف")]
+    public Guid? ArchiveItemId { get; set; }
+
+    [Required(ErrorMessage = "الموظف مطلوب")]
+    [Display(Name = "الموظف")]
+    public Guid? EmployeeId { get; set; }
+
+    [Required(ErrorMessage = ArchiveEmployeeLinks.ReasonRequiredMessage)]
+    [StringLength(ArchiveEmployeeLinkRequest.TextMaxLength, ErrorMessage = "السبب أطول من 1000 حرف")]
+    [Display(Name = "السبب")]
+    public string? Reason { get; set; }
+}
+
 /// <summary>An index entry's keywords and summary; an entry with neither finds nothing.</summary>
 public class ArchiveIndexEntryInput : IValidatableObject
 {
