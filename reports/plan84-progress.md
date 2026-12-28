@@ -15,7 +15,7 @@ Resumed (UTC): 2026-12-28T16:15:05Z — the owner plugged the charger in after a
 | P3 unit picker follows the branch | done (9d763c93) |
 | P4 links, direct entries, reach guard | done (c5688144, e9f67a80) |
 | P5 English left, three scanner rules | done (daa99b69) |
-| P6 acceptance class, older tests, review, stack | in progress — the owner answered (2026-12-28); images and stack next |
+| P6 acceptance class, older tests, review, stack | done — AC-UX-84a..d and AcMov73c passed on the local prod-like stack |
 | P7 release, push, server, merge | pending |
 
 ## Preconditions (P0)
@@ -59,6 +59,7 @@ Resumed (UTC): 2026-12-28T16:15:05Z — the owner plugged the charger in after a
 - **Owner's word (2026-12-28) on the two links the reviews found:**
   1. «التعلّم الإلكتروني»: **opened to the employee** — `"hr-training": ["EssLearning"]` in the gateway's self-service list (appsettings and `GatewayEssOptions` defaults), `GatewayEssRoutingTests` and the runbook updated; `EssLearningController` declares `[OrgScopeNotApplicable]` (self-service by the employee id; its latent org-scope row removed). HR.Training's image is rebuilt.
   2. «سلّم العقوبات» for the authority: **entry and link removed** — the list keeps `Module.Compliance`; the authority keeps «الاستئنافات التأديبية»; `compliance.txt` names the gap (no link for him to a version's page), deferred.
+- **D-P84-9 (the stack run):** Payroll's runs list is its default route, so its menu link renders as `/ui/payroll`; 84b now counts that spelling (the auditor's «no runs link» had passed for the wrong reason). The run needed the env files' secrets in its environment, as CI's runner has them.
 - Seen for later: a module's static files (`/ui/hr-training/css|js`, `/ui/payroll/css|js`) stay behind the module's door for an employee, so the self-service pages of Payroll and HR.Training may render without their module's own assets.
 - Disk: 16 GB free after the cache prune and the Release folders' removal.
 
@@ -72,7 +73,4 @@ Resumed (UTC): 2026-12-28T16:15:05Z — the owner plugged the charger in after a
 
 ## Next step
 
-The final report's draft (`reports/plan84-final-report.md`), the deploy and rollback section of `docs/OPS_VPS_SINGLE_HOST.md` and the deferred list's section are written and committed; review them on the release HEAD in P7.
-
-
-P6 step 4: six images built and held (HR.Core, Payroll, HR.Contracts, HR.Movements, Compliance, HR.Training); build the gateway's (`pwsh -Command "& artifacts/plan84/build-images.ps1 -Services hr-gateway"`) once the battery passes 30 %; then one prod-like stack (load below 8, 15 GB free); run `AcUx84ReachAndGradesTests` and AC-MOV-73's own-grade scenario once; `down -v`.
+P7: merge `origin/main` if it moved; `release/plan-84` from `main` with the feature branch merged `--no-ff`; finish the final report (P-15) and `reports/plan84-pr.md`; the pre-push checks (Release build, the unit suite whole and the architecture project on Release, format, the prepush script, the three CI steps); push and open the PR; the demo server inside CI's wait; merge when every check is green.

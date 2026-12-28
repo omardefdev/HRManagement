@@ -54,6 +54,14 @@ public class AcUx84ReachAndGradesTests
             .Distinct(StringComparer.Ordinal)
             .ToList();
 
+    /// <summary>
+    /// Payroll's runs list is its default route (<c>{controller=PayrollRuns}</c>), so the menu's tag helper renders its link as the module's
+    /// root: count both spellings.
+    /// </summary>
+    private static int PayrollRunsLinks(string html) =>
+        LinksTo(html, "PayrollRuns").Count
+        + Regex.Matches(html, @"<a\b[^>]*\bhref=""/ui/payroll/?""", RegexOptions.IgnoreCase).Count;
+
     /// <summary>The gateway's direct entries this person is shown (their hrefs).</summary>
     private static IReadOnlyList<string> DirectEntries(string gatewayHtml) =>
         Regex.Matches(gatewayHtml, @"<a\b[^>]*\bhref=""(?<href>[^""]+)""[^>]*\bdata-hr-direct-entry\b", RegexOptions.IgnoreCase)
@@ -164,7 +172,7 @@ public class AcUx84ReachAndGradesTests
 
         var (auditorEntries, _) = await GatewayAsync(Auditor);
         var (_, review) = await EnterAsync(Auditor, auditorEntries, "/ui/payroll/PayrollAuditRecords", "مراجعة الرواتب");
-        var auditorMenu = new { review = LinksTo(review, "PayrollAuditRecords").Count, runs = LinksTo(review, "PayrollRuns").Count };
+        var auditorMenu = new { review = LinksTo(review, "PayrollAuditRecords").Count, runs = PayrollRunsLinks(review) };
 
         var (investigatorEntries, _) = await GatewayAsync(Investigator);
         await EnterAsync(Investigator, investigatorEntries, "/ui/compliance/DisciplinaryInquiries", "التحقيقات التأديبية");
@@ -183,7 +191,7 @@ public class AcUx84ReachAndGradesTests
 
         var (processorEntries, _) = await GatewayAsync(PayrollProcessor);
         var (_, runs) = await OpenAsync(PayrollProcessor, "ui/payroll/PayrollRuns");
-        var processorMenu = new { review = LinksTo(runs, "PayrollAuditRecords").Count, runs = LinksTo(runs, "PayrollRuns").Count, grades = LinksTo(runs, "PayGrades").Count };
+        var processorMenu = new { review = LinksTo(runs, "PayrollAuditRecords").Count, runs = PayrollRunsLinks(runs), grades = LinksTo(runs, "PayGrades").Count };
 
         s.Checks(new
         {
