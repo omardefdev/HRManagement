@@ -2,6 +2,7 @@
 
 Started (UTC): 2026-12-27T20:05:51Z
 Resumed (UTC): 2026-12-27T20:28:18Z — the session restarted mid-P1 (the background build had finished with one compile error).
+Resumed (UTC): 2026-12-28T12:34:52Z — the notebook powered off on battery during the image builds (came back on the charger at 15 %).
 
 ## Phases
 
@@ -64,6 +65,9 @@ Resumed (UTC): 2026-12-27T20:28:18Z — the session restarted mid-P1 (the backgr
 
 ## Stood still
 
+- 2026-12-28 ~05:20–08:10Z: the owner's answer on the two blocked links (asked at ~05:20Z, answered by 08:00Z).
+- 2026-12-28 ~08:50–12:30Z: the notebook ran on battery through the image builds and powered off; the gateway's build had failed just before on a DNS drop (`auth.docker.io`). Six images were built and kept; the holds restarted at 12:35Z.
+
 ## Next step
 
-P6 step 4: build the seven images (HR.Core, Payroll, HR.Contracts, HR.Movements, Compliance, HR.Training, gateway), each held by a container; reuse PLAN-80's images for the others and `hr-migrate:local`; one prod-like stack; run `AcUx84ReachAndGradesTests` and AC-MOV-73's own-grade scenario once; `down -v`.
+P6 step 4: six images built and held (HR.Core, Payroll, HR.Contracts, HR.Movements, Compliance, HR.Training); build the gateway's (`pwsh -Command "& artifacts/plan84/build-images.ps1 -Services hr-gateway"`) once the battery passes 30 %; then one prod-like stack; run `AcUx84ReachAndGradesTests` and AC-MOV-73's own-grade scenario once; `down -v`.
