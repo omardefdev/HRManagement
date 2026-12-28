@@ -34,6 +34,29 @@ internal static class Arc081Pg
         await Pol047Pg.ExecAsync(admin, script.Replace(@"\set ON_ERROR_STOP on", string.Empty, StringComparison.Ordinal));
     }
 
+    /// <summary>A login role that owns every table and no more — what the migrator is on the servers: forced row security holds it too.</summary>
+    public static async Task<string> OwnerAsync(string admin)
+    {
+        var role = $"arc081_owner_{Guid.NewGuid():N}"[..28];
+        await Pol047Pg.ExecAsync(admin, $"""
+            CREATE ROLE {role} LOGIN PASSWORD 'arc081_pwd' NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+            GRANT USAGE, CREATE ON SCHEMA public TO {role};
+            DO $do$
+            DECLARE t record;
+            BEGIN
+                FOR t IN SELECT tablename FROM pg_tables WHERE schemaname = 'public' LOOP
+                    EXECUTE format('ALTER TABLE public.%I OWNER TO {role}', t.tablename);
+                END LOOP;
+            END
+            $do$;
+            """);
+        return new NpgsqlConnectionStringBuilder(admin) { Username = role, Password = "arc081_pwd" }.ConnectionString;
+    }
+
+    /// <summary>Rows planted as the administrator, foreign keys and policies aside.</summary>
+    public static Task PlantAsync(string admin, string sql) =>
+        Pol047Pg.ExecAsync(admin, $"SET session_replication_role = replica;\n{sql}\nSET session_replication_role = origin;");
+
     public static DbContextOptions<TContext> Options<TContext>(string app, Guid agency) where TContext : DbContext
     {
         var tenant = new Msg040FixedTenant(agency);

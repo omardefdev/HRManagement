@@ -11,8 +11,8 @@ The specification is `docs/acceptance-plans/execution/PLAN-81-AGENT-PROMPT.md` (
 |---|---|
 | P0 start, preconditions, readings | done |
 | P1 one complete item per event | done |
-| P2 the old items | next |
-| P3 «مؤرشف» only after the archive | — |
+| P2 the old items | done |
+| P3 «مؤرشف» only after the archive | next |
 | P4 forms, files, the branch | — |
 | P5 finding an item, the link by two | — |
 | P6 the inventory export | — |
@@ -21,8 +21,17 @@ The specification is `docs/acceptance-plans/execution/PLAN-81-AGENT-PROMPT.md` (
 
 ## Exact next step
 
-P2: `ArchiveLegacyTitles` (the forms as constants), the migration `ARC081_BackfillSource`, the separation's adoption in
-`ArchiveIngestionService.MakeAsync`, `Arc081BackfillPostgresTests`.
+P3: the migration `ARC081_TransactionArchive` (the archive's reference and time on `ServiceTransactions`), the five places, their tests; then
+the page «بانتظار الأرشفة» with `IArchiveTransactionRequested` and its consumer.
+
+## P2 — what was built, and why so
+
+- `ArchiveLegacyTitles` holds fourteen patterns: the seven forms with a reference, and the first release's seven without one (one commit, before
+  2026-10-21, wrote them; the plan names only the medical ones). A bare form gives everything but the source's id.
+- The migration is named `20261229000500_ARC081_BackfillSource`; the test runs its constant as the tables' owner under forced row security.
+- An index entry of a duplicate names the first item's reference, except where that reference holds an employee's id (the first release's did).
+- An old item gets no unit: the archive has none to give at the migration. It is central until the employee's snapshot arrives.
+- An adopted separation gets its checklist; no custody event is made up for it.
 
 ## P1 — what was built, and why so
 

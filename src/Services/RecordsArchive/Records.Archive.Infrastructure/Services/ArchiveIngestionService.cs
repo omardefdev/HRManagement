@@ -49,6 +49,9 @@ public sealed class ArchiveIngestionService(
 
     public const string SourceSystem = "Records.Archive";
 
+    /// <summary>How far from a separation's completion an item without its source may have been made and still be that separation's.</summary>
+    private static readonly TimeSpan AdoptionWindow = TimeSpan.FromDays(1);
+
     /// <summary>The item of the event's source, made if it is not there; for the four kinds, answered for through <paramref name="publisher"/>.</summary>
     [StagesOutboxMessages]
     public async Task<ArchiveItem> ArchiveSourceAsync(ArchiveSourceEvent source, IPublishEndpoint publisher, CancellationToken ct)
@@ -60,6 +63,7 @@ public sealed class ArchiveIngestionService(
             throw new InvalidOperationException($"لا معرّف لمصدر الأرشفة من النوع «{type.NameAr}».");
 
         var item = await FindAsync(type, source.SourceId, ct)
+            ?? await AdoptAsync(type, source, ct)
             ?? await MakeAsync(type, source, ct);
 
         if (type.AnswersTransaction)
@@ -69,6 +73,42 @@ public sealed class ArchiveIngestionService(
 
     private Task<ArchiveItem?> FindAsync(ArchiveSourceType type, Guid sourceId, CancellationToken ct) =>
         db.ArchiveItems.FirstOrDefaultAsync(i => i.SourceType == type.Code && i.SourceId == sourceId, ct);
+
+    /// <summary>
+    /// PLAN-81 (P-7): a separation archived before PLAN-81 is known by its employee alone — its title never held the record's id. Such an item,
+    /// made within a day of the completion this message names, is this separation's: it takes the source's id and is answered for. The oldest
+    /// first; the update's own condition decides between two deliveries at once, and the second finds what the first took.
+    /// </summary>
+    private async Task<ArchiveItem?> AdoptAsync(ArchiveSourceType type, ArchiveSourceEvent source, CancellationToken ct)
+    {
+        if (type != ArchiveSourceTypes.Separation || source.EmployeeId is not { } employee || source.OccurredAt == default)
+            return null;
+
+        var (from, to) = (source.OccurredAt - AdoptionWindow, source.OccurredAt + AdoptionWindow);
+        var candidates = await db.ArchiveItems
+            .Where(i => i.SourceType == type.Code && i.SourceId == null && i.EmployeeId == employee && i.CreatedAt >= from && i.CreatedAt <= to)
+            .OrderBy(i => i.CreatedAt).ThenBy(i => i.Id)
+            .Select(i => i.Id)
+            .ToListAsync(ct);
+        foreach (var id in candidates)
+        {
+            var taken = await db.ArchiveItems.Where(i => i.Id == id && i.SourceId == null)
+                .ExecuteUpdateAsync(set => set.SetProperty(i => i.SourceId, source.SourceId), ct);
+            var item = await FindAsync(type, source.SourceId, ct);
+            if (taken == 0 && item is null)
+                continue;
+            if (taken == 1)
+            {
+                await CompleteChecklistAsync(source.SourceId, item!, ct);
+                await db.SaveChangesAsync(ct);
+                logger.LogInformation("Records.Archive: an event took the older item Ref={Reference}", item!.ReferenceNumber);
+            }
+
+            return item;
+        }
+
+        return null;
+    }
 
     private async Task<ArchiveItem> MakeAsync(ArchiveSourceType type, ArchiveSourceEvent source, CancellationToken ct)
     {
