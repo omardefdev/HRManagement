@@ -66,8 +66,12 @@ Resumed (UTC): 2026-12-28T12:34:52Z — the notebook powered off on battery duri
 ## Stood still
 
 - 2026-12-28 ~05:20–08:10Z: the owner's answer on the two blocked links (asked at ~05:20Z, answered by 08:00Z).
+- 2026-12-28 ~12:45Z–: on battery again at 22 % (the charger disconnected after the restart): no build or stack until the power is back and the charge is above 30 %.
 - 2026-12-28 ~08:50–12:30Z: the notebook ran on battery through the image builds and powered off; the gateway's build had failed just before on a DNS drop (`auth.docker.io`). Six images were built and kept; the holds restarted at 12:35Z.
 
 ## Next step
 
-P6 step 4: six images built and held (HR.Core, Payroll, HR.Contracts, HR.Movements, Compliance, HR.Training); build the gateway's (`pwsh -Command "& artifacts/plan84/build-images.ps1 -Services hr-gateway"`) once the battery passes 30 %; then one prod-like stack; run `AcUx84ReachAndGradesTests` and AC-MOV-73's own-grade scenario once; `down -v`.
+The final report's draft (`reports/plan84-final-report.md`), the deploy and rollback section of `docs/OPS_VPS_SINGLE_HOST.md` and the deferred list's section are written and committed; review them on the release HEAD in P7.
+
+
+P6 step 4: six images built and held (HR.Core, Payroll, HR.Contracts, HR.Movements, Compliance, HR.Training); build the gateway's (`pwsh -Command "& artifacts/plan84/build-images.ps1 -Services hr-gateway"`) once the battery passes 30 %; then one prod-like stack (load below 8, 15 GB free); run `AcUx84ReachAndGradesTests` and AC-MOV-73's own-grade scenario once; `down -v`.
