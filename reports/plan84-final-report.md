@@ -66,6 +66,21 @@ link). «مهام ETL» stays. Eight card ids removed. The demo's data proved on
 its code first. Nothing created on the demo. No migration, no baseline report, no evidence committed. **And two departures the owner
 decided** (above).
 
+## Verified before the push
+
+- On the local production-like stack: **AC-UX-84a..d** and AC-MOV-73's own-grade scenario (`AcMov73c`) passed, once each (84b after its
+  test learned Payroll's runs link is the module's root).
+- The unit suite whole (8874), the architecture project (483), the integration tests `Ux084|Iam053|Ops069|CrossTenantRls` with
+  Testcontainers (72, `Ux084DemoGradesPostgresTests` included), and the checks before the push listed in `artifacts/plan84/after-push.md`.
+- Two read-only reviews (the class against the source; the whole diff). Their findings were fixed, and the two that needed a page's
+  policy or a gateway rule went to the owner.
+
+## Time
+
+Started 2026-12-27 20:05 UTC. The plan stood still about three hours for the owner's word on the two links, and about seven hours
+for two power-offs on battery during the image builds. The in-container NuGet downloads also broke off once; the BuildKit cache was
+seeded from the local packages to get past it.
+
 ## Older tests adapted
 
 `Est005EstablishmentMdmConsumerTests` (the sentence), `Iam053ReferenceChangeTests` (a double that holds every code),
