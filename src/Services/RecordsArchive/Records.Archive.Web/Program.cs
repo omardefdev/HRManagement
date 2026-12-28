@@ -43,6 +43,7 @@ builder.Services.AddHrCodeGeneration(builder.Configuration);
 // PLAN-81 (P-4 to P-6): the one service every event is archived by, its class table, and an employee's unit from HR.Core (hr-core.lookup).
 builder.Services.AddHrCoreLookupClient(builder.Configuration);
 builder.Services.AddArchiveIngestion(builder.Configuration);
+builder.Services.AddArchiveForms();
 builder.Services.AddExportJobInfrastructure(builder.Configuration);
 builder.Services.AddScoped<Records.Archive.Infrastructure.ExportJobs.IArchiveExportJobService, Records.Archive.Infrastructure.ExportJobs.ArchiveExportJobService>();
 builder.Services.AddServiceMassTransit(

@@ -11,6 +11,29 @@ public interface IFileReferenceClient
 }
 
 /// <summary>
+/// PLAN-81 (P-10): what the file store says of a file when a holder registers it. <paramref name="Sha256"/> is there only when the scan is
+/// clean. A store of an older release answers none of the three: that reads as «not scanned yet».
+/// </summary>
+public sealed record FileReferenceAnswer(long? Size = null, string? Sha256 = null, string? ScanStatus = null)
+{
+    /// <summary>The scan passed the file and its SHA-256 is final.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool IsClean => ScanStatus == "Clean" && !string.IsNullOrWhiteSpace(Sha256);
+
+    /// <summary>The scan refused the file: infected, or held because it could not be made safe.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool IsRefused => ScanStatus is "Infected" or "Quarantined";
+}
+
+/// <summary>
+/// PLAN-81 (P-10): registers a reference and reads the store's answer. Beside <see cref="IFileReferenceClient"/>, whose callers need no answer.
+/// </summary>
+public interface IFileReferenceReader
+{
+    Task<FileReferenceAnswer> RegisterAndReadAsync(Guid fileId, string holderKey, CancellationToken cancellationToken = default);
+}
+
+/// <summary>
 /// Delivers file-reference intents for an explicit tenant. The outbox dispatcher runs without a request (no
 /// HttpContext, no <see cref="TenantIdFlow"/>), so the tenant comes from each outbox row, never from ambient state.
 /// </summary>
@@ -20,7 +43,7 @@ public interface ITenantFileReferenceDelivery
     Task ReleaseReferenceForTenantAsync(Guid tenantId, Guid fileId, string holderKey, CancellationToken cancellationToken = default);
 }
 
-public sealed class HttpFileReferenceClient(IHttpClientFactory httpClientFactory) : IFileReferenceClient, ITenantFileReferenceDelivery
+public sealed class HttpFileReferenceClient(IHttpClientFactory httpClientFactory) : IFileReferenceClient, IFileReferenceReader, ITenantFileReferenceDelivery
 {
     private HttpClient CreateClient() => httpClientFactory.CreateClient("FileStorage");
 
@@ -36,7 +59,23 @@ public sealed class HttpFileReferenceClient(IHttpClientFactory httpClientFactory
     public Task ReleaseReferenceForTenantAsync(Guid tenantId, Guid fileId, string holderKey, CancellationToken cancellationToken = default) =>
         SendAsync(HttpMethod.Delete, fileId, holderKey, RequireTenant(tenantId), cancellationToken);
 
+    public async Task<FileReferenceAnswer> RegisterAndReadAsync(Guid fileId, string holderKey, CancellationToken cancellationToken = default)
+    {
+        using var response = await RequestAsync(HttpMethod.Post, fileId, holderKey, tenantId: null, cancellationToken);
+        return await response.Content.ReadFromJsonAsync<FileReferenceAnswer>(cancellationToken) ?? new FileReferenceAnswer();
+    }
+
     private async Task SendAsync(
+        HttpMethod method,
+        Guid fileId,
+        string holderKey,
+        Guid? tenantId,
+        CancellationToken cancellationToken)
+    {
+        using var response = await RequestAsync(method, fileId, holderKey, tenantId, cancellationToken);
+    }
+
+    private async Task<HttpResponseMessage> RequestAsync(
         HttpMethod method,
         Guid fileId,
         string holderKey,
@@ -52,8 +91,16 @@ public sealed class HttpFileReferenceClient(IHttpClientFactory httpClientFactory
         if (tenantId is { } tenant)
             request.Headers.TryAddWithoutValidation(TenantIdMiddleware.HeaderName, tenant.ToString("D"));
 
-        using var response = await client.SendAsync(request, cancellationToken);
-        response.EnsureSuccessStatusCode();
+        var response = await client.SendAsync(request, cancellationToken);
+        try
+        {
+            return response.EnsureSuccessStatusCode();
+        }
+        catch
+        {
+            response.Dispose();
+            throw;
+        }
     }
 
     private static Guid RequireTenant(Guid tenantId) =>
@@ -83,6 +130,7 @@ public static class FileReferenceClientExtensions
             forwardActingUser: true);
 
         services.AddScoped<IFileReferenceClient, HttpFileReferenceClient>();
+        services.AddScoped<IFileReferenceReader, HttpFileReferenceClient>();
         return services;
     }
 

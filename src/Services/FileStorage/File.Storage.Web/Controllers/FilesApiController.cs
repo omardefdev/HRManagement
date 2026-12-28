@@ -54,7 +54,11 @@ public sealed class FilesApiController(
 
     public sealed record ReferenceRequestDto(string HolderKey, string? Module = null, string? HolderType = null);
 
-    public sealed record ReferenceCountDto(int ReferenceCount);
+    /// <summary>
+    /// PLAN-81 (P-10): a registration also answers what the holder may write down of the file — its size, the scan's state and, once the scan is
+    /// clean and no sooner (the scan may rewrite the file), its SHA-256. Optional members: an older caller reads the count as before.
+    /// </summary>
+    public sealed record ReferenceCountDto(int ReferenceCount, long? Size = null, string? Sha256 = null, string? ScanStatus = null);
 
     public sealed record BatchMetadataRequestDto(IReadOnlyList<Guid> FileIds);
 
@@ -297,7 +301,11 @@ public sealed class FilesApiController(
             }
 
             await LogAccessAsync(fileId, "register-reference", true, "Reference registered", cancellationToken);
-            return Ok(new ReferenceCountDto(count));
+            return Ok(new ReferenceCountDto(
+                count,
+                record?.Size,
+                record?.ScanStatus == FileScanStatus.Clean ? record.Sha256 : null,
+                record?.ScanStatus));
         }
         catch (KeyNotFoundException)
         {

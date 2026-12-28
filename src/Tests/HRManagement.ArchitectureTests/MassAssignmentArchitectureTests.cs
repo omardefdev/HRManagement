@@ -32,7 +32,8 @@ public sealed class MassAssignmentArchitectureTests
         ["hr-training"] = 0,
         ["it-infra"] = 14,
         ["dev-analytics"] = 12,
-        ["records-archive"] = 12,
+        // 12 until PLAN-81 (P-10) gave every form of records-archive its input model.
+        ["records-archive"] = 0,
         // 11 until PLAN-75 moved the disciplinary decision's Create and Edit to DisciplinaryActionInput (the employee is the inquiry's)
         // and the complaint's Create to ComplaintInput.
         ["compliance"] = 8,

@@ -59,7 +59,7 @@
 </div>
 
 <div class="card mb-3">
-    <div class="card-header">إتلاف / إخراج نهائي (طلب ثم موافقة SoD)</div>
+    <div class="card-header">إتلاف / إخراج نهائي (طلب ثم موافقة شخص آخر)</div>
     <div class="card-body">
         @if (disposals?.Count > 0)
         {
@@ -84,7 +84,7 @@
                     <input type="text" name="method" class="form-control" placeholder="طريقة الإتلاف" />
                 </div>
                 <div class="col-md-2">
-                    <button type="submit" class="btn btn-danger w-100">اعتماد SoD</button>
+                    <button type="submit" class="btn btn-danger w-100">اعتماد الإتلاف</button>
                 </div>
             </form>
             <form asp-action="CancelDisposalRequest" method="post" class="d-inline" data-hr-confirm="إلغاء طلب الإتلاف؟" data-hr-confirm-variant="danger">
@@ -155,7 +155,6 @@
                                 <form asp-action="ReturnLoan" method="post" class="d-inline">
                                     @Html.AntiForgeryToken()
                                     <input type="hidden" name="loanId" value="@loan.Id" />
-                                    <input type="hidden" name="archiveItemId" value="@Model.Id" />
                                     <button type="submit" class="btn btn-sm btn-success">إعادة</button>
                                 </form>
                             }

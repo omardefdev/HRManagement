@@ -17,4 +17,16 @@ public static class ArchiveServiceCollectionExtensions
         services.AddScoped<ArchiveIngestionService>();
         return services;
     }
+
+    /// <summary>
+    /// PLAN-81 (P-10): what the archive's forms do — an item a person makes or edits, a loan, a digital file. The caller also registers
+    /// <see cref="AddArchiveIngestion"/> and the file store's client (<c>AddHrFileReferenceClient</c>).
+    /// </summary>
+    public static IServiceCollection AddArchiveForms(this IServiceCollection services)
+    {
+        services.AddScoped<ArchiveManualItems>();
+        services.AddScoped<ArchiveLoans>();
+        services.AddScoped<ArchiveDigitalFiles>();
+        return services;
+    }
 }

@@ -1,25 +1,19 @@
 using HRManagement.ServiceDefaults;
 using Microsoft.AspNetCore.Authorization;
-using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 using Records.Archive.Domain.Entities;
 using Records.Archive.Domain.Enums;
 using Records.Archive.Domain.Services;
 using Records.Archive.Infrastructure.Data;
+using Records.Archive.Infrastructure.Services;
+using Records.Archive.Web.Models;
 using HRManagement.SharedKernel.ViewModels;
 
 namespace Records.Archive.Web.Controllers;
 
-public class ArchiveItemsController(ArchiveDbContext db) : Controller
+public class ArchiveItemsController(ArchiveDbContext db, ArchiveManualItems items, ArchiveLoans loans, ArchiveDigitalFiles files) : Controller
 {
-    private static Guid? CurrentUserId(ClaimsPrincipal user)
-    {
-        var v = user.FindFirstValue(ClaimTypes.NameIdentifier) ?? user.FindFirstValue("sub");
-        return Guid.TryParse(v, out var g) ? g : null;
-    }
-
     public async Task<IActionResult> Index()
     {
         return View(await db.ArchiveItems.AsNoTracking().OrderByDescending(x => x.CreatedAt).Take(SearchFilterBase.MaxPageSize).ToListAsync());
@@ -41,129 +35,90 @@ public class ArchiveItemsController(ArchiveDbContext db) : Controller
         return View(item);
     }
 
-    public async Task<IActionResult> Create()
+    public async Task<IActionResult> Create(CancellationToken ct) => await FormAsync(new ArchiveItemCreateInput(), ct);
+
+    [Authorize(Policy = HrManagementPolicies.RecordsArchiveWrite)]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Create(ArchiveItemCreateInput model, CancellationToken ct)
     {
-        ViewBag.Classifications = new SelectList(
-            await db.DocumentClassifications.AsNoTracking().OrderBy(c => c.Code).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "NameAr");
-        return View(new ArchiveItem());
+        if (!ModelState.IsValid)
+            return await FormAsync(model, ct);
+        var (item, refusal) = await items.CreateAsync(model.ToDetails(), User.UserId(), ct);
+        if (refusal is not null)
+        {
+            ModelState.Add(refusal);
+            return await FormAsync(model, ct);
+        }
+
+        TempData["Success"] = $"حُفظ العنصر بالمرجع {item!.ReferenceNumber}";
+        return RedirectToAction(nameof(Details), new { id = item.Id });
+    }
+
+    public async Task<IActionResult> Edit(Guid id, CancellationToken ct)
+    {
+        var item = await db.ArchiveItems.AsNoTracking().FirstOrDefaultAsync(i => i.Id == id, ct);
+        return item is null ? NotFound() : await EditFormAsync(id, ArchiveItemInput.From(item), ct);
     }
 
     [Authorize(Policy = HrManagementPolicies.RecordsArchiveWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(ArchiveItem model)
+    public async Task<IActionResult> Edit(Guid id, ArchiveItemInput model, CancellationToken ct)
     {
-        DocumentClassification? classification = null;
-        if (model.ClassificationId.HasValue)
-            classification = await db.DocumentClassifications.AsNoTracking()
-                .FirstOrDefaultAsync(c => c.Id == model.ClassificationId);
-
-        if (ArchiveRetentionRules.RequiresClassification(model) && !ArchiveRetentionRules.HasValidFilePlan(model, classification))
-            ModelState.AddModelError(nameof(model.ClassificationId), "التصنيف ورمز/سنوات الاحتفاظ مطلوبان للمسار الرقمي (file plan / ret-archive-docs)");
-
+        var item = await db.ArchiveItems.FirstOrDefaultAsync(i => i.Id == id, ct);
+        if (item is null) return NotFound();
         if (!ModelState.IsValid)
+            return await EditFormAsync(id, model, ct);
+        if (await items.EditAsync(item, model.ToDetails(), ct) is { } refusal)
         {
-            ViewBag.Classifications = new SelectList(
-                await db.DocumentClassifications.AsNoTracking().OrderBy(c => c.Code).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "NameAr");
-            return View(model);
+            ModelState.Add(refusal);
+            return await EditFormAsync(id, model, ct);
         }
 
-        model.Id = Guid.NewGuid();
-        if (model.RetentionPeriodYears is null && classification?.RetentionYears is > 0)
-            model.RetentionPeriodYears = classification.RetentionYears;
-
-        db.ArchiveItems.Add(model);
-        foreach (var step in ArchiveChecklistDefaults.CreateFor(model.Id))
-            db.ArchiveChecklists.Add(step);
-
-        var actor = CurrentUserId(User);
-        await db.SaveChangesAsync();
-
-        var checklist = await db.ArchiveChecklists
-            .Where(c => c.CorrelationId == model.Id).ToListAsync();
-        var classifiedStep = checklist.FirstOrDefault(c => c.Step == ArchiveChecklistStep.Classified);
-        if (classifiedStep is not null && model.ClassificationId.HasValue)
-            ArchiveChecklistDefaults.Mark(classifiedStep, actor, $"class:{model.ClassificationId}");
-        var ingested = checklist.FirstOrDefault(c => c.Step == ArchiveChecklistStep.Ingested);
-        if (ingested is not null)
-            ArchiveChecklistDefaults.Mark(ingested, actor, $"item:{model.Id}");
-
-        db.CustodyEvents.Add(ArchiveEvidenceRules.CreateCustody(model.Id, "Ingested", $"ref:{model.ReferenceNumber}", actor));
-        await db.SaveChangesAsync();
-        return RedirectToAction(nameof(Details), new { id = model.Id });
-    }
-
-    public async Task<IActionResult> Edit(Guid id)
-    {
-        var item = await db.ArchiveItems.FindAsync(id);
-        if (item is null) return NotFound();
-        ViewBag.Classifications = new SelectList(
-            await db.DocumentClassifications.AsNoTracking().OrderBy(c => c.Code).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "NameAr");
-        return View(item);
-    }
-
-    [Authorize(Policy = HrManagementPolicies.RecordsArchiveWrite)]
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(Guid id, ArchiveItem model)
-    {
-        if (id != model.Id) return NotFound();
-        if (!ModelState.IsValid)
-        {
-            ViewBag.Classifications = new SelectList(
-                await db.DocumentClassifications.AsNoTracking().OrderBy(c => c.Code).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "NameAr");
-            return View(model);
-        }
-        var item = await db.ArchiveItems.FindAsync(id);
-        if (item is null) return NotFound();
-        item.Title = model.Title;
-        item.ReferenceNumber = model.ReferenceNumber;
-        item.ClassificationId = model.ClassificationId;
-        item.StorageLocation = model.StorageLocation;
-        item.Format = model.Format;
-        item.RetentionPeriodYears = model.RetentionPeriodYears;
-        await db.SaveChangesAsync();
         TempData["Success"] = "تم التحديث";
         return RedirectToAction(nameof(Details), new { id });
     }
 
+    private async Task<IActionResult> FormAsync(ArchiveItemCreateInput model, CancellationToken ct)
+    {
+        ViewBag.Classifications = await ArchiveFormSupport.ClassificationsAsync(db, ct);
+        return View(nameof(Create), model);
+    }
+
+    private async Task<IActionResult> EditFormAsync(Guid id, ArchiveItemInput model, CancellationToken ct)
+    {
+        ViewBag.ItemId = id;
+        ViewBag.Classifications = await ArchiveFormSupport.ClassificationsAsync(db, ct);
+        return View(nameof(Edit), model);
+    }
+
     [Authorize(Policy = HrManagementPolicies.RecordsArchiveWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> StartLoan(Guid id, string borrower, DateTime loanDate, DateTime dueDate)
+    public async Task<IActionResult> StartLoan(Guid id, string? borrower, DateTime loanDate, DateTime dueDate, CancellationToken ct)
     {
-        var item = await db.ArchiveItems.FindAsync(id);
-        if (item is null) return NotFound();
-        if (item.IsOnLegalHold)
-        {
-            TempData["Error"] = "العنصر تحت Legal Hold";
-            return RedirectToAction(nameof(Details), new { id });
-        }
-        if (string.IsNullOrWhiteSpace(borrower)) return RedirectToAction(nameof(Details), new { id });
-        db.LoanRecords.Add(new LoanRecord
-        {
-            Id = Guid.NewGuid(),
-            ArchiveItemId = id,
-            Borrower = borrower.Trim(),
-            LoanDate = loanDate,
-            DueDate = dueDate,
-            Status = LoanStatus.OnLoan
-        });
-        await db.SaveChangesAsync();
+        if (!await db.ArchiveItems.AnyAsync(i => i.Id == id, ct)) return NotFound();
+        var (_, refusal) = await loans.LendAsync(id, borrower, loanDate, dueDate, ct);
+        TempData[refusal is null ? "Success" : "Error"] = refusal?.Message ?? "تم تسجيل الإعارة";
         return RedirectToAction(nameof(Details), new { id });
     }
 
     [Authorize(Policy = HrManagementPolicies.RecordsArchiveWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> ReturnLoan(Guid loanId, Guid archiveItemId)
+    public async Task<IActionResult> ReturnLoan(Guid loanId, CancellationToken ct)
     {
-        var loan = await db.LoanRecords.FindAsync(loanId);
+        var loan = await db.LoanRecords.FirstOrDefaultAsync(l => l.Id == loanId, ct);
         if (loan is null) return NotFound();
-        loan.ReturnedDate = DateTime.UtcNow;
-        loan.Status = LoanStatus.Returned;
-        await db.SaveChangesAsync();
-        return RedirectToAction(nameof(Details), new { id = archiveItemId });
+        if (loan.ReturnedDate is null)
+        {
+            loan.ReturnedDate = DateTime.UtcNow;
+            loan.Status = LoanStatus.Returned;
+            await db.SaveChangesAsync(ct);
+        }
+
+        return RedirectToAction(nameof(Details), new { id = loan.ArchiveItemId });
     }
 
     [Authorize(Policy = HrManagementPolicies.RecordsArchiveWrite)]
@@ -175,10 +130,10 @@ public class ArchiveItemsController(ArchiveDbContext db) : Controller
         if (item is null) return NotFound();
         if (!ArchiveRetentionRules.CanPlaceHold(item))
         {
-            TempData["Error"] = "لا يمكن وضع Legal Hold";
+            TempData["Error"] = "لا يمكن وضع حجز قانوني على هذا العنصر";
             return RedirectToAction(nameof(Details), new { id });
         }
-        var actor = CurrentUserId(User);
+        var actor = User.UserId();
         ArchiveRetentionRules.PlaceHold(item, reason);
         db.CustodyEvents.Add(ArchiveEvidenceRules.CreateCustody(id, "Held", item.LegalHoldReason, actor));
         var held = await db.ArchiveChecklists.FirstOrDefaultAsync(c =>
@@ -186,7 +141,7 @@ public class ArchiveItemsController(ArchiveDbContext db) : Controller
         if (held is not null)
             ArchiveChecklistDefaults.Mark(held, actor, "legal-hold");
         await db.SaveChangesAsync();
-        TempData["Success"] = "تم وضع Legal Hold";
+        TempData["Success"] = "وُضع الحجز القانوني";
         return RedirectToAction(nameof(Details), new { id });
     }
 
@@ -199,10 +154,10 @@ public class ArchiveItemsController(ArchiveDbContext db) : Controller
         if (item is null) return NotFound();
         if (!ArchiveRetentionRules.CanReleaseHold(item))
         {
-            TempData["Error"] = "لا يوجد Hold نشط";
+            TempData["Error"] = "لا حجز قانونياً على هذا العنصر";
             return RedirectToAction(nameof(Details), new { id });
         }
-        var actor = CurrentUserId(User);
+        var actor = User.UserId();
         ArchiveRetentionRules.ReleaseHold(item);
         db.CustodyEvents.Add(ArchiveEvidenceRules.CreateCustody(id, "Released", "hold-released", actor));
         var released = await db.ArchiveChecklists.FirstOrDefaultAsync(c =>
@@ -210,7 +165,7 @@ public class ArchiveItemsController(ArchiveDbContext db) : Controller
         if (released is not null)
             ArchiveChecklistDefaults.Mark(released, actor, "hold-released");
         await db.SaveChangesAsync();
-        TempData["Success"] = "تم رفع Legal Hold";
+        TempData["Success"] = "رُفع الحجز القانوني";
         return RedirectToAction(nameof(Details), new { id });
     }
 
@@ -231,14 +186,14 @@ public class ArchiveItemsController(ArchiveDbContext db) : Controller
         if (!ArchiveRetentionRules.CanRequestDispose(item, hasActiveLoans))
         {
             TempData["Error"] = item.IsOnLegalHold
-                ? "مرفوض بسبب Legal Hold"
+                ? "مرفوض: العنصر تحت حجز قانوني"
                 : hasActiveLoans
                     ? "لا يمكن الإتلاف — إعارة نشطة"
                     : "لا يمكن طلب الإتلاف — تحقق من الاحتفاظ/الطلب السابق";
             return RedirectToAction(nameof(Details), new { id });
         }
 
-        var actor = CurrentUserId(User) ?? Guid.Empty;
+        var actor = User.UserId() ?? Guid.Empty;
         item.DisposeRequestedBy = actor == Guid.Empty ? null : actor;
         item.DisposeRequestedAt = DateTime.UtcNow;
         item.IsDisposeCancelled = false;
@@ -250,7 +205,7 @@ public class ArchiveItemsController(ArchiveDbContext db) : Controller
             ArchiveChecklistDefaults.Mark(step, actor == Guid.Empty ? null : actor, "dispose-request");
         db.CustodyEvents.Add(ArchiveEvidenceRules.CreateCustody(id, "DisposeRequested", method, actor == Guid.Empty ? null : actor));
         await db.SaveChangesAsync();
-        TempData["Success"] = "تم طلب الإتلاف — بانتظار موافقة SoD";
+        TempData["Success"] = "تم طلب الإتلاف — بانتظار موافقة شخص آخر";
         return RedirectToAction(nameof(Details), new { id });
     }
 
@@ -261,17 +216,17 @@ public class ArchiveItemsController(ArchiveDbContext db) : Controller
     {
         var item = await db.ArchiveItems.FindAsync(id);
         if (item is null) return NotFound();
-        var approver = CurrentUserId(User) ?? Guid.Empty;
+        var approver = User.UserId() ?? Guid.Empty;
         if (!ArchiveRetentionRules.CanApproveDispose(item, item.DisposeRequestedBy, approver))
         {
-            TempData["Error"] = "الموافقة مرفوضة (SoD أو حالة الطلب)";
+            TempData["Error"] = "الموافقة مرفوضة: يوافق على الإتلاف شخص آخر غير طالبه، وعلى طلب قائم";
             return RedirectToAction(nameof(Details), new { id });
         }
 
         var hasActiveLoans = await db.LoanRecords.AnyAsync(l => l.ArchiveItemId == id && l.ReturnedDate == null);
         if (hasActiveLoans || item.IsOnLegalHold)
         {
-            TempData["Error"] = "لا يمكن الاعتماد تحت Hold أو إعارة نشطة";
+            TempData["Error"] = "لا يمكن الاعتماد: العنصر تحت حجز قانوني أو معار";
             return RedirectToAction(nameof(Details), new { id });
         }
 
@@ -316,9 +271,9 @@ public class ArchiveItemsController(ArchiveDbContext db) : Controller
             return RedirectToAction(nameof(Details), new { id });
         }
         ArchiveRetentionRules.SoftCancelDispose(item, reason);
-        db.CustodyEvents.Add(ArchiveEvidenceRules.CreateCustody(id, "DisposeCancelled", reason, CurrentUserId(User)));
+        db.CustodyEvents.Add(ArchiveEvidenceRules.CreateCustody(id, "DisposeCancelled", reason, User.UserId()));
         await db.SaveChangesAsync();
-        TempData["Success"] = "تم إلغاء طلب الإتلاف (soft-cancel)";
+        TempData["Success"] = "أُلغي طلب الإتلاف";
         return RedirectToAction(nameof(Details), new { id });
     }
 
@@ -344,16 +299,12 @@ public class ArchiveItemsController(ArchiveDbContext db) : Controller
     [Authorize(Policy = HrManagementPolicies.RecordsArchiveWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> AttestCompleteness(Guid id)
+    public async Task<IActionResult> AttestCompleteness(Guid id, CancellationToken ct)
     {
-        var item = await db.ArchiveItems
-            .Include(a => a.DigitalFiles)
-            .FirstOrDefaultAsync(a => a.Id == id);
+        var item = await db.ArchiveItems.FirstOrDefaultAsync(a => a.Id == id, ct);
         if (item is null) return NotFound();
-        item.CompletenessAttestation = ArchiveRetentionRules.CompletenessFingerprint(item.DigitalFiles);
-        db.CustodyEvents.Add(ArchiveEvidenceRules.CreateCustody(id, "CompletenessAttested", item.CompletenessAttestation, CurrentUserId(User)));
-        await db.SaveChangesAsync();
-        TempData["Success"] = "تم إثبات الاكتمال";
+        var refusal = await files.AttestAsync(item, User.UserId(), ct);
+        TempData[refusal is null ? "Success" : "Error"] = refusal ?? "تم إثبات الاكتمال";
         return RedirectToAction(nameof(Details), new { id });
     }
 }

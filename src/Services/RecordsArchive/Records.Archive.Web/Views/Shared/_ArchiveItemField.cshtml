@@ -1,0 +1,6 @@
+@* PLAN-81 (P-10): the item a new file, loan or index entry belongs to. *@
+<div class="mb-3">
+    <label class="form-label" for="ArchiveItemId">عنصر الأرشيف</label>
+    <select name="ArchiveItemId" id="ArchiveItemId" class="form-select" asp-items="(SelectList)ViewBag.Items"><option value="">— اختر —</option></select>
+    @Html.ValidationMessage("ArchiveItemId", null, new { @class = "text-danger" })
+</div>

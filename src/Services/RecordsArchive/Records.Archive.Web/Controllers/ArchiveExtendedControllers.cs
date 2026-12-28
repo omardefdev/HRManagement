@@ -1,18 +1,20 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 using HRManagement.ServiceDefaults;
 using HRManagement.SharedKernel.ViewModels;
 using Records.Archive.Domain.Entities;
 using Records.Archive.Domain.Enums;
-using Records.Archive.Domain.Services;
 using Records.Archive.Infrastructure.Data;
+using Records.Archive.Infrastructure.Services;
+using Records.Archive.Web.Models;
 
 namespace Records.Archive.Web.Controllers;
 
 public class DocumentClassificationsController(ArchiveDbContext db) : Controller
 {
+    private const string CodeTakenMessage = "هذا الرمز مستعمل في تصنيف آخر.";
+
     public async Task<IActionResult> Index() =>
         View(await db.DocumentClassifications.AsNoTracking().OrderBy(x => x.Code).Take(SearchFilterBase.MaxPageSize).ToListAsync());
 
@@ -23,47 +25,60 @@ public class DocumentClassificationsController(ArchiveDbContext db) : Controller
         return View(e);
     }
 
-    public IActionResult Create() => View(new DocumentClassification());
+    public IActionResult Create() => View(new DocumentClassificationInput());
 
     [Authorize(Policy = HrManagementPolicies.RecordsArchiveWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(DocumentClassification model)
+    public async Task<IActionResult> Create(DocumentClassificationInput model, CancellationToken ct)
     {
+        await RefuseTakenCodeAsync(model, null, ct);
         if (!ModelState.IsValid) return View(model);
-        db.DocumentClassifications.Add(model);
-        await db.SaveChangesAsync();
+        var classification = new DocumentClassification();
+        model.ApplyTo(classification);
+        db.DocumentClassifications.Add(classification);
+        await db.SaveChangesAsync(ct);
         TempData["Success"] = "تم إضافة التصنيف";
         return RedirectToAction(nameof(Index));
     }
 
-    public async Task<IActionResult> Edit(Guid id)
+    public async Task<IActionResult> Edit(Guid id, CancellationToken ct)
     {
-        var e = await db.DocumentClassifications.FindAsync(id);
+        var e = await db.DocumentClassifications.AsNoTracking().FirstOrDefaultAsync(c => c.Id == id, ct);
         if (e is null) return NotFound();
-        return View(e);
+        ViewBag.RecordId = id;
+        return View(DocumentClassificationInput.From(e));
     }
 
     [Authorize(Policy = HrManagementPolicies.RecordsArchiveWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(Guid id, DocumentClassification model)
+    public async Task<IActionResult> Edit(Guid id, DocumentClassificationInput model, CancellationToken ct)
     {
-        if (id != model.Id) return NotFound();
-        if (!ModelState.IsValid) return View(model);
-        var e = await db.DocumentClassifications.FindAsync(id);
+        var e = await db.DocumentClassifications.FirstOrDefaultAsync(c => c.Id == id, ct);
         if (e is null) return NotFound();
-        e.Code = model.Code;
-        e.NameAr = model.NameAr;
-        e.NameEn = model.NameEn;
-        e.RetentionYears = model.RetentionYears;
-        await db.SaveChangesAsync();
+        await RefuseTakenCodeAsync(model, id, ct);
+        if (!ModelState.IsValid)
+        {
+            ViewBag.RecordId = id;
+            return View(model);
+        }
+
+        model.ApplyTo(e);
+        await db.SaveChangesAsync(ct);
         TempData["Success"] = "تم التحديث";
         return RedirectToAction(nameof(Details), new { id });
     }
+
+    private async Task RefuseTakenCodeAsync(DocumentClassificationInput model, Guid? self, CancellationToken ct)
+    {
+        var code = model.Code?.Trim();
+        if (!string.IsNullOrEmpty(code) && await db.DocumentClassifications.AnyAsync(c => c.Code == code && c.Id != self, ct))
+            ModelState.AddModelError(nameof(model.Code), CodeTakenMessage);
+    }
 }
 
-public class LoanRecordsController(ArchiveDbContext db) : Controller
+public class LoanRecordsController(ArchiveDbContext db, ArchiveLoans loans) : Controller
 {
     public async Task<IActionResult> Index() =>
         View(await db.LoanRecords.AsNoTracking().Include(l => l.ArchiveItem).OrderByDescending(x => x.LoanDate).Take(SearchFilterBase.MaxPageSize).ToListAsync());
@@ -75,56 +90,48 @@ public class LoanRecordsController(ArchiveDbContext db) : Controller
         return View(e);
     }
 
-    public async Task<IActionResult> Create()
-    {
-        ViewBag.Items = new SelectList(await db.ArchiveItems.AsNoTracking().OrderByDescending(i => i.CreatedAt).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "Title");
-        return View(new LoanRecord { LoanDate = DateTime.UtcNow, DueDate = DateTime.UtcNow.AddDays(14), Status = LoanStatus.OnLoan });
-    }
+    public Task<IActionResult> Create(Guid? archiveItemId, CancellationToken ct) =>
+        FormAsync(new LoanCreateInput { ArchiveItemId = archiveItemId, LoanDate = DateTime.UtcNow.Date, DueDate = DateTime.UtcNow.Date.AddDays(14) }, ct);
 
     [Authorize(Policy = HrManagementPolicies.RecordsArchiveWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(LoanRecord model)
+    public async Task<IActionResult> Create(LoanCreateInput model, CancellationToken ct)
     {
         if (!ModelState.IsValid)
+            return await FormAsync(model, ct);
+        var (_, refusal) = await loans.LendAsync(model.ArchiveItemId!.Value, model.Borrower, model.LoanDate!.Value, model.DueDate!.Value, ct);
+        if (refusal is not null)
         {
-            ViewBag.Items = new SelectList(await db.ArchiveItems.AsNoTracking().Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "Title");
-            return View(model);
+            ModelState.Add(refusal);
+            return await FormAsync(model, ct);
         }
-        db.LoanRecords.Add(model);
-        await db.SaveChangesAsync();
+
         TempData["Success"] = "تم تسجيل الإعارة";
         return RedirectToAction(nameof(Index));
     }
 
-    public async Task<IActionResult> Edit(Guid id)
+    public async Task<IActionResult> Edit(Guid id, CancellationToken ct)
     {
-        var e = await db.LoanRecords.FindAsync(id);
-        if (e is null) return NotFound();
-        ViewBag.Items = new SelectList(await db.ArchiveItems.AsNoTracking().Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "Title");
-        return View(e);
+        var e = await FindAsync(id, ct);
+        return e is null ? NotFound() : EditForm(e, LoanEditInput.From(e));
     }
 
     [Authorize(Policy = HrManagementPolicies.RecordsArchiveWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(Guid id, LoanRecord model)
+    public async Task<IActionResult> Edit(Guid id, LoanEditInput model, CancellationToken ct)
     {
-        if (id != model.Id) return NotFound();
-        if (!ModelState.IsValid)
-        {
-            ViewBag.Items = new SelectList(await db.ArchiveItems.AsNoTracking().Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "Title");
-            return View(model);
-        }
-        var e = await db.LoanRecords.FindAsync(id);
+        var e = await FindAsync(id, ct);
         if (e is null) return NotFound();
-        e.ArchiveItemId = model.ArchiveItemId;
-        e.Borrower = model.Borrower;
-        e.LoanDate = model.LoanDate;
-        e.DueDate = model.DueDate;
-        e.ReturnedDate = model.ReturnedDate;
-        e.Status = model.Status;
-        await db.SaveChangesAsync();
+        if (!ModelState.IsValid)
+            return EditForm(e, model);
+        if (await loans.EditAsync(e, model.Borrower!, model.LoanDate!.Value, model.DueDate!.Value, model.ReturnedDate, ct) is { } refusal)
+        {
+            ModelState.Add(refusal);
+            return EditForm(e, model);
+        }
+
         TempData["Success"] = "تم التحديث";
         return RedirectToAction(nameof(Details), new { id });
     }
@@ -143,6 +150,22 @@ public class LoanRecordsController(ArchiveDbContext db) : Controller
         TempData["Success"] = $"تم تحديث {overdue.Count} إعارة متأخرة";
         return RedirectToAction(nameof(Index));
     }
+
+    private Task<LoanRecord?> FindAsync(Guid id, CancellationToken ct) =>
+        db.LoanRecords.Include(l => l.ArchiveItem).FirstOrDefaultAsync(l => l.Id == id, ct);
+
+    private async Task<IActionResult> FormAsync(LoanCreateInput model, CancellationToken ct)
+    {
+        ViewBag.Items = await ArchiveFormSupport.ItemsAsync(db, model.ArchiveItemId, ct);
+        return View(nameof(Create), model);
+    }
+
+    private IActionResult EditForm(LoanRecord loan, LoanEditInput model)
+    {
+        ViewBag.RecordId = loan.Id;
+        ViewBag.ArchiveItem = loan.ArchiveItem;
+        return View(nameof(Edit), model);
+    }
 }
 
 public class PhysicalFileRecordsController(ArchiveDbContext db) : Controller
@@ -157,60 +180,65 @@ public class PhysicalFileRecordsController(ArchiveDbContext db) : Controller
         return View(e);
     }
 
-    public async Task<IActionResult> Create()
-    {
-        ViewBag.Items = new SelectList(await db.ArchiveItems.AsNoTracking().Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "Title");
-        return View(new PhysicalFileRecord());
-    }
+    public Task<IActionResult> Create(Guid? archiveItemId, CancellationToken ct) =>
+        FormAsync(new PhysicalFileCreateInput { ArchiveItemId = archiveItemId }, ct);
 
     [Authorize(Policy = HrManagementPolicies.RecordsArchiveWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(PhysicalFileRecord model)
+    public async Task<IActionResult> Create(PhysicalFileCreateInput model, CancellationToken ct)
     {
+        if (ModelState.IsValid && !await db.ArchiveItems.AnyAsync(i => i.Id == model.ArchiveItemId, ct))
+            ModelState.AddModelError(nameof(model.ArchiveItemId), "عنصر الأرشيف مطلوب");
         if (!ModelState.IsValid)
-        {
-            ViewBag.Items = new SelectList(await db.ArchiveItems.AsNoTracking().Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "Title");
-            return View(model);
-        }
-        db.PhysicalFileRecords.Add(model);
-        await db.SaveChangesAsync();
+            return await FormAsync(model, ct);
+        var file = new PhysicalFileRecord { ArchiveItemId = model.ArchiveItemId!.Value };
+        model.ApplyTo(file);
+        db.PhysicalFileRecords.Add(file);
+        await db.SaveChangesAsync(ct);
         TempData["Success"] = "تم تسجيل الملف الورقي";
         return RedirectToAction(nameof(Index));
     }
 
-    public async Task<IActionResult> Edit(Guid id)
+    public async Task<IActionResult> Edit(Guid id, CancellationToken ct)
     {
-        var e = await db.PhysicalFileRecords.FindAsync(id);
-        if (e is null) return NotFound();
-        ViewBag.Items = new SelectList(await db.ArchiveItems.AsNoTracking().Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "Title");
-        return View(e);
+        var e = await FindAsync(id, ct);
+        return e is null ? NotFound() : EditForm(e, PhysicalFileInput.From(e));
     }
 
     [Authorize(Policy = HrManagementPolicies.RecordsArchiveWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(Guid id, PhysicalFileRecord model)
+    public async Task<IActionResult> Edit(Guid id, PhysicalFileInput model, CancellationToken ct)
     {
-        if (id != model.Id) return NotFound();
-        if (!ModelState.IsValid)
-        {
-            ViewBag.Items = new SelectList(await db.ArchiveItems.AsNoTracking().Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "Title");
-            return View(model);
-        }
-        var e = await db.PhysicalFileRecords.FindAsync(id);
+        var e = await FindAsync(id, ct);
         if (e is null) return NotFound();
-        e.ArchiveItemId = model.ArchiveItemId;
-        e.BoxNumber = model.BoxNumber;
-        e.PageCount = model.PageCount;
-        e.Condition = model.Condition;
-        await db.SaveChangesAsync();
+        if (!ModelState.IsValid)
+            return EditForm(e, model);
+        model.ApplyTo(e);
+        await db.SaveChangesAsync(ct);
         TempData["Success"] = "تم التحديث";
         return RedirectToAction(nameof(Details), new { id });
     }
+
+    private Task<PhysicalFileRecord?> FindAsync(Guid id, CancellationToken ct) =>
+        db.PhysicalFileRecords.Include(p => p.ArchiveItem).FirstOrDefaultAsync(p => p.Id == id, ct);
+
+    private async Task<IActionResult> FormAsync(PhysicalFileCreateInput model, CancellationToken ct)
+    {
+        ViewBag.Items = await ArchiveFormSupport.ItemsAsync(db, model.ArchiveItemId, ct);
+        return View(nameof(Create), model);
+    }
+
+    private IActionResult EditForm(PhysicalFileRecord file, PhysicalFileInput model)
+    {
+        ViewBag.RecordId = file.Id;
+        ViewBag.ArchiveItem = file.ArchiveItem;
+        return View(nameof(Edit), model);
+    }
 }
 
-public class DigitalFileRecordsController(ArchiveDbContext db, IFileReferenceClient fileRefs) : Controller
+public class DigitalFileRecordsController(ArchiveDbContext db, ArchiveDigitalFiles files) : Controller
 {
     public async Task<IActionResult> Index() =>
         View(await db.DigitalFileRecords.AsNoTracking().Include(d => d.ArchiveItem).OrderByDescending(x => x.CreatedAt).Take(SearchFilterBase.MaxPageSize).ToListAsync());
@@ -222,80 +250,52 @@ public class DigitalFileRecordsController(ArchiveDbContext db, IFileReferenceCli
         return View(e);
     }
 
-    public async Task<IActionResult> Create()
+    public Task<IActionResult> Create(Guid? archiveItemId, CancellationToken ct) =>
+        FormAsync(new DigitalFileCreateInput { ArchiveItemId = archiveItemId }, ct);
+
+    [Authorize(Policy = HrManagementPolicies.RecordsArchiveWrite)]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Create(DigitalFileCreateInput model, CancellationToken ct)
     {
-        ViewBag.Items = new SelectList(await db.ArchiveItems.AsNoTracking().Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "Title");
-        return View(new DigitalFileRecord());
+        await RefuseWithoutUploadAsync();
+        if (!ModelState.IsValid)
+            return await FormAsync(model, ct);
+        var (file, refusal) = await files.AddAsync(model.ArchiveItemId!.Value, model.FileId, User.UserId(), ct);
+        if (refusal is not null)
+        {
+            ModelState.Add(refusal);
+            return await FormAsync(model, ct);
+        }
+
+        TempData["Success"] = file!.Checksum is null
+            ? "تم تسجيل الملف الرقمي. تُسجَّل البصمة بعد اكتمال الفحص."
+            : "تم تسجيل الملف الرقمي وبصمته.";
+        return RedirectToAction(nameof(Details), new { id = file.Id });
+    }
+
+    public async Task<IActionResult> Edit(Guid id, CancellationToken ct)
+    {
+        var e = await FindAsync(id, ct);
+        return e is null ? NotFound() : await EditFormAsync(e, new DigitalFileInput { FileId = e.FileId });
     }
 
     [Authorize(Policy = HrManagementPolicies.RecordsArchiveWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(DigitalFileRecord model)
+    public async Task<IActionResult> Edit(Guid id, DigitalFileInput model, CancellationToken ct)
     {
-        if (!ArchiveRetentionRules.HasChecksum(model.Checksum))
-            ModelState.AddModelError(nameof(model.Checksum), "المجموع الاختباري مطلوب (8 أحرف على الأقل)");
-
-        if (!ModelState.IsValid)
-        {
-            ViewBag.Items = new SelectList(await db.ArchiveItems.AsNoTracking().Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "Title");
-            return View(model);
-        }
-        db.DigitalFileRecords.Add(model);
-        await db.SaveChangesAsync();
-        if (model.FileId.HasValue)
-        {
-            await fileRefs.RegisterReferenceAsync(
-                model.FileId.Value,
-                FileReferenceClientExtensions.BuildHolderKey(
-                    HrFileServices.RecordsArchive, nameof(DigitalFileRecord), model.Id, nameof(DigitalFileRecord.FileId)));
-        }
-
-        db.CustodyEvents.Add(ArchiveEvidenceRules.CreateCustody(
-            model.ArchiveItemId, "DigitalFileLinked", $"checksum:{model.Checksum}", null));
-        var item = await db.ArchiveItems.Include(a => a.DigitalFiles).FirstOrDefaultAsync(a => a.Id == model.ArchiveItemId);
-        if (item is not null)
-            item.CompletenessAttestation = ArchiveRetentionRules.CompletenessFingerprint(item.DigitalFiles);
-        await db.SaveChangesAsync();
-        TempData["Success"] = "تم تسجيل الملف الرقمي مع إثبات hash";
-        return RedirectToAction(nameof(Index));
-    }
-
-    public async Task<IActionResult> Edit(Guid id)
-    {
-        var e = await db.DigitalFileRecords.FindAsync(id);
+        var e = await FindAsync(id, ct);
         if (e is null) return NotFound();
-        ViewBag.Items = new SelectList(await db.ArchiveItems.AsNoTracking().Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "Title");
-        return View(e);
-    }
-
-    [Authorize(Policy = HrManagementPolicies.RecordsArchiveWrite)]
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(Guid id, DigitalFileRecord model)
-    {
-        if (id != model.Id) return NotFound();
+        await RefuseWithoutUploadAsync();
         if (!ModelState.IsValid)
+            return await EditFormAsync(e, model);
+        if (await files.ReplaceAsync(e, model.FileId, User.UserId(), ct) is { } refusal)
         {
-            ViewBag.Items = new SelectList(await db.ArchiveItems.AsNoTracking().Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "Title");
-            return View(model);
+            ModelState.Add(refusal);
+            return await EditFormAsync(e, model);
         }
-        var e = await db.DigitalFileRecords.FindAsync(id);
-        if (e is null) return NotFound();
-        var oldFileId = e.FileId;
-        e.ArchiveItemId = model.ArchiveItemId;
-        e.FileId = model.FileId;
-        e.FileSizeBytes = model.FileSizeBytes;
-        e.Checksum = model.Checksum;
-        await EntityFileReferenceHelper.ApplyFileIdChangeAsync(
-            fileRefs,
-            HrFileServices.RecordsArchive,
-            nameof(DigitalFileRecord),
-            e.Id,
-            nameof(DigitalFileRecord.FileId),
-            oldFileId,
-            model.FileId);
-        await db.SaveChangesAsync();
+
         TempData["Success"] = "تم التحديث";
         return RedirectToAction(nameof(Details), new { id });
     }
@@ -303,21 +303,38 @@ public class DigitalFileRecordsController(ArchiveDbContext db, IFileReferenceCli
     [Authorize(Policy = HrManagementPolicies.RecordsArchiveWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Delete(Guid id)
+    public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
     {
-        var e = await db.DigitalFileRecords.FindAsync(id);
+        var e = await FindAsync(id, ct);
         if (e is null) return NotFound();
-        await EntityFileReferenceHelper.ReleaseEntityFileAsync(
-            fileRefs,
-            HrFileServices.RecordsArchive,
-            nameof(DigitalFileRecord),
-            e.Id,
-            nameof(DigitalFileRecord.FileId),
-            e.FileId);
-        db.DigitalFileRecords.Remove(e);
-        await db.SaveChangesAsync();
-        TempData["Success"] = "تم الحذف";
-        return RedirectToAction(nameof(Index));
+        await files.RemoveAsync(e, User.UserId(), ct);
+        TempData["Success"] = "أُزيل الملف الرقمي من العنصر";
+        return RedirectToAction(nameof(ArchiveItemsController.Details), "ArchiveItems", new { id = e.ArchiveItemId });
+    }
+
+    /// <summary>The form shows no upload box to who may not upload; a post without the box is refused with the same words.</summary>
+    private async Task RefuseWithoutUploadAsync()
+    {
+        if (!await this.MayUploadAsync())
+            ModelState.AddModelError(nameof(DigitalFileInput.FileId), ArchiveFormSupport.UploadElsewhereMessage);
+    }
+
+    private Task<DigitalFileRecord?> FindAsync(Guid id, CancellationToken ct) =>
+        db.DigitalFileRecords.Include(d => d.ArchiveItem).FirstOrDefaultAsync(d => d.Id == id, ct);
+
+    private async Task<IActionResult> FormAsync(DigitalFileCreateInput model, CancellationToken ct)
+    {
+        ViewBag.MayUpload = await this.MayUploadAsync();
+        ViewBag.Items = await ArchiveFormSupport.ItemsAsync(db, model.ArchiveItemId, ct);
+        return View(nameof(Create), model);
+    }
+
+    private async Task<IActionResult> EditFormAsync(DigitalFileRecord file, DigitalFileInput model)
+    {
+        ViewBag.MayUpload = await this.MayUploadAsync();
+        ViewBag.RecordId = file.Id;
+        ViewBag.ArchiveItem = file.ArchiveItem;
+        return View(nameof(Edit), model);
     }
 }
 
@@ -333,54 +350,60 @@ public class ArchiveIndexEntriesController(ArchiveDbContext db) : Controller
         return View(e);
     }
 
-    public async Task<IActionResult> Create()
-    {
-        ViewBag.Items = new SelectList(await db.ArchiveItems.AsNoTracking().Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "Title");
-        return View(new ArchiveIndexEntry());
-    }
+    public Task<IActionResult> Create(Guid? archiveItemId, CancellationToken ct) =>
+        FormAsync(new ArchiveIndexEntryCreateInput { ArchiveItemId = archiveItemId }, ct);
 
     [Authorize(Policy = HrManagementPolicies.RecordsArchiveWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(ArchiveIndexEntry model)
+    public async Task<IActionResult> Create(ArchiveIndexEntryCreateInput model, CancellationToken ct)
     {
+        if (ModelState.IsValid && !await db.ArchiveItems.AnyAsync(i => i.Id == model.ArchiveItemId, ct))
+            ModelState.AddModelError(nameof(model.ArchiveItemId), "عنصر الأرشيف مطلوب");
         if (!ModelState.IsValid)
-        {
-            ViewBag.Items = new SelectList(await db.ArchiveItems.AsNoTracking().Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "Title");
-            return View(model);
-        }
-        db.ArchiveIndexEntries.Add(model);
-        await db.SaveChangesAsync();
+            return await FormAsync(model, ct);
+        var entry = new ArchiveIndexEntry { ArchiveItemId = model.ArchiveItemId!.Value };
+        model.ApplyTo(entry);
+        db.ArchiveIndexEntries.Add(entry);
+        await db.SaveChangesAsync(ct);
         TempData["Success"] = "تم إضافة الفهرس";
         return RedirectToAction(nameof(Index));
     }
 
-    public async Task<IActionResult> Edit(Guid id)
+    public async Task<IActionResult> Edit(Guid id, CancellationToken ct)
     {
-        var e = await db.ArchiveIndexEntries.FindAsync(id);
-        if (e is null) return NotFound();
-        ViewBag.Items = new SelectList(await db.ArchiveItems.AsNoTracking().Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "Title");
-        return View(e);
+        var e = await FindAsync(id, ct);
+        return e is null ? NotFound() : EditForm(e, ArchiveIndexEntryInput.From(e));
     }
 
     [Authorize(Policy = HrManagementPolicies.RecordsArchiveWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(Guid id, ArchiveIndexEntry model)
+    public async Task<IActionResult> Edit(Guid id, ArchiveIndexEntryInput model, CancellationToken ct)
     {
-        if (id != model.Id) return NotFound();
-        if (!ModelState.IsValid)
-        {
-            ViewBag.Items = new SelectList(await db.ArchiveItems.AsNoTracking().Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "Title");
-            return View(model);
-        }
-        var e = await db.ArchiveIndexEntries.FindAsync(id);
+        var e = await FindAsync(id, ct);
         if (e is null) return NotFound();
-        e.ArchiveItemId = model.ArchiveItemId;
-        e.Keywords = model.Keywords;
-        e.Summary = model.Summary;
-        await db.SaveChangesAsync();
+        if (!ModelState.IsValid)
+            return EditForm(e, model);
+        model.ApplyTo(e);
+        await db.SaveChangesAsync(ct);
         TempData["Success"] = "تم التحديث";
         return RedirectToAction(nameof(Details), new { id });
+    }
+
+    private Task<ArchiveIndexEntry?> FindAsync(Guid id, CancellationToken ct) =>
+        db.ArchiveIndexEntries.Include(a => a.ArchiveItem).FirstOrDefaultAsync(a => a.Id == id, ct);
+
+    private async Task<IActionResult> FormAsync(ArchiveIndexEntryCreateInput model, CancellationToken ct)
+    {
+        ViewBag.Items = await ArchiveFormSupport.ItemsAsync(db, model.ArchiveItemId, ct);
+        return View(nameof(Create), model);
+    }
+
+    private IActionResult EditForm(ArchiveIndexEntry entry, ArchiveIndexEntryInput model)
+    {
+        ViewBag.RecordId = entry.Id;
+        ViewBag.ArchiveItem = entry.ArchiveItem;
+        return View(nameof(Edit), model);
     }
 }

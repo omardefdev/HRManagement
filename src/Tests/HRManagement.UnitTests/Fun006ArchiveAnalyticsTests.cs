@@ -77,7 +77,11 @@ public class Fun006ArchiveGovTests
             new DigitalFileRecord { Id = Guid.Parse("22222222-2222-2222-2222-222222222222"), Checksum = "bbbbbbbb" }
         };
         var fp = ArchiveRetentionRules.CompletenessFingerprint(files);
-        Assert.Contains("aaaaaaaa", fp);
+        // PLAN-81 (P-10): a SHA-256 of the list, which every checksum in it decides.
+        Assert.Matches("^[0-9a-f]{64}$", fp);
+        files[1].Checksum = "cccccccc";
+        Assert.NotEqual(fp, ArchiveRetentionRules.CompletenessFingerprint(files));
+        files[1].Checksum = "bbbbbbbb";
         Assert.Equal(fp, ArchiveRetentionRules.CompletenessFingerprint(files.Reverse()));
     }
 

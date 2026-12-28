@@ -1,31 +1,36 @@
-@model Records.Archive.Domain.Entities.ArchiveItem
+@model ArchiveItemCreateInput
 @{ ViewData["Title"] = "عنصر أرشيف جديد"; }
-<h3>عنصر أرشيف جديد</h3>
-<form asp-action="Create" method="post">
-    @Html.AntiForgeryToken()
-    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
-    <div class="mb-3">
-        <label asp-for="Title" class="form-label"></label>
-        <input asp-for="Title" class="form-control" />
-        <span asp-validation-for="Title" class="text-danger"></span>
-    </div>
-    <div class="mb-3">
-        <label asp-for="ReferenceNumber" class="form-label"></label>
-        <input asp-for="ReferenceNumber" class="form-control" />
-        <span asp-validation-for="ReferenceNumber" class="text-danger"></span>
-    </div>
-    <div class="mb-3">
-        <label asp-for="StorageLocation" class="form-label"></label>
-        <input asp-for="StorageLocation" class="form-control" />
-    </div>
-    <div class="mb-3">
-        <label asp-for="Format" class="form-label"></label>
-        <select asp-for="Format" class="form-select" asp-items="Html.GetEnumSelectList<Records.Archive.Domain.Enums.ArchiveFormat>()"></select>
-    </div>
-    <div class="mb-3">
-        <label asp-for="RetentionPeriodYears" class="form-label"></label>
-        <input asp-for="RetentionPeriodYears" class="form-control" type="number" />
-    </div>
-    <button type="submit" class="btn btn-primary">حفظ</button>
-    <a asp-action="Index" class="btn btn-link">إلغاء</a>
-</form>
+<div class="card">
+    <form asp-action="Create" method="post">
+        @Html.AntiForgeryToken()
+        <div class="card-body">
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+            <div class="mb-3"><label asp-for="Title" class="form-label"></label><input asp-for="Title" class="form-control" /><span asp-validation-for="Title" class="text-danger"></span></div>
+            <div class="mb-3">
+                <label asp-for="ReferenceNumber" class="form-label"></label>
+                <input asp-for="ReferenceNumber" class="form-control" />
+                <small class="form-text text-muted">اتركه فارغاً ليصدر الرقم التالي، أو اكتب مرجع الملف القديم.</small>
+                <span asp-validation-for="ReferenceNumber" class="text-danger d-block"></span>
+            </div>
+            <div class="mb-3"><label asp-for="ClassificationId" class="form-label"></label><select asp-for="ClassificationId" asp-items="(SelectList)ViewBag.Classifications" class="form-select"><option value="">— اختر —</option></select><small class="form-text text-muted">تأخذ مدة الاحتفاظ من التصنيف.</small><span asp-validation-for="ClassificationId" class="text-danger d-block"></span></div>
+            <div class="mb-3"><label asp-for="Format" class="form-label"></label><select asp-for="Format" asp-items="Html.GetEnumSelectList<ArchiveFormat>()" class="form-select"></select><span asp-validation-for="Format" class="text-danger"></span></div>
+            <div class="mb-3"><label asp-for="StorageLocation" class="form-label"></label><input asp-for="StorageLocation" class="form-control" /><span asp-validation-for="StorageLocation" class="text-danger"></span></div>
+            <div class="mb-3">
+                <label asp-for="EmployeeId" class="form-label"></label>
+                <select asp-for="EmployeeId" class="form-select" data-hr-picker="employee" data-placeholder="ابحث عن موظف...">
+                    <option value="">— لا موظف —</option>
+                    @if (Model.EmployeeId is { } employee)
+                    {
+                        <option value="@employee" selected="selected">@employee</option>
+                    }
+                </select>
+                <span asp-validation-for="EmployeeId" class="text-danger"></span>
+            </div>
+        </div>
+        <div class="card-footer">
+            <button type="submit" class="btn btn-primary">حفظ</button>
+            <a asp-action="Index" class="btn btn-secondary">إلغاء</a>
+        </div>
+    </form>
+</div>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

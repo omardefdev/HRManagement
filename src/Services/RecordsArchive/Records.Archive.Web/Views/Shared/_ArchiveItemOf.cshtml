@@ -1,0 +1,6 @@
+@* PLAN-81 (P-10): an edit names its item and never moves it. *@
+@{ var item = (ArchiveItem)ViewBag.ArchiveItem; }
+<div class="mb-3">
+    <span class="form-label d-block">عنصر الأرشيف</span>
+    <a asp-controller="ArchiveItems" asp-action="Details" asp-route-id="@item.Id">@item.ReferenceNumber — @item.Title</a>
+</div>

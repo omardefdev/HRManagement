@@ -75,6 +75,42 @@ public class FileReferenceTenantPipelineIntegrationTests(FileReferenceTenantPipe
     }
 
     [SkippableFact]
+    public async Task A_registration_answers_the_size_and_the_scan_and_the_sha256_only_when_the_scan_is_clean()
+    {
+        // PLAN-81 (P-10): the archive writes down what the store says; the scan may rewrite the file, so no checksum before it is clean.
+        Skip.IfNot(fixture.Available, fixture.UnavailableReason);
+        var tenant = Guid.NewGuid();
+        _tenants.Add(tenant);
+        var file = await fixture.ServiceUploadAsync(tenant);
+        var holder = $"records-archive:DigitalFileRecord:{Guid.NewGuid():N}:FileId";
+        await using var services = fixture.CreateHrCoreDeliveryServices();
+        using var flow = TenantIdFlow.Enter(tenant);
+
+        async Task<(FileReferenceAnswer Answer, long Size, string? Sha256)> RegisterWhenAsync(string scanStatus)
+        {
+            await using var files = fixture.CreateFileStorageContext(tenant);
+            await files.Files.Where(f => f.Id == file).ExecuteUpdateAsync(s => s.SetProperty(f => f.ScanStatus, scanStatus));
+            var kept = await files.Files.AsNoTracking().SingleAsync(f => f.Id == file);
+            await using var scope = services.CreateAsyncScope();
+            return (await scope.ServiceProvider.GetRequiredService<HttpFileReferenceClient>().RegisterAndReadAsync(file, holder), kept.Size, kept.Sha256);
+        }
+
+        var (pending, size, sha) = await RegisterWhenAsync("PendingScan");
+        Assert.NotNull(sha);
+        Assert.Equal(new FileReferenceAnswer(size, null, "PendingScan"), pending);
+        Assert.False(pending.IsClean || pending.IsRefused);
+        var (refused, _, _) = await RegisterWhenAsync("Infected");
+        Assert.True(refused.IsRefused);
+        Assert.Null(refused.Sha256);
+        var (clean, _, _) = await RegisterWhenAsync("Clean");
+        Assert.Equal(new FileReferenceAnswer(size, sha, "Clean"), clean);
+        Assert.True(clean.IsClean);
+
+        // Asked three times with one holder: one reference.
+        await AssertFileAsync(tenant, file, FileRecordStatus.Active, referenceCount: 1, holders: [holder]);
+    }
+
+    [SkippableFact]
     public async Task Gc_collects_each_tenants_orphan_uploads_but_not_files_whose_register_was_delivered()
     {
         Skip.IfNot(fixture.Available, fixture.UnavailableReason);
