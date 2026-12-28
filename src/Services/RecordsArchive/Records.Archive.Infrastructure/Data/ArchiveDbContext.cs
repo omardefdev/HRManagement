@@ -12,6 +12,15 @@ public class ArchiveDbContext : TenantAwareDbContext
     public ArchiveDbContext(DbContextOptions<ArchiveDbContext> options, ITenantContext? tenantContext = null)
         : base(options, tenantContext) { }
 
+    /// <summary>PLAN-76 (P-9), PLAN-81 (P-4): the index that keeps one item per source in the agency.</summary>
+    public const string OnePerSourceIndex = "IX_ArchiveItems_OnePerSource";
+
+    /// <summary>PLAN-81 (P-4): the index that keeps a reference unique in its agency.</summary>
+    public const string OneReferencePerAgencyIndex = "IX_ArchiveItems_TenantId_ReferenceNumber";
+
+    /// <summary>PLAN-81 (P-13): the index that keeps one open link request per item.</summary>
+    public const string OneOpenLinkRequestIndex = "IX_ArchiveEmployeeLinkRequests_OneOpen";
+
     public DbSet<ArchiveItem> ArchiveItems => Set<ArchiveItem>();
     public DbSet<PhysicalFileRecord> PhysicalFileRecords => Set<PhysicalFileRecord>();
     public DbSet<DigitalFileRecord> DigitalFileRecords => Set<DigitalFileRecord>();
@@ -21,6 +30,11 @@ public class ArchiveDbContext : TenantAwareDbContext
     public DbSet<DocumentClassification> DocumentClassifications => Set<DocumentClassification>();
     public DbSet<ArchiveChecklist> ArchiveChecklists => Set<ArchiveChecklist>();
     public DbSet<CustodyEvent> CustodyEvents => Set<CustodyEvent>();
+    // PLAN-81 (P-13): a request to tie an item to its employee, decided by another person.
+    public DbSet<ArchiveEmployeeLinkRequest> ArchiveEmployeeLinkRequests => Set<ArchiveEmployeeLinkRequest>();
+    // PLAN-81 (P-6, P-11): the agency's units and each employee's present unit, as the archive hears of them.
+    public DbSet<OrgUnitSnapshot> OrgUnitSnapshots => Set<OrgUnitSnapshot>();
+    public DbSet<EmployeeOrgUnitSnapshot> EmployeeOrgUnitSnapshots => Set<EmployeeOrgUnitSnapshot>();
     public DbSet<ExportJob> ExportJobs => Set<ExportJob>();
     public DbSet<IntegrationMessageReceipt> IntegrationMessageReceipts => Set<IntegrationMessageReceipt>();
     public DbSet<HRManagement.SharedKernel.Entities.EntityAuditLog> AuditLogs => Set<HRManagement.SharedKernel.Entities.EntityAuditLog>();
@@ -31,12 +45,16 @@ public class ArchiveDbContext : TenantAwareDbContext
 
         modelBuilder.Entity<ArchiveItem>(entity =>
         {
-            entity.HasIndex(e => e.ReferenceNumber).IsUnique();
+            // PLAN-81 (P-4): HR.Core numbers references per agency, so a reference is unique in its agency.
+            entity.HasIndex(e => new { e.TenantId, e.ReferenceNumber }).IsUnique()
+                .HasDatabaseName(OneReferencePerAgencyIndex);
             // PLAN-76 (P-9): one item per source in the agency.
             entity.HasIndex(e => new { e.TenantId, e.SourceType, e.SourceId }).IsUnique()
                 .HasFilter("\"SourceType\" IS NOT NULL")
-                .HasDatabaseName("IX_ArchiveItems_OnePerSource");
+                .HasDatabaseName(OnePerSourceIndex);
             entity.HasIndex(e => new { e.TenantId, e.EmployeeId });
+            // PLAN-81 (P-12): the list's order, newest first in the agency.
+            entity.HasIndex(e => new { e.TenantId, e.CreatedAt });
             entity.Property(e => e.SourceType).HasMaxLength(64);
             entity.Property(e => e.LegalHoldReason).HasMaxLength(500);
             entity.Property(e => e.DisposeCancelReason).HasMaxLength(500);
@@ -71,6 +89,21 @@ public class ArchiveDbContext : TenantAwareDbContext
                   .WithOne(e => e.ArchiveItem)
                   .HasForeignKey(e => e.ArchiveItemId)
                   .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ArchiveEmployeeLinkRequest>(entity =>
+        {
+            entity.Property(e => e.Reason).HasMaxLength(ArchiveEmployeeLinkRequest.TextMaxLength);
+            entity.Property(e => e.DecisionNote).HasMaxLength(ArchiveEmployeeLinkRequest.TextMaxLength);
+            // PLAN-81 (P-13): one open request per item.
+            entity.HasIndex(e => e.ArchiveItemId).IsUnique()
+                  .HasFilter("\"Status\" = 0")
+                  .HasDatabaseName(OneOpenLinkRequestIndex);
+            entity.HasIndex(e => new { e.TenantId, e.Status });
+            entity.HasOne(e => e.ArchiveItem)
+                  .WithMany()
+                  .HasForeignKey(e => e.ArchiveItemId)
+                  .OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<DisposalRecord>(entity =>

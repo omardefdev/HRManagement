@@ -1,31 +1,24 @@
 using HRManagement.MessageContracts.Events;
-using HRManagement.ServiceDefaults.CodeGeneration;
 using MassTransit;
-using Microsoft.Extensions.Logging;
-using Records.Archive.Infrastructure.Data;
+using Records.Archive.Domain.Services;
+using Records.Archive.Infrastructure.Services;
 
 namespace Records.Archive.Infrastructure.Consumers;
 
-public class SeparationCompletedConsumer(
-    ArchiveDbContext db,
-    ICodeGenerationClient codeClient,
-    ILogger<SeparationCompletedConsumer> logger) : IConsumer<ISeparationCompleted>
+/// <summary>
+/// PLAN-81 (P-4): a completed separation's archive item, under its record's id, answered for to HR.Contracts, which finds its transaction by
+/// the record (the event carries no transaction). A message with no record id has no key: it goes to <c>_error</c> with that reason.
+/// </summary>
+public class SeparationCompletedConsumer(ArchiveIngestionService ingestion) : IConsumer<ISeparationCompleted>
 {
-    public async Task Consume(ConsumeContext<ISeparationCompleted> context)
+    public Task Consume(ConsumeContext<ISeparationCompleted> context)
     {
         var m = context.Message;
-        var title = $"ملف فصل الموظف {m.EmployeeId} — {m.SeparationType} [{m.EmployeeId:N}]";
-
-        logger.LogInformation(
-            "Records.Archive: SeparationCompleted EmployeeId={EmployeeId}, Type={SeparationType}",
-            m.EmployeeId, m.SeparationType);
-
-        if (await ArchiveReferenceFactory.ExistsByTitleAsync(db, title, context.CancellationToken))
-            return;
-
-        var reference = await ArchiveReferenceFactory.CreateReferenceAsync(codeClient, "SEP", nameof(ISeparationCompleted), context.CancellationToken);
-
-        db.ArchiveItems.Add(ArchiveReferenceFactory.CreateItem(title, reference, "HRContracts/Separations"));
-        await db.SaveChangesAsync(context.CancellationToken);
+        if (m.SeparationRecordId is not { } recordId || recordId == Guid.Empty)
+            throw new InvalidOperationException("رسالة إنهاء خدمة بلا معرّف سجلها: لا مفتاح لعنصر الأرشيف.");
+        return ingestion.ArchiveSourceAsync(
+            new ArchiveSourceEvent(ArchiveSourceTypes.Separation.Code, recordId, m.EmployeeId, m.OccurredAt, nameof(ISeparationCompleted),
+                CorrelationId: m.CorrelationId),
+            context, context.CancellationToken);
     }
 }

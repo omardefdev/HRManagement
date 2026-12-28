@@ -48,6 +48,25 @@ namespace Records.Archive.Infrastructure.Migrations
                     b.ToTable("KnownTenants", (string)null);
                 });
 
+            modelBuilder.Entity("HRManagement.SharedKernel.Entities.EmployeeOrgUnitSnapshot", b =>
+                {
+                    b.Property<Guid>("EmployeeId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("PrimaryOrgUnitId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("EmployeeId");
+
+                    b.HasIndex("PrimaryOrgUnitId");
+
+                    b.ToTable("EmployeeOrgUnitSnapshots");
+                });
+
             modelBuilder.Entity("HRManagement.SharedKernel.Entities.EntityAuditLog", b =>
                 {
                     b.Property<Guid>("Id")
@@ -238,6 +257,39 @@ namespace Records.Archive.Infrastructure.Migrations
                         .HasDatabaseName("IX_IntegrationMessageReceipts_Tenant_Message_Consumer");
 
                     b.ToTable("IntegrationMessageReceipts", (string)null);
+                });
+
+            modelBuilder.Entity("HRManagement.SharedKernel.Entities.OrgUnitSnapshot", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("MaterializedPath")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("NameAr")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("ParentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ParentId");
+
+                    b.HasIndex("TenantId", "MaterializedPath");
+
+                    b.ToTable("OrgUnitSnapshots");
                 });
 
             modelBuilder.Entity("MassTransit.EntityFrameworkCoreIntegration.InboxState", b =>
@@ -460,6 +512,69 @@ namespace Records.Archive.Infrastructure.Migrations
                     b.ToTable("ArchiveChecklists");
                 });
 
+            modelBuilder.Entity("Records.Archive.Domain.Entities.ArchiveEmployeeLinkRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ArchiveItemId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("DecidedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("DecisionNote")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTime>("RequestedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("RequestedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ArchiveItemId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_ArchiveEmployeeLinkRequests_OneOpen")
+                        .HasFilter("\"Status\" = 0");
+
+                    b.HasIndex("TenantId", "Status");
+
+                    b.ToTable("ArchiveEmployeeLinkRequests");
+                });
+
             modelBuilder.Entity("Records.Archive.Domain.Entities.ArchiveIndexEntry", b =>
                 {
                     b.Property<Guid>("Id")
@@ -548,6 +663,9 @@ namespace Records.Archive.Infrastructure.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
+                    b.Property<Guid?>("OrgUnitId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("ReferenceNumber")
                         .IsRequired()
                         .HasColumnType("text");
@@ -582,10 +700,13 @@ namespace Records.Archive.Infrastructure.Migrations
 
                     b.HasIndex("ClassificationId");
 
-                    b.HasIndex("ReferenceNumber")
-                        .IsUnique();
+                    b.HasIndex("TenantId", "CreatedAt");
 
                     b.HasIndex("TenantId", "EmployeeId");
+
+                    b.HasIndex("TenantId", "ReferenceNumber")
+                        .IsUnique()
+                        .HasDatabaseName("IX_ArchiveItems_TenantId_ReferenceNumber");
 
                     b.HasIndex("TenantId", "SourceType", "SourceId")
                         .IsUnique()
@@ -850,6 +971,17 @@ namespace Records.Archive.Infrastructure.Migrations
                         .WithMany()
                         .HasForeignKey("InboxMessageId", "InboxConsumerId")
                         .HasPrincipalKey("MessageId", "ConsumerId");
+                });
+
+            modelBuilder.Entity("Records.Archive.Domain.Entities.ArchiveEmployeeLinkRequest", b =>
+                {
+                    b.HasOne("Records.Archive.Domain.Entities.ArchiveItem", "ArchiveItem")
+                        .WithMany()
+                        .HasForeignKey("ArchiveItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ArchiveItem");
                 });
 
             modelBuilder.Entity("Records.Archive.Domain.Entities.ArchiveIndexEntry", b =>

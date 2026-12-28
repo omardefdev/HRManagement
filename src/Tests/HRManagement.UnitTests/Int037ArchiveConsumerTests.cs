@@ -9,7 +9,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using Records.Archive.Infrastructure.Consumers;
+using HRManagement.TestSupport.Archive;
 using Records.Archive.Infrastructure.Data;
+using Records.Archive.Infrastructure.Services;
 
 namespace HRManagement.UnitTests;
 
@@ -97,6 +99,7 @@ public class Int037ArchiveConsumerTests
         services.AddLogging();
         services.AddDbContext<ArchiveDbContext>(o => o.UseInMemoryDatabase(dbName));
         services.AddSingleton(codes);
+        services.AddArchiveIngestionForTests();
         return services.BuildServiceProvider();
     }
 
@@ -110,6 +113,8 @@ public class Int037ArchiveConsumerTests
                 SetupProperty(mock, messageType, property.Name, Guid.NewGuid());
             else if (property.PropertyType == typeof(string))
                 SetupProperty(mock, messageType, property.Name, property.Name + "-value");
+            else if (property.Name is nameof(ISeparationCompleted.SeparationRecordId) or nameof(IMedicalDecisionIssued.DecisionId))
+                SetupProperty(mock, messageType, property.Name, (Guid?)Guid.NewGuid());
         }
 
         foreach (var (name, value) in overrides)

@@ -10,8 +10,8 @@ The specification is `docs/acceptance-plans/execution/PLAN-81-AGENT-PROMPT.md` (
 | Phase | Status |
 |---|---|
 | P0 start, preconditions, readings | done |
-| P1 one complete item per event | next |
-| P2 the old items | — |
+| P1 one complete item per event | done |
+| P2 the old items | next |
 | P3 «مؤرشف» only after the archive | — |
 | P4 forms, files, the branch | — |
 | P5 finding an item, the link by two | — |
@@ -21,8 +21,21 @@ The specification is `docs/acceptance-plans/execution/PLAN-81-AGENT-PROMPT.md` (
 
 ## Exact next step
 
-P1 step 1: the entities and the migration `ARC081_ItemSource` (the unit on the item, the reference unique in its agency, the two snapshot
-tables, `ArchiveEmployeeLinkRequests`, the index on (`TenantId`, `CreatedAt`), row security on the new tables).
+P2: `ArchiveLegacyTitles` (the forms as constants), the migration `ARC081_BackfillSource`, the separation's adoption in
+`ArchiveIngestionService.MakeAsync`, `Arc081BackfillPostgresTests`.
+
+## P1 — what was built, and why so
+
+- `ArchiveIngestionService.ArchiveSourceAsync` is the one way an event becomes an item; the seven consumers and the disciplinary one call it.
+  The class and the unit are found before a number is asked for, so a refusal spends none.
+- An employee's unit HR.Core cannot give is thrown as `ArchiveEmployeeUnitUnavailableException`, which the bus retries: `InvalidOperationException`
+  would go straight to `_error`.
+- The two staging methods carry `[StagesOutboxMessages]` and names no other class uses: the publish scanner reads calls by name.
+- `ITransactionArchived` grew by `SourceType` and `SourceId`, optional; the employees' by-ids lookup by `OrgUnitId`, optional.
+- `Sec002LookupProtectionTests` lists the fourth field of the lookup (a unit's id beside its name).
+- A medical decision published before PLAN-78 names no decision id: its item takes the report's id, which is what PLAN-78 calls the decision's.
+- `G3SeparationMidSagaFailureIntegrationTests.PartyFault_*` failed here on every run, alone too: its harness gives up after about a second of
+  silence and a cold process is slower. It now waits ten seconds; no assertion changed.
 
 ## P0 — what was found
 

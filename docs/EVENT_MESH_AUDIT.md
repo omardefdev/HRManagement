@@ -23,7 +23,7 @@ See also [MESSAGE_EVENT_MATRIX.md](./MESSAGE_EVENT_MATRIX.md), [IDEMPOTENCY_STRA
 | No controller fire-and-forget | HR.Core employee/recruitment/Diwan flows use application services + outbox |
 | Consumer idempotency | Two-tier: `IntegrationMessageReceipts` inbox + business-key markers |
 
-## Correctly wired (16 events)
+## Correctly wired (17 events)
 
 | Event | Publisher | Consumers |
 |-------|-----------|-----------|
@@ -33,13 +33,14 @@ See also [MESSAGE_EVENT_MATRIX.md](./MESSAGE_EVENT_MATRIX.md), [IDEMPOTENCY_STRA
 | `IContractActivated` | HR.Contracts | Payroll |
 | `ISeparationCompleted` | HR.Contracts | Payroll, Archive, IDCard, Admin.Logistics, Auth.Directory, IT.Infra, Dev.Analytics |
 | `ILeaveApproved` / `IAdvanceApproved` | HR.Contracts | Payroll, HR.Core, Archive |
-| `ITransferExecuted` | HR.Movements | Payroll, Auth.Directory, HR.Core, Admin.Logistics |
+| `ITransferExecuted` | HR.Movements | Payroll, Auth.Directory, HR.Core, Admin.Logistics, Records.Archive (PLAN-81: the employee's unit) |
 | `ISecondmentExecuted` | HR.Movements | Payroll, Auth.Directory |
 | `ITrainingCompleted` | HR.Training (PLAN-80: a pass only, one per certificate) | HR.Core, Payroll (training premiums when enabled) |
 | `IMissionApproved` | HR.Training (PLAN-80: after the review, by an administrative decision) | Payroll (PLAN-80: with its inbox; writes nothing while `Training:Missions:AllowancesEnabled` is off, one row with the reference `mission-allowance:<id>` when on) |
 | `IMedicalRecommendationIssued` | HR.Health | Compliance (Payroll's consumer removed by PLAN-78: a single recommendation moves no money) |
 | `IMedicalDecisionIssued` | HR.Health | HR.Contracts, HR.Movements, Payroll (PLAN-78: published at the director's approval) |
-| `IMedicalDecisionRevised` | HR.Health | HR.Contracts, HR.Movements, Payroll, HR.Core (PLAN-78) |
+| `IMedicalDecisionRevised` | HR.Health | HR.Contracts, HR.Movements, Payroll, HR.Core (PLAN-78), Records.Archive (PLAN-81: an index entry on the decision's item) |
+| `ITransactionArchived` | Records.Archive (PLAN-81: hire, separation, leave and advance; again on each delivery) | HR.Contracts |
 | `ILegalJudgmentIssued` | Compliance | HR.Contracts |
 | `IDisciplinaryActionTaken` | Compliance | Payroll، HR.Contracts، HR.Core، Records.Archive |
 | `IDisciplinaryAppealDecided` | Compliance | Payroll، HR.Core، Records.Archive، HR.Contracts |
@@ -51,14 +52,13 @@ See also [MESSAGE_EVENT_MATRIX.md](./MESSAGE_EVENT_MATRIX.md), [IDEMPOTENCY_STRA
 |-------|-----------|----------|-------------|
 | `ITransactionRegisteredInDiwan` | HR.Core Diwan service | HR.Contracts | Transactional outbox |
 
-## Dead-end events (7)
+## Dead-end events (6)
 
 | Event | Publisher | Notes |
 |-------|-----------|-------|
 | `ICommencementRecorded` | HR.Contracts | v1 deferred consumer |
 | `IConfirmationApproved` | HR.Contracts | v1 deferred consumer |
 | `IJobUpdateApplied` | HR.Contracts | v1 deferred consumer |
-| `ITransactionArchived` | HR.Contracts | v1 deferred consumer |
 | `ICardIssued` | IDCard | By design |
 | `ICardRevoked` | IDCard | PLAN-77: no consumer yet (IDA-I, doors and verification) |
 | `IComplaintResolved` | Compliance | By design |

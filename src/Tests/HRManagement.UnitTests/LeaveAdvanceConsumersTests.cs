@@ -9,6 +9,7 @@ using Moq;
 using Payroll.Infrastructure;
 using Payroll.Infrastructure.Consumers;
 using Payroll.Infrastructure.Data;
+using HRManagement.TestSupport.Archive;
 using Records.Archive.Infrastructure.Data;
 using ArchiveLeaveApprovedConsumer = Records.Archive.Infrastructure.Consumers.LeaveApprovedConsumer;
 
@@ -108,7 +109,7 @@ public class LeaveAdvanceConsumersTests
         // PLAN-37: archive consumers use the required form (it throws instead of returning null).
         codeClient.Setup(c => c.GenerateRequiredAsync(It.IsAny<CodeGenerationRequest>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new CodeGenerationResult { Code = "ARC-LEAVE-2026-00001" });
-        var consumer = new ArchiveLeaveApprovedConsumer(db, codeClient.Object);
+        var consumer = new ArchiveLeaveApprovedConsumer(ArchiveTestServices.Ingestion(db, codeClient.Object));
 
         var message = Mock.Of<ILeaveApproved>(m =>
             m.TransactionId == Guid.NewGuid() &&

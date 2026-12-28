@@ -179,7 +179,7 @@ outbox on every receive endpoint.
 
 | Event | Publisher | Pattern |
 |-------|-----------|---------|
-| `ITransactionArchived` | `LeaveApprovedConsumer`, `AdvanceApprovedConsumer` | ConsumerOutbox |
+| `ITransactionArchived` (PLAN-81: the optional `SourceType` and `SourceId`; on each delivery, a second one included) | `ArchiveIngestionService.ArchiveSourceAsync` for `HireCaseCompletedConsumer`, `SeparationCompletedConsumer`, `LeaveApprovedConsumer`, `AdvanceApprovedConsumer` and `ArchiveTransactionRequestedConsumer` | ConsumerOutbox |
 | `IExportJobRequested` | `ArchiveExportJobService.EnqueueAsync`, `AnalyticsExportJobService.EnqueueAsync` | SingleSave |
 
 ### Party acknowledgements (shared base classes)

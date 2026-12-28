@@ -9,6 +9,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Records.Archive.Infrastructure.Consumers;
+using HRManagement.TestSupport.Archive;
 using Records.Archive.Infrastructure.Data;
 
 namespace HRManagement.IntegrationTests;
@@ -41,6 +42,7 @@ public class Int037ArchiveRetryIntegrationTests
         services.AddLogging();
         services.AddDbContext<ArchiveDbContext>(o => o.UseInMemoryDatabase(dbName));
         services.AddSingleton<ICodeGenerationClient>(codes);
+        services.AddArchiveIngestionForTests();
         services.AddMassTransitTestHarness(cfg =>
         {
             cfg.AddConsumer<LeaveApprovedConsumer>();
@@ -78,6 +80,12 @@ public class Int037ArchiveRetryIntegrationTests
                 var items = await scope.ServiceProvider.GetRequiredService<ArchiveDbContext>().ArchiveItems.ToListAsync();
                 var item = Assert.Single(items);
                 Assert.StartsWith("ARC-TEST-", item.ReferenceNumber);
+
+                // PLAN-81 (P-4): each of the two replays is answered, with the one item's reference and its source.
+                var answers = harness.Published.Select<ITransactionArchived>().Select(p => p.Context.Message).ToList();
+                Assert.Equal(2, answers.Count);
+                Assert.All(answers, a => Assert.Equal((item.ReferenceNumber, "leave-approval", message.LeaveRequestId, message.TransactionId),
+                    (a.ArchiveRef, a.SourceType, a.SourceId!.Value, a.TransactionId)));
             }
         }
         finally

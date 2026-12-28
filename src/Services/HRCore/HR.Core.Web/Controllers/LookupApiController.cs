@@ -32,7 +32,14 @@ public class LookupApiController(
     private const int MinSearchLength = 2;
     private const int DefaultCacheSeconds = 120;
 
-    public sealed record LookupItemDto(Guid Id, string Label, string? Sublabel);
+    public sealed record LookupItemDto(Guid Id, string Label, string? Sublabel)
+    {
+        /// <summary>
+        /// PLAN-81 (P-6, REL-004 by addition): the employee's unit, in the employees' by-ids answer only — its name is already there as
+        /// <see cref="Sublabel"/>. Records.Archive keeps it as the snapshot of an employee it has not heard of.
+        /// </summary>
+        public Guid? OrgUnitId { get; init; }
+    }
 
     public sealed record LookupPageDto(IReadOnlyList<LookupItemDto> Items, bool HasMore);
 
@@ -150,7 +157,7 @@ public class LookupApiController(
         foreach (var id in distinctIds)
         {
             var cacheKey = EmployeeCacheKey(tenantKey, id);
-            // PLAN-52 (P0 finding): the cache holds no unit, so a restricted caller never reads it: every id goes through the scoped query.
+            // PLAN-52 (P0 finding): a restricted caller never reads the cache: every id goes through the scoped query.
             if (!scope.MustFilter && memoryCache.TryGetValue(cacheKey, out LookupItemDto? cached) && cached is not null)
                 items.Add(cached);
             else
@@ -178,7 +185,7 @@ public class LookupApiController(
                 if (!scope.CanAccess(employee.PrimaryOrgUnitId))
                     continue;
 
-                var dto = new LookupItemDto(employee.Id, employee.FullName, employee.Sublabel);
+                var dto = new LookupItemDto(employee.Id, employee.FullName, employee.Sublabel) { OrgUnitId = employee.PrimaryOrgUnitId };
                 items.Add(dto);
                 memoryCache.Set(EmployeeCacheKey(tenantKey, employee.Id), dto, cacheTtl);
             }

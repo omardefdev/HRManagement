@@ -51,7 +51,8 @@ public class Sec002LookupProtectionTests
     [Fact]
     public void LookupItemDto_only_contains_allowed_fields()
     {
-        var allowed = new HashSet<string>(StringComparer.Ordinal) { "Id", "Label", "Sublabel" };
+        // PLAN-81 (P-6): the unit's id beside its name, which is the sublabel — it tells no more; still nothing of the person but his name.
+        var allowed = new HashSet<string>(StringComparer.Ordinal) { "Id", "Label", "Sublabel", "OrgUnitId" };
         var props = LookupItemDtoType
             .GetProperties(BindingFlags.Public | BindingFlags.Instance)
             .Select(p => p.Name)

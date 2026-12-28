@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Records.Archive.Domain.Entities;
 using Records.Archive.Infrastructure.Consumers;
+using HRManagement.TestSupport.Archive;
 using Records.Archive.Infrastructure.Data;
 
 namespace HRManagement.IntegrationTests;
@@ -32,6 +33,7 @@ public class DfdGapClosureConsumerTests
                 archiveConn.Open();
                 connections.Add(archiveConn);
                 IntegrationTestHelpers.AddSqliteDbContext<ArchiveDbContext>(services, archiveConn);
+                services.AddArchiveIngestionForTests();
             },
             cfg =>
             {
@@ -111,9 +113,12 @@ public class DfdGapClosureConsumerTests
         var db = setup.Scope.GetDb<ArchiveDbContext>();
         db.ChangeTracker.Clear();
         var items = await db.ArchiveItems
-            .Where(x => x.Title == $"ملف شكوى — archive test: done [{complaintId:N}]")
+            .Where(x => x.SourceType == "complaint" && x.SourceId == complaintId)
             .ToListAsync();
         Assert.Single(items);
         Assert.False(string.IsNullOrWhiteSpace(items[0].ReferenceNumber));
+        // PLAN-81 (P-4): neither the complaint's subject nor its resolution is in the title.
+        Assert.DoesNotContain("archive test", items[0].Title, StringComparison.Ordinal);
+        Assert.DoesNotContain("done", items[0].Title, StringComparison.Ordinal);
     }
 }

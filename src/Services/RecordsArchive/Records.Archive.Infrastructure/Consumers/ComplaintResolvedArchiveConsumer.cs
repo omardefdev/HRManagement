@@ -1,28 +1,21 @@
 using HRManagement.MessageContracts.Events;
-using HRManagement.ServiceDefaults.CodeGeneration;
 using MassTransit;
-using Microsoft.Extensions.Logging;
-using Records.Archive.Infrastructure.Data;
+using Records.Archive.Domain.Services;
+using Records.Archive.Infrastructure.Services;
 
 namespace Records.Archive.Infrastructure.Consumers;
 
-public class ComplaintResolvedArchiveConsumer(
-    ArchiveDbContext db,
-    ICodeGenerationClient codeClient,
-    ILogger<ComplaintResolvedArchiveConsumer> logger) : IConsumer<IComplaintResolved>
+/// <summary>
+/// PLAN-81 (P-4): a resolved complaint's archive item, under the complaint's id. Its event names no employee, so the item is central; the
+/// complaint's subject and its resolution are free text, and neither reaches the title or a log line.
+/// </summary>
+public class ComplaintResolvedArchiveConsumer(ArchiveIngestionService ingestion) : IConsumer<IComplaintResolved>
 {
-    public async Task Consume(ConsumeContext<IComplaintResolved> context)
+    public Task Consume(ConsumeContext<IComplaintResolved> context)
     {
         var m = context.Message;
-        var title = $"ملف شكوى — {m.Subject}: {m.Resolution} [{m.ComplaintId:N}]";
-        if (await ArchiveReferenceFactory.ExistsByTitleAsync(db, title, context.CancellationToken))
-            return;
-
-        var reference = await ArchiveReferenceFactory.CreateReferenceAsync(codeClient, "CMP", nameof(IComplaintResolved), context.CancellationToken);
-
-        logger.LogInformation("Records.Archive: ComplaintResolved ComplaintId={ComplaintId} Ref={Reference}", m.ComplaintId, reference);
-
-        db.ArchiveItems.Add(ArchiveReferenceFactory.CreateItem(title, reference, "Compliance/Complaints"));
-        await db.SaveChangesAsync(context.CancellationToken);
+        return ingestion.ArchiveSourceAsync(
+            new ArchiveSourceEvent(ArchiveSourceTypes.Complaint.Code, m.ComplaintId, null, m.ResolvedAt, nameof(IComplaintResolved)),
+            context, context.CancellationToken);
     }
 }

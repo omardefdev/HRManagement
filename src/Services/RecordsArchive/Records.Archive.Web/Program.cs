@@ -9,6 +9,8 @@ using HRManagement.ServiceDefaults.CodeGeneration;
 using HRManagement.ServiceDefaults.Seeding;
 using Records.Archive.Infrastructure.Consumers;
 using Records.Archive.Infrastructure.Data;
+using Records.Archive.Infrastructure.Services;
+using HRManagement.ServiceDefaults.Integration;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Host.UseHrManagementSerilog();
@@ -38,6 +40,9 @@ builder.Services.AddDbContext<ArchiveDbContext>((sp, options) =>
 
 builder.Services.AddScoped<DbContext>(sp => sp.GetRequiredService<ArchiveDbContext>());
 builder.Services.AddHrCodeGeneration(builder.Configuration);
+// PLAN-81 (P-4 to P-6): the one service every event is archived by, its class table, and an employee's unit from HR.Core (hr-core.lookup).
+builder.Services.AddHrCoreLookupClient(builder.Configuration);
+builder.Services.AddArchiveIngestion(builder.Configuration);
 builder.Services.AddExportJobInfrastructure(builder.Configuration);
 builder.Services.AddScoped<Records.Archive.Infrastructure.ExportJobs.IArchiveExportJobService, Records.Archive.Infrastructure.ExportJobs.ArchiveExportJobService>();
 builder.Services.AddServiceMassTransit(

@@ -398,6 +398,8 @@ public class G3SeparationMidSagaFailureIntegrationTests
         var provider = services.BuildServiceProvider(true);
         var scope = provider.CreateAsyncScope();
         var harness = provider.GetRequiredService<ITestHarness>();
+        // PLAN-81: a cold process takes longer than the harness's default second of silence to start its first saga.
+        harness.TestInactivityTimeout = TimeSpan.FromSeconds(10);
         await harness.Start();
 
         var contractsDb = scope.ServiceProvider.GetRequiredService<ContractsDbContext>();
