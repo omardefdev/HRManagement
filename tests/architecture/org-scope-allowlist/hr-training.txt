@@ -4,7 +4,6 @@
 Certificates | IAM-H: latent, no restricted role reaches it (D-IAM-3)
 Dashboard | IAM-H: latent, no restricted role reaches it (D-IAM-3)
 ELearningCourses | IAM-H: latent, no restricted role reaches it (D-IAM-3)
-EssLearning | IAM-H: latent, no restricted role reaches it (D-IAM-3)
 Home | IAM-H: latent, no restricted role reaches it (D-IAM-3)
 MissionFiles | IAM-H: latent, no restricted role reaches it (D-IAM-3)
 QualificationCodes | IAM-H: latent, no restricted role reaches it (D-IAM-3)

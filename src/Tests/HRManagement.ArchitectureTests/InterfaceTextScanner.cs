@@ -47,13 +47,20 @@ public static partial class InterfaceTextScanner
     public const string DateTimeLocal = "datetime-local";
     public const string DateAsTime = "date-as-time";
     public const string UnconfirmedDestructive = "unconfirmed-destructive";
+    public const string RawEnumLoop = "raw-enum-loop";
+    public const string EnglishNav = "english-nav";
+    public const string CardCode = "card-code";
 
     /// <summary>
     /// The eight guarded rules (P-12), in the plan's order, and two from the review: a calendar date entered as a time, and a destructive
-    /// form that does not ask first.
+    /// form that does not ask first. PLAN-84 (P-10, G-UX-14) adds three: a loop variable over an enum printed raw, a Latin word in a menu or a
+    /// page's title, and a backlog card's id shown as an internal code.
     /// </summary>
     public static readonly IReadOnlyList<string> GuardedRules =
-        [EnglishLabel, RawStatus, PrintedId, RawJson, InlineHandler, StyleAttribute, EmptyTable, UnformattedTime, DateAsTime, UnconfirmedDestructive];
+    [
+        EnglishLabel, RawStatus, PrintedId, RawJson, InlineHandler, StyleAttribute, EmptyTable, UnformattedTime, DateAsTime, UnconfirmedDestructive,
+        RawEnumLoop, EnglishNav, CardCode,
+    ];
 
     /// <summary>
     /// D-67-7: abbreviations a label may carry after its Arabic name, in brackets («رمز الصنف (SKU)»). File formats and standard codes
@@ -209,6 +216,47 @@ public static partial class InterfaceTextScanner
             raw.Add((m.Index, UnformattedTime, Excerpt(clean, Math.Max(0, m.Index - 20), 20 + m.Length)));
         }
 
+        // PLAN-84 (P-10): a loop variable over an enum, printed as an element's text (an attribute's value is the filter's key, no finding).
+        foreach (Match loop in EnumLoopRegex().Matches(clean))
+        {
+            if (InBlocks(blocks.Scripts, loop.Index))
+                continue;
+            var variable = loop.Groups["var"].Value;
+            var open = clean.IndexOf('{', loop.Index + loop.Length);
+            if (open < 0)
+                continue;
+            var body = clean[open..MatchingBrace(clean, open)];
+            // The variable alone, or its ToString() (the raw name too); a member or a helper call is read elsewhere.
+            foreach (Match use in Regex.Matches(body, @"(?<![\w@])@\(?" + Regex.Escape(variable) + @"(?:\.ToString\(\s*\)|(?![\w.(\[?!]))"))
+            {
+                var at = open + use.Index;
+                if (IsVisiblePosition(clean, at))
+                    raw.Add((at, RawEnumLoop, Excerpt(clean, loop.Index, Math.Min(80, loop.Length)) + " … @" + variable));
+            }
+        }
+
+        // PLAN-84 (P-10): a Latin word in a menu's literal text (side menus, the shared module list, the gateway's list) or a page's title.
+        if (IsMenuFile(relativePath))
+        {
+            foreach (Match m in NavTextRegex().Matches(clean))
+            {
+                var visible = VisibleText(m.Groups["body"].Value);
+                if (EnglishWordRegex().Matches(visible).Any(w => !Abbreviations.Contains(w.Value)))
+                    raw.Add((m.Index, EnglishNav, $"<nav> {Collapse(visible)}"));
+            }
+        }
+
+        foreach (Match m in TitleRegex().Matches(clean))
+        {
+            var title = m.Groups["title"].Value;
+            if (EnglishWordRegex().Matches(title).Any(w => !Abbreviations.Contains(w.Value)))
+                raw.Add((m.Index, EnglishNav, $"<title> {Collapse(title)}"));
+        }
+
+        // PLAN-84 (P-10): a backlog card's id is not an internal code a page shows.
+        foreach (Match m in CardCodeRegex().Matches(clean))
+            raw.Add((m.Index, CardCode, Collapse(m.Value)));
+
         // 7: tables filled by a loop with no empty message near them.
         foreach (Match table in TableRegex().Matches(clean))
         {
@@ -233,6 +281,27 @@ public static partial class InterfaceTextScanner
                 return new UiFinding(project, relativePath, lines.LineOf(r.Index), r.Rule, snippet) { Key = n == 1 ? baseKey : $"{baseKey}#{n}" };
             })
             .ToList();
+    }
+
+    /// <summary>The views that hold a menu: every project's <c>_Layout.cshtml</c>, the shared module list and the gateway's list.</summary>
+    public static bool IsMenuFile(string relativePath) =>
+        relativePath.EndsWith("/Views/Shared/_Layout.cshtml", StringComparison.Ordinal)
+        || relativePath.EndsWith("/_HrModuleNav.cshtml", StringComparison.Ordinal)
+        || relativePath.EndsWith("/_HrGatewayModuleNav.cshtml", StringComparison.Ordinal);
+
+    /// <summary>The index of the brace that closes the one at <paramref name="open"/> (the text's end when unbalanced).</summary>
+    private static int MatchingBrace(string text, int open)
+    {
+        var depth = 0;
+        for (var i = open; i < text.Length; i++)
+        {
+            if (text[i] == '{')
+                depth++;
+            else if (text[i] == '}' && --depth == 0)
+                return i;
+        }
+
+        return text.Length;
     }
 
     private static bool IsTechnicalId(string relativePath, string member) =>
@@ -627,6 +696,22 @@ public static partial class InterfaceTextScanner
 
     [GeneratedRegex(@"\.To(?:Short|Long)(?:Date|Time)String\(\)|\.ToLocalTime\(\)|\{[^{}""]+:(?:yyyy|yy|dd|MM|HH)[^{}""]*\}|asp-format\s*=\s*""[^""]*(?:yyyy|dd|HH)[^""]*""")]
     private static partial Regex OtherDateFormatRegex();
+
+    /// <summary>A loop over an enum's values, generic or by <c>typeof</c>, its variable typed or <c>var</c>.</summary>
+    [GeneratedRegex(@"\bforeach\s*\(\s*(?:var|[\w.]+\??)\s+(?<var>\w+)\s+in\s+(?:System\.)?Enum\.GetValues(?:<[^>()]+>\s*\(\s*\)|\s*\(\s*typeof\s*\([^)]*\)\s*\)(?:\s*\.\s*Cast<[^>]+>\s*\(\s*\))?)")]
+    private static partial Regex EnumLoopRegex();
+
+    /// <summary>A menu's literal text: a <c>nav-header</c>, a side menu's <c>nav-link</c>, a list's <c>dropdown-item</c>.</summary>
+    [GeneratedRegex(@"<(?<tag>li|a)\b(?=[^>]*\bclass=""[^""]*\b(?:nav-header|nav-link|dropdown-item)\b)(?:[^<>""']|""[^""]*""|'[^']*')*>(?<body>.*?)</\k<tag>\s*>", RegexOptions.Singleline | RegexOptions.IgnoreCase)]
+    private static partial Regex NavTextRegex();
+
+    /// <summary>A page's title as a literal (a Razor expression is not read).</summary>
+    [GeneratedRegex(@"ViewData\[""Title""\]\s*=\s*""(?<title>[^""]*)""")]
+    private static partial Regex TitleRegex();
+
+    /// <summary>An internal code whose literal text is a backlog card's id: capital letters, a hyphen, three digits.</summary>
+    [GeneratedRegex(@"<(?<t>span|small|code)\b[^>]*\bclass\s*=\s*""[^""]*\bhr-internal-code\b[^""]*""[^>]*>\s*[A-Z]+-[0-9]{3}\s*</\k<t>\s*>")]
+    private static partial Regex CardCodeRegex();
 
     [GeneratedRegex(@"<table\b.*?</table\s*>", RegexOptions.Singleline | RegexOptions.IgnoreCase)]
     private static partial Regex TableRegex();

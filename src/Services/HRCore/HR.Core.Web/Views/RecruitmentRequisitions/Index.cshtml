@@ -34,11 +34,11 @@
                     {
                         if (Model.Status == s)
                         {
-                            <option value="@s" selected>@s</option>
+                            <option value="@s" selected>@Html.HrEnumDisplay(s)</option>
                         }
                         else
                         {
-                            <option value="@s">@s</option>
+                            <option value="@s">@Html.HrEnumDisplay(s)</option>
                         }
                     }
                 </select>

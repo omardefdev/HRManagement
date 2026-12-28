@@ -28,8 +28,8 @@ Operational checklist for `HRManagement.Gateway` as the single system entry poin
 
 - The route `ui-ess` sends `/ui/ess/{**catch-all}` to HR.Core. The gateway matches self-service by the **first segment** after
   `/ui/{segment}/` or `/api/{segment}/`, exactly (case-insensitive, as MVC routes), never by a substring (`GatewayEssRouting`).
-- `Gateway:Ess:AllowedControllers` (D-51-1): `ess` and `hr-core` = `EssPortal`, `EssTalent`; `payroll` = `Ess`. A named controller gets
-  `Module.Ess`. Adding HR.Training's `EssLearning` (wave 2, IAM-H) is one line: `"hr-training": ["EssLearning"]`.
+- `Gateway:Ess:AllowedControllers` (D-51-1): `ess` and `hr-core` = `EssPortal`, `EssTalent`; `payroll` = `Ess`; `hr-training` =
+  `EssLearning` (PLAN-84, D-84-4: the employee's e-learning page, a card of the portal). A named controller gets `Module.Ess`.
 - On the `ess` segment the decision is final: a static file (`Gateway:Ess:StaticPrefixes`, GET or HEAD, no `..`) gets
   `Gateway.Authenticated`; **anything else answers 404 before forwarding**, recorded in the audit as `Denied:EssNotExposed`. Nothing under
   `/ui/ess` reaches the approval table of PLAN-50 or `Gateway.ApprovalReach`.

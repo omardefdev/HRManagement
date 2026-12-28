@@ -34,6 +34,8 @@ public static class DependencyInjection
         services.AddScoped<IBankReconciliationCoordinator, BankReconciliationCoordinator>();
         services.AddScoped<BankReconciliationService>();
         services.AddScoped<ExportJobs.IPayrollExportJobService, ExportJobs.PayrollExportJobService>();
+        // PLAN-84 (P-5): a new pay grade's code is checked against HR.Core's reference (the client is registered below).
+        services.AddScoped<IPayGradeReferenceCheck, HrCoreGradeReferenceCheck>();
 
         if (configuration is not null)
         {
@@ -50,10 +52,13 @@ public static class DependencyInjection
             services.AddHrCoreServiceRegimeClient(configuration);
             // PLAN-64 (§3): a settlement's recalculation reads HR.Core's service record again.
             services.AddHrCoreServiceRecordClient(configuration);
+            // PLAN-84 (P-5): the reference lookup of a grade's code (scope hr-core.lookup, which svc-payroll holds).
+            services.AddHrCoreReferenceClient(configuration);
         }
         else
         {
             services.AddHrCoreServiceRecordClient(null);
+            services.AddHrCoreReferenceClient(null);
             services.AddHttpClient(HrCoreLookupClient.HttpClientName);
             services.AddScoped<IHrCoreLookupClient, HrCoreLookupClient>();
             services.Configure<HRManagement.SharedKernel.Exports.ExportJobOptions>(_ => { });

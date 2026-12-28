@@ -42,3 +42,23 @@
 {
     <li><a class="dropdown-item" href="/ui/hr-core/EssPortal"><i class="fas fa-user-circle"></i> بوابة الموظف</a></li>
 }
+@{
+    // PLAN-84 (P-8): a role from outside a module's door finds its page here. Links only; each page keeps its policy.
+    var isCentral = HrOrgScopeVisibility.GetScopeClaimResult(Context.User).Kind == OrgScopeClaimKind.NotScoped;
+    var direct = new List<HrDirectEntry>();
+    foreach (var entry in HrDirectEntryCatalog.Entries)
+    {
+        var passesPage = (await AuthorizationService.AuthorizeAsync(Context.User, entry.PagePolicy)).Succeeded;
+        var passesDoor = passesPage && (await AuthorizationService.AuthorizeAsync(Context.User, entry.ModulePolicy)).Succeeded;
+        if (HrDirectEntryCatalog.IsShown(entry, passesPage, passesDoor, isCentral))
+            direct.Add(entry);
+    }
+}
+@if (direct.Count > 0)
+{
+    <li><hr class="dropdown-divider" /></li>
+    @foreach (var entry in direct)
+    {
+        <li><a class="dropdown-item" href="@entry.UiPath" data-hr-direct-entry><i class="@entry.IconClass"></i> @entry.TitleAr</a></li>
+    }
+}

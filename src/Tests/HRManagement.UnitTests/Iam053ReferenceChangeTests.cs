@@ -38,6 +38,9 @@ public sealed class Iam053ReferenceChangeTests
         public string EnvironmentName { get; set; } = "Production";
         public Guid ScaleId { get; set; }
 
+        /// <summary>PLAN-84 (P-13): HR.Core's reference of grades; it holds every code here, so PLAN-53's rules keep their meaning.</summary>
+        public Payroll.Application.Abstractions.IPayGradeReferenceCheck GradeReference { get; set; } = GradeReferenceDouble.Any();
+
         public async Task<PayrollReferenceChangeResult> SubmitAsync(
             PayrollReferenceEntityType type, PayrollReferenceOperation operation, Guid? id = null, PayGradeChange? grade = null,
             SalaryScaleChange? scale = null, string? reason = Reason, string? legalReference = LegalReference, Guid? actor = null)
@@ -45,7 +48,7 @@ public sealed class Iam053ReferenceChangeTests
             await using var db = Harness.Db();
             var repository = new PayrollRepository(db);
             return await new SubmitPayrollReferenceChangeHandler(
-                    repository, new PayrollReferenceChangeApplier(repository), Harness.Calendar,
+                    repository, new PayrollReferenceChangeApplier(repository, GradeReference), Harness.Calendar,
                     Microsoft.Extensions.Options.Options.Create(Options), new Environment(EnvironmentName))
                 .Handle(new SubmitPayrollReferenceChangeCommand(type, operation, id, grade, scale, reason, legalReference, actor ?? H.Processor, "processor"),
                     CancellationToken.None);
@@ -55,7 +58,7 @@ public sealed class Iam053ReferenceChangeTests
         {
             await using var db = Harness.Db();
             var repository = new PayrollRepository(db);
-            return await new DecidePayrollReferenceChangeHandler(repository, new PayrollReferenceChangeApplier(repository), Harness.Calendar)
+            return await new DecidePayrollReferenceChangeHandler(repository, new PayrollReferenceChangeApplier(repository, GradeReference), Harness.Calendar)
                 .Handle(new DecidePayrollReferenceChangeCommand(id, decision, note, actor ?? H.Approver, "approver"), CancellationToken.None);
         }
 

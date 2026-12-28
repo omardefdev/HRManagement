@@ -95,6 +95,13 @@ public static class PayrollReferenceChangeMessages
     public const string GradeAmountsNegative = "مبالغ الدرجة لا تكون سالبة";
     public const string GradeBoundsOrder = "يجب أن يكون الحد الأدنى ≤ الراتب الأساسي ≤ الحد الأعلى";
     public const string GradeCodeTaken = "في هذا الجدول درجة بالكود نفسه";
+
+    /// <summary>PLAN-84 (P-5, D-COD-6): the grade's code is the reference's; the refusal names the code and says where it is added.</summary>
+    public static string GradeNotInReference(string code) =>
+        $"كود الدرجة «{code}» غير موجود في المرجع الوطني أو غير نشط. تُضاف الدرجة إلى المرجع من نواة الموارد البشرية أولاً، ثم تُسعَّر هنا.";
+
+    /// <summary>PLAN-84 (P-5, D-84-3): HR.Core could not be asked — nothing is saved.</summary>
+    public const string GradeReferenceUnavailable = "تعذّر التحقق من كود الدرجة في المرجع الوطني. أعد المحاولة بعد قليل.";
     public const string ScaleCodeRequired = "كود الجدول واسمه إلزاميان";
     public const string ScaleTextTooLong = "كود الجدول أطول من 50 حرفاً أو اسمه أطول من 200";
     public const string ScaleDatesOrder = "تاريخ نهاية الجدول لا يسبق تاريخ بدايته";

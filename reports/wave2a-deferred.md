@@ -157,3 +157,23 @@ one section per plan, for PLAN-83 to do once for the wave.
     agencies cannot use one course code.
 12. **A mission as an enrollment's basis**: a mission's decision names no course today; the basis is a nomination or a direct enrollment.
 13. **HR.Training's branch scope** (IAM-H): its controllers stay «latent» rows of the org-scope list; the two new ones declare their stance.
+
+## PLAN-84 — one vocabulary for the grade, a unit picker that follows its branch, a link to every page (UX-B)
+
+1. **The older server checks** (PLAN-36..80) and **the picture's baseline and comparison** after PLAN-84's deploy: PLAN-84 ran only its own
+   four checks (`AcUx84VpsChecks.cs`) and the smoke.
+2. **A browser journey of the menus as each role**: the side menus, the portal's cards and the gateway's direct entries, as a central user,
+   a branch user, a reader, an employee and each role from outside a door. AC-UX-84 reads them as markup; no screenshot was taken.
+3. **The evidence lines of the cards EST-001 and MDM-001** (`docs/completion-backlog/`), naming AC-UX-84 and the PR's run.
+4. **The rows of this plan's decisions** (D-84-1..D-84-4, D-COD-6 as built, and the owner's word of 2026-12-28 on the e-learning page and
+   the catalogue) in `docs/OWNER_DECISIONS_REGISTER.md`; the plans' package (the plan file, UX-005) was not in the tree, so the «الحالة» of
+   G-UX-11..G-UX-14 and G-COD-14 was not written.
+5. **The links from before this plan follow their pages' policies**: e.g. the reference page's header «إضافة رمز» for a read-only user;
+   HR.Core's full menu for some audiences that pass its door but not every page's policy.
+6. **The final disciplinary authority has no link to a catalogue version's page** (he certifies and publishes versions; the list keeps
+   `Module.Compliance`): `tests/architecture/navigation-allowlist/compliance.txt` names it.
+7. **A module's static files behind its door for an employee** (`/ui/payroll/css|js`, `/ui/hr-training/css|js`): the self-service pages
+   of Payroll and HR.Training may render without their module's own assets.
+8. **Dates in the reference pickers and in Payroll's check** (PLAN-85): an entry whose end date has passed is still offered, and Payroll's
+   check reads «active», not «effective today».
+9. **G-COD-14**: an agency that adds one code of a kind stops seeing the national entries of that kind.

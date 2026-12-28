@@ -40,7 +40,7 @@ public sealed record CancelPayrollReferenceChangeCommand(
 /// The rules and the application of a reference change, shared by the submission and the approval: the same validation runs at both,
 /// and the approval applies the change in its own save. The only writer of salary scales and grades besides the seed.
 /// </summary>
-public sealed class PayrollReferenceChangeApplier(IPayrollRepository repository)
+public sealed class PayrollReferenceChangeApplier(IPayrollRepository repository, IPayGradeReferenceCheck gradeReference)
 {
     /// <summary>The proposal against the rules and the data as they are now. Null when it may be applied.</summary>
     public async Task<(PayProfileChangeFailure Failure, string Error)?> ValidateAsync(
@@ -83,7 +83,28 @@ public sealed class PayrollReferenceChangeApplier(IPayrollRepository repository)
         if (await repository.PayGrades.AsNoTracking()
                 .AnyAsync(g => g.SalaryScaleId == grade.SalaryScaleId && g.GradeCode == grade.GradeCode && g.Id != id, ct))
             return (PayProfileChangeFailure.Conflict, PayrollReferenceChangeMessages.GradeCodeTaken);
-        return null;
+
+        // PLAN-84 (P-5, D-COD-6): a new grade, or a grade whose code changes, takes its code from HR.Core's reference. An update that keeps
+        // the code asks nothing: the amounts of a grade that exists stay editable whatever the reference holds. Runs at the submission and
+        // again at the decision, so a code that left the reference meanwhile refuses the approval.
+        if (id is Guid existingId)
+        {
+            var current = await repository.PayGrades.AsNoTracking()
+                .Where(g => g.Id == existingId)
+                .Select(g => g.GradeCode)
+                .FirstOrDefaultAsync(ct);
+            if (string.Equals(current, grade.GradeCode, StringComparison.Ordinal))
+                return null;
+        }
+
+        return await gradeReference.CheckAsync(grade.GradeCode, ct) switch
+        {
+            PayGradeReferenceAnswer.InReference => null,
+            PayGradeReferenceAnswer.NotInReference =>
+                (PayProfileChangeFailure.Invalid, PayrollReferenceChangeMessages.GradeNotInReference(grade.GradeCode)),
+            // D-84-3: a check that cannot answer refuses; nothing is saved.
+            _ => (PayProfileChangeFailure.Invalid, PayrollReferenceChangeMessages.GradeReferenceUnavailable)
+        };
     }
 
     private async Task<(PayProfileChangeFailure, string)?> ValidateScaleAsync(Guid? id, SalaryScaleChange? scale, CancellationToken ct)

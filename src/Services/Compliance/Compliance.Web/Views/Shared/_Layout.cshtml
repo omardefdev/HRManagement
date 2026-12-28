@@ -9,6 +9,8 @@
         var isModuleUser = User.IsInRole(HRManagement.ServiceDefaults.HrManagementRoles.Admin) || User.IsInRole(HRManagement.ServiceDefaults.HrManagementRoles.Compliance);
         var isInvestigator = User.IsInRole(HRManagement.ServiceDefaults.HrManagementRoles.ErInvestigator);
         var isAuthority = User.IsInRole(HRManagement.ServiceDefaults.HrManagementRoles.ErDecisionAuthority);
+        // PLAN-84 (P-7, P-8): the appeals are central only (ComplianceAppealAccess: the module's users and the authority).
+        var isCentral = HRManagement.ServiceDefaults.HrOrgScopeVisibility.GetScopeClaimResult(User).Kind == HRManagement.ServiceDefaults.OrgScopeClaimKind.NotScoped;
     }
     @if (isModuleUser)
     {
@@ -17,6 +19,19 @@
     <li class="nav-item"><a asp-controller="Complaints" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-exclamation-triangle"></i><p>الشكاوى والبلاغات</p></a></li>
     <li class="nav-item"><a asp-controller="LegalCases" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-gavel"></i><p>القضايا القانونية</p></a></li>
     <li class="nav-item"><a asp-controller="DisciplinaryActions" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-user-slash"></i><p>الإجراءات التأديبية</p></a></li>
+    }
+    @if (!isModuleUser && isAuthority && isCentral)
+    {
+    @* PLAN-84 (P-8): the final authority, from outside the module's door, sees the appeals and no other page. The catalogue's list keeps the
+       module's policy (its versions' pages are his, the list is not), so it is not shown to him (the owner's word of 2026-12-28). *@
+    <li class="nav-header">الامتثال والرقابة</li>
+    }
+    @if ((isModuleUser || isAuthority) && isCentral)
+    {
+    <li class="nav-item"><a asp-controller="DisciplinaryAppeals" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-scale-balanced"></i><p>الاستئنافات التأديبية</p></a></li>
+    }
+    @if (isModuleUser)
+    {
     <li class="nav-item"><a asp-controller="DisciplinaryCatalog" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-list-ol"></i><p>سلّم العقوبات</p></a></li>
     }
     @if (isModuleUser || isInvestigator)

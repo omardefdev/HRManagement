@@ -26,7 +26,8 @@ public class LookupApiController(
     IMemoryCache memoryCache,
     IConfiguration configuration,
     ITenantContext tenantContext,
-    IReferenceDataProvider referenceData) : ControllerBase
+    IReferenceDataProvider referenceData,
+    HR.Core.Infrastructure.Services.Establishment.EstablishmentReferenceValidator referenceValidator) : ControllerBase
 {
     private const int MinSearchLength = 2;
     private const int DefaultCacheSeconds = 120;
@@ -186,11 +187,17 @@ public class LookupApiController(
         return Ok(new LookupPageDto(items, HasMore: false));
     }
 
+    /// <summary>
+    /// The units the caller may see. PLAN-84 (P-6, REL-004 by addition): the optional <paramref name="under"/> — a unit's id, a scope key, so a
+    /// branch user who names a unit outside his scope is refused (403) by the org-scope filter — narrows the answer to that unit and the units
+    /// below it, by the stored path (<c>EstablishmentScopeService.IsOrgUnitUnderScopeAsync</c>'s rule). An id that names no unit yields no unit.
+    /// </summary>
     [HttpGet("org-units")]
     public async Task<ActionResult<LookupPageDto>> SearchOrgUnits(
         [FromQuery] string? q,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
+        [FromQuery, OrgScopeId(typeof(OrgScopeUnit))] Guid? under = null,
         CancellationToken ct = default)
     {
         page = page < 1 ? 1 : page;
@@ -208,6 +215,18 @@ public class LookupApiController(
         if (scope.MustFilter)
             query = query.Where(o => scope.AllowedOrgUnitIds.Contains(o.Id));
 
+        if (under is Guid parentId)
+        {
+            var parentPath = await context.OrgUnits.AsNoTracking()
+                .Where(o => o.Id == parentId)
+                .Select(o => o.MaterializedPath)
+                .FirstOrDefaultAsync(ct);
+            if (parentPath is null)
+                return Ok(new LookupPageDto([], HasMore: false));
+            var prefix = string.IsNullOrEmpty(parentPath) ? $"/{parentId:D}/" : parentPath;
+            query = query.Where(o => o.Id == parentId || o.MaterializedPath.StartsWith(prefix));
+        }
+
         if (!string.IsNullOrWhiteSpace(q))
         {
             var term = q.Trim();
@@ -220,8 +239,10 @@ public class LookupApiController(
                 (o.NameEn != null && o.NameEn.Contains(term)));
         }
 
+        // PLAN-84 (review): a stable order across pages — names repeat between branches.
         var items = await query
             .OrderBy(o => o.NameAr)
+            .ThenBy(o => o.Id)
             .Skip(skip)
             .Take(pageSize + 1)
             .Select(o => new LookupItemDto(o.Id, o.NameAr, o.Code))
@@ -373,7 +394,12 @@ public class LookupApiController(
                 .ToList()
         };
 
-    public sealed record JobCatalogLookupDetailDto(Guid Id, string Label, string? Sublabel, string GradeCode);
+    /// <summary>
+    /// A job of the catalogue. PLAN-84 (P-4, REL-004 by addition): <paramref name="GradeNameAr"/> is the grade's name in the reference, and
+    /// <paramref name="GradeIssue"/> the establishment check's own sentence when the reference refuses the grade (absent otherwise).
+    /// </summary>
+    public sealed record JobCatalogLookupDetailDto(
+        Guid Id, string Label, string? Sublabel, string GradeCode, string? GradeNameAr = null, string? GradeIssue = null);
 
     public sealed record ReferenceLookupItemDto(string Code, string Label, string? Sublabel);
 
@@ -474,9 +500,17 @@ public class LookupApiController(
         var entry = await context.JobCatalogEntries
             .AsNoTracking()
             .Where(e => e.Id == id && e.IsActive)
-            .Select(e => new JobCatalogLookupDetailDto(e.Id, e.TitleAr, e.JobCode, e.GradeCode))
+            .Select(e => new JobCatalogLookupDetailDto(e.Id, e.TitleAr, e.JobCode, e.GradeCode, null, null))
             .FirstOrDefaultAsync(ct);
+        if (entry is null)
+            return NotFound();
 
-        return entry is null ? NotFound() : Ok(entry);
+        // PLAN-84 (P-4): what the position's form shows under the grade before any post — the same check the server runs at the save.
+        var issue = await referenceValidator.ValidateGradeCodeAsync(entry.GradeCode, ct: ct);
+        // The entry the check accepted (through a replaced code too), so the name and the check cannot disagree.
+        var grade = issue is null && !string.IsNullOrWhiteSpace(entry.GradeCode)
+            ? await referenceData.ResolveEffectiveAsync(CatalogKind.Grade, entry.GradeCode.Trim(), DateTime.UtcNow, ct)
+            : null;
+        return Ok(entry with { GradeNameAr = grade?.NameAr, GradeIssue = issue });
     }
 }
