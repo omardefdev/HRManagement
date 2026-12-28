@@ -67,6 +67,9 @@ public static class DependencyInjection
         // PLAN-76 (P-7, P-10): a disciplinary effect's installments and unpaid days, and their return after an appeal.
         services.AddScoped<Services.DisciplinaryEffectScheduler>();
         services.AddScoped<Features.ReferenceChanges.PayrollReferenceChangeApplier>();
+        // PLAN-84 (P-5, D-84-3): a host without Payroll.Infrastructure (a test host of the consumers) cannot ask HR.Core's reference, so a new
+        // grade's code is refused there; AddPayrollInfrastructure registers the real check, which wins.
+        services.TryAddScoped<Abstractions.IPayGradeReferenceCheck, Abstractions.UnavailablePayGradeReferenceCheck>();
 
         // PLAN-55: the employee's bank account (registered by one person, verified by another), and the banks whose local numbers count.
         services.AddOptions<Features.BankAccounts.PayrollBankOptions>()

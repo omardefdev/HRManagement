@@ -16,3 +16,10 @@ public interface IPayGradeReferenceCheck
 {
     Task<PayGradeReferenceAnswer> CheckAsync(string gradeCode, CancellationToken ct = default);
 }
+
+/// <summary>The check of a host that cannot ask HR.Core: it answers «could not ask», so the caller refuses (D-84-3).</summary>
+public sealed class UnavailablePayGradeReferenceCheck : IPayGradeReferenceCheck
+{
+    public Task<PayGradeReferenceAnswer> CheckAsync(string gradeCode, CancellationToken ct = default) =>
+        Task.FromResult(PayGradeReferenceAnswer.Unavailable);
+}
