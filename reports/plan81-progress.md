@@ -12,8 +12,8 @@ The specification is `docs/acceptance-plans/execution/PLAN-81-AGENT-PROMPT.md` (
 | P0 start, preconditions, readings | done |
 | P1 one complete item per event | done |
 | P2 the old items | done |
-| P3 «مؤرشف» only after the archive | next |
-| P4 forms, files, the branch | — |
+| P3 «مؤرشف» only after the archive | done |
+| P4 forms, files, the branch | next |
 | P5 finding an item, the link by two | — |
 | P6 the inventory export | — |
 | P7 acceptance class, older tests, review, stack | — |
@@ -21,8 +21,23 @@ The specification is `docs/acceptance-plans/execution/PLAN-81-AGENT-PROMPT.md` (
 
 ## Exact next step
 
-P3: the migration `ARC081_TransactionArchive` (the archive's reference and time on `ServiceTransactions`), the five places, their tests; then
-the page «بانتظار الأرشفة» with `IArchiveTransactionRequested` and its consumer.
+P4: the HTTP test that settles whether the archive's forms are refused today (`Arc081ArchiveHttpTests`, host `Iam052PgServiceHost`), then the
+input models, the files' reading, and the branch scope with the persona `a-archive-br1`.
+
+## P3 — what was built, and why so
+
+- `ServiceTransaction.KeepArchiveAnswer` and `ArchiveWhenAnswered` are the one way to «مؤرشف» for a hire, a separation, a leave and an advance:
+  the answer is kept when it comes first, and the end archives. Both endings take the transaction's row lock (the separation's record's), so an
+  end and an answer at once cannot miss each other; the test runs eight such pairs per kind.
+- A hire says «مكتمل» from its publish, while its saga still runs: `CompletedAt` is set by the saga's end alone, and that is what «open» now means.
+- The data step reads the archive's answer only from a history row no person wrote: a person's «Archived: …» is not the answer.
+- «بانتظار الأرشفة» does not count a hire whose saga runs among the transactions with no source: it is neither.
+- A leave a separation withdrew before anyone approved it (`StatusBeforeSeparation = Pending`), and an advance a separation withdrew, are no
+  source: neither was approved.
+- A resend writes a row in the transaction's history with the person who asked; the transaction's state does not move.
+- `EstablishmentHireIntegrationTests.HirePartyCompensate_*` failed here on every run, alone too, and step 1 was committed before it was looked
+  into. The branch changes nothing it runs through; the cause is `G3…`'s: the harness gives up after a second of silence. Ten seconds now, no
+  assertion changed.
 
 ## P2 — what was built, and why so
 
@@ -90,7 +105,8 @@ or a page's title, no card id on a page.
 
 ## Open issues
 
-- Defects seen for later: `AcHcm31CompetitionTests` 31e's flake (above).
+- Defects seen for later: `AcHcm31CompetitionTests` 31e's flake (above); `Sep063RehireRulesTests.A_rehire_enables_only_the_login_*` failed once
+  with four test jobs running (the harness's second of silence again) and passed three times out of three alone — watch it in P7's whole run.
 
 ## Stood still
 

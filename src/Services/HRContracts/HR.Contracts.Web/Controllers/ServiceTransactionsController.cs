@@ -4,6 +4,7 @@ using HR.Contracts.Application.Features.HireCases;
 using HR.Contracts.Domain.Entities;
 using HR.Contracts.Domain.Enums;
 using HR.Contracts.Domain.Services;
+using HR.Contracts.Infrastructure.Services;
 using HRManagement.ServiceDefaults;
 using HRManagement.ServiceDefaults.Integration;
 using HRManagement.SharedKernel.ViewModels;
@@ -63,6 +64,50 @@ public class ServiceTransactionsController : Controller
         ViewBag.EmployeeId = employeeId;
         ViewBag.EmployeeNames = await ResolveEmployeeNamesAsync(items.Select(x => x.EmployeeId).Append(employeeId ?? Guid.Empty).Where(id => id != Guid.Empty));
         return View(items);
+    }
+
+    /// <summary>PLAN-81 (P-9): the completed transactions the archive has not confirmed, in the caller's scope; late ones first of all.</summary>
+    public async Task<IActionResult> AwaitingArchive(
+        [FromServices] ArchiveWaitingTransactions waiting,
+        [FromServices] IAuthorizationService authorization,
+        [FromServices] TimeProvider clock,
+        ArchiveWaitingView view = ArchiveWaitingView.Late,
+        int page = 1)
+    {
+        var scope = await OrgScopeResolver.GetAllowedOrgUnitIdsAsync(User, _db.OrgUnitSnapshots);
+        if (this.ForbidIfOrgScopeDenied(scope) is { } scopeDenied)
+            return scopeDenied;
+
+        IQueryable<ServiceTransaction> InScope(IQueryable<ServiceTransaction> query)
+        {
+            if (!scope.MustFilter)
+                return query;
+            var employees = _db.EmployeeOrgUnitSnapshots.EmployeeIdsInScope(scope);
+            return query.Where(t => employees.Contains(t.EmployeeId));
+        }
+
+        var transactions = InScope(waiting.Query(view));
+        var ordered = view == ArchiveWaitingView.Old
+            ? transactions.OrderByDescending(t => t.CompletedAt).ThenBy(t => t.Id)
+            : transactions.OrderBy(t => t.CompletedAt).ThenBy(t => t.Id);
+        var rows = await waiting.Rows(ordered).ToPaginatedListAsync(page, SearchFilterBase.DefaultPageSize, HttpContext.RequestAborted);
+
+        ViewBag.CurrentView = view;
+        ViewBag.WithoutSource = await InScope(waiting.WithoutSource()).CountAsync(HttpContext.RequestAborted);
+        ViewBag.CanResend = (await authorization.AuthorizeAsync(User, HrManagementPolicies.HrContractsWrite)).Succeeded;
+        ViewBag.Now = clock.GetUtcNow().UtcDateTime;
+        ViewBag.EmployeeNames = await ResolveEmployeeNamesAsync(rows.Items.Select(r => r.EmployeeId));
+        return View(rows);
+    }
+
+    /// <summary>PLAN-81 (P-9): asks the archive again; its answer, and nothing here, archives the transaction.</summary>
+    [HttpPost, ValidateAntiForgeryToken]
+    [Authorize(Policy = HrManagementPolicies.HrContractsWrite)]
+    public async Task<IActionResult> ResendToArchive([FromServices] ArchiveWaitingTransactions waiting, Guid id, ArchiveWaitingView view = ArchiveWaitingView.Late)
+    {
+        var refused = await waiting.ResendAsync(id, ParseUserId(), HttpContext.RequestAborted);
+        TempData[refused is null ? "Success" : "Error"] = refused ?? "أُرسلت المعاملة إلى الأرشيف من جديد. يظهر مرجعها هنا حين يجيب.";
+        return RedirectToAction(nameof(AwaitingArchive), new { view });
     }
 
     public async Task<IActionResult> Details(Guid id)

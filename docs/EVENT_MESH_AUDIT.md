@@ -41,6 +41,7 @@ See also [MESSAGE_EVENT_MATRIX.md](./MESSAGE_EVENT_MATRIX.md), [IDEMPOTENCY_STRA
 | `IMedicalDecisionIssued` | HR.Health | HR.Contracts, HR.Movements, Payroll (PLAN-78: published at the director's approval) |
 | `IMedicalDecisionRevised` | HR.Health | HR.Contracts, HR.Movements, Payroll, HR.Core (PLAN-78), Records.Archive (PLAN-81: an index entry on the decision's item) |
 | `ITransactionArchived` | Records.Archive (PLAN-81: hire, separation, leave and advance; again on each delivery) | HR.Contracts |
+| `IArchiveTransactionRequested` (command, PLAN-81: asked by a person from «بانتظار الأرشفة») | HR.Contracts | Records.Archive |
 | `ILegalJudgmentIssued` | Compliance | HR.Contracts |
 | `IDisciplinaryActionTaken` | Compliance | Payroll، HR.Contracts، HR.Core، Records.Archive |
 | `IDisciplinaryAppealDecided` | Compliance | Payroll، HR.Core، Records.Archive، HR.Contracts |

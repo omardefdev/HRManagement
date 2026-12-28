@@ -85,6 +85,8 @@ public sealed class SpyEventPublisher : IEventPublisher
     public Task PublishJobUpdateAppliedAsync(Guid transactionId, Guid decisionId, Guid employeeId, string decisionNumber, string subject, string? correlationId, CancellationToken ct) =>
         Task.CompletedTask;
 
+    public Task PublishArchiveTransactionRequestedAsync(Guid transactionId, Guid employeeId, string sourceType, Guid sourceId, DateTime completedAt, CancellationToken ct) => Task.CompletedTask;
+
     public Task PublishTransactionArchivedAsync(Guid transactionId, Guid employeeId, string archiveRef, string? correlationId, CancellationToken ct) =>
         Task.CompletedTask;
 

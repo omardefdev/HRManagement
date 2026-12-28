@@ -252,6 +252,16 @@
       "compatRule": "additive-only-minor"
     },
     {
+      "id": "IArchiveTransactionRequested",
+      "kind": "command",
+      "schemaVersion": 1,
+      "namespace": "HRManagement.MessageContracts.Commands",
+      "publisher": "HR.Contracts",
+      "consumers": ["Records.Archive"],
+      "category": "command",
+      "compatRule": "additive-only-minor"
+    },
+    {
       "id": "IExportJobRequested",
       "kind": "command",
       "schemaVersion": 1,

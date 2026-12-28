@@ -35,6 +35,10 @@ public interface IEventPublisher
     [StagesOutboxMessages]
     Task PublishTransactionArchivedAsync(Guid transactionId, Guid employeeId, string archiveRef, string? correlationId, CancellationToken ct);
 
+    /// <summary>PLAN-81 (P-9): asks the archive again for a completed transaction it has not answered for.</summary>
+    [StagesOutboxMessages]
+    Task PublishArchiveTransactionRequestedAsync(Guid transactionId, Guid employeeId, string sourceType, Guid sourceId, DateTime completedAt, CancellationToken ct);
+
     [StagesOutboxMessages]
     Task PublishSeparationCompletedAsync(Guid employeeId, string separationType, DateOnly effectiveDate, CancellationToken ct, Guid? contractId = null, Guid? separationRecordId = null);
 

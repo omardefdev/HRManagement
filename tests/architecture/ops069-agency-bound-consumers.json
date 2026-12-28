@@ -124,6 +124,7 @@
     "Payroll.Infrastructure.Consumers.TransferPartyConsumer",
     "Payroll.Infrastructure.ExportJobs.ExportJobRequestedConsumer",
     "Records.Archive.Infrastructure.Consumers.AdvanceApprovedConsumer",
+    "Records.Archive.Infrastructure.Consumers.ArchiveTransactionRequestedConsumer",
     "Records.Archive.Infrastructure.Consumers.ComplaintResolvedArchiveConsumer",
     "Records.Archive.Infrastructure.Consumers.DisciplinaryArchiveConsumer",
     "Records.Archive.Infrastructure.Consumers.EmployeeCreatedConsumer",
