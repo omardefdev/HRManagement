@@ -46,7 +46,10 @@ RUN if [ "$REUSE_LOCAL_RUNTIME_BASE" = "true" ]; then \
         && apt-get -o Acquire::Retries=5 install -y --no-install-recommends $packages \
         && rm -rf /var/lib/apt/lists/*; \
     fi \
-    && if [ "$GATEWAY_AUDIT_DIR" = "true" ]; then mkdir -p /app/data/security-audit && chown -R $APP_UID:$APP_UID /app/data; fi
+    && if [ "$GATEWAY_AUDIT_DIR" = "true" ]; then mkdir -p /app/data/security-audit && chown -R $APP_UID:$APP_UID /app/data; fi \
+    && mkdir -p /app/export-artifacts && chown $APP_UID:$APP_UID /app/export-artifacts
+# PLAN-81 (P-14): the export jobs of every service write their files under /app/export-artifacts (LocalExportArtifactStore); /app is root's, so
+# without the folder a job in a container fails when its file is saved. No compose or k8s file gives such a service a read-only root.
 
 ENV ASPNETCORE_URLS=http://+:8080
 EXPOSE 8080

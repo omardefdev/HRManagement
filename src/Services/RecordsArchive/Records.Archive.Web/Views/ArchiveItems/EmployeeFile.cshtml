@@ -31,6 +31,7 @@ else
                 {
                     <span class="badge bg-secondary" data-archive-class-count="@c.Count">@(c.ClassNameAr ?? "بلا تصنيف"): @c.Count</span>
                 }
+                @if (Model.Items.TotalCount > 0) { <partial name="_ArchiveExportButton" model="new ArchiveItemFilter { EmployeeId = Model.EmployeeId }" /> }
             </div>
         </div>
         <partial name="_ArchiveItemTable" model="Model.Items" />

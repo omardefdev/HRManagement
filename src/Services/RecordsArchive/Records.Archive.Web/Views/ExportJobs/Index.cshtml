@@ -1,0 +1,77 @@
+@model ArchiveExportListPage
+@using HRManagement.SharedKernel.Exports
+@{
+    ViewData["Title"] = "تصدير الجرد";
+    var classes = (Dictionary<Guid, string>)ViewBag.Classes;
+}
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h3 class="card-title mb-0">طلباتك — <span data-archive-total>@Model.Jobs.TotalCount</span></h3>
+        <a asp-action="Index" class="btn btn-outline-secondary btn-sm">تحديث</a>
+    </div>
+    <div class="card-body pb-0">
+        <p class="text-muted">يُطلب التصدير من قائمة عناصر الأرشيف أو من ملف الموظف، ويشمل ما تعرضه الصفحة بعوامل البحث نفسها. ما زاد على حد الملف الواحد يأتي في ملف مضغوط يضم ملفات متتالية.</p>
+    </div>
+    <div class="card-body p-0">
+        <table class="table table-striped mb-0">
+            <thead><tr><th>طُلب في</th><th>ما طُلب</th><th>الحالة</th><th>العدد</th><th>ينتهي في</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var x in Model.Jobs.Items)
+                {
+                    var filter = Model.Filters[x.Id];
+                    var running = x.Status is ExportJobStatus.Pending or ExportJobStatus.Running;
+                    var expired = x.ExpiresAt < DateTime.UtcNow;
+                    <tr data-export-job="@x.Id">
+                        <td>@Html.HrDateTime(x.CreatedAt)</td>
+                        <td>
+                            <ul class="list-unstyled mb-0">
+                                @if (!string.IsNullOrWhiteSpace(filter.SearchTerm)) { <li>النص: @filter.SearchTerm</li> }
+                                @if (filter.EmployeeId is not null) { <li>الموظف: @Html.HrEmployeeName(filter.EmployeeId)</li> }
+                                @if (filter.ClassificationId is { } id) { <li>التصنيف: @(classes.TryGetValue(id, out var name) ? name : "تصنيف محذوف")</li> }
+                                @if (!string.IsNullOrWhiteSpace(filter.SourceType)) { <li>المصدر: @(filter.SourceType == ArchiveItemFilter.ManualSource ? "يدوي" : ArchiveSourceTypes.NameOf(filter.SourceType))</li> }
+                                @if (filter.Format is { } format) { <li>النوع: @Html.HrEnumDisplay(format)</li> }
+                                @if (filter.State is { } state) { <li>الحالة: @Html.HrEnumDisplay(state)</li> }
+                                @if (filter.From is not null) { <li>أُرشف من: @Html.HrDateInputValue(filter.From)</li> }
+                                @if (filter.To is not null) { <li>أُرشف إلى: @Html.HrDateInputValue(filter.To)</li> }
+                                @if (filter is { SearchTerm: null or "", EmployeeId: null, ClassificationId: null, SourceType: null or "", Format: null, State: null, From: null, To: null }) { <li>الكل</li> }
+                            </ul>
+                        </td>
+                        <td>
+                            @Html.HrEnumDisplay(x.Status)
+                            @if (x.Status == ExportJobStatus.Failed) { <div class="text-danger small">@x.Error</div> }
+                        </td>
+                        <td>@(running ? $"{x.ProcessedCount} من {x.TotalCount}" : x.ProcessedCount)</td>
+                        <td>
+                            @if (x.Status == ExportJobStatus.Completed) { @Html.HrDateTime(x.ExpiresAt) }
+                            else { <text>—</text> }
+                        </td>
+                        <td>
+                            @if (running)
+                            {
+                                <form asp-action="Cancel" asp-route-id="@x.Id" method="post" class="d-inline"
+                                      data-hr-confirm="يتوقف إنشاء الملف. يمكنك طلبه من جديد."
+                                      data-hr-confirm-title="إلغاء طلب التصدير"
+                                      data-hr-confirm-variant="danger"
+                                      data-hr-confirm-label="إلغاء الطلب">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="fromPage" value="true" />
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">إلغاء الطلب</button>
+                                </form>
+                            }
+                            else if (x.Status == ExportJobStatus.Completed && !expired)
+                            {
+                                <a asp-action="Download" asp-route-id="@x.Id" class="btn btn-sm btn-primary">تنزيل</a>
+                            }
+                            else if (x.Status == ExportJobStatus.Completed)
+                            {
+                                <span class="text-muted">انتهت صلاحية الملف</span>
+                            }
+                        </td>
+                    </tr>
+                }
+                @if (!Model.Jobs.Items.Any()) { <tr><td colspan="6" class="text-center text-muted py-4">لا توجد طلبات تصدير</td></tr> }
+            </tbody>
+        </table>
+    </div>
+    <div class="card-footer">@await Html.PartialAsync("_HrPagination", HrPaginationModel.From(Model.Jobs))</div>
+</div>

@@ -15,14 +15,28 @@ The specification is `docs/acceptance-plans/execution/PLAN-81-AGENT-PROMPT.md` (
 | P3 «مؤرشف» only after the archive | done |
 | P4 forms, files, the branch | done |
 | P5 finding an item, the link by two | done |
-| P6 the inventory export | next |
-| P7 acceptance class, older tests, review, stack | — |
+| P6 the inventory export | done |
+| P7 acceptance class, older tests, review, stack | next |
 | P8 release, push, server, merge | — |
 
 ## Exact next step
 
-P6 (P-14): the inventory's export — the list's filters, the requester's recorded scope, Arabic columns with names, one CSV or a ZIP of parts, the
-page «تصدير الجرد», and the container's writable folder.
+P7 step 1 (P-17): what is left of the older tests and the lists — the acceptance tests that read `Archived` for a hire or a separation; then
+`AcArc81ArchivingTests`, its group, its row, the vps checks; then the unit suite whole, alone.
+
+## P6 — what was built, and why so
+
+- The job is HR.Contracts' model with three differences, each for a reason. (1) The consumer runs it in a scope of its own: the bus runs a
+  consumer inside its outbox's transaction, where nobody sees a job's progress and a cancel waits for a row lock until the job has ended.
+  (2) Every step is one conditional update by the lease's owner, so a cancel or a second worker is not written over. (3) A message that comes
+  again while a lease is live waits for the lease to lapse; HR.Contracts' starts a second run at once.
+- The next chunk starts after the last row (time, then id), not at a count: what is archived while a job runs moves no line.
+- A file is refused (410) once expired, once it is gone with its container, and when the requester's reach is no longer the recorded one.
+- The error a user reads is one of two sentences; the exception goes to the log with the job's id alone.
+- The limit of rows in a file is `ExportJobs:InventoryRowsPerFile` (50,000).
+- `/app/export-artifacts` is made in every service's image. The files last as long as the container: a deploy empties them, and the page says so
+  when one is asked for. Expired files are not deleted, by any service (the model's own; not this plan's).
+- P6's closing checks: solution 0/0, architecture 483/483, unit group 1399, integration export and HTTP 11/11, the other Arc081 and scope 19/19.
 
 ## P5 — what was built, and why so
 

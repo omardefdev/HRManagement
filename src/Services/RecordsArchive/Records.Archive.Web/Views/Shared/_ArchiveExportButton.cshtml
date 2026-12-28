@@ -1,0 +1,15 @@
+@model ArchiveItemFilter
+@* PLAN-81 (P-14): the inventory of what this page's filters find; the names are the list's own. *@
+<form asp-controller="ArchiveItems" asp-action="ExportInventory" method="post" class="d-inline">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="fromPage" value="true" />
+    <input type="hidden" name="SearchTerm" value="@Model.SearchTerm" />
+    <input type="hidden" name="EmployeeId" value="@Model.EmployeeId" />
+    <input type="hidden" name="ClassificationId" value="@Model.ClassificationId" />
+    <input type="hidden" name="SourceType" value="@Model.SourceType" />
+    <input type="hidden" name="Format" value="@(Model.Format is { } format ? format.ToString() : null)" />
+    <input type="hidden" name="State" value="@(Model.State is { } state ? state.ToString() : null)" />
+    <input type="hidden" name="From" value="@Html.HrDateInputValue(Model.From)" />
+    <input type="hidden" name="To" value="@Html.HrDateInputValue(Model.To)" />
+    <button type="submit" class="btn btn-outline-primary btn-sm">تصدير الجرد</button>
+</form>

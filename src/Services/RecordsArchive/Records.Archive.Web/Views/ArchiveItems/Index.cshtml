@@ -6,7 +6,10 @@
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
         <h3 class="card-title mb-0">الأرشيف — <span data-archive-total>@Model.Items.TotalCount</span> عنصر</h3>
-        <a asp-action="Create" class="btn btn-primary btn-sm">عنصر جديد</a>
+        <div class="d-flex gap-2">
+            @if (Model.Items.TotalCount > 0) { <partial name="_ArchiveExportButton" model="Model.Filter" /> }
+            <a asp-action="Create" class="btn btn-primary btn-sm">عنصر جديد</a>
+        </div>
     </div>
     <partial name="_ArchiveItemTable" model="Model.Items" />
 </div>

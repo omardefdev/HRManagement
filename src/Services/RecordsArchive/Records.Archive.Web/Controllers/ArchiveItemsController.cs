@@ -6,6 +6,7 @@ using Records.Archive.Domain.Entities;
 using Records.Archive.Domain.Enums;
 using Records.Archive.Domain.Services;
 using Records.Archive.Infrastructure.Data;
+using Records.Archive.Infrastructure.ExportJobs;
 using Records.Archive.Infrastructure.Services;
 using Records.Archive.Web.Models;
 using HRManagement.SharedKernel.ViewModels;
@@ -14,7 +15,8 @@ namespace Records.Archive.Web.Controllers;
 
 [OrgScoped(typeof(ArchiveItem))]
 public class ArchiveItemsController(
-    ArchiveDbContext db, ArchiveManualItems items, ArchiveEmployeeUnits employeeUnits, ArchiveLoans loans, ArchiveDigitalFiles files) : Controller
+    ArchiveDbContext db, ArchiveManualItems items, ArchiveEmployeeUnits employeeUnits, ArchiveLoans loans, ArchiveDigitalFiles files,
+    IArchiveExportJobService exports) : Controller
 {
     /// <summary>PLAN-81 (P-12): the agency's archive, searched and paged — every item is reached, whatever their number.</summary>
     public async Task<IActionResult> Index(ArchiveItemFilter filter, CancellationToken ct)
@@ -32,6 +34,24 @@ public class ArchiveItemsController(
         var classes = await (await db.ArchiveItems.AsNoTracking().InOrgScopeAsync(HttpContext, db)).Matching(filter)
             .GroupBy(i => i.Classification!.NameAr).Select(g => new ArchiveClassCount(g.Key, g.Count())).ToListAsync(ct);
         return View(new ArchiveEmployeeFilePage(employeeId, await PageAsync(filter, ct), [.. classes.OrderByDescending(c => c.Count).ThenBy(c => c.ClassNameAr, StringComparer.Ordinal)]));
+    }
+
+    /// <summary>
+    /// PLAN-81 (P-14): the inventory of what the list's filters find, made in the background. The answer is 202 with the job's id; a post of the
+    /// page's button (<paramref name="fromPage"/>) lands on «تصدير الجرد».
+    /// </summary>
+    [Authorize(Policy = HrManagementPolicies.RecordsArchiveWrite)]
+    [HttpPost("~/exports/inventory")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ExportInventory(ArchiveItemFilter filter, bool fromPage, CancellationToken ct)
+    {
+        if (!ModelState.IsValid)
+            return ValidationProblem(ModelState);
+        var (job, error) = await exports.EnqueueInventoryAsync(filter, User, ct);
+        if (!fromPage)
+            return job is { } id ? Accepted(ExportJobMessages.AcceptedBody(id)) : BadRequest(error);
+        TempData[job is null ? "Error" : "Success"] = error ?? "سُجّل طلب التصدير. يُنزَّل الملف من هذه الصفحة حين يكتمل.";
+        return RedirectToAction(nameof(ExportJobsController.Index), "ExportJobs");
     }
 
     private async Task<PaginatedList<ArchiveItemRow>> PageAsync(ArchiveItemFilter filter, CancellationToken ct) =>

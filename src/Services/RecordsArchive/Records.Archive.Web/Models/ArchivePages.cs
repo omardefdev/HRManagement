@@ -1,3 +1,4 @@
+using HRManagement.SharedKernel.Entities;
 using HRManagement.SharedKernel.ViewModels;
 using Records.Archive.Domain.Entities;
 using Records.Archive.Domain.Enums;
@@ -14,6 +15,9 @@ public sealed record ArchiveItemListPage(ArchiveItemFilter Filter, PaginatedList
 public sealed record ArchiveEmployeeFilePage(Guid? EmployeeId, PaginatedList<ArchiveItemRow> Items, IReadOnlyList<ArchiveClassCount> Classes);
 
 public sealed record ArchiveClassCount(string? ClassNameAr, int Count);
+
+/// <summary>«تصدير الجرد»: a page of the user's jobs, and what each was asked for.</summary>
+public sealed record ArchiveExportListPage(PaginatedList<ExportJob> Jobs, IReadOnlyDictionary<Guid, ArchiveItemFilter> Filters);
 
 /// <summary>All an item holds.</summary>
 public sealed record ArchiveItemPage(

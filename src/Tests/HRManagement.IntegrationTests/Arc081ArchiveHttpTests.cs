@@ -1,11 +1,13 @@
 using System.Collections.Concurrent;
 using System.Net;
 using System.Text.RegularExpressions;
+using HRManagement.MessageContracts.Commands;
 using HRManagement.ServiceDefaults;
 using HRManagement.ServiceDefaults.CodeGeneration;
 using HRManagement.ServiceDefaults.Integration;
 using HRManagement.SharedKernel.CodeGeneration;
 using HRManagement.SharedKernel.Entities;
+using HRManagement.SharedKernel.Exports;
 using HRManagement.SharedKernel.Tenancy;
 using HRManagement.TestSupport.CodeGeneration;
 using HRManagement.TestSupport.Integration;
@@ -17,6 +19,7 @@ using Records.Archive.Domain.Entities;
 using Records.Archive.Domain.Enums;
 using Records.Archive.Domain.Services;
 using Records.Archive.Infrastructure.Data;
+using Records.Archive.Infrastructure.ExportJobs;
 using Records.Archive.Infrastructure.OrgScope;
 using Records.Archive.Infrastructure.Services;
 using Xunit.Abstractions;
@@ -36,6 +39,7 @@ public sealed class Arc081ArchiveHttpTests(PostgreSqlFixture fixture, ITestOutpu
 
     private readonly FakeHrCoreLookupClient _lookup = new();
     private readonly ConcurrentQueue<Guid> _released = new();
+    private readonly Arc081Artifacts _artifacts = new();
     private int _numbers;
 
     private static async Task<Dictionary<Type, Guid>> SeedAsync(ArchiveDbContext db, Guid unit)
@@ -83,6 +87,8 @@ public sealed class Arc081ArchiveHttpTests(PostgreSqlFixture fixture, ITestOutpu
                 });
                 services.RemoveAll<IHrCoreLookupClient>();
                 services.AddSingleton<IHrCoreLookupClient>(_lookup);
+                services.RemoveAll<IExportArtifactStore>();
+                services.AddSingleton<IExportArtifactStore>(_artifacts);
                 var store = new Mock<IFileReferenceReader>();
                 store.Setup(s => s.RegisterAndReadAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
                     .ReturnsAsync(new FileReferenceAnswer(4096, Clean, "Clean"));
@@ -455,6 +461,110 @@ public sealed class Arc081ArchiveHttpTests(PostgreSqlFixture fixture, ITestOutpu
         Assert.Equal((ArchiveEmployeeLinkStatus.Pending, foreign), (await StatusAsync(), (await ItemAsync(unknown.Id)).EmployeeId!.Value));
         await DecideAsync(decides, approve: false, "عُرف موظفه");
         Assert.Equal(ArchiveEmployeeLinkStatus.Rejected, await StatusAsync());
+    }
+
+    [SkippableFact]
+    public async Task The_inventory_is_asked_for_on_the_page_or_by_a_call_and_is_the_requesters_alone()
+    {
+        Skip.IfNot(RealInfra.IsEnabled);
+        await using var host = await HostAsync();
+        using var central = host.Central();
+        using var branch = host.Restricted();
+        using var colleague = host.CentralAs(Guid.NewGuid(), HrManagementRoles.RecordsArchive);
+        var (own, foreign) = host.Records[typeof(EmployeeOrgUnitSnapshot)];
+        _lookup.Know(own, "سعاد", host.OwnUnit, "فرع أول").Know(foreign, "زياد", host.ForeignUnit, "فرع ثانٍ");
+        Task<T> Db<T>(Func<ArchiveDbContext, Task<T>> read) => host.WithDbAsync(d => read((ArchiveDbContext)d));
+        var references = await Db(db => db.ArchiveItems.ToDictionaryAsync(i => i.EmployeeId!.Value, i => i.ReferenceNumber));
+
+        // The button of a page posts the list's filters and lands on the user's jobs.
+        async Task<HttpResponseMessage> SendAsync(HttpClient client, string page, string url, params (string Name, string Value)[] members)
+        {
+            var token = WebUtility.HtmlDecode(Regex.Match(await PageAsync(client, page), "<input[^>]*name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"").Groups[1].Value);
+            return await client.PostAsync(url, new FormUrlEncodedContent(members.Append(("__RequestVerificationToken", token)).Select(m => new KeyValuePair<string, string>(m.Item1, m.Item2))));
+        }
+
+        async Task<Guid> ByButtonAsync(HttpClient client, string page)
+        {
+            var html = await PageAsync(client, page);
+            var form = Regex.Match(html, "<form[^>]*action=\"/exports/inventory\".*?</form>", RegexOptions.Singleline).Value;
+            static string Attribute(string tag, string name) => WebUtility.HtmlDecode(Regex.Match(tag, $" {name}=\"([^\"]*)\"").Groups[1].Value);
+            var fields = Regex.Matches(form, "<input[^>]*>").Select(m => new KeyValuePair<string, string>(Attribute(m.Value, "name"), Attribute(m.Value, "value"))).ToList();
+            using var answer = await client.PostAsync("/exports/inventory", new FormUrlEncodedContent(fields));
+            Assert.Equal((HttpStatusCode.Redirect, "/export-jobs"), (answer.StatusCode, answer.Headers.Location?.ToString()));
+            return await Db(db => db.ExportJobs.OrderByDescending(j => j.CreatedAt).Select(j => j.Id).FirstAsync());
+        }
+
+        // The bus runs a consumer inside its outbox's transaction; the job is seen by others all the same, before that transaction ends.
+        async Task RunAsync(Guid job)
+        {
+            await using var scope = host.Host.Services.CreateAsyncScope();
+            using var agency = TenantIdFlow.Enter(Tenant);
+            await using var outbox = await scope.ServiceProvider.GetRequiredService<ArchiveDbContext>().Database.BeginTransactionAsync();
+            var message = new Mock<IExportJobRequested>();
+            message.SetupGet(m => m.JobId).Returns(job);
+            message.SetupGet(m => m.ServiceKey).Returns(ArchiveExportJobService.ServiceKey);
+            var context = new Mock<MassTransit.ConsumeContext<IExportJobRequested>>();
+            context.SetupGet(c => c.Message).Returns(message.Object);
+            await ActivatorUtilities.CreateInstance<ExportJobRequestedConsumer>(scope.ServiceProvider).Consume(context.Object);
+            await outbox.RollbackAsync();
+        }
+
+        var filters = $"/ArchiveItems?SearchTerm=arc&EmployeeId={foreign}&From=2020-01-02&To=2099-12-31&State=OnLoan&Format=Digital";
+        Assert.Equal(1, Total(await PageAsync(central, filters)));
+        var asked = await ByButtonAsync(central, filters);
+        var page = WebUtility.HtmlDecode(await PageAsync(central, "/export-jobs"));
+        foreach (var shown in new[] { "قيد الانتظار", "النص: arc", $"data-hr-employee-id=\"{foreign}\"", "أُرشف من: 2020-01-02", "إلغاء الطلب" })
+            Assert.Contains(shown, page);
+        await RunAsync(asked);
+        page = WebUtility.HtmlDecode(await PageAsync(central, "/export-jobs"));
+        Assert.Contains($"href=\"/export-jobs/{asked}/download\"", page);
+        using (var file = await central.GetAsync($"/export-jobs/{asked}/download"))
+        {
+            Assert.Equal((HttpStatusCode.OK, "text/csv"), (file.StatusCode, file.Content.Headers.ContentType?.MediaType));
+            var lines = Arc081Artifacts.Lines(await file.Content.ReadAsByteArrayAsync());
+            Assert.Equal((2, ArchiveInventoryCsv.Header), (lines.Length, lines[0]));
+            Assert.StartsWith($"{references[foreign]},إجازة معتمدة,,زياد,فرع ثانٍ,", lines[1]);
+        }
+
+        // Another user: no such job, by its state, its file or a cancel, and an empty list.
+        foreach (var url in new[] { $"/export-jobs/{asked}", $"/export-jobs/{asked}/download" })
+            Assert.Equal(HttpStatusCode.NotFound, (await colleague.GetAsync(url)).StatusCode);
+        using (var cancel = await SendAsync(colleague, "/ArchiveItems/Create", $"/export-jobs/{asked}/cancel"))
+            Assert.Equal(HttpStatusCode.NotFound, cancel.StatusCode);
+        Assert.Equal(0, Total(await PageAsync(colleague, "/export-jobs")));
+
+        // A call: 202 and the job's id; a branch clerk's holds his branch, and another branch's employee does not exist for him.
+        using (var refused = await SendAsync(branch, "/ArchiveItems/Create", "/exports/inventory", ("EmployeeId", foreign.ToString())))
+            Assert.Equal(HttpStatusCode.NotFound, refused.StatusCode);
+        using (var refused = await SendAsync(central, "/ArchiveItems/Create", "/exports/inventory", ("From", "غداً")))
+            Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        Guid his;
+        using (var accepted = await SendAsync(branch, "/ArchiveItems/Create", "/exports/inventory"))
+        {
+            Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
+            using var body = System.Text.Json.JsonDocument.Parse(await accepted.Content.ReadAsStringAsync());
+            his = body.RootElement.GetProperty("jobId").GetGuid();
+        }
+
+        using (var early = await branch.GetAsync($"/export-jobs/{his}/download"))
+            Assert.Equal(HttpStatusCode.Conflict, early.StatusCode);
+        await RunAsync(his);
+        using (var status = System.Text.Json.JsonDocument.Parse(await PageAsync(branch, $"/export-jobs/{his}")))
+            Assert.Equal((1, true), (status.RootElement.GetProperty("processedCount").GetInt32(), status.RootElement.GetProperty("hasResult").GetBoolean()));
+        Assert.Equal([references[own]], Arc081Artifacts.Lines(_artifacts.Files[$"{his:N}/archive-inventory.csv"]).Skip(1).Select(l => l.Split(',')[0]));
+
+        // The employee's file has the button too; a job that waits is cancelled on the page; an expired file is refused and not offered.
+        var third = await ByButtonAsync(branch, $"/ArchiveItems/EmployeeFile?employeeId={own}");
+        using (var cancel = await SendAsync(branch, "/export-jobs", $"/export-jobs/{third}/cancel", ("fromPage", "true")))
+            Assert.Equal(HttpStatusCode.Redirect, cancel.StatusCode);
+        await RunAsync(third);
+        Assert.Equal(ExportJobStatus.Cancelled, await Db(db => db.ExportJobs.Where(j => j.Id == third).Select(j => j.Status).SingleAsync()));
+        var past = DateTime.UtcNow.AddMinutes(-1);
+        await Db(db => db.ExportJobs.Where(j => j.Id == his).ExecuteUpdateAsync(s => s.SetProperty(j => j.ExpiresAt, past)));
+        Assert.Equal(HttpStatusCode.Gone, (await branch.GetAsync($"/export-jobs/{his}/download")).StatusCode);
+        page = WebUtility.HtmlDecode(await PageAsync(branch, "/export-jobs"));
+        Assert.DoesNotContain($"/export-jobs/{his}/download", page);
+        Assert.Contains("انتهت صلاحية الملف", page);
     }
 
     [SkippableFact]
