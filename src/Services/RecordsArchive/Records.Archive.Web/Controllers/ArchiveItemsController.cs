@@ -16,25 +16,45 @@ namespace Records.Archive.Web.Controllers;
 public class ArchiveItemsController(
     ArchiveDbContext db, ArchiveManualItems items, ArchiveEmployeeUnits employeeUnits, ArchiveLoans loans, ArchiveDigitalFiles files) : Controller
 {
-    public async Task<IActionResult> Index()
+    /// <summary>PLAN-81 (P-12): the agency's archive, searched and paged — every item is reached, whatever their number.</summary>
+    public async Task<IActionResult> Index(ArchiveItemFilter filter, CancellationToken ct)
     {
-        return View(await (await db.ArchiveItems.AsNoTracking().InOrgScopeAsync(HttpContext, db)).OrderByDescending(x => x.CreatedAt).Take(SearchFilterBase.MaxPageSize).ToListAsync());
+        ViewBag.Classifications = await ArchiveFormSupport.ClassificationsAsync(db, ct);
+        return View(new ArchiveItemListPage(filter, await PageAsync(filter, ct)));
     }
 
-    public async Task<IActionResult> Details(Guid id)
+    /// <summary>PLAN-81 (P-12): «ملف الموظف الأرشيفي».</summary>
+    public async Task<IActionResult> EmployeeFile(Guid? employeeId, int page, CancellationToken ct)
     {
-        var item = await db.ArchiveItems
+        if (employeeId is null)
+            return View(new ArchiveEmployeeFilePage(null, PaginatedList<ArchiveItemRow>.Empty(), []));
+        var filter = new ArchiveItemFilter { EmployeeId = employeeId, Page = page };
+        var classes = await (await db.ArchiveItems.AsNoTracking().InOrgScopeAsync(HttpContext, db)).Matching(filter)
+            .GroupBy(i => i.Classification!.NameAr).Select(g => new ArchiveClassCount(g.Key, g.Count())).ToListAsync(ct);
+        return View(new ArchiveEmployeeFilePage(employeeId, await PageAsync(filter, ct), [.. classes.OrderByDescending(c => c.Count).ThenBy(c => c.ClassNameAr, StringComparer.Ordinal)]));
+    }
+
+    private async Task<PaginatedList<ArchiveItemRow>> PageAsync(ArchiveItemFilter filter, CancellationToken ct) =>
+        await (await db.ArchiveItems.AsNoTracking().InOrgScopeAsync(HttpContext, db)).Matching(filter).NewestFirst().Rows()
+            .ToPaginatedListAsync(filter.Page, SearchFilterBase.DefaultPageSize, ct);
+
+    public async Task<IActionResult> Details(Guid id, CancellationToken ct)
+    {
+        var item = await db.ArchiveItems.AsNoTracking().AsSplitQuery()
+            .Include(x => x.Classification)
             .Include(x => x.LoanRecords)
             .Include(x => x.DigitalFiles)
+            .Include(x => x.PhysicalFiles)
             .Include(x => x.IndexEntries)
             .Include(x => x.CustodyEvents)
-            .FirstOrDefaultAsync(x => x.Id == id);
+            .FirstOrDefaultAsync(x => x.Id == id, ct);
         if (item is null) return NotFound();
-        ViewBag.DisposalRecords = await db.DisposalRecords.AsNoTracking()
-            .Where(d => d.ArchiveItemId == id).OrderByDescending(d => d.DisposalDate).Take(SearchFilterBase.MaxPageSize).ToListAsync();
-        ViewBag.Checklist = await db.ArchiveChecklists.AsNoTracking()
-            .Where(c => c.CorrelationId == id).OrderBy(c => c.Step).ToListAsync();
-        return View(item);
+        return View(new ArchiveItemPage(
+            item,
+            await db.ArchiveItems.Where(i => i.Id == id).Select(ArchiveItemSearch.StateOf).SingleAsync(ct),
+            await db.OrgUnitSnapshots.Where(u => u.Id == item.OrgUnitId).Select(u => u.NameAr).FirstOrDefaultAsync(ct),
+            await db.ArchiveChecklists.AsNoTracking().Where(c => c.CorrelationId == id).OrderBy(c => c.Step).ToListAsync(ct),
+            await db.DisposalRecords.AsNoTracking().Where(d => d.ArchiveItemId == id).OrderByDescending(d => d.DisposalDate).ToListAsync(ct)));
     }
 
     public async Task<IActionResult> Create(CancellationToken ct) => await FormAsync(new ArchiveItemCreateInput(), ct);

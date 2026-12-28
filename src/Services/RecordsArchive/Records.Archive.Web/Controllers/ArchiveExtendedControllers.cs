@@ -16,8 +16,8 @@ public class DocumentClassificationsController(ArchiveDbContext db) : Controller
 {
     private const string CodeTakenMessage = "هذا الرمز مستعمل في تصنيف آخر.";
 
-    public async Task<IActionResult> Index() =>
-        View(await db.DocumentClassifications.AsNoTracking().OrderBy(x => x.Code).Take(SearchFilterBase.MaxPageSize).ToListAsync());
+    public async Task<IActionResult> Index(int page, CancellationToken ct) =>
+        View(await db.DocumentClassifications.AsNoTracking().OrderBy(x => x.Code).ToPaginatedListAsync(page, SearchFilterBase.DefaultPageSize, ct));
 
     public async Task<IActionResult> Details(Guid id)
     {
@@ -82,8 +82,8 @@ public class DocumentClassificationsController(ArchiveDbContext db) : Controller
 [OrgScoped(typeof(LoanRecord))]
 public class LoanRecordsController(ArchiveDbContext db, ArchiveLoans loans) : Controller
 {
-    public async Task<IActionResult> Index() =>
-        View(await (await db.LoanRecords.AsNoTracking().InOrgScopeAsync(HttpContext, db)).Include(l => l.ArchiveItem).OrderByDescending(x => x.LoanDate).Take(SearchFilterBase.MaxPageSize).ToListAsync());
+    public async Task<IActionResult> Index(int page, CancellationToken ct) =>
+        View(await (await db.LoanRecords.AsNoTracking().InOrgScopeAsync(HttpContext, db)).Include(l => l.ArchiveItem).OrderByDescending(x => x.LoanDate).ThenBy(x => x.Id).ToPaginatedListAsync(page, SearchFilterBase.DefaultPageSize, ct));
 
     public async Task<IActionResult> Details(Guid id)
     {
@@ -93,24 +93,24 @@ public class LoanRecordsController(ArchiveDbContext db, ArchiveLoans loans) : Co
     }
 
     public Task<IActionResult> Create(Guid? archiveItemId, CancellationToken ct) =>
-        FormAsync(new LoanCreateInput { ArchiveItemId = archiveItemId, LoanDate = DateTime.UtcNow.Date, DueDate = DateTime.UtcNow.Date.AddDays(14) }, ct);
+        FormAsync(new LoanCreateInput { ArchiveItemId = archiveItemId, LoanDate = DateTime.UtcNow.Date, DueDate = DateTime.UtcNow.Date.AddDays(14) }, archiveItemId is not null, ct);
 
     [Authorize(Policy = HrManagementPolicies.RecordsArchiveWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(LoanCreateInput model, CancellationToken ct)
+    public async Task<IActionResult> Create(LoanCreateInput model, bool fromItem, CancellationToken ct)
     {
         if (!ModelState.IsValid)
-            return await FormAsync(model, ct);
+            return await FormAsync(model, fromItem, ct);
         var (_, refusal) = await loans.LendAsync(model.ArchiveItemId!.Value, model.Borrower, model.LoanDate!.Value, model.DueDate!.Value, ct);
         if (refusal is not null)
         {
             ModelState.Add(refusal);
-            return await FormAsync(model, ct);
+            return await FormAsync(model, fromItem, ct);
         }
 
         TempData["Success"] = "تم تسجيل الإعارة";
-        return RedirectToAction(nameof(Index));
+        return this.AfterCreate(fromItem, model.ArchiveItemId.Value, RedirectToAction(nameof(Index)));
     }
 
     public async Task<IActionResult> Edit(Guid id, CancellationToken ct)
@@ -157,9 +157,10 @@ public class LoanRecordsController(ArchiveDbContext db, ArchiveLoans loans) : Co
     private Task<LoanRecord?> FindAsync(Guid id, CancellationToken ct) =>
         db.LoanRecords.Include(l => l.ArchiveItem).FirstOrDefaultAsync(l => l.Id == id, ct);
 
-    private async Task<IActionResult> FormAsync(LoanCreateInput model, CancellationToken ct)
+    private async Task<IActionResult> FormAsync(LoanCreateInput model, bool fromItem, CancellationToken ct)
     {
-        ViewBag.Items = await ArchiveFormSupport.ItemsAsync(HttpContext, db, model.ArchiveItemId, ct);
+        if (!await this.ItemFieldAsync(db, model.ArchiveItemId, fromItem, ct))
+            return NotFound();
         return View(nameof(Create), model);
     }
 
@@ -174,8 +175,8 @@ public class LoanRecordsController(ArchiveDbContext db, ArchiveLoans loans) : Co
 [OrgScoped(typeof(PhysicalFileRecord))]
 public class PhysicalFileRecordsController(ArchiveDbContext db) : Controller
 {
-    public async Task<IActionResult> Index() =>
-        View(await (await db.PhysicalFileRecords.AsNoTracking().InOrgScopeAsync(HttpContext, db)).Include(p => p.ArchiveItem).OrderByDescending(x => x.CreatedAt).Take(SearchFilterBase.MaxPageSize).ToListAsync());
+    public async Task<IActionResult> Index(int page, CancellationToken ct) =>
+        View(await (await db.PhysicalFileRecords.AsNoTracking().InOrgScopeAsync(HttpContext, db)).Include(p => p.ArchiveItem).OrderByDescending(x => x.CreatedAt).ThenBy(x => x.Id).ToPaginatedListAsync(page, SearchFilterBase.DefaultPageSize, ct));
 
     public async Task<IActionResult> Details(Guid id)
     {
@@ -185,23 +186,23 @@ public class PhysicalFileRecordsController(ArchiveDbContext db) : Controller
     }
 
     public Task<IActionResult> Create(Guid? archiveItemId, CancellationToken ct) =>
-        FormAsync(new PhysicalFileCreateInput { ArchiveItemId = archiveItemId }, ct);
+        FormAsync(new PhysicalFileCreateInput { ArchiveItemId = archiveItemId }, archiveItemId is not null, ct);
 
     [Authorize(Policy = HrManagementPolicies.RecordsArchiveWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(PhysicalFileCreateInput model, CancellationToken ct)
+    public async Task<IActionResult> Create(PhysicalFileCreateInput model, bool fromItem, CancellationToken ct)
     {
         if (ModelState.IsValid && !await db.ArchiveItems.AnyAsync(i => i.Id == model.ArchiveItemId, ct))
             ModelState.AddModelError(nameof(model.ArchiveItemId), "عنصر الأرشيف مطلوب");
         if (!ModelState.IsValid)
-            return await FormAsync(model, ct);
+            return await FormAsync(model, fromItem, ct);
         var file = new PhysicalFileRecord { ArchiveItemId = model.ArchiveItemId!.Value };
         model.ApplyTo(file);
         db.PhysicalFileRecords.Add(file);
         await db.SaveChangesAsync(ct);
         TempData["Success"] = "تم تسجيل الملف الورقي";
-        return RedirectToAction(nameof(Index));
+        return this.AfterCreate(fromItem, model.ArchiveItemId.Value, RedirectToAction(nameof(Index)));
     }
 
     public async Task<IActionResult> Edit(Guid id, CancellationToken ct)
@@ -228,9 +229,10 @@ public class PhysicalFileRecordsController(ArchiveDbContext db) : Controller
     private Task<PhysicalFileRecord?> FindAsync(Guid id, CancellationToken ct) =>
         db.PhysicalFileRecords.Include(p => p.ArchiveItem).FirstOrDefaultAsync(p => p.Id == id, ct);
 
-    private async Task<IActionResult> FormAsync(PhysicalFileCreateInput model, CancellationToken ct)
+    private async Task<IActionResult> FormAsync(PhysicalFileCreateInput model, bool fromItem, CancellationToken ct)
     {
-        ViewBag.Items = await ArchiveFormSupport.ItemsAsync(HttpContext, db, model.ArchiveItemId, ct);
+        if (!await this.ItemFieldAsync(db, model.ArchiveItemId, fromItem, ct))
+            return NotFound();
         return View(nameof(Create), model);
     }
 
@@ -245,8 +247,8 @@ public class PhysicalFileRecordsController(ArchiveDbContext db) : Controller
 [OrgScoped(typeof(DigitalFileRecord))]
 public class DigitalFileRecordsController(ArchiveDbContext db, ArchiveDigitalFiles files) : Controller
 {
-    public async Task<IActionResult> Index() =>
-        View(await (await db.DigitalFileRecords.AsNoTracking().InOrgScopeAsync(HttpContext, db)).Include(d => d.ArchiveItem).OrderByDescending(x => x.CreatedAt).Take(SearchFilterBase.MaxPageSize).ToListAsync());
+    public async Task<IActionResult> Index(int page, CancellationToken ct) =>
+        View(await (await db.DigitalFileRecords.AsNoTracking().InOrgScopeAsync(HttpContext, db)).Include(d => d.ArchiveItem).OrderByDescending(x => x.CreatedAt).ThenBy(x => x.Id).ToPaginatedListAsync(page, SearchFilterBase.DefaultPageSize, ct));
 
     public async Task<IActionResult> Details(Guid id)
     {
@@ -256,27 +258,27 @@ public class DigitalFileRecordsController(ArchiveDbContext db, ArchiveDigitalFil
     }
 
     public Task<IActionResult> Create(Guid? archiveItemId, CancellationToken ct) =>
-        FormAsync(new DigitalFileCreateInput { ArchiveItemId = archiveItemId }, ct);
+        FormAsync(new DigitalFileCreateInput { ArchiveItemId = archiveItemId }, archiveItemId is not null, ct);
 
     [Authorize(Policy = HrManagementPolicies.RecordsArchiveWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(DigitalFileCreateInput model, CancellationToken ct)
+    public async Task<IActionResult> Create(DigitalFileCreateInput model, bool fromItem, CancellationToken ct)
     {
         await RefuseWithoutUploadAsync();
         if (!ModelState.IsValid)
-            return await FormAsync(model, ct);
+            return await FormAsync(model, fromItem, ct);
         var (file, refusal) = await files.AddAsync(model.ArchiveItemId!.Value, model.FileId, User.UserId(), ct);
         if (refusal is not null)
         {
             ModelState.Add(refusal);
-            return await FormAsync(model, ct);
+            return await FormAsync(model, fromItem, ct);
         }
 
         TempData["Success"] = file!.Checksum is null
             ? "تم تسجيل الملف الرقمي. تُسجَّل البصمة بعد اكتمال الفحص."
             : "تم تسجيل الملف الرقمي وبصمته.";
-        return RedirectToAction(nameof(Details), new { id = file.Id });
+        return this.AfterCreate(fromItem, file.ArchiveItemId, RedirectToAction(nameof(Details), new { id = file.Id }));
     }
 
     public async Task<IActionResult> Edit(Guid id, CancellationToken ct)
@@ -327,10 +329,11 @@ public class DigitalFileRecordsController(ArchiveDbContext db, ArchiveDigitalFil
     private Task<DigitalFileRecord?> FindAsync(Guid id, CancellationToken ct) =>
         db.DigitalFileRecords.Include(d => d.ArchiveItem).FirstOrDefaultAsync(d => d.Id == id, ct);
 
-    private async Task<IActionResult> FormAsync(DigitalFileCreateInput model, CancellationToken ct)
+    private async Task<IActionResult> FormAsync(DigitalFileCreateInput model, bool fromItem, CancellationToken ct)
     {
         ViewBag.MayUpload = await this.MayUploadAsync();
-        ViewBag.Items = await ArchiveFormSupport.ItemsAsync(HttpContext, db, model.ArchiveItemId, ct);
+        if (!await this.ItemFieldAsync(db, model.ArchiveItemId, fromItem, ct))
+            return NotFound();
         return View(nameof(Create), model);
     }
 
@@ -346,8 +349,8 @@ public class DigitalFileRecordsController(ArchiveDbContext db, ArchiveDigitalFil
 [OrgScoped(typeof(ArchiveIndexEntry))]
 public class ArchiveIndexEntriesController(ArchiveDbContext db) : Controller
 {
-    public async Task<IActionResult> Index() =>
-        View(await (await db.ArchiveIndexEntries.AsNoTracking().InOrgScopeAsync(HttpContext, db)).Include(a => a.ArchiveItem).OrderBy(x => x.ArchiveItemId).Take(SearchFilterBase.MaxPageSize).ToListAsync());
+    public async Task<IActionResult> Index(int page, CancellationToken ct) =>
+        View(await (await db.ArchiveIndexEntries.AsNoTracking().InOrgScopeAsync(HttpContext, db)).Include(a => a.ArchiveItem).OrderBy(x => x.ArchiveItemId).ThenBy(x => x.Id).ToPaginatedListAsync(page, SearchFilterBase.DefaultPageSize, ct));
 
     public async Task<IActionResult> Details(Guid id)
     {
@@ -357,23 +360,23 @@ public class ArchiveIndexEntriesController(ArchiveDbContext db) : Controller
     }
 
     public Task<IActionResult> Create(Guid? archiveItemId, CancellationToken ct) =>
-        FormAsync(new ArchiveIndexEntryCreateInput { ArchiveItemId = archiveItemId }, ct);
+        FormAsync(new ArchiveIndexEntryCreateInput { ArchiveItemId = archiveItemId }, archiveItemId is not null, ct);
 
     [Authorize(Policy = HrManagementPolicies.RecordsArchiveWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(ArchiveIndexEntryCreateInput model, CancellationToken ct)
+    public async Task<IActionResult> Create(ArchiveIndexEntryCreateInput model, bool fromItem, CancellationToken ct)
     {
         if (ModelState.IsValid && !await db.ArchiveItems.AnyAsync(i => i.Id == model.ArchiveItemId, ct))
             ModelState.AddModelError(nameof(model.ArchiveItemId), "عنصر الأرشيف مطلوب");
         if (!ModelState.IsValid)
-            return await FormAsync(model, ct);
+            return await FormAsync(model, fromItem, ct);
         var entry = new ArchiveIndexEntry { ArchiveItemId = model.ArchiveItemId!.Value };
         model.ApplyTo(entry);
         db.ArchiveIndexEntries.Add(entry);
         await db.SaveChangesAsync(ct);
         TempData["Success"] = "تم إضافة الفهرس";
-        return RedirectToAction(nameof(Index));
+        return this.AfterCreate(fromItem, model.ArchiveItemId.Value, RedirectToAction(nameof(Index)));
     }
 
     public async Task<IActionResult> Edit(Guid id, CancellationToken ct)
@@ -400,9 +403,10 @@ public class ArchiveIndexEntriesController(ArchiveDbContext db) : Controller
     private Task<ArchiveIndexEntry?> FindAsync(Guid id, CancellationToken ct) =>
         db.ArchiveIndexEntries.Include(a => a.ArchiveItem).FirstOrDefaultAsync(a => a.Id == id, ct);
 
-    private async Task<IActionResult> FormAsync(ArchiveIndexEntryCreateInput model, CancellationToken ct)
+    private async Task<IActionResult> FormAsync(ArchiveIndexEntryCreateInput model, bool fromItem, CancellationToken ct)
     {
-        ViewBag.Items = await ArchiveFormSupport.ItemsAsync(HttpContext, db, model.ArchiveItemId, ct);
+        if (!await this.ItemFieldAsync(db, model.ArchiveItemId, fromItem, ct))
+            return NotFound();
         return View(nameof(Create), model);
     }
 

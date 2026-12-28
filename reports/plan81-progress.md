@@ -21,8 +21,18 @@ The specification is `docs/acceptance-plans/execution/PLAN-81-AGENT-PROMPT.md` (
 
 ## Exact next step
 
-P5 step 1 (P-12): the index `(TenantId, CreatedAt)`, the filter object and the state's one expression, the paged list, the lookup controller and
-the picker `archive-item` in place of `_ArchiveItemField`'s capped select, the item's page, «ملف الموظف الأرشيفي», pages for the other lists.
+P5 step 2 (P-13): `ArchiveEmployeeLinks` (request, decide), «تحتاج ربطاً يدوياً» with its menu link, the request from an item's page, the
+two-person rule on the page and by a post, and its tests.
+
+## P5 — what was built, and why so
+
+- `ArchiveItemSearch` holds the search and the one state expression; the list, the filter, the item's page and the export read it. The state is
+  spliced into the row's projection, so it is one SQL expression and not two that may drift.
+- The text is looked for with `Contains`: Npgsql escapes `%`, `_` and `\`. The days are the user's calendar's.
+- The picker's lookup searches the reference and the title only: the picker itself filters what it shows by the option's text, so an item found by
+  a keyword would come back and stay hidden. The list searches the index entries too.
+- `fromItem` is what sends a saved form back to the item's page; a form opened from its own list goes back there as before.
+- The item's page prints an event's evidence only where a person wrote it (a hold's reason, a disposal's note).
 
 ## P4 — what was built, and why so
 
@@ -124,6 +134,9 @@ or a page's title, no card id on a page.
 
 - Defects seen for later: `AcHcm31CompetitionTests` 31e's flake (above); `Sep063RehireRulesTests.A_rehire_enables_only_the_login_*` failed once
   with four test jobs running (the harness's second of silence again) and passed three times out of three alone — watch it in P7's whole run.
+- `HrQuestPdfBootstrap.EnsureInitialized` raises its flag before it sets the licence and the fonts: a second thread that comes between the two makes
+  a PDF without them (`ArabicPdfGenerationTests.AssetHandoverPdfService_*` failed once so, beside another PDF class; three runs alone passed).
+  The services call it at their start, so no user meets it; not this plan's code. A task of its own.
 
 ## Stood still
 

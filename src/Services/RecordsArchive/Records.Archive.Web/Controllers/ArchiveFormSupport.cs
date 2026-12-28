@@ -1,6 +1,5 @@
 using System.Security.Claims;
 using HRManagement.ServiceDefaults;
-using HRManagement.SharedKernel.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
@@ -36,10 +35,22 @@ internal static class ArchiveFormSupport
         (await controller.HttpContext.RequestServices.GetRequiredService<IAuthorizationService>()
             .AuthorizeAsync(controller.User, HrManagementPolicies.FileStorageWrite)).Succeeded;
 
-    public static async Task<SelectList> ItemsAsync(HttpContext http, ArchiveDbContext db, Guid? selected, CancellationToken ct)
+    /// <summary>
+    /// PLAN-81 (P-12): the form's item: the picker with the item chosen so far, or — when the form was opened from an item's page — that item,
+    /// fixed. False when the page names an item that is not there.
+    /// </summary>
+    public static async Task<bool> ItemFieldAsync(this Controller controller, ArchiveDbContext db, Guid? itemId, bool fromItem, CancellationToken ct)
     {
-        var items = await (await db.ArchiveItems.AsNoTracking().InOrgScopeAsync(http, db)).OrderByDescending(i => i.Id == selected).ThenByDescending(i => i.CreatedAt)
-            .Take(SearchFilterBase.LookupMaxPageSize).Select(i => new { i.Id, Text = i.ReferenceNumber + " — " + i.Title }).ToListAsync(ct);
-        return new SelectList(items, "Id", "Text", selected);
+        var text = itemId is null
+            ? null
+            : await db.ArchiveItems.Where(i => i.Id == itemId).Select(i => i.ReferenceNumber + " — " + i.Title).FirstOrDefaultAsync(ct);
+        controller.ViewBag.ArchiveItemId = text is null ? null : itemId;
+        controller.ViewBag.ArchiveItemText = text;
+        controller.ViewBag.FromItem = fromItem;
+        return text is not null || !fromItem;
     }
+
+    /// <summary>A form opened from an item's page returns there.</summary>
+    public static IActionResult AfterCreate(this Controller controller, bool fromItem, Guid itemId, IActionResult otherwise) =>
+        fromItem ? controller.RedirectToAction(nameof(ArchiveItemsController.Details), "ArchiveItems", new { id = itemId }) : otherwise;
 }

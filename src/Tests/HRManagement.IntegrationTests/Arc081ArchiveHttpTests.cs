@@ -15,6 +15,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Moq;
 using Records.Archive.Domain.Entities;
 using Records.Archive.Domain.Enums;
+using Records.Archive.Domain.Services;
 using Records.Archive.Infrastructure.Data;
 using Records.Archive.Infrastructure.OrgScope;
 using Records.Archive.Infrastructure.Services;
@@ -200,6 +201,145 @@ public sealed class Arc081ArchiveHttpTests(PostgreSqlFixture fixture, ITestOutpu
         await Db(db => db.EmployeeOrgUnitSnapshots.Where(s => s.EmployeeId == his1).ExecuteUpdateAsync(s => s.SetProperty(e => e.PrimaryOrgUnitId, host.ForeignUnit)));
         Assert.Equal(HttpStatusCode.NotFound, (await branch.GetAsync($"/ArchiveItems/Details/{made.Id}")).StatusCode);
         Assert.Equal(host.OwnUnit, await Db(db => db.ArchiveItems.Where(i => i.Id == made.Id).Select(i => i.OrgUnitId!.Value).SingleAsync()));
+    }
+
+    private static int Total(string html) => int.Parse(Regex.Match(html, "data-archive-total[^>]*>(\\d+)<").Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+
+    private static List<string> Listed(string html) => Regex.Matches(html, "data-archive-item=\"([^\"]+)\"").Select(m => m.Groups[1].Value).ToList();
+
+    [SkippableFact]
+    public async Task The_archive_is_searched_and_paged_without_a_ceiling_and_a_branch_clerk_counts_his_branch_alone()
+    {
+        Skip.IfNot(RealInfra.IsEnabled);
+        await using var host = await HostAsync();
+        using var central = host.Central();
+        using var branch = host.Restricted();
+        var (own, foreign) = host.Records[typeof(EmployeeOrgUnitSnapshot)];
+        var personnel = new DocumentClassification { TenantId = Tenant, Code = "PERS", NameAr = "ملفات الموظفين", RetentionYears = 30 };
+        var start = new DateTime(2020, 1, 1, 9, 0, 0, DateTimeKind.Utc);
+        var items = Enumerable.Range(1, 130).Select(n => new ArchiveItem
+        {
+            TenantId = Tenant,
+            Title = $"قرار اعتماد إجازة — {n}",
+            ReferenceNumber = $"ARC-LEAVE-2020-{n:D5}",
+            EmployeeId = n % 2 == 0 ? own : foreign,
+            ClassificationId = n % 4 == 0 ? personnel.Id : null,
+            SourceType = "leave-approval",
+            SourceId = Guid.NewGuid(),
+            CreatedAt = start.AddDays(n)
+        }).ToList();
+        await host.WithDbAsync(async db =>
+        {
+            db.Add(personnel);
+            db.AddRange(items);
+            db.Add(new ArchiveIndexEntry { TenantId = Tenant, ArchiveItemId = items[1].Id, Keywords = "كلمة نادرة", Summary = "Rare Summary" });
+            return await db.SaveChangesAsync();
+        });
+        string First(HttpClient _) => items[0].Id.ToString();
+
+        // 132 items (two of the seed): the oldest is on the last page, and its reference finds it alone, in any letter case.
+        var page = await PageAsync(central, "/ArchiveItems");
+        Assert.Equal((132, 25), (Total(page), Listed(page).Count));
+        Assert.DoesNotContain(First(central), page);
+        Assert.Contains(First(central), await PageAsync(central, "/ArchiveItems?page=6"));
+        Assert.Equal([First(central)], Listed(await PageAsync(central, "/ArchiveItems?SearchTerm=arc-leave-2020-00001")));
+        Assert.Equal([items[1].Id.ToString()], Listed(await PageAsync(central, "/ArchiveItems?SearchTerm=" + Uri.EscapeDataString("نادرة"))));
+        Assert.Equal([items[1].Id.ToString()], Listed(await PageAsync(central, "/ArchiveItems?SearchTerm=rare")));
+        Assert.Equal(0, Total(await PageAsync(central, "/ArchiveItems?SearchTerm=%25")));
+
+        // The filters stay in the pages' links.
+        var filtered = WebUtility.HtmlDecode(await PageAsync(central, $"/ArchiveItems?SourceType=leave-approval&EmployeeId={own}&State=Kept"));
+        Assert.Equal(65, Total(filtered));
+        var next = Regex.Match(filtered, "hr-pagination-next\" href=\"([^\"]+)\"").Groups[1].Value;
+        Assert.Contains("SourceType=leave-approval", next);
+        Assert.Contains($"EmployeeId={own}", next);
+        Assert.Equal((65, 25), (Total(await PageAsync(central, next)), Listed(await PageAsync(central, next)).Count));
+
+        // The employee's file: all his items, newest first, with a count per class.
+        var file = WebUtility.HtmlDecode(await PageAsync(central, $"/ArchiveItems/EmployeeFile?employeeId={own}"));
+        Assert.Equal(66, Total(file));
+        Assert.Contains(">ملفات الموظفين: 32<", file);
+        Assert.Contains(">بلا تصنيف: 34<", file);
+        Assert.Equal(items[129].Id.ToString(), Listed(file)[1]);
+
+        // A branch clerk: his branch's items, totals, file and picker alone.
+        var his = await PageAsync(branch, "/ArchiveItems");
+        Assert.Equal(66, Total(his));
+        Assert.Equal(0, Total(await PageAsync(branch, "/ArchiveItems?SearchTerm=ARC-LEAVE-2020-00001")));
+        Assert.Equal(HttpStatusCode.NotFound, (await branch.GetAsync($"/ArchiveItems?EmployeeId={foreign}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await branch.GetAsync($"/ArchiveItems/EmployeeFile?employeeId={foreign}")).StatusCode);
+        foreach (var (client, expected) in new[] { (central, 1), (branch, 0) })
+        {
+            using var found = System.Text.Json.JsonDocument.Parse(await PageAsync(client, "/api/lookup/archive-items?q=arc-leave-2020-00001"));
+            Assert.Equal(expected, found.RootElement.GetProperty("items").GetArrayLength());
+            Assert.False(found.RootElement.GetProperty("hasMore").GetBoolean());
+            if (expected == 1)
+                Assert.Equal((First(central), "ARC-LEAVE-2020-00001", items[0].Title), (found.RootElement.GetProperty("items")[0].GetProperty("id").GetString(),
+                    found.RootElement.GetProperty("items")[0].GetProperty("label").GetString(), found.RootElement.GetProperty("items")[0].GetProperty("sublabel").GetString()));
+        }
+
+        using (var all = System.Text.Json.JsonDocument.Parse(await PageAsync(central, "/api/lookup/archive-items?pageSize=500")))
+            Assert.Equal((50, true), (all.RootElement.GetProperty("items").GetArrayLength(), all.RootElement.GetProperty("hasMore").GetBoolean()));
+    }
+
+    [SkippableFact]
+    public async Task An_items_page_shows_all_it_holds_and_its_four_buttons_return_to_it()
+    {
+        Skip.IfNot(RealInfra.IsEnabled);
+        await using var host = await HostAsync();
+        using var client = host.Central();
+        var item = host.Records[typeof(ArchiveItem)].Own;
+        var employee = host.Records[typeof(EmployeeOrgUnitSnapshot)].Own;
+        await host.WithDbAsync(async db =>
+        {
+            var kept = await db.Set<ArchiveItem>().SingleAsync(i => i.Id == item);
+            var decisions = new DocumentClassification { TenantId = Tenant, Code = "ADM", NameAr = "قرارات إدارية", RetentionYears = 10 };
+            db.Add(decisions);
+            kept.ClassificationId = decisions.Id;
+            kept.SourceType = "leave-approval";
+            kept.SourceId = Guid.NewGuid();
+            db.Add(new CustodyEvent { TenantId = Tenant, ArchiveItemId = item, Action = "SomethingNew", EvidenceRef = "raw:evidence", OccurredAt = DateTime.UtcNow });
+            db.AddRange(ArchiveChecklistDefaults.CreateFor(item));
+            return await db.SaveChangesAsync();
+        });
+
+        // Each button opens its form with the item fixed, and the saved form is back on the item's page.
+        var details = $"/ArchiveItems/Details/{item}";
+        var page = await PageAsync(client, details);
+        async Task ByButtonAsync(string controller, params (string, string?)[] members)
+        {
+            var form = $"/{controller}/Create?archiveItemId={item}";
+            Assert.Contains($"href=\"{form}\"", page);
+            var html = await PageAsync(client, form);
+            Assert.Contains("name=\"fromItem\" value=\"true\"", html);
+            Assert.DoesNotContain("data-hr-picker=\"archive-item\"", html);
+            var token = WebUtility.HtmlDecode(Regex.Match(html, "<input[^>]*name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"").Groups[1].Value);
+            var fields = members.Append(("ArchiveItemId", item.ToString())).Append(("fromItem", "true")).Append(("__RequestVerificationToken", token))
+                .Select(m => new KeyValuePair<string, string>(m.Item1, m.Item2!));
+            using var saved = await client.PostAsync($"/{controller}/Create", new FormUrlEncodedContent(fields));
+            Assert.Equal((HttpStatusCode.Redirect, details), (saved.StatusCode, saved.Headers.Location?.ToString()));
+        }
+
+        await ByButtonAsync("DigitalFileRecords", ("FileId", Guid.NewGuid().ToString()));
+        await ByButtonAsync("PhysicalFileRecords", ("BoxNumber", "صندوق 77"));
+        await ByButtonAsync("ArchiveIndexEntries", ("Keywords", "كلمة جديدة"));
+        await ByButtonAsync("LoanRecords", ("Borrower", "الشؤون القانونية"), ("LoanDate", "2027-01-02"), ("DueDate", "2099-01-02"));
+        Assert.Contains("data-hr-picker=\"archive-item\"", await PageAsync(client, "/LoanRecords/Create"));
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/LoanRecords/Create?archiveItemId={Guid.NewGuid()}")).StatusCode);
+
+        page = WebUtility.HtmlDecode(await PageAsync(client, details));
+        foreach (var shown in new[]
+                 {
+                     "قرارات إدارية", "اعتماد إجازة", $"data-hr-employee-id=\"{employee}\"", "معار", Clean, "صندوق 77", "كلمة جديدة", "الشؤون القانونية",
+                     "أُدخل إلى الأرشيف", "أُضيف ملف رقمي", ArchiveCustodyActions.OtherAr, "مُدخَل"
+                 })
+            Assert.Contains(shown, page);
+        // An action this release does not know is named, not printed; nor is a technical evidence.
+        Assert.DoesNotContain(">SomethingNew<", page);
+        Assert.DoesNotContain("raw:evidence", page);
+        // Every list of the module opens, a page at a time.
+        foreach (var list in new[] { "LoanRecords", "PhysicalFileRecords", "DigitalFileRecords", "ArchiveIndexEntries", "DocumentClassifications" })
+            Assert.DoesNotContain("لا توجد", await PageAsync(client, "/" + list));
     }
 
     [SkippableFact]

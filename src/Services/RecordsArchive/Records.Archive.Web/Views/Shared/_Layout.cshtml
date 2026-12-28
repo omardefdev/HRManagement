@@ -8,6 +8,7 @@
 @section SidebarItems {
     <li class="nav-header">الأرشيف والملفات</li>
     <li class="nav-item"><a asp-controller="ArchiveItems" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-archive"></i><p>عناصر الأرشيف</p></a></li>
+    <li class="nav-item"><a asp-controller="ArchiveItems" asp-action="EmployeeFile" class="nav-link"><i class="nav-icon fas fa-user"></i><p>ملف الموظف الأرشيفي</p></a></li>
     @if (central)
     {
         <li class="nav-item"><a asp-controller="DocumentClassifications" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-tags"></i><p>تصنيفات الوثائق</p></a></li>

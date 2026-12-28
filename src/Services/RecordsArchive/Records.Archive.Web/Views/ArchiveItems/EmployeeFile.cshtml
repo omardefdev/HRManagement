@@ -1,0 +1,38 @@
+@model ArchiveEmployeeFilePage
+@{ ViewData["Title"] = "ملف الموظف الأرشيفي"; }
+<div class="card mb-3">
+    <div class="card-body">
+        <form asp-action="EmployeeFile" method="get" class="row g-2 align-items-end">
+            <div class="col-md-6">
+                <label for="employeeId" class="form-label">الموظف</label>
+                <select name="employeeId" id="employeeId" class="form-select" data-hr-picker="employee" data-placeholder="ابحث عن موظف...">
+                    <option value="">— اختر —</option>
+                    @if (Model.EmployeeId is { } chosen)
+                    {
+                        <option value="@chosen" selected="selected">الموظف المختار</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2"><button type="submit" class="btn btn-primary">عرض الملف</button></div>
+        </form>
+    </div>
+</div>
+@if (Model.EmployeeId is null)
+{
+    <partial name="_HrEmptyState" model="@("اختر موظفاً لعرض كل عناصره في الأرشيف.")" />
+}
+else
+{
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title mb-2">@Html.HrEmployeeName(Model.EmployeeId) — <span data-archive-total>@Model.Items.TotalCount</span> عنصر</h3>
+            <div class="d-flex flex-wrap gap-2 w-100">
+                @foreach (var c in Model.Classes)
+                {
+                    <span class="badge bg-secondary" data-archive-class-count="@c.Count">@(c.ClassNameAr ?? "بلا تصنيف"): @c.Count</span>
+                }
+            </div>
+        </div>
+        <partial name="_ArchiveItemTable" model="Model.Items" />
+    </div>
+}
