@@ -159,7 +159,7 @@ public class AcArc81ArchivingTests
 
             // HR.Core is still down: the page needs nothing of it but the names.
             using var reader = await ScreenSession.OpenAsync(Maker, s.Recorder);
-            waited = await WaitedAsync(reader, leave.Transaction);
+            waited = await WaitedAsync(reader, "waiting", leave.Transaction);
             Assert.Matches("^[0-9]+ (ساعة|يوم)$", waited);
         }
         finally
@@ -178,14 +178,15 @@ public class AcArc81ArchivingTests
         var archived = await ArchivedTransactionAsync(leave.Transaction);
         var item = await SingleItemAsync("leave-approval", leave.Id);
         Assert.Equal(item.Reference, archived.Reference);
-        Assert.Null(await FindWaitingAsync(maker, leave.Transaction));
+        using (var after = await ScreenSession.OpenAsync(Maker, s.Recorder))
+            Assert.Null(await FindWaitingAsync(after, "archived", leave.Transaction));
 
         // The parked message goes back to its queue: the archive finds the item and answers with the same reference.
-        Assert.Equal(1, await MoveOwnBackAsync(LeaveQueue, leave.Id));
-        Assert.True(await PollAsync(async () => await CountInAsync(LeaveQueue) == 0, Window, TimeSpan.FromSeconds(5)), "The moved message was not read.");
+        var parked = Assert.Single(await MoveOwnBackAsync(LeaveQueue, leave.Id));
+        Assert.True(await PollAsync(async () => await ReceivedAsync(Archive, parked) > 0, Window), "The moved message was not read.");
         await Task.Delay(TimeSpan.FromSeconds(10));
-        var after = await SingleItemAsync("leave-approval", leave.Id);
-        Assert.Equal((item.Id, item.Reference), (after.Id, after.Reference));
+        var again = await SingleItemAsync("leave-approval", leave.Id);
+        Assert.Equal((item.Id, item.Reference), (again.Id, again.Reference));
         Assert.Equal(("Archived", item.Reference), await TransactionAsync(leave.Transaction));
         var history = await ArchivedRowsAsync(leave.Transaction);
         Assert.Single(history);
@@ -202,7 +203,7 @@ public class AcArc81ArchivingTests
                holds anything of this leave.
             """);
         await s.AuditAsync(leave.Transaction);
-        s.Checks(new { leave, waited, item, archived, history, left });
+        s.Checks(new { leave, waited, item, archived = new { archived.State, archived.Reference }, history, parked, left });
         s.Recorder.WriteResult("Pass");
     }
 
@@ -278,7 +279,7 @@ public class AcArc81ArchivingTests
             4. A digital item made by the form, with a class and no reference → ARC-GEN-….
             5. A reference and an employee of agency B find nothing; the address of one of its items answers 404.
             """);
-        s.Checks(new { oldestReference, keyword, file, recorded, proof, made, otherAgency });
+        s.Checks(new { oldestReference, searchTerm = keyword, file, recorded, proof, made, otherAgency });
         s.Recorder.WriteResult("Pass");
     }
 
@@ -354,20 +355,19 @@ public class AcArc81ArchivingTests
         var s = await StartAsync("81e", "The inventory of more than five hundred items exported in the background, its lines the list's total and its heading Arabic; the branch's clerk exports his branch's items alone; another user's job is 404",
             Archivist, BranchArchivist);
         var (inside, outside) = await TwoBranchesLeavesAsync("81e");
-        using var archivist = await ScreenSession.OpenAsync(Archivist, s.Recorder);
-        using var clerk = await ScreenSession.OpenAsync(BranchArchivist, s.Recorder);
-
         const string seeded = "وثيقة أرشيفية";
-        var total = Total(await SearchAsync(archivist, "list", seeded));
+        int total, branchTotal;
+        using (var lists = await ScreenSession.OpenAsync(Archivist, s.Recorder))
+            total = Total(await SearchAsync(lists, "list", seeded));
+        using (var lists = await ScreenSession.OpenAsync(BranchArchivist, s.Recorder))
+            branchTotal = Total(await lists.GetAsync("branch-approvals", $"{Items}?SourceType=leave-approval"));
         Assert.True(total > 500, $"The filter finds {total} items: the scenario needs more than five hundred.");
         s.Before(new { total, inside = inside.Item.Reference, outside = outside.Item.Reference });
-        var (job, lines) = await ExportAsync(archivist, "inventory", new Dictionary<string, string> { ["SearchTerm"] = seeded });
+        var (job, lines) = await ExportAsync(s, Archivist, "inventory", new Dictionary<string, string> { ["SearchTerm"] = seeded });
         Assert.Equal(InventoryHeading, lines[0]);
         Assert.Equal(total, lines.Count - 1);
 
-        var branchFilter = new Dictionary<string, string> { ["SourceType"] = "leave-approval" };
-        var branchTotal = Total(await clerk.GetAsync("branch-list", $"{Items}?SourceType=leave-approval"));
-        var (branchJob, branchLines) = await ExportAsync(clerk, "branch-inventory", branchFilter);
+        var (branchJob, branchLines) = await ExportAsync(s, BranchArchivist, "branch-inventory", new Dictionary<string, string> { ["SourceType"] = "leave-approval" });
         var references = branchLines.Skip(1).Select(l => l.Split(',')[0].Trim('"')).ToList();
         var ofTheBranch = await BranchItemsAsync();
         Assert.Equal(InventoryHeading, branchLines[0]);
@@ -377,6 +377,8 @@ public class AcArc81ArchivingTests
         Assert.Empty(references.Except(ofTheBranch, StringComparer.Ordinal));
 
         // Another user's job is nobody's.
+        using var archivist = await ScreenSession.OpenAsync(Archivist, s.Recorder);
+        using var clerk = await ScreenSession.OpenAsync(BranchArchivist, s.Recorder);
         var others = new
         {
             clerkReadsTheArchivists = (int)(await clerk.GetAsync("another-job", $"{ExportJobs}/{job:D}")).Status,
@@ -447,6 +449,12 @@ public class AcArc81ArchivingTests
     /// <summary>An item as archive_db holds it; the ids as text, "none" where empty.</summary>
     private sealed record ArchivedItem(Guid Id, string Reference, string Employee, string Unit, string Class, string Years, string CreatedAt, string Title);
 
+    /// <summary>A leave published for the scenario, and its item.</summary>
+    private sealed record PublishedLeave(Guid Leave, ArchivedItem Item);
+
+    /// <summary>An item made by hand.</summary>
+    private sealed record MadeItem(Guid Id, string Reference);
+
     private const string StampFormat = "YYYY-MM-DD\"T\"HH24:MI:SS.US";
 
     private static Task<string> ReadAsync(string database, string sql) => SeparationJourney.ReadAsync(database, sql);
@@ -473,15 +481,15 @@ public class AcArc81ArchivingTests
     /// An approved leave of an employee of the first branch and one of another's, published as HR.Contracts publishes it (it knows neither
     /// transaction), far ahead of any other scenario's days; answered once each has its item.
     /// </summary>
-    private static async Task<((Guid Leave, ArchivedItem Item) Inside, (Guid Leave, ArchivedItem Item) Outside)> TwoBranchesLeavesAsync(string tag)
+    private static async Task<(PublishedLeave Inside, PublishedLeave Outside)> TwoBranchesLeavesAsync(string tag)
     {
-        async Task<(Guid, ArchivedItem)> ArchiveAsync(Guid employee)
+        async Task<PublishedLeave> ArchiveAsync(Guid employee)
         {
             var leave = Guid.NewGuid();
             var day = DateOnly.FromDateTime(AcceptanceLeaveBalances.LeaveStart(200));
             await AcceptanceMessagingHelper.PublishLeaveApprovedAsync(TenantA, employee, leave, day, day.AddDays(1), "Annual", $"{Ac}-{tag}");
             Assert.True(await PollAsync(async () => (await ItemsAsync("leave-approval", leave)).Count > 0, Window), $"{tag}: the published leave was not archived.");
-            return (leave, await SingleItemAsync("leave-approval", leave));
+            return new PublishedLeave(leave, await SingleItemAsync("leave-approval", leave));
         }
 
         return (await ArchiveAsync(AcceptanceSeedIds.EmpBr1Id), await ArchiveAsync(AcceptanceSeedIds.EmpBr2Id));
@@ -515,7 +523,7 @@ public class AcArc81ArchivingTests
     }
 
     /// <summary>A digital item made by the form, with a class and neither a reference nor an employee.</summary>
-    private static async Task<(Guid Id, string Reference)> MakeItemAsync(ScreenSession session, string step, string title)
+    private static async Task<MadeItem> MakeItemAsync(ScreenSession session, string step, string title)
     {
         var unique = $"{title} {Guid.NewGuid():N}"[..(title.Length + 9)];
         var classId = await ReadAsync(Archive, $"SELECT \"Id\" FROM \"DocumentClassifications\" WHERE \"TenantId\"='{TenantA:D}' AND \"Code\"='AGENCY-A-ADM';");
@@ -532,22 +540,25 @@ public class AcArc81ArchivingTests
         Assert.True(row != "none", $"The item was not saved: {(int)made.Status} {made.Alerts} {SeparationJourney.ValidationErrors(made.Html)}");
         var parts = row.Split('|');
         Assert.True(made.Says(parts[1]), $"The item's page does not say its reference {parts[1]}: {made.Alerts}");
-        return (Guid.Parse(parts[0]), parts[1]);
+        return new MadeItem(Guid.Parse(parts[0]), parts[1]);
     }
 
     /// <summary>An inventory asked for with the filter: 202 with the job, waited for, and its file's lines.</summary>
-    private static async Task<(Guid Job, List<string> Lines)> ExportAsync(ScreenSession session, string step, Dictionary<string, string> filter)
+    private static async Task<(Guid Job, List<string> Lines)> ExportAsync(Sep60Scenario s, string persona, string step, Dictionary<string, string> filter)
     {
-        var asked = await session.PostAsync(step, Items, "ui/records-archive/exports/inventory", filter);
+        using var asker = await ScreenSession.OpenAsync(persona, s.Recorder);
+        var asked = await asker.PostAsync(step, Items, "ui/records-archive/exports/inventory", filter);
         Assert.True(asked.Status == HttpStatusCode.Accepted, $"The export answered {(int)asked.Status}: {asked.Alerts}");
         using var accepted = JsonDocument.Parse(asked.Html);
         var job = accepted.RootElement.GetProperty("jobId").GetGuid();
         Task<string> StateAsync() => ReadAsync(Archive, $"SELECT \"Status\" || '|' || \"ProcessedCount\" || '|' || coalesce(\"Error\", '') FROM \"ExportJobs\" WHERE \"Id\"='{job:D}';");
         Assert.True(await PollAsync(async () => (await StateAsync()).Split('|')[0] is "Completed" or "Failed", Window), $"The export did not end: {await StateAsync()}");
         Assert.StartsWith("Completed|", await StateAsync(), StringComparison.Ordinal);
-        using (var status = JsonDocument.Parse((await session.GetAsync($"{step}-status", $"{ExportJobs}/{job:D}")).Html))
+        // The wait may outlive the first session's token.
+        using var reader = await ScreenSession.OpenAsync(persona, s.Recorder);
+        using (var status = JsonDocument.Parse((await reader.GetAsync($"{step}-status", $"{ExportJobs}/{job:D}")).Html))
             Assert.True(status.RootElement.GetProperty("hasResult").GetBoolean(), "The job's status says it has no result.");
-        var file = await session.GetAsync($"{step}-file", $"{ExportJobs}/{job:D}/download");
+        var file = await reader.GetAsync($"{step}-file", $"{ExportJobs}/{job:D}/download");
         Assert.Equal(HttpStatusCode.OK, file.Status);
         return (job, [.. file.Html.TrimStart('\uFEFF').Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.TrimEnd('\r'))]);
     }
@@ -555,6 +566,9 @@ public class AcArc81ArchivingTests
     // ------------------------------------------------------------------------------------------------------------------------------ the leaves
 
     private sealed record LeaveCase(Guid Id, Guid Employee, Guid Transaction);
+
+    /// <summary>A move to Archived in a transaction's history.</summary>
+    private sealed record ArchivedRow(string At, string Reason);
 
     /// <summary>
     /// A two-day annual leave recorded on its page for the agency's employee with the most days left in its year, and no leave of his on its days.
@@ -610,20 +624,20 @@ public class AcArc81ArchivingTests
     }
 
     /// <summary>The history's moves to Archived: when, and why.</summary>
-    private static async Task<IReadOnlyList<(string At, string Reason)>> ArchivedRowsAsync(Guid transaction)
+    private static async Task<IReadOnlyList<ArchivedRow>> ArchivedRowsAsync(Guid transaction)
     {
         var rows = await ReadAsync(Contracts,
             $"SELECT coalesce(string_agg(to_char(\"CreatedAt\" AT TIME ZONE 'UTC', '{StampFormat}') || '|' || coalesce(\"Reason\", ''), E'\\n'), '') FROM \"ServiceTransactionStateHistories\" " +
             $"WHERE \"TransactionId\"='{transaction:D}' AND \"ToState\"='Archived' AND \"FromState\"<>'Archived';");
-        return [.. rows.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(r => r.Split('|', 2)).Select(p => (p[0], p[1]))];
+        return [.. rows.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(r => r.Split('|', 2)).Select(p => new ArchivedRow(p[0], p[1]))];
     }
 
     /// <summary>The transaction's row on «بانتظار الأرشفة» (the view of all), page after page; null where it is on none.</summary>
-    private static async Task<string?> FindWaitingAsync(ScreenSession session, Guid transaction)
+    private static async Task<string?> FindWaitingAsync(ScreenSession session, string step, Guid transaction)
     {
         for (var number = 1; ; number++)
         {
-            var page = await session.GetAsync($"waiting-{number}", $"{Waiting}&page={number}");
+            var page = await session.GetAsync($"{step}-{number}", $"{Waiting}&page={number}");
             Assert.True(page.Status == HttpStatusCode.OK, $"The page of what waits answered {(int)page.Status}");
             var row = Regex.Match(page.Html, $@"<tr data-transaction=""{transaction:D}"">(?<row>.*?)</tr>", RegexOptions.Singleline | RegexOptions.IgnoreCase);
             if (row.Success)
@@ -634,9 +648,9 @@ public class AcArc81ArchivingTests
     }
 
     /// <summary>How long the page says the transaction has waited.</summary>
-    private static async Task<string> WaitedAsync(ScreenSession session, Guid transaction)
+    private static async Task<string> WaitedAsync(ScreenSession session, string step, Guid transaction)
     {
-        var row = await FindWaitingAsync(session, transaction);
+        var row = await FindWaitingAsync(session, step, transaction);
         Assert.True(row is not null, "The transaction is not on «بانتظار الأرشفة».");
         return Regex.Matches(row!, "<td>(?<cell>[^<]*)</td>").Last().Groups["cell"].Value.Trim();
     }
@@ -677,15 +691,21 @@ public class AcArc81ArchivingTests
         return [.. taken.Where(m => Names(m, id)).Select(m => (Body(m), Fault(m)))];
     }
 
-    /// <summary>As an operator replays a parked message, and AC-INT-37d: the scenario's own back to its consumer's queue, its headers kept.</summary>
-    private static async Task<int> MoveOwnBackAsync(string queue, Guid id)
+    /// <summary>
+    /// As an operator replays a parked message, and AC-INT-37d: the scenario's own back to its consumer's queue, its headers kept; the ids of
+    /// the messages moved.
+    /// </summary>
+    private static async Task<List<Guid>> MoveOwnBackAsync(string queue, Guid id)
     {
-        var moved = 0;
+        var moved = new List<Guid>();
         foreach (var message in await GetAsync(Error(queue), "ack_requeue_false"))
         {
             var own = Names(message, id);
             await PutAsync(own ? queue : Error(queue), message);
-            moved += own ? 1 : 0;
+            if (!own)
+                continue;
+            using var envelope = JsonDocument.Parse(Body(message));
+            moved.Add(envelope.RootElement.GetProperty("messageId").GetGuid());
         }
 
         return moved;

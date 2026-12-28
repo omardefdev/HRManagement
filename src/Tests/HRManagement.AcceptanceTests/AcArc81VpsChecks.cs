@@ -58,7 +58,7 @@ public partial class AcOps36VpsBootTests
     [SkippableFact]
     public void AC_ARC_81_vps_the_three_migrations_ran_and_the_archive_knows_every_unit()
     {
-        var recorder = StartArc81("migrations", "Demo server, read: the archive's two migrations and HR.Contracts' one are in their histories; the archive holds as many units of the default agency as HR.Core");
+        var recorder = StartArc81("migrations", "Demo server, read: the archive's two migrations and HR.Contracts' one are in their histories; the archive holds as many units as HR.Core, of every agency");
         const string history = "select count(*) from \"__EFMigrationsHistory\" where \"MigrationId\" like '%ARC081%'";
         var archive = Sql("archive_db", history).Single();
         var contracts = Sql("hr_contracts_db", history).Single();

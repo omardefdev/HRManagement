@@ -1,5 +1,6 @@
 using HRManagement.ServiceDefaults.Tenancy;
 using Records.Archive.Domain.Entities;
+using Records.Archive.Domain.Services;
 using HRManagement.ServiceDefaults;
 using HRManagement.SharedKernel.Entities;
 using HRManagement.SharedKernel.Tenancy;
@@ -131,7 +132,7 @@ public class ArchiveDbContext : TenantAwareDbContext
         modelBuilder.Entity<CustodyEvent>(entity =>
         {
             entity.Property(e => e.Action).HasMaxLength(64);
-            entity.Property(e => e.EvidenceRef).HasMaxLength(256);
+            entity.Property(e => e.EvidenceRef).HasMaxLength(ArchiveEvidenceRules.EvidenceMaxLength);
             entity.HasIndex(e => new { e.ArchiveItemId, e.OccurredAt });
         });
 

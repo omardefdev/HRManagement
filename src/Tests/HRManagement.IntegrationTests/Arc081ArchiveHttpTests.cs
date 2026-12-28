@@ -343,6 +343,25 @@ public sealed class Arc081ArchiveHttpTests(PostgreSqlFixture fixture, ITestOutpu
         // An action this release does not know is named, not printed; nor is a technical evidence.
         Assert.DoesNotContain(">SomethingNew<", page);
         Assert.DoesNotContain("raw:evidence", page);
+        // A reason longer than its evidence holds is refused with a message, and nothing is held; as long as it holds is kept.
+        var csrf = WebUtility.HtmlDecode(Regex.Match(page, "<input[^>]*name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"").Groups[1].Value);
+        async Task<string> HoldAsync(int length)
+        {
+            using var answer = await client.PostAsync("/ArchiveItems/PlaceLegalHold",
+                new FormUrlEncodedContent([new("id", item.ToString()), new("reason", new string('س', length)), new("__RequestVerificationToken", csrf)]));
+            Assert.Equal((HttpStatusCode.Redirect, details), (answer.StatusCode, answer.Headers.Location?.ToString()));
+            return WebUtility.HtmlDecode(await PageAsync(client, details));
+        }
+
+        Task<bool> HeldAsync() => host.WithDbAsync(db => db.Set<ArchiveItem>().Where(i => i.Id == item).Select(i => i.IsOnLegalHold).SingleAsync());
+        Assert.Contains(ArchiveEvidenceRules.TooLongMessage, await HoldAsync(ArchiveEvidenceRules.EvidenceMaxLength + 1));
+        Assert.False(await HeldAsync());
+        Assert.DoesNotContain(ArchiveEvidenceRules.TooLongMessage, await HoldAsync(ArchiveEvidenceRules.EvidenceMaxLength));
+        Assert.True(await HeldAsync());
+        // A value the filter cannot read is said, not passed over.
+        const string unread = "قيمة في التصفية غير صالحة";
+        Assert.Contains(unread, WebUtility.HtmlDecode(await PageAsync(client, "/ArchiveItems?From=nonsense")));
+        Assert.DoesNotContain(unread, WebUtility.HtmlDecode(await PageAsync(client, "/ArchiveItems?From=2020-01-01")));
         // Every list of the module opens, a page at a time.
         foreach (var list in new[] { "LoanRecords", "PhysicalFileRecords", "DigitalFileRecords", "ArchiveIndexEntries", "DocumentClassifications" })
             Assert.DoesNotContain("لا توجد", await PageAsync(client, "/" + list));

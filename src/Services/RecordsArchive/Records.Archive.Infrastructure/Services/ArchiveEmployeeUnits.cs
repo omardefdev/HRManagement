@@ -17,7 +17,8 @@ public readonly record struct ArchiveEmployeeUnit(bool IsKnown, Guid? OrgUnitId)
 
 /// <summary>
 /// PLAN-81 (P-6): an employee's unit from the archive's own snapshot. An employee it has none of — everybody hired before this release — is
-/// asked for once: HR.Core's by-ids lookup answers his unit, and the answer becomes his snapshot, in the caller's save.
+/// asked for once: HR.Core's by-ids lookup answers his unit, and the answer becomes his snapshot, in the caller's save. «No unit» is not kept as an
+/// answer: HR.Core may give him one with no message, so he is asked for again until he has one.
 /// </summary>
 public sealed class ArchiveEmployeeUnits(ArchiveDbContext db, IHrCoreLookupClient lookup)
 {
@@ -25,8 +26,8 @@ public sealed class ArchiveEmployeeUnits(ArchiveDbContext db, IHrCoreLookupClien
     {
         var snapshot = db.EmployeeOrgUnitSnapshots.Local.FirstOrDefault(s => s.EmployeeId == employeeId)
             ?? await db.EmployeeOrgUnitSnapshots.FirstOrDefaultAsync(s => s.EmployeeId == employeeId, ct);
-        if (snapshot is not null)
-            return new ArchiveEmployeeUnit(true, snapshot.PrimaryOrgUnitId);
+        if (snapshot?.PrimaryOrgUnitId is { } unit)
+            return new ArchiveEmployeeUnit(true, unit);
 
         HrCoreLookupItem? known;
         try
@@ -39,15 +40,12 @@ public sealed class ArchiveEmployeeUnits(ArchiveDbContext db, IHrCoreLookupClien
             throw new ArchiveEmployeeUnitUnavailableException(ex.GetType().Name, ex);
         }
 
-        if (known is null)
-            return new ArchiveEmployeeUnit(false, null);
+        if (known?.OrgUnitId is not { } answered)
+            return new ArchiveEmployeeUnit(known is not null || snapshot is not null, null);
 
-        db.EmployeeOrgUnitSnapshots.Add(new EmployeeOrgUnitSnapshot
-        {
-            EmployeeId = employeeId,
-            TenantId = db.CurrentTenantId ?? Guid.Empty,
-            PrimaryOrgUnitId = known.OrgUnitId
-        });
-        return new ArchiveEmployeeUnit(true, known.OrgUnitId);
+        if (snapshot is null)
+            db.EmployeeOrgUnitSnapshots.Add(snapshot = new EmployeeOrgUnitSnapshot { EmployeeId = employeeId, TenantId = db.CurrentTenantId ?? Guid.Empty });
+        snapshot.PrimaryOrgUnitId = answered;
+        return new ArchiveEmployeeUnit(true, answered);
     }
 }

@@ -47,7 +47,7 @@
             <form asp-action="PlaceLegalHold" method="post" class="d-inline">
                 @Html.AntiForgeryToken()
                 <input type="hidden" name="id" value="@item.Id" />
-                <input type="text" name="reason" placeholder="سبب الحجز" class="form-control form-control-sm d-inline-block w-auto" />
+                <input type="text" name="reason" maxlength="@ArchiveEvidenceRules.EvidenceMaxLength" placeholder="سبب الحجز" class="form-control form-control-sm d-inline-block w-auto" />
                 <button type="submit" class="btn btn-sm btn-warning">حجز قانوني</button>
             </form>
         }
@@ -115,7 +115,7 @@
             <form asp-action="CancelDisposalRequest" method="post" class="d-inline" data-hr-confirm="إلغاء طلب الإتلاف؟" data-hr-confirm-variant="danger">
                 @Html.AntiForgeryToken()
                 <input type="hidden" name="id" value="@item.Id" />
-                <input type="text" name="reason" class="form-control form-control-sm d-inline-block w-auto" placeholder="سبب الإلغاء" />
+                <input type="text" name="reason" maxlength="@ArchiveEvidenceRules.EvidenceMaxLength" class="form-control form-control-sm d-inline-block w-auto" placeholder="سبب الإلغاء" />
                 <button type="submit" class="btn btn-sm btn-outline-secondary">إلغاء الطلب</button>
             </form>
         }
@@ -125,7 +125,7 @@
                 @Html.AntiForgeryToken()
                 <input type="hidden" name="id" value="@item.Id" />
                 <div class="col-md-4">
-                    <input type="text" name="method" class="form-control" placeholder="ملاحظة الطلب" />
+                    <input type="text" name="method" maxlength="@ArchiveEvidenceRules.EvidenceMaxLength" class="form-control" placeholder="ملاحظة الطلب" />
                 </div>
                 <div class="col-md-2">
                     <button type="submit" class="btn btn-outline-danger w-100">طلب إتلاف</button>

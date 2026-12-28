@@ -142,6 +142,13 @@ public static class ArchiveRetentionRules
 
 public static class ArchiveEvidenceRules
 {
+    /// <summary>What a custody event's evidence holds; a person's reason goes there word for word.</summary>
+    public const int EvidenceMaxLength = 256;
+
+    public const string TooLongMessage = "النص أطول من 256 حرفاً. اختصره ثم أعد الإرسال.";
+
+    public static bool IsTooLong(string? text) => text is { Length: > EvidenceMaxLength };
+
     public static CustodyEvent CreateCustody(Guid archiveItemId, string action, string? evidence, Guid? actor) =>
         new()
         {

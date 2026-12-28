@@ -3,6 +3,7 @@ using HRManagement.MessageContracts.Events;
 using HRManagement.ServiceDefaults;
 using HRManagement.ServiceDefaults.CodeGeneration;
 using HRManagement.SharedKernel.CodeGeneration;
+using HRManagement.SharedKernel.Entities;
 using HRManagement.TestSupport.Archive;
 using HRManagement.TestSupport.CodeGeneration;
 using HRManagement.TestSupport.Integration;
@@ -225,6 +226,57 @@ public sealed class Arc081IngestionTests : IDisposable
         var item = await _db.ArchiveItems.SingleAsync(i => i.EmployeeId == stranger);
         Assert.Null(item.OrgUnitId);
         Assert.False(await _db.EmployeeOrgUnitSnapshots.AnyAsync(s => s.EmployeeId == stranger));
+    }
+
+    [Fact]
+    public async Task No_unit_is_not_kept_as_an_answer_so_the_unit_he_is_given_later_is_found()
+    {
+        // Two employees HR.Core knows without a unit: one the archive never met, one it met at his creation.
+        var met = Guid.NewGuid();
+        _lookup.Know(_employee, "موظف").Know(met, "موظف");
+        _db.EmployeeOrgUnitSnapshots.Add(new EmployeeOrgUnitSnapshot { EmployeeId = met });
+        await _db.SaveChangesAsync();
+        Task ArchiveAsync(Guid employee) =>
+            Ingestion.ArchiveSourceAsync(new ArchiveSourceEvent("leave-approval", Guid.NewGuid(), employee, Day, "test"), Mock.Of<IPublishEndpoint>(), default);
+        foreach (var employee in new[] { _employee, met })
+        {
+            await ArchiveAsync(employee);
+            Assert.Null((await _db.ArchiveItems.SingleAsync(i => i.EmployeeId == employee)).OrgUnitId);
+        }
+
+        Assert.False(await _db.EmployeeOrgUnitSnapshots.AnyAsync(s => s.EmployeeId == _employee));
+
+        // HR.Core gives both a unit on its form, which publishes nothing: the next event finds it.
+        _lookup.Know(_employee, "موظف", Unit).Know(met, "موظف", Unit);
+        foreach (var employee in new[] { _employee, met })
+        {
+            await ArchiveAsync(employee);
+            Assert.Equal(1, await _db.ArchiveItems.CountAsync(i => i.EmployeeId == employee && i.OrgUnitId == Unit));
+            Assert.Equal(Unit, (await _db.EmployeeOrgUnitSnapshots.SingleAsync(s => s.EmployeeId == employee)).PrimaryOrgUnitId);
+        }
+    }
+
+    [Fact]
+    public async Task The_archives_snapshots_follow_a_creation_a_transfer_and_a_units_change_and_an_item_keeps_its_own_unit()
+    {
+        var (first, second) = (Guid.NewGuid(), Guid.NewGuid());
+        await ConsumeAsync(new EmployeeCreatedConsumer(_db), Mock.Of<IEmployeeCreated>(m => m.EmployeeId == _employee && m.PrimaryOrgUnitId == first && m.TenantId == null));
+        await PublishAsync("leave-approval", Guid.NewGuid(), Guid.NewGuid());
+        Assert.Empty(_lookup.Requests);
+
+        await ConsumeAsync(new TransferExecutedConsumer(_db), Mock.Of<ITransferExecuted>(m => m.EmployeeId == _employee && m.FromOrgUnitId == first && m.ToOrgUnitId == second));
+        Assert.Equal(second, (await _db.EmployeeOrgUnitSnapshots.SingleAsync()).PrimaryOrgUnitId);
+        Assert.Equal(first, (await _db.ArchiveItems.SingleAsync()).OrgUnitId);
+
+        Task ChangeAsync(string path, bool deleted = false) => ConsumeAsync(new OrgUnitChangedConsumer(_db),
+            Mock.Of<IOrgUnitChanged>(m => m.OrgUnitId == second && m.ParentId == first && m.Code == "BR" && m.NameAr == "فرع" && m.MaterializedPath == path && m.IsDeleted == deleted));
+        await ChangeAsync("/1/2/");
+        await ChangeAsync("/1/3/");
+        var unit = await _db.OrgUnitSnapshots.SingleAsync();
+        Assert.Equal((second, first, "/1/3/"), (unit.Id, unit.ParentId, unit.MaterializedPath));
+        await ChangeAsync("/1/3/", deleted: true);
+        await ChangeAsync("/1/3/", deleted: true);
+        Assert.Equal(0, await _db.OrgUnitSnapshots.CountAsync());
     }
 
     [Fact]

@@ -199,6 +199,11 @@ public class ArchiveItemsController(
     {
         var item = await db.ArchiveItems.FindAsync(id);
         if (item is null) return NotFound();
+        if (ArchiveEvidenceRules.IsTooLong(reason))
+        {
+            TempData["Error"] = ArchiveEvidenceRules.TooLongMessage;
+            return RedirectToAction(nameof(Details), new { id });
+        }
         if (!ArchiveRetentionRules.CanPlaceHold(item))
         {
             TempData["Error"] = "لا يمكن وضع حجز قانوني على هذا العنصر";
@@ -247,6 +252,11 @@ public class ArchiveItemsController(
     {
         var item = await db.ArchiveItems.FindAsync(id);
         if (item is null) return NotFound();
+        if (ArchiveEvidenceRules.IsTooLong(method))
+        {
+            TempData["Error"] = ArchiveEvidenceRules.TooLongMessage;
+            return RedirectToAction(nameof(Details), new { id });
+        }
         if (await db.DisposalRecords.AnyAsync(d => d.ArchiveItemId == id))
         {
             TempData["Error"] = "تم الإتلاف مسبقاً";
@@ -336,6 +346,11 @@ public class ArchiveItemsController(
     {
         var item = await db.ArchiveItems.FindAsync(id);
         if (item is null) return NotFound();
+        if (ArchiveEvidenceRules.IsTooLong(reason))
+        {
+            TempData["Error"] = ArchiveEvidenceRules.TooLongMessage;
+            return RedirectToAction(nameof(Details), new { id });
+        }
         if (item.DisposeApprovedAt.HasValue)
         {
             TempData["Error"] = "لا يمكن إلغاء إتلاف معتمد";
