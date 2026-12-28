@@ -226,6 +226,8 @@
             <div class="card-header">
                 <h3 class="card-title"><i class="fas fa-graduation-cap"></i> المؤهلات (@Model.Qualifications.Count)</h3>
                 <div class="card-tools">
+                    @* PLAN-84 (P-3, P-9): the record's own page of this list, reached by a click. *@
+                    <a asp-controller="Qualifications" asp-action="Index" asp-route-employeeId="@emp.Id" class="btn btn-outline-secondary btn-xs">عرض الكل</a>
                     <button type="button" class="btn btn-primary btn-xs" data-bs-toggle="modal" data-bs-target="#createQualificationModal">
                         <i class="fas fa-plus"></i> إضافة
                     </button>
@@ -253,6 +255,8 @@
             <div class="card-header">
                 <h3 class="card-title"><i class="fas fa-phone"></i> معلومات الاتصال (@Model.Contacts.Count)</h3>
                 <div class="card-tools">
+                    @* PLAN-84 (P-3, P-9): the record's own page of this list, reached by a click. *@
+                    <a asp-controller="Contacts" asp-action="Index" asp-route-employeeId="@emp.Id" class="btn btn-outline-secondary btn-xs">عرض الكل</a>
                     <button type="button" class="btn btn-primary btn-xs" data-bs-toggle="modal" data-bs-target="#createContactModal">
                         <i class="fas fa-plus"></i> إضافة
                     </button>
@@ -280,6 +284,8 @@
             <div class="card-header">
                 <h3 class="card-title"><i class="fas fa-file-alt"></i> المستندات (@Model.Documents.Count)</h3>
                 <div class="card-tools">
+                    @* PLAN-84 (P-3, P-9): the record's own page of this list, reached by a click. *@
+                    <a asp-controller="Documents" asp-action="Index" asp-route-employeeId="@emp.Id" class="btn btn-outline-secondary btn-xs">عرض الكل</a>
                     <button type="button" class="btn btn-primary btn-xs" data-bs-toggle="modal" data-bs-target="#createDocumentModal">
                         <i class="fas fa-plus"></i> إضافة
                     </button>

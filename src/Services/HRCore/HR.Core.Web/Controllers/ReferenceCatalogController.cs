@@ -12,7 +12,9 @@ namespace HR.Core.Web.Controllers;
 [OrgScopeCentralOnly]
 public class ReferenceCatalogController(
     IReferenceCatalogAdminService adminService,
-    EstablishmentScopeService establishmentScope) : Controller
+    EstablishmentScopeService establishmentScope,
+    HR.Core.Infrastructure.Services.Establishment.UnreferencedGradeCodeReport unreferencedGrades,
+    IAuthorizationService authorization) : Controller
 {
     public async Task<IActionResult> Index(ReferenceCatalogIndexViewModel filter, CancellationToken ct)
     {
@@ -32,13 +34,18 @@ public class ReferenceCatalogController(
             filter.PageSize,
             ct);
         filter.CanWrite = true;
+        // PLAN-84 (review): the card's «إضافة رمز» only for who may open the create form (HrCoreWrite); the header's is left as it was.
+        filter.CanAddCode = (await authorization.AuthorizeAsync(User, HrManagementPolicies.HrCoreWrite)).Succeeded;
+        // PLAN-84 (P-4): on the grades' tab, the codes in use that the check refuses, each with its «إضافة رمز».
+        if (filter.Kind == CatalogKind.Grade)
+            filter.UnreferencedGrades = await unreferencedGrades.ListAsync(ct);
 
         return View(filter);
     }
 
     [HttpGet]
     [Authorize(Policy = HrManagementPolicies.HrCoreWrite)]
-    public async Task<IActionResult> Create(CatalogKind kind, CancellationToken ct)
+    public async Task<IActionResult> Create(CatalogKind kind, string? code, CancellationToken ct)
     {
         var writeError = await establishmentScope.ValidateCentralWriteAsync(User, ct);
         if (writeError is not null)
@@ -47,7 +54,11 @@ public class ReferenceCatalogController(
         if (!IsSupportedKind(kind))
             kind = CatalogKind.Grade;
 
-        return View(new ReferenceCatalogFormViewModel { Kind = kind });
+        // PLAN-84 (P-4): the card's «إضافة رمز» fills the code in; it is only a proposal the form validates at the post.
+        var proposed = string.IsNullOrWhiteSpace(code) ? string.Empty : code.Trim();
+        if (proposed.Length > 50)
+            proposed = string.Empty;
+        return View(new ReferenceCatalogFormViewModel { Kind = kind, Code = proposed });
     }
 
     [HttpPost]

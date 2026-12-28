@@ -686,8 +686,11 @@ jobs:
           # PR #85's prodlike-identity job took 30 min: about 42 with the class, so by QA-066's rule stage_timeout 63 and the job 88.
           # PLAN-80 (P-11): AC-TBH-80 joins it as the group training, after health and before the two groups that stop services. PR #86's
           # last run took 28 min for the job; the class adds about 15 (seven hires and five scenarios), so about 43: stage 66, job 91.
+          # PLAN-84 (P-11): AC-UX-84 joins it as the group reach, after training and before the two groups that stop services. PR #87's
+          # last run took 30 min for the job; the class adds about 8 (page reads, four lookups, three posts), so about 38: QA-066's rule
+          # gives a stage of about 57, below the present 66 and 91, which stay.
           - name: prodlike-identity
-            stages: prodLike:health,prodLike:training,prodLike:identity,prodLike:compensation
+            stages: prodLike:health,prodLike:training,prodLike:reach,prodLike:identity,prodLike:compensation
             timeout: 91
             stage_timeout: 66
           # PLAN-59 (P-11): the monthly payroll cycle on a prod-like stack of its own (it gives every employee of agency A a verified

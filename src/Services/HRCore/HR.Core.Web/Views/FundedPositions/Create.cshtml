@@ -39,8 +39,15 @@
             <div class="mb-3">
                 <label asp-for="OrgUnitId" class="form-label"></label>
                 <select asp-for="OrgUnitId" class="form-select" data-hr-picker="org-unit"
-                        data-placeholder="ابحث عن وحدة تنظيمية ضمن النطاق...">
+                        data-placeholder="ابحث عن وحدة تنظيمية ضمن النطاق..."
+                        data-hr-depends-on="ScopeOrgUnitId" data-hr-param="under"
+                        data-hr-empty-parent="اختر الفرع أو المركزية أولاً">
                     <option value="">— اختر الوحدة —</option>
+                    @* PLAN-84 (P-6): after a post that failed, the posted unit stays chosen; the picker fills in its name. *@
+                    @if (Model.OrgUnitId is Guid postedUnit && postedUnit != Guid.Empty)
+                    {
+                        <option value="@postedUnit" selected>—</option>
+                    }
                 </select>
                 <span asp-validation-for="OrgUnitId" class="text-danger"></span>
                 <div class="form-text">افتح القائمة لعرض الوحدات، أو اكتب حرفين للبحث.</div>
@@ -60,6 +67,8 @@
                        placeholder="— يُعبأ تلقائياً من دليل الوظائف —" />
                 <span asp-validation-for="GradeCode" class="text-danger"></span>
                 <div class="form-text">يُشتق من دليل الوظائف المختار ولا يمكن تعديله هنا.</div>
+                <div class="form-text" data-hr-grade-name aria-live="polite"></div>
+                <div class="text-danger small d-none" data-hr-grade-issue role="alert"></div>
             </div>
         </div>
         <div class="card-footer">

@@ -1,9 +1,27 @@
+@using Microsoft.AspNetCore.Authorization
+@inject Microsoft.AspNetCore.Authorization.IAuthorizationService Authz
 @{
     Layout = "_HrSharedLayout";
     ViewData["CurrentModuleSlug"] = "payroll";
+    // PLAN-84 (P-8): the module's users see the whole menu; a role from outside the door (the independent reviewer) sees only the pages
+    // whose policy he passes — today the review's page.
+    var isModuleUser = (await Authz.AuthorizeAsync(User, HRManagement.ServiceDefaults.HrManagementPolicies.ModulePayroll)).Succeeded;
+    // The review's page is central only ([OrgScopeCentralOnly]): not shown to a branch user.
+    var isReviewer = (await Authz.AuthorizeAsync(User, HRManagement.ServiceDefaults.HrManagementPolicies.PayrollAuditReview)).Succeeded
+                     && HRManagement.ServiceDefaults.HrOrgScopeVisibility.GetScopeClaimResult(User).Kind == HRManagement.ServiceDefaults.OrgScopeClaimKind.NotScoped;
 }
 
 @section SidebarItems {
+    @if (!isModuleUser)
+    {
+        @if (isReviewer)
+        {
+            <li class="nav-header">خدمة الرواتب</li>
+            <li class="nav-item"><a asp-controller="PayrollAuditRecords" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-search-dollar"></i><p>مراجعة الرواتب</p></a></li>
+        }
+    }
+    else
+    {
     <li class="nav-item"><a asp-controller="Dashboard" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-tachometer-alt"></i><p>لوحة التحكم</p></a></li>
     <li class="nav-header">خدمة الرواتب</li>
     <li class="nav-item"><a asp-controller="PayrollRuns" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-money-check-alt"></i><p>تشغيلات الرواتب</p></a></li>
@@ -30,6 +48,10 @@
     <li class="nav-item"><a asp-controller="Arrears" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-balance-scale"></i><p>دفتر المتأخرات</p></a></li>
     <li class="nav-item"><a asp-controller="FraudAlerts" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-shield-alt"></i><p>تنبيهات الاحتيال</p></a></li>
     <li class="nav-item"><a asp-controller="PaymentHolds" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-hand-paper"></i><p>حجوزات الصرف</p></a></li>
+    @* PLAN-84 (P-7, D-84-2): the module's set-up pages under their own header. *@
+    <li class="nav-header">الإعدادات والمراجع</li>
+    <li class="nav-item"><a asp-controller="PayrollConfigurations" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-scale-balanced"></i><p>الأطر القانونية للرواتب</p></a></li>
+    }
     @await Html.PartialAsync("_HrModuleNav")
 }
 

@@ -1,18 +1,34 @@
+@using Microsoft.AspNetCore.Authorization
+@inject Microsoft.AspNetCore.Authorization.IAuthorizationService Authz
 @{
     Layout = "_HrSharedLayout";
     ViewData["CurrentModuleSlug"] = "hr-movements";
+    // PLAN-84 (P-8): an approver from outside the module's door (hr-management-approver) opens a request's approval from HR.Core's work
+    // inbox; of the module's own pages he can open none of the lists, so he is shown none.
+    var isModuleUser = (await Authz.AuthorizeAsync(User, HRManagement.ServiceDefaults.HrManagementPolicies.ModuleHrMovements)).Succeeded;
+    // PLAN-84 (P-7): the promotion and delegation pages are central only (they answer a branch user 403): their links are not shown to him.
+    var isCentral = HRManagement.ServiceDefaults.HrOrgScopeVisibility.GetScopeClaimResult(User).Kind == HRManagement.ServiceDefaults.OrgScopeClaimKind.NotScoped;
 }
 
 @section SidebarItems {
+    @if (isModuleUser)
+    {
     <li class="nav-item"><a asp-controller="Dashboard" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-tachometer-alt"></i><p>لوحة التحكم</p></a></li>
     <li class="nav-header">التنقلات والتوزيع</li>
     <li class="nav-item"><a asp-controller="TransferRequests" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-random"></i><p>طلبات النقل</p></a></li>
+    @if (isCentral)
+    {
+        <li class="nav-item"><a asp-controller="PromotionRequests" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-arrow-up"></i><p>طلبات الترفيع</p></a></li>
+        <li class="nav-item"><a asp-controller="DelegationRequests" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-people-arrows"></i><p>طلبات الندب</p></a></li>
+    }
+    <li class="nav-item"><a asp-controller="LoanAssignmentRequests" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-handshake-angle"></i><p>طلبات الإعارة</p></a></li>
     <li class="nav-item"><a asp-controller="MovementNotices" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-bullhorn"></i><p>نشرات التنقلات</p></a></li>
     <li class="nav-item"><a asp-controller="DistributionPlans" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-sitemap"></i><p>خطط التوزيع</p></a></li>
     <li class="nav-item"><a asp-controller="MedicalDutyAdjustments" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-briefcase-medical"></i><p>التكليفات الطبية</p></a></li>
     <li class="nav-item"><a asp-controller="SecondmentRequests" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-link"></i><p>الانتداب</p></a></li>
     <li class="nav-item"><a asp-controller="TransferFinancialImpacts" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-coins"></i><p>الأثر المالي</p></a></li>
     <li class="nav-item"><a asp-controller="MovementExecutions" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-clipboard-check"></i><p>سجل التنفيذ</p></a></li>
+    }
     @await Html.PartialAsync("_HrModuleNav")
 }
 

@@ -1,12 +1,31 @@
+@using Microsoft.AspNetCore.Authorization
+@inject Microsoft.AspNetCore.Authorization.IAuthorizationService Authz
 @{
     Layout = "_HrSharedLayout";
     ViewData["CurrentModuleSlug"] = "hr-contracts";
+    // PLAN-84 (P-8): the module's users see the whole menu; an HR.Core officer who arrives by the hire wizard (HrContracts.HireView, from
+    // HR.Core's recruitment pages) sees that page only.
+    var isModuleUser = (await Authz.AuthorizeAsync(User, HRManagement.ServiceDefaults.HrManagementPolicies.ModuleHrContracts)).Succeeded;
+    var canHire = (await Authz.AuthorizeAsync(User, HRManagement.ServiceDefaults.HrManagementPolicies.HrContractsHireView)).Succeeded;
 }
 
 @section SidebarItems {
+    @if (!isModuleUser)
+    {
+        @if (canHire)
+        {
+            <li class="nav-header">العقود والخدمة</li>
+            <li class="nav-item"><a asp-controller="HireWizard" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-user-plus"></i><p>معالج التعيين</p></a></li>
+        }
+    }
+    else
+    {
     <li class="nav-item"><a asp-controller="Dashboard" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-tachometer-alt"></i><p>لوحة التحكم</p></a></li>
     <li class="nav-header">العقود والخدمة</li>
     <li class="nav-item"><a asp-controller="Contracts" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-file-signature"></i><p>العقود</p></a></li>
+    <li class="nav-item"><a asp-controller="CommencementRecords" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-user-check"></i><p>أذونات المباشرة</p></a></li>
+    <li class="nav-item"><a asp-controller="ProbationRecords" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-hourglass-start"></i><p>فترات الاختبار</p></a></li>
+    <li class="nav-item"><a asp-controller="AdministrativeDecisions" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-stamp"></i><p>القرارات الإدارية</p></a></li>
     <li class="nav-item"><a asp-controller="LeaveRequests" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-calendar-minus"></i><p>الإجازات</p></a></li>
     <li class="nav-item"><a asp-controller="LeaveBalances" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-balance-scale"></i><p>أرصدة الإجازات</p></a></li>
     <li class="nav-item"><a asp-controller="LeavePolicies" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-clipboard-list"></i><p>سياسات الإجازات</p></a></li>
@@ -18,6 +37,11 @@
     <li class="nav-item"><a asp-controller="ContractRenewals" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-redo"></i><p>تجديد العقود</p></a></li>
     <li class="nav-item"><a asp-controller="ServiceExtensions" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-calendar-plus"></i><p>تمديد الخدمة</p></a></li>
     <li class="nav-item"><a asp-controller="Export" asp-action="LeaveRequestsCsv" class="nav-link"><i class="nav-icon fas fa-file-export"></i><p>تصدير البيانات</p></a></li>
+    @* PLAN-84 (P-7, D-84-2): the module's set-up pages under their own header. *@
+    <li class="nav-header">الإعدادات والمراجع</li>
+    <li class="nav-item"><a asp-controller="ContractTypes" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-list"></i><p>أنواع العقود</p></a></li>
+    <li class="nav-item"><a asp-controller="ContractTypeRegimeMaps" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-link"></i><p>ربط أنواع العقود بأنظمة الخدمة</p></a></li>
+    }
     @await Html.PartialAsync("_HrModuleNav")
 }
 

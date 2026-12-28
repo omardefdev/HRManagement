@@ -16,6 +16,9 @@ namespace HR.Training.Web.Controllers;
 [Route("[controller]")]
 // PLAN-51 (§4, P-6): replaces the module filter's name list; it names the class policy every action here already requires.
 [ModulePolicyOverride(HrManagementPolicies.ModuleEss)]
+// PLAN-84 (D-84-4): the gateway now exposes the page to every employee, a branch-scoped one included. Self-service: the employee's own
+// enrolments by his employee id, and the published courses (reference data); no unit's records.
+[OrgScopeNotApplicable("self-service: the employee's own e-learning, by his employee id; the courses are reference data")]
 public class EssLearningController(TrainingDbContext db, TrainingCertificateService certificates) : Controller
 {
     [HttpGet("")]

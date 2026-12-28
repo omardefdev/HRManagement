@@ -4,6 +4,14 @@ namespace HR.Core.Infrastructure.Services.Establishment;
 
 public sealed class EstablishmentReferenceValidator(IReferenceDataProvider referenceData)
 {
+    /// <summary>PLAN-84 (P-4): the refusal names the code and says where it is added.</summary>
+    public static string GradeNotInReference(string code) =>
+        $"رمز الدرجة «{code}» غير موجود في المرجع الوطني أو غير نشط. يُضاف من «المرجع الوطني» ← «الدرجات».";
+
+    /// <summary>PLAN-84 (P-4): the refusal names the code and says where it is added.</summary>
+    public static string JobClassificationNotInReference(string code) =>
+        $"رمز التصنيف الوظيفي «{code}» غير موجود في المرجع الوطني أو غير نشط. يُضاف من «المرجع الوطني» ← «التصنيفات الوظيفية».";
+
     public async Task<string?> ValidateGradeCodeAsync(
         string? code,
         DateTime? asOf = null,
@@ -13,9 +21,10 @@ public sealed class EstablishmentReferenceValidator(IReferenceDataProvider refer
             return "رمز الدرجة مطلوب.";
 
         var at = (asOf ?? DateTime.UtcNow).ToUniversalTime();
-        var entry = await referenceData.ResolveEffectiveAsync(CatalogKind.Grade, code.Trim(), at, ct);
+        var trimmed = code.Trim();
+        var entry = await referenceData.ResolveEffectiveAsync(CatalogKind.Grade, trimmed, at, ct);
         if (entry is null)
-            return "رمز الدرجة غير موجود أو غير نشط.";
+            return GradeNotInReference(trimmed);
 
         return null;
     }
@@ -29,13 +38,14 @@ public sealed class EstablishmentReferenceValidator(IReferenceDataProvider refer
             return null;
 
         var at = (asOf ?? DateTime.UtcNow).ToUniversalTime();
+        var trimmed = code.Trim();
         var entry = await referenceData.ResolveEffectiveAsync(
             CatalogKind.JobClassification,
-            code.Trim(),
+            trimmed,
             at,
             ct);
         if (entry is null)
-            return "رمز التصنيف الوظيفي غير موجود أو غير نشط.";
+            return JobClassificationNotInReference(trimmed);
 
         return null;
     }

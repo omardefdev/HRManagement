@@ -221,6 +221,10 @@ public sealed class Ops069SeedsPostgresTests(PostgreSqlFixture fixture)
         var afterFirst = await CountsByAgencyAsync(admin);
         AssertEachAgencyAndNoEmptyAgency("hr-core", afterFirst);
         Assert.True(afterFirst.GetValueOrDefault($"OrgUnits|{TenantDefaults.DefaultTenantId:D}") > 0, "hr-core: no national org unit");
+        // PLAN-84 (P-12): the demo's reference patch is the Demo profile's only — the national reference of an Acceptance start holds
+        // none of G1..G10 (each acceptance agency gets them from the acceptance patch, as before).
+        Assert.Equal(0L, await Pol047Pg.ScalarAsync<long>(admin,
+            $"""SELECT count(*) FROM "ReferenceCatalogEntries" WHERE "TenantId" = '{TenantDefaults.DefaultTenantId:D}' AND "CatalogKind" = 'Grade' AND "Code" IN ('G1','G2','G3','G4','G5','G6','G7','G8','G9','G10')"""));
 
         await using (var second = HrCoreHost(app))
             _ = second.Services;

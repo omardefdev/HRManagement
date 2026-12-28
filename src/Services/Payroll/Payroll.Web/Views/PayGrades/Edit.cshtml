@@ -8,7 +8,22 @@
             <partial name="_FormErrors" />
             <div class="row">
                 <div class="col-md-6 mb-3"><label asp-for="SalaryScaleId" class="form-label"></label><select asp-for="SalaryScaleId" asp-items="@(ViewBag.Scales as Microsoft.AspNetCore.Mvc.Rendering.SelectList)" class="form-select"><option value="">— اختر الجدول —</option></select></div>
-                <div class="col-md-3 mb-3"><label asp-for="GradeCode" class="form-label"></label><input asp-for="GradeCode" class="form-control" /></div>
+                <div class="col-md-3 mb-3">
+                    <label asp-for="GradeCode" class="form-label"></label>
+                    @* PLAN-84 (P-5, D-COD-6): the code is the reference's; the present code stays selected even when the reference no longer holds it. *@
+                    <select asp-for="GradeCode" class="form-select" data-hr-picker="reference-grade" data-placeholder="اختر الدرجة من المرجع الوطني...">
+                        @if (!string.IsNullOrWhiteSpace(Model.GradeCode))
+                        {
+                            <option value="@Model.GradeCode" selected>@Model.GradeCode</option>
+                        }
+                        else
+                        {
+                            <option value="">— اختر الدرجة —</option>
+                        }
+                    </select>
+                    <span asp-validation-for="GradeCode" class="text-danger"></span>
+                    <div class="form-text">تُضاف الدرجة إلى المرجع الوطني من نواة الموارد البشرية أولاً.</div>
+                </div>
                 <div class="col-md-3 mb-3"><label asp-for="GradeNameAr" class="form-label"></label><input asp-for="GradeNameAr" class="form-control" /></div>
                 <div class="col-md-4 mb-3"><label asp-for="BaseSalary" class="form-label"></label><input asp-for="BaseSalary" class="form-control" type="number" step="0.01" min="0" /></div>
                 <div class="col-md-4 mb-3"><label asp-for="MinSalary" class="form-label"></label><input asp-for="MinSalary" class="form-control" type="number" step="0.01" min="0" /></div>
