@@ -143,7 +143,7 @@ public class AcUx84ReachAndGradesTests
     [SkippableFact]
     public async Task Ac84b_A_role_from_outside_a_modules_door_finds_its_page_in_the_gateways_list()
     {
-        var s = await StartAsync("84b", "From outside the door: the auditor finds the payroll review in the gateway's list and Payroll's menu shows him that page only; the investigator finds the inquiries; the authority finds the appeals and the catalogue and Compliance's menu shows him those two; the processor, who passes Payroll's door, has no direct entry and the whole menu; the investigator is not shown the appeals",
+        var s = await StartAsync("84b", "From outside the door: the auditor finds the payroll review in the gateway's list and Payroll's menu shows him that page only; the investigator finds the inquiries; the authority finds the appeals, and Compliance's menu shows him that page and not the catalogue's list, which he cannot open; the processor, who passes Payroll's door, has no direct entry and the whole menu; the investigator is not shown the appeals",
             Auditor, Investigator, Authority, PayrollProcessor);
 
         async Task<(IReadOnlyList<string> Entries, string Html)> GatewayAsync(string persona)
@@ -172,7 +172,7 @@ public class AcUx84ReachAndGradesTests
 
         var (authorityEntries, _) = await GatewayAsync(Authority);
         var (_, appeals) = await EnterAsync(Authority, authorityEntries, "/ui/compliance/DisciplinaryAppeals", "الاستئنافات التأديبية");
-        await EnterAsync(Authority, authorityEntries, "/ui/compliance/DisciplinaryCatalog", "سلّم العقوبات");
+        var authorityCatalogEntries = authorityEntries.Count(e => e.EndsWith("/DisciplinaryCatalog", StringComparison.OrdinalIgnoreCase));
         var authorityMenu = new
         {
             appeals = LinksTo(appeals, "DisciplinaryAppeals").Count,
@@ -192,13 +192,15 @@ public class AcUx84ReachAndGradesTests
             investigatorEntries,
             investigatorAppeals,
             authorityEntries,
+            authorityCatalogEntries,
             authorityMenu,
             processorDirectEntries = processorEntries.Count(e => e.StartsWith("/ui/payroll/", StringComparison.OrdinalIgnoreCase)),
             processorMenu,
         });
         Assert.True(auditorMenu.review > 0 && auditorMenu.runs == 0, $"Payroll's menu for the auditor: {auditorMenu}");
         Assert.Equal(0, investigatorAppeals);
-        Assert.True(authorityMenu is { appeals: > 0, catalog: > 0, complaints: 0, inquiries: 0 }, $"Compliance's menu for the authority: {authorityMenu}");
+        Assert.True(authorityMenu is { appeals: > 0, catalog: 0, complaints: 0, inquiries: 0 }, $"Compliance's menu for the authority: {authorityMenu}");
+        Assert.Equal(0, authorityCatalogEntries);
         Assert.DoesNotContain(processorEntries, e => e.StartsWith("/ui/payroll/", StringComparison.OrdinalIgnoreCase));
         Assert.True(processorMenu is { review: > 0, runs: > 0, grades: > 0 }, $"Payroll's menu for the processor: {processorMenu}");
         s.Recorder.WriteResult("Pass");

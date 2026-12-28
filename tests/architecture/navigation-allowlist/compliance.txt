@@ -2,3 +2,4 @@
 # outside the module's door without a direct entry in the gateway's list. One row per controller: Controller | the view that links it | why.
 # NavigationReachabilityTests checks that the named view links the page. No ceiling: a page is linked, or named with its linking view.
 Home | src/Gateway/HRManagement.Gateway/Views/Shared/_HrGatewayModuleNav.cshtml | the module's root: the gateway's «الوحدات» list links it by the module's path
+DisciplinaryCatalog | src/Services/Compliance/Compliance.Web/Views/Shared/_Layout.cshtml | the module's users reach the list by the menu; the final authority, whom the override admits to a version's Details, Certify and Publish, cannot open the list (its Index keeps Module.Compliance) and has no link to a version yet — deferred to the wave's end (PLAN-83)

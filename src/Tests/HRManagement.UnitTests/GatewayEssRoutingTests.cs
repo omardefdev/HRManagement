@@ -48,7 +48,9 @@ public sealed class GatewayEssRoutingTests
     [InlineData("GET", "/ui/ess//EssPortal", GatewayEssDecision.NotExposed)]
     [InlineData("GET", "/ui/ess", GatewayEssDecision.NotExposed)]
     [InlineData("GET", "/ui/ess/", GatewayEssDecision.NotExposed)]
-    [InlineData("GET", "/ui/hr-training/EssLearning", GatewayEssDecision.NotEss)]
+    // PLAN-84 (D-84-4): the e-learning page is a self-service page of the employee's portal.
+    [InlineData("GET", "/ui/hr-training/EssLearning", GatewayEssDecision.Ess)]
+    [InlineData("GET", "/ui/hr-training/TrainingCourses", GatewayEssDecision.NotEss)]
     [InlineData("GET", "/ui/idcard/EssPortal", GatewayEssDecision.NotEss)]
     [InlineData("GET", "/api/ess/EssPortal", GatewayEssDecision.Ess)]
     [InlineData("POST", "/api/ess/Shifts/Create", GatewayEssDecision.NotExposed)]

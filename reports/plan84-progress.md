@@ -13,7 +13,7 @@ Resumed (UTC): 2026-12-27T20:28:18Z — the session restarted mid-P1 (the backgr
 | P3 unit picker follows the branch | done (9d763c93) |
 | P4 links, direct entries, reach guard | done (c5688144, e9f67a80) |
 | P5 English left, three scanner rules | done (daa99b69) |
-| P6 acceptance class, older tests, review, stack | in progress — BLOCKED on two links (below) |
+| P6 acceptance class, older tests, review, stack | in progress — the owner answered (2026-12-28); images and stack next |
 | P7 release, push, server, merge | pending |
 
 ## Preconditions (P0)
@@ -54,9 +54,10 @@ Resumed (UTC): 2026-12-27T20:28:18Z — the session restarted mid-P1 (the backgr
 
 ## Open issues
 
-- **BLOCKED (Stop: «a link cannot be shown to its audience without changing a page's policy»), found by both reviews:**
-  1. **«التعلّم الإلكتروني» card → `/ui/hr-training/EssLearning`:** the gateway's self-service list (`Gateway:Ess:AllowedControllers`, `GatewayEssOptions.DefaultAllowedControllers`) has no `hr-training` key, so the path keeps `Module.HrTraining` and a plain employee gets 403 (`GatewayEssRoutingTests` pins `NotEss`). D-84-4's premise «open to him by its address today» does not hold through the gateway. Options: (a) add `"hr-training": ["EssLearning"]` to the gateway's self-service list (a gateway rule the «Never» list forbids without the owner's word); (b) drop the card and defer the page's reach.
-  2. **«سلّم العقوبات» for the final authority:** `DisciplinaryCatalogController.Index` keeps `[Authorize(ModuleCompliance)]` and the gateway has no `Index` row for it; the authority gets 403 on the list (he reaches versions' Details). Options: (a) open the list to `ComplianceCatalogAccess` (a page policy change); (b) drop the direct entry and the authority's menu link; he keeps «الاستئنافات التأديبية».
+- **Owner's word (2026-12-28) on the two links the reviews found:**
+  1. «التعلّم الإلكتروني»: **opened to the employee** — `"hr-training": ["EssLearning"]` in the gateway's self-service list (appsettings and `GatewayEssOptions` defaults), `GatewayEssRoutingTests` and the runbook updated; `EssLearningController` declares `[OrgScopeNotApplicable]` (self-service by the employee id; its latent org-scope row removed). HR.Training's image is rebuilt.
+  2. «سلّم العقوبات» for the authority: **entry and link removed** — the list keeps `Module.Compliance`; the authority keeps «الاستئنافات التأديبية»; `compliance.txt` names the gap (no link for him to a version's page), deferred.
+- Seen for later: a module's static files (`/ui/hr-training/css|js`, `/ui/payroll/css|js`) stay behind the module's door for an employee, so the self-service pages of Payroll and HR.Training may render without their module's own assets.
 - Disk: 16 GB free after the cache prune and the Release folders' removal.
 
 - Disk 9.4 GB free: the build cache is pruned before P6's images.
@@ -65,4 +66,4 @@ Resumed (UTC): 2026-12-27T20:28:18Z — the session restarted mid-P1 (the backgr
 
 ## Next step
 
-Wait for the owner's word on the two links (Open issues). Then apply it (product + `HrDirectEntryCatalog` + layouts + `AcUx84ReachAndGradesTests` a/b + list rows), rerun the architecture project, commit `test(ux084): … review fixes`, and go on to P6 step 4: the six images (HR.Core, Payroll, HR.Contracts, HR.Movements, Compliance, gateway — plus HR.Training if option 1a), the one stack, AC-UX-84 and AC-MOV-73's scenario.
+P6 step 4: build the seven images (HR.Core, Payroll, HR.Contracts, HR.Movements, Compliance, HR.Training, gateway), each held by a container; reuse PLAN-80's images for the others and `hr-migrate:local`; one prod-like stack; run `AcUx84ReachAndGradesTests` and AC-MOV-73's own-grade scenario once; `down -v`.

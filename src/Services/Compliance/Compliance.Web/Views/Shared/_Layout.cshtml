@@ -22,14 +22,15 @@
     }
     @if (!isModuleUser && isAuthority && isCentral)
     {
-    @* PLAN-84 (P-8): the final authority, from outside the module's door, sees his two pages and no other. *@
+    @* PLAN-84 (P-8): the final authority, from outside the module's door, sees the appeals and no other page. The catalogue's list keeps the
+       module's policy (its versions' pages are his, the list is not), so it is not shown to him (the owner's word of 2026-12-28). *@
     <li class="nav-header">الامتثال والرقابة</li>
     }
     @if ((isModuleUser || isAuthority) && isCentral)
     {
     <li class="nav-item"><a asp-controller="DisciplinaryAppeals" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-scale-balanced"></i><p>الاستئنافات التأديبية</p></a></li>
     }
-    @if (isModuleUser || (isAuthority && isCentral))
+    @if (isModuleUser)
     {
     <li class="nav-item"><a asp-controller="DisciplinaryCatalog" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-list-ol"></i><p>سلّم العقوبات</p></a></li>
     }

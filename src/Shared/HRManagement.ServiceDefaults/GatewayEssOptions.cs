@@ -24,6 +24,8 @@ public sealed class GatewayEssOptions
             [EssSegment] = ["EssPortal", "EssTalent"],
             ["hr-core"] = ["EssPortal", "EssTalent"],
             ["payroll"] = ["Ess"],
+            // PLAN-84 (D-84-4, the owner's word of 2026-12-28): the employee's e-learning page, a card of the employee's portal.
+            ["hr-training"] = ["EssLearning"],
         };
 
     public static readonly IReadOnlyList<string> DefaultStaticPrefixes = ["css/", "js/", "lib/", "fonts/", "images/", "_content/", "favicon.ico"];

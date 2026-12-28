@@ -34,8 +34,6 @@ public static class HrDirectEntryCatalog
             "التحقيقات التأديبية", "fas fa-magnifying-glass", "/ui/compliance/DisciplinaryInquiries", CentralOnly: true, "the disciplinary investigator"),
         new("Compliance.Web", "DisciplinaryAppeals", HrManagementPolicies.ComplianceAppealAccess, HrManagementPolicies.ModuleCompliance,
             "الاستئنافات التأديبية", "fas fa-scale-balanced", "/ui/compliance/DisciplinaryAppeals", CentralOnly: true, "the final disciplinary authority"),
-        new("Compliance.Web", "DisciplinaryCatalog", HrManagementPolicies.ComplianceCatalogAccess, HrManagementPolicies.ModuleCompliance,
-            "سلّم العقوبات", "fas fa-list-ol", "/ui/compliance/DisciplinaryCatalog", CentralOnly: true, "the final disciplinary authority"),
         new("HR.Core.Web", "WorkInbox", HrManagementPolicies.HrCoreWorkInbox, HrManagementPolicies.ModuleHrCore,
             "صندوق العمل", "fas fa-inbox", "/ui/hr-core/WorkInbox", CentralOnly: false,
             "the approvers of other modules' steps (compliance, administration and logistics, ID cards, the final disciplinary authority)"),
