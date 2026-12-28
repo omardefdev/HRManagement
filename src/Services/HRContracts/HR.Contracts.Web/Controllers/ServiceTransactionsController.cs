@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using HR.Contracts.Application.Abstractions;
 using HR.Contracts.Application.Features.HireCases;
+using HR.Contracts.Domain.Entities;
 using HR.Contracts.Domain.Enums;
 using HR.Contracts.Domain.Services;
 using HRManagement.ServiceDefaults;
@@ -87,6 +88,13 @@ public class ServiceTransactionsController : Controller
         if (txn.TransactionType == ServiceTransactionType.Separation)
         {
             TempData["Error"] = SeparationTransactionOwnedMessage;
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        // PLAN-81 (P-8): a hire, a leave and an advance are archived by the archive's answer, never by hand.
+        if (nextState == ServiceTransactionState.Archived && ServiceTransaction.IsArchivedByAnswer(txn.TransactionType))
+        {
+            TempData["Error"] = ServiceTransaction.ArchivedByAnswerMessage;
             return RedirectToAction(nameof(Details), new { id });
         }
 

@@ -1453,7 +1453,17 @@ namespace HR.Contracts.Infrastructure.Migrations
                     b.Property<Guid?>("AppointmentDecisionId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("ArchiveReference")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime?>("ArchivedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTime?>("CommencementOverdueAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("CompletedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTime>("CreatedAt")

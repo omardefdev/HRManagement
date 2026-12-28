@@ -1,4 +1,5 @@
 using System.Globalization;
+using HRManagement.SharedKernel.Archiving;
 
 namespace Records.Archive.Domain.Services;
 
@@ -30,16 +31,16 @@ public sealed record ArchiveSourceType(
 public static class ArchiveSourceTypes
 {
     public static readonly ArchiveSourceType Hire =
-        new("hire", "تعيين", "ملف تعيين", "HIRE", "HR.Contracts/Appointments", BelongsToEmployee: true, AnswersTransaction: true);
+        new(ArchiveSourceCodes.Hire, "تعيين", "ملف تعيين", "HIRE", "HR.Contracts/Appointments", BelongsToEmployee: true, AnswersTransaction: true);
 
     public static readonly ArchiveSourceType Separation =
-        new("separation", "إنهاء خدمة", "ملف إنهاء خدمة", "SEP", "HRContracts/Separations", BelongsToEmployee: true, AnswersTransaction: true);
+        new(ArchiveSourceCodes.Separation, "إنهاء خدمة", "ملف إنهاء خدمة", "SEP", "HRContracts/Separations", BelongsToEmployee: true, AnswersTransaction: true);
 
     public static readonly ArchiveSourceType LeaveApproval =
-        new("leave-approval", "اعتماد إجازة", "قرار اعتماد إجازة", "LEAVE", "HRContracts/LeaveApprovals", BelongsToEmployee: true, AnswersTransaction: true);
+        new(ArchiveSourceCodes.LeaveApproval, "اعتماد إجازة", "قرار اعتماد إجازة", "LEAVE", "HRContracts/LeaveApprovals", BelongsToEmployee: true, AnswersTransaction: true);
 
     public static readonly ArchiveSourceType AdvanceApproval =
-        new("advance-approval", "اعتماد سلفة", "قرار اعتماد سلفة", "ADV", "HRContracts/AdvanceApprovals", BelongsToEmployee: true, AnswersTransaction: true);
+        new(ArchiveSourceCodes.AdvanceApproval, "اعتماد سلفة", "قرار اعتماد سلفة", "ADV", "HRContracts/AdvanceApprovals", BelongsToEmployee: true, AnswersTransaction: true);
 
     public static readonly ArchiveSourceType Complaint =
         new("complaint", "شكوى", "ملف شكوى", "CMP", "Compliance/Complaints", BelongsToEmployee: false, AnswersTransaction: false);

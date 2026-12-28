@@ -22,7 +22,10 @@ public class ServiceTransactionWorkflowTests
         tx.MoveTo(ServiceTransactionState.Executing, null);
         tx.MoveTo(ServiceTransactionState.PostProcessing, null);
         tx.MoveTo(ServiceTransactionState.Completed, null);
-        tx.MoveTo(ServiceTransactionState.Archived, null);
+        // PLAN-81 (P-8): the last step is the archive's answer, not a move of its own.
+        Assert.Equal(ServiceTransaction.ArchivedByAnswerMessage,
+            Assert.Throws<InvalidOperationException>(() => tx.MoveTo(ServiceTransactionState.Archived, null)).Message);
+        tx.KeepArchiveAnswer("ARC-SEP-2027-00001", DateTime.UtcNow);
 
         Assert.Equal(ServiceTransactionState.Archived, tx.State);
         Assert.Equal(9, tx.StateHistory.Count);
