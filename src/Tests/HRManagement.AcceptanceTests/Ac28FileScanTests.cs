@@ -66,7 +66,7 @@ public class Ac28FileScanTests
         recorder.WriteResult("Pass");
     }
 
-    private static async Task<Guid> UploadAsync(HttpClient http, EvidenceRecorder recorder, string step, byte[] bytes, string name)
+    internal static async Task<Guid> UploadAsync(HttpClient http, EvidenceRecorder recorder, string step, byte[] bytes, string name)
     {
         using var form = new MultipartFormDataContent();
         var content = new ByteArrayContent(bytes);
@@ -80,7 +80,7 @@ public class Ac28FileScanTests
         return doc.RootElement.GetProperty("fileId").GetGuid();
     }
 
-    private static async Task<string> UntilScannedAsync(HttpClient http, Guid file, string wanted)
+    internal static async Task<string> UntilScannedAsync(HttpClient http, Guid file, string wanted)
     {
         var started = DateTime.UtcNow;
         var status = "";

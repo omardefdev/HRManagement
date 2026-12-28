@@ -16,13 +16,22 @@ The specification is `docs/acceptance-plans/execution/PLAN-81-AGENT-PROMPT.md` (
 | P4 forms, files, the branch | done |
 | P5 finding an item, the link by two | done |
 | P6 the inventory export | done |
-| P7 acceptance class, older tests, review, stack | next |
+| P7 acceptance class, older tests, review, stack | in progress: steps 1 and 2 written, unit suite and the two reviews next |
 | P8 release, push, server, merge | — |
 
 ## Exact next step
 
-P7 step 1 (P-17): what is left of the older tests and the lists — the acceptance tests that read `Archived` for a hire or a separation; then
-`AcArc81ArchivingTests`, its group, its row, the vps checks; then the unit suite whole, alone.
+P7: the unit suite whole, alone; the reference check of the class and the independent review (two read-only subagents on the committed state); what
+survives fixed with a test; then the images once, one production-like stack, and the scenarios of P-16.
+
+## P7 — what was built, and why so
+
+- 37d and 79c find their items by the source; 79c also holds the two titles to the kind and the day. 63h ends with the separation's transaction
+  `Archived` under its item's reference. The hire tests that accept `Completed` or `Archived` stay: both are still right, by who answers first.
+- The class's queue helpers look at a parked message once, never in a loop: a quorum queue gives a message up after a number of deliveries. A
+  scenario takes or moves its own message and puts every other back as it was.
+- The leaves of 81a and 81b are recorded and approved on their pages; those of 81d and 81e are published, 200 days ahead.
+- The realm's scope is read from Keycloak's database: no container is started on the demo for it.
 
 ## P6 — what was built, and why so
 

@@ -359,12 +359,14 @@ public class AcTbh79HealthPrivacyTests
             var draftReason = await SeparationJourney.ReadAsync(Contracts,
                 $"SELECT coalesce(\"Reason\", 'none') = 'none' OR \"Reason\" = 'قرار اللجنة الطبية — المرجع في سجل الفصل' FROM \"SeparationRecords\" WHERE \"Id\"='{separation:D}';");
 
-            // The archive: the two items, titled from the code or the type, the employee and the reference.
-            var decisionTitle = $"ملف طبي — قرار لجنة MEDICAL_RETIREMENT للموظف {employee} [{report}]";
-            var recommendationTitle = $"ملف طبي — توصية Other للموظف {employee} [{recommendation:N}]";
+            // The archive: the two items, each found by its source and naming the employee; their titles tell the kind and the day alone (PLAN-81).
+            string ArchiveItem(string type, Guid id) => $"\"SourceType\" = '{type}' AND \"SourceId\" = '{id:D}' AND \"EmployeeId\" = '{employee:D}'";
             var archiveItems = (
-                await PollAsync(() => CustodyJourney.CountAsync(Archive, $"SELECT count(*) FROM \"ArchiveItems\" WHERE \"Title\" = '{decisionTitle}';"), 1),
-                await PollAsync(() => CustodyJourney.CountAsync(Archive, $"SELECT count(*) FROM \"ArchiveItems\" WHERE \"Title\" = '{recommendationTitle}';"), 1));
+                await PollAsync(() => CustodyJourney.CountAsync(Archive, $"SELECT count(*) FROM \"ArchiveItems\" WHERE {ArchiveItem("medical-decision", report)};"), 1),
+                await PollAsync(() => CustodyJourney.CountAsync(Archive, $"SELECT count(*) FROM \"ArchiveItems\" WHERE {ArchiveItem("medical-recommendation", recommendation)};"), 1));
+            var tellingTitles = await CustodyJourney.CountAsync(Archive,
+                $"SELECT count(*) FROM \"ArchiveItems\" WHERE (({ArchiveItem("medical-decision", report)}) OR ({ArchiveItem("medical-recommendation", recommendation)})) " +
+                "AND \"Title\" !~ '^(قرار لجنة طبية|توصية طبية) — [0-9]{4}-[0-9]{2}-[0-9]{2}$';");
 
             // The two texts in the four columns of the three databases: none.
             string Like(string column) => $"(\"{column}\" LIKE '%{findings}%' OR \"{column}\" LIKE '%{details}%')";
@@ -377,6 +379,7 @@ public class AcTbh79HealthPrivacyTests
             Assert.Equal((1L, 1L), coreRows);
             Assert.Equal("t", draftReason);
             Assert.Equal((1L, 1L), archiveItems);
+            Assert.Equal(0L, tellingTitles);
             Assert.Equal(0L, textsOutside);
             checks = new
             {
@@ -388,6 +391,7 @@ public class AcTbh79HealthPrivacyTests
                 coreRows = new { decision = coreRows.Item1, recommendation = coreRows.Item2 },
                 draftReasonFromTheMessage = draftReason != "t",
                 archiveItems = new { decision = archiveItems.Item1, recommendation = archiveItems.Item2 },
+                titlesThatTellMore = tellingTitles,
                 textsOutside
             };
         }
@@ -403,7 +407,7 @@ public class AcTbh79HealthPrivacyTests
             2. A retirement proposed with findings the class made up, attended, closed and approved; a-clinician issues a single recommendation
                with details the class made up.
             3. Within 240 s: HR.Core's two history rows (the marker and the fixed line), the Medical Draft in HR.Contracts with no reason from
-               the message, and the archive's two items titled from the code or the type, the employee and the reference.
+               the message, and the archive's two items under their sources, their titles the kind and the day alone.
             4. The two texts counted in HR.Core's history reasons and employment records' notes, HR.Contracts' separation reasons and the
                archive's titles → zero. The Draft is cancelled at the end.
             """);

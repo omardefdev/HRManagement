@@ -22,7 +22,12 @@ public sealed class SensitiveActionsHaveApprovalPolicyTests
     public static readonly IReadOnlyDictionary<string, string[]> NamedActions = new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
         ["idcard"] = ["IssuedCards.Revoke", "IssuedCards.UrgentRevoke", "AccessPermissions.*", "OfficialSealRecords.*"],
-        ["records-archive"] = ["ArchiveItems.ReleaseLegalHold", "ArchiveItems.RecordDisposal", "ArchiveItems.UpdateRetention", "ArchiveItems.ApproveDisposal"],
+        // PLAN-81 (P-13): the second person's decision on an item's employee.
+        ["records-archive"] =
+        [
+            "ArchiveItems.ReleaseLegalHold", "ArchiveItems.RecordDisposal", "ArchiveItems.UpdateRetention", "ArchiveItems.ApproveDisposal",
+            "ArchiveEmployeeLinks.Decide",
+        ],
         ["it-infra"] = ["SystemPermissionRecords.Create", "SystemPermissionRecords.Revoke", "BackupJobs.Run", "BackupJobs.Delete"],
         ["auth-directory"] = ["Roles.Edit", "Roles.Delete", "AuthUsers.Edit"],
         ["hr-training"] = ["TrainingPlans.Approve", "TrainingNominations.Approve", "TrainingNominations.Reject", "MissionFiles.Approve"],
