@@ -96,6 +96,7 @@
 ### 4.1 عوائق P0
 
 #### G-ARC-01 — الأرشفة الآلية من الأحداث لا تحدث في الإنتاج، وتُبتلع بصمت
+- **الحالة:** ✅ عولجت في [PLAN-81](acceptance-plans/execution/PLAN-81-AGENT-PROMPT.md) — عنصر واحد كامل لكل حدث (مصدر فريد في كل جهة، تصنيف واحتفاظ وموظف ووحدة وقائمة تحقق وحدث حيازة)، ولا يصمت مستهلك: ما لا يُؤرشف يستقر في طابور الأخطاء بسببه؛ ولا تصير معاملة تعيين أو فصل أو إجازة أو سلفة «مؤرشفة» إلا بمرجع الأرشيف؛ وصفحة «بانتظار الأرشفة» مع إعادة الإرسال؛ والعناصر القديمة أُكملت بترحيل (AC-ARC-81a، 81b، 81f).
 - **الدليل:**
   - كل مستهلك أرشفة يطلب رقماً مرجعياً من HR.Core، ثم يخرج دون خطأ إذا لم يحصل عليه:
     - [ArchiveReferenceFactory.cs:12-22](../src/Services/RecordsArchive/Records.Archive.Infrastructure/Consumers/ArchiveReferenceFactory.cs) يعيد `null` عند الفشل.
@@ -128,6 +129,7 @@
   - سالب: إيقاف HR.Core أثناء الحدث ← الرسالة تُعاد ثم تذهب إلى طابور الأخطاء، ولا تصبح المعاملة `Archived`.
 
 #### G-ARC-02 — لا استرجاع للأرشيف بعد 100 عنصر، ولا ربط بالموظف
+- **الحالة:** ✅ عولجت في [PLAN-81](acceptance-plans/execution/PLAN-81-AGENT-PROMPT.md) — بحث بالمرجع والعنوان والكلمات المفتاحية وترقيم بلا سقف، ومنتقٍ يبحث في الخادم، وصفحة عنصر كاملة، و«ملف الموظف الأرشيفي»، وربط ما لا موظف له بشخصين (AC-ARC-81c، 81d).
 - **الدليل:**
   - [ArchiveItemsController.cs:21-24](../src/Services/RecordsArchive/Records.Archive.Web/Controllers/ArchiveItemsController.cs): `Index()` بلا معاملات، `Take(SearchFilterBase.MaxPageSize)` = 100 ([SearchFilterBase.cs:7-8](../src/Shared/HRManagement.SharedKernel/ViewModels/SearchFilterBase.cs)). والعرض بلا نموذج بحث ([Index.cshtml](../src/Services/RecordsArchive/Records.Archive.Web/Views/ArchiveItems/Index.cshtml)).
   - إضافة ملف رقمي أو ورقي أو فهرس أو إعارة تتم من منتقٍ يعرض `Take(LookupMaxPageSize)` = 50 عنصراً، غالباً بلا ترتيب ([ArchiveExtendedControllers.cs:217-221, 154-158, 325-329, 77](../src/Services/RecordsArchive/Records.Archive.Web/Controllers/ArchiveExtendedControllers.cs)). ولا يوجد زر «إضافة ملف» من صفحة العنصر. العنصر رقم 51 لا يمكن إرفاق ملف به من الواجهة.
@@ -226,6 +228,7 @@
   - سالب: طلب إتلاف ملف عامل لم يُفصل بعد، أو بعد 10 سنوات من التعيين، مرفوض. جهتان تنشئان الرمز نفسه دون تعارض.
 
 #### G-ARC-06 — المجموع الاختباري يُكتب يدوياً، وإثبات الاكتمال ينكسر بملفين
+- **الحالة:** جزئي ([PLAN-81](acceptance-plans/execution/PLAN-81-AGENT-PROMPT.md)) — البصمة والحجم من مخزن الملفات بعد الفحص، ولا يكتبهما أحد؛ وإثبات الاكتمال بصمة SHA-256 لأي عدد من الملفات. بقي التحقق الدوري من الملف المخزَّن (ARC-C).
 - **الدليل:**
   - حقل `Checksum` نص يكتبه المستخدم بعد رفع الملف ([DigitalFileRecords/Create.cshtml:17](../src/Services/RecordsArchive/Records.Archive.Web/Views/DigitalFileRecords/Create.cshtml)). والتحقق الوحيد طوله ≥ 8 ([ArchiveRetentionRules.cs:125-126](../src/Services/RecordsArchive/Records.Archive.Domain/Services/ArchiveRetentionRules.cs)).
   - File.Storage يخزّن `Sha256` ويملك `VerifyChecksumAsync` ([FileRecord.cs:25-27](../src/Services/FileStorage/File.Storage.Domain/Entities/FileRecord.cs)، [FilePlatformService.cs:540-551](../src/Services/FileStorage/File.Storage.Infrastructure/Services/FilePlatformService.cs))، والأرشيف لا يستعملهما.
@@ -314,6 +317,7 @@
   - موجب: مستخدم مركزي يرى الإجمالي.
 
 #### G-ARC-11 — ملفات التصدير الخلفي على قرص النسخة ولا تُحذف
+- **الحالة:** جزئي ([PLAN-81](acceptance-plans/execution/PLAN-81-AGENT-PROMPT.md)) — المجلد موجود وقابل للكتابة في كل صورة، وتنزيل الأرشيف يفحص الصلاحية والنطاق. بقي أن الملف على قرص نسخة واحدة، وأن المنتهي لا يحذفه أحد (ARC-D).
 - **الدليل:**
   - `LocalExportArtifactStore` يكتب في `ContentRootPath/export-artifacts`، ويرمي `FileNotFoundException` إن لم يجد الملف ([LocalExportArtifactStore.cs:26-56](../src/Shared/HRManagement.ServiceDefaults/LocalExportArtifactStore.cs)).
   - في `production-ha` كل خدمة `minReplicas: 2` ([hpa.yaml:33, 138, 180, 243](../deploy/k8s/overlays/production-ha/hpa.yaml)). ونشر k8s بلا `volumeMounts` لهذا المسار ([dev-analytics-web/deployment.yaml:41-104](../deploy/k8s/base/dev-analytics-web/deployment.yaml)).

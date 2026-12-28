@@ -21,8 +21,9 @@ The specification is `docs/acceptance-plans/execution/PLAN-81-AGENT-PROMPT.md` (
 
 ## Exact next step
 
-P7: the unit suite whole, alone; the reference check of the class and the independent review (two read-only subagents on the committed state); what
-survives fixed with a test; then the images once, one production-like stack, and the scenarios of P-16.
+P7 step 4: prune the build cache (`until=24h`), seed the NuGet cache mount, build the migrator and the service images once each
+(`artifacts/plan81/build-images.ps1`), one production-like stack (`scripts/acceptance-up.ps1 -ProdLike -NoBuild`: it renders the realm with the new
+persona and scope), then `artifacts/plan81/run-acceptance.ps1`; `down -v`; the evidence restored. Then P8.
 
 ## P7 — what was built, and why so
 
@@ -32,6 +33,13 @@ survives fixed with a test; then the images once, one production-like stack, and
   scenario takes or moves its own message and puts every other back as it was.
 - The leaves of 81a and 81b are recorded and approved on their pages; those of 81d and 81e are published, 200 days ahead.
 - The realm's scope is read from Keycloak's database: no container is started on the demo for it.
+- The unit suite whole, alone: 8,949 passed (before the reviews' fixes).
+- **The independent review** found no false «مؤرشف», no silent archive and no reach beyond a branch. Fixed, each with a test: «no unit» was kept as an
+  answer, so an employee given a unit on HR.Core's form stayed central for good; a reason longer than 256 characters on a hold, a disposal or its
+  cancel answered 500; a value the filter cannot read was passed over in silence. Added: a test of the archive's three unit consumers. Listed: an
+  item the older image makes between the migration and the new container's start keeps its old title (the server notes; counted after the deploy).
+- **The reference check** found no wrong path, field, text or persona. Changed: evidence held in tuples would have been written empty; a session is
+  opened anew after each long wait; the moved message is waited for by its own receipt.
 
 ## P6 — what was built, and why so
 
