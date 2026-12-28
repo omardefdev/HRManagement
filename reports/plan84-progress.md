@@ -1,6 +1,7 @@
 # PLAN-84 progress
 
 Started (UTC): 2026-12-27T20:05:51Z
+Pushed (UTC): 2026-12-28T17:50:10Z
 Resumed (UTC): 2026-12-27T20:28:18Z — the session restarted mid-P1 (the background build had finished with one compile error).
 Resumed (UTC): 2026-12-28T12:34:52Z — the notebook powered off on battery during the image builds (came back on the charger at 15 %).
 Resumed (UTC): 2026-12-28T16:15:05Z — the owner plugged the charger in after a second power-off (19 %).
