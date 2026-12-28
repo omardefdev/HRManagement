@@ -3,6 +3,7 @@
 Started (UTC): 2026-12-27T20:05:51Z
 Resumed (UTC): 2026-12-27T20:28:18Z — the session restarted mid-P1 (the background build had finished with one compile error).
 Resumed (UTC): 2026-12-28T12:34:52Z — the notebook powered off on battery during the image builds (came back on the charger at 15 %).
+Resumed (UTC): 2026-12-28T16:15:05Z — the owner plugged the charger in after a second power-off (19 %).
 
 ## Phases
 
@@ -66,7 +67,7 @@ Resumed (UTC): 2026-12-28T12:34:52Z — the notebook powered off on battery duri
 ## Stood still
 
 - 2026-12-28 ~05:20–08:10Z: the owner's answer on the two blocked links (asked at ~05:20Z, answered by 08:00Z).
-- 2026-12-28 ~12:45Z–: on battery again at 22 % (the charger disconnected after the restart): no build or stack until the power is back and the charge is above 30 %.
+- 2026-12-28 ~12:45–16:15Z: on battery again (the charger disconnected after the restart); the notebook powered off a second time. Back on the charger at 19 % at 16:13Z; waiting for 30 %.
 - 2026-12-28 ~08:50–12:30Z: the notebook ran on battery through the image builds and powered off; the gateway's build had failed just before on a DNS drop (`auth.docker.io`). Six images were built and kept; the holds restarted at 12:35Z.
 
 ## Next step
