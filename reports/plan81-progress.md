@@ -21,8 +21,8 @@ The specification is `docs/acceptance-plans/execution/PLAN-81-AGENT-PROMPT.md` (
 
 ## Exact next step
 
-P8: `release/plan-81` from `main` (`--no-ff`), the final report's last parts, the checks before the push (`artifacts/plan81/prepush.sh`), push, PR, then
-beside CI's run the demo (P-18), and the merge when every check is green.
+P8: the checks before the push passed on `release/plan-81`. Push, PR, then the demo (P-18) beside CI's run, and the merge when every check is green.
+What happens after the push is in `artifacts/plan81/after-push.md`.
 
 ## P7 — what was built, and why so
 
@@ -169,7 +169,7 @@ or a page's title, no card id on a page.
 
 ## Decisions taken on the way
 
-(none yet)
+The departures and their outcomes are in `reports/plan81-final-report.md`.
 
 ## Open issues
 

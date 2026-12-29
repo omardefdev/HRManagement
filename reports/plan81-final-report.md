@@ -62,7 +62,11 @@ reference check of AC-ARC-81 found no wrong path, field or text.
 
 - On one local production-like stack: **AC-ARC-81a..f**, 37d, 63h and 79c passed. 81f passed at its second run: the first failed on the test's own
   queue counter, not on the product. No product change came out of the stack.
-@@PREPUSH@@
+- On the release branch: the Release build with no warning; the unit suite whole, 8,951 of 8,951; the architecture project, 483 of 483; 228
+  integration tests on PostgreSQL and RabbitMQ containers; the format check; gitleaks, actionlint, the forbidden and the non-production checks; and
+  three steps as CI runs them (the locked restore, the vulnerability scan, the MassTransit in-memory tests).
+- The unit suite's first Release run was lost: its host crashed in the .NET runtime itself (a segmentation fault in `libcoreclr`, no test failed)
+  after 3,334 tests, under a load of 16. It was run again whole, alone. PLAN-80 met the same crash.
 
 ## Older tests adapted
 
@@ -95,4 +99,6 @@ was changed.
 
 ## Time
 
-@@TIME@@
+Started 2026-12-28 20:49 UTC; ready to push 2026-12-29 01:55 UTC, about five hours. Nothing stood still and nobody was asked anything; the long
+stretches were the migrator's image (22 minutes), the stack's identity sync (15) and the unit suite (10 minutes each time). What comes after the
+push (the server, CI, the merge) is in the closing reply.
