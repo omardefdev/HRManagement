@@ -41,7 +41,10 @@ are on «بانتظار الأرشفة» (العقود); a click on «إعادة
   file until now; the folder is in every image.
 - **P7 — AC-ARC-81a..f** in the group `archive` of `prodlike-identity`; two read-only reviews and their fixes.
 
-@@REVIEW@@
+**What the two reviews changed.** The independent review found no false «مؤرشف», no silent archive and no reach beyond a branch. Fixed, each with
+a test: «this employee has no unit» was kept as a final answer, so an employee given a unit later stayed out of his branch's archive; a reason
+longer than 256 characters on a hold, a disposal or its cancel answered 500; a filter value the page cannot read was passed over in silence. The
+reference check of AC-ARC-81 found no wrong path, field or text.
 
 ## Where this prompt departed, with the outcome
 
@@ -57,7 +60,9 @@ are on «بانتظار الأرشفة» (العقود); a click on «إعادة
 
 ## Verified before the push
 
-@@VERIFIED@@
+- On one local production-like stack: **AC-ARC-81a..f**, 37d, 63h and 79c passed. 81f passed at its second run: the first failed on the test's own
+  queue counter, not on the product. No product change came out of the stack.
+@@PREPUSH@@
 
 ## Older tests adapted
 

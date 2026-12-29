@@ -672,7 +672,10 @@ public class AcArc81ArchivingTests
             return 0;
         response.EnsureSuccessStatusCode();
         using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        return doc.RootElement.TryGetProperty("messages", out var messages) && messages.ValueKind == JsonValueKind.Number ? messages.GetInt64() : 0;
+        // A queue made a moment ago has no count yet, and the broker answers an empty list in the object's place.
+        return doc.RootElement is { ValueKind: JsonValueKind.Object } answer && answer.TryGetProperty("messages", out var messages) && messages.ValueKind == JsonValueKind.Number
+            ? messages.GetInt64()
+            : 0;
     }
 
     /// <summary>

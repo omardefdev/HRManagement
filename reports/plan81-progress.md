@@ -16,14 +16,13 @@ The specification is `docs/acceptance-plans/execution/PLAN-81-AGENT-PROMPT.md` (
 | P4 forms, files, the branch | done |
 | P5 finding an item, the link by two | done |
 | P6 the inventory export | done |
-| P7 acceptance class, older tests, review, stack | in progress: steps 1 and 2 written, unit suite and the two reviews next |
-| P8 release, push, server, merge | — |
+| P7 acceptance class, older tests, review, stack | done |
+| P8 release, push, server, merge | next |
 
 ## Exact next step
 
-P7 step 4: prune the build cache (`until=24h`), seed the NuGet cache mount, build the migrator and the service images once each
-(`artifacts/plan81/build-images.ps1`), one production-like stack (`scripts/acceptance-up.ps1 -ProdLike -NoBuild`: it renders the realm with the new
-persona and scope), then `artifacts/plan81/run-acceptance.ps1`; `down -v`; the evidence restored. Then P8.
+P8: `release/plan-81` from `main` (`--no-ff`), the final report's last parts, the checks before the push (`artifacts/plan81/prepush.sh`), push, PR, then
+beside CI's run the demo (P-18), and the merge when every check is green.
 
 ## P7 — what was built, and why so
 
@@ -40,6 +39,13 @@ persona and scope), then `artifacts/plan81/run-acceptance.ps1`; `down -v`; the e
   item the older image makes between the migration and the new container's start keeps its old title (the server notes; counted after the deploy).
 - **The reference check** found no wrong path, field, text or persona. Changed: evidence held in tuples would have been written empty; a session is
   opened anew after each long wait; the moved message is waited for by its own receipt.
+
+- **The stack** (one start, 2026-12-29 00:43–01:16 UTC): 81a, b, c, d, e, 37d, 63h and 79c passed at the first run; 81f failed on a helper of its own (the
+  broker answers an empty list for a queue made a moment ago) and passed alone after it was fixed. No product change came out of the stack.
+- The start's own verification failed one check of its list, SEED-03 (one seed fingerprint): HR.Movements, HR.Training and Compliance ran in the
+  images of `main`'s code, which do not know this plan's persona. CI builds every image from one commit.
+- **The disk:** old cache could not be pruned by age alone, because a prune re-dates the layer above what it removes; the two old migrator chains were
+  pruned by id. The Release and Debug outputs of the checkout were removed for the build (15 GB) and are built again.
 
 ## P6 — what was built, and why so
 
