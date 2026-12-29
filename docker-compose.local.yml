@@ -55,6 +55,7 @@ services:
   records-archive-web:
     environment:
       Integration__FileStorageBaseUrl: http://file-storage-web:8080
+      Integration__HrCoreBaseUrl: http://hr-core-web:8080
       Keycloak__AdditionalValidIssuers: http://localhost:8088/realms/hrmanagement
 
   admin-logistics-web:

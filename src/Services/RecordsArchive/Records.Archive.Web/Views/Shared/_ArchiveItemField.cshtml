@@ -1,0 +1,26 @@
+@{
+    // PLAN-81 (P-12): the item a new file, loan or index entry belongs to: found by its reference or title, or — when the form was opened
+    // from an item's page — that item, fixed.
+    var chosen = ViewBag.ArchiveItemId as Guid?;
+    var text = ViewBag.ArchiveItemText as string;
+}
+<div class="mb-3">
+    <label class="form-label" for="ArchiveItemId">عنصر الأرشيف</label>
+    @if (ViewBag.FromItem == true)
+    {
+        <input type="text" class="form-control" value="@text" readonly />
+        <input type="hidden" name="ArchiveItemId" id="ArchiveItemId" value="@chosen" />
+        <input type="hidden" name="fromItem" value="true" />
+    }
+    else
+    {
+        <select name="ArchiveItemId" id="ArchiveItemId" class="form-select" data-hr-picker="archive-item" data-placeholder="ابحث بالمرجع أو العنوان...">
+            <option value="">— اختر —</option>
+            @if (chosen is not null)
+            {
+                <option value="@chosen" selected="selected">@text</option>
+            }
+        </select>
+    }
+    @Html.ValidationMessage("ArchiveItemId", null, new { @class = "text-danger" })
+</div>

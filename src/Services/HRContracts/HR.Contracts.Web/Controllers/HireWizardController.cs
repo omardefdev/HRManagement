@@ -60,9 +60,7 @@ public class HireWizardController : Controller
 
         var query = _repo.ServiceTransactions
             .AsNoTracking()
-            .Where(t => t.TransactionType == ServiceTransactionType.Appointment
-                        && t.State != ServiceTransactionState.Archived
-                        && t.State != ServiceTransactionState.Cancelled);
+            .Where(HireWorkflowRules.IsOpenHire);
         if (scope.MustFilter)
         {
             var inScope = _db.EmployeeOrgUnitSnapshots.EmployeeIdsInScope(scope);
@@ -390,10 +388,7 @@ public class HireWizardController : Controller
             return RedirectToAction(nameof(Step4), new { transactionId });
         }
 
-        await HireCaseSupport.MarkHireArchivedAsync(_repo, transactionId, default);
-        await _repo.SaveChangesAsync(default);
-
-        TempData["Success"] = "تم إكمال معاملة التعيين. سيُؤرشف السجل تلقائياً بعد تسجيل الديوان.";
+        TempData["Success"] = "اكتملت خطوات التعيين وبدأ تنفيذ الأطراف. تصير المعاملة «مؤرشف» حين يؤكد الأرشيف حفظها.";
         return RedirectToAction(nameof(Index));
     }
 }

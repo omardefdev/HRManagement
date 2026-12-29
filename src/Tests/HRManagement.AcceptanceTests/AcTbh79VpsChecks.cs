@@ -56,7 +56,7 @@ public partial class AcOps36VpsBootTests
     [SkippableFact]
     public void AC_TBH_79_vps_the_four_scrubbed_columns_hold_no_text_after_a_marker_or_a_prefix()
     {
-        var recorder = StartTbh79("scrubbed", "Demo server, read: HR.Core's history reasons and employment records' notes, HR.Contracts' separation reasons from HR.Health and the archive's medical titles hold only their marker or prefix, the reference and today's fixed line");
+        var recorder = StartTbh79("scrubbed", "Demo server, read: HR.Core's history reasons and employment records' notes, HR.Contracts' separation reasons from HR.Health hold only their marker, the reference and today's fixed line; the archive's medical titles tell the kind and the day alone (PLAN-81)");
         const string fixedLines = "('قرار طبي بالتقاعد — بانتظار إنهاء الخدمة', 'قرار اللجنة الطبية بمهام محدودة — بانتظار قرار الحركة الوظيفية', " +
                                   "'قرار اللجنة الطبية بعمل مكتبي — بانتظار قرار الحركة الوظيفية', 'قرار اللجنة الطبية بتعويض — بانتظار اعتماد الرواتب', " +
                                   "'قرار اللجنة الطبية بالعودة للعمل — لا يغيّر الحالة الوظيفية', 'قرار اللجنة الطبية', 'توصية طبية — بانتظار قرار اللجنة')";
@@ -69,8 +69,8 @@ public partial class AcOps36VpsBootTests
             "select count(*) from \"SeparationRecords\" where \"SourceKind\" = 'Health' and \"Reason\" is not null and btrim(\"Reason\") <> '' " +
             "and \"Reason\" <> 'قرار اللجنة الطبية — المرجع في سجل الفصل'").Single();
         var titles = Sql("archive_db",
-            "select count(*) from \"ArchiveItems\" where (\"Title\" like 'ملف طبي — قرار لجنة %' or \"Title\" like 'ملف طبي — توصية %') " +
-            "and \"Title\" ~ 'للموظف [0-9a-fA-F-]{36}[^ ]'").Single();
+            "select count(*) from \"ArchiveItems\" where (\"SourceType\" in ('medical-decision', 'medical-recommendation') or \"Title\" like 'ملف طبي — %') " +
+            "and \"Title\" !~ '^(قرار لجنة طبية|توصية طبية) — [0-9]{4}-[0-9]{2}-[0-9]{2}$'").Single();
         recorder.WriteScenarioDbChecks(new { histories, records, separations, titles });
         Assert.Equal(["0", "0", "0", "0"], [histories, records, separations, titles]);
         recorder.WriteResult("Pass");

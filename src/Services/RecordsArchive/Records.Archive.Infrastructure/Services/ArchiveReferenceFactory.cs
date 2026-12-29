@@ -1,12 +1,7 @@
 using System.Diagnostics.Metrics;
 using HRManagement.ServiceDefaults.CodeGeneration;
-using HRManagement.SharedKernel.CodeGeneration;
-using Microsoft.EntityFrameworkCore;
-using Records.Archive.Domain.Entities;
-using Records.Archive.Domain.Enums;
-using Records.Archive.Infrastructure.Data;
 
-namespace Records.Archive.Infrastructure.Consumers;
+namespace Records.Archive.Infrastructure.Services;
 
 /// <summary>PLAN-37 (§5): counts archive events that could not get a reference number (they are retried, not dropped).</summary>
 public static class ArchiveReferenceMetrics
@@ -22,12 +17,16 @@ public static class ArchiveReferenceMetrics
         description: "Archive events whose reference number HR.Core could not issue; the message is retried, then dead-lettered.");
 }
 
-internal static class ArchiveReferenceFactory
+/// <summary>PLAN-37 (§5): the reference of an archive item is HR.Core's number, for an event and — with <see cref="ManualPrefix"/> — for a form.</summary>
+public static class ArchiveReferenceFactory
 {
+    /// <summary>PLAN-81 (P-10): the prefix of an item a person makes without a reference of its own (<c>ARC-GEN-2026-00001</c>).</summary>
+    public const string ManualPrefix = "GEN";
+
     /// <summary>
     /// PLAN-37 (§5, G-COD-06): the archive reference is required. When HR.Core cannot issue it the call throws
     /// <see cref="CodeGenerationUnavailableException"/>, so the consumer retries and then moves the message to
-    /// <c>_error</c>; it never acknowledges a message without an <see cref="ArchiveItem"/>.
+    /// <c>_error</c>; it never acknowledges a message without an archive item.
     /// </summary>
     // The event type is a string (nameof), not a type argument: CodeQL reads a call named after a medical event type as
     // private data and then flags every log line that writes the reference (cs/exposure-of-sensitive-information).
@@ -37,6 +36,7 @@ internal static class ArchiveReferenceFactory
         string eventType,
         CancellationToken ct)
     {
+        ArgumentNullException.ThrowIfNull(codeClient);
         try
         {
             var result = await codeClient.GenerateRequiredAsync(CodeGenerationRequests.ArchiveReference(entityPrefix), ct);
@@ -48,20 +48,4 @@ internal static class ArchiveReferenceFactory
             throw;
         }
     }
-
-    public static async Task<bool> ExistsByTitleAsync(
-        ArchiveDbContext db,
-        string title,
-        CancellationToken ct) =>
-        await db.ArchiveItems.AnyAsync(x => x.Title == title, ct);
-
-    public static ArchiveItem CreateItem(string title, string reference, string storageLocation, int retentionYears = 10) =>
-        new()
-        {
-            Title = title,
-            ReferenceNumber = reference,
-            Format = ArchiveFormat.Digital,
-            StorageLocation = storageLocation,
-            RetentionPeriodYears = retentionYears
-        };
 }

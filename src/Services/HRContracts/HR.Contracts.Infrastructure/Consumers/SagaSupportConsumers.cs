@@ -10,6 +10,7 @@ using HRManagement.MessageContracts.Commands;
 using HRManagement.MessageContracts.Events;
 using HRManagement.ServiceDefaults;
 using HRManagement.ServiceDefaults.Messaging;
+using HRManagement.SharedKernel.Archiving;
 using HRManagement.SharedKernel.Entities;
 using HRManagement.SharedKernel.Enums;
 using MassTransit;
@@ -549,39 +550,88 @@ public class ContractsSeparationPartyConsumer(
     }
 }
 
-/// <summary>Archives service transactions once Records has persisted the archive item.</summary>
-public class TransactionArchivedConsumer(ContractsDbContext db) : IConsumer<ITransactionArchived>
+/// <summary>
+/// PLAN-81 (P-8, G-ARC-01): the archive's answer, the only thing that archives a hire, a separation, a leave or an advance. The reference and
+/// its time are kept first, whatever the transaction's state, and a completed one is archived; a hire's step «أرشفة التعيين» is done with the
+/// reference as its evidence. The work's end may arrive after it: the two wait for each other on a row (<see cref="LockAsync"/>), so either
+/// order ends in <c>Archived</c>. A second answer changes nothing.
+/// </summary>
+public class TransactionArchivedConsumer(ContractsDbContext db, ILogger<TransactionArchivedConsumer> logger) : IConsumer<ITransactionArchived>
 {
+    public const string HireArchivedNote = "أكد الأرشيف حفظ ملف التعيين (النظام)";
+
     public async Task Consume(ConsumeContext<ITransactionArchived> context)
     {
         var message = context.Message;
-        var tx = await db.ServiceTransactions.FindAsync([message.TransactionId], context.CancellationToken);
+        var ct = context.CancellationToken;
+        if (string.IsNullOrWhiteSpace(message.ArchiveRef))
+            throw new InvalidOperationException("جواب الأرشيف بلا مرجع عنصره.");
+
+        ServiceTransaction? tx;
+        if (message.SourceType == ArchiveSourceCodes.Separation && message.SourceId is { } recordId)
+        {
+            // The archive knows a separation by its record: the message that names the completion names no transaction.
+            await SeparationClearanceChecklist.LockAsync(db, recordId, ct);
+            tx = await db.ServiceTransactions.FirstOrDefaultAsync(t => t.SeparationRecordId == recordId, ct);
+        }
+        else
+        {
+            await LockAsync(db, message.TransactionId, ct);
+            tx = await db.ServiceTransactions.FirstOrDefaultAsync(t => t.Id == message.TransactionId, ct);
+        }
+
         if (tx is null)
+        {
+            logger.LogWarning("The archive answered with {ArchiveRef} for a transaction that is not here; nothing to do.", message.ArchiveRef);
             return;
+        }
 
-        if (tx.State == ServiceTransactionState.Completed)
-            tx.MoveTo(ServiceTransactionState.Archived, null, $"Archived: {message.ArchiveRef}");
+        tx.KeepArchiveAnswer(message.ArchiveRef, message.ArchivedAt);
+        if (tx.TransactionType == ServiceTransactionType.Appointment
+            && await db.HireChecklists.FirstOrDefaultAsync(
+                c => c.ServiceTransactionId == tx.Id && c.Step == HireStep.HireArchived && !c.IsCompleted, ct) is { } step)
+            HireWorkflowRules.MarkStepCompleted(step, HireArchivedNote, evidenceRef: tx.ArchiveReference);
 
-        await db.SaveChangesAsync(context.CancellationToken);
+        await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>Serializes the archive's answer and the hire's end on the transaction's row; nothing on another provider.</summary>
+    public static async Task LockAsync(ContractsDbContext db, Guid transactionId, CancellationToken ct)
+    {
+        if (db.Database.IsNpgsql())
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"""SELECT 1 FROM "ServiceTransactions" WHERE "Id" = {transactionId} FOR UPDATE""", ct);
     }
 }
 
-/// <summary>Moves hire transactions to Archived once every hire party has succeeded.</summary>
+/// <summary>
+/// The hire's saga ended: every party did its part. PLAN-81 (P-8): the transaction is complete from now on, with the end's time, which is what
+/// closes the hire; it is archived here only if the archive has answered already.
+/// </summary>
 public class HireCaseCompletedConsumer(ContractsDbContext db) : IConsumer<IHireCaseCompleted>
 {
+    public const string CompletedReason = "اكتملت رحلة التعيين: أقرّت جميع الأطراف (النظام)";
+
     public async Task Consume(ConsumeContext<IHireCaseCompleted> context)
     {
         var message = context.Message;
-        var tx = await db.ServiceTransactions.FindAsync([message.ServiceTransactionId], context.CancellationToken);
+        await TransactionArchivedConsumer.LockAsync(db, message.ServiceTransactionId, context.CancellationToken);
+        var tx = await db.ServiceTransactions.FirstOrDefaultAsync(t => t.Id == message.ServiceTransactionId, context.CancellationToken);
         if (tx is null)
             return;
 
+        // The publish set the state already, with no row of its own: the saga's end writes one.
+        var publishedAsCompleted = tx.State == ServiceTransactionState.Completed && tx.CompletedAt is null;
         if (tx.State == ServiceTransactionState.Executing)
             tx.MoveTo(ServiceTransactionState.PostProcessing, null, null);
         if (tx.State == ServiceTransactionState.PostProcessing)
-            tx.MoveTo(ServiceTransactionState.Completed, null, "All hire parties completed");
-        if (tx.State == ServiceTransactionState.Completed)
-            tx.MoveTo(ServiceTransactionState.Archived, null, "Hire archived after saga completed");
+            tx.MoveTo(ServiceTransactionState.Completed, null, CompletedReason);
+        else if (publishedAsCompleted)
+            tx.AppendHistory(null, CompletedReason);
+
+        if (tx.State is ServiceTransactionState.Completed or ServiceTransactionState.Archived)
+            tx.EndHire(message.CompletedAt);
+        tx.ArchiveWhenAnswered();
 
         await db.SaveChangesAsync(context.CancellationToken);
     }

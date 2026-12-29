@@ -694,6 +694,27 @@
       "enabled": true
     },
     {
+      "id": "a-archive-br1",
+      "username": "acc-a-archive-br1",
+      "passwordEnv": "ACCEPTANCE_A_ARCHIVE_BR1_PASSWORD",
+      "roles": [
+        "records-archive",
+        "file-storage",
+        "branch-manager"
+      ],
+      "tenantCode": "AGENCY-A",
+      "tenantId": "a0000001-0000-4000-8000-000000000001",
+      "employeeSiteCode": "RIF",
+      "employeeOrdinal": 3,
+      "scopeSiteCode": "RIF",
+      "purpose": "PLAN-81 (P-11, D-IAM-3): an archive clerk restricted to the Rural Damascus branch - branch-manager with the unit acc-a-clinician-br1 is scoped to, beside the archive's and the file store's roles; AC-ARC-81's branch",
+      "scopeOrgUnitId": "a0000001-0000-4000-8000-000000000102",
+      "scenarios": [
+        "AC-ARC-81"
+      ],
+      "enabled": true
+    },
+    {
       "id": "a-logistics-maker",
       "username": "acc-a-logistics-maker",
       "passwordEnv": "ACCEPTANCE_A_LOGISTICS_MAKER_PASSWORD",

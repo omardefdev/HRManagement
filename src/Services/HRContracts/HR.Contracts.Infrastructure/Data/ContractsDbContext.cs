@@ -272,6 +272,7 @@ public class ContractsDbContext : TenantAwareDbContext
 
             entity.Property(e => e.ReferenceNumber)
                   .HasMaxLength(100);
+            entity.Property(e => e.ArchiveReference).HasMaxLength(ServiceTransaction.ArchiveReferenceMaxLength);
 
             // FUN-029: explicit recruitment lineage.
             entity.HasIndex(e => new { e.TenantId, e.RecruitmentApplicationId });

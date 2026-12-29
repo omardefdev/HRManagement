@@ -608,6 +608,8 @@ public sealed class Sep060ExecutionTests
         var items = await h.Db.SeparationChecklists.AsNoTracking().Where(c => c.SeparationRecordId == id).ToListAsync();
         Assert.True(SeparationWorkflowRules.AreAllPartiesAcknowledged(items));
         var transaction = await h.Db.ServiceTransactions.AsNoTracking().SingleAsync(t => t.SeparationRecordId == id);
-        Assert.Equal(ServiceTransactionState.Archived, transaction.State);
+        // PLAN-81 (P-8): complete, and waiting for the archive's answer.
+        Assert.Equal((ServiceTransactionState.Completed, null), (transaction.State, transaction.ArchiveReference));
+        Assert.NotNull(transaction.CompletedAt);
     }
 }

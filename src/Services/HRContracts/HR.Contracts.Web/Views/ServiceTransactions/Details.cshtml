@@ -2,6 +2,7 @@
 @using HR.Contracts.Domain.Enums
 @{
     ViewData["Title"] = "تفاصيل المعاملة";
+    var archivedByAnswer = HR.Contracts.Domain.Entities.ServiceTransaction.IsArchivedByAnswer(Model.TransactionType);
     var actorNames = ViewBag.ActorNames as IReadOnlyDictionary<Guid, string> ?? new Dictionary<Guid, string>();
     string ActorLabel(Guid? id) => id is null ? "—" : actorNames.GetValueOrDefault(id.Value, "مستخدم النظام");
 }
@@ -16,10 +17,17 @@
 
         <table class="table table-sm">
             <tr><th>الرقم المرجعي</th><td>@(Model.ReferenceNumber ?? "—")</td></tr>
-            <tr><th>الرقم المرجعي</th><td>@(Model.ReferenceNumber ?? "—")</td></tr>
             <tr><th>الموظف</th><td>@await Html.PartialAsync("_EmployeeDisplayName", new EmployeeDisplayNameModel(Model.EmployeeId, ViewBag.EmployeeName as string))</td></tr>
             <tr><th>النوع</th><td>@Html.HrEnumDisplay(Model.TransactionType)</td></tr>
             <tr><th>الحالة الحالية</th><td><span class="badge bg-info fs-6">@Html.HrEnumDisplay(Model.State)</span></td></tr>
+            @if (archivedByAnswer && Model.ArchiveReference is not null)
+            {
+                <tr><th>مرجع الأرشيف</th><td data-archive-reference><span dir="ltr">@Model.ArchiveReference</span> — @Html.HrDateTime(Model.ArchivedAt)</td></tr>
+            }
+            else if (archivedByAnswer && Model.State == ServiceTransactionState.Completed)
+            {
+                <tr><th>مرجع الأرشيف</th><td data-archive-reference class="text-muted">بانتظار تأكيد الأرشيف</td></tr>
+            }
             <tr><th>ملاحظات</th><td>@(Model.Notes ?? "—")</td></tr>
         </table>
 
@@ -36,7 +44,7 @@
                 ServiceTransactionState.Approved => new[] { ServiceTransactionState.Executing, ServiceTransactionState.Cancelled },
                 ServiceTransactionState.Executing => new[] { ServiceTransactionState.PostProcessing, ServiceTransactionState.Cancelled },
                 ServiceTransactionState.PostProcessing => new[] { ServiceTransactionState.Completed, ServiceTransactionState.Cancelled },
-                ServiceTransactionState.Completed => new[] { ServiceTransactionState.Archived },
+                ServiceTransactionState.Completed when !archivedByAnswer => new[] { ServiceTransactionState.Archived },
                 _ => Array.Empty<ServiceTransactionState>()
             };
         }

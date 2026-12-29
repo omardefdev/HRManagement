@@ -286,7 +286,7 @@ public class AcInt37ProductionWiringTests
             });
             Assert.False(string.IsNullOrWhiteSpace(errorQueue), "the leave approval did not reach the archive consumer's _error queue (dropped?)");
             dead = (await LeaveErrorQueueAsync())!.Value.Messages;
-            Assert.Equal(0, await DbCount("archive_db", $"SELECT COUNT(*) FROM \"ArchiveItems\" WHERE \"Title\" LIKE '%[{Guid.Parse(second):N}]%';"));
+            Assert.Equal(0, await DbCount("archive_db", $"SELECT COUNT(*) FROM \"ArchiveItems\" WHERE {OfLeave(second)};"));
         }
         finally
         {
@@ -298,7 +298,7 @@ public class AcInt37ProductionWiringTests
         var replayed = await WaitForAsync("archive after replay", TimeSpan.FromSeconds(90), () => ArchiveReferenceAsync(second));
         Assert.False(string.IsNullOrWhiteSpace(replayed), "the replayed approval was not archived");
         await Task.Delay(TimeSpan.FromSeconds(5));
-        Assert.Equal(1, await DbCount("archive_db", $"SELECT COUNT(*) FROM \"ArchiveItems\" WHERE \"Title\" LIKE '%[{Guid.Parse(second):N}]%';"));
+        Assert.Equal(1, await DbCount("archive_db", $"SELECT COUNT(*) FROM \"ArchiveItems\" WHERE {OfLeave(second)};"));
 
         s.Steps("1. Leave created (UI) and its approval event ILeaveApproved published as HR.Contracts does: an ArchiveItem with an HR.Core ArchiveReference appears within 60 s.\n" +
                 "2. hr-core-web stopped; a second leave approved: no ArchiveItem, the message is retried and lands in the archive consumer's _error queue.\n" +
@@ -361,8 +361,11 @@ public class AcInt37ProductionWiringTests
         }
     }
 
+    /// <summary>PLAN-81 (P-4): the leave's item is known by its source; its title no longer holds the leave's id.</summary>
+    private static string OfLeave(string leaveId) => $"\"SourceType\"='leave-approval' AND \"SourceId\"='{Guid.Parse(leaveId):D}'";
+
     private static Task<string> ArchiveReferenceAsync(string leaveId) =>
-        Db("archive_db", $"SELECT \"ReferenceNumber\" FROM \"ArchiveItems\" WHERE \"Title\" LIKE '%[{Guid.Parse(leaveId):N}]%' LIMIT 1;");
+        Db("archive_db", $"SELECT \"ReferenceNumber\" FROM \"ArchiveItems\" WHERE {OfLeave(leaveId)} LIMIT 1;");
 
     /// <summary>The acceptance broker's management API (basic auth from the environment or the git-ignored .env). PLAN-60's AC-SEP-60i reads and purges a queue with it.</summary>
     internal static HttpClient RabbitClient()

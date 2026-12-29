@@ -34,6 +34,10 @@ public class CompleteHireChecklistStepHandler(IContractsRepository repository)
         CompleteHireChecklistStepCommand request,
         CancellationToken cancellationToken)
     {
+        // PLAN-81 (P-8): «أرشفة التعيين» is the archive's own word, with its reference (TransactionArchivedConsumer).
+        if (request.Step == HireStep.HireArchived)
+            return (false, ServiceTransaction.ArchivedByAnswerMessage);
+
         var item = await repository.HireChecklists.FirstOrDefaultAsync(
             c => c.ServiceTransactionId == request.ServiceTransactionId && c.Step == request.Step,
             cancellationToken);
@@ -75,7 +79,7 @@ public class PublishHireCaseHandler(IContractsRepository repository, IEventPubli
             return (false, "ليست معاملة تعيين");
 
         if (HireWorkflowRules.IsRejectedOrCancelled(transaction))
-            return (false, "المعاملة مرفوضة أو ملغاة — لا يمكن بدء رحلة التعيين");
+            return (false, "المعاملة مرفوضة أو ملغاة أو منتهية — لا يمكن بدء رحلة التعيين");
 
         var checklist = await repository.HireChecklists
             .Where(c => c.ServiceTransactionId == request.ServiceTransactionId)

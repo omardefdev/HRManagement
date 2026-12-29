@@ -51,7 +51,7 @@ public sealed class Lva071IntegrityPostgresTests(PostgreSqlFixture fixture)
             if (state is ServiceTransactionState.Completed or ServiceTransactionState.Archived)
                 ServiceTransactionWorkflowHelper.AdvanceToCompleted(transaction, Guid.NewGuid(), "seed");
             if (state == ServiceTransactionState.Archived)
-                transaction.MoveTo(ServiceTransactionState.Archived, null, "Archived: the archive's ITransactionArchived");
+                transaction.KeepArchiveAnswer("ARC-LEAVE-2026-00001", DateTime.UtcNow);
             db.ServiceTransactions.Add(transaction);
             leave.ServiceTransactionId = transaction.Id;
         }

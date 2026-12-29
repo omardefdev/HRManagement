@@ -9,6 +9,9 @@ using HRManagement.ServiceDefaults.CodeGeneration;
 using HRManagement.ServiceDefaults.Seeding;
 using Records.Archive.Infrastructure.Consumers;
 using Records.Archive.Infrastructure.Data;
+using Records.Archive.Infrastructure.OrgScope;
+using Records.Archive.Infrastructure.Services;
+using HRManagement.ServiceDefaults.Integration;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Host.UseHrManagementSerilog();
@@ -18,7 +21,11 @@ builder.AddHrOpenTelemetry();
 builder.AddHrLocalization();
 
 builder.Services.AddControllersWithViews()
-    .AddHrModuleAuthorizeFilter(HrManagementPolicies.ModuleRecordsArchive, HrManagementPolicies.RecordsArchiveWrite);
+    .AddHrModuleAuthorizeFilter(HrManagementPolicies.ModuleRecordsArchive, HrManagementPolicies.RecordsArchiveWrite)
+    // PLAN-81 (P-11): an item is its employee's, through his present unit in the service's snapshot (ArchiveOrgScopeKeys); outside a
+    // restricted user's branch it does not exist for him (404).
+    .AddOrgScopeFilter<ArchiveDbContext>(ArchiveOrgScopeKeys.Service, ArchiveOrgScopeKeys.Configure);
+builder.Services.AddSnapshotOrgScopeProvider<ArchiveDbContext>();
 builder.Services.AddHrOpenApi("Records.Archive API");
 
 builder.Services.AddHttpContextAccessor();
@@ -38,6 +45,10 @@ builder.Services.AddDbContext<ArchiveDbContext>((sp, options) =>
 
 builder.Services.AddScoped<DbContext>(sp => sp.GetRequiredService<ArchiveDbContext>());
 builder.Services.AddHrCodeGeneration(builder.Configuration);
+// PLAN-81 (P-4 to P-6): the one service every event is archived by, its class table, and an employee's unit from HR.Core (hr-core.lookup).
+builder.Services.AddHrCoreLookupClient(builder.Configuration);
+builder.Services.AddArchiveIngestion(builder.Configuration);
+builder.Services.AddArchiveForms();
 builder.Services.AddExportJobInfrastructure(builder.Configuration);
 builder.Services.AddScoped<Records.Archive.Infrastructure.ExportJobs.IArchiveExportJobService, Records.Archive.Infrastructure.ExportJobs.ArchiveExportJobService>();
 builder.Services.AddServiceMassTransit(

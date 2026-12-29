@@ -303,6 +303,10 @@ public class OutboxAtomicityIntegrationTests
             int durationDays = 0) =>
             Task.CompletedTask;
 
+        public Task PublishArchiveTransactionRequestedAsync(
+            Guid transactionId, Guid employeeId, string sourceType, Guid sourceId, DateTime completedAt, CancellationToken ct) =>
+            Task.CompletedTask;
+
         public Task PublishContractActivatedAsync(Contract contract, CancellationToken ct) => Task.CompletedTask;
 
         public Task PublishCommencementRecordedAsync(

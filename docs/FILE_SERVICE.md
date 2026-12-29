@@ -15,7 +15,7 @@
 | GET | `/api/files/{fileId}` | Metadata |
 | GET | `/api/files/{fileId}/download` | Redirect to presigned URL |
 | GET | `/api/files/{fileId}/presigned-url` | Signed URL (not stored) |
-| POST | `/api/files/{fileId}/references` | Register reference `{ holderKey }` |
+| POST | `/api/files/{fileId}/references` | Register reference `{ holderKey }`; answers `{ referenceCount, size?, sha256?, scanStatus? }` (below) |
 | DELETE | `/api/files/{fileId}/references` | Release reference |
 | DELETE | `/api/files/{fileId}` | Delete when refCount=0 |
 | POST | `/api/files/batch/metadata` | Batch metadata |
@@ -23,6 +23,17 @@
 | POST | `/api/files/service-upload` | S2S upload (`file`, `constraintProfile=CandidateDocument`; scope `file-storage.service-upload`, PLAN-30) |
 | POST | `/api/files/service-upload/metadata` | S2S metadata of the caller's own service uploads `{ fileIds }` |
 | GET | `/api/files/service-upload/{fileId}/content` | S2S content of the caller's own service upload, `Clean` only (else 404) |
+
+## What a registration answers (PLAN-81, P-10)
+
+`POST /api/files/{fileId}/references` answers `referenceCount` and three **optional** members a caller may ignore: `size`, `scanStatus`,
+and `sha256` — the last **only when `scanStatus` is `Clean`**, because the scan (CDR) may rewrite the file. A second registration with the
+same `holderKey` adds no reference, so a holder may ask again to learn the checksum once the scan is done.
+
+- `IFileReferenceClient` is unchanged; a holder that needs the answer takes `IFileReferenceReader.RegisterAndReadAsync` (`FileReferenceAnswer`:
+  `IsClean`, `IsRefused` for `Infected`/`Quarantined`; an absent member or `ScanError` reads as «not scanned yet»).
+- Records.Archive writes a digital file's size and SHA-256 from this answer alone; a form posts only the `FileId`, and the completeness proof
+  (`CompletenessAttestation`, the SHA-256 of the ordered list) asks again for the files whose checksum is still empty.
 
 ## Reference holderKey format
 

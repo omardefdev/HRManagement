@@ -6,7 +6,8 @@ using HRManagement.SharedKernel.ViewModels;
 
 namespace HRManagement.ServiceDefaults.Integration;
 
-public sealed record HrCoreLookupItem(Guid Id, string Label, string? Sublabel);
+/// <param name="OrgUnitId">PLAN-81 (P-6): an employee's present unit, by the employees' by-ids lookup only; an older HR.Core sends none.</param>
+public sealed record HrCoreLookupItem(Guid Id, string Label, string? Sublabel, Guid? OrgUnitId = null);
 
 public interface IHrCoreLookupClient
 {

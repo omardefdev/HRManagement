@@ -9,6 +9,7 @@ using HRManagement.ServiceDefaults.Integration;
 using HRManagement.ServiceDefaults.Policy;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace HR.Contracts.Infrastructure;
 
@@ -23,6 +24,8 @@ public static class DependencyInjection
         services.AddScoped<IContractsRepository, ContractsRepository>();
         services.AddScoped<IEventPublisher, MassTransitEventPublisher>();
         services.AddScoped<IContractsExportJobService, ContractsExportJobService>();
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddScoped<ArchiveWaitingTransactions>();
 
         if (configuration is not null)
         {

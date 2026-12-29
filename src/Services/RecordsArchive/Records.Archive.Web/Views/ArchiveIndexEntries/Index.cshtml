@@ -1,4 +1,4 @@
-@model IReadOnlyList<ArchiveIndexEntry>
+@model PaginatedList<ArchiveIndexEntry>
 @{ ViewData["Title"] = "فهرس الأرشيف"; }
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
@@ -9,20 +9,17 @@
         <table class="table table-striped mb-0">
             <thead><tr><th>عنصر الأرشيف</th><th>الكلمات المفتاحية</th><th></th></tr></thead>
             <tbody>
-                @foreach (var x in Model)
+                @foreach (var x in Model.Items)
                 {
                     <tr>
-                        <td>@x.ArchiveItem?.Title</td>
+                        <td>@if (x.ArchiveItem is { } item) { <a asp-controller="ArchiveItems" asp-action="Details" asp-route-id="@item.Id">@item.ReferenceNumber — @item.Title</a> }</td>
                         <td>@(x.Keywords ?? "—")</td>
                         <td><a asp-action="Details" asp-route-id="@x.Id" class="btn btn-sm btn-info">تفاصيل</a></td>
                     </tr>
                 }
-                @if (!Model.Any()) { <tr><td colspan="3" class="text-center text-muted py-4">لا فهارس</td></tr> }
-            @if (!(Model).Any())
-                {
-                    <tr><td colspan="3"><partial name="_HrEmptyState" model="@("لا توجد سجلات لعرضها.")" /></td></tr>
-                }
+                @if (!Model.Items.Any()) { <tr><td colspan="3" class="text-center text-muted py-4">لا توجد فهارس</td></tr> }
             </tbody>
         </table>
     </div>
+    <div class="card-footer">@await Html.PartialAsync("_HrPagination", HrPaginationModel.From(Model))</div>
 </div>

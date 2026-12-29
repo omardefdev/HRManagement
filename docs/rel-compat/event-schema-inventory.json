@@ -11,7 +11,7 @@
       "schemaVersion": 7,
       "namespace": "HRManagement.MessageContracts.Events",
       "publisher": "HR.Core.EmployeeIntegrationService",
-      "consumers": ["HR.Contracts", "HR.Health", "IDCard", "Auth.Directory", "Payroll", "IT.Infra", "Dev.Analytics"],
+      "consumers": ["HR.Contracts", "HR.Health", "IDCard", "Auth.Directory", "Payroll", "IT.Infra", "Dev.Analytics", "Records.Archive"],
       "category": "domain",
       "compatRule": "additive-only-minor",
       "idempotency": "inbox-filter"
@@ -126,7 +126,7 @@
       "schemaVersion": 4,
       "namespace": "HRManagement.MessageContracts.Events",
       "publisher": "HR.Movements",
-      "consumers": ["Payroll", "Auth.Directory", "HR.Core", "HR.Contracts", "HR.Health", "HR.Training", "Admin.Logistics", "HR.Movements"],
+      "consumers": ["Payroll", "Auth.Directory", "HR.Core", "HR.Contracts", "HR.Health", "HR.Training", "Admin.Logistics", "HR.Movements", "Records.Archive"],
       "category": "workflow-integration",
       "compatRule": "additive-only-minor",
       "note": "PLAN-73: v4 adds EffectiveDate and TargetPayGradeCode; SalaryChange and AllowanceChange stay, sent empty and read by nobody (Payroll's consumer applies nothing)."
@@ -252,6 +252,16 @@
       "compatRule": "additive-only-minor"
     },
     {
+      "id": "IArchiveTransactionRequested",
+      "kind": "command",
+      "schemaVersion": 1,
+      "namespace": "HRManagement.MessageContracts.Commands",
+      "publisher": "HR.Contracts",
+      "consumers": ["Records.Archive"],
+      "category": "command",
+      "compatRule": "additive-only-minor"
+    },
+    {
       "id": "IExportJobRequested",
       "kind": "command",
       "schemaVersion": 1,
@@ -348,7 +358,8 @@
         "HR.Contracts",
         "HR.Movements",
         "Payroll",
-        "HR.Core"
+        "HR.Core",
+        "Records.Archive"
       ],
       "category": "domain",
       "compatRule": "additive-only-minor",

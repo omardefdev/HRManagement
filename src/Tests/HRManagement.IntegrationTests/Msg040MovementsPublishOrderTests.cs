@@ -149,7 +149,7 @@ public sealed class Msg040ServiceTransactionHistoryTests
         await using var db = new HR.Contracts.Infrastructure.Data.ContractsDbContext(options);
         var found = await db.ServiceTransactions.FindAsync(transaction.Id);
         var before = await db.ServiceTransactionStateHistories.CountAsync();
-        found!.MoveTo(HR.Contracts.Domain.Enums.ServiceTransactionState.Archived, null, "Archived: ref");
+        found!.KeepArchiveAnswer("ref", DateTime.UtcNow);
         await db.SaveChangesAsync();
 
         Assert.Equal(before + 1, await db.ServiceTransactionStateHistories.CountAsync());

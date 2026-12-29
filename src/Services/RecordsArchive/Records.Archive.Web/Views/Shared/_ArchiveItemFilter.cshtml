@@ -1,0 +1,57 @@
+@model ArchiveItemFilter
+@* PLAN-81 (P-12): a GET form, so the filters stay in the pages' links and in the address. *@
+<form asp-controller="ArchiveItems" asp-action="Index" method="get" class="row g-2 align-items-end">
+    @if (!ViewData.ModelState.IsValid)
+    {
+        <div class="col-12 text-danger">قيمة في التصفية غير صالحة، فلم تُطبَّق. صحّحها ثم ابحث من جديد.</div>
+    }
+    <div class="col-md-4">
+        <label asp-for="SearchTerm" class="form-label">بحث</label>
+        <input asp-for="SearchTerm" type="search" class="form-control" placeholder="المرجع أو العنوان أو كلمة من الفهرس" />
+    </div>
+    <div class="col-md-4">
+        <label asp-for="EmployeeId" class="form-label">الموظف</label>
+        <select asp-for="EmployeeId" class="form-select" data-hr-picker="employee" data-placeholder="ابحث عن موظف...">
+            <option value="">— الكل —</option>
+            @if (Model.EmployeeId is { } employee)
+            {
+                <option value="@employee" selected="selected">الموظف المختار</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-4">
+        <label asp-for="ClassificationId" class="form-label">التصنيف</label>
+        <select asp-for="ClassificationId" asp-items="(SelectList)ViewBag.Classifications" class="form-select"><option value="">— الكل —</option></select>
+    </div>
+    <div class="col-md-2">
+        <label asp-for="SourceType" class="form-label">المصدر</label>
+        <select asp-for="SourceType" class="form-select">
+            <option value="">— الكل —</option>
+            @foreach (var type in ArchiveSourceTypes.All)
+            {
+                <option value="@type.Code">@type.NameAr</option>
+            }
+            <option value="@ArchiveItemFilter.ManualSource">يدوي</option>
+        </select>
+    </div>
+    <div class="col-md-2">
+        <label asp-for="Format" class="form-label">النوع</label>
+        <select asp-for="Format" asp-items="Html.GetEnumSelectList<ArchiveFormat>()" class="form-select"><option value="">— الكل —</option></select>
+    </div>
+    <div class="col-md-2">
+        <label asp-for="State" class="form-label">الحالة</label>
+        <select asp-for="State" asp-items="Html.GetEnumSelectList<ArchiveItemState>()" class="form-select"><option value="">— الكل —</option></select>
+    </div>
+    <div class="col-md-2">
+        <label asp-for="From" class="form-label">أُرشف من</label>
+        <input asp-for="From" type="date" class="form-control" />
+    </div>
+    <div class="col-md-2">
+        <label asp-for="To" class="form-label">إلى</label>
+        <input asp-for="To" type="date" class="form-control" />
+    </div>
+    <div class="col-md-2 d-flex gap-2">
+        <button type="submit" class="btn btn-primary">بحث</button>
+        <a asp-controller="ArchiveItems" asp-action="Index" class="btn btn-outline-secondary">مسح</a>
+    </div>
+</form>

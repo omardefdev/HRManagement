@@ -1,0 +1,29 @@
+@model PaginatedList<ArchiveItemRow>
+@* PLAN-81 (P-12): a page of items, the same in the list and in an employee's file. *@
+<div class="card-body p-0">
+    <div class="table-responsive">
+        <table class="table table-sm table-striped mb-0">
+            <thead><tr><th>المرجع</th><th>العنوان</th><th>التصنيف</th><th>الموظف</th><th>المصدر</th><th>النوع</th><th>الحالة</th><th>تاريخ الأرشفة</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var x in Model.Items)
+                {
+                    <tr data-archive-item="@x.Id">
+                        <td dir="ltr" class="text-end">@x.ReferenceNumber</td>
+                        <td>@x.Title</td>
+                        <td>@(x.ClassNameAr ?? "—")</td>
+                        <td>@Html.HrEmployeeName(x.EmployeeId)</td>
+                        <td>@(x.SourceType is null ? "يدوي" : ArchiveSourceTypes.NameOf(x.SourceType))</td>
+                        <td>@Html.HrEnumDisplay(x.Format)</td>
+                        <td>@Html.HrEnumDisplay(x.State)</td>
+                        <td>@Html.HrDateTime(x.CreatedAt)</td>
+                        <td><a asp-controller="ArchiveItems" asp-action="Details" asp-route-id="@x.Id" class="btn btn-sm btn-outline-secondary">تفاصيل</a></td>
+                    </tr>
+                }
+                @if (!Model.Items.Any()) { <tr><td colspan="9" class="text-center text-muted py-4">لا عناصر</td></tr> }
+            </tbody>
+        </table>
+    </div>
+</div>
+<div class="card-footer">
+    @await Html.PartialAsync("_HrPagination", HrPaginationModel.From(Model))
+</div>

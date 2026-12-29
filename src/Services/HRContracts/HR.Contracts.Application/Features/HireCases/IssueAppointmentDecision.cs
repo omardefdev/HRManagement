@@ -40,7 +40,7 @@ public class IssueAppointmentDecisionHandler(IContractsRepository repository, IC
         if (transaction is null || transaction.TransactionType != ServiceTransactionType.Appointment)
             return new(false, "معاملة التعيين غير موجودة.", null, false);
         if (HireWorkflowRules.IsRejectedOrCancelled(transaction))
-            return new(false, "المعاملة مرفوضة أو ملغاة.", null, false);
+            return new(false, "المعاملة مرفوضة أو ملغاة أو منتهية.", null, false);
 
         if (transaction.AppointmentDecisionId is Guid existingId
             && await repository.AdministrativeDecisions.FirstOrDefaultAsync(d => d.Id == existingId, cancellationToken) is { } existing)

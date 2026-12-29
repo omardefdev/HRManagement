@@ -68,7 +68,7 @@ Publishing rules: [EVENT_MESH_AUDIT.md](./EVENT_MESH_AUDIT.md) | Idempotency: [I
 
 ## 4. Dead-end events (published, no v1 consumer)
 
-`ICommencementRecorded`, `IConfirmationApproved`, `IJobUpdateApplied`, `ITransactionArchived` — HR.Contracts handlers; deferred consumers.
+`ICommencementRecorded`, `IConfirmationApproved`, `IJobUpdateApplied` — HR.Contracts handlers; deferred consumers.
 
 ## 5. Workflow fixes (v1)
 

@@ -85,7 +85,10 @@ public class ProcessCandidateAcceptedHandler(
                  && x.State != ServiceTransactionState.Archived
                  && (x.State != ServiceTransactionState.Completed
                      || request.RecruitmentApplicationId == null
-                     || x.RecruitmentApplicationId == request.RecruitmentApplicationId),
+                     || x.RecruitmentApplicationId == request.RecruitmentApplicationId)
+                 // PLAN-81 (P-8): a hire whose saga has ended is over, though it waits for the archive: only its own application's message is its.
+                 && (x.CompletedAt == null
+                     || (request.RecruitmentApplicationId != null && x.RecruitmentApplicationId == request.RecruitmentApplicationId)),
             cancellationToken);
 
         ServiceTransaction transaction;
@@ -567,9 +570,10 @@ public class ProcessTransactionRegisteredInDiwanHandler(IContractsRepository rep
         transaction.Notes = string.IsNullOrWhiteSpace(transaction.Notes)
             ? diwanNote
             : $"{transaction.Notes} | {diwanNote}";
-        if (transaction.State == ServiceTransactionState.Completed)
+        // PLAN-81 (P-8): the diwan's number is a note on the four kinds the archive answers for; it archives none of them.
+        if (transaction.State == ServiceTransactionState.Completed && !ServiceTransaction.IsArchivedByAnswer(transaction.TransactionType))
         {
-            transaction.MoveTo(ServiceTransactionState.Archived, null, "Registered in Diwan");
+            transaction.MoveTo(ServiceTransactionState.Archived, null, "قُيّدت في الديوان (النظام)");
         }
         await repository.SaveChangesAsync(cancellationToken);
     }

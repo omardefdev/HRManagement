@@ -1,21 +1,19 @@
-@model LoanRecord
-@{ ViewData["Title"] = "تعديل الإعارة"; var items = (SelectList)ViewBag.Items; }
+@model LoanEditInput
+@{ ViewData["Title"] = "تعديل الإعارة"; }
 <div class="card">
-    <form asp-action="Edit" method="post">
+    <form asp-action="Edit" asp-route-id="@ViewBag.RecordId" method="post">
         @Html.AntiForgeryToken()
-        <input type="hidden" asp-for="Id" />
         <div class="card-body">
             <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
-            <div class="mb-3"><label asp-for="ArchiveItemId" class="form-label"></label><select asp-for="ArchiveItemId" asp-items="items" class="form-control"></select></div>
-            <div class="mb-3"><label asp-for="Borrower" class="form-label"></label><input asp-for="Borrower" class="form-control" /></div>
-            <div class="mb-3"><label asp-for="LoanDate" class="form-label"></label><input asp-for="LoanDate" class="form-control" type="date" /></div>
-            <div class="mb-3"><label asp-for="DueDate" class="form-label"></label><input asp-for="DueDate" class="form-control" type="date" /></div>
-            <div class="mb-3"><label asp-for="ReturnedDate" class="form-label"></label><input asp-for="ReturnedDate" class="form-control" type="date" /></div>
-            <div class="mb-3"><label asp-for="Status" class="form-label"></label><select asp-for="Status" class="form-control" asp-items="Html.GetEnumSelectList<LoanStatus>()"></select></div>
+            <partial name="_ArchiveItemOf" />
+            <div class="mb-3"><label asp-for="Borrower" class="form-label"></label><input asp-for="Borrower" class="form-control" /><span asp-validation-for="Borrower" class="text-danger"></span></div>
+            <div class="mb-3"><label asp-for="LoanDate" class="form-label"></label><input asp-for="LoanDate" class="form-control" type="date" /><span asp-validation-for="LoanDate" class="text-danger"></span></div>
+            <div class="mb-3"><label asp-for="DueDate" class="form-label"></label><input asp-for="DueDate" class="form-control" type="date" /><span asp-validation-for="DueDate" class="text-danger"></span></div>
+            <div class="mb-3"><label asp-for="ReturnedDate" class="form-label"></label><input asp-for="ReturnedDate" class="form-control" type="date" /><span asp-validation-for="ReturnedDate" class="text-danger"></span></div>
         </div>
         <div class="card-footer">
             <button type="submit" class="btn btn-primary">حفظ</button>
-            <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-secondary">إلغاء</a>
+            <a asp-action="Details" asp-route-id="@ViewBag.RecordId" class="btn btn-secondary">إلغاء</a>
         </div>
     </form>
 </div>

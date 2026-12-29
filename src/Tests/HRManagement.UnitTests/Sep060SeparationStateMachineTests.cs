@@ -332,6 +332,9 @@ public sealed class Sep060SeparationStateMachineTests
 
         SeparationStatusSync.Follow(transaction, SeparationStatus.AwaitingIntervention, SeparationStatus.Executing, Guid.NewGuid(), "استئناف");
         SeparationStatusSync.Follow(transaction, SeparationStatus.Executing, SeparationStatus.Completed, null, "اكتمال");
+        // PLAN-81 (P-8): the record's end completes it; the archive's answer archives it.
+        Assert.Equal(ServiceTransactionState.Completed, transaction.State);
+        transaction.KeepArchiveAnswer("ARC-SEP-2027-00001", DateTime.UtcNow);
         Assert.Equal(ServiceTransactionState.Archived, transaction.State);
     }
 

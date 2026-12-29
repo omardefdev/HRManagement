@@ -1,0 +1,73 @@
+@model HRManagement.SharedKernel.ViewModels.PaginatedList<HR.Contracts.Infrastructure.Services.ArchiveWaitingRow>
+@using HR.Contracts.Infrastructure.Services
+@using HRManagement.SharedKernel.ViewModels
+@{
+    ViewData["Title"] = "بانتظار الأرشفة";
+    var employeeNames = ViewBag.EmployeeNames as IReadOnlyDictionary<Guid, string> ?? new Dictionary<Guid, string>();
+    var view = (ArchiveWaitingView)ViewBag.CurrentView;
+    var withoutSource = (int)ViewBag.WithoutSource;
+    var canResend = (bool)ViewBag.CanResend;
+    var now = (DateTime)ViewBag.Now;
+    string Waited(DateTime? since) => since is not { } from ? "—"
+        : (now - from) is var span && span.TotalDays >= 1 ? $"{(int)span.TotalDays} يوم" : $"{Math.Max(0, (int)(now - from).TotalHours)} ساعة";
+    var views = new (ArchiveWaitingView View, string Label)[]
+    {
+        (ArchiveWaitingView.Late, "متأخرة أكثر من يوم"),
+        (ArchiveWaitingView.All, "كل ما ينتظر"),
+        (ArchiveWaitingView.Old, "مؤرشفة قديماً بلا مرجع")
+    };
+}
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h3 class="card-title mb-0"><i class="fas fa-hourglass-half" aria-hidden="true"></i> بانتظار الأرشفة</h3>
+        <a asp-action="Index" class="btn btn-outline-secondary btn-sm">كل المعاملات</a>
+    </div>
+    <div class="card-body">
+        @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+        @if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
+        <p class="text-muted">
+            تعيينات وإنهاءات خدمة وإجازات وسلف اكتمل عملها ولم يؤكد الأرشيف حفظها بعد. إعادة الإرسال تطلب الحفظ من جديد: إن كان العنصر محفوظاً أجاب الأرشيف بمرجعه، ولا يُنشأ عنصر ثانٍ.
+        </p>
+        <ul class="nav nav-pills mb-2">
+            @foreach (var v in views)
+            {
+                <li class="nav-item"><a asp-action="AwaitingArchive" asp-route-view="@v.View" class="nav-link @(v.View == view ? "active" : null)" aria-current="@(v.View == view ? "page" : null)">@v.Label</a></li>
+            }
+        </ul>
+        @if (withoutSource > 0)
+        {
+            <p class="mb-0 text-muted" data-without-source="@withoutSource">معاملات مكتملة بلا سجل مصدر يُؤرشف (لا تُعرض هنا): @withoutSource</p>
+        }
+    </div>
+    <div class="card-body p-0 border-top">
+        <table class="table table-striped mb-0">
+            <thead><tr><th>الموظف</th><th>النوع</th><th>تاريخ الاكتمال</th><th>مدة الانتظار</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var row in Model.Items)
+                {
+                    <tr data-transaction="@row.TransactionId">
+                        <td>@await Html.PartialAsync("_EmployeeDisplayName", new EmployeeDisplayNameModel(row.EmployeeId, employeeNames.GetValueOrDefault(row.EmployeeId)))</td>
+                        <td>@row.KindAr</td>
+                        <td>@Html.HrDateTime(row.CompletedAt)</td>
+                        <td>@Waited(row.CompletedAt)</td>
+                        <td class="d-flex gap-1">
+                            <a asp-action="Details" asp-route-id="@row.TransactionId" class="btn btn-primary btn-xs" aria-label="تفاصيل"><i aria-hidden="true" class="fas fa-eye"></i></a>
+                            @if (canResend)
+                            {
+                                <form asp-action="ResendToArchive" asp-route-id="@row.TransactionId" method="post">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="view" value="@view" />
+                                    <button type="submit" class="btn btn-outline-primary btn-xs">إعادة الإرسال إلى الأرشيف</button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+                @if (!Model.Items.Any()) { <tr><td colspan="5" class="text-center text-muted py-4">لا توجد معاملات في هذا العرض</td></tr> }
+            </tbody>
+        </table>
+    </div>
+    <div class="card-footer">
+        @await Html.PartialAsync("_HrPagination", HrPaginationModel.From(Model))
+    </div>
+</div>

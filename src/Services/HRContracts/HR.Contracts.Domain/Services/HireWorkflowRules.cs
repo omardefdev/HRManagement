@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using HR.Contracts.Domain.Entities;
 using HR.Contracts.Domain.Enums;
 
@@ -5,11 +6,19 @@ namespace HR.Contracts.Domain.Services;
 
 public static class HireWorkflowRules
 {
-    public static bool HasOpenAppointmentTransaction(IEnumerable<ServiceTransaction> transactions) =>
-        transactions.Any(t =>
-            t.TransactionType == ServiceTransactionType.Appointment
-            && t.State is not ServiceTransactionState.Archived
-            and not ServiceTransactionState.Cancelled);
+    /// <summary>
+    /// PLAN-81 (P-8): a hire that is still going on. One whose saga has ended (<see cref="ServiceTransaction.CompletedAt"/>) is over, though its
+    /// state says «مكتمل» until the archive answers; one published and still running has no such time and is open, as before.
+    /// </summary>
+    public static readonly Expression<Func<ServiceTransaction, bool>> IsOpenHire = t =>
+        t.TransactionType == ServiceTransactionType.Appointment
+        && t.State != ServiceTransactionState.Archived
+        && t.State != ServiceTransactionState.Cancelled
+        && t.CompletedAt == null;
+
+    private static readonly Func<ServiceTransaction, bool> OpenHire = IsOpenHire.Compile();
+
+    public static bool HasOpenAppointmentTransaction(IEnumerable<ServiceTransaction> transactions) => transactions.Any(OpenHire);
 
     public static bool CanAdvanceToPendingApproval(
         ServiceTransaction transaction,
@@ -77,7 +86,7 @@ public static class HireWorkflowRules
     }
 
     public const string IdentityManualFieldsMessage = "أدخل مرجع الدليل وسبب إكمال بند الهوية يدوياً.";
-    public const string IdentityManualClosedHireMessage = "معاملة التعيين ملغاة أو مرفوضة أو مؤرشفة؛ لا يُكمل بند الهوية.";
+    public const string IdentityManualClosedHireMessage = "معاملة التعيين ملغاة أو مرفوضة أو منتهية؛ لا يُكمل بند الهوية.";
     public const string IdentityManualDoneMessage = "بند الهوية مكتمل سابقاً.";
     public const string IdentityManualNoItemMessage = "لا بند هوية في قائمة تحقق هذه المعاملة.";
 
@@ -97,9 +106,13 @@ public static class HireWorkflowRules
         return item.IsCompleted ? IdentityManualDoneMessage : null;
     }
 
-    /// <summary>FUN-001-D: reject starting saga when appointment already cancelled/rejected.</summary>
+    /// <summary>
+    /// FUN-001-D: reject starting saga when appointment already cancelled/rejected. PLAN-81 (P-8): nor one whose saga has ended, archived or
+    /// still waiting for the archive's answer.
+    /// </summary>
     public static bool IsRejectedOrCancelled(ServiceTransaction transaction) =>
         transaction.State is ServiceTransactionState.Cancelled
             or ServiceTransactionState.Archived
-            or ServiceTransactionState.Rejected;
+            or ServiceTransactionState.Rejected
+        || (transaction.TransactionType == ServiceTransactionType.Appointment && transaction.CompletedAt is not null);
 }

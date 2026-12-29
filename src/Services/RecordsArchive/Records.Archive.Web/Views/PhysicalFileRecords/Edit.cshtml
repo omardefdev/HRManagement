@@ -1,19 +1,18 @@
-@model PhysicalFileRecord
-@{ ViewData["Title"] = "تعديل الملف الورقي"; var items = (SelectList)ViewBag.Items; }
+@model PhysicalFileInput
+@{ ViewData["Title"] = "تعديل الملف الورقي"; }
 <div class="card">
-    <form asp-action="Edit" method="post">
+    <form asp-action="Edit" asp-route-id="@ViewBag.RecordId" method="post">
         @Html.AntiForgeryToken()
-        <input type="hidden" asp-for="Id" />
         <div class="card-body">
             <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
-            <div class="mb-3"><label asp-for="ArchiveItemId" class="form-label"></label><select asp-for="ArchiveItemId" asp-items="items" class="form-control"></select></div>
-            <div class="mb-3"><label asp-for="BoxNumber" class="form-label"></label><input asp-for="BoxNumber" class="form-control" /></div>
-            <div class="mb-3"><label asp-for="PageCount" class="form-label"></label><input asp-for="PageCount" class="form-control" type="number" /></div>
-            <div class="mb-3"><label asp-for="Condition" class="form-label"></label><input asp-for="Condition" class="form-control" /></div>
+            <partial name="_ArchiveItemOf" />
+            <div class="mb-3"><label asp-for="BoxNumber" class="form-label"></label><input asp-for="BoxNumber" class="form-control" /><span asp-validation-for="BoxNumber" class="text-danger"></span></div>
+            <div class="mb-3"><label asp-for="PageCount" class="form-label"></label><input asp-for="PageCount" class="form-control" type="number" /><span asp-validation-for="PageCount" class="text-danger"></span></div>
+            <div class="mb-3"><label asp-for="Condition" class="form-label"></label><input asp-for="Condition" class="form-control" /><span asp-validation-for="Condition" class="text-danger"></span></div>
         </div>
         <div class="card-footer">
             <button type="submit" class="btn btn-primary">حفظ</button>
-            <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-secondary">إلغاء</a>
+            <a asp-action="Details" asp-route-id="@ViewBag.RecordId" class="btn btn-secondary">إلغاء</a>
         </div>
     </form>
 </div>

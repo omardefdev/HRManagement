@@ -177,3 +177,26 @@ one section per plan, for PLAN-83 to do once for the wave.
 8. **Dates in the reference pickers and in Payroll's check** (PLAN-85): an entry whose end date has passed is still offered, and Payroll's
    check reads «active», not «effective today».
 9. **G-COD-14**: an agency that adds one code of a kind stops seeing the national entries of that kind.
+
+## PLAN-81 — an archive that can be trusted and searched (ARC-A)
+
+1. **The older server checks** (PLAN-36..84) and **the picture's baseline and comparison** after PLAN-81's deploy: PLAN-81 ran only its own
+   five checks (`AcArc81VpsChecks.cs`) and the smoke.
+2. **A browser journey of the archive as each role**: the central archivist, a branch's archive clerk, the second person of a link, a contracts
+   clerk on «بانتظار الأرشفة». AC-ARC-81 reads the pages as markup; no screenshot was taken.
+3. **An export of HR.Contracts, HR.Core, Payroll and Compliance proved on a stack**: until PLAN-81 no container could write its file; the folder
+   is there now, and only the archive's inventory was proved.
+4. **Deleting an expired export's file** (G-ARC-11, ARC-D): no service does it; the files go with the container.
+5. **The evidence lines of the card FUN-006** (`docs/completion-backlog/`), naming AC-ARC-81 and the PR's run; the row FUN-006 of the UAT pack's
+   signatures.
+6. **The rows of this plan's decisions** (D-81-1, D-81-2, D-81-3) in `docs/OWNER_DECISIONS_REGISTER.md`, with the rules as built that wait for the
+   owner's word (`reports/plan81-final-report.md`).
+7. **The retention's start and the hold on an edit or a delete** (ARC-B); **checking a stored file again**, on demand and by schedule (ARC-C).
+8. **An archive clerk without the role `file-storage` cannot upload** (SEC-003): he registers a file another person uploaded.
+9. **A confirmation and a job update** are still marked «مؤرشف» by hand: no event archives them.
+10. **A hire's transaction can be moved to `Completed` by hand** without its saga (HR.Contracts' transaction page).
+11. **A unit changed on HR.Core's employee form publishes no event**, so the archive (as every service with these snapshots) keeps showing the
+    employee's items to the old branch until a transfer; an employee who had no unit is asked for again and is found.
+12. **`docs/DATABASE_SCHEMA_INVENTORY.json`** was last written before wave 1 and does not list the archive's three new tables; no check reads it.
+13. **Two tests that fail by chance**: `AcHcm31CompetitionTests` 31e (a random exam number may make the objecting applicant one of the absent) and
+    `HrQuestPdfBootstrap.EnsureInitialized`'s flag, raised before the licence and the fonts are set (two PDF tests side by side).

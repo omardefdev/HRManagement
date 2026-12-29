@@ -1,33 +1,19 @@
 using HRManagement.MessageContracts.Events;
-using HRManagement.ServiceDefaults.CodeGeneration;
 using MassTransit;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
-using Records.Archive.Infrastructure.Data;
+using Records.Archive.Domain.Services;
+using Records.Archive.Infrastructure.Services;
 
 namespace Records.Archive.Infrastructure.Consumers;
 
-public class HireCaseCompletedConsumer(
-    ArchiveDbContext db,
-    ICodeGenerationClient codeClient,
-    ILogger<HireCaseCompletedConsumer> logger) : IConsumer<IHireCaseCompleted>
+/// <summary>PLAN-81 (P-4): a finished hire's archive item, under its transaction's id, answered for to HR.Contracts.</summary>
+public class HireCaseCompletedConsumer(ArchiveIngestionService ingestion) : IConsumer<IHireCaseCompleted>
 {
-    public async Task Consume(ConsumeContext<IHireCaseCompleted> context)
+    public Task Consume(ConsumeContext<IHireCaseCompleted> context)
     {
         var m = context.Message;
-        var title = $"ملف تعيين الموظف {m.EmployeeId} [{m.ServiceTransactionId:N}]";
-
-        if (await ArchiveReferenceFactory.ExistsByTitleAsync(db, title, context.CancellationToken))
-            return;
-
-        var reference = await ArchiveReferenceFactory.CreateReferenceAsync(codeClient, "HIRE", nameof(IHireCaseCompleted), context.CancellationToken);
-
-        db.ArchiveItems.Add(ArchiveReferenceFactory.CreateItem(
-            title, reference, "HR.Contracts/Appointments"));
-
-        await db.SaveChangesAsync(context.CancellationToken);
-        logger.LogInformation(
-            "Records.Archive: HireCaseCompleted EmployeeId={EmployeeId}, TransactionId={TransactionId}, Ref={Reference}",
-            m.EmployeeId, m.ServiceTransactionId, reference);
+        return ingestion.ArchiveSourceAsync(
+            new ArchiveSourceEvent(ArchiveSourceTypes.Hire.Code, m.ServiceTransactionId, m.EmployeeId, m.CompletedAt, nameof(IHireCaseCompleted),
+                m.ServiceTransactionId, m.CorrelationId),
+            context, context.CancellationToken);
     }
 }

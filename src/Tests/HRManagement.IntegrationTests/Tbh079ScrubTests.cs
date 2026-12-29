@@ -157,6 +157,13 @@ public sealed class Tbh079ScrubTests(PostgreSqlFixture fixture)
             "SeparationRecords");
     }
 
+    /// <summary>The two titles the archive's consumers wrote until PLAN-81, whose own migration rewrites them (ARC081_BackfillSource).</summary>
+    private static string OldDecisionTitle(string code, Guid employee, string reference) =>
+        $"{MedicalArchiveTitles.DecisionPrefix}{code} للموظف {employee} [{reference}]";
+
+    private static string OldRecommendationTitle(string type, Guid employee, Guid recommendation) =>
+        $"{MedicalArchiveTitles.RecommendationPrefix}{type} للموظف {employee} [{recommendation:N}]";
+
     [Trait("Category", "Testcontainers")]
     [SkippableFact]
     public async Task Records_Archive_removes_the_text_between_the_employee_and_the_reference_so_a_title_is_what_the_consumer_writes_today()
@@ -173,7 +180,7 @@ public sealed class Tbh079ScrubTests(PostgreSqlFixture fixture)
             ["decision"] = (Agency, $"{MedicalArchiveTitles.DecisionPrefix}MEDICAL_RETIREMENT للموظف {employee}: نص تجريبي [مع قوسين] [{report}]"),
             ["decision78"] = (Other, $"{MedicalArchiveTitles.DecisionPrefix}LIMITED_DUTIES للموظف {employee}:  [{report}]"),
             ["recommendation"] = (Agency, $"{MedicalArchiveTitles.RecommendationPrefix}FitnessForDuty للموظف {employee}: تفاصيل تجريبية [{recommendationId:N}]"),
-            ["today"] = (Agency, MedicalArchiveTitles.Decision("COMPENSATION", employee, report.ToString())),
+            ["today"] = (Agency, OldDecisionTitle("COMPENSATION", employee, report.ToString())),
             ["unrelated"] = (Agency, "ملف موظف — عقد العمل: نص [ARC-1]"),
             // The oldest shape (before 2026-10-21): no reference after the text.
             ["bare"] = (Other, $"{MedicalArchiveTitles.DecisionPrefix}OTHER للموظف {employee}: نص تجريبي قديم بلا مرجع"),
@@ -189,10 +196,10 @@ public sealed class Tbh079ScrubTests(PostgreSqlFixture fixture)
 
         async Task<long> Count(string title) =>
             await Pol047Pg.ScalarAsync<long>(admin, $"SELECT count(*) FROM \"ArchiveItems\" WHERE \"Title\" = '{title}'");
-        Assert.Equal(1L, await Count(MedicalArchiveTitles.Decision("MEDICAL_RETIREMENT", employee, report.ToString())));
-        Assert.Equal(1L, await Count(MedicalArchiveTitles.Decision("LIMITED_DUTIES", employee, report.ToString())));
-        Assert.Equal(1L, await Count(MedicalArchiveTitles.Recommendation("FitnessForDuty", employee, recommendationId)));
-        Assert.Equal(1L, await Count(MedicalArchiveTitles.Decision("COMPENSATION", employee, report.ToString())));
+        Assert.Equal(1L, await Count(OldDecisionTitle("MEDICAL_RETIREMENT", employee, report.ToString())));
+        Assert.Equal(1L, await Count(OldDecisionTitle("LIMITED_DUTIES", employee, report.ToString())));
+        Assert.Equal(1L, await Count(OldRecommendationTitle("FitnessForDuty", employee, recommendationId)));
+        Assert.Equal(1L, await Count(OldDecisionTitle("COMPENSATION", employee, report.ToString())));
         Assert.Equal(1L, await Count(items["unrelated"].Title));
         Assert.Equal(1L, await Count($"{MedicalArchiveTitles.DecisionPrefix}OTHER للموظف {employee}"));
         Assert.Equal(0L, await Pol047Pg.ScalarAsync<long>(admin, "SELECT count(*) FROM \"ArchiveItems\" WHERE \"Title\" LIKE '%تجريبي%'"));

@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Records.Archive.Domain.Entities;
 using Records.Archive.Domain.Enums;
 
@@ -104,7 +106,7 @@ public static class ArchiveRetentionRules
     {
         item.IsOnLegalHold = true;
         item.LegalHoldAt = DateTime.UtcNow;
-        item.LegalHoldReason = string.IsNullOrWhiteSpace(reason) ? "Legal hold" : reason.Trim();
+        item.LegalHoldReason = string.IsNullOrWhiteSpace(reason) ? "حجز قانوني" : reason.Trim();
     }
 
     public static void ReleaseHold(ArchiveItem item)
@@ -125,17 +127,28 @@ public static class ArchiveRetentionRules
     public static bool HasChecksum(string? checksum) =>
         !string.IsNullOrWhiteSpace(checksum) && checksum.Trim().Length >= 8;
 
+    /// <summary>
+    /// PLAN-81 (P-10): the completeness proof — the SHA-256 (64 characters) of the ordered list of the item's files, each with its own checksum.
+    /// Proofs written before it are the list itself and stay as they are.
+    /// </summary>
     public static string CompletenessFingerprint(IEnumerable<DigitalFileRecord> files)
     {
         var parts = files
             .OrderBy(f => f.Id)
             .Select(f => $"{f.Id:N}:{f.Checksum ?? ""}:{f.FileId?.ToString("N") ?? ""}");
-        return string.Join("|", parts);
+        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join("|", parts))));
     }
 }
 
 public static class ArchiveEvidenceRules
 {
+    /// <summary>What a custody event's evidence holds; a person's reason goes there word for word.</summary>
+    public const int EvidenceMaxLength = 256;
+
+    public const string TooLongMessage = "النص أطول من 256 حرفاً. اختصره ثم أعد الإرسال.";
+
+    public static bool IsTooLong(string? text) => text is { Length: > EvidenceMaxLength };
+
     public static CustodyEvent CreateCustody(Guid archiveItemId, string action, string? evidence, Guid? actor) =>
         new()
         {
