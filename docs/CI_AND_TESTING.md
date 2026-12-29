@@ -411,6 +411,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ci-local.ps1 -SkipTe
   و`-timeout.yml`) ويوقف `hr-health-web`، ويعيد كل ذلك كما تعرّفه ملفاته في آخر كل سيناريو؛ ومدته (~11 دقيقة) كانت قد تتجاوز بوظيفة
   `prodlike` ستين دقيقة، فصارت وظيفته مستقلة، و`prodlike-final` ينتظرها. مهلتها 47 دقيقة (قاعدة QA-066).
 - `meta` تبدأ مكدسها وتنتظر نتائج `CI` كما كانت.
+- **مهلة الانتظار:** `prodlike-final` و`meta` تنتظران بموعد نهائي لا بعدد محاولات: `stage_timeout` للمرحلة المنتظِرة (يصلها في
+  `ACCEPTANCE_STAGE_TIMEOUT_MINUTES`) ناقص ما تحتاجه بعد الانتظار (5 دقائق لـ `prodlike-final`، و20 لـ `meta`). ويتوقف الانتظار قبل ذلك
+  إن انتهت الوظيفة المنتظَرة بلا نتيجة. ومن يرفع `stage_timeout` لـ `prodlike` يرفع مهلة `prodlike-final` معه؛ يحرسه `Qa066StageWaitTests`.
 - `E2E` لا ينتظر `CI`: لم يكن يأخذ منه غير نجاحه.
 - دفعة جديدة إلى PR تلغي تشغيله السابق كله (`concurrency` على مستوى سير العمل).
 
