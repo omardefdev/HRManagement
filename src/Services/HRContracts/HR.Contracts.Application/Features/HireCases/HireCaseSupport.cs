@@ -13,10 +13,8 @@ public static class HireCaseSupport
         Guid employeeId,
         CancellationToken ct) =>
         await repository.ServiceTransactions
-            .Where(x => x.EmployeeId == employeeId
-                        && x.TransactionType == ServiceTransactionType.Appointment
-                        && x.State != ServiceTransactionState.Archived
-                        && x.State != ServiceTransactionState.Cancelled)
+            .Where(HireWorkflowRules.IsOpenHire)
+            .Where(x => x.EmployeeId == employeeId)
             .OrderByDescending(x => x.CreatedAt)
             .FirstOrDefaultAsync(ct);
 
@@ -67,9 +65,6 @@ public static class HireCaseSupport
 
         await MarkStepAsync(repository, txn.Id, HireStep.PersonalFileOpened, "ملف الموظف في النواة", ct);
     }
-
-    public static async Task MarkHireArchivedAsync(IContractsRepository repository, Guid serviceTransactionId, CancellationToken ct) =>
-        await MarkStepAsync(repository, serviceTransactionId, HireStep.HireArchived, "أرشفة معاملة التعيين", ct);
 
     private static async Task MarkStepAsync(
         IContractsRepository repository,

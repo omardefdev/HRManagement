@@ -114,7 +114,8 @@ public static class AcceptancePersonaCatalog
         // PLAN-58: a-payroll-multirole (the conflict fixture), a-auditor-2. PLAN-60: a-leaver. PLAN-61: a-leaver-53, a-disciplined.
         // PLAN-75: a-er-investigator, a-er-authority. PLAN-78: a-clinician-2, a-clinician-3, a-health-director.
         // PLAN-79: a-clinician-br1, a-clinician-br2 (two clinicians restricted to a branch, D-IAM-3). PLAN-80: a-training-approver.
-        ["AGENCY-A"] = 60,
+        // PLAN-81: a-archive-br1 (an archive clerk restricted to a branch).
+        ["AGENCY-A"] = 61,
         ["AGENCY-B"] = 8,
         ["AGENCY-C"] = 4
     };

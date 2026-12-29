@@ -1,0 +1,9 @@
+@* PLAN-81 (P-12): a form opened from an item's page goes back there. *@
+@if (ViewBag.FromItem == true)
+{
+    <a asp-controller="ArchiveItems" asp-action="Details" asp-route-id="@ViewBag.ArchiveItemId" class="btn btn-secondary">إلغاء</a>
+}
+else
+{
+    <a asp-action="Index" class="btn btn-secondary">إلغاء</a>
+}

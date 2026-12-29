@@ -619,7 +619,7 @@ public static class DemoContractsSeeder
                 UpdatedAt = now,
             };
 
-            AdvanceTransaction(tx, TargetStateFor(n), actorId);
+            AdvanceTransaction(db, tx, TargetStateFor(n), actorId);
 
             foreach (var h in tx.StateHistory)
             {
@@ -671,6 +671,7 @@ public static class DemoContractsSeeder
     };
 
     private static void AdvanceTransaction(
+        ContractsDbContext db,
         ServiceTransaction tx,
         ServiceTransactionState target,
         Guid? byUserId)
@@ -694,6 +695,14 @@ public static class DemoContractsSeeder
 
         foreach (var next in path)
         {
+            // PLAN-81 (P-8): a made-up row, as it always was: no archive answered for it, so the entity refuses the move and the row says it.
+            if (next == ServiceTransactionState.Archived && ServiceTransaction.IsArchivedByAnswer(tx.TransactionType))
+            {
+                tx.StateHistory.Add(new ServiceTransactionStateHistory { TransactionId = tx.Id, FromState = tx.State, ToState = next, ChangedBy = byUserId });
+                db.Entry(tx).Property(t => t.State).CurrentValue = next;
+                break;
+            }
+
             tx.MoveTo(next, byUserId, null);
             if (tx.State == target)
                 break;

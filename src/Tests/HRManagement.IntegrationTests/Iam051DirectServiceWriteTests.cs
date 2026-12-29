@@ -122,7 +122,7 @@ public sealed class Iam051DirectServiceWriteTests(Hcm025ScopeAndPolicyTestHost h
         [ServiceClientIds.HrMovements] = "hr-core.lookup hr-contracts.lookup",
         [ServiceClientIds.Payroll] = "hr-core.lookup",
         [ServiceClientIds.IdCard] = "hr-core.workflow file-storage.references hr-core.lookup",
-        [ServiceClientIds.RecordsArchive] = "hr-core.workflow file-storage.references",
+        [ServiceClientIds.RecordsArchive] = "hr-core.workflow file-storage.references hr-core.lookup",
         [ServiceClientIds.AdminLogistics] = "hr-core.lookup hr-core.workflow file-storage.references",
         [ServiceClientIds.ItInfra] = "hr-core.workflow directory.sync",
         [ServiceClientIds.Compliance] = "hr-core.lookup hr-core.workflow dsar.subject.read dsar.subject.erase file-storage.references",

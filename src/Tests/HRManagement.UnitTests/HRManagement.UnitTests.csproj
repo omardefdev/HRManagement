@@ -5,6 +5,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- PLAN-81: Records.Archive's ingestion over a test's context, shared with the integration tests. -->
+    <Compile Include="..\HRManagement.IntegrationTests\Support\ArchiveTestServices.cs" Link="Support\ArchiveTestServices.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 

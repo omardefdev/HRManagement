@@ -1,67 +1,32 @@
 using HRManagement.MessageContracts.Events;
-using HRManagement.ServiceDefaults.CodeGeneration;
 using MassTransit;
-using Microsoft.EntityFrameworkCore;
-using Records.Archive.Infrastructure.Data;
+using Records.Archive.Domain.Services;
+using Records.Archive.Infrastructure.Services;
 
 namespace Records.Archive.Infrastructure.Consumers;
 
-public class LeaveApprovedConsumer(
-    ArchiveDbContext db,
-    ICodeGenerationClient codeClient) : IConsumer<ILeaveApproved>
+/// <summary>PLAN-81 (P-4): an approved leave's archive item, under its request's id, answered for to HR.Contracts.</summary>
+public class LeaveApprovedConsumer(ArchiveIngestionService ingestion) : IConsumer<ILeaveApproved>
 {
-    public async Task Consume(ConsumeContext<ILeaveApproved> context)
+    public Task Consume(ConsumeContext<ILeaveApproved> context)
     {
         var m = context.Message;
-        var title = $"قرار اعتماد إجازة للموظف {m.EmployeeId} [{m.LeaveRequestId:N}]";
-        if (await ArchiveReferenceFactory.ExistsByTitleAsync(db, title, context.CancellationToken))
-            return;
-
-        var reference = await ArchiveReferenceFactory.CreateReferenceAsync(codeClient, "LEAVE", nameof(ILeaveApproved), context.CancellationToken);
-
-        db.ArchiveItems.Add(ArchiveReferenceFactory.CreateItem(
-            title, reference, "HRContracts/LeaveApprovals"));
-
-        await db.SaveChangesAsync(context.CancellationToken);
-
-        await context.Publish<ITransactionArchived>(new
-        {
-            m.TransactionId,
-            m.EmployeeId,
-            ArchiveRef = reference,
-            ArchivedAt = DateTime.UtcNow,
-            SourceSystem = "Records.Archive",
-            CorrelationId = m.CorrelationId
-        });
+        return ingestion.ArchiveSourceAsync(
+            new ArchiveSourceEvent(ArchiveSourceTypes.LeaveApproval.Code, m.LeaveRequestId, m.EmployeeId, m.OccurredAt, nameof(ILeaveApproved),
+                m.TransactionId, m.CorrelationId),
+            context, context.CancellationToken);
     }
 }
 
-public class AdvanceApprovedConsumer(
-    ArchiveDbContext db,
-    ICodeGenerationClient codeClient) : IConsumer<IAdvanceApproved>
+/// <summary>PLAN-81 (P-4): an approved advance's archive item, under its request's id, answered for to HR.Contracts.</summary>
+public class AdvanceApprovedConsumer(ArchiveIngestionService ingestion) : IConsumer<IAdvanceApproved>
 {
-    public async Task Consume(ConsumeContext<IAdvanceApproved> context)
+    public Task Consume(ConsumeContext<IAdvanceApproved> context)
     {
         var m = context.Message;
-        var title = $"قرار اعتماد سلفة للموظف {m.EmployeeId} [{m.AdvanceRequestId:N}]";
-        if (await ArchiveReferenceFactory.ExistsByTitleAsync(db, title, context.CancellationToken))
-            return;
-
-        var reference = await ArchiveReferenceFactory.CreateReferenceAsync(codeClient, "ADV", nameof(IAdvanceApproved), context.CancellationToken);
-
-        db.ArchiveItems.Add(ArchiveReferenceFactory.CreateItem(
-            title, reference, "HRContracts/AdvanceApprovals"));
-
-        await db.SaveChangesAsync(context.CancellationToken);
-
-        await context.Publish<ITransactionArchived>(new
-        {
-            m.TransactionId,
-            m.EmployeeId,
-            ArchiveRef = reference,
-            ArchivedAt = DateTime.UtcNow,
-            SourceSystem = "Records.Archive",
-            CorrelationId = m.CorrelationId
-        });
+        return ingestion.ArchiveSourceAsync(
+            new ArchiveSourceEvent(ArchiveSourceTypes.AdvanceApproval.Code, m.AdvanceRequestId, m.EmployeeId, m.OccurredAt, nameof(IAdvanceApproved),
+                m.TransactionId, m.CorrelationId),
+            context, context.CancellationToken);
     }
 }

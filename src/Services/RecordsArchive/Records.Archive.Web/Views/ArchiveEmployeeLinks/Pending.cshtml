@@ -1,0 +1,46 @@
+@model PaginatedList<ArchiveEmployeeLinkRequest>
+@using Records.Archive.Web.Controllers
+@{
+    ViewData["Title"] = "طلبات ربط بانتظار القرار";
+    var me = User.UserId();
+}
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h3 class="card-title mb-0">طلبات ربط بانتظار القرار — <span data-archive-total>@Model.TotalCount</span></h3>
+        <a asp-action="Index" class="btn btn-outline-secondary btn-sm">العناصر التي تحتاج ربطاً</a>
+    </div>
+    <div class="card-body p-0">
+        <table class="table table-striped mb-0">
+            <thead><tr><th>العنصر</th><th>الموظف</th><th>السبب</th><th>الطالب</th><th>في</th><th>القرار</th></tr></thead>
+            <tbody>
+                @foreach (var x in Model.Items)
+                {
+                    <tr data-link-request="@x.Id">
+                        <td><a asp-controller="ArchiveItems" asp-action="Details" asp-route-id="@x.ArchiveItemId">@x.ArchiveItem?.ReferenceNumber — @x.ArchiveItem?.Title</a></td>
+                        <td>@Html.HrEmployeeName(x.EmployeeId)</td>
+                        <td>@x.Reason</td>
+                        <td>@Html.HrUserName(x.RequestedBy)</td>
+                        <td>@Html.HrDateTime(x.RequestedAt)</td>
+                        <td>
+                            @if (x.RequestedBy == me)
+                            {
+                                <span class="text-muted">يبتّ فيه شخص آخر</span>
+                            }
+                            else
+                            {
+                                <form asp-action="Decide" asp-route-id="@x.Id" method="post" class="d-flex flex-wrap gap-2">
+                                    @Html.AntiForgeryToken()
+                                    <input type="text" name="note" maxlength="1000" class="form-control form-control-sm" placeholder="ملاحظة (لازمة عند الرفض)" aria-label="ملاحظة القرار" />
+                                    <button type="submit" name="approve" value="true" class="btn btn-sm btn-success">قبول الربط</button>
+                                    <button type="submit" name="approve" value="false" class="btn btn-sm btn-outline-danger">رفض</button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+                @if (!Model.Items.Any()) { <tr><td colspan="6" class="text-center text-muted py-4">لا توجد طلبات</td></tr> }
+            </tbody>
+        </table>
+    </div>
+    <div class="card-footer">@await Html.PartialAsync("_HrPagination", HrPaginationModel.From(Model))</div>
+</div>

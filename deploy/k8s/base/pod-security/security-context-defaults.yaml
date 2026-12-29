@@ -27,6 +27,8 @@ data:
       capabilities:
         drop:
           - ALL
+  # PLAN-81 (P-14): a service that runs export jobs (hr-core, hr-contracts, payroll, compliance, dev-analytics, records-archive) writes their
+  # files under /app/export-artifacts; with readOnlyRootFilesystem true, mount an emptyDir there.
   gateway-container-security-context.yaml: |
     # hr-gateway: readOnlyRootFilesystem true; no writable outbox volume
     securityContext:

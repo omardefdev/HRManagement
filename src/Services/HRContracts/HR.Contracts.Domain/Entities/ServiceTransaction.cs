@@ -59,7 +59,61 @@ public class ServiceTransaction : AuditableEntity
     /// </summary>
     public Guid? SeparationRecordId { get; set; }
 
+    /// <summary>
+    /// PLAN-81 (P-8): when the work ended — the move to <see cref="ServiceTransactionState.Completed"/>, and for a hire the end of its saga
+    /// (<see cref="EndHire"/>): the publish sets a hire's state before its saga has run, so a hire without this one is still running.
+    /// </summary>
+    public DateTime? CompletedAt { get; private set; }
+
+    /// <summary>PLAN-81 (P-8): when the archive made the item it answered with.</summary>
+    public DateTime? ArchivedAt { get; private set; }
+
+    /// <summary>PLAN-81 (P-8): the reference of the archive's item; null until the archive has answered.</summary>
+    public string? ArchiveReference { get; private set; }
+
     public ICollection<ServiceTransactionStateHistory> StateHistory { get; set; } = new List<ServiceTransactionStateHistory>();
+
+    /// <summary>PLAN-81 (P-8): the longest reference the archive gives.</summary>
+    public const int ArchiveReferenceMaxLength = 100;
+
+    public const string ArchivedByAnswerMessage = "تُؤرشف هذه المعاملة آلياً حين يؤكد الأرشيف حفظها.";
+
+    /// <summary>
+    /// PLAN-81 (P-8): a hire, a separation, a leave or an advance: Records.Archive keeps its record and answers, and only that answer archives it.
+    /// Nothing archives a confirmation or a job update: a person does.
+    /// </summary>
+    public static bool IsArchivedByAnswer(ServiceTransactionType type) =>
+        type is ServiceTransactionType.Appointment or ServiceTransactionType.Separation or ServiceTransactionType.LeaveAdvance;
+
+    /// <summary>
+    /// PLAN-81 (P-8): the archive's answer. The reference and the time are kept first, whatever the state — the answer may come before the
+    /// work's end — and the transaction is archived if its work is done. A second answer changes nothing.
+    /// </summary>
+    public void KeepArchiveAnswer(string reference, DateTime archivedAt)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(reference);
+        if (ArchiveReference is null)
+        {
+            ArchiveReference = reference.Trim();
+            ArchivedAt = archivedAt;
+        }
+
+        ArchiveWhenAnswered();
+    }
+
+    /// <summary>PLAN-81 (P-8): a completed transaction the archive has answered for is archived; any other stays as it is.</summary>
+    public void ArchiveWhenAnswered()
+    {
+        if (State == ServiceTransactionState.Completed && ArchiveReference is not null)
+            MoveTo(ServiceTransactionState.Archived, null, $"أكد الأرشيف الحفظ — المرجع {ArchiveReference} (النظام)");
+    }
+
+    /// <summary>PLAN-81 (P-8): the hire's saga ended: every party did its part. The first end stands.</summary>
+    public void EndHire(DateTime endedAt)
+    {
+        if (TransactionType == ServiceTransactionType.Appointment)
+            CompletedAt ??= endedAt;
+    }
 
     /// <summary>Whether <see cref="MoveTo"/> accepts <paramref name="next"/> from <paramref name="current"/>.</summary>
     public static bool CanMove(ServiceTransactionState current, ServiceTransactionState next) =>
@@ -91,6 +145,9 @@ public class ServiceTransaction : AuditableEntity
             throw new InvalidOperationException($"Invalid state transition from {State} to {nextState}.");
         }
 
+        if (nextState == ServiceTransactionState.Archived && ArchiveReference is null && IsArchivedByAnswer(TransactionType))
+            throw new InvalidOperationException(ArchivedByAnswerMessage);
+
         StateHistory.Add(new ServiceTransactionStateHistory
         {
             TransactionId = Id,
@@ -101,5 +158,7 @@ public class ServiceTransaction : AuditableEntity
         });
 
         State = nextState;
+        if (nextState == ServiceTransactionState.Completed && TransactionType != ServiceTransactionType.Appointment)
+            CompletedAt ??= DateTime.UtcNow;
     }
 }

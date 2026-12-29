@@ -49,7 +49,7 @@ public class ArchiveItem : AuditableEntity
     [MaxLength(512)]
     public string? CompletenessAttestation { get; set; }
 
-    // PLAN-76 (P-9): the item's source — the key PLAN-81 will give every item; unique with its type in the agency (a title is no guarantee).
+    // PLAN-76 (P-9): the item's source — the key PLAN-81 gives every item; unique with its type in the agency (a title is no guarantee).
 
     /// <summary>The kind of the source (<c>disciplinary-decision</c>); null for items made before PLAN-76 or by hand.</summary>
     [MaxLength(64)]
@@ -59,6 +59,12 @@ public class ArchiveItem : AuditableEntity
 
     /// <summary>The employee the item belongs to.</summary>
     public Guid? EmployeeId { get; set; }
+
+    /// <summary>
+    /// PLAN-81 (P-6): the employee's unit when the item was archived. It is information: who may see the item goes by the employee's
+    /// present unit (<c>ArchiveOrgScopeKeys</c>).
+    /// </summary>
+    public Guid? OrgUnitId { get; set; }
 
     public DocumentClassification? Classification { get; set; }
     public ICollection<PhysicalFileRecord> PhysicalFiles { get; set; } = new List<PhysicalFileRecord>();

@@ -31,7 +31,7 @@ public class CreatePendingHireContractHandler(IContractsRepository repository)
         if (transaction is null || transaction.TransactionType != ServiceTransactionType.Appointment)
             return (false, "معاملة التعيين غير موجودة.");
         if (HireWorkflowRules.IsRejectedOrCancelled(transaction))
-            return (false, "المعاملة مرفوضة أو ملغاة.");
+            return (false, "المعاملة مرفوضة أو ملغاة أو منتهية.");
         if (await repository.Contracts.AnyAsync(c => c.EmployeeId == transaction.EmployeeId, cancellationToken))
             return (false, AlreadyHasContractMessage);
         if (!await repository.ContractTypes.AnyAsync(t => t.Id == request.ContractTypeId, cancellationToken))

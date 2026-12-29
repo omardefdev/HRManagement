@@ -27,7 +27,7 @@ governed policy domain registers it (`PolicyDomainCatalog`), and `Pol049PolicyDo
 | `hr-movements-web` | `svc-hr-movements` | `SVC_HR_MOVEMENTS_CLIENT_SECRET` | `Integration__HrCoreBaseUrl=http://hr-core-web:8080`, `Integration__HrContractsBaseUrl=http://hr-contracts-web:8080`, `Integration__PayrollBaseUrl=http://payroll-web:8080` | `hr-core.lookup`, `hr-contracts.lookup`, `payroll.movement-preview` | `syr003-service-regimes-v1` |
 | `payroll-web` | `svc-payroll` | `SVC_PAYROLL_CLIENT_SECRET` | `Integration__HrCoreBaseUrl=http://hr-core-web:8080` | `hr-core.lookup` | - |
 | `idcard-web` | `svc-idcard` | `SVC_IDCARD_CLIENT_SECRET` | `Integration__HrCoreBaseUrl=http://hr-core-web:8080`, `Integration__FileStorageBaseUrl=http://file-storage-web:8080` | `hr-core.workflow`, `file-storage.references`, `hr-core.lookup` | - |
-| `records-archive-web` | `svc-records-archive` | `SVC_RECORDS_ARCHIVE_CLIENT_SECRET` | `Integration__HrCoreBaseUrl=http://hr-core-web:8080`, `Integration__FileStorageBaseUrl=http://file-storage-web:8080` | `hr-core.workflow`, `file-storage.references` | - |
+| `records-archive-web` | `svc-records-archive` | `SVC_RECORDS_ARCHIVE_CLIENT_SECRET` | `Integration__HrCoreBaseUrl=http://hr-core-web:8080`, `Integration__FileStorageBaseUrl=http://file-storage-web:8080` | `hr-core.workflow`, `file-storage.references`, `hr-core.lookup` | - |
 | `admin-logistics-web` | `svc-admin-logistics` | `SVC_ADMIN_LOGISTICS_CLIENT_SECRET` | `Integration__HrCoreBaseUrl=http://hr-core-web:8080`, `Integration__FileStorageBaseUrl=http://file-storage-web:8080` | `hr-core.lookup`, `hr-core.workflow`, `file-storage.references` | - |
 | `it-infra-web` | `svc-it-infra` | `SVC_IT_INFRA_CLIENT_SECRET` | `Integration__HrCoreBaseUrl=http://hr-core-web:8080`, `Services__AuthDirectory__BaseUrl=http://auth-directory-web:8080` | `hr-core.workflow`, `directory.sync` | - |
 | `compliance-web` | `svc-compliance` | `SVC_COMPLIANCE_CLIENT_SECRET` | `Integration__HrCoreBaseUrl=http://hr-core-web:8080`, `Integration__PayrollBaseUrl=http://payroll-web:8080`, `Integration__FileStorageBaseUrl=http://file-storage-web:8080` | `hr-core.lookup`, `hr-core.workflow`, `dsar.subject.read`, `dsar.subject.erase`, `file-storage.references` | `syr003-service-regimes-v1` |
@@ -77,6 +77,7 @@ governed policy domain registers it (`PolicyDomainCatalog`), and `Pol049PolicyDo
 | `idcard-web` | `AddHrFileReferenceClient` | `POST /api/files/{fileId}/references` | file-storage-web | `HrManagementPolicies.ModuleFileStorage`, `ServicePolicies.FileStorageReferences` | `file-storage.references` |  |
 | `records-archive-web` | `AddHrCodeGeneration` | `POST /api/internal/codes/generate` | hr-core-web | `ServicePolicies.CodeGenerate` | `hr-core.workflow` |  |
 | `records-archive-web` | `AddHrFileReferenceClient` | `POST /api/files/{fileId}/references` | file-storage-web | `HrManagementPolicies.ModuleFileStorage`, `ServicePolicies.FileStorageReferences` | `file-storage.references` |  |
+| `records-archive-web` | `AddHrCoreLookupClient` | `POST /api/lookup/employees/by-ids` | hr-core-web | `HrManagementPolicies.HrCoreLookup` | `hr-core.lookup` |  |
 | `admin-logistics-web` | `AddHrCodeGeneration` | `POST /api/internal/codes/generate` | hr-core-web | `ServicePolicies.CodeGenerate` | `hr-core.workflow` |  |
 | `admin-logistics-web` | `AddHrPolicyEnforceClient` | `POST /api/internal/policies/enforce` | hr-core-web | `ServicePolicies.PolicyEnforceS2S` | `hr-core.workflow` |  |
 | `admin-logistics-web` | `AddHrCoreLookupClient` | `POST /api/lookup/employees/by-ids` | hr-core-web | `HrManagementPolicies.HrCoreLookup` | `hr-core.lookup` |  |
@@ -110,7 +111,7 @@ governed policy domain registers it (`PolicyDomainCatalog`), and `Pol049PolicyDo
 |---|---|---|---|
 | `AddHrCodeGeneration` | `src/Shared/HRManagement.ServiceDefaults/CodeGeneration/CodeGenerationClient.cs` | `Integration__HrCoreBaseUrl` | `hr-contracts-web`, `idcard-web`, `records-archive-web`, `admin-logistics-web`, `it-infra-web`, `compliance-web` |
 | `AddHrPolicyEnforceClient` | `src/Shared/HRManagement.ServiceDefaults/Policy/PolicyEnforceClient.cs` | `Integration__HrCoreBaseUrl` | `hr-contracts-web`, `idcard-web`, `admin-logistics-web` |
-| `AddHrCoreLookupClient` | `src/Shared/HRManagement.ServiceDefaults/Integration/HrCoreLookupClient.cs` | `Integration__HrCoreBaseUrl` | `hr-contracts-web`, `payroll-web`, `admin-logistics-web`, `compliance-web`, `auth-directory-web`, `hr-training-web` |
+| `AddHrCoreLookupClient` | `src/Shared/HRManagement.ServiceDefaults/Integration/HrCoreLookupClient.cs` | `Integration__HrCoreBaseUrl` | `hr-contracts-web`, `payroll-web`, `records-archive-web`, `admin-logistics-web`, `compliance-web`, `auth-directory-web`, `hr-training-web` |
 | `AddHrCoreActiveRegimeClient` | `src/Shared/HRManagement.ServiceDefaults/Integration/HrCoreActiveRegimeClient.cs` | `Integration__HrCoreBaseUrl` | `hr-contracts-web`, `hr-movements-web`, `compliance-web` |
 | `AddHrCoreApprovalDelegationClient` | `src/Shared/HRManagement.ServiceDefaults/Delegation/HttpApprovalDelegationLookup.cs` | `Integration__HrCoreBaseUrl` | `hr-movements-web` |
 | `AddHrCoreServiceRegimeClient` | `src/Shared/HRManagement.ServiceDefaults/Integration/HrCoreServiceRegimeClient.cs` | `Integration__HrCoreBaseUrl` | `payroll-web` |
@@ -135,7 +136,7 @@ governed policy domain registers it (`PolicyDomainCatalog`), and `Pol049PolicyDo
 
 | Scope | Audiences | Granted to | Description |
 |---|---|---|---|
-| `hr-core.lookup` | `api-hr-core` | `svc-hr-contracts`, `svc-hr-movements`, `svc-payroll`, `svc-idcard`, `svc-admin-logistics`, `svc-compliance`, `svc-auth-directory`, `svc-hr-training` | HR.Core employee lookup (S2S) |
+| `hr-core.lookup` | `api-hr-core` | `svc-hr-contracts`, `svc-hr-movements`, `svc-payroll`, `svc-idcard`, `svc-records-archive`, `svc-admin-logistics`, `svc-compliance`, `svc-auth-directory`, `svc-hr-training` | HR.Core employee lookup (S2S) |
 | `hr-core.workflow` | `api-hr-core` | `svc-hr-contracts`, `svc-idcard`, `svc-records-archive`, `svc-admin-logistics`, `svc-it-infra`, `svc-compliance` | HR.Core workflow + code generation (S2S) |
 | `file-storage.references` | `api-file-storage` | `svc-hr-core`, `svc-hr-contracts`, `svc-idcard`, `svc-records-archive`, `svc-admin-logistics`, `svc-compliance`, `svc-hr-health`, `svc-hr-training` | File.Storage reference registration (S2S) |
 | `dsar.subject.read` | `api-hr-core`, `api-payroll`, `api-file-storage` | `svc-compliance` | Compliance DSAR subject collection (S2S) |

@@ -58,6 +58,11 @@ public class SeparationPartyAckConsumer(ArchiveDbContext db)
 
 
 
+        // PLAN-81 (P-4): a command that comes back after the end finds the item, whose checklist this one became: it stages nothing.
+        if (await db.ArchiveItems.AnyAsync(
+                i => i.SourceType == ArchiveSourceTypes.Separation.Code && i.SourceId == separationId, context.CancellationToken))
+            return PartyEvidence(separationId);
+
         if (!await db.ArchiveChecklists.AnyAsync(c => c.CorrelationId == separationId, context.CancellationToken))
 
         {
@@ -158,6 +163,11 @@ public class HirePartyAckConsumer(ArchiveDbContext db) : HirePartyAckConsumerBas
     {
 
         var txnId = context.Message.ServiceTransactionId;
+
+        // PLAN-81 (P-4): a command that comes back after the end finds the item, whose checklist this one became: it stages nothing.
+        if (await db.ArchiveItems.AnyAsync(
+                i => i.SourceType == ArchiveSourceTypes.Hire.Code && i.SourceId == txnId, context.CancellationToken))
+            return;
 
         if (!await db.ArchiveChecklists.AnyAsync(c => c.CorrelationId == txnId, context.CancellationToken))
 

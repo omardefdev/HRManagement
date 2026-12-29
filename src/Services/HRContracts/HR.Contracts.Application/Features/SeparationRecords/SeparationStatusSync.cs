@@ -55,6 +55,9 @@ public static class SeparationStatusSync
 
         foreach (var next in path)
             transaction.MoveTo(next, actor, note);
+
+        // PLAN-81 (P-8): the archive may have answered before the record's end reached here; if not, its answer archives the transaction.
+        transaction.ArchiveWhenAnswered();
     }
 
     /// <summary>
@@ -89,10 +92,8 @@ public static class SeparationStatusSync
                 current == ServiceTransactionState.Approved ? [ServiceTransactionState.Executing] : [],
             SeparationStatus.Completed => current switch
             {
-                ServiceTransactionState.Executing =>
-                    [ServiceTransactionState.PostProcessing, ServiceTransactionState.Completed, ServiceTransactionState.Archived],
-                ServiceTransactionState.PostProcessing => [ServiceTransactionState.Completed, ServiceTransactionState.Archived],
-                ServiceTransactionState.Completed => [ServiceTransactionState.Archived],
+                ServiceTransactionState.Executing => [ServiceTransactionState.PostProcessing, ServiceTransactionState.Completed],
+                ServiceTransactionState.PostProcessing => [ServiceTransactionState.Completed],
                 _ => []
             },
             SeparationStatus.Cancelled => current switch

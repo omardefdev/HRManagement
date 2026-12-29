@@ -3,6 +3,7 @@ using HR.Contracts.Application.Abstractions;
 
 using HR.Contracts.Domain.Entities;
 
+using HRManagement.MessageContracts.Commands;
 using HRManagement.MessageContracts.Events;
 
 using HRManagement.ServiceDefaults;
@@ -196,6 +197,19 @@ public class MassTransitEventPublisher(IPublishEndpoint publishEndpoint, IExecut
         }, ct);
 
 
+
+    [StagesOutboxMessages]
+    public Task PublishArchiveTransactionRequestedAsync(Guid transactionId, Guid employeeId, string sourceType, Guid sourceId, DateTime completedAt, CancellationToken ct) =>
+        publishEndpoint.Publish<IArchiveTransactionRequested>(new
+        {
+            TransactionId = transactionId,
+            EmployeeId = employeeId,
+            SourceType = sourceType,
+            SourceId = sourceId,
+            CompletedAt = completedAt,
+            CorrelationId = CurrentCorrelationId,
+            SourceSystem = CurrentSourceSystem
+        }, ct);
 
     [StagesOutboxMessages]
     public Task PublishJobUpdateAppliedAsync(Guid transactionId, Guid decisionId, Guid employeeId, string decisionNumber, string subject, string? correlationId, CancellationToken ct) =>

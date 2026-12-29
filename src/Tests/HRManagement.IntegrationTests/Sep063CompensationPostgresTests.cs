@@ -243,8 +243,8 @@ public sealed class Sep063CompensationPostgresTests(PostgreSqlFixture fixture)
         await using (var db = Db())
         {
             Assert.Equal(SeparationStatus.Completed, (await db.SeparationRecords.AsNoTracking().SingleAsync(r => r.Id == record.Id)).Status);
-            // As every completion: the transaction follows to its end (Completed, then Archived).
-            Assert.Equal(ServiceTransactionState.Archived, (await db.ServiceTransactions.AsNoTracking().SingleAsync(t => t.SeparationRecordId == record.Id)).State);
+            // As every completion: the transaction follows to its end (Completed; the archive's answer archives it, PLAN-81).
+            Assert.Equal(ServiceTransactionState.Completed, (await db.ServiceTransactions.AsNoTracking().SingleAsync(t => t.SeparationRecordId == record.Id)).State);
             var intervention = await db.ProcessInterventions.AsNoTracking().SingleAsync(i => i.CorrelationId == record.Id);
             Assert.Equal((ProcessInterventionStatuses.Open, SeparationSagaFinalizedConsumer.CancelAfterCompletionReason), (intervention.Status, intervention.Reason));
         }

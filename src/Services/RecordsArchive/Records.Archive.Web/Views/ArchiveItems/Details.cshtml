@@ -1,28 +1,53 @@
-@model Records.Archive.Domain.Entities.ArchiveItem
-@using Records.Archive.Domain.Entities
-@using Records.Archive.Domain.Enums
-@{ ViewData["Title"] = Model.Title; var disposals = ViewBag.DisposalRecords as IReadOnlyList<DisposalRecord>; }
+@model ArchiveItemPage
+@{
+    var item = Model.Item;
+    var disposals = Model.Disposals;
+    ViewData["Title"] = item.Title;
+}
 <div class="card mb-3">
     <div class="card-header d-flex justify-content-between">
-        <h3 class="mb-0">@Model.Title</h3>
-        @if (Model.IsOnLegalHold) { <span class="badge bg-warning">حجز قانوني</span> }
+        <h3 class="mb-0">@item.Title</h3>
+        <span class="badge bg-secondary" data-archive-state="@((int)Model.State)">@Html.HrEnumDisplay(Model.State)</span>
     </div>
     <div class="card-body">
         <dl class="row mb-0">
-            <dt class="col-sm-3">المرجع</dt><dd class="col-sm-9">@Model.ReferenceNumber</dd>
-            <dt class="col-sm-3">النوع</dt><dd class="col-sm-9">@Html.HrEnumDisplay(Model.Format)</dd>
-            <dt class="col-sm-3">مكان التخزين</dt><dd class="col-sm-9">@Model.StorageLocation</dd>
-            <dt class="col-sm-3">الاحتفاظ (سنوات)</dt><dd class="col-sm-9">@Model.RetentionPeriodYears</dd>
-            <dt class="col-sm-3">اكتمال</dt><dd class="col-sm-9"><code class="small">@(Model.CompletenessAttestation ?? "—")</code></dd>
+            <dt class="col-sm-3">المرجع</dt><dd class="col-sm-9"><bdi dir="ltr">@item.ReferenceNumber</bdi></dd>
+            <dt class="col-sm-3">التصنيف</dt><dd class="col-sm-9">@(item.Classification?.NameAr ?? "—")</dd>
+            <dt class="col-sm-3">الموظف</dt>
+            <dd class="col-sm-9">
+                @if (item.EmployeeId is null)
+                {
+                    <span>—</span>
+                    @if (Model.LinkRequests.Any(r => r.Status == ArchiveEmployeeLinkStatus.Pending)) { <span class="badge bg-info">طلب ربط بانتظار قرار شخص آخر</span> }
+                    else { <a asp-controller="ArchiveEmployeeLinks" asp-action="Create" asp-route-archiveItemId="@item.Id" class="btn btn-sm btn-outline-primary">طلب ربط بموظف</a> }
+                }
+                else { <a asp-action="EmployeeFile" asp-route-employeeId="@item.EmployeeId">@Html.HrEmployeeName(item.EmployeeId)</a> }
+            </dd>
+            <dt class="col-sm-3">وحدته عند الأرشفة</dt><dd class="col-sm-9">@(Model.UnitNameAr ?? "—")</dd>
+            <dt class="col-sm-3">المصدر</dt><dd class="col-sm-9">@(item.SourceType is null ? "يدوي" : ArchiveSourceTypes.NameOf(item.SourceType))</dd>
+            <dt class="col-sm-3">النوع</dt><dd class="col-sm-9">@Html.HrEnumDisplay(item.Format)</dd>
+            <dt class="col-sm-3">مكان التخزين</dt><dd class="col-sm-9">@(item.StorageLocation ?? "—")</dd>
+            <dt class="col-sm-3">تاريخ الأرشفة</dt><dd class="col-sm-9">@Html.HrDateTime(item.CreatedAt)</dd>
+            <dt class="col-sm-3">الاحتفاظ (سنوات)</dt><dd class="col-sm-9">@(item.RetentionPeriodYears?.ToString() ?? "—")</dd>
+            @if (item.IsOnLegalHold)
+            {
+                <dt class="col-sm-3">سبب الحجز القانوني</dt><dd class="col-sm-9">@(item.LegalHoldReason ?? "—")</dd>
+            }
+            <dt class="col-sm-3">إثبات الاكتمال</dt><dd class="col-sm-9"><code class="small text-break">@(item.CompletenessAttestation ?? "—")</code></dd>
         </dl>
     </div>
-    <div class="card-footer">
-        @if (!Model.IsOnLegalHold)
+    <div class="card-footer d-flex flex-wrap gap-2">
+        <a asp-controller="DigitalFileRecords" asp-action="Create" asp-route-archiveItemId="@item.Id" class="btn btn-sm btn-primary">إضافة ملف رقمي</a>
+        <a asp-controller="PhysicalFileRecords" asp-action="Create" asp-route-archiveItemId="@item.Id" class="btn btn-sm btn-primary">إضافة ملف ورقي</a>
+        <a asp-controller="ArchiveIndexEntries" asp-action="Create" asp-route-archiveItemId="@item.Id" class="btn btn-sm btn-primary">إضافة فهرس</a>
+        <a asp-controller="LoanRecords" asp-action="Create" asp-route-archiveItemId="@item.Id" class="btn btn-sm btn-primary">إعارة</a>
+        <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-sm btn-outline-secondary">تعديل</a>
+        @if (!item.IsOnLegalHold)
         {
             <form asp-action="PlaceLegalHold" method="post" class="d-inline">
                 @Html.AntiForgeryToken()
-                <input type="hidden" name="id" value="@Model.Id" />
-                <input type="text" name="reason" placeholder="سبب الحجز" class="form-control form-control-sm d-inline-block w-auto" />
+                <input type="hidden" name="id" value="@item.Id" />
+                <input type="text" name="reason" maxlength="@ArchiveEvidenceRules.EvidenceMaxLength" placeholder="سبب الحجز" class="form-control form-control-sm d-inline-block w-auto" />
                 <button type="submit" class="btn btn-sm btn-warning">حجز قانوني</button>
             </form>
         }
@@ -30,13 +55,13 @@
         {
             <form asp-action="ReleaseLegalHold" method="post" class="d-inline">
                 @Html.AntiForgeryToken()
-                <input type="hidden" name="id" value="@Model.Id" />
+                <input type="hidden" name="id" value="@item.Id" />
                 <button type="submit" class="btn btn-sm btn-outline-secondary">رفع الحجز</button>
             </form>
         }
         <form asp-action="AttestCompleteness" method="post" class="d-inline">
             @Html.AntiForgeryToken()
-            <input type="hidden" name="id" value="@Model.Id" />
+            <input type="hidden" name="id" value="@item.Id" />
             <button type="submit" class="btn btn-sm btn-outline-primary">إثبات اكتمال</button>
         </form>
     </div>
@@ -47,9 +72,9 @@
     <div class="card-body">
         <form asp-action="UpdateRetention" method="post" class="row g-2">
             @Html.AntiForgeryToken()
-            <input type="hidden" name="id" value="@Model.Id" />
+            <input type="hidden" name="id" value="@item.Id" />
             <div class="col-md-4">
-                <input type="number" name="retentionPeriodYears" class="form-control" value="@Model.RetentionPeriodYears" />
+                <input type="number" name="retentionPeriodYears" class="form-control" value="@item.RetentionPeriodYears" />
             </div>
             <div class="col-md-4">
                 <button type="submit" class="btn btn-outline-secondary">تحديث</button>
@@ -59,9 +84,9 @@
 </div>
 
 <div class="card mb-3">
-    <div class="card-header">إتلاف / إخراج نهائي (طلب ثم موافقة SoD)</div>
+    <div class="card-header">إتلاف / إخراج نهائي (طلب ثم موافقة شخص آخر)</div>
     <div class="card-body">
-        @if (disposals?.Count > 0)
+        @if (disposals.Count > 0)
         {
             <p class="text-muted small mb-2">تم تسجيل إتلاف لهذا العنصر.</p>
             <ul class="small">
@@ -71,12 +96,12 @@
                 }
             </ul>
         }
-        else if (Model.DisposeRequestedAt.HasValue && !Model.IsDisposeCancelled)
+        else if (item.DisposeRequestedAt.HasValue && !item.IsDisposeCancelled)
         {
-            <p class="small">طلب إتلاف في @Html.HrDateTime(Model.DisposeRequestedAt) بواسطة @Html.HrUserName(Model.DisposeRequestedBy)</p>
+            <p class="small">طلب إتلاف في @Html.HrDateTime(item.DisposeRequestedAt) بواسطة @Html.HrUserName(item.DisposeRequestedBy)</p>
             <form asp-action="ApproveDisposal" method="post" class="row g-2 mb-2">
                 @Html.AntiForgeryToken()
-                <input type="hidden" name="id" value="@Model.Id" />
+                <input type="hidden" name="id" value="@item.Id" />
                 <div class="col-md-3">
                     <input type="datetime-local" name="disposalDate" class="form-control" value="@Html.HrDateTimeLocalValue(DateTime.UtcNow)" />
                 </div>
@@ -84,13 +109,13 @@
                     <input type="text" name="method" class="form-control" placeholder="طريقة الإتلاف" />
                 </div>
                 <div class="col-md-2">
-                    <button type="submit" class="btn btn-danger w-100">اعتماد SoD</button>
+                    <button type="submit" class="btn btn-danger w-100">اعتماد الإتلاف</button>
                 </div>
             </form>
             <form asp-action="CancelDisposalRequest" method="post" class="d-inline" data-hr-confirm="إلغاء طلب الإتلاف؟" data-hr-confirm-variant="danger">
                 @Html.AntiForgeryToken()
-                <input type="hidden" name="id" value="@Model.Id" />
-                <input type="text" name="reason" class="form-control form-control-sm d-inline-block w-auto" placeholder="سبب الإلغاء" />
+                <input type="hidden" name="id" value="@item.Id" />
+                <input type="text" name="reason" maxlength="@ArchiveEvidenceRules.EvidenceMaxLength" class="form-control form-control-sm d-inline-block w-auto" placeholder="سبب الإلغاء" />
                 <button type="submit" class="btn btn-sm btn-outline-secondary">إلغاء الطلب</button>
             </form>
         }
@@ -98,9 +123,9 @@
         {
             <form asp-action="RequestDisposal" method="post" class="row g-2">
                 @Html.AntiForgeryToken()
-                <input type="hidden" name="id" value="@Model.Id" />
+                <input type="hidden" name="id" value="@item.Id" />
                 <div class="col-md-4">
-                    <input type="text" name="method" class="form-control" placeholder="ملاحظة الطلب" />
+                    <input type="text" name="method" maxlength="@ArchiveEvidenceRules.EvidenceMaxLength" class="form-control" placeholder="ملاحظة الطلب" />
                 </div>
                 <div class="col-md-2">
                     <button type="submit" class="btn btn-outline-danger w-100">طلب إتلاف</button>
@@ -111,63 +136,165 @@
 </div>
 
 <div class="card mb-3">
-    <div class="card-header">إعارة جديدة</div>
-    <div class="card-body">
-        <form asp-action="StartLoan" method="post" class="row g-2">
-            @Html.AntiForgeryToken()
-            <input type="hidden" name="id" value="@Model.Id" />
-            <div class="col-md-4">
-                <label class="form-label">المستعير</label>
-                <input type="text" name="borrower" class="form-control" required />
-            </div>
-            <div class="col-md-3">
-                <label class="form-label">تاريخ الإعارة</label>
-                <input type="date" name="loanDate" class="form-control" value="@Html.HrDateInputValue(DateTime.UtcNow)" />
-            </div>
-            <div class="col-md-3">
-                <label class="form-label">تاريخ الاستحقاق</label>
-                <input type="date" name="dueDate" class="form-control" value="@Html.HrDateInputValue(DateTime.UtcNow.AddDays(14))" />
-            </div>
-            <div class="col-md-2 d-flex align-items-end">
-                <button type="submit" class="btn btn-primary w-100">إعارة</button>
-            </div>
-        </form>
+    <div class="card-header">الملفات الرقمية</div>
+    <div class="card-body p-0">
+        <table class="table table-sm mb-0">
+            <thead><tr><th>الملف</th><th>الحجم (بايت)</th><th>البصمة (SHA-256)</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var x in item.DigitalFiles.OrderBy(f => f.CreatedAt))
+                {
+                    <tr>
+                        <td>@await Html.PartialAsync("_FileDisplayLink", (x.FileId, "عرض الملف"))</td>
+                        <td>@(x.FileSizeBytes?.ToString() ?? "—")</td>
+                        <td class="small text-break">@(x.Checksum ?? "تُسجَّل البصمة بعد اكتمال الفحص")</td>
+                        <td><a asp-controller="DigitalFileRecords" asp-action="Details" asp-route-id="@x.Id" class="btn btn-sm btn-outline-secondary">تفاصيل</a></td>
+                    </tr>
+                }
+                @if (!item.DigitalFiles.Any()) { <tr><td colspan="4" class="text-center text-muted py-3">لا توجد ملفات رقمية</td></tr> }
+            </tbody>
+        </table>
     </div>
 </div>
 
-@if (Model.LoanRecords?.Count > 0)
-{
-    <div class="card mb-3">
-        <div class="card-header">الإعارات</div>
-        <div class="card-body p-0">
-            <table class="table mb-0">
-                <thead><tr><th>المستعير</th><th>من</th><th>إلى</th><th></th></tr></thead>
-                <tbody>
-                @foreach (var loan in Model.LoanRecords.OrderByDescending(l => l.LoanDate))
+<div class="card mb-3">
+    <div class="card-header">الملفات الورقية</div>
+    <div class="card-body p-0">
+        <table class="table table-sm mb-0">
+            <thead><tr><th>الصندوق</th><th>الصفحات</th><th>الحالة</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var x in item.PhysicalFiles.OrderBy(f => f.CreatedAt))
                 {
                     <tr>
-                        <td>@loan.Borrower</td>
-                        <td>@Html.HrDate(loan.LoanDate)</td>
-                        <td>@(Html.HrDateText(loan.ReturnedDate) ?? Html.HrDateText(loan.DueDate))</td>
+                        <td>@(x.BoxNumber ?? "—")</td>
+                        <td>@(x.PageCount?.ToString() ?? "—")</td>
+                        <td>@(x.Condition ?? "—")</td>
+                        <td><a asp-controller="PhysicalFileRecords" asp-action="Details" asp-route-id="@x.Id" class="btn btn-sm btn-outline-secondary">تفاصيل</a></td>
+                    </tr>
+                }
+                @if (!item.PhysicalFiles.Any()) { <tr><td colspan="4" class="text-center text-muted py-3">لا توجد ملفات ورقية</td></tr> }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="card mb-3">
+    <div class="card-header">الفهرس</div>
+    <div class="card-body p-0">
+        <table class="table table-sm mb-0">
+            <thead><tr><th>الكلمات المفتاحية</th><th>الملخص</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var x in item.IndexEntries.OrderBy(e => e.CreatedAt))
+                {
+                    <tr>
+                        <td>@(x.Keywords ?? "—")</td>
+                        <td>@(x.Summary ?? "—")</td>
+                        <td><a asp-controller="ArchiveIndexEntries" asp-action="Details" asp-route-id="@x.Id" class="btn btn-sm btn-outline-secondary">تفاصيل</a></td>
+                    </tr>
+                }
+                @if (!item.IndexEntries.Any()) { <tr><td colspan="3" class="text-center text-muted py-3">لا توجد مداخل في الفهرس</td></tr> }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="card mb-3">
+    <div class="card-header">الإعارات</div>
+    <div class="card-body p-0">
+        <table class="table table-sm mb-0">
+            <thead><tr><th>المستعير</th><th>من</th><th>الاستحقاق</th><th>الإعادة</th><th>الحالة</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var x in item.LoanRecords.OrderByDescending(l => l.LoanDate))
+                {
+                    <tr>
+                        <td>@x.Borrower</td>
+                        <td>@Html.HrDate(x.LoanDate)</td>
+                        <td>@Html.HrDate(x.DueDate)</td>
+                        <td>@Html.HrDate(x.ReturnedDate)</td>
+                        <td>@Html.HrEnumDisplay(x.Status)</td>
                         <td>
-                            @if (loan.ReturnedDate is null)
+                            @if (x.ReturnedDate is null)
                             {
                                 <form asp-action="ReturnLoan" method="post" class="d-inline">
                                     @Html.AntiForgeryToken()
-                                    <input type="hidden" name="loanId" value="@loan.Id" />
-                                    <input type="hidden" name="archiveItemId" value="@Model.Id" />
+                                    <input type="hidden" name="loanId" value="@x.Id" />
                                     <button type="submit" class="btn btn-sm btn-success">إعادة</button>
                                 </form>
                             }
                         </td>
                     </tr>
                 }
-                @if (!(Model.LoanRecords.OrderByDescending(l => l.LoanDate)).Any())
+                @if (!item.LoanRecords.Any()) { <tr><td colspan="6" class="text-center text-muted py-3">لا توجد إعارات</td></tr> }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="card mb-3">
+    <div class="card-header">خطوات الأرشفة</div>
+    <div class="card-body p-0">
+        <table class="table table-sm mb-0">
+            <thead><tr><th>الخطوة</th><th>أُنجزت</th><th>في</th><th>بواسطة</th></tr></thead>
+            <tbody>
+                @foreach (var x in Model.Checklist)
+                {
+                    <tr data-archive-step="@((int)x.Step)" data-archive-step-done="@(x.IsCompleted ? "true" : "false")">
+                        <td>@Html.HrEnumDisplay(x.Step)</td>
+                        <td>@(x.IsCompleted ? "نعم" : "لا")</td>
+                        <td>@Html.HrDateTime(x.CompletedAt)</td>
+                        <td>@if (x.IsCompleted) { @Html.HrUserName(x.CompletedBy ?? Guid.Empty) } else { <text>—</text> }</td>
+                    </tr>
+                }
+                @if (!Model.Checklist.Any()) { <tr><td colspan="4" class="text-center text-muted py-3">لا توجد خطوات مسجلة لهذا العنصر</td></tr> }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@if (Model.LinkRequests.Any())
+{
+    <div class="card mb-3">
+        <div class="card-header">طلبات الربط بموظف</div>
+        <div class="card-body p-0">
+            <table class="table table-sm mb-0">
+                <thead><tr><th>الموظف</th><th>السبب</th><th>الطالب</th><th>الحالة</th><th>صاحب القرار</th><th>ملاحظة</th></tr></thead>
+                <tbody>
+                    @foreach (var x in Model.LinkRequests)
                     {
-                        <tr><td colspan="4"><partial name="_HrEmptyState" model="@("لا توجد سجلات لعرضها.")" /></td></tr>
+                        <tr>
+                            <td>@Html.HrEmployeeName(x.EmployeeId)</td>
+                            <td>@x.Reason</td>
+                            <td>@Html.HrUserName(x.RequestedBy)</td>
+                            <td>@Html.HrEnumDisplay(x.Status)</td>
+                            <td>@Html.HrUserName(x.DecidedBy)</td>
+                            <td>@(x.DecisionNote ?? "—")</td>
+                        </tr>
                     }
                 </tbody>
             </table>
         </div>
     </div>
 }
+
+<div class="card mb-3">
+    <div class="card-header">سجل العهدة</div>
+    <div class="card-body p-0">
+        <table class="table table-sm mb-0">
+            <thead><tr><th>الإجراء</th><th>في</th><th>بواسطة</th><th>ملاحظة</th></tr></thead>
+            <tbody>
+                @foreach (var x in item.CustodyEvents.OrderByDescending(c => c.OccurredAt))
+                {
+                    <tr data-custody-action="@x.Action">
+                        <td>@ArchiveCustodyActions.NameOf(x.Action)</td>
+                        <td>@Html.HrDateTime(x.OccurredAt)</td>
+                        <td>@Html.HrUserName(x.ActorUserId ?? Guid.Empty)</td>
+                        <td>
+                            @if (ArchiveCustodyActions.RequesterOf(x) is { } requester) { <text>بطلب من @Html.HrUserName(requester)</text> }
+                            else { @(ArchiveCustodyActions.NoteOf(x) ?? "—") }
+                        </td>
+                    </tr>
+                }
+                @if (!item.CustodyEvents.Any()) { <tr><td colspan="4" class="text-center text-muted py-3">لا توجد أحداث في سجل العهدة</td></tr> }
+            </tbody>
+        </table>
+    </div>
+</div>

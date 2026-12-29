@@ -335,11 +335,12 @@
         "Integration__HrCoreBaseUrl": "http://hr-core-web:8080",
         "Integration__FileStorageBaseUrl": "http://file-storage-web:8080"
       },
-      "scopes": ["hr-core.workflow", "file-storage.references"],
-      "registrations": ["AddHrCodeGeneration", "AddHrFileReferenceClient"],
+      "scopes": ["hr-core.workflow", "file-storage.references", "hr-core.lookup"],
+      "registrations": ["AddHrCodeGeneration", "AddHrFileReferenceClient", "AddHrCoreLookupClient"],
       "calls": [
         { "client": "AddHrCodeGeneration", "endpoint": "hr-core.codes.generate", "scope": "hr-core.workflow" },
-        { "client": "AddHrFileReferenceClient", "endpoint": "file-storage.references", "scope": "file-storage.references" }
+        { "client": "AddHrFileReferenceClient", "endpoint": "file-storage.references", "scope": "file-storage.references" },
+        { "client": "AddHrCoreLookupClient", "endpoint": "hr-core.lookup.by-ids", "scope": "hr-core.lookup" }
       ],
       "legalPacks": []
     },

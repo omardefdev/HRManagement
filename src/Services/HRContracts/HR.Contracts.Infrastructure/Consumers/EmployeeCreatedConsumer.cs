@@ -127,10 +127,8 @@ public class EmployeeCreatedConsumer : IConsumer<IEmployeeCreated>
     private async Task TryMarkPersonalFileStepAsync(Guid employeeId)
     {
         var txn = await _db.ServiceTransactions
-            .Where(t => t.EmployeeId == employeeId
-                        && t.TransactionType == ServiceTransactionType.Appointment
-                        && t.State != ServiceTransactionState.Archived
-                        && t.State != ServiceTransactionState.Cancelled)
+            .Where(HireWorkflowRules.IsOpenHire)
+            .Where(t => t.EmployeeId == employeeId)
             .OrderByDescending(t => t.CreatedAt)
             .FirstOrDefaultAsync();
 

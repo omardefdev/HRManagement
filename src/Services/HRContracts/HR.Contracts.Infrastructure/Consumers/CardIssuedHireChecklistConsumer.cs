@@ -23,10 +23,8 @@ public class CardIssuedHireChecklistConsumer : IConsumer<ICardIssued>
     {
         var m = context.Message;
         var txn = await _db.ServiceTransactions
-            .Where(t => t.EmployeeId == m.EmployeeId
-                        && t.TransactionType == ServiceTransactionType.Appointment
-                        && t.State != ServiceTransactionState.Archived
-                        && t.State != ServiceTransactionState.Cancelled)
+            .Where(HireWorkflowRules.IsOpenHire)
+            .Where(t => t.EmployeeId == m.EmployeeId)
             .OrderByDescending(t => t.CreatedAt)
             .FirstOrDefaultAsync(context.CancellationToken);
 

@@ -51,6 +51,8 @@ public static class OrgScopeReach
         // HR.Health's controllers actual, so every one of them declares its stance.
         new("bm-health-clinical", "a-clinician-br1, a-clinician-br2",
             [HrManagementRoles.BranchManager, HrManagementRoles.HrHealth, HrManagementRoles.HrHealthClinical], true, false),
+        // PLAN-81 (P-11): an archive clerk restricted to a branch; he uploads the files he attaches (file-storage).
+        new("bm-archive", "a-archive-br1", [HrManagementRoles.BranchManager, HrManagementRoles.RecordsArchive, HrManagementRoles.FileStorage], true, false),
     ];
 
     /// <summary>The gateway segment of each service (<c>/ui/{segment}/…</c>); null for the gateway's own pages and the shared controllers.</summary>

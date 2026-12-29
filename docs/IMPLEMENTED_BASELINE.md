@@ -55,6 +55,10 @@
 | `IMedicalDecisionIssued` | `MedicalDutyAdjustmentConsumer` | HR.Movements (PLAN-78: طلب تكليف طبي لمهام محدودة أو عمل مكتبي) |
 | `IMedicalDecisionIssued` | `MedicalCompensationRequestConsumer` | Payroll (PLAN-78: طلب تعويض طبي بمبلغ صريح، يحلّ محل مستهلك التوصية المنفردة) |
 | `IMedicalDecisionRevised` | `MedicalDecisionRevisedConsumer` | HR.Contracts، HR.Movements، Payroll، HR.Core (PLAN-78) |
+| `IMedicalDecisionRevised` | `MedicalDecisionRevisedArchiveConsumer` | Records.Archive (PLAN-81: قيد فهرسة على عنصر القرار) |
+| `IEmployeeCreated`، `ITransferExecuted`، `IOrgUnitChanged` | `EmployeeCreatedConsumer`، `TransferExecutedConsumer`، `OrgUnitChangedConsumer` | Records.Archive (PLAN-81: وحدة الموظف) |
+| `ITransactionArchived` | `TransactionArchivedConsumer` | HR.Contracts (PLAN-81: جواب الأرشيف وحده ينقل المعاملات الأربع إلى «مؤرشف») |
+| `IArchiveTransactionRequested` | `ArchiveTransactionRequestedConsumer` | Records.Archive (PLAN-81: إعادة إرسال معاملة مكتملة لم يجب عنها الأرشيف؛ يُصنع العنصر أو يُوجد، ويُجاب عنه) |
 | `IEmployeeCreated` | `EmployeeCreatedConsumer` | HR.Contracts (قائمة تحقق P2.1 فقط عند مسار التعيين)، IT.Infra، Dev.Analytics |
 | `IHireCaseCompleted` | `HireCaseCompletedConsumer` | Records.Archive |
 | `IHireCaseCompleted` | `HireCaseCompletedDiwanConsumer` | HR.Core → `ITransactionRegisteredInDiwan` |

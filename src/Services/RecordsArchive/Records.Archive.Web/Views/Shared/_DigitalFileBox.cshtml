@@ -1,0 +1,15 @@
+@model Guid?
+@* PLAN-81 (P-10): the upload box for who may upload; another user is told whom to ask. The size and the SHA-256 are the file store's. *@
+@if (ViewBag.MayUpload == true)
+{
+    ViewData["FileUploadName"] = "FileId";
+    ViewData["FileUploadAccept"] = "application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/jpeg,image/png";
+    ViewData["FileUploadMaxSize"] = "26214400";
+    ViewData["FileUploadLabel"] = "الملف الرقمي";
+    @await Html.PartialAsync("_FileUploadWidget", Model)
+    <p class="text-muted small">يُقرأ الحجم والبصمة من مخزن الملفات، وتُسجَّل البصمة بعد اكتمال الفحص.</p>
+}
+else
+{
+    <div class="alert alert-info">رفع الملفات لمن يحمل صلاحية «مخزن الملفات». اطلب الرفع من زميل يحملها أو من مدير النظام.</div>
+}

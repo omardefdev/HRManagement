@@ -124,13 +124,18 @@
     "Payroll.Infrastructure.Consumers.TransferPartyConsumer",
     "Payroll.Infrastructure.ExportJobs.ExportJobRequestedConsumer",
     "Records.Archive.Infrastructure.Consumers.AdvanceApprovedConsumer",
+    "Records.Archive.Infrastructure.Consumers.ArchiveTransactionRequestedConsumer",
     "Records.Archive.Infrastructure.Consumers.ComplaintResolvedArchiveConsumer",
     "Records.Archive.Infrastructure.Consumers.DisciplinaryArchiveConsumer",
+    "Records.Archive.Infrastructure.Consumers.EmployeeCreatedConsumer",
     "Records.Archive.Infrastructure.Consumers.HireCaseCompletedConsumer",
     "Records.Archive.Infrastructure.Consumers.LeaveApprovedConsumer",
     "Records.Archive.Infrastructure.Consumers.MedicalDecisionIssuedArchiveConsumer",
+    "Records.Archive.Infrastructure.Consumers.MedicalDecisionRevisedArchiveConsumer",
     "Records.Archive.Infrastructure.Consumers.MedicalRecommendationIssuedArchiveConsumer",
+    "Records.Archive.Infrastructure.Consumers.OrgUnitChangedConsumer",
     "Records.Archive.Infrastructure.Consumers.SeparationCompletedConsumer",
+    "Records.Archive.Infrastructure.Consumers.TransferExecutedConsumer",
     "Records.Archive.Infrastructure.ExportJobs.ExportJobRequestedConsumer"
   ]
 }

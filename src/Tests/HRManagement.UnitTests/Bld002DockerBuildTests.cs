@@ -28,6 +28,16 @@ public class Bld002DockerBuildTests
         Assert.DoesNotMatch(new Regex(@"COPY \. \.\s*\r?\n\s*RUN[^\n]*dotnet restore", RegexOptions.Multiline), df);
     }
 
+    /// <summary>PLAN-81 (P-14): every service's image has the folder its export jobs write to, the application user's, made after the last clean of /app.</summary>
+    [Fact]
+    public void Every_service_image_can_write_its_export_files()
+    {
+        var df = Read("docker/DotnetService.Dockerfile").Replace("\r\n", "\n", StringComparison.Ordinal);
+        var made = df.IndexOf("\n    && mkdir -p /app/export-artifacts && chown $APP_UID:$APP_UID /app/export-artifacts\n", StringComparison.Ordinal);
+        Assert.True(made > df.LastIndexOf("rm -rf /app/*", StringComparison.Ordinal), "the export folder is made, whatever the build's arguments, after /app is emptied");
+        Assert.Contains("Path.Combine(\"export-artifacts\",", Read("src/Shared/HRManagement.ServiceDefaults/LocalExportArtifactStore.cs"));
+    }
+
     [Fact]
     public void Dockerignore_excludes_heavy_paths_and_allows_build_manifest()
     {

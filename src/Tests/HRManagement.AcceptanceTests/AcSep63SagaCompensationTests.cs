@@ -1330,6 +1330,11 @@ public class AcSep63SagaCompensationTests
         s.Recorder.WriteResult("Pass");
     }
 
+    /// <summary>PLAN-81: the separation's transaction in HR.Contracts — its state and the archive's reference.</summary>
+    private static async Task<string[]> SeparationTransactionAsync(Guid record) =>
+        (await SeparationJourney.ReadAsync("hr_contracts_db",
+            $"SELECT \"State\" || '|' || coalesce(\"ArchiveReference\", 'none') FROM \"ServiceTransactions\" WHERE \"SeparationRecordId\"='{record:D}';")).Split('|');
+
     // ------------------------------------------------------------------------------------------------ h
 
     [SkippableFact]
@@ -1348,7 +1353,8 @@ public class AcSep63SagaCompensationTests
                party's queue); the card cancelled with the separation's marker.
             4. a-contracts-checker resumes the intervention → only Records.Archive is sent again: exactly one more command on HR.Health's
                queue (two if HR.Health were sent again), its card and its last change unchanged.
-            5. records-archive-web started → Completed; both services and hr-contracts-web restored.
+            5. records-archive-web started → Completed, and the separation's transaction Archived with the reference of its item (PLAN-81); both
+               services and hr-contracts-web restored.
             """);
         var template = await AcceptanceLeaverFixture.TemplateFingerprintAsync();
         var copy = await AcceptanceLeaverFixture.CreateAsync(Template, s.Recorder, AcceptanceLeaverFixture.Marker63);
@@ -1411,6 +1417,14 @@ public class AcSep63SagaCompensationTests
             Assert.Equal("Completed", await PollStatusAsync(record.Value, JourneyWindow, "Completed"));
             Assert.Equal(held + 1, await HealthPartyReceiptsAsync());
             Assert.Equal((cardLate, changedLate), (await InsuranceAsync(insurance), await InsuranceChangedAtAsync(insurance)));
+
+            // PLAN-81 (P-8, P-15): the separation's transaction is archived by the archive's answer alone, with the reference of its one item.
+            Assert.True(await PollAsync(async () => await SeparationTransactionAsync(record.Value) is ["Archived", _], JourneyWindow),
+                $"The separation's transaction: {string.Join('|', await SeparationTransactionAsync(record.Value))}");
+            var archiveReference = (await SeparationTransactionAsync(record.Value))[1];
+            Assert.Equal(archiveReference, await SeparationJourney.ReadAsync("archive_db",
+                $"SELECT coalesce(string_agg(\"ReferenceNumber\", ','), 'none') FROM \"ArchiveItems\" WHERE \"SourceType\"='separation' AND \"SourceId\"='{record.Value:D}';"));
+            Assert.StartsWith("ARC-SEP-", archiveReference, StringComparison.Ordinal);
             checks = new
             {
                 copy = copy.Label,
@@ -1419,6 +1433,7 @@ public class AcSep63SagaCompensationTests
                 intervention,
                 late,
                 resumed,
+                archiveReference,
                 healthReceipts = new { before = receipts, held, afterTheResume = await HealthPartyReceiptsAsync() },
                 card = cardLate,
                 end = new { record = await StatusAsync(record.Value), saga = await SagaAsync(record.Value) }

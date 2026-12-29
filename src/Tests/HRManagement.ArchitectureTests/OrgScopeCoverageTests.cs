@@ -43,7 +43,8 @@ public sealed class OrgScopeCoverageTests
         ["compliance"] = 11,
         ["idcard"] = 7,
         ["it-infra"] = 8,
-        ["records-archive"] = 7,
+        // 7 until PLAN-81 (P-11) gave every controller of records-archive its stance (ArchiveOrgScopeKeys).
+        ["records-archive"] = 0,
         ["dev-analytics"] = 12,
         ["auth-directory"] = 8,
         ["file-storage"] = 2,
@@ -62,6 +63,8 @@ public sealed class OrgScopeCoverageTests
             ["payroll"] = Payroll.Infrastructure.OrgScope.PayrollOrgScopeKeys.Configure,
             // PLAN-79 (P-5): HR.Health's records, through the employee's unit in the service's snapshot.
             ["hr-health"] = HR.Health.Infrastructure.OrgScope.HealthOrgScopeKeys.Configure,
+            // PLAN-81 (P-11): the archive's items, through their employee's unit in the service's snapshot.
+            ["records-archive"] = Records.Archive.Infrastructure.OrgScope.ArchiveOrgScopeKeys.Configure,
         };
 
     public static OrgScopeKeyRegistry? RegistryOf(string service)

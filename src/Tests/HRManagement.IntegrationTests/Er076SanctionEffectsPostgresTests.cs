@@ -19,7 +19,9 @@ using Payroll.Domain.Services;
 using Payroll.Infrastructure.Data;
 using Payroll.Infrastructure.Repositories;
 using Records.Archive.Infrastructure.Consumers;
+using HRManagement.TestSupport.Archive;
 using Records.Archive.Infrastructure.Data;
+using Records.Archive.Infrastructure.Services;
 
 namespace HRManagement.IntegrationTests;
 
@@ -508,7 +510,7 @@ public sealed class Er076SanctionEffectsPostgresTests(PostgreSqlFixture fixture)
         var context = new Mock<ConsumeContext<IDisciplinaryActionTaken>>();
         context.SetupGet(c => c.Message).Returns(message);
         context.SetupGet(c => c.CancellationToken).Returns(CancellationToken.None);
-        return new DisciplinaryArchiveConsumer(db, new FakeCodeGenerationClient(), NullLogger<DisciplinaryArchiveConsumer>.Instance).Consume(context.Object);
+        return new DisciplinaryArchiveConsumer(db, ArchiveTestServices.Ingestion(db, new FakeCodeGenerationClient())).Consume(context.Object);
     }
 
     [Trait("Category", "Testcontainers")]
@@ -543,7 +545,7 @@ public sealed class Er076SanctionEffectsPostgresTests(PostgreSqlFixture fixture)
             var item = Assert.Single(await check.ArchiveItems.AsNoTracking().Where(i => i.SourceId == action).ToListAsync());
             Assert.Equal(("disciplinary-decision", employee, "قرار تأديبي — تنبيه — 2027-03-01", 20), (item.SourceType, item.EmployeeId!.Value, item.Title, item.RetentionPeriodYears!.Value));
             Assert.Equal(0, await check.ArchiveItems.CountAsync(i => i.Title.Contains("ملاحظة حرة")));
-            Assert.Equal(1, await check.DocumentClassifications.CountAsync(c => c.Code == DisciplinaryArchiveClassification.Code));
+            Assert.Equal(1, await check.DocumentClassifications.CountAsync(c => c.Code == ArchiveRecordClasses.InvestigationCase.Code));
         }
 
         // An untyped message archives nothing.

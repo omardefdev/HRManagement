@@ -1,0 +1,33 @@
+@model PaginatedList<ArchiveUnlinkedRow>
+@{ ViewData["Title"] = "تحتاج ربطاً يدوياً"; }
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h3 class="card-title mb-0">عناصر بلا موظف — <span data-archive-total>@Model.TotalCount</span></h3>
+        <a asp-action="Pending" class="btn btn-outline-primary btn-sm">طلبات بانتظار القرار: @ViewBag.Waiting</a>
+    </div>
+    <div class="card-body pb-0">
+        <p class="text-muted">عناصر أرشفتها الأحداث ولم يُعرف موظفها. يطلب شخص الربط ويذكر السبب، ويبتّ فيه شخص آخر.</p>
+    </div>
+    <div class="card-body p-0">
+        <table class="table table-sm table-striped mb-0">
+            <thead><tr><th>المرجع</th><th>العنوان</th><th>المصدر</th><th>تاريخ الأرشفة</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var x in Model.Items)
+                {
+                    <tr data-archive-item="@x.Id">
+                        <td dir="ltr" class="text-end">@x.ReferenceNumber</td>
+                        <td><a asp-controller="ArchiveItems" asp-action="Details" asp-route-id="@x.Id">@x.Title</a></td>
+                        <td>@ArchiveSourceTypes.NameOf(x.SourceType)</td>
+                        <td>@Html.HrDateTime(x.CreatedAt)</td>
+                        <td>
+                            @if (x.IsAsked) { <span class="badge bg-info">طلب قائم</span> }
+                            else { <a asp-action="Create" asp-route-archiveItemId="@x.Id" class="btn btn-sm btn-primary">طلب ربط</a> }
+                        </td>
+                    </tr>
+                }
+                @if (!Model.Items.Any()) { <tr><td colspan="5" class="text-center text-muted py-4">لا عناصر تحتاج ربطاً</td></tr> }
+            </tbody>
+        </table>
+    </div>
+    <div class="card-footer">@await Html.PartialAsync("_HrPagination", HrPaginationModel.From(Model))</div>
+</div>

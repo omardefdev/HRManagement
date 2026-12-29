@@ -1,18 +1,17 @@
-@model ArchiveIndexEntry
-@{ ViewData["Title"] = "تعديل الفهرس"; var items = (SelectList)ViewBag.Items; }
+@model ArchiveIndexEntryInput
+@{ ViewData["Title"] = "تعديل الفهرس"; }
 <div class="card">
-    <form asp-action="Edit" method="post">
+    <form asp-action="Edit" asp-route-id="@ViewBag.RecordId" method="post">
         @Html.AntiForgeryToken()
-        <input type="hidden" asp-for="Id" />
         <div class="card-body">
             <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
-            <div class="mb-3"><label asp-for="ArchiveItemId" class="form-label"></label><select asp-for="ArchiveItemId" asp-items="items" class="form-control"></select></div>
-            <div class="mb-3"><label asp-for="Keywords" class="form-label"></label><input asp-for="Keywords" class="form-control" /></div>
-            <div class="mb-3"><label asp-for="Summary" class="form-label"></label><textarea asp-for="Summary" class="form-control" rows="3"></textarea></div>
+            <partial name="_ArchiveItemOf" />
+            <div class="mb-3"><label asp-for="Keywords" class="form-label"></label><input asp-for="Keywords" class="form-control" /><span asp-validation-for="Keywords" class="text-danger"></span></div>
+            <div class="mb-3"><label asp-for="Summary" class="form-label"></label><textarea asp-for="Summary" class="form-control" rows="3"></textarea><span asp-validation-for="Summary" class="text-danger"></span></div>
         </div>
         <div class="card-footer">
             <button type="submit" class="btn btn-primary">حفظ</button>
-            <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-secondary">إلغاء</a>
+            <a asp-action="Details" asp-route-id="@ViewBag.RecordId" class="btn btn-secondary">إلغاء</a>
         </div>
     </form>
 </div>

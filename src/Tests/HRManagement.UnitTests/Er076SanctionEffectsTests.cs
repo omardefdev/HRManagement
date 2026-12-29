@@ -7,6 +7,7 @@ using HR.Movements.Domain.Services;
 using HRManagement.SharedKernel.Enums;
 using HRManagement.TestSupport;
 using Records.Archive.Infrastructure.Consumers;
+using Records.Archive.Infrastructure.Services;
 
 namespace HRManagement.UnitTests;
 
@@ -131,8 +132,8 @@ public sealed class Er076SanctionEffectsTests
     {
         using var doc = System.Text.Json.JsonDocument.Parse(System.IO.File.ReadAllText(RepoPaths.Resolve("docs", "syr", "records-retention-matrix.json")));
         var entry = doc.RootElement.GetProperty("recordClasses").EnumerateArray()
-            .Single(c => c.GetProperty("code").GetString() == DisciplinaryArchiveClassification.Code);
-        Assert.Equal(DisciplinaryArchiveClassification.RetentionYears, entry.GetProperty("retentionYears").GetInt32());
+            .Single(c => c.GetProperty("code").GetString() == ArchiveRecordClasses.InvestigationCase.Code);
+        Assert.Equal(ArchiveRecordClasses.InvestigationCase.RetentionYears, entry.GetProperty("retentionYears").GetInt32());
     }
 
     [Theory]

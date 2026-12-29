@@ -126,6 +126,7 @@ outbox on every receive endpoint.
 | `IProcessInterventionRequested` | `HireCommencementWatcher` (hosted service) | SingleSave |
 | `IProcessInterventionRequested` | `ProcessCandidateAcceptedHandler` (from `CandidateAcceptedConsumer`, `EmployeeOfferAcceptedConsumer`) | ConsumerOutbox |
 | `IExportJobRequested` | `ContractsExportJobService.EnqueueAsync` | SingleSave |
+| `IArchiveTransactionRequested` (command, PLAN-81) | `ArchiveWaitingTransactions.ResendAsync` → `MassTransitEventPublisher.PublishArchiveTransactionRequestedAsync` (a person's click on «بانتظار الأرشفة»; the request and the history's row in one save) | SingleSave |
 | `IExecuteHireParty`, `IHireCaseCompleted`, `IProcessInterventionRequested`, `HirePartyTimeoutMsg` | `HireCaseStateMachine` | ConsumerOutbox |
 | `IExecuteSeparationParty`, `ISeparationCompleted`, `ISeparationSagaFinalized`, `IProcessInterventionRequested`, `SeparationPartyTimeoutMsg` | `SeparationStateMachine` | ConsumerOutbox |
 | `ISeparationPartyCompleted`, `ISeparationPartyFaulted` | `ContractsSeparationPartyConsumer` (PLAN-63: HR.Contracts' party through `PartyAckFlow`, with the `Compensated` flag) | ConsumerOutbox |
@@ -179,7 +180,7 @@ outbox on every receive endpoint.
 
 | Event | Publisher | Pattern |
 |-------|-----------|---------|
-| `ITransactionArchived` | `LeaveApprovedConsumer`, `AdvanceApprovedConsumer` | ConsumerOutbox |
+| `ITransactionArchived` (PLAN-81: the optional `SourceType` and `SourceId`; on each delivery, a second one included) | `ArchiveIngestionService.ArchiveSourceAsync` for `HireCaseCompletedConsumer`, `SeparationCompletedConsumer`, `LeaveApprovedConsumer`, `AdvanceApprovedConsumer` and `ArchiveTransactionRequestedConsumer` | ConsumerOutbox |
 | `IExportJobRequested` | `ArchiveExportJobService.EnqueueAsync`, `AnalyticsExportJobService.EnqueueAsync` | SingleSave |
 
 ### Party acknowledgements (shared base classes)

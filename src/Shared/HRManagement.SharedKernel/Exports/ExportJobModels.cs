@@ -47,6 +47,9 @@ public sealed class ExportJobOptions
     public int DownloadPresignMinutes { get; set; } = 15;
     public int LeaseSeconds { get; set; } = 120;
     public string ArtifactBucket { get; set; } = "exports";
+
+    /// <summary>PLAN-81 (P-14): the most rows of one file of the archive's inventory; above it the job gives one ZIP of consecutive files.</summary>
+    public int InventoryRowsPerFile { get; set; } = 50_000;
 }
 
 public static class ExportJobTemplates

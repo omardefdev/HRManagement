@@ -60,6 +60,11 @@ public class FileReferenceClientIntegrationTests
         Assert.Equal("service-jwt", request.Headers.Authorization?.Parameter);
         Assert.True(request.Headers.TryGetValues(ForwardActingUserHandler.HeaderName, out var acting));
         Assert.Equal("acting-user-1", Assert.Single(acting));
+
+        // PLAN-81 (P-10): a store of an older release answers the count alone, which reads as «not scanned yet».
+        var answer = await new HttpFileReferenceClient(provider.GetRequiredService<IHttpClientFactory>()).RegisterAndReadAsync(fileId, holderKey);
+        Assert.Equal(new FileReferenceAnswer(), answer);
+        Assert.False(answer.IsClean || answer.IsRefused);
     }
 
     private sealed class FixedServiceTokenProvider(string token) : IServiceTokenProvider

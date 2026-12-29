@@ -80,12 +80,12 @@ window.hrSharedUi = window.hrSharedUi || {};
         sync();
     };
 
-    function remoteLoad(path, query, callback, selectEl) {
+    function remoteLoad(path, query, callback, selectEl, base) {
         if (dependencyMissing(selectEl)) {
             callback([]);
             return;
         }
-        var url = lookupBase() + path + '?q=' + encodeURIComponent(query || '') + '&page=1&pageSize=30' + dependencyQuery(selectEl);
+        var url = (base || lookupBase()) + path + '?q=' + encodeURIComponent(query || '') + '&page=1&pageSize=30' + dependencyQuery(selectEl);
         fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
             .then(function (r) {
                 if (!r.ok) throw new Error('lookup failed');
@@ -192,6 +192,38 @@ window.hrSharedUi = window.hrSharedUi || {};
         loadSelected('/api/lookup/employees', selectEl.value, selectEl);
         ui.bindDependentPicker(selectEl, ts);
         return ts;
+    };
+
+    /**
+     * PLAN-81 (P-12): an archive item by its reference or title. It asks Records.Archive itself, through the gateway, not HR.Core; the page
+     * renders the item chosen so far as an option, so nothing is read again for it.
+     */
+    ui.initArchiveItemPicker = function (selectEl) {
+        if (!selectEl || selectEl.tomselect || typeof TomSelect === 'undefined') return;
+        normalizeEmptyOption(selectEl);
+        var placeholder = selectEl.getAttribute('data-placeholder') || 'ابحث بالمرجع أو العنوان...';
+        return new TomSelect(selectEl, {
+            valueField: 'value',
+            labelField: 'text',
+            searchField: ['text'],
+            placeholder: placeholder,
+            allowEmptyOption: true,
+            maxOptions: 50,
+            plugins: ['dropdown_input'],
+            dir: document.documentElement.getAttribute('dir') === 'rtl' ? 'rtl' : 'ltr',
+            preload: 'focus',
+            load: function (query, callback) {
+                remoteLoad('/api/lookup/archive-items', query, callback, selectEl, '/ui/records-archive');
+            },
+            render: referenceRenderers('لا عنصر بهذا المرجع أو العنوان'),
+            onDropdownOpen: function () {
+                var input = this.dropdown.querySelector('.dropdown-input');
+                if (input) {
+                    input.setAttribute('placeholder', placeholder);
+                    input.focus();
+                }
+            }
+        });
     };
 
     function remoteLoadReference(kind, query, callback) {
@@ -735,6 +767,7 @@ window.hrSharedUi = window.hrSharedUi || {};
     document.addEventListener('DOMContentLoaded', function () {
         document.querySelectorAll('[data-hr-picker="employee"]').forEach(ui.initEmployeePicker);
         document.querySelectorAll('[data-hr-picker="org-unit"]').forEach(ui.initOrgUnitPicker);
+        document.querySelectorAll('[data-hr-picker="archive-item"]').forEach(ui.initArchiveItemPicker);
         document.querySelectorAll('[data-hr-picker="job-catalog"]').forEach(ui.initJobCatalogPicker);
         document.querySelectorAll('[data-hr-picker="reference-grade"]').forEach(function (el) {
             ui.initReferenceDataPicker(el, 'Grade');

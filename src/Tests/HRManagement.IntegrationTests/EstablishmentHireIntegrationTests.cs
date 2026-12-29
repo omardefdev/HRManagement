@@ -164,6 +164,8 @@ public class EstablishmentHireIntegrationTests
         var db = scope.ServiceProvider.GetRequiredService<HRCoreDbContext>();
         await db.Database.EnsureCreatedAsync();
         var harness = provider.GetRequiredService<ITestHarness>();
+        // PLAN-81: a cold process takes longer than the harness's default second of silence to run its first consumer.
+        harness.TestInactivityTimeout = TimeSpan.FromSeconds(10);
         await harness.Start();
         return new TestEnv(provider, scope, harness, db);
     }
