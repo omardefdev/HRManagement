@@ -37,6 +37,9 @@ public sealed class SensitiveActionsHaveApprovalPolicyTests
         ["compliance"] = ["DisciplinaryAppeals.Decide", "Complaints.Resolve"],
         ["dev-analytics"] = ["ReadModels.Rebuild", "EtlJobs.Run"],
         ["admin-logistics"] = ["Assets.MarkLost", "Assets.CancelAsset"],
+        // PLAN-82 (P-17): the second person applies a file, the director signs what it made, and a bank's file verifies accounts.
+        ["hr-core"] = ["DataImport.Apply", "DataImport.Sign"],
+        ["payroll"] = ["PayImports.Apply", "BankConfirmations.Upload", "BankConfirmations.Confirm"],
     };
 
     /// <summary>The policies that are not an approval: the module's own and its write policy, and the gateway's coarse ones.</summary>

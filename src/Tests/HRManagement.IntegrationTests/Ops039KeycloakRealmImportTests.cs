@@ -216,8 +216,9 @@ public sealed class Ops039KeycloakRealmImportTests : IClassFixture<Ops039Keycloa
         var scopes = (await _f.AdminGetAsync("/client-scopes")).EnumerateArray().Select(s => s.GetProperty("name").GetString()).ToHashSet();
         Assert.All(_f.Matrix.Scopes.Keys, s => Assert.Contains(s, scopes));
         // PLAN-72 (D-72-4) added hr-contracts.lookup (HR.Movements reads an open separation from HR.Contracts); PLAN-73 added
-        // payroll.movement-preview (HR.Movements asks Payroll for a transfer's pay estimate): eleven scopes.
-        Assert.Equal(11, _f.Matrix.Scopes.Count);
+        // payroll.movement-preview (HR.Movements asks Payroll for a transfer's pay estimate); PLAN-82 added payroll.agency-import.read
+        // (HR.Core asks Payroll what reached it of an import): twelve scopes.
+        Assert.Equal(12, _f.Matrix.Scopes.Count);
     }
 
     [Trait("Category", "Testcontainers")]

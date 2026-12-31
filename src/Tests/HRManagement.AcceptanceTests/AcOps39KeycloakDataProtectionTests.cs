@@ -359,8 +359,9 @@ public class AcOps39KeycloakDataProtectionTests
             Assert.True(clients.ContainsKey(id), $"client {id} missing");
         Assert.All(matrixScopes, s => Assert.Contains(s, scopes));
         // PLAN-72 (D-72-4) added hr-contracts.lookup (HR.Movements reads an open separation from HR.Contracts); PLAN-73 added
-        // payroll.movement-preview (HR.Movements asks Payroll for a transfer's pay estimate): eleven scopes.
-        Assert.Equal(11, matrixScopes.Count);
+        // payroll.movement-preview (HR.Movements asks Payroll for a transfer's pay estimate); PLAN-82 added payroll.agency-import.read
+        // (HR.Core asks Payroll what reached it of an import): twelve scopes.
+        Assert.Equal(12, matrixScopes.Count);
         // The Acceptance exception (the harness signs personas in with the password grant).
         var gatewayPasswordGrantInAcceptance = (bool)clients["hr-gateway-client"]["directAccessGrantsEnabled"]!;
         Assert.True(gatewayPasswordGrantInAcceptance);

@@ -15,6 +15,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- PLAN-82: the synthetic agency's files are filled into the issued templates. -->
+    <ProjectReference Include="..\..\Shared\HRManagement.Documents.Excel\HRManagement.Documents.Excel.csproj" />
     <ProjectReference Include="..\..\Shared\HRManagement.ServiceDefaults\HRManagement.ServiceDefaults.csproj" />
     <ProjectReference Include="..\..\Shared\HRManagement.SharedKernel\HRManagement.SharedKernel.csproj" />
   </ItemGroup>

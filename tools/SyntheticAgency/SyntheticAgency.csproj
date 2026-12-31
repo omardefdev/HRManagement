@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>HRManagement.Tools.SyntheticAgency</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Tests\HRManagement.TestSupport\HRManagement.TestSupport.csproj" />
+  </ItemGroup>
+
+</Project>

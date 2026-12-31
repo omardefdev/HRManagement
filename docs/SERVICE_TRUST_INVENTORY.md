@@ -51,6 +51,8 @@ and/or `Keycloak:AdditionalValidAudiences=api-hr-core`.
 | `dsar.subject.erase` | `POST /api/internal/dsar-subjects/candidates/{id}/anonymize` | `Service.DsarSubjectErase` (PLAN-42): `svc-compliance` alone; the class policy still asks for `dsar.subject.read` too |
 | `file-storage.references` | `POST/DELETE /api/files/{id}/references` | `Service.FileStorageReferences` |
 | `payroll.grades.read` | `GET /api/internal/pay-grades/{gradeCode}?asOf=yyyy-MM-dd` (Payroll) | `Service.PayrollGradeLookup` — service account + scope + client `svc-hr-core` only |
+| `payroll.agency-import.read` | `POST /api/internal/agency-import/presence` (Payroll) | `Service.PayrollAgencyImport` (PLAN-82): service account + scope + client `svc-hr-core` only; it answers numbers and the ids of who lacks something, never a salary |
+| `hr-contracts.lookup` | `POST /api/internal/agency-import/presence` (HR.Contracts) | `Service.ContractsAgencyImport` (PLAN-82): service account + scope + client `svc-hr-core` only; it answers numbers and the ids of who lacks something |
 | `file-storage.service-upload` | `POST /api/files/service-upload`, `POST /api/files/service-upload/metadata`, `GET /api/files/service-upload/{fileId}/content` (File.Storage) | `Service.FileStorageServiceUpload` — service account + scope + client `svc-hr-core` only |
 
 ### `payroll.grades.read` (HCM-027)

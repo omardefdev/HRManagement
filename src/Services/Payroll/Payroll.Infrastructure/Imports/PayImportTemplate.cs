@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using Payroll.Application.Features.BankAccounts;
 using Payroll.Application.Features.Movements;
 using Payroll.Application.Services;
+using Payroll.Domain.Entities;
 
 namespace Payroll.Infrastructure.Imports;
 
@@ -13,7 +14,7 @@ public sealed class PayImportTemplate(MovementPayPlanner scales, IPayrollCalenda
     [
         "املأ ورقة «الرواتب والحسابات» بسطر لكل موظف أُضيف في الموارد البشرية. العمود الذي في عنوانه علامة * مطلوب.",
         "الرقم الوطني إحدى عشرة خانة، في خلية نصية كي لا يحذف Excel الصفر من أوله. كذلك رقم الحساب المصرفي.",
-        "«رمز الدرجة» هو درجة الموظف في سجله الوظيفي: منها يُعرف السطر الذي انزلق. والراتب الأساسي ضمن حدود الدرجة.",
+        "«رمز الدرجة» هو درجة الموظف في سجله الوظيفي: منها يُعرف السطر الذي انزلق. والراتب الأساسي ضمن حدود الدرجة المكتوبة في القائمة.",
         "يبدأ الراتب من تاريخ بداية الدرجة في سجل الموظف. من له ملف أجر نافذ لا يغيّره الملف.",
         "الحساب المصرفي غير مطلوب. إن كُتب فيُسجَّل بانتظار التحقق، ولا يُصرف إليه قبل أن يتحقق منه شخص ثانٍ بكتاب المصرف.",
         "رقم الحساب IBAN، أو رقم محلي مع مصرف من القائمة. اكتب اسم المصرف مع رقم IBAN إن لم يكن في القائمة.",
@@ -33,10 +34,19 @@ public sealed class PayImportTemplate(MovementPayPlanner scales, IPayrollCalenda
     [
         new TemplateSheet(AgencySheets.Pay.Sheet, new Dictionary<string, IReadOnlyList<ListValue>>
         {
-            [AgencySheets.Pay.GradeCode] = [.. (await scales.GradesInForceAsync(calendar.Today, ct)).Select(g => new ListValue(g.GradeCode, g.GradeNameAr))],
+            [AgencySheets.Pay.GradeCode] = [.. (await scales.GradesInForceAsync(calendar.Today, ct)).Select(g => new ListValue(g.GradeCode, NameWithBounds(g)))],
             [AgencySheets.Pay.Bank] = [.. banks.Value.Banks.Select(b => new ListValue(b.Code.Trim(), b.NameAr.Trim()))],
         })
     ], PayInstructions, maxRows);
+
+    /// <summary>The grade as the list shows it: who fills the sheet sees the limits of the salary he may write.</summary>
+    public static string NameWithBounds(PayGrade grade) => (grade.MinSalary > 0, grade.MaxSalary > 0) switch
+    {
+        (true, true) => FormattableString.Invariant($"{grade.GradeNameAr} (من {grade.MinSalary:0.##} إلى {grade.MaxSalary:0.##})"),
+        (true, false) => FormattableString.Invariant($"{grade.GradeNameAr} (من {grade.MinSalary:0.##})"),
+        (false, true) => FormattableString.Invariant($"{grade.GradeNameAr} (إلى {grade.MaxSalary:0.##})"),
+        _ => grade.GradeNameAr
+    };
 
     public static byte[] BuildBankConfirmation(int maxRows) => ExcelTemplateBuilder.Build(
     [

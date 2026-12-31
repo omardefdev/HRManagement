@@ -33,6 +33,16 @@
 
 الفهرس العام لرموز شهادات التدريب في HR.Training (`TrainingCertificateCodes`): الرمز مفتاحاً والجهة في عمود `AgencyId` — لا عمود `TenantId`، فلا EF filter ولا RLS، ولا شيء غير الرمز والجهة. يُكتب في حفظ الشهادة نفسها. سببه صفحة التحقق العامة: زائر بلا جلسة ولا جهة يكتب رمزاً، فيُقرأ الفهرس بلا جهة ليعرف جهة الشهادة، ثم تُقرأ الشهادة نفسها (`TrainingCertificates`، جدول جهة) **داخل تلك الجهة** تحت السياسة والفلتر المعتادين. لا سياسة RLS جديدة، ولا رفع للفلتر، ولا نطاق عام؛ والجهة لا تؤخذ أبداً من المسار أو النموذج أو الترويسة.
 
+### جداول الاستيراد وتزويد الحسابات — tenant-owned (PLAN-82)
+
+على كلٍّ منها EF filter وRLS مفروض، فلا ترى جهة صفوف جهة أخرى. وترث كلها `BaseEntity` إلا `OrgUnitSnapshot`، فهو يحمل `TenantId` وحده:
+
+- HR.Core: `ImportBatches` و`ImportRows` (الدفعة وأسطرها)، و`EmployeeRegimeClassificationRequests` (طلب نظام الخدمة)، و`AgencyImportSignatures` (توقيع المطابقة).
+- Payroll: `ImportBatches` و`ImportRows` بالكيانين نفسيهما من `HRManagement.SharedKernel.Imports`.
+- Auth.Directory: `IdentityProvisioningBatches` (دفعة التزويد)، و`OrgUnitSnapshots` (نسخة الوحدات التي يحتاجها اختيار الوحدة وما تحتها).
+
+محتوى سطر الاستيراد (`ImportRow.Content`) مشفَّر ما دامت الدفعة مفتوحة، ويُمحى حين تنتهي؛ ولا يبقى من الرقم الوطني إلا بصمته وآخر أربعة أرقام.
+
 ### IntegrationMessageReceipt — tenant-owned
 
 يرث `BaseEntity` وليس في قائمة global → يحصل على EF filter. RLS يُفعَّل عبر `TEN002B_ExtendRls`.
