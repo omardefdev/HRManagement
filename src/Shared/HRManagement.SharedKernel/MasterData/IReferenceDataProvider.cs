@@ -19,4 +19,14 @@ public interface IReferenceDataProvider
         int skip,
         int take,
         CancellationToken ct = default);
+
+    /// <summary>PLAN-85 (P-5): <see cref="SearchActiveAsync"/> among the codes in force on <paramref name="day"/> only.</summary>
+    Task<IReadOnlyList<ReferenceCatalogEntry>> SearchInForceAsync(
+        CatalogKind kind,
+        string? query,
+        DateOnly day,
+        int skip,
+        int take,
+        CancellationToken ct = default) =>
+        SearchActiveAsync(kind, query, skip, take, ct);
 }

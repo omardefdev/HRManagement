@@ -31,7 +31,8 @@ public class GetContractsLookupHandler(IContractsRepository repository) : IReque
 /// PLAN-60 (§6, G-SEP-11): the separation forms list the chosen employee's own <c>Active</c> and <c>Pending</c> contracts, inside
 /// PLAN-52's scope — never the newest 500 contracts of everyone. No employee chosen, no contract offered.
 /// </summary>
-public record GetEmployeeContractsLookupQuery(Guid EmployeeId, IQueryable<Guid>? ContractIdsInScope = null)
+/// <param name="IncludeEnded">PLAN-85 (P-5): the ended contracts too, for a list's filter.</param>
+public record GetEmployeeContractsLookupQuery(Guid EmployeeId, IQueryable<Guid>? ContractIdsInScope = null, bool IncludeEnded = false)
     : IRequest<IReadOnlyList<ContractLookupItem>>;
 
 public class GetEmployeeContractsLookupHandler(IContractsRepository repository)
@@ -44,7 +45,8 @@ public class GetEmployeeContractsLookupHandler(IContractsRepository repository)
 
         var contracts = repository.Contracts.AsNoTracking()
             .Where(c => c.EmployeeId == request.EmployeeId
-                        && (c.Status == HR.Contracts.Domain.Enums.ContractStatus.Active
+                        && (request.IncludeEnded
+                            || c.Status == HR.Contracts.Domain.Enums.ContractStatus.Active
                             || c.Status == HR.Contracts.Domain.Enums.ContractStatus.Pending));
         if (request.ContractIdsInScope is { } inScope)
             contracts = contracts.Where(c => inScope.Contains(c.Id));
@@ -53,7 +55,8 @@ public class GetEmployeeContractsLookupHandler(IContractsRepository repository)
             .OrderByDescending(c => c.StartDate)
             .Select(c => new ContractLookupItem(
                 c.Id,
-                c.ContractType.NameAr + " — " + (c.Status == HR.Contracts.Domain.Enums.ContractStatus.Active ? "نشط" : "قيد الانتظار")
+                c.ContractType.NameAr + " — " + (c.Status == HR.Contracts.Domain.Enums.ContractStatus.Active ? "نشط"
+                    : c.Status == HR.Contracts.Domain.Enums.ContractStatus.Pending ? "قيد الانتظار" : "منتهي")
                 + " — من " + c.StartDate.ToString()))
             .ToListAsync(cancellationToken);
     }

@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using HR.Core.Domain.Enums;
+using HRManagement.SharedKernel.Input;
 
 namespace HR.Core.Web.ViewModels;
 
@@ -81,8 +82,8 @@ public class FieldInspectionVisitCreateViewModel
     [Display(Name = "تاريخ الزيارة")]
     public DateOnly VisitDate { get; set; }
 
-    // PLAN-52: the inspector may belong to any unit; the visit's own unit is OrgUnitId.
-    [HRManagement.ServiceDefaults.NotOrgScopeKey("the inspector: an employee of any unit; the visit's unit is OrgUnitId")]
+    // PLAN-85 (P-7, P-8): an employee in service, chosen from the list the caller's scope allows (the registry's leadInspectorId).
+    [HrLookup(HrLookupKind.Employee, InService = true)]
     [Display(Name = "قائد التفتيش")]
     public Guid? LeadInspectorId { get; set; }
 

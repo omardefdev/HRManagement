@@ -67,10 +67,10 @@ public sealed class AgencyReferenceReader(
         return known;
     }
 
-    /// <summary>The active grades that the reference and the salary scale both accept: what the template offers.</summary>
+    /// <summary>The grades in force today that the reference and the salary scale both accept: what the template offers.</summary>
     public async Task<IReadOnlyList<(string Code, string Name)>> AcceptedGradesAsync(CancellationToken ct)
     {
-        var entries = await referenceData.ListActiveAsync(CatalogKind.Grade, ct);
+        var entries = await referenceData.SearchInForceAsync(CatalogKind.Grade, null, Today(), 0, int.MaxValue, ct);
         var verdicts = await GradesAsync([.. entries.Select(e => e.Code)], Today(), askPayroll: true, ct);
         return [.. entries.Where(e => verdicts[e.Code] is null).OrderBy(e => e.Code, StringComparer.Ordinal).Select(e => (e.Code, e.NameAr))];
     }

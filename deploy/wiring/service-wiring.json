@@ -61,6 +61,21 @@
       "controller": "src/Services/HRCore/HR.Core.Web/Controllers/LookupApiController.cs",
       "serverPolicies": ["HrManagementPolicies.HrCoreLookup"], "scope": "hr-core.lookup"
     },
+    "hr-core.lookup.org-units": {
+      "target": "hr-core-web", "method": "GET", "path": "/api/lookup/org-units",
+      "controller": "src/Services/HRCore/HR.Core.Web/Controllers/LookupApiController.cs",
+      "serverPolicies": ["HrManagementPolicies.HrCoreLookup"], "scope": "hr-core.lookup"
+    },
+    "hr-core.lookup.org-units-by-ids": {
+      "target": "hr-core-web", "method": "POST", "path": "/api/lookup/org-units/by-ids",
+      "controller": "src/Services/HRCore/HR.Core.Web/Controllers/LookupApiController.cs",
+      "serverPolicies": ["HrManagementPolicies.HrCoreLookup"], "scope": "hr-core.lookup"
+    },
+    "hr-core.lookup.regime-transitions": {
+      "target": "hr-core-web", "method": "GET", "path": "/api/lookup/regime-transitions",
+      "controller": "src/Services/HRCore/HR.Core.Web/Controllers/LookupApiController.cs",
+      "serverPolicies": ["HrManagementPolicies.HrCoreLookup"], "scope": "hr-core.lookup"
+    },
     "hr-core.employees.service-record": {
       "target": "hr-core-web", "method": "GET", "path": "/api/internal/employees/{employeeId}/service-record",
       "controller": "src/Services/HRCore/HR.Core.Web/Controllers/EmployeeServiceRecordInternalController.cs",
@@ -182,6 +197,7 @@
     "AddEmployeeLifecycleGate": { "definedIn": "src/Services/HRContracts/HR.Contracts.Infrastructure/DependencyInjection.cs", "urlKeys": ["Integration__HrCoreBaseUrl"] },
     "AddHrCoreServiceRecordClient": { "definedIn": "src/Shared/HRManagement.ServiceDefaults/Integration/HrCoreServiceRecordClient.cs", "urlKeys": ["Integration__HrCoreBaseUrl"] },
     "AddHrCoreReferenceClient": { "definedIn": "src/Shared/HRManagement.ServiceDefaults/Integration/HrCoreReferenceClient.cs", "urlKeys": ["Integration__HrCoreBaseUrl"] },
+    "AddHrCorePickedValues": { "definedIn": "src/Shared/HRManagement.ServiceDefaults/Input/HrCorePickedValueSource.cs", "urlKeys": ["Integration__HrCoreBaseUrl"] },
     "AddHrCoreEmployeeStatusClient": { "definedIn": "src/Services/IDCard/IDCard.Infrastructure/Services/HrCoreEmployeeStatusClient.cs", "urlKeys": ["Integration__HrCoreBaseUrl"] },
     "AddHrCoreMovementEligibilityClient": { "definedIn": "src/Services/HRMovements/HR.Movements.Infrastructure/Services/EmployeeMovementEligibilityCheck.cs", "urlKeys": ["Integration__HrCoreBaseUrl"] },
     "AddHrContractsOpenSeparationClient": { "definedIn": "src/Services/HRMovements/HR.Movements.Infrastructure/Services/EmployeeMovementEligibilityCheck.cs", "urlKeys": ["Integration__HrContractsBaseUrl"] },
@@ -254,7 +270,7 @@
         "Integration__FileStorageBaseUrl": "http://file-storage-web:8080"
       },
       "scopes": ["hr-core.workflow", "hr-core.lookup", "file-storage.references"],
-      "registrations": ["AddHrCodeGeneration", "AddHrFileReferenceClient", "AddHrCoreLookupClient", "AddHrCoreActiveRegimeClient", "AddHrPolicyEnforceClient", "AddEmployeeLifecycleGate", "AddHrCoreServiceRecordClient", "AddWorkflowApprovalClient", "AddHrCoreAgencyDirectory"],
+      "registrations": ["AddHrCodeGeneration", "AddHrFileReferenceClient", "AddHrCoreLookupClient", "AddHrCoreActiveRegimeClient", "AddHrPolicyEnforceClient", "AddEmployeeLifecycleGate", "AddHrCoreServiceRecordClient", "AddWorkflowApprovalClient", "AddHrCoreAgencyDirectory", "AddHrCorePickedValues"],
       "calls": [
         { "client": "AddHrCodeGeneration", "endpoint": "hr-core.codes.generate", "scope": "hr-core.workflow" },
         { "client": "AddHrPolicyEnforceClient", "endpoint": "hr-core.policies.enforce", "scope": "hr-core.workflow" },
@@ -266,7 +282,8 @@
         { "client": "AddWorkflowApprovalClient", "endpoint": "hr-core.workflow-instances.cancel", "scope": "hr-core.workflow" },
         { "client": "AddWorkflowApprovalClient", "endpoint": "hr-core.workflow-instances.external-status", "scope": "hr-core.workflow" },
         { "client": "AddHrFileReferenceClient", "endpoint": "file-storage.references", "scope": "file-storage.references" },
-        { "client": "AddHrCoreAgencyDirectory", "endpoint": "hr-core.agencies.list", "scope": "hr-core.lookup" }
+        { "client": "AddHrCoreAgencyDirectory", "endpoint": "hr-core.agencies.list", "scope": "hr-core.lookup" },
+        { "client": "AddHrCorePickedValues", "endpoint": "hr-core.lookup.by-ids", "scope": "hr-core.lookup" }
       ],
       "legalPacks": ["syr003-service-regimes-v1"]
     },
@@ -280,7 +297,7 @@
       "secretEnv": "SVC_HR_MOVEMENTS_CLIENT_SECRET",
       "urls": { "Integration__HrCoreBaseUrl": "http://hr-core-web:8080", "Integration__HrContractsBaseUrl": "http://hr-contracts-web:8080", "Integration__PayrollBaseUrl": "http://payroll-web:8080" },
       "scopes": ["hr-core.lookup", "hr-contracts.lookup", "payroll.movement-preview"],
-      "registrations": ["AddHrCoreActiveRegimeClient", "AddHrCoreApprovalDelegationClient", "AddHrCoreAgencyDirectory", "AddHrCoreMovementEligibilityClient", "AddHrContractsOpenSeparationClient", "AddPayrollMovementPayPreviewClient"],
+      "registrations": ["AddHrCoreActiveRegimeClient", "AddHrCoreApprovalDelegationClient", "AddHrCoreAgencyDirectory", "AddHrCoreMovementEligibilityClient", "AddHrContractsOpenSeparationClient", "AddPayrollMovementPayPreviewClient", "AddHrCorePickedValues"],
       "calls": [
         { "client": "AddHrCoreActiveRegimeClient", "endpoint": "hr-core.service-regime.active-regimes", "scope": "hr-core.lookup" },
         { "client": "AddHrCoreApprovalDelegationClient", "endpoint": "hr-core.approval-delegations.active", "scope": "hr-core.lookup" },
@@ -289,7 +306,10 @@
         { "client": "AddHrCoreMovementEligibilityClient", "endpoint": "hr-core.employees.active-sanctions", "scope": "hr-core.lookup" },
         { "client": "AddHrContractsOpenSeparationClient", "endpoint": "hr-contracts.employees.open-separation", "scope": "hr-contracts.lookup" },
         { "client": "AddPayrollMovementPayPreviewClient", "endpoint": "payroll.movement-pay-preview", "scope": "payroll.movement-preview" },
-        { "client": "AddPayrollMovementPayPreviewClient", "endpoint": "payroll.movement-pay-preview.grades", "scope": "payroll.movement-preview" }
+        { "client": "AddPayrollMovementPayPreviewClient", "endpoint": "payroll.movement-pay-preview.grades", "scope": "payroll.movement-preview" },
+        { "client": "AddHrCorePickedValues", "endpoint": "hr-core.lookup.org-units", "scope": "hr-core.lookup" },
+        { "client": "AddHrCorePickedValues", "endpoint": "hr-core.lookup.org-units-by-ids", "scope": "hr-core.lookup" },
+        { "client": "AddHrCorePickedValues", "endpoint": "hr-core.lookup.regime-transitions", "scope": "hr-core.lookup" }
       ],
       "legalPacks": ["syr003-service-regimes-v1"]
     },
@@ -303,13 +323,15 @@
       "secretEnv": "SVC_PAYROLL_CLIENT_SECRET",
       "urls": { "Integration__HrCoreBaseUrl": "http://hr-core-web:8080" },
       "scopes": ["hr-core.lookup"],
-      "registrations": ["AddHrCoreLookupClient", "AddHrCoreServiceRegimeClient", "AddHrCoreServiceRecordClient", "AddHrCoreReferenceClient", "AddHrCoreAgencyDirectory"],
+      "registrations": ["AddHrCoreLookupClient", "AddHrCoreServiceRegimeClient", "AddHrCoreServiceRecordClient", "AddHrCoreReferenceClient", "AddHrCoreAgencyDirectory", "AddHrCorePickedValues"],
       "calls": [
         { "client": "AddHrCoreLookupClient", "endpoint": "hr-core.lookup.by-ids", "scope": "hr-core.lookup" },
         { "client": "AddHrCoreServiceRegimeClient", "endpoint": "hr-core.service-regime.payroll-blockers", "scope": "hr-core.lookup" },
         { "client": "AddHrCoreServiceRecordClient", "endpoint": "hr-core.employees.service-record", "scope": "hr-core.lookup" },
         { "client": "AddHrCoreReferenceClient", "endpoint": "hr-core.lookup.reference-data-code", "scope": "hr-core.lookup" },
-        { "client": "AddHrCoreAgencyDirectory", "endpoint": "hr-core.agencies.list", "scope": "hr-core.lookup" }
+        { "client": "AddHrCoreAgencyDirectory", "endpoint": "hr-core.agencies.list", "scope": "hr-core.lookup" },
+        { "client": "AddHrCorePickedValues", "endpoint": "hr-core.lookup.by-ids", "scope": "hr-core.lookup" },
+        { "client": "AddHrCorePickedValues", "endpoint": "hr-core.lookup.reference-data-code", "scope": "hr-core.lookup" }
       ],
       "legalPacks": []
     },
@@ -372,7 +394,7 @@
         "Integration__FileStorageBaseUrl": "http://file-storage-web:8080"
       },
       "scopes": ["hr-core.lookup", "hr-core.workflow", "file-storage.references"],
-      "registrations": ["AddHrFileReferenceClient", "AddHrCodeGeneration", "AddHrPolicyEnforceClient", "AddHrCoreLookupClient", "AddHrCoreWorkflowClient", "AddHrCoreAgencyDirectory"],
+      "registrations": ["AddHrFileReferenceClient", "AddHrCodeGeneration", "AddHrPolicyEnforceClient", "AddHrCoreLookupClient", "AddHrCoreWorkflowClient", "AddHrCoreAgencyDirectory", "AddHrCorePickedValues"],
       "calls": [
         { "client": "AddHrCodeGeneration", "endpoint": "hr-core.codes.generate", "scope": "hr-core.workflow" },
         { "client": "AddHrPolicyEnforceClient", "endpoint": "hr-core.policies.enforce", "scope": "hr-core.workflow" },
@@ -380,7 +402,8 @@
         { "client": "AddHrCoreWorkflowClient", "endpoint": "hr-core.workflow-instances.start", "scope": "hr-core.workflow" },
         { "client": "AddHrCoreWorkflowClient", "endpoint": "hr-core.workflow-instances.cancel", "scope": "hr-core.workflow" },
         { "client": "AddHrFileReferenceClient", "endpoint": "file-storage.references", "scope": "file-storage.references" },
-        { "client": "AddHrCoreAgencyDirectory", "endpoint": "hr-core.agencies.list", "scope": "hr-core.lookup" }
+        { "client": "AddHrCoreAgencyDirectory", "endpoint": "hr-core.agencies.list", "scope": "hr-core.lookup" },
+        { "client": "AddHrCorePickedValues", "endpoint": "hr-core.lookup.by-ids", "scope": "hr-core.lookup" }
       ],
       "legalPacks": []
     },
@@ -396,11 +419,12 @@
         "Integration__HrCoreBaseUrl": "http://hr-core-web:8080",
         "Services__AuthDirectory__BaseUrl": "http://auth-directory-web:8080"
       },
-      "scopes": ["hr-core.workflow", "directory.sync"],
-      "registrations": ["AddDirectorySyncClient", "AddHrCodeGeneration"],
+      "scopes": ["hr-core.workflow", "directory.sync", "hr-core.lookup"],
+      "registrations": ["AddDirectorySyncClient", "AddHrCodeGeneration", "AddHrCorePickedValues"],
       "calls": [
         { "client": "AddDirectorySyncClient", "endpoint": "auth-directory.sync-employee", "scope": "directory.sync" },
-        { "client": "AddHrCodeGeneration", "endpoint": "hr-core.codes.generate", "scope": "hr-core.workflow" }
+        { "client": "AddHrCodeGeneration", "endpoint": "hr-core.codes.generate", "scope": "hr-core.workflow" },
+        { "client": "AddHrCorePickedValues", "endpoint": "hr-core.lookup.by-ids", "scope": "hr-core.lookup" }
       ],
       "legalPacks": []
     },
@@ -418,7 +442,7 @@
         "Integration__FileStorageBaseUrl": "http://file-storage-web:8080"
       },
       "scopes": ["hr-core.lookup", "hr-core.workflow", "dsar.subject.read", "dsar.subject.erase", "file-storage.references"],
-      "registrations": ["AddHrDsarDeletion", "AddComplianceDsarCollector", "AddHrFileReferenceClient", "AddHrCodeGeneration", "AddHrCoreLookupClient", "AddWorkflowApprovalClient", "AddHrCoreAgencyDirectory", "AddHrCoreActiveRegimeClient"],
+      "registrations": ["AddHrDsarDeletion", "AddComplianceDsarCollector", "AddHrFileReferenceClient", "AddHrCodeGeneration", "AddHrCoreLookupClient", "AddWorkflowApprovalClient", "AddHrCoreAgencyDirectory", "AddHrCoreActiveRegimeClient", "AddHrCorePickedValues"],
       "calls": [
         { "client": "AddComplianceDsarCollector", "endpoint": "hr-core.dsar.subject", "scope": "dsar.subject.read" },
         { "client": "AddComplianceDsarCollector", "endpoint": "payroll.dsar.subject", "scope": "dsar.subject.read" },
@@ -431,7 +455,8 @@
         { "client": "AddWorkflowApprovalClient", "endpoint": "hr-core.workflow-instances.external-status", "scope": "hr-core.workflow" },
         { "client": "AddHrFileReferenceClient", "endpoint": "file-storage.references", "scope": "file-storage.references" },
         { "client": "AddHrCoreAgencyDirectory", "endpoint": "hr-core.agencies.list", "scope": "hr-core.lookup" },
-        { "client": "AddHrCoreActiveRegimeClient", "endpoint": "hr-core.service-regime.active-regimes", "scope": "hr-core.lookup" }
+        { "client": "AddHrCoreActiveRegimeClient", "endpoint": "hr-core.service-regime.active-regimes", "scope": "hr-core.lookup" },
+        { "client": "AddHrCorePickedValues", "endpoint": "hr-core.lookup.by-ids", "scope": "hr-core.lookup" }
       ],
       "legalPacks": ["syr003-service-regimes-v1"]
     },
@@ -445,10 +470,11 @@
       "secretEnv": "SVC_AUTH_DIRECTORY_CLIENT_SECRET",
       "urls": { "Integration__HrCoreBaseUrl": "http://hr-core-web:8080" },
       "scopes": ["hr-core.lookup"],
-      "registrations": ["AddHrCoreLookupClient", "AddHrCoreAgencyDirectory"],
+      "registrations": ["AddHrCoreLookupClient", "AddHrCoreAgencyDirectory", "AddHrCorePickedValues"],
       "calls": [
         { "client": "AddHrCoreLookupClient", "endpoint": "hr-core.lookup.by-ids", "scope": "hr-core.lookup" },
-        { "client": "AddHrCoreAgencyDirectory", "endpoint": "hr-core.agencies.list", "scope": "hr-core.lookup" }
+        { "client": "AddHrCoreAgencyDirectory", "endpoint": "hr-core.agencies.list", "scope": "hr-core.lookup" },
+        { "client": "AddHrCorePickedValues", "endpoint": "hr-core.lookup.org-units", "scope": "hr-core.lookup" }
       ],
       "legalPacks": []
     },

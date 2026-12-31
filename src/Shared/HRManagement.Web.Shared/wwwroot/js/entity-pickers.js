@@ -22,18 +22,114 @@ window.hrSharedUi = window.hrSharedUi || {};
     }
 
     /**
-     * PLAN-84 (P-6): one contract for a picker that depends on another field of its form, by attributes alone:
-     *   data-hr-depends-on   the name of the parent field (a hidden field of that name wins over a disabled one — a locked scope);
+     * PLAN-85 (P-4): every picker of a record or a code is this one. What it offers, what it follows and what it says are attributes, written
+     * by the <hr-picker> tag helper from the same declaration the server's check reads:
+     *   data-hr-picker       the source: a name of SOURCES below;
+     *   data-hr-kind         the kind of the reference (source "reference");
+     *   data-hr-as-of        the name of the date field on which a code must be in force; today when absent or empty;
+     *   data-hr-in-service   "true": people in service only;
+     *   data-hr-depends-on   the name of the parent field (a hidden field of that name wins over a disabled one: a locked scope), or the
+     *                        data-hr-field of a parent that is not posted;
      *   data-hr-param        the query parameter that carries the parent's value on every load;
-     *   data-hr-empty-parent the text shown while the parent has no value (the picker is disabled meanwhile).
-     * When the parent changes, the picker drops its value and its loaded options and loads again. A page rendered with both values (after
-     * a post that failed) keeps the picker's value.
+     *   data-hr-empty-parent the text shown while the parent has no value (the picker is disabled meanwhile);
+     *   data-hr-none         the text shown when the parent has a value and nothing fits it;
+     *   data-hr-not-same-as  the name of the field whose value is not offered here;
+     *   data-hr-choose-single "true": the one option that fits is chosen at once;
+     *   data-hr-fills        the name of a text field that takes the chosen name (a picker that posts nothing);
+     *   data-exclude-code    a value that is never offered.
+     * When the parent changes, the picker drops its value and its loaded options and loads again (PLAN-84). A page rendered with both values
+     * (after a post that failed) keeps the picker's value. The server checks the choice again, whatever happens here.
      */
+    var OLD_VALUE = 'قيمة قديمة';
+    // The text the server writes for a value whose name it does not read (HrPickerTagHelper.StoredValue).
+    var STORED_VALUE = 'قيمة محفوظة';
+    var UNREACHABLE = 'تعذّر تحميل الاسم، والقيمة محفوظة';
+    var MORE_RESULTS = 'توجد نتائج أخرى: اكتب كلمة أخرى من الاسم';
+
+    // min: the letters a search needs (0: the list opens by itself). one: the address of a single value. whole: the list is never cut, so a
+    // value it does not hold is an old one.
+    var SOURCES = {
+        'employee': {
+            path: '/api/lookup/employees', one: byId, min: 1,
+            placeholder: 'ابحث عن موظف بالاسم...', empty: 'اكتب للبحث عن موظف...'
+        },
+        'org-unit': {
+            path: '/api/lookup/org-units', one: byId, min: 2, opens: true,
+            placeholder: 'ابحث عن وحدة تنظيمية...', empty: 'اكتب حرفين على الأقل للبحث عن وحدة...'
+        },
+        'job-catalog': {
+            path: '/api/lookup/job-catalog', one: byId, min: 2, opens: true,
+            placeholder: 'ابحث في دليل الوظائف...', empty: 'اكتب حرفين على الأقل للبحث في دليل الوظائف...'
+        },
+        'reference': {
+            path: '/api/lookup/reference-data', one: referenceCode, min: 2, opens: true, code: true,
+            placeholder: 'ابحث في المرجع الوطني...', empty: 'اكتب حرفين على الأقل للبحث...'
+        },
+        'funded-position': {
+            path: '/api/lookup/funded-positions', min: 2, opens: true, code: true,
+            placeholder: 'ابحث برمز المنصب أو الوظيفة...', empty: 'لا منصب مطابقاً'
+        },
+        'regime-transition': {
+            path: '/api/lookup/regime-transitions', min: 0, opens: true, whole: true,
+            placeholder: 'اختر النظام الهدف...', empty: 'لا نظام يُسمح بالانتقال إليه'
+        },
+        'contract': {
+            path: '/api/lookup/contracts', base: '/ui/hr-contracts', min: 0, opens: true, whole: true,
+            placeholder: 'اختر العقد...', empty: 'لا عقد مطابقاً'
+        },
+        'issued-card': {
+            path: '/api/lookup/issued-cards', base: '/ui/idcard', min: 0, opens: true, whole: true,
+            placeholder: 'اختر البطاقة...', empty: 'لا بطاقة مطابقة'
+        },
+        // PLAN-81 (P-12): it asks Records.Archive itself, through the gateway; the page renders the item chosen so far.
+        'archive-item': {
+            path: '/api/lookup/archive-items', base: '/ui/records-archive', min: 1, opens: true,
+            placeholder: 'ابحث بالمرجع أو العنوان...', empty: 'لا عنصر بهذا المرجع أو العنوان'
+        }
+    };
+
+    // The names pages used before the kind had an attribute of its own.
+    var REFERENCE_NAMES = { 'reference-grade': 'Grade', 'reference-job-classification': 'JobClassification' };
+
+    function byId(selectEl, value) {
+        return '/' + encodeURIComponent(value);
+    }
+
+    function referenceCode(selectEl, value) {
+        return '/' + encodeURIComponent(kindOf(selectEl)) + '/' + encodeURIComponent(value) +
+            '?asOf=' + encodeURIComponent(dayOf(selectEl)) + '&includeEnded=true';
+    }
+
+    function kindOf(selectEl) {
+        return selectEl.getAttribute('data-hr-kind') || REFERENCE_NAMES[selectEl.getAttribute('data-hr-picker')] || '';
+    }
+
+    function sourceOf(selectEl) {
+        var name = selectEl.getAttribute('data-hr-picker') || '';
+        return SOURCES[REFERENCE_NAMES[name] ? 'reference' : name] || null;
+    }
+
+    /** The enabled field of a name wins; a field that is not posted is found by its data-hr-field. */
+    function fieldOf(selectEl, name) {
+        if (!name || !selectEl || !selectEl.form) return null;
+        var quoted = name.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+        var candidates = Array.prototype.slice.call(
+            selectEl.form.querySelectorAll('[name="' + quoted + '"], [data-hr-field="' + quoted + '"]'));
+        return candidates.filter(function (el) { return !el.disabled; })[0] || candidates[0] || null;
+    }
+
+    /** The day a code must be in force: the form's own date, else today on this clock. */
+    function dayOf(selectEl) {
+        var field = fieldOf(selectEl, selectEl.getAttribute('data-hr-as-of'));
+        var day = field ? String(field.value || '').slice(0, 10) : '';
+        if (/^\d{4}-\d{2}-\d{2}$/.test(day)) return day;
+        var now = new Date();
+        return now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+    }
+
     function dependencyOf(selectEl) {
         var name = selectEl ? selectEl.getAttribute('data-hr-depends-on') : null;
-        if (!name || !selectEl.form) return null;
-        var candidates = Array.prototype.slice.call(selectEl.form.querySelectorAll('[name="' + name + '"]'));
-        var parent = candidates.filter(function (el) { return !el.disabled; })[0] || candidates[0];
+        var parent = fieldOf(selectEl, name);
         if (!parent) return null;
         return {
             parent: parent,
@@ -54,64 +150,72 @@ window.hrSharedUi = window.hrSharedUi || {};
         return !!dep && !dep.value();
     }
 
+    /** What the closed field says while it holds nothing (the search box stands in the list, so both are written). */
+    function showPlaceholder(ts, text) {
+        if (ts.control_input) ts.control_input.setAttribute('placeholder', text);
+        var shown = ts.control ? ts.control.querySelector('.items-placeholder') : null;
+        if (shown) shown.setAttribute('placeholder', text);
+    }
+
     ui.bindDependentPicker = function (selectEl, ts) {
         var dep = dependencyOf(selectEl);
         if (!dep || !ts) return;
-        var placeholder = selectEl.getAttribute('data-placeholder') || '';
+        var placeholder = selectEl.getAttribute('data-placeholder') || ts.settings.placeholder || '';
 
         function sync() {
-            var input = ts.control_input;
             if (dep.value()) {
                 ts.enable();
-                if (input) input.setAttribute('placeholder', placeholder);
+                showPlaceholder(ts, placeholder);
             } else {
                 ts.disable();
-                if (input) input.setAttribute('placeholder', dep.emptyText);
+                showPlaceholder(ts, dep.emptyText);
             }
         }
 
         dep.parent.addEventListener('change', function () {
-            ts.clear(true);
-            ts.clearOptions();
-            ts.loadedSearches = {};
+            // Not silent when it held something: a field that follows this one follows the change too.
+            ts.clear(!ts.getValue());
+            forgetAnswers(ts);
             sync();
             if (dep.value()) ts.load('');
         });
         sync();
     };
 
-    function remoteLoad(path, query, callback, selectEl, base) {
-        if (dependencyMissing(selectEl)) {
-            callback([]);
-            return;
-        }
-        var url = (base || lookupBase()) + path + '?q=' + encodeURIComponent(query || '') + '&page=1&pageSize=30' + dependencyQuery(selectEl);
-        fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
-            .then(function (r) {
-                if (!r.ok) throw new Error('lookup failed');
-                return r.json();
-            })
-            .then(function (data) {
-                callback(data.items.map(function (x) {
-                    return { value: x.id, text: formatOption(x), label: x.label, sublabel: x.sublabel };
-                }));
-            })
-            .catch(function () {
-                ui.handleAjaxError({ status: 0 });
-                callback();
-            });
+    /** Drops what was loaded; the chosen value stays. */
+    function forgetAnswers(ts) {
+        ts.hrAnswers = {};
+        ts.clearOptions();
+        ts.loadedSearches = {};
     }
 
-    function loadSelected(path, id, select) {
-        if (!id) return;
-        fetch(lookupBase() + path + '/' + id, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
-            .then(function (r) { return r.ok ? r.json() : null; })
-            .then(function (item) {
-                if (!item || !select.tomselect) return;
-                select.tomselect.addOption({ value: item.id, text: formatOption(item) });
-                select.tomselect.setValue(item.id, true);
-            })
-            .catch(function () { /* ignore */ });
+    function getJson(url) {
+        return fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+    }
+
+    function optionOf(item, isCode) {
+        return {
+            value: isCode && item.code ? item.code : item.id,
+            label: item.label,
+            sublabel: [item.sublabel, item.above].filter(Boolean).join(' — '),
+            text: formatOption(item)
+        };
+    }
+
+    function renderers(source, noneText) {
+        return {
+            option: function (data, escape) {
+                return '<div><span>' + escape(data.label || data.text) + '</span>' +
+                    (data.sublabel ? ' <small class="text-muted">' + escape(data.sublabel) + '</small>' : '') +
+                    '</div>';
+            },
+            item: function (data, escape) {
+                return '<div>' + escape(data.shown || data.text || data.value) + '</div>';
+            },
+            no_results: function () {
+                return '<div class="no-results px-2 py-1">' + escapeHtml(noneText()) + '</div>';
+            }
+        };
     }
 
     function getSelectedOptionText(selectEl) {
@@ -121,174 +225,153 @@ window.hrSharedUi = window.hrSharedUi || {};
         return (opt.textContent || opt.text || opt.value || '').trim();
     }
 
-    function ensureReferenceOption(select, code, text) {
-        if (!select || !select.tomselect || !code) return;
-        var display = text && text !== code ? text : code;
-        if (!select.tomselect.options[code]) {
-            select.tomselect.addOption({ value: code, text: display });
-        }
-        select.tomselect.setValue(code, true);
-    }
-
-    function referenceRenderers(placeholder) {
-        return {
-            option: function (data, escape) {
-                return '<div><span>' + escape(data.label || data.text) + '</span>' +
-                    (data.sublabel ? ' <small class="text-muted">' + escape(data.sublabel) + '</small>' : '') +
-                    '</div>';
-            },
-            item: function (data, escape) {
-                return '<div>' + escape(data.label || data.text || data.value) + '</div>';
-            },
-            no_results: function () {
-                return '<div class="no-results px-2 py-1">' + escapeHtml(placeholder) + '</div>';
-            }
-        };
-    }
-
     function normalizeEmptyOption(selectEl) {
         var emptyOpt = selectEl.querySelector('option[value=""]');
         if (emptyOpt) emptyOpt.textContent = '';
     }
 
-    ui.initEmployeePicker = function (selectEl) {
-        if (!selectEl || selectEl.tomselect || typeof TomSelect === 'undefined') return;
-        normalizeEmptyOption(selectEl);
-        var placeholder = selectEl.getAttribute('data-placeholder') || 'ابحث عن موظف بالاسم...';
-        var isRtl = document.documentElement.getAttribute('dir') === 'rtl';
-        var ts = new TomSelect(selectEl, {
-            valueField: 'value',
-            labelField: 'text',
-            searchField: ['text'],
-            placeholder: placeholder,
-            allowEmptyOption: true,
-            maxOptions: 50,
-            plugins: ['dropdown_input'],
-            dir: isRtl ? 'rtl' : 'ltr',
-            load: function (query, callback) {
-                remoteLoad('/api/lookup/employees', query, callback, selectEl);
-            },
-            shouldLoad: function (query) {
-                return query.length >= 1;
-            },
-            render: {
-                option: function (data, escape) {
-                    return '<div><span>' + escape(data.label || data.text) + '</span>' +
-                        (data.sublabel ? ' <small class="text-muted">' + escape(data.sublabel) + '</small>' : '') +
-                        '</div>';
-                },
-                no_results: function () {
-                    return '<div class="no-results px-2 py-1">اكتب للبحث عن موظف...</div>';
-                }
-            },
-            onDropdownOpen: function () {
-                var input = this.dropdown.querySelector('.dropdown-input');
-                if (input) {
-                    input.setAttribute('placeholder', placeholder);
-                    input.focus();
-                }
-            }
+    /** Whether the page wrote a name for the value, and not the value itself or the neutral text. */
+    function named(text, value) {
+        return !!text && text !== value && text !== STORED_VALUE;
+    }
+
+    /** Writes how the chosen value reads, without choosing again. */
+    function showSelected(ts, value, text) {
+        if (ts.getValue() !== value) return;
+        var option = ts.options[value];
+        ts.updateOption(value, {
+            value: value, text: text, shown: text,
+            label: option && option.label ? option.label : text, sublabel: option ? option.sublabel : ''
         });
-        loadSelected('/api/lookup/employees', selectEl.value, selectEl);
-        ui.bindDependentPicker(selectEl, ts);
-        return ts;
-    };
+    }
 
     /**
-     * PLAN-81 (P-12): an archive item by its reference or title. It asks Records.Archive itself, through the gateway, not HR.Core; the page
-     * renders the item chosen so far as an option, so nothing is read again for it.
+     * What a page was rendered with: its name; «قيمة قديمة» when it names nothing; the name with the mark when it is no longer in force or
+     * the person has left. When it cannot be asked, the page says so and keeps the value.
      */
-    ui.initArchiveItemPicker = function (selectEl) {
-        if (!selectEl || selectEl.tomselect || typeof TomSelect === 'undefined') return;
-        normalizeEmptyOption(selectEl);
-        var placeholder = selectEl.getAttribute('data-placeholder') || 'ابحث بالمرجع أو العنوان...';
-        return new TomSelect(selectEl, {
-            valueField: 'value',
-            labelField: 'text',
-            searchField: ['text'],
-            placeholder: placeholder,
-            allowEmptyOption: true,
-            maxOptions: 50,
-            plugins: ['dropdown_input'],
-            dir: document.documentElement.getAttribute('dir') === 'rtl' ? 'rtl' : 'ltr',
-            preload: 'focus',
-            load: function (query, callback) {
-                remoteLoad('/api/lookup/archive-items', query, callback, selectEl, '/ui/records-archive');
-            },
-            render: referenceRenderers('لا عنصر بهذا المرجع أو العنوان'),
-            onDropdownOpen: function () {
-                var input = this.dropdown.querySelector('.dropdown-input');
-                if (input) {
-                    input.setAttribute('placeholder', placeholder);
-                    input.focus();
-                }
-            }
-        });
-    };
-
-    function remoteLoadReference(kind, query, callback) {
-        var url = lookupBase() + '/api/lookup/reference-data?kind=' + encodeURIComponent(kind) +
-            '&q=' + encodeURIComponent(query || '') + '&page=1&pageSize=30';
-        fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+    function describeSelected(selectEl, ts, source) {
+        var value = ts.getValue();
+        if (!value || !source.one) return;
+        var rendered = getSelectedOptionText(selectEl);
+        getJson((source.base || lookupBase()) + source.path + source.one(selectEl, value))
             .then(function (r) {
+                if (r.status === 404) {
+                    showSelected(ts, value, source.code ? value + ' — ' + OLD_VALUE : OLD_VALUE);
+                    return null;
+                }
                 if (!r.ok) throw new Error('lookup failed');
                 return r.json();
             })
-            .then(function (data) {
-                callback((data.items || []).map(function (x) {
-                    return {
-                        value: x.code,
-                        text: formatOption({ label: x.label, sublabel: x.sublabel }),
-                        label: x.label,
-                        sublabel: x.sublabel
-                    };
-                }));
-            })
-            .catch(function () {
-                ui.handleAjaxError({ status: 0 });
-                callback();
-            });
-    }
-
-    function loadReferenceSelected(kind, code, select) {
-        if (!code) return;
-        var fallbackText = getSelectedOptionText(select) || code;
-        ensureReferenceOption(select, code, fallbackText);
-        fetch(lookupBase() + '/api/lookup/reference-data/' + encodeURIComponent(kind) + '/' + encodeURIComponent(code), {
-            credentials: 'same-origin',
-            headers: { Accept: 'application/json' }
-        })
-            .then(function (r) { return r.ok ? r.json() : null; })
             .then(function (item) {
-                if (!item || !select.tomselect) return;
-                ensureReferenceOption(
-                    select,
-                    item.code,
-                    formatOption({ label: item.label, sublabel: item.sublabel }));
+                if (!item) return;
+                var old = item.inForce === false ||
+                    (item.inService === false && selectEl.getAttribute('data-hr-in-service') === 'true');
+                var text = source.code ? item.label : formatOption(item);
+                showSelected(ts, value, old ? item.label + ' — ' + OLD_VALUE : text);
             })
             .catch(function () {
-                ensureReferenceOption(select, code, fallbackText);
+                showSelected(ts, value, named(rendered, value) ? rendered : UNREACHABLE);
             });
     }
 
-    function setGradeCodeValue(gradeInput, gradeCode) {
-        if (!gradeInput || !gradeCode) return;
-        if (gradeInput.tomselect) {
-            ensureReferenceOption(gradeInput, gradeCode, gradeCode);
-            loadReferenceSelected('Grade', gradeCode, gradeInput);
-        } else {
-            gradeInput.value = gradeCode;
-        }
-    }
-
-    ui.initReferenceDataPicker = function (selectEl, kind) {
+    /** The general picker. extra: settings of the one that needs more (the job's). */
+    ui.initPicker = function (selectEl, extra) {
         if (!selectEl || selectEl.tomselect || typeof TomSelect === 'undefined') return;
+        var source = sourceOf(selectEl);
+        if (!source) return;
         normalizeEmptyOption(selectEl);
-        var placeholder = selectEl.getAttribute('data-placeholder') || 'ابحث في المرجع الوطني...';
-        var excludeCode = (selectEl.getAttribute('data-exclude-code') || '').trim().toLowerCase();
-        var isRtl = document.documentElement.getAttribute('dir') === 'rtl';
-        var initialCode = (selectEl.value || '').trim();
-        var initialText = getSelectedOptionText(selectEl) || initialCode;
+        var placeholder = selectEl.getAttribute('data-placeholder') || source.placeholder;
+        var excluded = (selectEl.getAttribute('data-exclude-code') || '').trim().toLowerCase();
+        var rendered = getSelectedOptionText(selectEl);
+        var ts;
+
+        function noneText() {
+            var dep = dependencyOf(selectEl);
+            return (dep && dep.value() && selectEl.getAttribute('data-hr-none')) || source.empty;
+        }
+
+        function addressOf(query) {
+            var url = (source.base || lookupBase()) + source.path + '?q=' + encodeURIComponent(query || '') + '&page=1&pageSize=30';
+            if (source.path === SOURCES.reference.path)
+                url += '&kind=' + encodeURIComponent(kindOf(selectEl)) + '&asOf=' + encodeURIComponent(dayOf(selectEl));
+            if (selectEl.getAttribute('data-hr-in-service') === 'true') url += '&inService=true';
+            if (selectEl.getAttribute('data-hr-include-ended') === 'true') url += '&includeEnded=true';
+            return url + dependencyQuery(selectEl);
+        }
+
+        function fits(option) {
+            var other = fieldOf(selectEl, selectEl.getAttribute('data-hr-not-same-as'));
+            var value = String(option.value || '').toLowerCase();
+            return value !== excluded && !(other && other.value && other.value.toLowerCase() === value);
+        }
+
+        /** The last line of the list: there is more than it shows. */
+        function showMore() {
+            if (!ts || !ts.dropdown) return;
+            var line = ts.dropdown.querySelector('.hr-picker-more');
+            if (!line) {
+                line = document.createElement('div');
+                line.className = 'hr-picker-more text-muted small border-top px-2 py-1 d-none';
+                line.setAttribute('aria-live', 'polite');
+                line.textContent = MORE_RESULTS;
+                ts.dropdown.appendChild(line);
+            }
+            var answer = (ts.hrAnswers || {})[ts.lastValue || ''];
+            line.classList.toggle('d-none', !(answer && answer.more));
+        }
+
+        function load(query, callback) {
+            var self = this;
+            if (dependencyMissing(selectEl)) {
+                callback([]);
+                return;
+            }
+            var asked = addressOf(query);
+            getJson(asked)
+                .then(function (r) {
+                    if (!r.ok) throw new Error('lookup failed');
+                    return r.json();
+                })
+                .then(function (data) {
+                    // The parent or the date changed while this was on its way: its answer is of no use.
+                    if (asked !== addressOf(query)) {
+                        callback([]);
+                        return;
+                    }
+                    var options = (data.items || []).map(function (x) { return optionOf(x, source.code); }).filter(fits);
+                    var held = {};
+                    options.forEach(function (o) { held[o.value] = true; });
+                    self.hrAnswers = self.hrAnswers || {};
+                    self.hrAnswers[query || ''] = { held: held, more: data.hasMore === true };
+                    callback(options);
+                    showMore();
+                    if (!query) settle(self, options, data);
+                })
+                .catch(function () {
+                    ui.handleAjaxError({ status: 0 });
+                    callback();
+                });
+        }
+
+        /** After the whole first list: the single option that fits, or the sentence that says there is none, or the old value's mark. */
+        function settle(self, options, data) {
+            var present = selectEl.getAttribute('data-hr-present');
+            var shown = present ? document.getElementById(present) : null;
+            if (shown) shown.textContent = data.presentRegime || shown.getAttribute('data-hr-none') || '';
+            var value = self.getValue();
+            if (value) {
+                if (source.whole && !data.hasMore && !(self.hrAnswers[''].held[value])) {
+                    var name = named(rendered, value) ? rendered + ' — ' : '';
+                    showSelected(self, value, name + OLD_VALUE);
+                }
+                return;
+            }
+            var none = selectEl.getAttribute('data-hr-none');
+            if (dependencyOf(selectEl)) showPlaceholder(self, options.length === 0 && none ? none : placeholder);
+            if (selectEl.getAttribute('data-hr-choose-single') !== 'true' || data.hasMore) return;
+            if (options.length === 1) self.setValue(options[0].value);
+        }
+
         var config = {
             valueField: 'value',
             labelField: 'text',
@@ -297,40 +380,78 @@ window.hrSharedUi = window.hrSharedUi || {};
             allowEmptyOption: true,
             maxOptions: 50,
             plugins: ['dropdown_input'],
-            dir: isRtl ? 'rtl' : 'ltr',
-            preload: true,
-            load: function (query, callback) {
-                remoteLoadReference(kind, query, function (items) {
-                    if (!excludeCode) {
-                        callback(items);
-                        return;
-                    }
-                    callback((items || []).filter(function (item) {
-                        return String(item.value || '').toLowerCase() !== excludeCode;
-                    }));
-                });
-            },
+            preload: source.opens ? true : false,
+            load: load,
             shouldLoad: function (query) {
-                return query.length === 0 || query.length >= 2;
+                return query.length === 0 ? !!source.opens : query.length >= source.min;
             },
-            render: referenceRenderers('اكتب حرفين على الأقل للبحث...'),
+            // What the server answered to a search is what the search shows: it knows the letters that are written in more than one way.
+            score: function (query) {
+                var answer = (this.hrAnswers || {})[query];
+                if (answer) return function (item) { return answer.held[item.value] ? 1 : 0; };
+                return this.sifter.getScoreFunction(query, this.getSearchOptions());
+            },
+            render: renderers(source, noneText),
+            onType: showMore,
             onDropdownOpen: function () {
                 var input = this.dropdown.querySelector('.dropdown-input');
                 if (input) {
                     input.setAttribute('placeholder', placeholder);
                     input.focus();
                 }
+                showMore();
             }
         };
-        if (initialCode) {
-            config.options = [{ value: initialCode, text: initialText, label: initialText, sublabel: initialCode }];
-            config.items = [initialCode];
+        Object.keys(extra || {}).forEach(function (key) { config[key] = extra[key]; });
+        ts = new TomSelect(selectEl, config);
+
+        var fills = selectEl.getAttribute('data-hr-fills');
+        if (fills) {
+            ts.on('change', function (value) {
+                var field = fieldOf(selectEl, fills);
+                if (!field || !value || !ts.options[value]) return;
+                field.value = ts.options[value].label;
+                field.dispatchEvent(new Event('input', { bubbles: true }));
+                field.dispatchEvent(new Event('change', { bubbles: true }));
+            });
         }
-        var ts = new TomSelect(selectEl, config);
-        if (initialCode) {
-            loadReferenceSelected(kind, initialCode, selectEl);
-        }
+
+        describeSelected(selectEl, ts, source);
+        ui.bindDependentPicker(selectEl, ts);
+
+        // The list is another one on another day, and without the value another field took.
+        [fieldOf(selectEl, selectEl.getAttribute('data-hr-as-of')), fieldOf(selectEl, selectEl.getAttribute('data-hr-not-same-as'))]
+            .filter(Boolean)
+            .forEach(function (field) {
+                field.addEventListener('change', function () {
+                    forgetAnswers(ts);
+                    describeSelected(selectEl, ts, source);
+                    if (source.opens && !dependencyMissing(selectEl)) ts.load('');
+                });
+            });
         return ts;
+    };
+
+    /** Chooses a value a script knows, and lets the picker read its name. */
+    ui.setPickerValue = function (selectEl, value) {
+        if (!selectEl || !value) return;
+        if (!selectEl.tomselect) {
+            selectEl.value = value;
+            return;
+        }
+        var ts = selectEl.tomselect;
+        if (!ts.options[value]) ts.addOption({ value: value, text: value, label: value });
+        ts.setValue(value);
+        describeSelected(selectEl, ts, sourceOf(selectEl) || {});
+    };
+
+    // The names the pages' own scripts call.
+    ui.initEmployeePicker = function (selectEl) { return ui.initPicker(selectEl); };
+    ui.initOrgUnitPicker = function (selectEl) { return ui.initPicker(selectEl); };
+    ui.initArchiveItemPicker = function (selectEl) { return ui.initPicker(selectEl); };
+    ui.initReferenceDataPicker = function (selectEl, kind) {
+        if (selectEl && kind && !selectEl.getAttribute('data-hr-kind')) selectEl.setAttribute('data-hr-kind', kind);
+        return ui.initPicker(selectEl);
     };
 
     /**
@@ -350,82 +471,45 @@ window.hrSharedUi = window.hrSharedUi || {};
         }
     }
 
+    /** The field of the grade beside a job: the one of the same prefix («NewLine.JobCatalogEntryId», «NewLine.GradeCode»). */
+    function gradeFieldOf(selectEl) {
+        var name = selectEl.getAttribute('name') || '';
+        var prefix = name.indexOf('.') < 0 ? '' : name.slice(0, name.lastIndexOf('.') + 1);
+        return fieldOf(selectEl, prefix + 'GradeCode');
+    }
+
     ui.initJobCatalogPicker = function (selectEl) {
         if (!selectEl || selectEl.tomselect || typeof TomSelect === 'undefined') return;
-        normalizeEmptyOption(selectEl);
-        var placeholder = selectEl.getAttribute('data-placeholder') || 'ابحث في دليل الوظائف...';
-        var isRtl = document.documentElement.getAttribute('dir') === 'rtl';
-        var gradeInput = selectEl.form ? selectEl.form.querySelector('[name="GradeCode"]') : null;
         var form = selectEl.form;
-        var ts = new TomSelect(selectEl, {
-            valueField: 'value',
-            labelField: 'text',
-            searchField: ['text'],
-            placeholder: placeholder,
-            allowEmptyOption: true,
-            maxOptions: 50,
-            plugins: ['dropdown_input'],
-            dir: isRtl ? 'rtl' : 'ltr',
-            preload: true,
-            load: function (query, callback) {
-                remoteLoad('/api/lookup/job-catalog', query, callback, selectEl);
-            },
-            shouldLoad: function (query) {
-                return query.length === 0 || query.length >= 2;
-            },
-            render: {
-                option: function (data, escape) {
-                    return '<div><span>' + escape(data.label || data.text) + '</span>' +
-                        (data.sublabel ? ' <small class="text-muted">' + escape(data.sublabel) + '</small>' : '') +
-                        '</div>';
-                },
-                no_results: function () {
-                    return '<div class="no-results px-2 py-1">اكتب حرفين على الأقل للبحث في دليل الوظائف...</div>';
-                }
-            },
+        var gradeInput = gradeFieldOf(selectEl);
+
+        function readJob(value, then) {
+            getJson(lookupBase() + '/api/lookup/job-catalog/' + encodeURIComponent(value))
+                .then(function (r) { return r.ok ? r.json() : null; })
+                .then(then)
+                .catch(function () { /* the server checks the job and its grade at the save */ });
+        }
+
+        var ts = ui.initPicker(selectEl, {
             onChange: function (value) {
                 if (!gradeInput) return;
                 if (!value) {
-                    if (gradeInput.tomselect) {
-                        gradeInput.tomselect.clear(true);
-                    } else {
-                        gradeInput.value = '';
-                    }
+                    if (gradeInput.tomselect) gradeInput.tomselect.clear(true);
+                    else gradeInput.value = '';
                     showGradeStatus(form, null);
                     return;
                 }
-                fetch(lookupBase() + '/api/lookup/job-catalog/' + encodeURIComponent(value), {
-                    credentials: 'same-origin',
-                    headers: { Accept: 'application/json' }
-                })
-                    .then(function (r) { return r.ok ? r.json() : null; })
-                    .then(function (item) {
-                        if (item && item.gradeCode) setGradeCodeValue(gradeInput, item.gradeCode);
-                        showGradeStatus(form, item);
-                    })
-                    .catch(function () { /* ignore */ });
-            },
-            onDropdownOpen: function () {
-                var input = this.dropdown.querySelector('.dropdown-input');
-                if (input) {
-                    input.setAttribute('placeholder', placeholder);
-                    input.focus();
-                }
+                readJob(value, function (item) {
+                    if (item && item.gradeCode) ui.setPickerValue(gradeInput, item.gradeCode);
+                    showGradeStatus(form, item);
+                });
             }
         });
-        loadSelected('/api/lookup/job-catalog', selectEl.value, selectEl);
-        ui.bindDependentPicker(selectEl, ts);
         if (selectEl.value && gradeInput) {
-            fetch(lookupBase() + '/api/lookup/job-catalog/' + encodeURIComponent(selectEl.value), {
-                credentials: 'same-origin',
-                headers: { Accept: 'application/json' }
-            })
-                .then(function (r) { return r.ok ? r.json() : null; })
-                .then(function (item) {
-                    if (item && item.gradeCode && !gradeInput.value) setGradeCodeValue(gradeInput, item.gradeCode);
-                    showGradeStatus(form, item);
-                })
-                .catch(function () { /* ignore */ });
+            readJob(selectEl.value, function (item) {
+                if (item && item.gradeCode && !gradeInput.value) ui.setPickerValue(gradeInput, item.gradeCode);
+                showGradeStatus(form, item);
+            });
         }
         return ts;
     };
@@ -612,50 +696,6 @@ window.hrSharedUi = window.hrSharedUi || {};
         return ts;
     };
 
-    ui.initOrgUnitPicker = function (selectEl) {
-        if (!selectEl || selectEl.tomselect || typeof TomSelect === 'undefined') return;
-        normalizeEmptyOption(selectEl);
-        var placeholder = selectEl.getAttribute('data-placeholder') || 'ابحث عن وحدة تنظيمية...';
-        var isRtl = document.documentElement.getAttribute('dir') === 'rtl';
-        var ts = new TomSelect(selectEl, {
-            valueField: 'value',
-            labelField: 'text',
-            searchField: ['text'],
-            placeholder: placeholder,
-            allowEmptyOption: true,
-            maxOptions: 50,
-            plugins: ['dropdown_input'],
-            dir: isRtl ? 'rtl' : 'ltr',
-            preload: true,
-            load: function (query, callback) {
-                remoteLoad('/api/lookup/org-units', query, callback, selectEl);
-            },
-            shouldLoad: function (query) {
-                return query.length === 0 || query.length >= 2;
-            },
-            render: {
-                option: function (data, escape) {
-                    return '<div><span>' + escape(data.label || data.text) + '</span>' +
-                        (data.sublabel ? ' <small class="text-muted">' + escape(data.sublabel) + '</small>' : '') +
-                        '</div>';
-                },
-                no_results: function () {
-                    return '<div class="no-results px-2 py-1">اكتب حرفين على الأقل للبحث عن وحدة...</div>';
-                }
-            },
-            onDropdownOpen: function () {
-                var input = this.dropdown.querySelector('.dropdown-input');
-                if (input) {
-                    input.setAttribute('placeholder', placeholder);
-                    input.focus();
-                }
-            }
-        });
-        loadSelected('/api/lookup/org-units', selectEl.value, selectEl);
-        ui.bindDependentPicker(selectEl, ts);
-        return ts;
-    };
-
     ui.initOrgUnitTreeModal = function () {
         var modal = document.getElementById('orgUnitTreeModal');
         if (!modal) return;
@@ -757,7 +797,8 @@ window.hrSharedUi = window.hrSharedUi || {};
                 var select = document.querySelector('select[name="' + targetInput.name + '"]');
                 if (select && select.tomselect) {
                     select.tomselect.addOption({ value: id, text: label });
-                    select.tomselect.setValue(id, true);
+                    // Not silent: a field that follows the unit follows this choice too.
+                    select.tomselect.setValue(id);
                 }
                 bootstrap.Modal.getInstance(modal).hide();
             };
@@ -765,18 +806,14 @@ window.hrSharedUi = window.hrSharedUi || {};
     }
 
     document.addEventListener('DOMContentLoaded', function () {
-        document.querySelectorAll('[data-hr-picker="employee"]').forEach(ui.initEmployeePicker);
-        document.querySelectorAll('[data-hr-picker="org-unit"]').forEach(ui.initOrgUnitPicker);
-        document.querySelectorAll('[data-hr-picker="archive-item"]').forEach(ui.initArchiveItemPicker);
-        document.querySelectorAll('[data-hr-picker="job-catalog"]').forEach(ui.initJobCatalogPicker);
-        document.querySelectorAll('[data-hr-picker="reference-grade"]').forEach(function (el) {
-            ui.initReferenceDataPicker(el, 'Grade');
+        document.querySelectorAll('[data-hr-picker]').forEach(function (el) {
+            switch (el.getAttribute('data-hr-picker')) {
+                case 'job-catalog': ui.initJobCatalogPicker(el); break;
+                case 'vacant-position': ui.initVacantPositionPicker(el); break;
+                case 'select': ui.initSelectPicker(el); break;
+                default: ui.initPicker(el); break;
+            }
         });
-        document.querySelectorAll('[data-hr-picker="reference-job-classification"]').forEach(function (el) {
-            ui.initReferenceDataPicker(el, 'JobClassification');
-        });
-        document.querySelectorAll('[data-hr-picker="vacant-position"]').forEach(ui.initVacantPositionPicker);
-        document.querySelectorAll('[data-hr-picker="select"]').forEach(ui.initSelectPicker);
         ui.initOrgUnitTreeModal();
     });
 

@@ -7,10 +7,24 @@ Started (UTC): 2026-12-31T22:27:43Z
 | Phase | State |
 |---|---|
 | P0 — start | done |
-| P1 — the contract | in progress |
-| P2..P8 | not started |
+| P1 — the contract | done |
+| P2 — the 32 ids | next |
+| P3..P8 | not started |
 
-**Next step:** P1.1, the two attributes in `HRManagement.SharedKernel/Input`, then the filter, the tag helper and the script.
+**Next step:** P2, service by service: Compliance, IT.Infra, Admin.Logistics, HR.Contracts, Payroll, Auth.Directory, HR.Core, then the name beside a text field
+and the file uploads. For each field: its declaration, `<hr-picker>`, the org-scope key, `KeepPicked` in an edit, the row of the binding allowlist where the
+entity is bound, and the reads and comparisons of the same column.
+
+## P1 — what stands
+
+- `SharedKernel/Input`: `[HrReference]`, `[HrLookup]`, `[HrDateNotBefore]`. `ServiceDefaults/Input`: the slots, the filter (order -2500, five seconds), the
+  sources, `FormRefusal`, `KeepPicked`, `PickedCondition`. One registration in a service: `AddHrCorePickedValues(configuration)`; HR.Core has its own source.
+- HR.Core's lists by addition (`inService`, `Fresh`, `ofEmployee`, `Above`, `asOf`, `includeEnded`, `funded-positions`, `regime-transitions`); HR.Contracts'
+  `api/lookup/contracts`; IDCard's `api/lookup/issued-cards`.
+- «In force» by days in the provider, the import's template, Payroll's grade check and a requisition's minimum qualification.
+- `<hr-picker>`, `<hr-name-picker>`, one script `ui.initPicker`; tried in headless Chromium against made-up answers (`artifacts/plan85/js/h.html`).
+- The inspection's lead inspector, end to end (`Ux085InspectionFormHttpTests`).
+- The tests' double: `HRManagement.TestSupport.FakePickedValues`.
 
 ## P0 — what was read
 
@@ -46,6 +60,18 @@ Running tag `5f709ad3fafd` (a commit of `origin/main`), 25 GB free. Employees 50
 
 - **An optional field is not filled by itself.** P-4 says that a single option that fits is chosen at once. For a field that may stay empty (a
   transfer's target regime, a record's position) that would write something nobody chose, so it is done for required fields, and where P-10 names it.
+
+- **The picked values have a client of their own** (`HrCorePickedValues`), beside `HrCoreLookup`: its addresses hold what a user chose, so it writes no
+  request log, and its breaker is not tripped by a table's names.
+- **`Above` is a member beside a unit's `Sublabel`,** not a change of it: today's callers get today's answer.
+- **A field checked by its action** (a contract, a position, a card): the filter compares it with the field it must differ from, and asks nobody.
+- **A requisition's stored qualification** that has ended stays in its list, marked, and is accepted while unchanged (D-85-3).
+
+## Notes for the runs
+
+- Builds: `artifacts/plan85/b.sh <csproj> <log>` — a compiler server of this task's own (the shared one held stale Razor state and may be another project's).
+- Tests: `artifacts/plan85/t.sh <u|i|a|e> <filter> <log>`; database tests need `RUN_TESTCONTAINERS=true` (the script sets it).
+- `Sep063RehireRulesTests` fails under load (its harness times out) and passes alone.
 
 ## Open issues
 

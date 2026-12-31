@@ -101,13 +101,9 @@ public sealed class ServiceRegimeRequestsController(HRCoreDbContext db, ServiceR
             return RedirectToAction(nameof(Index), "ServiceRegimeExceptions");
         }
 
-        var assignable = await regimes.AssignableAsync(ct);
         IReadOnlyList<SelectListItem> choices = employees is [{ RegimeId: { } present }]
-            ? [.. from change in ServiceRegimeTransitionRules.GetAllowedTransitions()
-                  where string.Equals(change.From, present, StringComparison.OrdinalIgnoreCase)
-                  join regime in assignable on change.To equals regime.Id
-                  select new SelectListItem($"{regime.Name} — {ServiceRegimeTransitionRules.ConditionName(change.Condition)}", $"{change.To}|{change.Condition}")]
-            : [.. assignable.Select(r => new SelectListItem(r.Name, r.Id))];
+            ? [.. (await regimes.ChangesFromAsync(present, ct)).Select(c => new SelectListItem(c.Label, $"{c.RegimeId}|{c.ConditionCode}"))]
+            : [.. (await regimes.AssignableAsync(ct)).Select(r => new SelectListItem(r.Name, r.Id))];
         return View(nameof(Create), new RegimeProposalPage(input, employees, choices));
     }
 

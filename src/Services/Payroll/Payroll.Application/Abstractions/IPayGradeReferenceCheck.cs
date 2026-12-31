@@ -9,7 +9,7 @@ public enum PayGradeReferenceAnswer
 }
 
 /// <summary>
-/// PLAN-84 (P-5, D-COD-6): is this grade code in HR.Core's national reference (an active entry, as the lookup answers it)? Implemented by
+/// PLAN-84 (P-5, D-COD-6): is this grade code in HR.Core's national reference (an entry in force today, as the lookup answers it)? Implemented by
 /// Payroll.Infrastructure over <c>IHrCoreReferenceClient</c>; a host with no configuration answers <see cref="PayGradeReferenceAnswer.Unavailable"/>.
 /// </summary>
 public interface IPayGradeReferenceCheck

@@ -552,7 +552,7 @@ public class RecruitmentRequisitionsController(
             RequiredDocumentTypes = CandidateDocumentTypes.Parse(requisition.RequiredDocumentTypes).ToList()
         };
         await PopulateBranchScopesAsync(vm.ScopeOrgUnitId != Guid.Empty ? vm.ScopeOrgUnitId : null);
-        await PopulateLegalSourcesAsync(vm.LegalSourceId);
+        await PopulateLegalSourcesAsync(vm.LegalSourceId, requisition.MinQualificationCode);
         return View(vm);
     }
 
@@ -608,12 +608,12 @@ public class RecruitmentRequisitionsController(
         if (vm.RequiresCommitteeApproval != requisition.RequiresCommitteeApproval
             && await selection.HasRankingStartedAsync(requisition.Id))
             ModelState.AddModelError(nameof(vm.RequiresCommitteeApproval), SelectionCommitteeRules.RequirementFrozenMessage);
-        await ValidateCriteriaAsync(vm);
+        await ValidateCriteriaAsync(vm, requisition.MinQualificationCode);
 
         if (!ModelState.IsValid)
         {
             await PopulateBranchScopesAsync(vm.ScopeOrgUnitId != Guid.Empty ? vm.ScopeOrgUnitId : null);
-            await PopulateLegalSourcesAsync(vm.LegalSourceId);
+            await PopulateLegalSourcesAsync(vm.LegalSourceId, requisition.MinQualificationCode);
             return View(vm);
         }
 
@@ -698,11 +698,16 @@ public class RecruitmentRequisitionsController(
             ModelState.AddModelError(nameof(vm.FundedPositionId), "المنصب المختار لا ينتمي إلى الفرع/المركزية المحدّدة.");
     }
 
-    private async Task PopulateLegalSourcesAsync(string? selectedId = null)
+    /// <summary>PLAN-85 (P-5): the qualifications in force today, and the one the requisition already holds (D-85-3).</summary>
+    private Task<IReadOnlyList<QualificationOption>> QualificationOptionsAsync(string? stored) =>
+        unifiedIntake.GetQualificationOptionsAsync(
+            db.CurrentTenantId ?? HRManagement.SharedKernel.Tenancy.TenantDefaults.DefaultTenantId,
+            HRManagement.ServiceDefaults.Localization.HrLocalTime.DayOf(DateTime.UtcNow), stored);
+
+    private async Task PopulateLegalSourcesAsync(string? selectedId = null, string? storedQualification = null)
     {
         // HCM-030 (D2): qualification choices of the criteria panel (same form re-render paths).
-        ViewBag.Qualifications = await unifiedIntake.GetQualificationOptionsAsync(
-            db.CurrentTenantId ?? HRManagement.SharedKernel.Tenancy.TenantDefaults.DefaultTenantId);
+        ViewBag.Qualifications = await QualificationOptionsAsync(storedQualification);
         var sources = await legislationProvider.ListActiveAsync();
         ViewBag.LegalSources = new SelectList(
             sources.Select(s => new { s.LegalSourceId, s.DisplayLabel }),
@@ -711,14 +716,13 @@ public class RecruitmentRequisitionsController(
             selectedId);
     }
 
-    /// <summary>HCM-030 (D2): the minimum qualification is an active MDM code and the age range is ordered.</summary>
-    private async Task ValidateCriteriaAsync(RecruitmentRequisitionCreateViewModel vm)
+    /// <summary>HCM-030 (D2): the minimum qualification is an MDM code in force, or the one already stored, and the age range is ordered.</summary>
+    private async Task ValidateCriteriaAsync(RecruitmentRequisitionCreateViewModel vm, string? storedQualification = null)
     {
         vm.MinQualificationCode = string.IsNullOrWhiteSpace(vm.MinQualificationCode) ? null : vm.MinQualificationCode.Trim();
         if (vm.MinQualificationCode is not null)
         {
-            var options = await unifiedIntake.GetQualificationOptionsAsync(
-                db.CurrentTenantId ?? HRManagement.SharedKernel.Tenancy.TenantDefaults.DefaultTenantId);
+            var options = await QualificationOptionsAsync(storedQualification);
             var match = options.FirstOrDefault(q => string.Equals(q.Code, vm.MinQualificationCode, StringComparison.OrdinalIgnoreCase));
             if (match is null)
                 ModelState.AddModelError(nameof(vm.MinQualificationCode), "المؤهل العلمي غير صالح.");

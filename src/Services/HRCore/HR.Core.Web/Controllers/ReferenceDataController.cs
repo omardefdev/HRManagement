@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using HR.Core.Domain.Services;
 using HR.Core.Infrastructure.Data;
 using HRManagement.ServiceDefaults;
+using HRManagement.ServiceDefaults.Localization;
 using HRManagement.SharedKernel.MasterData;
 using HRManagement.SharedKernel.ViewModels;
 
@@ -133,7 +134,7 @@ public class ReferenceDataController : ControllerBase
         const int maxChain = 10;
         for (var i = 0; i < maxChain && current != null; i++)
         {
-            var expired = current.ValidTo.HasValue && current.ValidTo.Value < asOf;
+            var expired = current.ValidTo is { } last && DateOnly.FromDateTime(last) < HrLocalTime.DayOf(asOf);
             if (!expired || string.IsNullOrEmpty(current.ReplacedByCode))
                 break;
 
