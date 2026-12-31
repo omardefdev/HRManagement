@@ -329,6 +329,7 @@ public class AcOps39KeycloakDataProtectionTests
         ["MaritalStatus"] = FirstOption(html, "MaritalStatus"),
         ["PrimaryOrgUnitId"] = FirstOption(html, "PrimaryOrgUnitId"),
         ["HireDate"] = "2020-01-01",
+        ["LegalRegimeId"] = FirstOption(html, "LegalRegimeId"),
         ["Cadre"] = Regex.IsMatch(html, "name=\"Cadre\"") ? FirstOption(html, "Cadre") : "Executive",
     };
 

@@ -40,6 +40,23 @@ public sealed class ServiceRegimeExceptionConfiguration : IEntityTypeConfigurati
     }
 }
 
+public sealed class EmployeeRegimeClassificationRequestConfiguration : IEntityTypeConfiguration<EmployeeRegimeClassificationRequest>
+{
+    public void Configure(EntityTypeBuilder<EmployeeRegimeClassificationRequest> builder)
+    {
+        builder.ToTable("EmployeeRegimeClassificationRequests");
+
+        builder.HasOne(r => r.Employee).WithMany().HasForeignKey(r => r.EmployeeId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(r => r.EmploymentRecord).WithMany().HasForeignKey(r => r.EmploymentRecordId).OnDelete(DeleteBehavior.Restrict);
+
+        // One open request an employee: the second of two at once is refused here.
+        builder.HasIndex(r => new { r.TenantId, r.EmployeeId }).IsUnique().HasFilter("\"Status\" = 0")
+               .HasDatabaseName("IX_EmployeeRegimeClassificationRequests_OneOpen");
+        builder.HasIndex(r => new { r.TenantId, r.Status, r.RequestedAt })
+               .HasDatabaseName("IX_EmployeeRegimeClassificationRequests_Tenant_Status");
+    }
+}
+
 public sealed class EmploymentRegimeTransitionConfiguration : IEntityTypeConfiguration<EmploymentRegimeTransition>
 {
     public void Configure(EntityTypeBuilder<EmploymentRegimeTransition> builder)

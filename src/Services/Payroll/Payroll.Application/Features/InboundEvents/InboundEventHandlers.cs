@@ -657,10 +657,12 @@ public class HandleDisciplinaryActionHandler(IPayrollRepository repository, Serv
     }
 }
 
+/// <param name="RegimeDecided">PLAN-82: the code comes from a decision of two people, so a profile that was never in force takes it over the one it has.</param>
 public record HandleEmployeeCreatedCommand(
     Guid EmployeeId,
     Guid? OrgUnitId = null,
-    string? PayrollRegimeCode = null) : IRequest;
+    string? PayrollRegimeCode = null,
+    bool RegimeDecided = false) : IRequest;
 
 /// <summary>
 /// PLAN-55 (§3): a new employee's first pay profile — inactive, unpriced, carrying the unit and the regime — is made by
@@ -718,9 +720,11 @@ public class HandleEmployeeCreatedHandler(IPayrollRepository repository, IPayrol
             changed = true;
         }
 
-        if (string.IsNullOrWhiteSpace(current.RegimeCode) && !string.IsNullOrWhiteSpace(request.PayrollRegimeCode))
+        var code = string.IsNullOrWhiteSpace(request.PayrollRegimeCode) ? null : request.PayrollRegimeCode.Trim();
+        if ((string.IsNullOrWhiteSpace(current.RegimeCode) && code is not null)
+            || (request.RegimeDecided && EmployeePayProfileVersioning.IsPlaceholder(current) && current.RegimeCode != code))
         {
-            current.RegimeCode = request.PayrollRegimeCode.Trim();
+            current.RegimeCode = code;
             changed = true;
         }
 

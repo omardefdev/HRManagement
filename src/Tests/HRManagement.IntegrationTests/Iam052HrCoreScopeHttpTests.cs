@@ -126,6 +126,7 @@ public sealed class Iam052HrCoreScopeHost : IIam052ScopeHost, IAsyncLifetime
         };
         db.Employees.Add(employee);
         var cv = new ApprovedCV { TenantId = Tenant, EmployeeId = employee.Id };
+        var employment = new EmploymentRecord { TenantId = Tenant, EmployeeId = employee.Id, PositionTitle = "محلل", StartDate = new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc), Status = "Active" };
         var position = new FundedPosition
         {
             TenantId = Tenant,
@@ -193,7 +194,12 @@ public sealed class Iam052HrCoreScopeHost : IIam052ScopeHost, IAsyncLifetime
                 Status = HRManagement.SharedKernel.Enums.ApprovalStatus.Pending
             },
             new EmployeeProfile { TenantId = Tenant, EmployeeId = employee.Id },
-            new EmploymentRecord { TenantId = Tenant, EmployeeId = employee.Id, PositionTitle = "محلل", StartDate = new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc), Status = "Active" },
+            employment,
+            new EmployeeRegimeClassificationRequest
+            {
+                TenantId = Tenant, EmployeeId = employee.Id, EmploymentRecordId = employment.Id, ToRegimeId = "law50", DecisionReference = $"RG {suffix}", Reason = "r",
+                RequestedBy = Guid.NewGuid(), RequestedAt = DateTime.UtcNow
+            },
             new PerformanceEvaluation { TenantId = Tenant, EmployeeId = employee.Id, Year = 2025, Score = 80, Status = "Draft" },
             new Qualification { TenantId = Tenant, EmployeeId = employee.Id, Title = $"Q {suffix}" },
             new EmploymentStatusHistory { TenantId = Tenant, EmployeeId = employee.Id, NewStatus = "Active", ChangedAt = DateTime.UtcNow },

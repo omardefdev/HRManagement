@@ -67,19 +67,6 @@ public sealed class AgencyReferenceReader(
         return known;
     }
 
-    /// <summary>The regimes an employee can be given today: the lists of the template and of the employee's form.</summary>
-    public async Task<IReadOnlyList<(string Id, string Name)>> AssignableRegimesAsync(CancellationToken ct)
-    {
-        var assignable = new List<(string, string)>();
-        foreach (var regime in await db.LegalRegimes.AsNoTracking().OrderBy(r => r.LegalRegimeId).Select(r => new { r.LegalRegimeId, r.RegimeName }).ToListAsync(ct))
-        {
-            if (await regimes.ValidateAssignableAsync(regime.LegalRegimeId, ct) is null)
-                assignable.Add((regime.LegalRegimeId, regime.RegimeName));
-        }
-
-        return assignable;
-    }
-
     /// <summary>The active grades that the reference and the salary scale both accept: what the template offers.</summary>
     public async Task<IReadOnlyList<(string Code, string Name)>> AcceptedGradesAsync(CancellationToken ct)
     {

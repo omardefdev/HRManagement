@@ -8,6 +8,7 @@ using System.Text.Json;
 using HR.Core.Domain.Entities;
 using HR.Core.Domain.Services;
 using HR.Core.Infrastructure.Data;
+using HR.Core.Infrastructure.Services.Legal;
 using HR.Core.Web.Services;
 using HR.Core.Web.ViewModels;
 using HRManagement.ServiceDefaults;
@@ -29,6 +30,7 @@ public class EmployeesController : Controller
     private readonly IFileReferenceClient _fileRefs;
     private readonly IEmployeeDetailsViewBuilder _detailsBuilder;
     private readonly TenantQuarantineGuard _quarantineGuard;
+    private readonly ServiceRegimeValidator _regimes;
 
     public EmployeesController(
         HRCoreDbContext context,
@@ -36,7 +38,8 @@ public class EmployeesController : Controller
         HR.Core.Infrastructure.OrgScopeService orgScope,
         IFileReferenceClient fileRefs,
         IEmployeeDetailsViewBuilder detailsBuilder,
-        TenantQuarantineGuard quarantineGuard)
+        TenantQuarantineGuard quarantineGuard,
+        ServiceRegimeValidator regimes)
     {
         _context = context;
         _integration = integration;
@@ -44,6 +47,7 @@ public class EmployeesController : Controller
         _fileRefs = fileRefs;
         _detailsBuilder = detailsBuilder;
         _quarantineGuard = quarantineGuard;
+        _regimes = regimes;
     }
 
     public async Task<IActionResult> Index(EmployeeSearchFilter filter)
@@ -245,6 +249,10 @@ public class EmployeesController : Controller
     [Authorize(Policy = HrManagementPolicies.HrCoreWrite)]
     public async Task<IActionResult> Create(EmployeeCreateViewModel vm)
     {
+        // PLAN-82 (P-10): a new employee has his service regime from this form, so his first payroll run finds it.
+        if (!string.IsNullOrWhiteSpace(vm.LegalRegimeId) && await _regimes.ValidateAssignableAsync(vm.LegalRegimeId) is { } notAssignable)
+            ModelState.AddModelError(nameof(vm.LegalRegimeId), notAssignable);
+
         if (!ModelState.IsValid)
         {
             await PopulateOrgUnitsAsync(vm);
@@ -281,17 +289,7 @@ public class EmployeesController : Controller
         };
 
         _context.Employees.Add(employee);
-        employee = await _integration.CreateEmployeeWithEventAsync(employee);
-
-        // PLAN-76 (P-13): the form's initial employment record names no service regime; like a hire through recruitment, it opens the
-        // «unclassified regime» exception at once (before, only a restart's backfill did), and the regimes screen resolves it — no decision,
-        // run or movement guesses a regime.
-        if (await _context.EmploymentRecords.FirstOrDefaultAsync(r => r.EmployeeId == employee.Id && r.EndDate == null && r.LegalRegimeId == null)
-            is { } initialRecord)
-        {
-            await HttpContext.RequestServices.GetRequiredService<HR.Core.Infrastructure.Services.Legal.ServiceRegimeExceptionService>()
-                .EnqueueIfUnclassifiedAsync(employee, initialRecord, ServiceRegimeExceptionSource.Hire, legalSourceId: null);
-        }
+        employee = await _integration.CreateEmployeeWithEventAsync(employee, vm.LegalRegimeId);
 
         if (vm.PhotoFileId.HasValue)
         {
@@ -544,6 +542,7 @@ public class EmployeesController : Controller
         vm.OrgUnits = new SelectList(
             OrgUnitDisplayService.BuildOptions(await units.ToListAsync()),
             "Value", "Text");
+        vm.LegalRegimes = [.. (await _regimes.AssignableAsync()).Select(r => new SelectListItem(r.Name, r.Id))];
     }
 
     private async Task PopulateOrgUnitsAsync(EmployeeEditViewModel vm)

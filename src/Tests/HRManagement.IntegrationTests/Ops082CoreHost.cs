@@ -73,12 +73,12 @@ internal sealed class Ops082CoreHost : IAsyncDisposable
         services.AddScoped<EstablishmentReferenceValidator>();
         services.AddScoped<IFundedPositionVersionService, FundedPositionVersionService>();
         services.AddScoped<HR.Core.Infrastructure.Services.Recruitment.RecruitmentLegalSourceValidator>();
-        services.AddScoped<HR.Core.Infrastructure.Services.Legal.ServiceRegimeValidator>();
         services.AddScoped<OrgUnitIntegrationService>();
         services.AddScoped<AgencyOrgStructureProvisioner>();
         services.AddScoped<EmployeeIntegrationService>();
         services.AddHrOrgStructure();
         services.AddHrLegislationRegister();
+        services.AddHrServiceRegimes();
         services.AddAgencyImport();
         _services = services.BuildServiceProvider();
     }

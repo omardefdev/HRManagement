@@ -325,8 +325,7 @@ public class Hcm027ReserveListTests
         var legislationProvider = new LegislationRegisterProvider(db);
         var legalValidator = new RecruitmentLegalSourceValidator(legislationProvider);
         var regimeValidator = new ServiceRegimeValidator(db, legalValidator);
-        var exceptionService = new ServiceRegimeExceptionService(
-            db, new ServiceRegimeTransitionService(db, regimeValidator));
+        var exceptionService = new ServiceRegimeExceptionService(db);
         var closure = new RecruitmentHireClosureService(
             db,
             new EstablishmentService(),

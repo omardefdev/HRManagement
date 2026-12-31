@@ -49,8 +49,7 @@ internal static class RecruitmentLegalSourceTestSupport
         CreateRegimeGovernanceAsync(HRCoreDbContext db)
     {
         var (regimeValidator, _) = await CreateRegimeSupportAsync(db);
-        var transitionService = new ServiceRegimeTransitionService(db, regimeValidator);
-        var exceptionService = new ServiceRegimeExceptionService(db, transitionService);
+        var exceptionService = new ServiceRegimeExceptionService(db);
         return (regimeValidator, exceptionService);
     }
 

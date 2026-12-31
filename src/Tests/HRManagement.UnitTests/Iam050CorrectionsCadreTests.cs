@@ -2,6 +2,8 @@ using System.Security.Claims;
 using HR.Core.Domain.Entities;
 using HR.Core.Infrastructure;
 using HR.Core.Infrastructure.Data;
+using HR.Core.Infrastructure.Services.Legal;
+using HR.Core.Infrastructure.Services.Recruitment;
 using HR.Core.Web.Controllers;
 using HR.Core.Web.ViewModels;
 using HRManagement.ServiceDefaults;
@@ -62,7 +64,10 @@ public class Iam050CorrectionsCadreTests
     private static EmployeeCorrectionsController Corrections(HRCoreDbContext db, string role) => Corrections(db, User(Role(role)));
 
     private static EmploymentRecordsController Records(HRCoreDbContext db, ClaimsPrincipal user) =>
-        With(new EmploymentRecordsController(db, Scope(db), Mock.Of<IServiceRegimeProvider>()), user);
+        With(new EmploymentRecordsController(
+            db, Scope(db), Mock.Of<IServiceRegimeProvider>(),
+            new ServiceRegimeValidator(db, new RecruitmentLegalSourceValidator(Mock.Of<ILegislationRegisterProvider>())),
+            new ServiceRegimeExceptionService(db)), user);
 
     [Fact]
     public async Task A_reader_of_one_cadre_lists_the_corrections_of_that_cadre_only()

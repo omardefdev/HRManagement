@@ -128,11 +128,12 @@ Runtime enforcement for SYR-003 exception handling and payroll bridge:
 |----------|-------|
 | `ServiceRegimeExceptions` | `UnclassifiedRegime` queue; idempotent open row per employee+type |
 | `EmploymentRegimeTransitions` | append-only; validates `allowed_transitions` from `service-regimes.json` |
-| `ServiceRegimeExceptionService` | enqueue on hire/backfill; resolve applies transition + closes exception |
+| `ServiceRegimeExceptionService` | enqueue on hire/backfill; decides an Article 159 conflict; dismisses, never for an employee without a regime |
+| `ServiceRegimeRequests` (PLAN-82) | one person proposes an employee's regime (a first one, or a change under `allowed_transitions`), another approves or returns it; the approval writes the record and the transition, closes the exception and publishes `IEmployeeServiceRegimeSet` |
 | `ServiceRegimeTransitionService` | requires `TransitionDecisionRef`; updates active employment record |
 | `ServiceRegimeToPayrollMapper` | HRCore `law50`/`law53` → Payroll `LAW_50_2004`/`LAW_53_2021` |
 | Payroll gate | `blocks_final_payroll` enforced via HRCore S2S blockers + `PayrollRegimeGovernance` |
-| UI | exception queue index/resolve; transition history on employee details |
+| UI | exception list (select and propose), regime requests (approve, return); the regime on the employee and employment-record forms (PLAN-82); transition history on employee details |
 
 Migrations: `SYR007_RegimeGovernance` (HRCore), `SYR007_EmployeePayProfileRegimeCode` (Payroll).
 

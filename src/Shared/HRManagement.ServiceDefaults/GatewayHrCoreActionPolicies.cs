@@ -32,6 +32,9 @@ public static class GatewayHrCoreActionPolicies
         new("Employees", "RecordRehireReview", HrManagementPolicies.HrManagementApprove, "PLAN-63"),
         // PLAN-82 (P-5): an import is applied by a second person, who need not be a writer of HR.Core.
         new("DataImport", "Apply", HrManagementPolicies.HrManagementApprove, "PLAN-82"),
+        // PLAN-82 (P-10): a service regime is decided by an approver, who need not be a writer of HR.Core.
+        new("ServiceRegimeRequests", "Approve", HrManagementPolicies.HrCoreApprove, "PLAN-82"),
+        new("ServiceRegimeRequests", "Return", HrManagementPolicies.HrCoreApprove, "PLAN-82"),
     ];
 
     public static readonly IReadOnlyList<ApiRow> ApiRows =

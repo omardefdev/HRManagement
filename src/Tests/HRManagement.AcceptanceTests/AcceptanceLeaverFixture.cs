@@ -41,9 +41,8 @@ internal sealed record LeaverRequests(Guid PendingLeave, Guid ApprovedLeave, Gui
 /// <list type="bullet">
 /// <item>an HR.Core employee by <c>Employees/Create</c> (<c>central-a</c>), in the template's unit, with a unique name marked
 /// AC-SEP-60 and a hire date before the current month;</item>
-/// <item>his service regime classified by the payroll classes' stated precondition
-/// (<see cref="AcceptancePayrollRegime.ClassifyRecordsAddedSinceTheSeedAsync"/>): <c>Employees/Create</c> opens no regime exception, so
-/// <c>ServiceRegimeExceptions/Resolve</c> has nothing to resolve, and the execution validates the employee's active regime;</item>
+/// <item>his service regime by the same form (PLAN-82: the form asks for it), which the execution validates; the payroll classes' stated
+/// precondition (<see cref="AcceptancePayrollRegime.ClassifyRecordsAddedSinceTheSeedAsync"/>) still classifies the records others left;</item>
 /// <item>a contract by <c>Contracts/Create</c> (<c>a-contracts-maker</c>), started before the current month, no probation — left
 /// <b>Pending</b>: no screen sets a contract's grade or salary, and an activation without them leaves Payroll's PAY029-NOSAL review hold
 /// in agency A, which AC-PAY-58's isolation rule forbids. A pending contract has no pay profile and no payroll footprint; the execution
@@ -120,21 +119,22 @@ internal static partial class AcceptanceLeaverFixture
                     ["Gender"] = "Male",
                     ["MaritalStatus"] = "Single",
                     ["PrimaryOrgUnitId"] = unit.ToString("D"),
-                    ["HireDate"] = SeparationJourney.Iso(start)
+                    ["HireDate"] = SeparationJourney.Iso(start),
+                    ["LegalRegimeId"] = RegimeOf(template)
                 });
             var id = Regex.Match(created.Location ?? "", @"/Employees/Details/([0-9a-fA-F-]{36})");
             Assert.True(id.Success, $"Employees/Create did not redirect to the new employee: {(int)created.Status} {created.Alerts} {SeparationJourney.ValidationErrors(created.Html)}");
             employee = Guid.Parse(id.Groups[1].Value);
         }
 
-        // 2. His regime. A law53 copy (PLAN-61, P-10): his own record classified law53 — the fixture's second named SQL allowance, as no
-        // screen classifies a new employee — and no contract (only law50 test contract types are seeded; AC-SEP-61b needs the creation
-        // alone). A law50 copy: the stated precondition of the payroll classes (the regime gate is not what AC-SEP-60 proves).
-        long records, exceptions = 0;
+        // 2. His regime is the form's (PLAN-82). A law53 copy (PLAN-61, P-10) has no contract: only law50 test contract types are seeded, and
+        // AC-SEP-61b needs the creation alone. A law50 copy: the stated precondition of the payroll classes for the records others left (the
+        // regime gate is not what AC-SEP-60 proves).
+        var regime = await SeparationJourney.ReadAsync("hr_core_db",
+            $"SELECT coalesce((SELECT \"LegalRegimeId\" FROM \"EmploymentRecords\" WHERE \"EmployeeId\"='{employee:D}' AND \"EndDate\" IS NULL LIMIT 1), 'none');");
+        Assert.Equal(RegimeOf(template), regime);
         if (law53)
         {
-            records = await AcceptancePayrollRegime.ClassifyEmployeeRecordAsync(TenantA, employee, "law53");
-            Assert.True(records == 1, $"{label}'s employment record could not be classified law53 ({records}).");
             await AwaitUnitAsync(employee, unit, label);
             recorder.CaptureHttp($"copy-{suffix}", "FIXTURE", "/fixture/leaver-copy", 200, new
             {
@@ -143,12 +143,12 @@ internal static partial class AcceptanceLeaverFixture
                 contract = (Guid?)null,
                 unit,
                 hireDate = SeparationJourney.Iso(start),
-                regime = "law53"
+                regime
             });
             return new LeaverCopy(employee, Guid.Empty, unit, label);
         }
 
-        (records, exceptions) = await AcceptancePayrollRegime.ClassifyRecordsAddedSinceTheSeedAsync(TenantA);
+        var (records, exceptions) = await AcceptancePayrollRegime.ClassifyRecordsAddedSinceTheSeedAsync(TenantA);
 
         // 3. His contract, by HR.Contracts' form (the maker): Pending, started before the current month, no probation.
         using (var maker = await ScreenSession.OpenAsync("a-contracts-maker", recorder))

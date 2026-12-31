@@ -23,9 +23,9 @@ namespace HRManagement.AcceptanceTests;
 /// <b>Isolation and dates.</b> Every scenario moves employees it hires itself (central-a, HR.Core's form, agency A's HQ), except d's
 /// separated employee (a seeded one: no screen ends a service in one step; his transfer is refused and then cancelled, so nothing of
 /// the class stays open on him). Every date is built from the system's today (UTC, as the product compares): no fixed calendar day.
-/// <b>Stated precondition (SQL):</b> a hire's own employment record is classified law50 as the seed classifies one
-/// (<see cref="AcceptancePayrollRegime.ClassifyEmployeeRecordAsync"/>, the leaver fixture's named allowance): no screen classifies a
-/// new employee's regime, and the transfer snapshots it, the promotion validates it. Every other value is read, never written.
+/// The employee's form gives a hire his regime (PLAN-82): the transfer snapshots it, the promotion validates it. <b>Stated precondition
+/// (SQL), scenario e alone:</b> an employee of the hire path, whose record may name none, is classified law50 as the seed classifies one
+/// (<see cref="AcceptancePayrollRegime.ClassifyEmployeeRecordAsync"/>). Every other value is read, never written.
 /// </summary>
 [Trait("Plan", "72")]
 [Trait("Wave", "2")]
@@ -79,12 +79,12 @@ public class AcMov72ConflictGateTests
                 ["Gender"] = "Male",
                 ["MaritalStatus"] = "Single",
                 ["PrimaryOrgUnitId"] = AcceptanceSeedIds.HqOrgUnitId.ToString("D"),
-                ["HireDate"] = Iso(Today.AddDays(-30))
+                ["HireDate"] = Iso(Today.AddDays(-30)),
+                ["LegalRegimeId"] = "law50"
             });
         var id = Regex.Match(created.Location ?? "", @"/Employees/Details/([0-9a-fA-F-]{36})");
         Assert.True(id.Success, $"Employees/Create did not redirect to the new employee: {(int)created.Status} {created.Alerts}");
         var employee = Guid.Parse(id.Groups[1].Value);
-        await AcceptancePayrollRegime.ClassifyEmployeeRecordAsync(TenantA, employee, "law50");
         Assert.Equal("law50", await Db(CoreDb,
             $"SELECT COALESCE((SELECT \"LegalRegimeId\" FROM \"EmploymentRecords\" WHERE \"EmployeeId\"='{employee:D}' AND \"EndDate\" IS NULL LIMIT 1), '');"));
         return employee;

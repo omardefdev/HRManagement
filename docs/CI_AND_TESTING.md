@@ -392,8 +392,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ci-local.ps1 -SkipTe
   (`WorkflowApproval:Sweep`، مهلة `StaleAfterMinutes` = 5 لهذه الخدمة في ملف prod-like) تطبّق نتيجة فاتها الحدث، وأن السحب بعد انتهاء
   الاعتماد يطبّق نتيجته ولا يعيد السجل مسودة. **العزل:** كل سيناريو يفصل نسخة جديدة من الشخصية القالب `a-leaver` (`hr-employee`، الجهة A،
   المقر) عبر `AcceptanceLeaverFixture.CreateAsync`: موظف بشاشة `Employees/Create` في HR.Core (`central-a`) في وحدة القالب، ونظام خدمته
-  مصنّف بالشرط المسبق المعلن لأصناف الرواتب (`AcceptancePayrollRegime.ClassifyRecordsAddedSinceTheSeedAsync`، لأن شاشة الإنشاء لا تفتح
-  استثناء نظام يُحل من `ServiceRegimeExceptions/Resolve`، والتنفيذ يتحقق من نظام الموظف النافذ)، وعقد **معلّق** من شاشة `Contracts/Create`
+  من الشاشة نفسها (PLAN-82: النموذج يطلبه، والتنفيذ يتحقق من نظام الموظف النافذ)، والشرط المسبق المعلن لأصناف الرواتب
+  (`AcceptancePayrollRegime.ClassifyRecordsAddedSinceTheSeedAsync`) لسجلات تركها غيره، وعقد **معلّق** من شاشة `Contracts/Create`
   (`a-contracts-maker`) لا يُفعَّل: لا شاشة تضبط درجة العقد وراتبه، والتفعيل بدونهما يترك حجز المراجعة PAY029-NOSAL في الجهة A، وهو ما
   تمنعه قاعدة عزل AC-PAY-58؛ فلا ملف أجر ولا أثر في الرواتب، والتنفيذ ينهي العقد المعلّق بتاريخ النفاذ كما ينهي النشط. هذا انحراف مسجّل
   عن P-12. لا كتابة SQL في الصنفين ولا في الأداة إلا ذلك الاستدعاء المسمّى، ويحرسه `scripts/sep060-validate.ps1`. كل نسخة لا تُنفَّذ تُلغى بسبب في

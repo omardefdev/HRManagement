@@ -55,6 +55,14 @@ public static class ServiceRegimeTransitionRules
     public static IReadOnlyList<(string From, string To, string Condition)> GetAllowedTransitions() =>
         AllowedTransitions.Value;
 
+    /// <summary>PLAN-82 (P-10): what the pages show for a condition of the pack; nobody reads or types its code.</summary>
+    public static string ConditionName(string condition) => condition switch
+    {
+        "agency_reclassification" => "إعادة تصنيف الجهة",
+        "transfer_to_bank" => "نقل إلى مصرف",
+        _ => condition
+    };
+
     private static IReadOnlyList<(string From, string To, string Condition)> LoadAllowedTransitions()
     {
         // PLAN-37: one source for the pack (ServiceRegimePack); an absent pack fails readiness, it is not silent.

@@ -40,7 +40,13 @@ public class EmploymentRecordCreateViewModel
     [Display(Name = "ملاحظات")]
     public string? Notes { get; set; }
 
+    /// <summary>PLAN-82 (P-10): empty is «not classified yet». An open record takes the employee's present regime or none; another one is a request.</summary>
+    [Display(Name = "نظام الخدمة")]
+    public string? LegalRegimeId { get; set; }
+
     public SelectList? OrgUnits { get; set; }
+
+    public IReadOnlyList<SelectListItem> LegalRegimes { get; set; } = [];
 }
 
 public class EmploymentRecordEditViewModel : EmploymentRecordCreateViewModel

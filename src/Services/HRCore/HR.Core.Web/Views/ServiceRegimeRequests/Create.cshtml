@@ -1,0 +1,71 @@
+@model RegimeProposalPage
+@{
+    ViewData["Title"] = Model.IsChange ? "طلب تغيير نظام الخدمة" : "اقتراح نظام خدمة";
+    var input = Model.Input;
+}
+<div class="card">
+    <div class="card-header"><h3 class="card-title mb-0">@ViewData["Title"]</h3></div>
+    <form asp-action="Create" method="post">
+        @Html.AntiForgeryToken()
+        <div class="card-body">
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+            <p class="text-muted">يعتمد الاقتراح شخص آخر. حتى الاعتماد لا يتغيّر شيء في سجل الموظف ولا في الرواتب.</p>
+            <div class="table-responsive mb-3">
+                <table class="table table-sm mb-0">
+                    <thead><tr><th>الموظف</th><th>الوحدة</th><th>النظام الحالي</th></tr></thead>
+                    <tbody>
+                        @foreach (var employee in Model.Employees)
+                        {
+                            <tr>
+                                <td>@employee.FullName<input type="hidden" name="EmployeeIds" value="@employee.Id" /></td>
+                                <td>@(employee.UnitNameAr ?? "—")</td>
+                                <td>@Html.HrLegalName(employee.RegimeId, "غير مصنّف")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            @if (Model.Choices.Count == 0)
+            {
+                <div class="alert alert-warning">لا يسمح النظام القانوني بتغيير هذا النظام إلى غيره.</div>
+            }
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label for="Choice" class="form-label">النظام المقترح</label>
+                    <select id="Choice" name="Choice" class="form-select" required>
+                        <option value="">— اختر —</option>
+                        @foreach (var choice in Model.Choices)
+                        {
+                            <option value="@choice.Value" selected="@(choice.Value == input.Choice)">@choice.Text</option>
+                        }
+                    </select>
+                    @Html.ValidationMessage("Choice", new { @class = "text-danger" })
+                </div>
+                <div class="col-md-3 mb-3">
+                    <label for="DecisionReference" class="form-label">رقم القرار أو مرجعه</label>
+                    <input id="DecisionReference" name="DecisionReference" value="@input.DecisionReference" maxlength="100" class="form-control" required />
+                    @Html.ValidationMessage("DecisionReference", new { @class = "text-danger" })
+                </div>
+                <div class="col-md-3 mb-3">
+                    <label for="EffectiveFrom" class="form-label">يسري من</label>
+                    <input id="EffectiveFrom" name="EffectiveFrom" type="date" value="@input.EffectiveFrom?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)" class="form-control" required="@Model.IsChange" />
+                    @if (!Model.IsChange)
+                    {
+                        <small class="form-text text-muted">إن تُرك فارغاً يسري من بداية السجل الوظيفي.</small>
+                    }
+                    @Html.ValidationMessage("EffectiveFrom", new { @class = "text-danger d-block" })
+                </div>
+            </div>
+            <div class="mb-3">
+                <label for="Reason" class="form-label">السبب</label>
+                <textarea id="Reason" name="Reason" class="form-control" rows="3" maxlength="500" required>@input.Reason</textarea>
+                @Html.ValidationMessage("Reason", new { @class = "text-danger" })
+            </div>
+        </div>
+        <div class="card-footer">
+            <button type="submit" class="btn btn-primary">إرسال للاعتماد</button>
+            <a asp-controller="ServiceRegimeExceptions" asp-action="Index" class="btn btn-secondary">إلغاء</a>
+        </div>
+    </form>
+</div>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

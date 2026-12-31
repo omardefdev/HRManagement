@@ -32,7 +32,7 @@ public sealed class Iam053AcceptanceRegimePatchTests
         await ServiceRegimeSeeder.SeedAsync(db, legislation);
         var validator = new ServiceRegimeValidator(db, new RecruitmentLegalSourceValidator(legislation));
         var transitions = new ServiceRegimeTransitionService(db, validator);
-        return new Services(db, new ServiceRegimeExceptionService(db, transitions), transitions, new ServiceRegimePayrollBlockService(db));
+        return new Services(db, new ServiceRegimeExceptionService(db), transitions, new ServiceRegimePayrollBlockService(db));
     }
 
     private static async Task<(Employee Employee, EmploymentRecord Record)> AddEmployeeAsync(
@@ -94,15 +94,19 @@ public sealed class Iam053AcceptanceRegimePatchTests
         (await s.Blocks.GetBlockersAsync([employeeId])).Single().Blocked;
 
     [Fact]
-    public async Task The_patch_writes_exactly_what_the_two_regime_services_write()
+    public async Task The_patch_writes_exactly_what_a_decided_request_writes()
     {
-        // The same data twice: once resolved through the services, once by the patch.
+        // The same data twice: once proposed by one person and approved by another (PLAN-82), once by the patch.
         var viaServices = await StartAsync();
         var (employeeS, recordS) = await AddEmployeeAsync(viaServices.Db, AgencyA, "5300000001");
         var exceptionS = await OpenAsync(viaServices, AgencyA, employeeS, recordS);
-        Assert.Null(await viaServices.Exceptions.ResolveAsync(
-            exceptionS.Id, AcceptancePayrollRegimePatch.RegimeId, AcceptancePayrollRegimePatch.DecisionRef, recordS.StartDate, null,
-            AcceptancePayrollRegimePatch.ResolutionAr, resolvedBy: null));
+        var requests = new ServiceRegimeRequests(
+            viaServices.Db, viaServices.Transitions, new ServiceRegimeValidator(viaServices.Db, new RecruitmentLegalSourceValidator(new LegislationRegisterProvider(viaServices.Db))),
+            Moq.Mock.Of<MassTransit.IPublishEndpoint>());
+        var approver = Guid.NewGuid();
+        Assert.Null(await requests.ProposeAsync([employeeS.Id], new RegimeProposal(
+            AcceptancePayrollRegimePatch.RegimeId, null, AcceptancePayrollRegimePatch.DecisionRef, null, "تصنيف"), Guid.NewGuid(), default));
+        Assert.Null(await requests.DecideAsync((await viaServices.Db.EmployeeRegimeClassificationRequests.SingleAsync()).Id, approve: true, null, approver, default));
 
         var viaPatch = await StartAsync();
         var (employeeP, recordP) = await AddEmployeeAsync(viaPatch.Db, AgencyA, "5300000001");
@@ -119,9 +123,11 @@ public sealed class Iam053AcceptanceRegimePatchTests
         var transitionP = await viaPatch.Db.EmploymentRegimeTransitions.AsNoTracking().SingleAsync();
         Assert.Equal(
             (transitionS.FromRegimeId, transitionS.ToRegimeId, transitionS.EffectiveFrom, transitionS.TransitionDecisionRef, transitionS.ConditionCode,
-                transitionS.ConflictNotes, transitionS.AppliedBy),
+                transitionS.ConflictNotes),
             (transitionP.FromRegimeId, transitionP.ToRegimeId, transitionP.EffectiveFrom, transitionP.TransitionDecisionRef, transitionP.ConditionCode,
-                transitionP.ConflictNotes, transitionP.AppliedBy));
+                transitionP.ConflictNotes));
+        // Only the persons differ: the seed is nobody.
+        Assert.Equal((approver, (Guid?)null), (transitionS.AppliedBy, transitionP.AppliedBy));
         Assert.Equal((employeeP.Id, recordP.Id, AgencyA), (transitionP.EmployeeId, transitionP.EmploymentRecordId, transitionP.TenantId));
         Assert.Equal((employeeS.Id, recordS.Id), (transitionS.EmployeeId, transitionS.EmploymentRecordId));
 
@@ -129,8 +135,10 @@ public sealed class Iam053AcceptanceRegimePatchTests
         var resolvedS = await viaServices.Db.ServiceRegimeExceptions.AsNoTracking().SingleAsync(e => e.Id == exceptionS.Id);
         var resolvedP = await viaPatch.Db.ServiceRegimeExceptions.AsNoTracking().SingleAsync(e => e.Id == exceptionP.Id);
         Assert.Equal(
-            (resolvedS.Status, resolvedS.ResolvedRegimeId, resolvedS.Resolution, resolvedS.ResolvedBy, resolvedS.ConflictNotes, resolvedS.ExceptionType),
-            (resolvedP.Status, resolvedP.ResolvedRegimeId, resolvedP.Resolution, resolvedP.ResolvedBy, resolvedP.ConflictNotes, resolvedP.ExceptionType));
+            (resolvedS.Status, resolvedS.ResolvedRegimeId, resolvedS.ConflictNotes, resolvedS.ExceptionType),
+            (resolvedP.Status, resolvedP.ResolvedRegimeId, resolvedP.ConflictNotes, resolvedP.ExceptionType));
+        Assert.Equal((approver, (Guid?)null), (resolvedS.ResolvedBy, resolvedP.ResolvedBy));
+        Assert.Contains(AcceptancePayrollRegimePatch.DecisionRef, resolvedS.Resolution, StringComparison.Ordinal);
         Assert.Equal(ServiceRegimeExceptionStatus.Resolved, resolvedP.Status);
         Assert.Equal("تصنيف بذرة القبول: القانون 50/2004", resolvedP.Resolution);
         Assert.NotNull(resolvedP.ResolvedAt);

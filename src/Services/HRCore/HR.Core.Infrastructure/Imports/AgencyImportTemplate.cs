@@ -1,3 +1,4 @@
+using HR.Core.Infrastructure.Services.Legal;
 using HRManagement.Documents.Excel;
 using HRManagement.SharedKernel.Enums;
 using EmployeeColumns = HRManagement.Documents.Excel.AgencySheets.Employees;
@@ -7,7 +8,7 @@ using UnitColumns = HRManagement.Documents.Excel.AgencySheets.Units;
 namespace HR.Core.Infrastructure.Imports;
 
 /// <summary>PLAN-82 (P-4): the template of «الوحدات» and «الموظفون», with the agency's own values in the lists.</summary>
-public sealed class AgencyImportTemplate(AgencyReferenceReader references)
+public sealed class AgencyImportTemplate(AgencyReferenceReader references, ServiceRegimeValidator regimeRules)
 {
     public const string PayrollSilent = "تعذّر سؤال الرواتب عن درجات السلّم، فلم يُصدر القالب. أعد المحاولة بعد قليل.";
 
@@ -29,7 +30,7 @@ public sealed class AgencyImportTemplate(AgencyReferenceReader references)
     {
         IReadOnlyList<ListValue> units = [.. (await references.UnitsAsync(ct)).Values.OrderBy(u => u.Code, StringComparer.Ordinal).Select(u => new ListValue(u.Code, u.NameAr))];
         IReadOnlyList<ListValue> jobs = [.. (await references.JobsAsync(ct)).Select(j => new ListValue(j.Key, j.Value.TitleAr))];
-        IReadOnlyList<ListValue> regimes = [.. (await references.AssignableRegimesAsync(ct)).Select(r => new ListValue(r.Id, r.Name))];
+        IReadOnlyList<ListValue> regimes = [.. (await regimeRules.AssignableAsync(ct)).Select(r => new ListValue(r.Id, r.Name))];
         IReadOnlyList<ListValue> grades = [.. (await references.AcceptedGradesAsync(ct)).Select(g => new ListValue(g.Code, g.Name))];
         return ExcelTemplateBuilder.Build(
         [

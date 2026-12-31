@@ -74,9 +74,14 @@ public enum ServiceRegimeExceptionStatus
 
 public enum ServiceRegimeExceptionSource
 {
+    [Display(Name = "تعيين")]
     Hire = 0,
+    [Display(Name = "فحص السجلات القائمة")]
     Backfill = 1,
+    [Display(Name = "نقل أو انتقال نظام")]
     Transition = 2,
+    [Display(Name = "إنهاء خدمة")]
     Separation = 3,
+    [Display(Name = "ترفيع")]
     Promotion = 4
 }

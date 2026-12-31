@@ -20,6 +20,7 @@ public static class LegislationRegisterDependencyInjection
         services.AddScoped<ServiceRegimeValidator>();
         services.AddScoped<ServiceRegimeTransitionService>();
         services.AddScoped<ServiceRegimeExceptionService>();
+        services.AddScoped<ServiceRegimeRequests>();
         services.AddScoped<ServiceRegimeBackfillService>();
         services.AddScoped<ServiceRegimePayrollBlockService>();
         services.AddScoped<ServiceRegimeActiveRegimeService>();

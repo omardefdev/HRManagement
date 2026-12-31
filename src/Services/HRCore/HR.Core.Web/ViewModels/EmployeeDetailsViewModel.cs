@@ -30,6 +30,11 @@ public class EmployeeDetailsViewModel
 
     public bool CanViewFullNationalId { get; set; }
 
+    /// <summary>PLAN-82 (P-10): he has an open employment record, so a regime can be proposed for him, and whether a request waits.</summary>
+    public bool HasOpenRecord { get; set; }
+
+    public bool HasRegimeRequest { get; set; }
+
     /// <summary>SYR-003: current employment record service regime (read-only).</summary>
     public string? ServiceRegimeLabel { get; set; }
 

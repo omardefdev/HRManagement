@@ -114,6 +114,9 @@ public class HRCoreDbContext : TenantAwareDbContext
     public DbSet<BenefitPlan> BenefitPlans => Set<BenefitPlan>();
     public DbSet<ServiceRegimeException> ServiceRegimeExceptions => Set<ServiceRegimeException>();
     public DbSet<EmploymentRegimeTransition> EmploymentRegimeTransitions => Set<EmploymentRegimeTransition>();
+
+    /// <summary>PLAN-82 (P-10): the regimes one person proposed, decided by another.</summary>
+    public DbSet<EmployeeRegimeClassificationRequest> EmployeeRegimeClassificationRequests => Set<EmployeeRegimeClassificationRequest>();
     public DbSet<OrgUnitVersion> OrgUnitVersions => Set<OrgUnitVersion>();
     public DbSet<JobCatalogEntry> JobCatalogEntries => Set<JobCatalogEntry>();
     public DbSet<FundedPosition> FundedPositions => Set<FundedPosition>();
@@ -1386,6 +1389,7 @@ public class HRCoreDbContext : TenantAwareDbContext
         modelBuilder.ApplyConfiguration(new Configurations.Legal.BenefitPlanConfiguration());
         modelBuilder.ApplyConfiguration(new Configurations.Legal.ServiceRegimeExceptionConfiguration());
         modelBuilder.ApplyConfiguration(new Configurations.Legal.EmploymentRegimeTransitionConfiguration());
+        modelBuilder.ApplyConfiguration(new Configurations.Legal.EmployeeRegimeClassificationRequestConfiguration());
         modelBuilder.ApplyConfiguration(new Configurations.Recruitment.RecruitmentCompetitionConfiguration());
         modelBuilder.ApplyConfiguration(new Configurations.Recruitment.CompetitionLineConfiguration());
         modelBuilder.ApplyConfiguration(new Configurations.Recruitment.CompetitionPreferenceConfiguration());

@@ -3,7 +3,8 @@
 Started (UTC): 2026-12-31T07:48:09Z
 
 The specification is `docs/acceptance-plans/execution/PLAN-82-AGENT-PROMPT.md` (the plan file is not in the tree, P-1). Branch
-`feature/plan-82-ops-agency-import` from `65ef5ccb`. Keep-awake: `artifacts/plan82/keepawake.pid` (the lid's part accepted).
+`feature/plan-82-ops-agency-import` from `65ef5ccb`. Keep-awake runs (`artifacts/plan82/keepawake.pid`); start it again after a
+restart of the session (P-2).
 
 ## Phases
 
@@ -11,7 +12,7 @@ The specification is `docs/acceptance-plans/execution/PLAN-82-AGENT-PROMPT.md` (
 |---|---|
 | P0 start, preconditions, readings | done |
 | P1 the files, the batch, the units and the employees | done |
-| P2 the regime by two people | next |
+| P2 the regime by two people | done |
 | P3 Payroll's file and the bank's | |
 | P4 the balances | |
 | P5 the login accounts | |
@@ -21,8 +22,22 @@ The specification is `docs/acceptance-plans/execution/PLAN-82-AGENT-PROMPT.md` (
 
 ## Exact next step
 
-P2.1: the request (`EmployeeRegimeClassificationRequest`), `ServiceRegimeRequests` (proposed by one, decided by another), its page, then the event and
-Payroll's consumer, the two forms, the older tests that post the employee's form or use «حل».
+P3: Payroll's file and the bank's (P-7).
+
+- Checks that save time here: `dotnet format whitespace . --folder --verify-no-changes --include <files>` (11 s); the whole solution builds in 1 to
+  2 minutes at the machine's present clock. A run of the unit suite rewrites `testdata/*/out/*`: restore them before each commit.
+
+## P2 — what stands
+
+- An employee's regime is a request of one person (`EmployeeRegimeClassificationRequest`, one open for an employee) decided by another
+  (`ServiceRegimeRequests`): a first classification for up to a hundred at once, a change of a regime for one. The approval writes the record, the
+  transition and the exception's end, and publishes `IEmployeeServiceRegimeSet` in one save. `/ServiceRegimeExceptions/Resolve` is gone.
+- Both forms ask for the regime (the employee's, the employment record's). Nobody dismisses the exception of an employee without a regime.
+- Payroll hears the event: his profile as a created employee's when he has none in force, else a new version through the applier.
+- Proved: the whole solution with warnings as errors; 522 unit tests (the phase's and every guard it touches); on PostgreSQL the 4 tests of the request
+  and the branch scope's 3 of HR.Core. The pages were not opened in a browser: P7's stack does that.
+- The acceptance helpers send the regime with the form; `DemoPayrollPreparation` proposes with one person and approves with another. They compile;
+  the acceptance run proves them.
 
 ## P1 — what stands
 
