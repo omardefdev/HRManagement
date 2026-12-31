@@ -196,6 +196,38 @@ public sealed class ImportBatches(DbContext db, IPublishEndpoint publish, string
         }
     }
 
+    /// <summary>
+    /// One step of a batch, as its state asks: the check of all its rows, or the next part of its application (<paramref name="apply"/>, false
+    /// when nothing was left). Nothing for a batch that ended, waits for a person, or is held by a sentence.
+    /// </summary>
+    public async Task RunStepAsync(
+        Guid batchId, Func<ImportBatch, CancellationToken, Task> check, Func<ImportBatch, CancellationToken, Task<bool>> apply, CancellationToken ct)
+    {
+        await OutboxUnitOfWork.ExecuteAsync(db, async token =>
+        {
+            if (await HoldAsync(batchId, token) is not { IsMoving: true } batch)
+                return;
+            using var actingFor = ActingUserScope.Begin(batch.AppliedBy ?? batch.UploadedBy);
+            if (batch.Status == ImportBatchStatus.Checking)
+            {
+                await check(batch, token);
+            }
+            else if (await apply(batch, token))
+            {
+                batch.LastMovedAt = DateTime.UtcNow;
+                await RequestStepAsync(batch.Id, token);
+            }
+            else
+            {
+                await EndAsync(batch, ImportBatchStatus.Applied, cancelledBy: null, token);
+            }
+        }, ct);
+
+        // The events of the step are sent after it, one by one, each followed by a save on this same context: with the step's thousands of
+        // entities still tracked, every one of those saves looks through them all (half a second an event).
+        db.ChangeTracker.Clear();
+    }
+
     /// <summary>The batch with its row held until the transaction ends, read after the lock was given.</summary>
     public async Task<ImportBatch?> HoldAsync(Guid batchId, CancellationToken ct)
     {

@@ -3,7 +3,6 @@ using HRManagement.Documents.Excel;
 using HRManagement.ServiceDefaults;
 using HRManagement.ServiceDefaults.Imports;
 using HRManagement.ServiceDefaults.Integration;
-using HRManagement.ServiceDefaults.Messaging;
 using HRManagement.ServiceDefaults.Privacy;
 using HRManagement.SharedKernel.Employment;
 using HRManagement.SharedKernel.Imports;
@@ -78,26 +77,9 @@ public sealed class PayImport(
             : await batches.UploadAsync(ImportBatchKind.PayAndAccounts, file, workbook.Notes, reference: null, uploader, rows, ct);
     }
 
-    /// <summary>One step of the batch, as its state asks. Nothing for a batch that ended, waits for a person, or is held by a sentence.</summary>
-    public Task RunStepAsync(Guid batchId, CancellationToken ct) => OutboxUnitOfWork.ExecuteAsync(db, async token =>
-    {
-        if (await batches.HoldAsync(batchId, token) is not { IsMoving: true } batch)
-            return;
-        using var actingFor = ActingUserScope.Begin(batch.AppliedBy ?? batch.UploadedBy);
-        if (batch.Status == ImportBatchStatus.Checking)
-        {
-            await CheckAsync(batch, token);
-        }
-        else if (await ApplyAsync(batch, token))
-        {
-            batch.LastMovedAt = DateTime.UtcNow;
-            await batches.RequestStepAsync(batch.Id, token);
-        }
-        else
-        {
-            await batches.EndAsync(batch, ImportBatchStatus.Applied, cancelledBy: null, token);
-        }
-    }, ct);
+    /// <summary>One step of the batch, as its state asks.</summary>
+    public Task RunStepAsync(Guid batchId, CancellationToken ct) =>
+        batches.RunStepAsync(batchId, CheckAsync, ApplyAsync, ct);
 
     public async Task<IReadOnlyList<PayImportGrade>> SummarizeAsync(Guid batchId, CancellationToken ct)
     {

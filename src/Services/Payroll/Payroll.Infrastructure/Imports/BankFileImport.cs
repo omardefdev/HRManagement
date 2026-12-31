@@ -1,7 +1,6 @@
 using HRManagement.Documents.Excel;
 using HRManagement.ServiceDefaults;
 using HRManagement.ServiceDefaults.Imports;
-using HRManagement.ServiceDefaults.Messaging;
 using HRManagement.ServiceDefaults.Privacy;
 using HRManagement.SharedKernel.Imports;
 using HRManagement.SharedKernel.Localization;
@@ -61,26 +60,9 @@ public sealed class BankFileImport(
             : await batches.UploadAsync(ImportBatchKind.BankConfirmation, file, workbook.Notes, letter, uploader, rows, ct);
     }
 
-    /// <summary>One step of the batch, as its state asks. Nothing for a batch that ended, waits for a person, or is held by a sentence.</summary>
-    public Task RunStepAsync(Guid batchId, CancellationToken ct) => OutboxUnitOfWork.ExecuteAsync(db, async token =>
-    {
-        if (await batches.HoldAsync(batchId, token) is not { IsMoving: true } batch)
-            return;
-        using var actingFor = ActingUserScope.Begin(batch.AppliedBy ?? batch.UploadedBy);
-        if (batch.Status == ImportBatchStatus.Checking)
-        {
-            await CheckAsync(batch, token);
-        }
-        else if (await ApplyAsync(batch, token))
-        {
-            batch.LastMovedAt = DateTime.UtcNow;
-            await batches.RequestStepAsync(batch.Id, token);
-        }
-        else
-        {
-            await batches.EndAsync(batch, ImportBatchStatus.Applied, cancelledBy: null, token);
-        }
-    }, ct);
+    /// <summary>One step of the batch, as its state asks.</summary>
+    public Task RunStepAsync(Guid batchId, CancellationToken ct) =>
+        batches.RunStepAsync(batchId, CheckAsync, ApplyAsync, ct);
 
     /// <summary>How many accounts wait for the bank and are not named in the file. None is said of a batch that ended: its numbers are gone.</summary>
     public async Task<int> CountNotInFileAsync(Guid batchId, CancellationToken ct)

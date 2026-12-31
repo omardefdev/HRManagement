@@ -5,7 +5,6 @@ using HR.Core.Infrastructure.Onboarding;
 using HRManagement.Documents.Excel;
 using HRManagement.ServiceDefaults;
 using HRManagement.ServiceDefaults.Imports;
-using HRManagement.ServiceDefaults.Messaging;
 using HRManagement.ServiceDefaults.Privacy;
 using HRManagement.SharedKernel.Enums;
 using HRManagement.SharedKernel.Imports;
@@ -66,26 +65,9 @@ public sealed class AgencyImport(
             : await batches.UploadAsync(ImportBatchKind.UnitsAndEmployees, file, workbook.Notes, reference: null, uploader, rows, ct);
     }
 
-    /// <summary>One step of the batch, as its state asks. Nothing for a batch that ended, waits for a person, or is held by a sentence.</summary>
-    public Task RunStepAsync(Guid batchId, CancellationToken ct) => OutboxUnitOfWork.ExecuteAsync(db, async token =>
-    {
-        if (await batches.HoldAsync(batchId, token) is not { IsMoving: true } batch)
-            return;
-        using var actingFor = ActingUserScope.Begin(batch.AppliedBy ?? batch.UploadedBy);
-        if (batch.Status == ImportBatchStatus.Checking)
-        {
-            await CheckAsync(batch, token);
-        }
-        else if (await ApplyUnitsAsync(batch, token) || await ApplyEmployeesAsync(batch, token))
-        {
-            batch.LastMovedAt = DateTime.UtcNow;
-            await batches.RequestStepAsync(batch.Id, token);
-        }
-        else
-        {
-            await batches.EndAsync(batch, ImportBatchStatus.Applied, cancelledBy: null, token);
-        }
-    }, ct);
+    /// <summary>One step of the batch, as its state asks.</summary>
+    public Task RunStepAsync(Guid batchId, CancellationToken ct) =>
+        batches.RunStepAsync(batchId, CheckAsync, async (batch, token) => await ApplyUnitsAsync(batch, token) || await ApplyEmployeesAsync(batch, token), ct);
 
     /// <summary>What the second person approves, counted by first-level unit, by regime and by grade.</summary>
     public async Task<AgencyImportSummary> SummarizeAsync(Guid batchId, CancellationToken ct)

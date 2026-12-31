@@ -185,6 +185,7 @@ public sealed partial class Ops082PayImportHttpTests(PostgreSqlFixture postgres)
                 await consumer.Consume(Step("hr-core", batch));
                 Assert.Empty(sp.GetRequiredService<PayrollDbContext>().ChangeTracker.Entries());
                 await consumer.Consume(Step(ImportStepConsumer.ServiceKey, batch));
+                Assert.Empty(sp.GetRequiredService<PayrollDbContext>().ChangeTracker.Entries());
                 return await sp.GetRequiredService<PayrollDbContext>().ImportBatches.AsNoTracking().SingleAsync(b => b.Id == batch);
             });
             if (!now.IsMoving || now.Halt is not null)

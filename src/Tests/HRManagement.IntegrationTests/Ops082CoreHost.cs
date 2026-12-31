@@ -156,6 +156,8 @@ internal sealed class Ops082CoreHost : IAsyncDisposable
     public Task StepAsync(Guid batch) => InScopeAsync(async sp =>
     {
         await sp.GetRequiredService<AgencyImport>().RunStepAsync(batch, default);
+        // MassTransit sends the step's events after it, each with a save on this context: nothing of the step may be left for them to look through.
+        Assert.Empty(sp.GetRequiredService<HRCoreDbContext>().ChangeTracker.Entries());
         return 0;
     });
 
