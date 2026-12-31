@@ -6,6 +6,7 @@ using HR.Contracts.Domain.Entities;
 using HR.Contracts.Domain.Enums;
 using HR.Contracts.Infrastructure.Data;
 using HR.Contracts.Web.ViewModels;
+using HRManagement.Documents.Excel;
 using HRManagement.ServiceDefaults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -397,6 +398,11 @@ public class LeaveBalancesController : Controller
         return View(imports);
     }
 
+    /// <summary>PLAN-82 (P-8): the Excel template of the opening file.</summary>
+    [Authorize(Policy = HrManagementPolicies.HrContractsWrite)]
+    public async Task<IActionResult> OpeningTemplate(CancellationToken ct) =>
+        File(await _openingImport.BuildTemplateAsync(ct), ExcelTemplateBuilder.ContentType, "قالب الأرصدة الافتتاحية.xlsx");
+
     [Authorize(Policy = HrManagementPolicies.HrContractsWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
@@ -445,7 +451,7 @@ public class LeaveBalancesController : Controller
     private async Task<(byte[]? Bytes, string? Error)> ReadUploadAsync(IFormFile? file, CancellationToken ct)
     {
         if (file is null || file.Length == 0)
-            return (null, "اختر ملف CSV.");
+            return (null, LeaveOpeningBalanceImport.NoFile);
         if (file.Length > _openingOptions.Value.MaxBytes)
             return (null, LeaveOpeningBalanceImport.TooLarge);
         using var buffer = new MemoryStream();

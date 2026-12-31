@@ -14,7 +14,7 @@ restart of the session (P-2).
 | P1 the files, the batch, the units and the employees | done |
 | P2 the regime by two people | done |
 | P3 Payroll's file and the bank's | done |
-| P4 the balances | |
+| P4 the balances | done |
 | P5 the login accounts | |
 | P6 the reconciliation and the first setup | |
 | P7 acceptance class, older tests, review, stack | |
@@ -22,10 +22,20 @@ restart of the session (P-2).
 
 ## Exact next step
 
-P4: the opening balances from a sheet (P-8): `LeaveOpeningBalanceImport.Parse` beside the CSV, the template, the page, `Lva071*` and new cases.
+P5: the login accounts (P-9): the status `Deferred` and the login name `e1000001…`, the units' snapshots, the list, the batches, the cards, the roles
+without a holder; `Ops082DeferredLoginTests`, `Ops082LoginCardTests`.
 
 - Checks that save time here: `dotnet format whitespace . --folder --verify-no-changes --include <files>` (11 s); the whole solution builds in 1 to
   2 minutes at the machine's present clock. A run of the unit suite rewrites `testdata/*/out/*`: restore them before each commit.
+
+- A build that fails with Razor errors in files nobody touched is the shared compiler's stale state: build with `-p:UseSharedCompilation=false`.
+
+## P4 — what stands
+
+- `LeaveOpeningSheet` reads the sheet «الأرصدة الافتتاحية» into the rows the CSV gives; the number is hashed there and kept nowhere. The content decides
+  the format. All the file's rules and sentences stay in `LeaveOpeningBalanceImport`; an unread cell is an error of its row. The template
+  (`LeaveBalances/OpeningTemplate`) lists the agency's types with a balance and the two years; the page says what the rules mean for an agency's start.
+- Proved: the whole solution with warnings as errors; 325 unit and 304 architecture tests; the 4 of `Lva071Controls` on PostgreSQL.
 
 ## P3 — what stands
 

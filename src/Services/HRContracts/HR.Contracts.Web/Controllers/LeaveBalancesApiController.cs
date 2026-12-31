@@ -69,7 +69,7 @@ public class LeaveBalancesApiController(
     private async Task<(byte[]? Bytes, string? Error)> ReadAsync(IFormFile? file, CancellationToken ct)
     {
         if (file is null || file.Length == 0)
-            return (null, "اختر ملف CSV.");
+            return (null, LeaveOpeningBalanceImport.NoFile);
         if (file.Length > options.Value.MaxBytes)
             return (null, LeaveOpeningBalanceImport.TooLarge);
         using var buffer = new MemoryStream();

@@ -1,11 +1,14 @@
 using System.Text;
+using ClosedXML.Excel;
 using HR.Contracts.Application.Services;
 using HR.Contracts.Domain.Entities;
 using HR.Contracts.Domain.Enums;
 using HR.Contracts.Infrastructure.Data;
 using HR.Contracts.Infrastructure.Repositories;
+using HRManagement.Documents.Excel;
 using HRManagement.ServiceDefaults.Integration;
 using HRManagement.SharedKernel.Employment;
+using HRManagement.SharedKernel.Imports;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -28,6 +31,8 @@ public sealed class Lva071OpeningImportTests : IAsyncDisposable
     private readonly Guid _known = Guid.NewGuid();
     private readonly Guid _accrued = Guid.NewGuid();
     private readonly Guid _byHash = Guid.NewGuid();
+    private readonly Guid _numbered = Guid.NewGuid();
+    private readonly Guid _other = Guid.NewGuid();
     private const string Hash = "a3f1c0ffee";
 
     private sealed class FixedTime(DateTimeOffset now) : TimeProvider
@@ -64,7 +69,9 @@ public sealed class Lva071OpeningImportTests : IAsyncDisposable
     private LeaveOpeningBalanceImport Service(int maxRows = 20_000, int maxBytes = 2 * 1024 * 1024) =>
         new(_repository,
             new Directory([new(_known, new DateOnly(2010, 1, 1), "Active"), new(_accrued, new DateOnly(2012, 1, 1), "Active"),
-                new(_byHash, new DateOnly(2015, 1, 1), "OnLeave", Hash)]),
+                new(_byHash, new DateOnly(2015, 1, 1), "OnLeave", Hash),
+                new(_numbered, new DateOnly(2016, 1, 1), "Active", ImportNationalId.Hash(NumberInService)),
+                new(_other, new DateOnly(2016, 1, 1), "Active", ImportNationalId.Hash(OtherNumber))]),
             Options.Create(new LeaveOpeningImportOptions { MaxRows = maxRows, MaxBytes = maxBytes, BatchSize = 2 }),
             new FixedTime(new DateTimeOffset(2027, 2, 10, 8, 0, 0, TimeSpan.Zero)));
 
@@ -114,6 +121,100 @@ public sealed class Lva071OpeningImportTests : IAsyncDisposable
             (record.State, record.RowCount, record.ErrorCount, record.FileSha256, record.UploadedBy));
         // A rejected dry run can never be applied.
         Assert.Equal(LeaveOpeningBalanceImport.NotReady, (await Service().ApplyAsync(record.Id, file, _checker, Everyone, CancellationToken.None)).Refusal);
+    }
+
+    // ---- PLAN-82 (P-8): the same file as an Excel sheet with the national number ----
+
+    private const string NumberInService = "01010000017";
+    private const string OtherNumber = "01010000025";
+
+    /// <summary>The template the page gives, with the rows written under its headings.</summary>
+    private async Task<byte[]> SheetAsync(params object?[][] rows)
+    {
+        using var template = new MemoryStream(await Service().BuildTemplateAsync(CancellationToken.None));
+        using var workbook = new XLWorkbook(template);
+        var sheet = workbook.Worksheet(AgencySheets.OpeningBalances.Sheet.Name);
+        for (var r = 0; r < rows.Length; r++)
+            for (var c = 0; c < rows[r].Length; c++)
+                if (rows[r][c] is { } value)
+                    sheet.Cell(r + 2, c + 1).Value = XLCellValue.FromObject(value);
+        using var filled = new MemoryStream();
+        workbook.SaveAs(filled);
+        return filled.ToArray();
+    }
+
+    [Fact]
+    public async Task A_sheet_with_national_numbers_is_applied_as_a_csv_is_and_the_number_is_kept_nowhere()
+    {
+        var file = await SheetAsync([NumberInService, "سنويه", "2027", 28, 3], [OtherNumber, "سنوية", 2027, "٣٠", 0]);
+        var dry = await Service().DryRunAsync("أرصدة.xlsx", file, _uploader, Everyone, CancellationToken.None);
+        Assert.True(dry.Clean, dry.Refusal + string.Join('\n', dry.Errors));
+        Assert.Equal(LeaveOpeningBalanceImport.UploaderCannotApply, (await Service().ApplyAsync(dry.ImportId!.Value, file, _uploader, Everyone, CancellationToken.None)).Refusal);
+
+        var applied = await Service().ApplyAsync(dry.ImportId.Value, file, _checker, Everyone, CancellationToken.None);
+
+        Assert.Equal((true, 2, 0), (applied.Clean, applied.Made, applied.Adjusted));
+        _db.ChangeTracker.Clear();
+        var balances = await _db.LeaveBalances.AsNoTracking().ToDictionaryAsync(b => b.EmployeeId, b => (b.TotalEntitlement, b.Used, b.Year));
+        Assert.Equal((28, 3, 2027), balances[_numbered]);
+        Assert.Equal((30, 0, 2027), balances[_other]);
+        var record = await _db.LeaveOpeningImports.AsNoTracking().SingleAsync();
+        Assert.DoesNotContain(NumberInService, System.Text.Json.JsonSerializer.Serialize(record), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_faulty_sheet_names_each_row_as_excel_numbers_it_and_repeats_no_value()
+    {
+        var file = await SheetAsync(
+            [NumberInService, "سنوية", "2027", 28, 3],
+            [1010000025, "سنوية", "2027", 30, 0],
+            ["09999999999", "سنوية", "2027", 30, 0],
+            [OtherNumber, "مرضية", "2027", 30, 0],
+            [OtherNumber, "سنوية", "2027", null, 0],
+            [OtherNumber, "سنوية", "2027", 30, 31]);
+
+        var result = await Service().DryRunAsync("opening.xlsx", file, _uploader, Everyone, CancellationToken.None);
+
+        Assert.Equal(
+        [
+            $"السطر 3: {ImportNationalId.TenDigitsMessage}",
+            "السطر 4: الموظف غير معروف في هذه الجهة أو ليس في الخدمة.",
+            "السطر 5: نوع الإجازة غير معروف أو لا يُحتسب من رصيد سنوي.",
+            $"السطر 6: الاستحقاق: {ExcelSheetReader.MissingReason}",
+            "السطر 7: الاستحقاق بين 0 و366 يوماً، والمستخدم بين 0 والاستحقاق.",
+        ], result.Errors);
+        Assert.DoesNotContain(OtherNumber, (await _db.LeaveOpeningImports.AsNoTracking().SingleAsync()).Errors!, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_template_lists_the_types_with_a_balance_and_the_two_years_and_a_wrong_workbook_is_refused_by_name()
+    {
+        var bytes = await Service().BuildTemplateAsync(CancellationToken.None);
+        Assert.InRange(bytes.Length, 1, new LeaveOpeningImportOptions().MaxBytes / 4);
+        using (var workbook = new XLWorkbook(new MemoryStream(bytes)))
+        {
+            var text = workbook.Worksheets.SelectMany(s => s.CellsUsed()).Select(c => c.GetString()).ToList();
+            Assert.Contains("سنوية", text);
+            Assert.DoesNotContain("مرضية", text);
+            Assert.Contains("2026", text);
+            Assert.Contains("2027", text);
+            Assert.DoesNotContain("2025", text);
+        }
+
+        Assert.Equal(LeaveOpeningBalanceImport.Empty, Service().Parse(bytes).Error);
+        using var other = new MemoryStream();
+        using (var workbook = new XLWorkbook())
+        {
+            var sheet = workbook.Worksheets.Add(AgencySheets.Units.Sheet.Name);
+            for (var i = 0; i < AgencySheets.Units.Sheet.Columns.Count; i++)
+                sheet.Cell(1, i + 1).Value = AgencySheets.Units.Sheet.Columns[i].TemplateHeading;
+            workbook.SaveAs(other);
+        }
+
+        Assert.Equal(LeaveOpeningSheet.NoSheet, Service().Parse(other.ToArray()).Error);
+        // The name does not decide: a workbook of the old format is refused as one, and text is a CSV whatever it is called.
+        Assert.Equal(ExcelSheetReader.NotXlsx, Service().Parse([0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]).Error);
+        Assert.Null(Service().Parse(GoodFile()).Error);
     }
 
     [Fact]
