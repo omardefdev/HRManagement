@@ -50,7 +50,7 @@ public sealed class Ops082SyntheticAgencyTests
                 (EmployeeColumns.UnitCode, [new("HQ", "الإدارة")]), (EmployeeColumns.JobCode, [new("J1", "محاسب"), new("J2", "كاتب")]),
                 (EmployeeColumns.Cadre, Names<EmployeeCadre>()), (EmployeeColumns.EmploymentType, Names<HRManagement.SharedKernel.Enums.EmploymentType>()),
                 (EmployeeColumns.Regime, [new("special_judges", "القضاة"), new("law50", "القانون 50"), new("law53", "القانون 53")]),
-                (EmployeeColumns.GradeCode, [.. Scale.Select(g => new ListValue(g.GradeCode, g.GradeNameAr))]),
+                (EmployeeColumns.GradeCode, [.. Scale.Select(g => new ListValue(g.GradeCode, g.GradeNameAr)), new("G99", "خارج السلّم")]),
                 (EmployeeColumns.LoginAccount, [new(null, AgencySheets.Yes), new(null, AgencySheets.No)])
             ])),
         Build((PayColumns.Sheet, [(PayColumns.GradeCode, [.. Scale.Select(g => new ListValue(g.GradeCode, PayImportTemplate.NameWithBounds(g)))])])),
@@ -64,8 +64,7 @@ public sealed class Ops082SyntheticAgencyTests
         Employees = Employees,
         Today = Today,
         WithFaults = withFaults,
-        FormerNationalId = Former,
-        GradeOutsideScale = "G99"
+        FormerNationalId = Former
     });
 
     private static IReadOnlyList<ListValue> Names<T>() where T : struct, Enum =>

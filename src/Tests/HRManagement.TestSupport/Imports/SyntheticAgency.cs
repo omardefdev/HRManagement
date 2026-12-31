@@ -41,9 +41,6 @@ public sealed record SyntheticOptions
     /// <summary>The number of a person whose service ended in the agency.</summary>
     public string? FormerNationalId { get; init; }
 
-    /// <summary>A grade of the reference that no salary scale has.</summary>
-    public string? GradeOutsideScale { get; init; }
-
     /// <summary>An account that another employee of the agency has.</summary>
     public string? AccountOfAnother { get; init; }
 }
@@ -410,7 +407,8 @@ public sealed partial class SyntheticAgency
         Spoil(EmployeeColumns.JobCode, "NO-SUCH-JOB", "الوظيفة غير موجودة في فهرس وظائف الجهة أو غير نشطة.");
         Spoil(EmployeeColumns.Regime, "no-such-regime", "نظام الخدمة غير موجود.");
         Spoil(EmployeeColumns.GradeCode, "NO-GRADE", "الدرجة غير موجودة في المرجع الوطني أو غير نشطة. تُضاف من «المرجع الوطني» ← «الدرجات».");
-        if (_options.GradeOutsideScale is { } unscaled)
+        // The reference can hold a grade that no salary scale has.
+        if (List(EmployeeColumns.Sheet, EmployeeColumns.GradeCode).Select(CodeOf).FirstOrDefault(g => !_scale.ContainsKey(g)) is { } unscaled)
             Spoil(EmployeeColumns.GradeCode, unscaled, GradeNotInScale);
     }
 

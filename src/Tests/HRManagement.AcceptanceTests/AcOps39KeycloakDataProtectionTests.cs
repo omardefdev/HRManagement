@@ -277,9 +277,12 @@ public class AcOps39KeycloakDataProtectionTests
     internal static Task<(HttpClient Client, string Page)> BrowserSignInAsync(E2ePersona persona, string startPath, LabBrowser? browser = null) =>
         BrowserSignInAsync(persona.Username, AcceptanceHarness.ResolvePassword(persona), persona.Id, startPath, browser);
 
-    /// <summary>PLAN-62: the same sign-in for a user that is not a persona (a leaver copy's account).</summary>
+    /// <summary>
+    /// PLAN-62: the same sign-in for a user that is not a persona (a leaver copy's account). PLAN-82: with <paramref name="chosen"/>, the
+    /// password is a login card's: Keycloak must ask for another one before it lets the user in, and gets this one.
+    /// </summary>
     internal static async Task<(HttpClient Client, string Page)> BrowserSignInAsync(
-        string username, string password, string label, string startPath, LabBrowser? browser = null)
+        string username, string password, string label, string startPath, LabBrowser? browser = null, string? chosen = null)
     {
         var client = new HttpClient(browser ?? new LabBrowser()) { Timeout = TimeSpan.FromSeconds(90) };
         var login = await client.GetAsync(Gateway + startPath);
@@ -293,6 +296,17 @@ public class AcOps39KeycloakDataProtectionTests
             ["credentialId"] = "",
         }));
         var body = await posted.Content.ReadAsStringAsync();
+        if (chosen is not null)
+        {
+            Assert.True(body.Contains("name=\"password-new\"", StringComparison.Ordinal), $"browser sign-in of {label}: Keycloak did not ask for a new password");
+            posted = await client.PostAsync(WebUtility.HtmlDecode(FormAction.Match(body).Groups["a"].Value), new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["password-new"] = chosen,
+                ["password-confirm"] = chosen,
+            }));
+            body = await posted.Content.ReadAsStringAsync();
+        }
+
         if (body.Contains("signin-oidc", StringComparison.Ordinal))
         {
             var target = WebUtility.HtmlDecode(FormAction.Match(body).Groups["a"].Value);

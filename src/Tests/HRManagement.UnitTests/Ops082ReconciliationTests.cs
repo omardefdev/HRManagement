@@ -114,6 +114,9 @@ public sealed class Ops082ReconciliationTests
         {
             var pdf = AgencyReconciliationDocument.Generate(Page(numbers, TimeSpan.FromMinutes(5)) with { Signature = signature }, HrLocalTime.DefaultZone);
             Assert.Equal("%PDF", Encoding.ASCII.GetString(pdf, 0, 4));
+            // Whose document it is, in its own properties (UTF-16 in hexadecimal digits, as a PDF writes a text that is not Latin).
+            Assert.Contains(Convert.ToHexString(Encoding.BigEndianUnicode.GetBytes(HrOfficialDocumentDefaults.OrganizationName)),
+                Encoding.Latin1.GetString(pdf), StringComparison.OrdinalIgnoreCase);
         }
     }
 

@@ -724,6 +724,14 @@ jobs:
             stages: prodLike:restore
             timeout: 105
             stage_timeout: 75
+          # PLAN-82 (P-15): AC-OPS-82a..f on a prod-like stack of their own: the class adds 120 units and 2,000 employees to agency A, which
+          # every other class counts. First limits from the plan (not less than 60 and 85): the stack (about 16 minutes), the one import with
+          # its three files, a unit's logins provisioned and one calculation of about 3,000 lines. QA-066's rule (about 1.5 times the
+          # measured stage) applies once the PR's runs have measured it.
+          - name: prodlike-import
+            stages: prodLike:import
+            timeout: 85
+            stage_timeout: 60
           # PLAN-78: prodlike-final waits for the folders of prodlike, whose stage now takes about 85 minutes (82 on PR #85's run, three
           # scenarios of its main group failing fast), so its 77 cut it there before prodlike had finished. Its stage cannot end before
           # prodlike's: its limit follows prodlike's (145) plus its own class and stack (about 5 minutes), and the job adds 25.

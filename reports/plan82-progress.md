@@ -22,15 +22,23 @@ restart of the session (P-2).
 
 ## Exact next step
 
-P7: the older tests and pinned lists, then the acceptance class AC-OPS-82a..f with its CI job, one independent review, the images and one stack. Read
-the rows P-14 to P-17 of the prompt again first (lines 220 to 223) and P7's text (from line 320). Free the disk to 15 GB before the images (P-2).
+P7, after the commit that adds the acceptance class: (1) the reference check of `AcOps82AgencyImportTests` by one read-only subagent (each page, field,
+table, column and sentence it names against the code), its corrections; (2) the whole solution with `-warnaserror`, then the unit suite whole and alone;
+(3) the independent review (the prompt's hunt list), fixes with tests; (4) disk to 15 GB, the images, one stack: an older class first
+(`AcUx84ReachAndGradesTests` or `AcSep62AccessClearanceTests`), then `AcOps82AgencyImportTests`; `down -v`. (2) and (4) need the mains.
 
-- Checks that save time here: `dotnet format whitespace . --folder --verify-no-changes --include <files>` (11 s); the whole solution builds in 1 to
-  2 minutes at the machine's present clock. A run of the unit suite rewrites `testdata/*/out/*`: restore them before each commit.
+## P7 — what stands
 
-- A build that fails with Razor errors in files nobody touched is the shared compiler's stale state: build with `-p:UseSharedCompilation=false`.
-
-- **Run the whole architecture suite at each phase's end** (485 tests, one minute): the filtered runs of P1 to P3 missed the text guard's findings.
+- **The files:** `HRManagement.TestSupport/Imports/SyntheticAgency.cs` (its list of what is wrong; five unit tests), `tools/SyntheticAgency`,
+  `scripts/ops082-make-synthetic-agency.ps1` (not yet run end to end).
+- **The class:** `AcOps82Import.cs` (the one import of the class, started by the first scenario) and `AcOps82AgencyImportTests.cs` (82a..f). Compiled;
+  **not yet run on a stack.** Salaries and the fields of a person are compared by SHA-256; a failure names the line by its place in the file.
+- **CI:** group `import`, job `prodlike-import` (85 and 60 minutes, the plan's first limits), `prodlike-final` waits for it; the payroll months 2034-01..06 on
+  the stack `prodlike-import`; the row `AC-OPS-82`. The 153 guards of the scope, the workflow and the months are green.
+- **The server:** `AcOps82VpsChecks.cs` — pages; migrations, scope, a number found by its hash; one dry run, cancelled (declared: the two import tables).
+- **The reconciliation's PDF** names the agency in its own properties (title and author), which is how a test reads whose it is.
+- **Nobody signs:** 82f reads that the uploader is not offered the form and that no signature exists; the refusal itself is Ops082ReconciliationHttpTests'.
+- Architecture guards 485 of 485.
 
 ## P6 — what stands
 

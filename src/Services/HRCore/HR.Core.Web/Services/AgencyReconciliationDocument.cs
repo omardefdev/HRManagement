@@ -93,7 +93,7 @@ public static class AgencyReconciliationDocument
                     }
                 });
             });
-        })).GeneratePdf();
+        })).WithMetadata(new DocumentMetadata { Title = Title, Author = HrOfficialDocumentDefaults.OrganizationName }).GeneratePdf();
     }
 
     private static string Text(int number) => number.ToString(CultureInfo.InvariantCulture);
