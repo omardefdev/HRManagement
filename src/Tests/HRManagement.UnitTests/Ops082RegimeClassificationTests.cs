@@ -295,6 +295,39 @@ public sealed class Ops082RegimeClassificationTests
     }
 
     [Fact]
+    public async Task A_closed_record_is_not_opened_again_to_give_a_regime_without_a_second_person()
+    {
+        var core = await StartAsync();
+        var (employee, present) = await EmployeeAsync(core, "law50");
+        EmploymentRecord Closed(string regime) => new() { EmployeeId = employee.Id, PositionTitle = "محاسب", StartDate = Hired, EndDate = Hired.AddMonths(6), LegalRegimeId = regime };
+        var (other, same) = (Closed("law53"), Closed("law50"));
+        core.Db.AddRange(other, same);
+        await core.Db.SaveChangesAsync();
+
+        async Task<IActionResult> OpenAsync(EmploymentRecord record, EmploymentRecordsController controller)
+        {
+            var form = Assert.IsType<EmploymentRecordEditViewModel>(Assert.IsType<ViewResult>(await controller.Edit(record.Id)).Model);
+            form.EndDate = null;
+            return await controller.Edit(record.Id, form);
+        }
+
+        var refused = Records(core);
+        Assert.IsType<ViewResult>(await OpenAsync(other, refused));
+        Assert.True(refused.ModelState.ContainsKey(nameof(EmploymentRecordEditViewModel.EndDate)));
+        Assert.NotNull((await core.Db.EmploymentRecords.AsNoTracking().SingleAsync(r => r.Id == other.Id)).EndDate);
+
+        Assert.IsType<RedirectToActionResult>(await OpenAsync(same, Records(core)));
+
+        // Nor once the present record is closed: he has no regime then, and one person gives him none.
+        foreach (var open in await core.Db.EmploymentRecords.Where(r => r.EndDate == null).ToListAsync())
+            open.EndDate = Hired.AddYears(1);
+        await core.Db.SaveChangesAsync();
+        Assert.IsType<ViewResult>(await OpenAsync(other, Records(core)));
+        Assert.IsType<ViewResult>(await OpenAsync(present, Records(core)));
+        Assert.Empty(await core.Db.EmploymentRecords.AsNoTracking().Where(r => r.EndDate == null).ToListAsync());
+    }
+
+    [Fact]
     public async Task An_open_record_not_classified_yet_opens_its_exception_at_once_and_the_page_says_so()
     {
         var core = await StartAsync();

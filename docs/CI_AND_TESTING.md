@@ -410,6 +410,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ci-local.ps1 -SkipTe
   والمزامنة مطلوبة. الصنف يوقف Keycloak ويعيد إنشاء `auth-directory-web` و`hr-contracts-web` بطبقتين (`docker-compose.acceptance-sep062-sync-off.yml`
   و`-timeout.yml`) ويوقف `hr-health-web`، ويعيد كل ذلك كما تعرّفه ملفاته في آخر كل سيناريو؛ ومدته (~11 دقيقة) كانت قد تتجاوز بوظيفة
   `prodlike` ستين دقيقة، فصارت وظيفته مستقلة، و`prodlike-final` ينتظرها. مهلتها 47 دقيقة (قاعدة QA-066).
+- `prodlike-import` (PLAN-82) تحمل `AcOps82AgencyImportTests` وحده (المجموعة `import`) على مكدس prod-like جديد: الصنف يضيف 120 وحدة و2,000 موظف إلى الجهة A
+  التي تعدّها بقية الأصناف، فلا يشاركها مكدساً. أشهره في سجل أشهر الرواتب على المكدس `prodlike-import` (2034-01..06)، و`prodlike-final` ينتظرها. مهلتاها
+  الأوليان 85 دقيقة للوظيفة و60 للمرحلة، وتُراجعان بقاعدة QA-066 بعد أول قياس.
 - `meta` تبدأ مكدسها وتنتظر نتائج `CI` كما كانت.
 - `E2E` لا ينتظر `CI`: لم يكن يأخذ منه غير نجاحه.
 - دفعة جديدة إلى PR تلغي تشغيله السابق كله (`concurrency` على مستوى سير العمل).

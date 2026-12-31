@@ -40,7 +40,7 @@ public partial class AcOps36VpsBootTests
             ("/ui/hr-core/ServiceRegimeRequests", "طلبات نظام الخدمة"),
             ("/ui/payroll/PayImports", "استيراد الرواتب والحسابات"),
             ("/ui/payroll/BankConfirmations", "تحقق بملف المصرف"),
-            ("/ui/payroll/EmployeeBankAccounts/Pending", "حسابات بانتظار التحقق"),
+            ("/ui/payroll/EmployeeBankAccounts/Pending", "حسابات مصرفية بانتظار التحقق"),
             ("/ui/auth-directory/AuthUsers", "مستخدمو الدليل"),
             ("/ui/auth-directory/ProvisioningBatches", "دفعات تزويد الحسابات"),
         };
@@ -87,6 +87,9 @@ public partial class AcOps36VpsBootTests
         var recorder = StartOps82("dry-run", "Demo server: a file of five units and twenty employees, three of them wrong, is checked: the report names the three; the batch is cancelled, its rows hold nothing, and the demo has the units and the employees it had");
         const string pages = "/ui/hr-core/DataImport", employees = "الموظفون";
         var root = Sql("hr_core_db", $"select \"Code\" from \"OrgUnits\" where \"ParentId\" is null and \"TenantId\" = '{TenantDefaults.DefaultTenantId}'").Single();
+        // An upload takes the place of a file that was checked and waits: somebody's own is not touched.
+        Assert.True(Sql("hr_core_db", "select count(*) from \"ImportBatches\" where \"Kind\" = 0 and \"Status\" in (0, 1, 3)").Single() == "0",
+            "A file of units and employees is open on the demo: this check does not run over it.");
         var before = Counts();
         string status, batch;
         IReadOnlyList<SyntheticFault> report;

@@ -36,6 +36,7 @@ public static class PayImportRules
     public const string GradeNotOfRecord = "الدرجة غير درجة الموظف في سجله الوظيفي: راجع السطر، فقد يكون لموظف آخر.";
     public const string RecordWithoutGrade = "لا درجة أو لا تاريخ بداية درجة في سجل الموظف الوظيفي.";
     public const string SalaryNotValid = "الراتب الأساسي رقم موجب بمنزلتين عشريتين على الأكثر.";
+    public const string LeftSinceTheCheck = "انتهت خدمة الموظف بعد فحص الملف: لا يُسجَّل له راتب ولا حساب.";
     public const string AccountOfAnother = "هذا الحساب مسجَّل لموظف آخر.";
 
     /// <summary>The widest salary the ledger's columns hold.</summary>

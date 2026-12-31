@@ -224,9 +224,8 @@ public sealed class AcOps82AgencyImportTests(Ops82Import import) : IClassFixture
         }
 
         Assert.DoesNotContain(pay.Keys, k => k.Result is ImportRowResult.New or ImportRowResult.Made);
-        var wrongSalaries = w.PayFile.Faults.Where(f => f.Part == "الراتب").Select(f => f.Row).Distinct().Count();
-        // The line that repeats a person is one row more than the people; the lines that were wrong still are.
-        Assert.Equal(w.Agency.Employees.Count + 1 - wrongSalaries, pay[(ImportRowPart.Pay, ImportRowResult.Existing)]);
+        // Everyone has his salary by now, those of the lines that were wrong too: what such a line holds is not looked at.
+        Assert.Equal(w.Agency.Employees.Count, pay[(ImportRowPart.Pay, ImportRowResult.Existing)]);
 
         var (dryStatus, dry) = await AcceptanceLeaveBalances.OpeningAsync(Maker, "dry-run", w.BalancesFile, fileName: "AC-OPS-82 balances.xlsx");
         var refusal = ErrorsOf(dry);
@@ -347,7 +346,7 @@ public sealed class AcOps82AgencyImportTests(Ops82Import import) : IClassFixture
         Assert.Equal((0, 1), (int.Parse(Regex.Match(second.Html, "data-cards-issued=\"(\\d+)\"").Groups[1].Value, CultureInfo.InvariantCulture), Mark(second.Html, "data-cards-refused")));
         Assert.Contains("اختار صاحب الحساب كلمة مروره: تعيدها إدارة Keycloak وحدها.", second.Html, StringComparison.Ordinal);
         var written = new List<string>();
-        foreach (var service in new[] { "auth-directory-web", "gateway", "keycloak" })
+        foreach (var service in new[] { "auth-directory-web", "hr-gateway", "keycloak" })
         {
             var (exit, log) = await AcceptanceMessagingHelper.RunProcessAsync("docker", "logs", await AcceptanceMessagingHelper.ResolveAcceptanceContainerAsync(service));
             Assert.True(exit == 0 && log.Length > 0, $"The log of {service} was not read.");
@@ -355,7 +354,7 @@ public sealed class AcOps82AgencyImportTests(Ops82Import import) : IClassFixture
                 written.Add($"the log of {service}");
         }
 
-        var (dumped, dump) = await AcceptanceMessagingHelper.RunProcessAsync("docker", "exec", await AcceptanceMessagingHelper.ResolveAcceptanceContainerAsync("postgres"),
+        var (dumped, dump) = await AcceptanceMessagingHelper.RunProcessAsync("docker", "exec", await AcceptanceMessagingHelper.ResolveAcceptanceContainerAsync("postgresql"),
             "pg_dump", "-U", AcceptanceMessagingHelper.ReaderRole, "--data-only", Auth);
         Assert.True(dumped == 0 && dump.Contains(ownLogin.Id.ToString("D"), StringComparison.Ordinal), "The directory's tables were not read.");
         if (dump.Contains(temporary, StringComparison.Ordinal))
@@ -500,7 +499,7 @@ public sealed class AcOps82AgencyImportTests(Ops82Import import) : IClassFixture
     }
 
     /// <summary>
-    /// Three thousand lines can take longer than one answer may (the gateway's limit): the state of the run then says when it is done.
+    /// The calculation of the whole agency answers within the gateway's limit; its request cancelled, it would stop where it is.
     /// </summary>
     private static async Task<double> CalculateAsync(Sep60Scenario s, PayrollApi api, string run)
     {
@@ -508,16 +507,14 @@ public sealed class AcOps82AgencyImportTests(Ops82Import import) : IClassFixture
         try
         {
             var (status, body, _) = await api.PostAsync("calculate", $"api/payroll/runs/{run}/calculate", capture: false);
-            Assert.True((int)status == 200 || (int)status >= 500, $"The calculation answered {(int)status}: {PayrollApi.Error(body)}");
+            Assert.True((int)status == 200, $"The calculation answered {(int)status} after {clock.Elapsed.TotalSeconds:F0} s: {PayrollApi.Error(body)}");
         }
         catch (TaskCanceledException)
         {
-            // The client gave up waiting; the calculation goes on.
+            Assert.Fail($"The calculation did not answer in {clock.Elapsed.TotalSeconds:F0} s.");
         }
 
-        var state = string.Empty;
-        Assert.True(await PollAsync(async () => (state = AcceptancePayrollMonths.RunStatus(await api.ReadAsync("run", $"api/payroll/runs/{run}", capture: false))) == "Calculated",
-            TimeSpan.FromMinutes(10)), $"The run is {state} ten minutes after its calculation was asked for.");
+        Assert.Equal("Calculated", AcceptancePayrollMonths.RunStatus(await api.ReadAsync("run", $"api/payroll/runs/{run}", capture: false)));
         var seconds = Math.Round(clock.Elapsed.TotalSeconds, 1);
         s.Recorder.RecordTiming("82d-calculation-seconds", seconds);
         return seconds;

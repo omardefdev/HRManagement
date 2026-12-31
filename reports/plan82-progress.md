@@ -29,16 +29,15 @@ table, column and sentence it names against the code), its corrections; (2) the 
 
 ## P7 — what stands
 
-- **The files:** `HRManagement.TestSupport/Imports/SyntheticAgency.cs` (its list of what is wrong; five unit tests), `tools/SyntheticAgency`,
-  `scripts/ops082-make-synthetic-agency.ps1` (not yet run end to end).
-- **The class:** `AcOps82Import.cs` (the one import of the class, started by the first scenario) and `AcOps82AgencyImportTests.cs` (82a..f). Compiled;
-  **not yet run on a stack.** Salaries and the fields of a person are compared by SHA-256; a failure names the line by its place in the file.
-- **CI:** group `import`, job `prodlike-import` (85 and 60 minutes, the plan's first limits), `prodlike-final` waits for it; the payroll months 2034-01..06 on
-  the stack `prodlike-import`; the row `AC-OPS-82`. The 153 guards of the scope, the workflow and the months are green.
-- **The server:** `AcOps82VpsChecks.cs` — pages; migrations, scope, a number found by its hash; one dry run, cancelled (declared: the two import tables).
-- **The reconciliation's PDF** names the agency in its own properties (title and author), which is how a test reads whose it is.
-- **Nobody signs:** 82f reads that the uploader is not offered the form and that no signature exists; the refusal itself is Ops082ReconciliationHttpTests'.
-- Architecture guards 485 of 485.
+- **AC-OPS-82a..f** (`AcOps82AgencyImportTests`, one import made once by its fixture `Ops82Import`) in a job of its own, `prodlike-import`; the three
+  server checks (`AcOps82VpsChecks.cs`); the made-up agency and its tool. The guards of CI's scope, the months and the skips know them.
+- **The unit suite whole, alone: 9,108 of 9,108.** The architecture project 485 of 485.
+- **The independent review** found four defects, all repaired with a test each: whoever left between the pay file's check and its application was put back
+  on the payroll; a closed employment record opened again gave a regime without a second person; the second approver of a sensitive role was one
+  of the first fifty logins; a role given to a login not provisioned yet was lost in silence. A fifth note (the unit cache, right again within 90 s)
+  needs nothing.
+- **The reference check** corrected three lines of the class (two containers' names, one count) and tightened three.
+- Left of P7: the images, one stack, the older scenarios, then the class; the documents of P-19 are written but for the final report.
 
 ## P6 — what stands
 

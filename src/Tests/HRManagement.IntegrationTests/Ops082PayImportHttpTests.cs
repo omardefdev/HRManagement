@@ -344,6 +344,48 @@ public sealed partial class Ops082PayImportHttpTests(PostgreSqlFixture postgres)
         Assert.DoesNotContain("اسم آخر", text, StringComparison.Ordinal);
     }
 
+    /// <summary>The file may wait for days between the two people. Payroll's own settlements say who left meanwhile.</summary>
+    [Trait("Category", "Testcontainers")]
+    [SkippableFact]
+    public async Task Whoever_left_after_the_check_is_put_on_no_payroll_by_the_application()
+    {
+        Skip.IfNot(RealInfra.IsEnabled);
+        await using var host = await StartAsync();
+        using var processor = host.CentralAs(Uploader, Processor);
+        using var approver = host.CentralAs(Applier, Approver);
+        var cameBack = await HireAsync(host, 1, "Q1", new DateOnly(2021, 5, 12));
+        var left = await HireAsync(host, 2, "Q1", new DateOnly(2021, 5, 12));
+        var leftAndCancelled = await HireAsync(host, 3, "Q1", new DateOnly(2021, 5, 12));
+
+        // The first left once and came back before the file.
+        await SettleAsync(host, cameBack, EosStatus.Paid);
+        var id = await UploadAsync(processor, "/PayImports", await FilledAsync(processor, "/PayImports", PayColumns.Sheet.Name,
+            [NationalId(1), "Q1", "4500", Iban(1), "مصرف الاختبار", "سامر الأحمد"],
+            [NationalId(2), "Q1", "4500", Iban(2), "مصرف الاختبار", "ليلى الحسن"],
+            [NationalId(3), "Q1", "4500", Iban(3), "مصرف الاختبار", "رامي العلي"]));
+        Assert.Equal(ImportBatchStatus.Ready, (await RunAsync(host, id)).Status);
+        Assert.All((await RowsAsync(host, id)).Values, r => Assert.Equal(ImportRowResult.New, r.Result));
+
+        await SettleAsync(host, left, EosStatus.Draft);
+        await SettleAsync(host, leftAndCancelled, EosStatus.Cancelled);
+        (await PostAsync(approver, "/BankConfirmations", $"/PayImports/Apply/{id}")).Dispose();
+        Assert.Equal(ImportBatchStatus.Applied, (await RunAsync(host, id)).Status);
+
+        var rows = await RowsAsync(host, id);
+        foreach (var part in new[] { ImportRowPart.Pay, ImportRowPart.Account })
+            Assert.Equal([ImportRowResult.Made, ImportRowResult.Refused, ImportRowResult.Made], Enumerable.Range(2, 3).Select(n => rows[(n, part)].Result));
+        Assert.Contains(PayImportRules.LeftSinceTheCheck, await PageAsync(approver, $"/PayImports/Details/{id}"), StringComparison.Ordinal);
+        Assert.Equal(new HashSet<Guid> { cameBack, leftAndCancelled }, await host.WithDbAsync(async db =>
+            (await db.Set<EmployeePayProfile>().Where(p => p.IsActive).Select(p => p.EmployeeId).ToListAsync()).ToHashSet()));
+        Assert.DoesNotContain(await AccountsAsync(host), a => a.EmployeeId == left);
+    }
+
+    private static Task<int> SettleAsync(PayHost host, Guid employee, EosStatus status) => host.WithDbAsync(db =>
+    {
+        db.Add(new EndOfServiceSettlement { TenantId = Tenant, EmployeeId = employee, SeparationRecordId = Guid.NewGuid(), Status = status });
+        return db.SaveChangesAsync();
+    });
+
     [Trait("Category", "Testcontainers")]
     [SkippableFact]
     public async Task The_files_are_the_central_officers_and_the_waiting_accounts_are_searched_by_four_characters()

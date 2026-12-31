@@ -90,6 +90,15 @@ public class EmploymentRecordsController : Controller
             ? "ليس هذا نظام الموظف الحالي: اختر «غير مصنّف بعد» واقترح النظام ليعتمده شخص آخر."
             : await _regimes.ValidateAssignableAsync(vm.LegalRegimeId);
 
+    /// <summary>
+    /// A closed record may name any regime, so opening it again is no way round the second person: only one of the employee's present regime.
+    /// </summary>
+    private async Task<string?> ReopeningRefusalAsync(EmploymentRecord record, DateTime? endDate) =>
+        record.EndDate is not null && endDate is null && record.LegalRegimeId is not null
+        && record.LegalRegimeId != await PresentRegimeAsync(record.EmployeeId)
+            ? "يحمل هذا السجل المغلق نظام خدمة غير نظام الموظف الحالي، فلا يُفتح من هنا: أضف سجلاً مفتوحاً «غير مصنّف بعد» واقترح النظام ليعتمده شخص آخر."
+            : null;
+
     /// <summary>An open record without a regime stops the agency's payroll run: its exception is opened at once, and the page says so.</summary>
     private async Task OpenExceptionIfUnclassifiedAsync(EmploymentRecord record)
     {
@@ -197,6 +206,11 @@ public class EmploymentRecordsController : Controller
 
         var record = await _context.EmploymentRecords.FindAsync(id);
         if (record == null) return NotFound();
+        if (await ReopeningRefusalAsync(record, vm.EndDate) is { } refusal)
+        {
+            ModelState.AddModelError(nameof(vm.EndDate), refusal);
+            return View(vm);
+        }
 
         var oldStatus = record.Status;
 

@@ -11,7 +11,6 @@ using HRManagement.SharedKernel.SeparationOfDuties;
 using HRManagement.ServiceDefaults.Integration;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.AspNetCore.Mvc.Rendering;
 using HRManagement.SharedKernel.ViewModels;
 
 namespace Auth.Directory.Web.Controllers;
@@ -20,6 +19,9 @@ public class AuthUsersController : Controller
 {
     public const string CutOffReEnableRefusedMessage =
         "لا يمكن تفعيل حساب قُطع وصوله في Keycloak من هنا: يعود بتعويض الفصل نفسه، أو بانتهاء الحالة التي أوقفته، أو بإعادة التعيين.";
+
+    public const string RoleBeforeProvisioningMessage =
+        "لم يُزوَّد هذا الحساب بعد، فلا يصل إليه دور: زوّده أولاً من «دفعات تزويد الحسابات» أو من صفحته، ثم امنحه أدواره.";
 
     private readonly AuthDirectoryDbContext _db;
     private readonly IKeycloakUserProvisioningService _keycloak;
@@ -91,14 +93,14 @@ public class AuthUsersController : Controller
 
         if (user is null) return NotFound();
 
-        await PopulateEditLookupsAsync(id);
+        await PopulateEditLookupsAsync();
         return View(user);
     }
 
     [Authorize(Policy = HrManagementPolicies.AuthDirectoryApprove)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(Guid id, bool isActive, Guid[] selectedRoles, string? secondApproverId)
+    public async Task<IActionResult> Edit(Guid id, bool isActive, Guid[] selectedRoles, string? secondApproverName)
     {
         var user = await _db.AuthUsers
             .Include(u => u.UserRoles).ThenInclude(ur => ur.Role)
@@ -124,8 +126,16 @@ public class AuthUsersController : Controller
             .ToList();
 
         var assignorRoles = User.FindAll(ClaimTypes.Role).Select(c => c.Value).ToList();
-        Guid? secondApprover = Guid.TryParse(secondApproverId, out var sa) ? sa : null;
+        var secondApprover = await SecondApproverAsync(secondApproverName);
         var sod = new SeparationOfDutiesService();
+
+        // PLAN-82: Keycloak hears of a role from this page alone, and there is nobody there to give it to yet.
+        if (toAdd.Count > 0 && string.IsNullOrEmpty(user.KeycloakUserId) && user.IdpProvisioningStatus == IdpProvisioningStatuses.Deferred)
+        {
+            TempData["Error"] = RoleBeforeProvisioningMessage;
+            await PopulateEditLookupsAsync(secondApproverName);
+            return View(user);
+        }
 
         foreach (var roleId in toAdd)
         {
@@ -137,8 +147,10 @@ public class AuthUsersController : Controller
             {
                 if (!secondApprover.HasValue)
                 {
-                    TempData["Error"] = $"منح الدور الحساس '{role.Name}' يتطلب اختيار معتمد ثانٍ (اعتماد مزدوج).";
-                    await PopulateEditLookupsAsync(id, secondApproverId);
+                    TempData["Error"] = string.IsNullOrWhiteSpace(secondApproverName)
+                        ? $"منح الدور الحساس '{role.Name}' يتطلب موافقة معتمد ثانٍ (اعتماد مزدوج): اكتب اسم دخوله."
+                        : "لا حساب بهذا الاسم للمعتمد الثاني: اكتب اسم دخوله كاملاً كما يكتبه عند الدخول.";
+                    await PopulateEditLookupsAsync(secondApproverName);
                     return View(user);
                 }
 
@@ -150,8 +162,8 @@ public class AuthUsersController : Controller
                         && u.Id != assignorId.Value);
                 if (!secondApproverIsValid)
                 {
-                    TempData["Error"] = "اختر معتمداً ثانياً فعالاً ومختلفاً عن المانح وصاحب الحساب.";
-                    await PopulateEditLookupsAsync(id, secondApproverId);
+                    TempData["Error"] = "المعتمد الثاني صاحب حساب فعّال، غير المانح وغير صاحب هذا الحساب.";
+                    await PopulateEditLookupsAsync(secondApproverName);
                     return View(user);
                 }
 
@@ -177,7 +189,7 @@ public class AuthUsersController : Controller
             if (!guardResult.Allowed)
             {
                 TempData["Error"] = guardResult.DenialReason;
-                await PopulateEditLookupsAsync(id, secondApproverId);
+                await PopulateEditLookupsAsync(secondApproverName);
                 return View(user);
             }
 
@@ -190,7 +202,7 @@ public class AuthUsersController : Controller
         if (isActive && !user.IsActive && (user.IdpDisabledBySeparationId is not null || user.IdpDisabledAt is not null))
         {
             TempData["Error"] = CutOffReEnableRefusedMessage;
-            await PopulateEditLookupsAsync(id, secondApproverId);
+            await PopulateEditLookupsAsync(secondApproverName);
             return View(user);
         }
 
@@ -262,29 +274,23 @@ public class AuthUsersController : Controller
         return RedirectToAction(nameof(Details), new { id });
     }
 
-    private async Task PopulateEditLookupsAsync(Guid targetId, string? selectedSecondApproverId = null)
+    /// <summary>PLAN-82: the second approver by the whole login name. A list of the first logins of an agency of thousands never reached him.</summary>
+    private async Task<Guid?> SecondApproverAsync(string? name)
+    {
+        var written = name?.Trim().ToLowerInvariant();
+        if (string.IsNullOrEmpty(written))
+            return null;
+        return await _db.AuthUsers.AsNoTracking().Where(u => u.Username.ToLower() == written).Select(u => (Guid?)u.Id).FirstOrDefaultAsync();
+    }
+
+    private async Task PopulateEditLookupsAsync(string? secondApproverName = null)
     {
         ViewBag.AllRoles = await _db.Roles
             .AsNoTracking()
             .OrderBy(r => r.Name)
             .Take(SearchFilterBase.LookupMaxPageSize)
             .ToListAsync();
-
-        var approverRows = await _db.AuthUsers
-            .AsNoTracking()
-            .Where(u => u.IsActive && u.Id != targetId)
-            .OrderBy(u => u.Username)
-            .Take(SearchFilterBase.LookupMaxPageSize)
-            .Select(u => new { u.Id, u.Username, u.Email })
-            .ToListAsync();
-        ViewBag.SecondApprovers = approverRows
-            .Select(u => new SelectListItem
-            {
-                Value = u.Id.ToString(),
-                Text = u.Username + " — " + u.Email,
-                Selected = u.Id.ToString() == selectedSecondApproverId
-            })
-            .ToList();
+        ViewBag.SecondApproverName = secondApproverName;
     }
 
     private async Task<string> ResolveEmployeeNameAsync(Guid? employeeId)

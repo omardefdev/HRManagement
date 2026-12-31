@@ -49,6 +49,7 @@ public sealed class PayImport(
     // What HR.Core said of the employee, kept beside the row's own cells for the application.
     private const string RecordGrade = "recordGrade";
     private const string RecordGradeStart = "recordGradeStart";
+    private const string AskedAt = "askedAt";
 
     private static readonly string[] PayColumns = [Columns.NationalId, Columns.GradeCode, Columns.BaseSalary];
     private static readonly string[] AccountColumns = [Columns.AccountNumber, Columns.Bank, Columns.HolderName];
@@ -120,6 +121,7 @@ public sealed class PayImport(
 
     private async Task CheckAsync(ImportBatch batch, CancellationToken ct)
     {
+        var asked = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture);
         if (await PeopleAsync(ct) is not { } people)
         {
             batch.Halt = HrCoreSilent;
@@ -133,7 +135,8 @@ public sealed class PayImport(
             var person = row.Key is null ? null : people.GetValueOrDefault(row.Key);
             row.SubjectId = person?.EmployeeId;
             contents[row.Id] = Content(row).With(
-                (RecordGrade, person?.PayGradeCode), (RecordGradeStart, person?.GradeEffectiveFrom?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)));
+                (RecordGrade, person?.PayGradeCode), (RecordGradeStart, person?.GradeEffectiveFrom?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)),
+                (AskedAt, asked));
         }
 
         var known = await ReadAsync(rows, contents, ct);
@@ -144,7 +147,7 @@ public sealed class PayImport(
             var content = contents[row.Id];
             var verdict = Repeated(row, content) ?? known.Judge(row, content);
             row.Conclude(verdict.Result, verdict.Notes);
-            if (verdict.Pay is not null)
+            if (verdict.Result == ImportRowResult.New)
                 row.Content = protection.Protect(content.ToJson());
         }
 
@@ -232,6 +235,11 @@ public sealed class PayImport(
         var profiles = (await db.EmployeePayProfiles.AsNoTracking().Where(p => employees.Contains(p.EmployeeId))
                 .Select(p => new { p.EmployeeId, p.IsActive }).ToListAsync(ct))
             .GroupBy(p => p.EmployeeId).ToDictionary(g => g.Key, g => g.Any(p => p.IsActive));
+        // A separation that was cancelled ends nothing: its settlement is cancelled with it.
+        var settled = (await db.EndOfServiceSettlements.AsNoTracking()
+                .Where(s => employees.Contains(s.EmployeeId) && s.Status != EosStatus.Cancelled)
+                .Select(s => new { s.EmployeeId, s.CreatedAt }).ToListAsync(ct))
+            .GroupBy(s => s.EmployeeId).ToDictionary(g => g.Key, g => g.Max(s => s.CreatedAt));
         var numbers = rows.Where(r => r.Part == ImportRowPart.Account)
             .Select(r => PayImportRules.ReadAccount(contents[r.Id], banks.Value).Draft?.Number).OfType<string>().Distinct().ToList();
         var open = await db.EmployeeBankAccounts.AsNoTracking()
@@ -240,11 +248,12 @@ public sealed class PayImport(
             .Select(a => new OpenAccount(a.Id, a.EmployeeId, a.Status, a.AccountKind, a.BankCode, a.AccountNumber))
             .ToListAsync(ct);
         var scale = (await scales.GradesInForceAsync(calendar.Today, ct)).ToDictionary(g => g.GradeCode, StringComparer.OrdinalIgnoreCase);
-        return new Known(profiles, open.ToLookup(a => a.EmployeeId), open.ToLookup(a => a.Number), scale, salaryRules, banks.Value);
+        return new Known(profiles, settled, open.ToLookup(a => a.EmployeeId), open.ToLookup(a => a.Number), scale, salaryRules, banks.Value);
     }
 
     private sealed record Known(
-        IReadOnlyDictionary<Guid, bool> Profiles, ILookup<Guid, OpenAccount> AccountsOf, ILookup<string, OpenAccount> AccountsNumbered,
+        IReadOnlyDictionary<Guid, bool> Profiles, IReadOnlyDictionary<Guid, DateTime> SettledAt, ILookup<Guid, OpenAccount> AccountsOf,
+        ILookup<string, OpenAccount> AccountsNumbered,
         IReadOnlyDictionary<string, PayGrade> Scale, PayProfileChangeRules SalaryRules, PayrollBankOptions Banks)
     {
         public PayVerdict Judge(ImportRow row, ImportRowContent content)
@@ -252,6 +261,10 @@ public sealed class PayImport(
             Payee? payee = null;
             if (row.SubjectId is { } id)
             {
+                // The file may wait for days: whoever left after HR.Core named him in service is not put on the payroll by his row.
+                if (SettledAt.TryGetValue(id, out var settled) && content[AskedAt] is { } asked
+                    && settled >= DateTime.Parse(asked, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind))
+                    return PayImportRules.Refused(Columns.NationalId, PayImportRules.LeftSinceTheCheck);
                 var start = content[RecordGradeStart] is { } day ? DateOnly.ParseExact(day, "yyyy-MM-dd", CultureInfo.InvariantCulture) : (DateOnly?)null;
                 var hasProfile = Profiles.TryGetValue(id, out var inForce);
                 payee = new Payee(id, content[RecordGrade], start, hasProfile, inForce);
