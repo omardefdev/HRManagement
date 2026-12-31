@@ -1,0 +1,63 @@
+@using HRManagement.SharedKernel.Imports
+@using HRManagement.SharedKernel.ViewModels
+@model ImportBatchListPage
+@* PLAN-82 (P-5): the uploaded files of a page, the newest first. A GET form, so the filters stay in the pages' links. *@
+<div class="card">
+    <div class="card-header"><h3 class="card-title mb-0">الدفعات — <span data-import-total>@Model.Batches.TotalCount</span></h3></div>
+    <div class="card-body">
+        <form asp-action="Index" method="get" class="row g-2 align-items-end">
+            @if (!ViewData.ModelState.IsValid)
+            {
+                <div class="col-12 text-danger">قيمة في التصفية غير صالحة، فلم تُطبَّق. صحّحها ثم ابحث من جديد.</div>
+            }
+            <div class="col-md-5">
+                <label for="SearchTerm" class="form-label">بحث</label>
+                <input id="SearchTerm" name="SearchTerm" value="@Model.Filter.SearchTerm" type="search" class="form-control" placeholder="رقم الدفعة أو جزء من اسم الملف" />
+            </div>
+            <div class="col-md-4">
+                <label for="Status" class="form-label">الحالة</label>
+                <select id="Status" name="Status" class="form-select">
+                    <option value="">— الكل —</option>
+                    @foreach (var status in Enum.GetValues<ImportBatchStatus>())
+                    {
+                        <option value="@status" selected="@(Model.Filter.Status == status)">@Html.HrEnumDisplay(status)</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3 d-flex gap-2">
+                <button type="submit" class="btn btn-primary">بحث</button>
+                <a asp-action="Index" class="btn btn-outline-secondary">مسح</a>
+            </div>
+        </form>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-sm table-striped mb-0">
+                <thead><tr><th>الدفعة</th><th>النوع</th><th>الملف</th><th>الحالة</th><th>الأسطر</th><th>جديد أو مُضاف</th><th>موجود</th><th>مرفوض</th><th>رفعه</th><th>في</th></tr></thead>
+                <tbody>
+                    @foreach (var line in Model.Batches.Items)
+                    {
+                        var batch = line.Batch;
+                        <tr data-import-batch="@batch.Id">
+                            <td><a asp-action="Details" asp-route-id="@batch.Id">@batch.Number</a></td>
+                            <td>@Html.HrEnumDisplay(batch.Kind)</td>
+                            <td><bdi>@batch.FileName</bdi></td>
+                            <td>@Html.HrEnumDisplay(batch.Status)</td>
+                            <td>@line.Totals.Sum(t => t.Source)</td>
+                            <td>@line.Totals.Sum(t => t.New + t.Made)</td>
+                            <td>@line.Totals.Sum(t => t.Existing)</td>
+                            <td>@line.Totals.Sum(t => t.Refused)</td>
+                            <td>@Html.HrUserName(batch.UploadedBy)</td>
+                            <td>@Html.HrDateTime(batch.CreatedAt)</td>
+                        </tr>
+                    }
+                    @if (Model.Batches.TotalCount == 0)
+                    {
+                        <tr><td colspan="10" class="text-center text-muted py-4">لا دفعات هنا</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <div class="card-footer">@await Html.PartialAsync("_HrPagination", HrPaginationModel.From(Model.Batches))</div>
+</div>

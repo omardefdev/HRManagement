@@ -1,12 +1,15 @@
 using HR.Core.Infrastructure.Data;
 using HR.Core.Infrastructure.Integration;
 using HR.Core.Infrastructure.Onboarding;
+using HR.Core.Infrastructure.Services.Establishment;
+using HR.Core.Infrastructure.Services.OrgStructure;
 using HRManagement.MessageContracts.Events;
 using HRManagement.SharedKernel.MasterData;
 using HRManagement.SharedKernel.Tenancy;
 using HRManagement.TestSupport;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
@@ -29,11 +32,15 @@ public class AgencyProvisioningTests
     private static AgencyProvisioningService CreateSvc(HRCoreDbContext db, Mock<IPublishEndpoint>? publishMock = null)
     {
         var publish = publishMock?.Object ?? Mock.Of<IPublishEndpoint>();
-        var path = new HR.Core.Infrastructure.OrgUnitPathService(db);
-        var integration = new OrgUnitIntegrationService(db, publish);
-        var orgProv = new AgencyOrgStructureProvisioner(db, path, integration);
-        return new AgencyProvisioningService(db, CreateServices(), orgProv, publish, NullLogger<AgencyProvisioningService>.Instance);
+        return new AgencyProvisioningService(db, CreateServices(), Provisioner(db, publish), publish, NullLogger<AgencyProvisioningService>.Instance);
     }
+
+    /// <summary>The provisioner as HR.Core builds it, over a test's context and publisher.</summary>
+    internal static AgencyOrgStructureProvisioner Provisioner(HRCoreDbContext db, IPublishEndpoint publish) => new(
+        db,
+        new OrgUnitIntegrationService(db, publish),
+        new OrgUnitVersionService(db, new FundedPositionVersionService(db)),
+        new HR.Core.Infrastructure.OrgUnitHierarchyCache(new MemoryCache(new MemoryCacheOptions())));
 
     [Fact]
     public void Example_manifest_loads_and_validates()

@@ -10,8 +10,8 @@ The specification is `docs/acceptance-plans/execution/PLAN-82-AGENT-PROMPT.md` (
 | Phase | Status |
 |---|---|
 | P0 start, preconditions, readings | done |
-| P1 the files, the batch, the units and the employees | next |
-| P2 the regime by two people | |
+| P1 the files, the batch, the units and the employees | done |
+| P2 the regime by two people | next |
 | P3 Payroll's file and the bank's | |
 | P4 the balances | |
 | P5 the login accounts | |
@@ -21,7 +21,18 @@ The specification is `docs/acceptance-plans/execution/PLAN-82-AGENT-PROMPT.md` (
 
 ## Exact next step
 
-P1.1: `src/Shared/HRManagement.Documents.Excel` (template, reader, limits) with `Ops082TemplateTests` and `Ops082ReaderTests`.
+P2.1: the request (`EmployeeRegimeClassificationRequest`), `ServiceRegimeRequests` (proposed by one, decided by another), its page, then the event and
+Payroll's consumer, the two forms, the older tests that post the employee's form or use «حل».
+
+## P1 — what stands
+
+- `HRManagement.Documents.Excel` (template, reader), the batch and its rows (`SharedKernel/Imports`, `ServiceDefaults/Imports`), `AgencyImport` with its
+  consumer, the pages, `IEmployeeCreated` v8 and the three consumers that know an import, P-13's two repairs.
+- Proved: the whole solution builds with warnings as errors; the unit tests of the phase and of what it touches (218); on PostgreSQL as the application
+  role 10 of 11 tests.
+- **The eleventh passes only at a normal clock.** `An_upload_of_five_thousand_rows_answers_in_less_than_eight_seconds` took 10.9 s here (reading 7.1 s,
+  storing 2.6 s) while the processor is held at 1.0 of 3.6 GHz by the firmware. The limit is unchanged: CI's runner decides.
+- The rows are stored by one statement: through the change tracker 5,000 rows were 10,000 inserts (an audit row each) and 13.6 s.
 
 ## P0 — the start
 

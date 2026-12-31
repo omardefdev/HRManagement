@@ -126,10 +126,8 @@ public sealed class Msg040ClassAPublishOrderTests
     {
         var probe = new OutboxOrderProbe();
         await using var db = new HRCoreDbContext(probe.InMemoryOptions<HRCoreDbContext>());
-        var path = new HR.Core.Infrastructure.OrgUnitPathService(db);
-        var integration = new OrgUnitIntegrationService(db, probe.Publish);
         var svc = new AgencyProvisioningService(
-            db, new ServiceCollection().BuildServiceProvider(), new AgencyOrgStructureProvisioner(db, path, integration),
+            db, new ServiceCollection().BuildServiceProvider(), AgencyProvisioningTests.Provisioner(db, probe.Publish),
             probe.Publish, NullLogger<AgencyProvisioningService>.Instance);
         var manifest = AgencyProvisioningTests.ValidManifest();
 

@@ -6,12 +6,14 @@ using HR.Core.Domain.Entities.Workflow;
 using HR.Core.Domain.Entities.Policy;
 using HRManagement.SharedKernel;
 using HRManagement.SharedKernel.Entities;
+using HRManagement.SharedKernel.Imports;
 using HRManagement.SharedKernel.Legal;
 using HRManagement.SharedKernel.Benefits;
 using HRManagement.SharedKernel.MasterData;
 using HRManagement.SharedKernel.Signatures;
 using HRManagement.SharedKernel.Tenancy;
 using HRManagement.ServiceDefaults;
+using HRManagement.ServiceDefaults.Imports;
 using HRManagement.ServiceDefaults.Signatures;
 using HR.Core.Infrastructure.Services.Attendance;
 using Microsoft.EntityFrameworkCore;
@@ -95,6 +97,10 @@ public class HRCoreDbContext : TenantAwareDbContext
     public DbSet<HRManagement.SharedKernel.Entities.EntityAuditLog> AuditLogs => Set<HRManagement.SharedKernel.Entities.EntityAuditLog>();
     public DbSet<FileReferenceOutboxMessage> FileReferenceOutbox => Set<FileReferenceOutboxMessage>();
     public DbSet<ExportJob> ExportJobs => Set<ExportJob>();
+
+    // PLAN-82 (P-5): the units and employees an agency is brought in with.
+    public DbSet<ImportBatch> ImportBatches => Set<ImportBatch>();
+    public DbSet<ImportRow> ImportRows => Set<ImportRow>();
     public DbSet<MasterDataDuplicateCase> MasterDataDuplicateCases => Set<MasterDataDuplicateCase>();
     public DbSet<WorkflowDefinition> WorkflowDefinitions => Set<WorkflowDefinition>();
     public DbSet<WorkflowInstance> WorkflowInstances => Set<WorkflowInstance>();
@@ -1395,6 +1401,7 @@ public class HRCoreDbContext : TenantAwareDbContext
         modelBuilder.ConfigureUtcDateTimeProperties();
         modelBuilder.ConfigureFileReferenceOutbox();
         modelBuilder.ConfigureExportJobs();
+        modelBuilder.ConfigureImports();
         modelBuilder.ConfigureSignatureRecords();
         modelBuilder.ConfigureTenantQueryFilters(this);
     }

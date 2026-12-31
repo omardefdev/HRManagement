@@ -28,6 +28,12 @@
 
     @await RenderSectionAsync("Styles", required: false)
 
+    @* PLAN-82 (P-5): a page whose work goes on without it reloads itself, without a script. *@
+    @if (ViewData["RefreshSeconds"] is int refreshSeconds)
+    {
+        <meta http-equiv="refresh" content="@refreshSeconds" />
+    }
+
 </head>
 
 <body class="layout-fixed sidebar-expand-lg" dir="rtl" data-lookup-base="/ui/hr-core"

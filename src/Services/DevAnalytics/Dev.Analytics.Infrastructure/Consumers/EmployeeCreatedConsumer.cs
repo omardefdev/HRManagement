@@ -42,7 +42,9 @@ public class EmployeeCreatedConsumer : IConsumer<IEmployeeCreated>
             m.NationalIdHash,
             m.EmploymentType,
             m.TenantId,
-            m.PrimaryOrgUnitId
+            m.PrimaryOrgUnitId,
+            // PLAN-82 (P-6): an imported employee counts in the headcount like any other; what is kept says that he was imported, not hired.
+            m.ImportId
         });
 
         _db.AnalyticsEvents.Add(new AnalyticsEvent

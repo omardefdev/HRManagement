@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\HR.Core.Domain\HR.Core.Domain.csproj" />
+    <ProjectReference Include="..\..\..\Shared\HRManagement.Documents.Excel\HRManagement.Documents.Excel.csproj" />
     <ProjectReference Include="..\..\..\Shared\HRManagement.MessageContracts\HRManagement.MessageContracts.csproj" />
     <ProjectReference Include="..\..\..\Shared\HRManagement.ServiceDefaults\HRManagement.ServiceDefaults.csproj" />
     <ProjectReference Include="..\..\..\Shared\HRManagement.SharedKernel\HRManagement.SharedKernel.csproj" />

@@ -1133,6 +1133,7 @@
         "type": "Project",
         "dependencies": {
           "HR.Core.Domain": "[1.0.0, )",
+          "HRManagement.Documents.Excel": "[1.0.0, )",
           "HRManagement.Integration.FileAdapters": "[1.0.0, )",
           "HRManagement.MessageContracts": "[1.0.0, )",
           "HRManagement.ServiceDefaults": "[1.0.0, )",
@@ -1245,6 +1246,13 @@
           "Microsoft.EntityFrameworkCore": "[10.0.10, )",
           "Microsoft.EntityFrameworkCore.Relational": "[10.0.10, )",
           "Npgsql.EntityFrameworkCore.PostgreSQL": "[10.0.3, )",
+          "SQLitePCLRaw.bundle_e_sqlite3": "[2.1.12, )"
+        }
+      },
+      "hrmanagement.documents.excel": {
+        "type": "Project",
+        "dependencies": {
+          "ClosedXML": "[0.105.0, )",
           "SQLitePCLRaw.bundle_e_sqlite3": "[2.1.12, )"
         }
       },

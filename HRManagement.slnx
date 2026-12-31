@@ -78,6 +78,7 @@
     <Project Path="src/Services/FileStorage/File.Storage.Web/File.Storage.Web.csproj" />
   </Folder>
   <Folder Name="/src/Shared/">
+    <Project Path="src/Shared/HRManagement.Documents.Excel/HRManagement.Documents.Excel.csproj" />
     <Project Path="src/Shared/HRManagement.Documents.QuestPdf/HRManagement.Documents.QuestPdf.csproj" />
     <Project Path="src/Shared/HRManagement.FileStorage/HRManagement.FileStorage.csproj" />
     <Project Path="src/Shared/HRManagement.Integration.Abstractions/HRManagement.Integration.Abstractions.csproj" />

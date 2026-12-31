@@ -50,6 +50,7 @@ using HRManagement.ServiceDefaults.Seeding;
 using HRManagement.Documents.QuestPdf;
 using HR.Core.Infrastructure;
 using HR.Core.Infrastructure.Consumers;
+using HR.Core.Infrastructure.Imports;
 using HR.Core.Infrastructure.Middleware;
 using HR.Core.Infrastructure.Services.Establishment;
 using HRManagement.Integration.FileAdapters;
@@ -315,6 +316,7 @@ builder.Services.AddHrPolicyEngine();
 builder.Services.AddHrOrgStructure();
 builder.Services.AddHrLegislationRegister();
 builder.Services.AddHrServiceRegimes();
+builder.Services.AddAgencyImport();
 builder.Services.AddHrCodeGenerationEngine(builder.Configuration, builder.Environment);
 // PLAN-37: HR.Core uses its in-process policy orchestrator and code generator; it registers no HTTP client to itself.
 builder.Services.AddOrganizationBranding(builder.Configuration);

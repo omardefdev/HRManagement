@@ -7,6 +7,7 @@
     // is not shown to a branch user (read from the claims, no query). The links that were here before are left as they were.
     var canManageDelegations = (await Authz.AuthorizeAsync(User, HRManagement.ServiceDefaults.HrManagementPolicies.ManageDelegations)).Succeeded;
     var canWriteHrCore = (await Authz.AuthorizeAsync(User, HRManagement.ServiceDefaults.HrManagementPolicies.HrCoreWrite)).Succeeded;
+    var canApproveHrCore = (await Authz.AuthorizeAsync(User, HRManagement.ServiceDefaults.HrManagementPolicies.HrCoreApprove)).Succeeded;
     var isCentral = HRManagement.ServiceDefaults.HrOrgScopeVisibility.GetScopeClaimResult(User).Kind == HRManagement.ServiceDefaults.OrgScopeClaimKind.NotScoped;
     // PLAN-84 (P-8): a policy author or approver who holds no HR.Core role enters from outside the door; he is shown his pages only.
     var passesDoor = (await Authz.AuthorizeAsync(User, HRManagement.ServiceDefaults.HrManagementPolicies.ModuleHrCore)).Succeeded;
@@ -160,8 +161,9 @@
     {
         <li class="nav-item"><a asp-controller="CodePolicies" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-barcode"></i><p>سياسات الترميز</p></a></li>
     }
-    @if (canWriteHrCore && isCentral)
+    @if (canApproveHrCore && isCentral)
     {
+        @* PLAN-82 (P-5): the writer uploads, the approver applies; whoever only reads HR.Core gets no import. *@
         <li class="nav-item"><a asp-controller="DataImport" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-file-import"></i><p>استيراد البيانات الأولية</p></a></li>
     }
     <li class="nav-item"><a asp-controller="ServiceRegimeExceptions" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-scale-unbalanced"></i><p>استثناءات نظام الخدمة</p></a></li>

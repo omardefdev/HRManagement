@@ -1,0 +1,78 @@
+@using HRManagement.SharedKernel.Imports
+@using HRManagement.SharedKernel.ViewModels
+@model ImportRowsPage
+@* PLAN-82 (P-5): the report — a page of a batch's rows with each one's reasons. No row's content is shown. *@
+<div class="card">
+    <div class="card-header"><h3 class="card-title mb-0">الأسطر — <span data-import-rows-total>@Model.Rows.TotalCount</span></h3></div>
+    <div class="card-body">
+        <form asp-action="Details" asp-route-id="@ViewContext.RouteData.Values["id"]" method="get" class="row g-2 align-items-end">
+            @if (!ViewData.ModelState.IsValid)
+            {
+                <div class="col-12 text-danger">قيمة في التصفية غير صالحة، فلم تُطبَّق. صحّحها ثم ابحث من جديد.</div>
+            }
+            <div class="col-md-4">
+                <label for="SearchTerm" class="form-label">بحث</label>
+                <input id="SearchTerm" name="SearchTerm" value="@Model.Filter.SearchTerm" type="search" class="form-control" placeholder="@Model.SearchHint" />
+            </div>
+            @if (Model.Parts.Count > 1)
+            {
+                <div class="col-md-3">
+                    <label for="Part" class="form-label">الورقة</label>
+                    <select id="Part" name="Part" class="form-select">
+                        <option value="">— الكل —</option>
+                        @foreach (var part in Model.Parts)
+                        {
+                            <option value="@part" selected="@(Model.Filter.Part == part)">@Html.HrEnumDisplay(part)</option>
+                        }
+                    </select>
+                </div>
+            }
+            <div class="col-md-3">
+                <label for="Result" class="form-label">النتيجة</label>
+                <select id="Result" name="Result" class="form-select">
+                    <option value="">— الكل —</option>
+                    @foreach (var result in Enum.GetValues<ImportRowResult>())
+                    {
+                        <option value="@result" selected="@(Model.Filter.Result == result)">@Html.HrEnumDisplay(result)</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2 d-flex gap-2">
+                <button type="submit" class="btn btn-primary">بحث</button>
+                <a asp-action="Details" asp-route-id="@ViewContext.RouteData.Values["id"]" class="btn btn-outline-secondary">مسح</a>
+            </div>
+        </form>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-sm table-striped mb-0">
+                <thead><tr><th>الورقة</th><th>السطر</th><th>الرمز أو آخر الرقم</th><th>النتيجة</th><th>العمود والسبب</th></tr></thead>
+                <tbody>
+                    @foreach (var row in Model.Rows.Items)
+                    {
+                        <tr data-import-row="@row.Number" data-import-result="@row.Result">
+                            <td>@Html.HrEnumDisplay(row.Part)</td>
+                            <td>@row.Number</td>
+                            <td><bdi>@(row.KeyShown ?? "—")</bdi></td>
+                            <td>@Html.HrEnumDisplay(row.Result)</td>
+                            <td>
+                                @foreach (var note in row.GetNotes())
+                                {
+                                    <div class="@(note.Warning ? "text-muted" : "text-danger")">
+                                        @if (note.Column is not null) { <strong>@note.Column:</strong> }
+                                        @(note.Warning ? "تنبيه — " : string.Empty)@note.Text
+                                    </div>
+                                }
+                            </td>
+                        </tr>
+                    }
+                    @if (Model.Rows.TotalCount == 0)
+                    {
+                        <tr><td colspan="5" class="text-center text-muted py-4">لا أسطر بهذه التصفية</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <div class="card-footer">@await Html.PartialAsync("_HrPagination", HrPaginationModel.From(Model.Rows))</div>
+</div>

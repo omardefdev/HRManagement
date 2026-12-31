@@ -30,6 +30,8 @@ public static class GatewayHrCoreActionPolicies
         new("PolicyTemplates", "PublishFromUi", HrManagementPolicies.PolicyApprover, "PLAN-47"),
         // PLAN-63 (§4): the rehire review, recorded by an hr-management-approver himself on the employee's page.
         new("Employees", "RecordRehireReview", HrManagementPolicies.HrManagementApprove, "PLAN-63"),
+        // PLAN-82 (P-5): an import is applied by a second person, who need not be a writer of HR.Core.
+        new("DataImport", "Apply", HrManagementPolicies.HrManagementApprove, "PLAN-82"),
     ];
 
     public static readonly IReadOnlyList<ApiRow> ApiRows =

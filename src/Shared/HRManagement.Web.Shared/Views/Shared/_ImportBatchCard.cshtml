@@ -1,0 +1,82 @@
+@using HRManagement.SharedKernel.Imports
+@model ImportBatchPage
+@{
+    var batch = Model.Batch;
+}
+@* PLAN-82 (P-5): a batch's facts and its numbers. The page that shows it sets ViewData["RefreshSeconds"] from the model. *@
+<div class="card" data-import-batch="@batch.Id" data-import-status="@batch.Status">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h3 class="card-title mb-0">الدفعة @batch.Number — @Html.HrEnumDisplay(batch.Kind)</h3>
+        <span class="badge bg-secondary fs-6">@Html.HrEnumDisplay(batch.Status)</span>
+    </div>
+    <div class="card-body">
+        @if (batch.Halt is not null)
+        {
+            <div class="alert alert-warning">@batch.Halt</div>
+        }
+        else if (Model.StandsStill)
+        {
+            <div class="alert alert-warning">لم تتحرّك الدفعة منذ دقائق. اضغط «متابعة» لإعادة الخطوة.</div>
+        }
+        else if (batch.IsMoving)
+        {
+            <div class="alert alert-info">العمل جارٍ، وتُحدَّث هذه الصفحة وحدها كل خمس ثوانٍ.</div>
+        }
+        <dl class="row mb-0">
+            <dt class="col-sm-2">الملف</dt>
+            <dd class="col-sm-4"><bdi>@batch.FileName</bdi> (@((batch.FileSize + 1023) / 1024) ك.ب)</dd>
+            <dt class="col-sm-2">رفعه</dt>
+            <dd class="col-sm-4">@Html.HrUserName(batch.UploadedBy) — @Html.HrDateTime(batch.CreatedAt)</dd>
+            <dt class="col-sm-2">بصمة الملف</dt>
+            <dd class="col-sm-10"><code dir="ltr">@batch.FileSha256</code></dd>
+            @if (batch.Reference is not null)
+            {
+                <dt class="col-sm-2">مرجع كتاب المصرف</dt>
+                <dd class="col-sm-10"><bdi>@batch.Reference</bdi></dd>
+            }
+            @if (batch.AppliedBy is not null)
+            {
+                <dt class="col-sm-2">طبّقه</dt>
+                <dd class="col-sm-4">@Html.HrUserName(batch.AppliedBy) — @Html.HrDateTime(batch.ApplyStartedAt)</dd>
+            }
+            @if (batch.CancelledBy is not null)
+            {
+                <dt class="col-sm-2">ألغاه</dt>
+                <dd class="col-sm-4">@Html.HrUserName(batch.CancelledBy) — @Html.HrDateTime(batch.EndedAt)</dd>
+            }
+            <dt class="col-sm-2">آخر حركة</dt>
+            <dd class="col-sm-4">@Html.HrDateTime(batch.LastMovedAt)</dd>
+        </dl>
+        @if (batch.FileNotes is not null)
+        {
+            <ul class="text-muted mt-2 mb-0">
+                @foreach (var note in batch.FileNotes.Split('\n'))
+                {
+                    <li>@note</li>
+                }
+            </ul>
+        }
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-sm mb-0">
+                <thead><tr><th>الورقة</th><th>في الملف</th><th>جديد</th><th>أُضيف</th><th>موجود</th><th>مرفوض</th><th>بانتظار الموظف</th><th>لم يُفحص</th></tr></thead>
+                <tbody>
+                    @foreach (var part in Model.Line.Totals)
+                    {
+                        <tr data-import-part="@part.Part">
+                            <td>@Html.HrEnumDisplay(part.Part)</td>
+                            <td>@part.Source</td>
+                            <td>@part.New</td>
+                            <td>@part.Made</td>
+                            <td>@part.Existing</td>
+                            <td>@part.Refused</td>
+                            <td>@part.Waiting</td>
+                            <td>@part.Unchecked</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
