@@ -1,0 +1,11 @@
+name|الجهة الافتراضية
+roots|0
+workflows|12
+policies|9
+regimes|3
+grades|10
+jobs|0
+unclassified|7
+scales|0
+framework|0
+leave|8

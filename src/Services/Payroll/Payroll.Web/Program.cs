@@ -95,7 +95,7 @@ builder.AddArcCriticality();
 builder.AddArcReference();
 builder.AddHrLocalization();
 
-builder.Services.AddHrQuestPdfDocuments();
+builder.Services.AddHrQuestPdfDocuments(builder.Configuration["Organization:Name"]);
 builder.Services.AddControllersWithViews()
     .AddHrModuleAuthorizeFilter(HrManagementPolicies.ModulePayroll, HrManagementPolicies.PayrollWrite)
     // PLAN-53 (§2 rule 3): the branch scope of the salary change requests and of the pay profiles (a foreign id is 404 before the action).

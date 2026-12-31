@@ -28,7 +28,7 @@ public sealed class BankConfirmationsController(ImportBatches batches, BankFileI
     [HttpPost, ValidateAntiForgeryToken]
     [Authorize(Policy = HrManagementPolicies.PayrollApprove)]
     public Task<IActionResult> Upload(IFormFile? file, string? reference, CancellationToken ct) =>
-        UploadedAsync(file, (kept, workbook) => import.UploadAsync(kept, workbook, reference, Me, ct), ct);
+        UploadedAsync(file, (kept, workbook) => import.UploadAsync(kept, workbook, reference, Actor, ct), ct);
 
     public async Task<IActionResult> Details(Guid id, ImportRowFilter filter, CancellationToken ct)
     {
@@ -43,7 +43,7 @@ public sealed class BankConfirmationsController(ImportBatches batches, BankFileI
     [Authorize(Policy = HrManagementPolicies.PayrollApprove)]
     public Task<IActionResult> Confirm(Guid id, CancellationToken ct) => ActAsync(id, async () =>
     {
-        var refusal = await Batches.StartApplyingAsync(id, Me, ct, uploaderMay: true);
+        var refusal = await Batches.StartApplyingAsync(id, Actor, ct, uploaderMay: true);
         if (refusal is null)
             EmployeeBankAccountHttp.AuditFile(HttpContext, id);
         return refusal;

@@ -72,7 +72,7 @@ public sealed class ImportBatches(DbContext db, IPublishEndpoint publish, string
     /// applied the upload is refused.
     /// </summary>
     public async Task<ImportUpload> UploadAsync(
-        ImportBatchKind kind, ImportFile file, IReadOnlyList<string> fileNotes, string? reference, Guid? uploader,
+        ImportBatchKind kind, ImportFile file, IReadOnlyList<string> fileNotes, string? reference, ImportActor? uploader,
         IReadOnlyList<ImportRow> rows, CancellationToken ct)
     {
         if (uploader is not { } by)
@@ -89,7 +89,7 @@ public sealed class ImportBatches(DbContext db, IPublishEndpoint publish, string
                 {
                     if (open.Status == ImportBatchStatus.Applying)
                         return new ImportUpload(null, $"تُطبَّق الآن الدفعة رقم {open.Number}. انتظر انتهاءها أو ألغها، ثم ارفع الملف.");
-                    await EndAsync(open, ImportBatchStatus.Cancelled, by, token);
+                    await EndAsync(open, ImportBatchStatus.Cancelled, by.Id, token);
                     // The index allows one open batch: the old one is closed before the new one is written.
                     await db.SaveChangesAsync(token);
                     cancelled = open.Number;
@@ -106,7 +106,8 @@ public sealed class ImportBatches(DbContext db, IPublishEndpoint publish, string
                     FileSha256 = file.Sha256,
                     FileNotes = notes.Length switch { 0 => null, > 2000 => notes[..2000], _ => notes },
                     Reference = reference,
-                    UploadedBy = by,
+                    UploadedBy = by.Id,
+                    UploadedByName = by.Name,
                     LastMovedAt = now
                 };
                 Batches.Add(batch);
@@ -127,7 +128,7 @@ public sealed class ImportBatches(DbContext db, IPublishEndpoint publish, string
     /// The second person's word: the application starts. The sentence that refuses it, or null. <paramref name="uploaderMay"/> is for a bank's
     /// file alone, whose rows each have their own first person.
     /// </summary>
-    public async Task<string?> StartApplyingAsync(Guid batchId, Guid? applier, CancellationToken ct, bool uploaderMay = false)
+    public async Task<string?> StartApplyingAsync(Guid batchId, ImportActor? applier, CancellationToken ct, bool uploaderMay = false)
     {
         if (applier is not { } by)
             return NobodyMessage;
@@ -135,10 +136,11 @@ public sealed class ImportBatches(DbContext db, IPublishEndpoint publish, string
         {
             if (await HoldAsync(batchId, token) is not { Status: ImportBatchStatus.Ready } batch)
                 return NotReadyMessage;
-            if (!uploaderMay && batch.UploadedBy == by)
+            if (!uploaderMay && batch.UploadedBy == by.Id)
                 return OwnFileMessage;
             batch.Status = ImportBatchStatus.Applying;
-            batch.AppliedBy = by;
+            batch.AppliedBy = by.Id;
+            batch.AppliedByName = by.Name;
             batch.ApplyStartedAt = batch.LastMovedAt = DateTime.UtcNow;
             await RequestStepAsync(batch.Id, token);
             await db.SaveChangesAsync(token);

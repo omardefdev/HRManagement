@@ -38,6 +38,10 @@
             <button type="submit" class="btn btn-outline-danger">إلغاء</button>
         </form>
     }
+    @if (batch.Status == ImportBatchStatus.Applied)
+    {
+        <a asp-action="Reconciliation" asp-route-id="@batch.Id" class="btn btn-primary">المطابقة والتوقيع</a>
+    }
     @if (refused > 0)
     {
         <a asp-action="Refused" asp-route-id="@batch.Id" class="btn btn-outline-primary">تنزيل المرفوض</a>

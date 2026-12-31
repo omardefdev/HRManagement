@@ -31,7 +31,7 @@ public sealed class PayImportsController(ImportBatches batches, PayImport import
     [HttpPost, ValidateAntiForgeryToken]
     [Authorize(Policy = HrManagementPolicies.PayrollProcess)]
     public Task<IActionResult> Upload(IFormFile? file, CancellationToken ct) =>
-        UploadedAsync(file, (kept, workbook) => import.UploadAsync(kept, workbook, Me, ct), ct);
+        UploadedAsync(file, (kept, workbook) => import.UploadAsync(kept, workbook, Actor, ct), ct);
 
     public async Task<IActionResult> Details(Guid id, ImportRowFilter filter, CancellationToken ct)
     {
@@ -47,7 +47,7 @@ public sealed class PayImportsController(ImportBatches batches, PayImport import
     [Authorize(Policy = HrManagementPolicies.PayrollApprove)]
     public Task<IActionResult> Apply(Guid id, CancellationToken ct) => ActAsync(id, async () =>
         await Batches.Rows.AnyAsync(r => r.BatchId == id && r.Result == ImportRowResult.New, ct)
-            ? await Batches.StartApplyingAsync(id, Me, ct)
+            ? await Batches.StartApplyingAsync(id, Actor, ct)
             : NothingReady, "بدأ التطبيق.", ct);
 
     [HttpPost, ValidateAntiForgeryToken]

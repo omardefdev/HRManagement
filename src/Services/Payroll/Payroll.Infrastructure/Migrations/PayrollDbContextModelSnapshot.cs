@@ -319,6 +319,10 @@ namespace Payroll.Infrastructure.Migrations
                     b.Property<Guid?>("AppliedBy")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("AppliedByName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<DateTime?>("ApplyStartedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -382,6 +386,10 @@ namespace Payroll.Infrastructure.Migrations
 
                     b.Property<Guid>("UploadedBy")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("UploadedByName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
 
                     b.HasKey("Id");
 

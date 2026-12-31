@@ -111,7 +111,7 @@ builder.AddLegalSignatures();
 builder.AddHrLocalization();
 builder.Services.AddWorkflowEngine();
 
-builder.Services.AddHrQuestPdfDocuments();
+builder.Services.AddHrQuestPdfDocuments(builder.Configuration["Organization:Name"]);
 // HCM-031: culture-invariant decimals from number inputs (the default request culture ar-SY uses «٫»).
 builder.Services.AddControllersWithViews(options =>
     {
@@ -238,6 +238,8 @@ builder.Services.AddScoped<HR.Core.Infrastructure.Services.Recruitment.Recruitme
 builder.Services.AddScoped<HR.Core.Infrastructure.Services.Recruitment.RecruitmentOfferService>();
 // HCM-027 (E2): Payroll grade bounds over S2S; UnavailablePayrollGradeLookup when Integration:PayrollBaseUrl is empty.
 HR.Core.Infrastructure.Integration.PayrollGradeLookupExtensions.AddPayrollGradeLookup(builder.Services, builder.Configuration);
+// PLAN-82 (P-11): what Payroll and HR.Contracts received of an import.
+HR.Core.Infrastructure.Integration.AgencyPresenceClientExtensions.AddAgencyPresenceClient(builder.Services, builder.Configuration);
 // HCM-030 (E2/E6): candidate documents relayed to File.Storage (S2S, scope file-storage.service-upload).
 HR.Core.Web.Services.CandidateDocumentUploadClientExtensions.AddCandidateDocumentUploadClient(builder.Services, builder.Configuration);
 builder.Services.AddScoped<HR.Core.Web.Services.CandidateDocumentService>();

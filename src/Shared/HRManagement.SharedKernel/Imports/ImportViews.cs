@@ -55,6 +55,9 @@ public sealed record ImportCount(Guid BatchId, ImportRowPart Part, ImportRowResu
 /// <summary>The numbers of one part. New and made are one thing at two moments: source = new + existing + refused + waiting.</summary>
 public sealed record ImportPartTotals(ImportRowPart Part, int Source, int New, int Made, int Existing, int Refused, int Waiting, int Unchecked)
 {
+    /// <summary>Nothing of the file is unaccounted for: what came in, what was there and what was refused are the whole of it.</summary>
+    public bool AddsUp => Source == New + Made + Existing + Refused + Waiting;
+
     public static IReadOnlyList<ImportPartTotals> From(IEnumerable<ImportCount> counts) =>
         [.. counts.GroupBy(c => c.Part).OrderBy(g => g.Key).Select(g =>
         {

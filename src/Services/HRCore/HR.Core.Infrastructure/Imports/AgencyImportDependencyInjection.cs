@@ -16,6 +16,7 @@ public static class AgencyImportDependencyInjection
         services.AddScoped<AgencyReferenceReader>();
         services.AddScoped<AgencyImport>();
         services.AddScoped<AgencyImportTemplate>();
+        services.AddScoped<AgencyReconciliations>();
         return services;
     }
 }

@@ -15,6 +15,6 @@
     window.hrOrganization = {
         name: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(org.Name)),
         shortName: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(org.ShortName)),
-        logoUrl: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(org.LogoUrl ?? ""))
+        logoUrl: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(OrganizationBrandingSanitizer.LogoPath(org.LogoUrl) ?? ""))
     };
 </script>

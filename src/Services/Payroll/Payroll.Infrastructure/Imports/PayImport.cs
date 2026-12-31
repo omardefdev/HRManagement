@@ -56,7 +56,7 @@ public sealed class PayImport(
     /// <summary>What a batch's salaries are found under in the changes of pay.</summary>
     public static string Reference(ImportBatch batch) => $"استيراد الجهة — الدفعة {batch.Number}";
 
-    public async Task<ImportUpload> UploadAsync(ImportFile file, ExcelReadResult workbook, Guid? uploader, CancellationToken ct)
+    public async Task<ImportUpload> UploadAsync(ImportFile file, ExcelReadResult workbook, ImportActor? uploader, CancellationToken ct)
     {
         if (workbook.Refusal is { } refusal)
             return new ImportUpload(null, refusal);

@@ -126,6 +126,61 @@ namespace HR.Core.Infrastructure.Migrations
                     b.ToTable("ActiveSanctions");
                 });
 
+            modelBuilder.Entity("HR.Core.Domain.Entities.AgencyImportSignature", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BatchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("Matched")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("Numbers")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("SignedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("SignedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("SignerName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("SignerRole")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BatchId");
+
+                    b.HasIndex("TenantId", "BatchId")
+                        .IsUnique();
+
+                    b.ToTable("AgencyImportSignatures");
+                });
+
             modelBuilder.Entity("HR.Core.Domain.Entities.ApprovalRequest", b =>
                 {
                     b.Property<Guid>("Id")
@@ -7067,6 +7122,10 @@ namespace HR.Core.Infrastructure.Migrations
                     b.Property<Guid?>("AppliedBy")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("AppliedByName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<DateTime?>("ApplyStartedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -7130,6 +7189,10 @@ namespace HR.Core.Infrastructure.Migrations
 
                     b.Property<Guid>("UploadedBy")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("UploadedByName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
 
                     b.HasKey("Id");
 
@@ -8204,6 +8267,15 @@ namespace HR.Core.Infrastructure.Migrations
                     b.HasIndex("Created");
 
                     b.ToTable("OutboxState");
+                });
+
+            modelBuilder.Entity("HR.Core.Domain.Entities.AgencyImportSignature", b =>
+                {
+                    b.HasOne("HRManagement.SharedKernel.Imports.ImportBatch", null)
+                        .WithMany()
+                        .HasForeignKey("BatchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("HR.Core.Domain.Entities.ApprovalStep", b =>

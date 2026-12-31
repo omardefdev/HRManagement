@@ -123,6 +123,9 @@ services:
       RateLimiting__PermitLimitPerMinute: "300"
       RateLimiting__AuthenticatedPermitLimitPerMinute: "600"
       RateLimiting__ExemptStaticAssets: "true"
+    # PLAN-82 (P-12): the agency's logo, served at /branding/<file>; remote-deploy.sh makes the folder.
+    volumes:
+      - ${HRM_HOME:-/opt/hrm}/shared/branding:/var/hrm/branding:ro
     healthcheck: *vps-app-healthcheck
     deploy:
       resources:

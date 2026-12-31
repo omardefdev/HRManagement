@@ -16,14 +16,14 @@ restart of the session (P-2).
 | P3 Payroll's file and the bank's | done |
 | P4 the balances | done |
 | P5 the login accounts | done |
-| P6 the reconciliation and the first setup | |
+| P6 the reconciliation and the first setup | done |
 | P7 acceptance class, older tests, review, stack | |
 | P8 release, push, server, merge | |
 
 ## Exact next step
 
-P6: the reconciliation and the first setup (P-11, P-12): the page and PDF with the HR director's signature, the agency's name and logo, the setup script
-and the runbook. Read the two rows of the prompt again first (lines 217 and 218), then P-14.
+P7: the older tests and pinned lists, then the acceptance class AC-OPS-82a..f with its CI job, one independent review, the images and one stack. Read
+the rows P-14 to P-17 of the prompt again first (lines 220 to 223) and P7's text (from line 320). Free the disk to 15 GB before the images (P-2).
 
 - Checks that save time here: `dotnet format whitespace . --folder --verify-no-changes --include <files>` (11 s); the whole solution builds in 1 to
   2 minutes at the machine's present clock. A run of the unit suite rewrites `testdata/*/out/*`: restore them before each commit.
@@ -31,6 +31,20 @@ and the runbook. Read the two rows of the prompt again first (lines 217 and 218)
 - A build that fails with Razor errors in files nobody touched is the shared compiler's stale state: build with `-p:UseSharedCompilation=false`.
 
 - **Run the whole architecture suite at each phase's end** (485 tests, one minute): the filtered runs of P1 to P3 missed the text guard's findings.
+
+## P6 — what stands
+
+- «المطابقة والتوقيع» on an applied batch: what the file held beside what Payroll and Contracts answer about the same people (`POST
+  api/internal/agency-import/presence` in each, the caller `svc-hr-core` alone), the missing named with what they lack, and a PDF. The signature is one
+  row a batch, kept with the numbers it was given on; never the uploader's, never a delegate's; a note is asked for when the numbers do not agree.
+- The agency's name and logo on every page and official document; the first start names the default agency from `Organization:Name`, and each later one too.
+- `scripts/ops082-first-agency.ps1` (three keys, the logo, the deployment, then what is ready; `-CheckOnly` reads alone) and the guide
+  `docs/runbooks/agency-import.md`; `docs/PILOT_DEPLOYMENT.md` points to both.
+- Proved: the whole solution with warnings as errors; the whole architecture suite (485); 1,199 unit tests of the phase and what it touches (three guards
+  failed first and pass after the repair: a name shared with the applier's method, a balance built outside the ledger in a test, a word of a comment);
+  the 24 integration tests of `Ops082*`, the 5,000-row one among them now. The setup script's writing part was tried against a stand-in server.
+- Not yet done, for P7 and P8: the readiness queries on a real database, the logo served by the gateway, any of the pages in a browser. The new tables
+  (`AgencyImportSignatures` among them) in the classification document and its tests; the new scope in the trust inventory and the realm's files.
 
 ## P5 — what stands
 

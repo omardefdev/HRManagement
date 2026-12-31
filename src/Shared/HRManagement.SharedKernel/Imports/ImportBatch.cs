@@ -39,6 +39,12 @@ public enum ImportBatchStatus
     Cancelled = 5
 }
 
+/// <summary>Who does something to a batch: the user's id, and the name his session gives him.</summary>
+public sealed record ImportActor(Guid Id, string? Name)
+{
+    public const int NameMaxLength = 200;
+}
+
 /// <summary>
 /// PLAN-82 (P-5): one uploaded file. The file itself is not kept: its name without a path, its size and its SHA-256 are, and its rows'
 /// content as protected text until the batch ends (<see cref="ImportRow.Content"/>). Who uploaded and who applied are two people.
@@ -73,7 +79,14 @@ public class ImportBatch : AuditableEntity
 
     public Guid UploadedBy { get; set; }
 
+    /// <summary>The two people's names as their sessions gave them, for the printed reconciliation (P-11).</summary>
+    [MaxLength(ImportActor.NameMaxLength)]
+    public string? UploadedByName { get; set; }
+
     public Guid? AppliedBy { get; set; }
+
+    [MaxLength(ImportActor.NameMaxLength)]
+    public string? AppliedByName { get; set; }
 
     /// <summary>When the second person started the application.</summary>
     public DateTime? ApplyStartedAt { get; set; }

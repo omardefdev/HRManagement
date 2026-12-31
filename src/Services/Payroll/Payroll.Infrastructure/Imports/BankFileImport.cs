@@ -37,7 +37,7 @@ public sealed class BankFileImport(
 
     public static string NumberTwice(int first) => $"رقم الحساب مكرّر: ورد في السطر {first}.";
 
-    public async Task<ImportUpload> UploadAsync(ImportFile file, ExcelReadResult workbook, string? reference, Guid? uploader, CancellationToken ct)
+    public async Task<ImportUpload> UploadAsync(ImportFile file, ExcelReadResult workbook, string? reference, ImportActor? uploader, CancellationToken ct)
     {
         var letter = reference?.Trim();
         if (string.IsNullOrEmpty(letter))

@@ -57,7 +57,7 @@ internal sealed class Ops082CoreHost : IAsyncDisposable
         services.AddSingleton<ArabicNameNormalizationInterceptor>();
         services.AddSingleton<EmployeePiiProtectionInterceptor>();
         services.AddSingleton<EmployeePiiMaterializationInterceptor>();
-        services.AddDbContext<HRCoreDbContext>((sp, o) => o.UseNpgsql(app).AddInterceptors(
+        services.AddDbContext<HRCoreDbContext>((sp, o) => o.UseHrDatabaseProvider(app, typeof(HRCoreDbContext).Assembly.GetName().Name!).AddInterceptors(
             sp.GetRequiredService<AuditSaveChangesInterceptor>(),
             sp.GetRequiredService<TenantIdStampInterceptor>(),
             sp.GetRequiredService<NpgsqlTenantSessionInterceptor>(),
@@ -148,10 +148,10 @@ internal sealed class Ops082CoreHost : IAsyncDisposable
         InScopeAsync(sp => work(sp.GetRequiredService<HRCoreDbContext>()), agency);
 
     public Task<ImportUpload> UploadAsync(ExcelReadResult workbook, Guid? uploader = null) =>
-        InScopeAsync(sp => sp.GetRequiredService<AgencyImport>().UploadAsync(new ImportFile("agency.xlsx", 1, new string('0', 64)), workbook, uploader ?? Uploader, default));
+        InScopeAsync(sp => sp.GetRequiredService<AgencyImport>().UploadAsync(new ImportFile("agency.xlsx", 1, new string('0', 64)), workbook, new ImportActor(uploader ?? Uploader, "رافع الاختبار"), default));
 
     public Task<string?> ApplyAsync(Guid batch, Guid? applier = null) =>
-        InScopeAsync(sp => sp.GetRequiredService<ImportBatches>().StartApplyingAsync(batch, applier ?? Applier, default));
+        InScopeAsync(sp => sp.GetRequiredService<ImportBatches>().StartApplyingAsync(batch, new ImportActor(applier ?? Applier, "مطبّق الاختبار"), default));
 
     public Task StepAsync(Guid batch) => InScopeAsync(async sp =>
     {

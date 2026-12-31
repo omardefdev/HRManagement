@@ -116,7 +116,7 @@ public sealed class ServiceRegimeRequests(
                 return OwnRequestMessage;
             if (!approve && string.IsNullOrWhiteSpace(note))
                 return NoteRequiredMessage;
-            if (approve && await ApplyAsync(request, decider, token) is { } refusal)
+            if (approve && await ApplyRequestAsync(request, decider, token) is { } refusal)
                 return refusal;
 
             request.Status = approve ? RegimeRequestStatus.Approved : RegimeRequestStatus.Returned;
@@ -127,7 +127,7 @@ public sealed class ServiceRegimeRequests(
         }, ct);
 
     [StagesOutboxMessages]
-    private async Task<string?> ApplyAsync(EmployeeRegimeClassificationRequest request, Guid decider, CancellationToken ct)
+    private async Task<string?> ApplyRequestAsync(EmployeeRegimeClassificationRequest request, Guid decider, CancellationToken ct)
     {
         var records = await db.EmploymentRecords.Where(r => r.EmployeeId == request.EmployeeId && r.EndDate == null).ToListAsync(ct);
         var record = records.FirstOrDefault(r => r.Id == request.EmploymentRecordId);

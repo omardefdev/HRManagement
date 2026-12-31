@@ -38,7 +38,7 @@ public sealed class AgencyImport(
     public static string Reference(ImportBatch batch) => $"استيراد — الدفعة {batch.Number}";
 
     /// <summary>The upload of a read workbook: its rows stored as protected text, its check asked for.</summary>
-    public async Task<ImportUpload> UploadAsync(ImportFile file, ExcelReadResult workbook, Guid? uploader, CancellationToken ct)
+    public async Task<ImportUpload> UploadAsync(ImportFile file, ExcelReadResult workbook, ImportActor? uploader, CancellationToken ct)
     {
         if (workbook.Refusal is { } refusal)
             return new ImportUpload(null, refusal);

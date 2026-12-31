@@ -119,7 +119,9 @@ public partial class ProductionWiringMatrixTests
             // HrCoreInternalS2S, now Payroll alone.
             "ServicePolicies.HrCoreActiveRegimeS2S",
             // PLAN-77: an employee's status, for IDCard only, before it issues or replaces a card.
-            "ServicePolicies.HrCoreEmployeeStatusS2S"
+            "ServicePolicies.HrCoreEmployeeStatusS2S",
+            // PLAN-82: what Payroll and HR.Contracts received of an imported batch, for HR.Core's reconciliation only.
+            "ServicePolicies.PayrollAgencyImportS2S", "ServicePolicies.ContractsAgencyImportS2S"
         };
         var allClients = ServiceClientIds.All.Append(ServiceClientIds.Gateway).ToArray();
         var problems = new List<string>();

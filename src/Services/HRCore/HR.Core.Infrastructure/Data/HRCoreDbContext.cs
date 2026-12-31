@@ -101,6 +101,7 @@ public class HRCoreDbContext : TenantAwareDbContext
     // PLAN-82 (P-5): the units and employees an agency is brought in with.
     public DbSet<ImportBatch> ImportBatches => Set<ImportBatch>();
     public DbSet<ImportRow> ImportRows => Set<ImportRow>();
+    public DbSet<AgencyImportSignature> AgencyImportSignatures => Set<AgencyImportSignature>();
     public DbSet<MasterDataDuplicateCase> MasterDataDuplicateCases => Set<MasterDataDuplicateCase>();
     public DbSet<WorkflowDefinition> WorkflowDefinitions => Set<WorkflowDefinition>();
     public DbSet<WorkflowInstance> WorkflowInstances => Set<WorkflowInstance>();
@@ -1406,6 +1407,13 @@ public class HRCoreDbContext : TenantAwareDbContext
         modelBuilder.ConfigureFileReferenceOutbox();
         modelBuilder.ConfigureExportJobs();
         modelBuilder.ConfigureImports();
+        modelBuilder.Entity<AgencyImportSignature>(entity =>
+        {
+            // A batch is signed once: the index settles two signatures of one moment.
+            entity.HasIndex(s => new { s.TenantId, s.BatchId }).IsUnique();
+            entity.HasOne<ImportBatch>().WithMany().HasForeignKey(s => s.BatchId).OnDelete(DeleteBehavior.Restrict);
+            entity.Property(s => s.Numbers).HasColumnType("text");
+        });
         modelBuilder.ConfigureSignatureRecords();
         modelBuilder.ConfigureTenantQueryFilters(this);
     }

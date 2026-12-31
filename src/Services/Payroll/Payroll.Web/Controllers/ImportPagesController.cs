@@ -16,6 +16,8 @@ public abstract class ImportPagesController(ImportBatches batches, IConfiguratio
 
     protected Guid? Me => ServerAssignedIdentity.ResolveActorEmployeeId(User);
 
+    protected ImportActor? Actor => ServerAssignedIdentity.ResolveImportActor(User);
+
     protected async Task<ImportBatchListPage> ListAsync(ImportBatchFilter filter, CancellationToken ct)
     {
         await Batches.EndForgottenAsync(kind, ct);

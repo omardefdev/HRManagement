@@ -1,7 +1,11 @@
+using HR.Core.Infrastructure.Data;
 using HR.Core.Infrastructure.Imports;
+using HR.Core.Web.Models;
+using HR.Core.Web.Services;
 using HRManagement.Documents.Excel;
 using HRManagement.ServiceDefaults;
 using HRManagement.ServiceDefaults.Imports;
+using HRManagement.ServiceDefaults.Localization;
 using HRManagement.SharedKernel.Imports;
 using HRManagement.SharedKernel.Localization;
 using Microsoft.AspNetCore.Authorization;
@@ -19,7 +23,9 @@ public sealed record AgencyImportPage(ImportBatchPage Batch, AgencyImportSummary
 /// approving gets no import.
 /// </summary>
 [OrgScopeCentralOnly("PLAN-82 (P-5): a file brings the units and the employees of the whole agency")]
-public class DataImportController(ImportBatches batches, AgencyImport import, AgencyImportTemplate template, IConfiguration configuration) : Controller
+public class DataImportController(
+    ImportBatches batches, AgencyImport import, AgencyImportTemplate template, AgencyReconciliations reconciliations, HRCoreDbContext db,
+    ICalendarService calendar, IConfiguration configuration) : Controller
 {
     private static readonly ImportBatchKind[] Kinds = [ImportBatchKind.UnitsAndEmployees];
 
@@ -64,7 +70,7 @@ public class DataImportController(ImportBatches batches, AgencyImport import, Ag
         await batches.EndForgottenAsync(ImportBatchKind.UnitsAndEmployees, ct);
         var upload = await import.UploadAsync(
             ImportFile.Of(file.FileName, content), ExcelSheetReader.Read(content, AgencySheets.All, MaxRows),
-            ServerAssignedIdentity.ResolveActorEmployeeId(User), ct);
+            ServerAssignedIdentity.ResolveImportActor(User), ct);
         if (upload.Batch is not { } batch)
         {
             TempData["Error"] = upload.Refusal;
@@ -108,7 +114,7 @@ public class DataImportController(ImportBatches batches, AgencyImport import, Ag
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Apply(Guid id, CancellationToken ct) => await ActAsync(id,
-        await batches.StartApplyingAsync(id, ServerAssignedIdentity.ResolveActorEmployeeId(User), ct), "بدأ التطبيق.", ct);
+        await batches.StartApplyingAsync(id, ServerAssignedIdentity.ResolveImportActor(User), ct), "بدأ التطبيق.", ct);
 
     [Authorize(Policy = HrManagementPolicies.HrCoreWrite)]
     [HttpPost]
@@ -121,6 +127,52 @@ public class DataImportController(ImportBatches batches, AgencyImport import, Ag
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Continue(Guid id, CancellationToken ct) => await ActAsync(id,
         await batches.ContinueAsync(id, recheck: false, ct), "طُلبت الخطوة من جديد.", ct);
+
+    /// <summary>What the file held beside what Payroll and HR.Contracts received of it (P-11).</summary>
+    [Authorize(Policy = HrManagementPolicies.HrCoreApprove)]
+    public async Task<IActionResult> Reconciliation(Guid id, CancellationToken ct) =>
+        await ReconciledAsync(id, ct) is { } page ? View(page) : NotFound();
+
+    [Authorize(Policy = HrManagementPolicies.HrCoreApprove)]
+    public async Task<IActionResult> ReconciliationPdf(Guid id, CancellationToken ct) =>
+        await ReconciledAsync(id, ct) is { } page
+            ? File(AgencyReconciliationDocument.Generate(page, calendar.TimeZone), "application/pdf", $"مطابقة الدفعة {page.Batch.Number}.pdf")
+            : NotFound();
+
+    /// <summary>The HR director's signature on the numbers he sees: his own act, once, and never the uploader's (P-11, D-OPS-7).</summary>
+    [Authorize(Policy = HrManagementPolicies.HrManagementApprove)]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Sign(Guid id, string? note, string? mark, CancellationToken ct)
+    {
+        if (await FindAsync(id, ct) is not { } batch)
+            return NotFound();
+        var role = User.IsInRole(HrManagementRoles.HrManagementApprover) ? "مدير الموارد البشرية"
+            : User.IsInRole(HrManagementRoles.Admin) ? "مدير النظام"
+            : null;
+        if (await reconciliations.SignAsync(batch, ServerAssignedIdentity.ResolveImportActor(User), role, note, mark, ct) is not { } refusal)
+        {
+            TempData["Success"] = "وُقّعت المطابقة.";
+            return RedirectToAction(nameof(Reconciliation), new { id });
+        }
+
+        if (await ReconciledAsync(id, ct) is not { } page)
+            return NotFound();
+        ModelState.AddModelError(refusal.Field, refusal.Text);
+        return View(nameof(Reconciliation), page with { Note = note });
+    }
+
+    /// <summary>The page of an applied batch: the signed numbers, or what the services answer now. None for a batch that was not applied.</summary>
+    private async Task<AgencyReconciliationPage?> ReconciledAsync(Guid id, CancellationToken ct)
+    {
+        if (await FindAsync(id, ct) is not { Status: ImportBatchStatus.Applied } batch)
+            return null;
+        var signature = await reconciliations.SignatureAsync(id, ct);
+        var numbers = signature is null ? await reconciliations.AskAsync(id, ct) : AgencyReconciliation.FromJson(signature.Numbers);
+        var named = numbers.Lacking.Select(l => l.Id).ToList();
+        var names = await db.Employees.AsNoTracking().Where(e => named.Contains(e.Id)).ToDictionaryAsync(e => e.Id, e => e.FullName, ct);
+        return new AgencyReconciliationPage(batch, numbers, signature, names, batch.UploadedBy == ServerAssignedIdentity.ResolveActorEmployeeId(User));
+    }
 
     private Task<ImportBatch?> FindAsync(Guid id, CancellationToken ct) =>
         batches.Batches.AsNoTracking().FirstOrDefaultAsync(b => b.Id == id && b.Kind == ImportBatchKind.UnitsAndEmployees, ct);

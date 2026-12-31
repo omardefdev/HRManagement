@@ -1,3 +1,8 @@
+@inject HRManagement.ServiceDefaults.NoFork.IAgencyBrandingAccessor AgencyBranding
+@{
+    var organization = AgencyBranding.GetBranding();
+    var organizationLogo = HRManagement.ServiceDefaults.OrganizationBrandingSanitizer.LogoPath(organization.LogoUrl);
+}
 <!DOCTYPE html>
 
 <html dir="rtl" lang="ar">
@@ -97,9 +102,23 @@
 
                 <a href="/" class="brand-link hr-brand-link">
 
-                    <i class="fas fa-building brand-image hr-brand-icon"></i>
+                    @if (organizationLogo is not null)
 
-                    <span class="brand-text fw-black" id="hr-org-brand-name">شعبة التنظيم والموارد البشرية</span>
+                    {
+
+                        <img src="@organizationLogo" alt="" class="hr-brand-logo" />
+
+                    }
+
+                    else
+
+                    {
+
+                        <i class="fas fa-building brand-image hr-brand-icon"></i>
+
+                    }
+
+                    <span class="brand-text fw-black" id="hr-org-brand-name" data-organization-name>@organization.Name</span>
 
                 </a>
 
@@ -163,7 +182,7 @@
 
         <footer class="app-footer">
 
-            <strong>شعبة التنظيم والموارد البشرية</strong> &mdash; نظام إدارة الموارد البشرية
+            <strong>@organization.Name</strong> &mdash; نظام إدارة الموارد البشرية
 
             <div class="float-end d-none d-sm-inline-block"><b>&copy; @DateTime.Now.Year</b></div>
 
