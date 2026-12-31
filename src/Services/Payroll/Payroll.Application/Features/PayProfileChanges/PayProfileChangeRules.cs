@@ -41,8 +41,14 @@ public sealed class PayProfileChangeRules(
         if (options.Value.AllowOutOfGradeBounds || gradeId is null)
             return null;
         var grade = await repository.PayGrades.AsNoTracking().FirstOrDefaultAsync(g => g.Id == gradeId, ct);
-        if (grade is null)
-            return PayProfileChangeMessages.GradeNotFound;
+        return grade is null ? PayProfileChangeMessages.GradeNotFound : CheckBounds(salary, grade);
+    }
+
+    /// <summary>The same rule for a grade already read (PLAN-82: thousands of salaries of one file against the grades of the scale).</summary>
+    public string? CheckBounds(decimal salary, PayGrade grade)
+    {
+        if (options.Value.AllowOutOfGradeBounds)
+            return null;
         var paid = salary == 0m ? grade.BaseSalary : salary;
         return EmployeePayProfileRules.IsOutsideGradeBounds(paid, grade.MinSalary, grade.MaxSalary)
             ? PayProfileChangeMessages.OutOfGradeBounds(grade.GradeCode, grade.MinSalary, grade.MaxSalary)

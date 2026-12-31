@@ -56,6 +56,56 @@ public sealed record RetireBankAccountCommand(
     Guid ActorId,
     OrgAccessScope? Scope) : IRequest<BankAccountResult>;
 
+/// <summary>
+/// An account as somebody wrote it, checked and normalised: what a registration keeps of it. The form and an agency's file (PLAN-82, P-7) are
+/// read by the same rules, and both make the same <c>PendingVerification</c> row.
+/// </summary>
+public sealed record BankAccountDraft(BankAccountKind Kind, string Number, string? BankCode, string BankNameAr, string? HolderNameAr)
+{
+    /// <summary>The draft, or the message that refuses what was written. The message never carries the number.</summary>
+    public static (BankAccountDraft? Draft, string? Error) Read(
+        PayrollBankOptions banks, BankAccountKind kind, string? number, string? code, string? nameAr, string? holderNameAr)
+    {
+        if (!Enum.IsDefined(kind))
+            return (null, BankAccountMessages.KindUnknown);
+
+        var bankCode = string.IsNullOrWhiteSpace(code) ? null : code.Trim();
+        var bank = banks.Find(bankCode);
+        var check = BankAccountNumberValidator.Validate(kind, number, bankCode is not null, bank?.AccountRegex);
+        if (!check.IsValid)
+            return (null, BankAccountMessages.Of(check.Error));
+
+        // A defined bank gives its own name; otherwise (an IBAN with no bank code) the name is the registrar's text.
+        var bankName = bank is not null ? bank.NameAr.Trim() : nameAr?.Trim();
+        if (string.IsNullOrEmpty(bankName))
+            return (null, BankAccountMessages.BankNameRequired);
+        if (bankName.Length > EmployeeBankAccount.BankNameMaxLength)
+            return (null, BankAccountMessages.BankNameTooLong);
+        var holder = string.IsNullOrWhiteSpace(holderNameAr) ? null : holderNameAr.Trim();
+        return holder is { Length: > EmployeeBankAccount.HolderNameMaxLength }
+            ? (null, BankAccountMessages.HolderNameTooLong)
+            : (new BankAccountDraft(kind, check.Normalized, bank?.Code.Trim(), bankName, holder), null);
+    }
+
+    public bool IsSameAccount(BankAccountKind kind, string number) => Kind == kind && string.Equals(Number, number, StringComparison.Ordinal);
+
+    /// <summary>The account this registration makes, unsaved. It pays nothing until a second person verifies it.</summary>
+    public EmployeeBankAccount ToPendingAccount(Guid employeeId, Guid? inForceId, Guid registrar, DateTime now) => new()
+    {
+        EmployeeId = employeeId,
+        AccountKind = Kind,
+        AccountNumber = Number,
+        BankCode = BankCode,
+        BankNameAr = BankNameAr,
+        HolderNameAr = HolderNameAr,
+        Status = BankAccountStatus.PendingVerification,
+        SupersedesAccountId = inForceId,
+        CreatedBy = registrar,
+        CreatedAt = now,
+        UpdatedAt = now,
+    };
+}
+
 /// <summary>What the four commands share: who sees an employee, and what a retirement does to the runs that pinned the account.</summary>
 public sealed class BankAccountRules(IPayrollRepository repository)
 {
@@ -172,6 +222,54 @@ public sealed class BankAccountRules(IPayrollRepository repository)
         return await StageRetirementHoldsAsync(account, actorId, reason, now, ct);
     }
 
+    /// <summary>Why this person may not verify this account with this reference, or null. Every verification asks it: the page's and a bank file's.</summary>
+    public static BankAccountResult? VerificationRefusal(EmployeeBankAccount account, string? reference, Guid actorId)
+    {
+        if (account.Status != BankAccountStatus.PendingVerification)
+            return BankAccountResult.Fail(BankAccountFailure.Conflict, BankAccountMessages.NotPending, account);
+        // An account the migration moved has no registrar: nobody can be shown to be a second person, so it is never verified.
+        if (account.CreatedBy is not Guid registrar || registrar == Guid.Empty)
+            return BankAccountResult.Fail(BankAccountFailure.Conflict, BankAccountMessages.NoRegistrar, account);
+        if (registrar == actorId)
+            return BankAccountResult.Fail(BankAccountFailure.SelfVerification, BankAccountMessages.SelfVerification, account);
+        if (string.IsNullOrWhiteSpace(reference))
+            return BankAccountResult.Fail(BankAccountFailure.Invalid, BankAccountMessages.ReferenceRequired, account);
+        return reference.Trim().Length > EmployeeBankAccount.ReferenceMaxLength
+            ? BankAccountResult.Fail(BankAccountFailure.Invalid, BankAccountMessages.ReferenceTooLong, account)
+            : null;
+    }
+
+    /// <summary>
+    /// A verification, in the caller's transaction: the account becomes the one in force, the one before it is retired with its holds, and
+    /// the employee's held orders are pinned again. It saves — the second part reads what the first wrote — and lets a concurrent change
+    /// through as the exception it is: the caller answers it or tries again. A refusal changes nothing.
+    /// </summary>
+    public async Task<BankAccountResult> VerifyAsync(EmployeeBankAccount account, string? reference, Guid actorId, DateTime now, CancellationToken ct)
+    {
+        if (VerificationRefusal(account, reference, actorId) is { } refusal)
+            return refusal;
+
+        // The account in force is retired by this verification, and a line that pinned it and is not yet disbursed gets the same hold a
+        // person's retirement places.
+        var inForce = await repository.EmployeeBankAccounts
+            .FirstOrDefaultAsync(a => a.EmployeeId == account.EmployeeId && a.Status == BankAccountStatus.Active, ct);
+        var holds = inForce is null ? 0 : await RetireAsync(inForce, actorId, BankAccountMessages.ReplacedByVerifiedAccount, now, ct);
+
+        account.Status = BankAccountStatus.Active;
+        account.VerifiedBy = actorId;
+        account.VerifiedAt = now;
+        account.VerificationReference = reference!.Trim();
+        account.UpdatedBy = actorId;
+        account.UpdatedAt = now;
+        await repository.SaveChangesAsync(ct);
+
+        // PLAN-58 (§6 rule 3): the employee's orders held for want of an account (or for a retired one) and not yet sent are pinned to the
+        // account now in force, and their account holds lifted, in this verification's transaction.
+        if (await HeldOrderRepinning.RepinAsync(repository, account, actorId, now, ct) > 0)
+            await repository.SaveChangesAsync(ct);
+        return BankAccountResult.Ok(account) with { HoldsPlaced = holds, RetiredAccountId = inForce?.Id };
+    }
+
     /// <summary>The save of a decision: a concurrent change of the same account, or a second account in a state only one may hold, is a conflict.</summary>
     public async Task<BankAccountResult?> SaveAsync(EmployeeBankAccount account, BankAccountStatus before, CancellationToken ct)
     {
@@ -180,17 +278,18 @@ public sealed class BankAccountRules(IPayrollRepository repository)
             await repository.SaveChangesAsync(ct);
             return null;
         }
-        catch (DbUpdateConcurrencyException)
+        catch (DbUpdateException ex) when (IsConcurrentChange(ex))
         {
             repository.ClearChangeTracker();
-            return new BankAccountResult(false, account.Id, before, BankAccountMessages.ChangedConcurrently, BankAccountFailure.Conflict);
-        }
-        catch (DbUpdateException ex) when (ConcurrencyExtensions.IsUniqueViolation(ex))
-        {
-            repository.ClearChangeTracker();
-            return new BankAccountResult(false, account.Id, before, BankAccountMessages.ChangedConcurrently, BankAccountFailure.Conflict);
+            return ChangedConcurrently(account, before);
         }
     }
+
+    public static bool IsConcurrentChange(DbUpdateException exception) =>
+        exception is DbUpdateConcurrencyException || ConcurrencyExtensions.IsUniqueViolation(exception);
+
+    public static BankAccountResult ChangedConcurrently(EmployeeBankAccount account, BankAccountStatus before) =>
+        new(false, account.Id, before, BankAccountMessages.ChangedConcurrently, BankAccountFailure.Conflict);
 }
 
 public sealed class RequestBankAccountHandler(
@@ -206,24 +305,10 @@ public sealed class RequestBankAccountHandler(
             return Invalid(BankAccountMessages.UnknownActor);
         if (!await rules.SeesEmployeeAsync(request.EmployeeId, request.Scope, cancellationToken))
             return BankAccountResult.Fail(BankAccountFailure.NotFound, BankAccountMessages.EmployeeNotFound);
-        if (!Enum.IsDefined(request.Kind))
-            return Invalid(BankAccountMessages.KindUnknown);
-
-        var bankCode = string.IsNullOrWhiteSpace(request.BankCode) ? null : request.BankCode.Trim();
-        var bank = options.Value.Find(bankCode);
-        var check = BankAccountNumberValidator.Validate(request.Kind, request.AccountNumber, bankCode is not null, bank?.AccountRegex);
-        if (!check.IsValid)
-            return Invalid(BankAccountMessages.Of(check.Error));
-
-        // A defined bank gives its own name; otherwise (an IBAN with no bank code) the name is the registrar's text.
-        var bankName = bank is not null ? bank.NameAr.Trim() : request.BankNameAr?.Trim();
-        if (string.IsNullOrEmpty(bankName))
-            return Invalid(BankAccountMessages.BankNameRequired);
-        if (bankName.Length > EmployeeBankAccount.BankNameMaxLength)
-            return Invalid(BankAccountMessages.BankNameTooLong);
-        var holder = string.IsNullOrWhiteSpace(request.HolderNameAr) ? null : request.HolderNameAr.Trim();
-        if (holder is { Length: > EmployeeBankAccount.HolderNameMaxLength })
-            return Invalid(BankAccountMessages.HolderNameTooLong);
+        var (draft, error) = BankAccountDraft.Read(
+            options.Value, request.Kind, request.AccountNumber, request.BankCode, request.BankNameAr, request.HolderNameAr);
+        if (draft is null)
+            return Invalid(error!);
 
         var open = await repository.EmployeeBankAccounts.AsNoTracking()
             .Where(a => a.EmployeeId == request.EmployeeId
@@ -233,25 +318,10 @@ public sealed class RequestBankAccountHandler(
         if (open.Any(a => a.Status == BankAccountStatus.PendingVerification))
             return BankAccountResult.Fail(BankAccountFailure.Conflict, BankAccountMessages.PendingExists);
         var inForce = open.FirstOrDefault(a => a.Status == BankAccountStatus.Active);
-        if (inForce is not null && inForce.AccountKind == request.Kind
-            && string.Equals(inForce.AccountNumber, check.Normalized, StringComparison.Ordinal))
+        if (inForce is not null && draft.IsSameAccount(inForce.AccountKind, inForce.AccountNumber))
             return BankAccountResult.Fail(BankAccountFailure.Conflict, BankAccountMessages.AlreadyInForce);
 
-        var now = calendar.UtcNow;
-        var account = new EmployeeBankAccount
-        {
-            EmployeeId = request.EmployeeId,
-            AccountKind = request.Kind,
-            AccountNumber = check.Normalized,
-            BankCode = bank?.Code.Trim(),
-            BankNameAr = bankName,
-            HolderNameAr = holder,
-            Status = BankAccountStatus.PendingVerification,
-            SupersedesAccountId = inForce?.Id,
-            CreatedBy = request.ActorId,
-            CreatedAt = now,
-            UpdatedAt = now,
-        };
+        var account = draft.ToPendingAccount(request.EmployeeId, inForce?.Id, request.ActorId, calendar.UtcNow);
         await repository.AddAsync(account, cancellationToken);
 
         try
@@ -281,48 +351,20 @@ public sealed class VerifyBankAccountHandler(IPayrollRepository repository, Bank
         var account = await rules.FindAsync(request.EmployeeId, request.AccountId, request.Scope, cancellationToken);
         if (account is null)
             return BankAccountResult.Fail(BankAccountFailure.NotFound, BankAccountMessages.AccountNotFound);
-        if (account.Status != BankAccountStatus.PendingVerification)
-            return BankAccountResult.Fail(BankAccountFailure.Conflict, BankAccountMessages.NotPending, account);
-        // An account the migration moved has no registrar: nobody can be shown to be a second person, so it is never verified.
-        if (account.CreatedBy is not Guid registrar || registrar == Guid.Empty)
-            return BankAccountResult.Fail(BankAccountFailure.Conflict, BankAccountMessages.NoRegistrar, account);
-        if (registrar == request.ActorId)
-            return BankAccountResult.Fail(BankAccountFailure.SelfVerification, BankAccountMessages.SelfVerification, account);
-        var reference = request.VerificationReference?.Trim();
-        if (string.IsNullOrEmpty(reference))
-            return BankAccountResult.Fail(BankAccountFailure.Invalid, BankAccountMessages.ReferenceRequired, account);
-        if (reference.Length > EmployeeBankAccount.ReferenceMaxLength)
-            return BankAccountResult.Fail(BankAccountFailure.Invalid, BankAccountMessages.ReferenceTooLong, account);
 
-        var now = calendar.UtcNow;
-        var before = account.Status;
         await using var transaction = await repository.BeginTransactionAsync(cancellationToken);
-
-        // The account in force is retired by this verification, and a line that pinned it and is not yet disbursed gets the same hold a
-        // person's retirement places.
-        var inForce = await repository.EmployeeBankAccounts
-            .FirstOrDefaultAsync(a => a.EmployeeId == account.EmployeeId && a.Status == BankAccountStatus.Active, cancellationToken);
-        var holds = 0;
-        if (inForce is not null)
-            holds = await rules.RetireAsync(inForce, request.ActorId, BankAccountMessages.ReplacedByVerifiedAccount, now, cancellationToken);
-
-        account.Status = BankAccountStatus.Active;
-        account.VerifiedBy = request.ActorId;
-        account.VerifiedAt = now;
-        account.VerificationReference = reference;
-        account.UpdatedBy = request.ActorId;
-        account.UpdatedAt = now;
-
-        if (await rules.SaveAsync(account, before, cancellationToken) is { } conflict)
-            return conflict;
-
-        // PLAN-58 (§6 rule 3): the employee's orders held for want of an account (or for a retired one) and not yet sent are pinned to the
-        // account now in force, and their account holds lifted, in this verification's transaction.
-        if (await HeldOrderRepinning.RepinAsync(repository, account, request.ActorId, now, cancellationToken) > 0
-            && await rules.SaveAsync(account, BankAccountStatus.Active, cancellationToken) is { } repinConflict)
-            return repinConflict;
-        await transaction.CommitAsync(cancellationToken);
-        return BankAccountResult.Ok(account) with { HoldsPlaced = holds, RetiredAccountId = inForce?.Id };
+        try
+        {
+            var result = await rules.VerifyAsync(account, request.VerificationReference, request.ActorId, calendar.UtcNow, cancellationToken);
+            if (result.Success)
+                await transaction.CommitAsync(cancellationToken);
+            return result;
+        }
+        catch (DbUpdateException ex) when (BankAccountRules.IsConcurrentChange(ex))
+        {
+            repository.ClearChangeTracker();
+            return BankAccountRules.ChangedConcurrently(account, BankAccountStatus.PendingVerification);
+        }
     }
 }
 

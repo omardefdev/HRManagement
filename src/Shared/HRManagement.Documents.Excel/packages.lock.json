@@ -83,6 +83,12 @@
         "type": "Transitive",
         "resolved": "8.0.1",
         "contentHash": "KYkIOAvPexQOLDxPO2g0BVoWInnQhPpkFzRqvNrNrMhVT6kqhVr0zEb6KCHlptLFukxnZrjuMVAnxK7pOGUYrw=="
+      },
+      "hrmanagement.sharedkernel": {
+        "type": "Project",
+        "dependencies": {
+          "SQLitePCLRaw.bundle_e_sqlite3": "[2.1.12, )"
+        }
       }
     }
   }

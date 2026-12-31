@@ -5,6 +5,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\HRManagement.SharedKernel\HRManagement.SharedKernel.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="HRManagement.UnitTests" />
   </ItemGroup>
 

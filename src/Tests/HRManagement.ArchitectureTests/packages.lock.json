@@ -799,6 +799,7 @@
         "type": "Project",
         "dependencies": {
           "ClosedXML": "[0.105.0, )",
+          "HRManagement.SharedKernel": "[1.0.0, )",
           "SQLitePCLRaw.bundle_e_sqlite3": "[2.1.12, )"
         }
       },
@@ -997,6 +998,7 @@
       "payroll.infrastructure": {
         "type": "Project",
         "dependencies": {
+          "HRManagement.Documents.Excel": "[1.0.0, )",
           "HRManagement.Integration.Abstractions": "[1.0.0, )",
           "HRManagement.Integration.FileAdapters": "[1.0.0, )",
           "HRManagement.MessageContracts": "[1.0.0, )",

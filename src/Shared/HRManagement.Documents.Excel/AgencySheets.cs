@@ -83,7 +83,7 @@ public static class AgencySheets
             new(GradeCode, "رمز الدرجة", Mandatory: true, HasList: true, Width: 24),
             new(BaseSalary, "الراتب الأساسي", SheetColumnKind.Number, Mandatory: true, Width: 18),
             new(AccountNumber, "رقم الحساب المصرفي", Width: 34),
-            new(Bank, "المصرف", HasList: true, Width: 32),
+            new(Bank, "المصرف", HasList: true, OpenList: true, Width: 32),
             new(HolderName, "اسم صاحب الحساب", Width: 32),
         ]);
     }

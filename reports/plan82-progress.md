@@ -13,7 +13,7 @@ restart of the session (P-2).
 | P0 start, preconditions, readings | done |
 | P1 the files, the batch, the units and the employees | done |
 | P2 the regime by two people | done |
-| P3 Payroll's file and the bank's | |
+| P3 Payroll's file and the bank's | done |
 | P4 the balances | |
 | P5 the login accounts | |
 | P6 the reconciliation and the first setup | |
@@ -22,10 +22,26 @@ restart of the session (P-2).
 
 ## Exact next step
 
-P3: Payroll's file and the bank's (P-7).
+P4: the opening balances from a sheet (P-8): `LeaveOpeningBalanceImport.Parse` beside the CSV, the template, the page, `Lva071*` and new cases.
 
 - Checks that save time here: `dotnet format whitespace . --folder --verify-no-changes --include <files>` (11 s); the whole solution builds in 1 to
   2 minutes at the machine's present clock. A run of the unit suite rewrites `testdata/*/out/*`: restore them before each commit.
+
+## P3 — what stands
+
+- `PayImports` (`Payroll.Process` uploads, `Payroll.Approve` applies and is never the uploader) and `BankConfirmations` (`Payroll.Approve` alone), central
+  users only, on P-5's batch with Payroll's own two tables (`OPS082_PayImport`, row security forced), its `ImportStepConsumer` and the policy
+  `Payroll.Import` for the pages both officers open. A line of the sheet is two rows: the pay and the account.
+- The applier has one new door, `StageMigrationAsync`: a salary and a grade both given, no profile in force; the version starts on the grade's first
+  day with the placeholder's unit and regime. Every other source stays closed (tested one by one).
+- The bank's file verifies through the body of the verification page. «حسابات بانتظار التحقق» has its search, filters and pages: the search takes
+  four characters at most, so a whole number never enters an address.
+- `ImportSheets.cs` (the refused rows' file) moved to `HRManagement.Documents.Excel`, for both services.
+- Found by the menu guard and repaired: P2's «طلبات نظام الخدمة» had no link in HR.Core's menu.
+- Proved: the whole solution with warnings as errors; 1,328 unit and 313 architecture tests (the phase's and what it touches); on PostgreSQL the two
+  scenarios over HTTP (upload, check, silence of HR.Core, application, the bank's file, the same file again, «إعادة الفحص»), the in-service list's
+  two members, and the 17 of PLAN-53 and PLAN-55. The pages were not opened in a browser: P7's stack does that.
+- Not yet done, for P7: the new tables of HR.Core and Payroll in `docs/TENANT_ENTITY_CLASSIFICATION.md` and its tests.
 
 ## P2 — what stands
 

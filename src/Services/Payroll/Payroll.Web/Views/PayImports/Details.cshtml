@@ -1,0 +1,85 @@
+@using HRManagement.SharedKernel.Imports
+@using HRManagement.ServiceDefaults
+@using HRManagement.ServiceDefaults.Imports
+@using Payroll.Web.Controllers
+@model PayImportPage
+@{
+    var batch = Model.Batch.Batch;
+    ViewData["Title"] = $"الدفعة {batch.Number} — استيراد الرواتب والحسابات";
+    ViewData["RefreshSeconds"] = Model.Batch.RefreshSeconds;
+    var canProcess = PayrollPolicyRules.CanProcess(User);
+    var ready = batch.Status == ImportBatchStatus.Ready;
+    var refused = Model.Batch.Count(ImportRowResult.Refused);
+    var waiting = Model.Batch.Count(ImportRowResult.Waiting);
+    var due = Model.Batch.Count(ImportRowResult.New);
+    var question = $"يُكتب راتب {Model.Batch.New(ImportRowPart.Pay)} موظفاً ويُسجَّل {Model.Batch.New(ImportRowPart.Account)} حساباً بانتظار التحقق. يبقى خارجها {refused} من الأسطر المرفوضة و{waiting} بانتظار الموظف. أتطبّق الدفعة؟";
+}
+<p><a asp-action="Index">استيراد الرواتب والحسابات</a></p>
+@await Html.PartialAsync("_ImportBatchCard", Model.Batch)
+
+<div class="d-flex flex-wrap gap-2 mb-3">
+    @if (ready && due > 0 && PayrollPolicyRules.CanApprove(User) && !Model.IsUploader)
+    {
+        <form asp-action="Apply" asp-route-id="@batch.Id" method="post" data-hr-confirm="@question" data-hr-confirm-title="تطبيق الدفعة">
+            <button type="submit" class="btn btn-success">تطبيق الدفعة</button>
+        </form>
+    }
+    @if (ready && canProcess)
+    {
+        <form asp-action="Recheck" asp-route-id="@batch.Id" method="post"><button type="submit" class="btn btn-outline-primary">إعادة الفحص</button></form>
+    }
+    @if (canProcess && Model.Batch.StandsStill)
+    {
+        <form asp-action="Continue" asp-route-id="@batch.Id" method="post"><button type="submit" class="btn btn-warning">متابعة</button></form>
+    }
+    @if (canProcess && batch.IsOpen)
+    {
+        <form asp-action="Cancel" asp-route-id="@batch.Id" method="post" data-hr-confirm="تُلغى الدفعة ويُمحى محتوى أسطرها. ما أُضيف منها يبقى." data-hr-confirm-title="إلغاء الدفعة" data-hr-confirm-variant="danger">
+            <button type="submit" class="btn btn-outline-danger">إلغاء</button>
+        </form>
+    }
+    @if (refused > 0)
+    {
+        <a asp-action="Refused" asp-route-id="@batch.Id" class="btn btn-outline-primary">تنزيل المرفوض</a>
+    }
+</div>
+@if (ready && Model.IsUploader)
+{
+    <div class="alert alert-info">@ImportBatches.OwnFileMessage</div>
+}
+@if (waiting > 0)
+{
+    <div class="alert alert-info">
+        @(ready
+            ? $"{waiting} من الأسطر بانتظار الموظف: أضفه في الموارد البشرية ثم اضغط «إعادة الفحص». إن طُبّقت الدفعة قبل ذلك بقيت هذه الأسطر خارجها، وتُرفع في ملف جديد."
+            : $"{waiting} من الأسطر بقيت بانتظار الموظف ولم تُطبَّق: ارفعها في ملف جديد بعد إضافة الموظف.")
+    </div>
+}
+
+@if (Model.Grades.Count > 0)
+{
+    <div class="card">
+        <div class="card-header"><h3 class="card-title mb-0">ما يوافق عليه من يطبّق — الرواتب بحسب الدرجة</h3></div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-sm mb-0">
+                    <thead><tr><th>الدرجة</th><th>جديد</th><th>مجموع الرواتب الجديدة</th><th>موجود</th><th>مرفوض</th><th>بانتظار الموظف</th></tr></thead>
+                    <tbody>
+                        @foreach (var grade in Model.Grades)
+                        {
+                            <tr>
+                                <td><bdi>@grade.Grade</bdi></td>
+                                <td>@grade.New</td>
+                                <td>@grade.NewSalaries.ToString("N2")</td>
+                                <td>@grade.Existing</td>
+                                <td>@grade.Refused</td>
+                                <td>@grade.Waiting</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+}
+@await Html.PartialAsync("_ImportRows", Model.Batch.Rows)

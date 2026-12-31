@@ -61,7 +61,7 @@
 | `IArchiveTransactionRequested` | `ArchiveTransactionRequestedConsumer` | Records.Archive (PLAN-81: إعادة إرسال معاملة مكتملة لم يجب عنها الأرشيف؛ يُصنع العنصر أو يُوجد، ويُجاب عنه) |
 | `IEmployeeCreated` | `EmployeeCreatedConsumer` | HR.Contracts (قائمة تحقق P2.1 فقط عند مسار التعيين)، IT.Infra، Dev.Analytics |
 | `IEmployeeServiceRegimeSet` | `EmployeeServiceRegimeSetConsumer` | Payroll (PLAN-82: ملف أجر الموظف على نظام الخدمة الذي اعتمده شخص ثانٍ) |
-| `IImportStepRequested` | `ImportStepConsumer` | HR.Core (PLAN-82: الخطوة التالية من استيراد الوحدات والموظفين) |
+| `IImportStepRequested` | `ImportStepConsumer` | HR.Core، Payroll (PLAN-82: الخطوة التالية من استيراد الوحدات والموظفين، أو الرواتب والحسابات، أو ملف المصرف؛ كل خدمة لدفعاتها) |
 | `IHireCaseCompleted` | `HireCaseCompletedConsumer` | Records.Archive |
 | `IHireCaseCompleted` | `HireCaseCompletedDiwanConsumer` | HR.Core → `ITransactionRegisteredInDiwan` |
 | `ICardIssued` | `CardIssuedHireChecklistConsumer` | HR.Contracts |

@@ -55,6 +55,21 @@ public sealed record ImportRowContent(IReadOnlyDictionary<string, string> Values
 {
     public string? this[string key] => Values.TryGetValue(key, out var value) ? value : null;
 
+    /// <summary>The same row with what a check found out beside its cells; a value that is none is taken away.</summary>
+    public ImportRowContent With(params (string Key, string? Value)[] found)
+    {
+        var values = new Dictionary<string, string>(Values);
+        foreach (var (key, value) in found)
+        {
+            if (value is null)
+                values.Remove(key);
+            else
+                values[key] = value;
+        }
+
+        return this with { Values = values };
+    }
+
     public string ToJson() => JsonSerializer.Serialize(this, ImportRow.Json);
 
     public static ImportRowContent FromJson(string json) => JsonSerializer.Deserialize<ImportRowContent>(json, ImportRow.Json)!;
@@ -72,11 +87,12 @@ public class ImportRow : BaseEntity
     /// <summary>The row's number in Excel.</summary>
     public int Number { get; set; }
 
-    /// <summary>A unit's code, or a SHA-256: the national number's or the account's. None where the cell could not be read.</summary>
+    /// <summary>A unit's code, or a national number's SHA-256. None where the cell could not be read, and for a bank account's number, of which
+    /// nothing is kept but <see cref="KeyShown"/>.</summary>
     [MaxLength(64)]
     public string? Key { get; set; }
 
-    /// <summary>The key as a page shows it: a unit's code, or the number's last four digits.</summary>
+    /// <summary>The key as a page shows it: a unit's code, or a number's last four digits (a national number's or an account's).</summary>
     [MaxLength(64)]
     public string? KeyShown { get; set; }
 

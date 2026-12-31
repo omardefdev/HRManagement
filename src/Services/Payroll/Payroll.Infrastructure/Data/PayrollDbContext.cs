@@ -1,5 +1,7 @@
 using HRManagement.ServiceDefaults.Tenancy;
 using HRManagement.ServiceDefaults;
+using HRManagement.ServiceDefaults.Imports;
+using HRManagement.SharedKernel.Imports;
 using HRManagement.SharedKernel.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using Payroll.Domain.Constants;
@@ -65,6 +67,8 @@ public class PayrollDbContext : TenantAwareDbContext
     public DbSet<FraudAlert> FraudAlerts => Set<FraudAlert>();
     public DbSet<PaymentHold> PaymentHolds => Set<PaymentHold>();
     public DbSet<ProofOfLifeRecord> ProofOfLifeRecords => Set<ProofOfLifeRecord>();
+    public DbSet<ImportBatch> ImportBatches => Set<ImportBatch>();
+    public DbSet<ImportRow> ImportRows => Set<ImportRow>();
     public DbSet<IdempotencyRecord> IdempotencyRecords => Set<IdempotencyRecord>();
     public DbSet<HRManagement.SharedKernel.Entities.ExportJob> ExportJobs =>
         Set<HRManagement.SharedKernel.Entities.ExportJob>();
@@ -796,6 +800,8 @@ public class PayrollDbContext : TenantAwareDbContext
             entity.HasIndex(e => e.ExpiryDate).HasDatabaseName("IX_ProofOfLifeRecords_ExpiryDate");
         });
 
+        // PLAN-82 (P-7): the salaries, the accounts and the bank's word an agency brings in a file.
+        modelBuilder.ConfigureImports();
         modelBuilder.ConfigureExportJobs();
         modelBuilder.ConfigureMassTransitOutbox();
         modelBuilder.ConfigureIntegrationMessageReceipts();

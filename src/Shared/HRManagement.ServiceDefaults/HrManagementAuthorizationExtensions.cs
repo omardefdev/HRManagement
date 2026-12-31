@@ -273,6 +273,8 @@ public static class HrManagementAuthorizationExtensions
             // PLAN-56 (D-PAY-18): a run is cancelled by the processing or the approval role (or hr-admin), and by no one else; the
             // run's state decides which of the two it needs (CancelPayrollRunHandler).
             options.AddPolicy(HrManagementPolicies.PayrollRunCancel, p => p.RequireAssertion(c => PayrollPolicyRules.CanCancelRun(c.User)));
+            // PLAN-82 (P-7): the pages of the imported salaries and accounts, for the two who act there.
+            options.AddPolicy(HrManagementPolicies.PayrollImport, p => p.RequireAssertion(c => PayrollPolicyRules.CanImport(c.User)));
             // PLAN-58 (D-PAY-3): the reviewer's roles from Payroll:Audit:ReviewerRoles (auditor by default); a run is read by the module's
             // users and by the reviewer.
             options.AddPolicy(HrManagementPolicies.PayrollAuditReview, p => p.AddRequirements(new PayrollReviewerRequirement(alsoTheModule: false)));

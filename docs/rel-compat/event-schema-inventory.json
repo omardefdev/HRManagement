@@ -33,8 +33,8 @@
       "kind": "command",
       "schemaVersion": 1,
       "namespace": "HRManagement.MessageContracts.Commands",
-      "publisher": "HR.Core.ImportBatches",
-      "consumers": ["HR.Core"],
+      "publisher": "HR.Core.ImportBatches, Payroll.ImportBatches",
+      "consumers": ["HR.Core", "Payroll"],
       "category": "workflow-integration",
       "compatRule": "additive-only-minor",
       "note": "PLAN-82: the next step of an import batch, published by the service that owns the batch to itself (ServiceKey). No value of a file is in it."

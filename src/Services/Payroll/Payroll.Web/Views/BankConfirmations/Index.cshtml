@@ -1,0 +1,28 @@
+@using HRManagement.SharedKernel.Imports
+@model ImportBatchListPage
+@{
+    ViewData["Title"] = "تحقق بملف المصرف";
+    ViewData["InputName"] = "file";
+    ViewData["InputId"] = "bankFile";
+    ViewData["Accept"] = ".xlsx";
+    ViewData["Required"] = true;
+    ViewData["Label"] = "ملف المصرف";
+    ViewData["Hint"] = "ملف Excel ‎(.xlsx)‎ — القالب بعد ملئه من كتاب المصرف";
+}
+<p><a asp-controller="EmployeeBankAccounts" asp-action="Pending">حسابات بانتظار التحقق</a></p>
+<div class="card">
+    <div class="card-header"><h3 class="card-title mb-0">التحقق من الحسابات بكتاب المصرف</h3></div>
+    <div class="card-body">
+        <p>يُرفع ملف المصرف مع مرجع كتابه، فتُعرض الحسابات التي سيُتحقق منها وما يبقى وسببه، ثم تؤكّد. لا يُتحقق من حساب سجّلته أنت: يبقى لمعتمد آخر.</p>
+        <a asp-action="Template" class="btn btn-outline-primary mb-3"><i class="fas fa-file-excel"></i> تنزيل القالب</a>
+        <form asp-action="Upload" method="post" enctype="multipart/form-data">
+            <div class="mb-3">
+                <label for="reference" class="form-label">مرجع كتاب المصرف *</label>
+                <input id="reference" name="reference" type="text" class="form-control" maxlength="@EmployeeBankAccount.ReferenceMaxLength" required />
+            </div>
+            @await Html.PartialAsync("_ArabicFileInput")
+            <button type="submit" class="btn btn-primary">رفع وفحص</button>
+        </form>
+    </div>
+</div>
+@await Html.PartialAsync("_ImportBatches", Model)

@@ -83,7 +83,7 @@ outbox on every receive endpoint.
 | `ILeaveRequested`, `IAdvanceRequested` | `EssPortalController` (HRContracts owns the persistence) | SingleSave |
 | `IExportJobRequested` | `HRCoreExportJobService.EnqueueAsync` | SingleSave |
 | `IEmployeeServiceRegimeSet` | `ServiceRegimeRequests.DecideAsync` (PLAN-82: the approval of a regime another person proposed) | OutboxUnitOfWork |
-| `IEmployeeCreated` (import), `IImportStepRequested` | `AgencyImport` → `ImportBatches.RequestStepAsync` (PLAN-82: the upload, the application, and each step that asks for the next one) | OutboxUnitOfWork; ConsumerOutbox in `ImportStepConsumer` |
+| `IEmployeeCreated` (import), `IImportStepRequested` | `AgencyImport` → `ImportBatches.RequestStepAsync` (PLAN-82: the upload, the application, and each step that asks for the next one; Payroll's `PayImport` and `BankFileImport` publish `IImportStepRequested` the same way) | OutboxUnitOfWork; ConsumerOutbox in `ImportStepConsumer` |
 | `ISeparationPartyCompleted`, `ISeparationPartyFaulted`, `IHirePartyCompleted`, `IHirePartyFaulted`, `ITransferPartyCompleted` | `ProcessPartyAckConsumers` (PLAN-63: HR.Core's separation party through `PartyAckFlow`: the vacate and its compensation, with the `Compensated` flag) | ConsumerOutbox |
 | `IPromotionPositionHeld`, `IPromotionPositionHoldRefused` | `HoldPromotionPositionConsumer` (PLAN-74 P-6: the nearest free position of the target grade held under the position's lock and the unique indexes, or the reason none was; idempotent by the request) | ConsumerOutbox |
 

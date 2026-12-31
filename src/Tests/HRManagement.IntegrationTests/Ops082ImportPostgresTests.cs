@@ -4,6 +4,7 @@ using HR.Core.Infrastructure.Imports;
 using HRManagement.Documents.Excel;
 using HRManagement.MessageContracts.Events;
 using HRManagement.ServiceDefaults.Imports;
+using HRManagement.SharedKernel.Employment;
 using HRManagement.SharedKernel.Entities;
 using HRManagement.SharedKernel.Enums;
 using HRManagement.SharedKernel.Imports;
@@ -346,6 +347,38 @@ public sealed class Ops082ImportPostgresTests(PostgreSqlFixture fixture, ITestOu
         });
         Assert.Single(host.Messages, m => m.Contract == nameof(IOrgUnitChanged));
         Assert.Equal(ImportRowResult.Existing, (await host.RowsAsync(batch.Id, ImportRowPart.Units))[2].Result);
+    }
+
+    [Trait("Category", "Testcontainers")]
+    [SkippableFact]
+    public async Task Payroll_reads_each_imported_employee_with_the_grade_of_his_open_record_and_its_first_day()
+    {
+        Skip.IfNot(RealInfra.IsEnabled);
+        await using var host = await Host.StartAsync(fixture);
+        var batch = (await host.UploadAsync(Host.Workbook([Host.Unit(2, "ROOT", null)],
+        [
+            Host.Employee(2, Host.NationalId(1), "ROOT"),
+            Host.Employee(3, Host.NationalId(2), "ROOT", (EmployeeColumns.GradeCode, "G2"), (EmployeeColumns.GradeStart, "2023-02-01"))
+        ]))).Batch!;
+        await host.RunAsync(batch.Id);
+        await host.ApplyAsync(batch.Id);
+        await host.RunAsync(batch.Id);
+
+        Task<Dictionary<string, InServiceEmployee>> ReadAsync() => host.WithAsync(async db =>
+        {
+            var answer = await new HR.Core.Web.Controllers.EmployeeServiceRecordInternalController(db).InService();
+            var page = Assert.IsType<InServiceEmployeesPage>(Assert.IsType<Microsoft.AspNetCore.Mvc.OkObjectResult>(answer.Result).Value);
+            return page.Items.ToDictionary(e => e.NationalIdHash!);
+        });
+        var (first, second) = (ImportNationalId.Hash(Host.NationalId(1)), ImportNationalId.Hash(Host.NationalId(2)));
+        var people = await ReadAsync();
+        Assert.Equal(("G1", (DateOnly?)new DateOnly(2020, 1, 1)), (people[first].PayGradeCode, people[first].GradeEffectiveFrom));
+        Assert.Equal(("G2", (DateOnly?)new DateOnly(2023, 2, 1)), (people[second].PayGradeCode, people[second].GradeEffectiveFrom));
+
+        // The grade of a closed record is not his any more.
+        await Pol047Pg.ExecAsync(host.Admin, $"""UPDATE "EmploymentRecords" SET "EndDate" = now() WHERE "EmployeeId" = '{people[second].EmployeeId}'""");
+        people = await ReadAsync();
+        Assert.Equal(("G1", (string?)null, (DateOnly?)null), (people[first].PayGradeCode, people[second].PayGradeCode, people[second].GradeEffectiveFrom));
     }
 
     [Trait("Category", "Testcontainers")]

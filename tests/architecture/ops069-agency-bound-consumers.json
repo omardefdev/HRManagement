@@ -108,6 +108,7 @@
     "Payroll.Infrastructure.Consumers.EmployeeCreatedConsumer",
     "Payroll.Infrastructure.Consumers.EmployeeServiceRegimeSetConsumer",
     "Payroll.Infrastructure.Consumers.HirePartyConsumer",
+    "Payroll.Infrastructure.Consumers.ImportStepConsumer",
     "Payroll.Infrastructure.Consumers.LeaveApprovedConsumer",
     "Payroll.Infrastructure.Consumers.LeaveCancelledConsumer",
     "Payroll.Infrastructure.Consumers.MedicalCompensationRequestConsumer",

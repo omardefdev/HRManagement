@@ -279,7 +279,7 @@ public sealed class AgencyImport(
         Key = key,
         KeyShown = keyShown,
         UnitCode = ImportNationalId.ShownCode(unitCode),
-        Content = protection.Protect(new ImportRowContent(row.Values, [.. row.Faults.Select(f => new ImportRowNote(f.Heading, f.Reason))]).ToJson())
+        Content = protection.Protect(row.ToContent().ToJson())
     };
 
     private AgencyImportLine Line(ImportRow row) => new(row.Number, ImportRowContent.FromJson(protection.Unprotect(row.Content!)));

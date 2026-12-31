@@ -34,19 +34,22 @@ public sealed class EmployeeBankAccountsController(
     }
 
     /// <summary>The accounts that wait for a second person, oldest first, in the caller's scope.</summary>
-    public async Task<IActionResult> Pending()
+    public async Task<IActionResult> Pending(PendingBankAccountFilter filter)
     {
-        var query = await db.EmployeeBankAccounts.AsNoTracking().InOrgScopeAsync(HttpContext, db);
-        var accounts = await query
-            .Where(a => a.Status == BankAccountStatus.PendingVerification)
-            .OrderBy(a => a.CreatedAt)
-            .Take(SearchFilterBase.MaxPageSize)
-            .ToListAsync(HttpContext.RequestAborted);
+        var me = PayProfileChangeHttp.RequireUserId(User);
+        var waiting = (await db.EmployeeBankAccounts.AsNoTracking().InOrgScopeAsync(HttpContext, db))
+            .Where(a => a.Status == BankAccountStatus.PendingVerification);
+        filter.NormalizePaging();
+        var found = ModelState.IsValid ? filter.Apply(waiting, me) : waiting;
         return View(new PendingBankAccountsViewModel
         {
-            Accounts = accounts,
+            Filter = filter,
+            Accounts = await found.OrderBy(a => a.CreatedAt).ThenBy(a => a.Id)
+                .ToPaginatedListAsync(filter.Page, SearchFilterBase.DefaultPageSize, HttpContext.RequestAborted),
+            Banks = await waiting.Where(a => a.BankNameAr != null && a.BankNameAr != "").Select(a => a.BankNameAr!).Distinct().OrderBy(n => n).ToListAsync(HttpContext.RequestAborted),
+            CanUseBankFile = PayrollPolicyRules.CanApprove(User) && (await HttpContext.GetOrgScopeAsync()).IsUnrestricted,
             CanApprove = PayrollPolicyRules.CanApprove(User),
-            CurrentUserId = PayProfileChangeHttp.RequireUserId(User),
+            CurrentUserId = me,
         });
     }
 
