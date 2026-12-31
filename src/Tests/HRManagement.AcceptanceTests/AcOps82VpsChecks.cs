@@ -9,7 +9,7 @@ namespace HRManagement.AcceptanceTests;
 
 /// <summary>
 /// PLAN-82 (P-15, P-18) on the demo server (<c>VPS_SSH_HOST=hrm-vps</c>) after the deploy, with the AC-OPS-36 helpers: the plan's pages answer
-/// the demo's administrator; the migrations are there and HR.Core's service client has its new scope; a person is found by the hash of his
+/// the demo's administrator, and the bank's page the payroll approver alone (he holds one payroll role, the administrator all: D-PAY-20); the migrations are there and HR.Core's service client has its new scope; a person is found by the hash of his
 /// number; and <b>one dry run</b> of a file of five made-up units and twenty made-up people, cancelled. Nothing is applied, proposed, approved,
 /// verified, provisioned or signed here, and no number of a person is written down. Evidence under <c>artifacts/plan82/vps</c>, never committed.
 /// </summary>
@@ -18,6 +18,7 @@ namespace HRManagement.AcceptanceTests;
 public partial class AcOps36VpsBootTests
 {
     private const string Ops82Admin = "hradmin";
+    private const string Ops82BankPages = "/ui/payroll/BankConfirmations";
     private static readonly string Ops82Out = Path.Combine(AcceptanceHarness.RepoRoot, "artifacts", "plan82", "vps");
 
     private static EvidenceRecorder StartOps82(string key, string scenario)
@@ -30,35 +31,46 @@ public partial class AcOps36VpsBootTests
     }
 
     [SkippableFact]
-    public async Task AC_OPS_82_vps_each_page_of_the_import_answers_200_to_the_administrator()
+    [VpsWrites(VpsWriteKind.AuditOnly, "one page refused (403) with the conflict of roles audited", "gateway_audit_db.gateway_audit_entries", "gateway_audit_db.security_audit_events")]
+    public async Task AC_OPS_82_vps_each_page_of_the_import_answers_200_to_who_may_open_it()
     {
-        var recorder = StartOps82("pages", $"Demo server: the pages of the import, the regimes, the accounts and the logins answer 200 to {Ops82Admin}, each with its title and the agency's name");
+        var recorder = StartOps82("pages", $"Demo server: the pages of the import, the regimes, the accounts and the logins answer 200 to {Ops82Admin}, each with its title and the agency's name; the bank's page does to {Iam53Approver} and not to {Ops82Admin}, whose payroll roles conflict (D-PAY-20)");
         var pages = new (string Path, string Title)[]
         {
             ("/ui/hr-core/DataImport", "استيراد البيانات الأولية"),
             ("/ui/hr-core/ServiceRegimeExceptions", "استثناءات نظام الخدمة"),
             ("/ui/hr-core/ServiceRegimeRequests", "طلبات نظام الخدمة"),
             ("/ui/payroll/PayImports", "استيراد الرواتب والحسابات"),
-            ("/ui/payroll/BankConfirmations", "تحقق بملف المصرف"),
             ("/ui/payroll/EmployeeBankAccounts/Pending", "حسابات مصرفية بانتظار التحقق"),
             ("/ui/auth-directory/AuthUsers", "مستخدمو الدليل"),
             ("/ui/auth-directory/ProvisioningBatches", "دفعات تزويد الحسابات"),
         };
+        (string Path, string Title) bank = (Ops82BankPages, "تحقق بملف المصرف");
         var answers = new List<(string Page, int Status, bool Titled, bool Named)>();
+        int bankToTheAdministrator;
         var (client, _) = await SignInAsync(Ops82Admin, DemoPassword(), pages[0].Path);
         using (client)
         {
-            foreach (var (path, title) in pages)
-            {
-                using var page = await client.GetAsync($"https://{AppDomain}{path}");
-                var html = WebUtility.HtmlDecode(await page.Content.ReadAsStringAsync());
-                answers.Add((path, (int)page.StatusCode, html.Contains(title, StringComparison.Ordinal), Regex.IsMatch(html, "data-organization-name[^>]*>\\s*[^<\\s]")));
-            }
+            foreach (var page in pages)
+                answers.Add(await OpenAsync(client, page));
+            bankToTheAdministrator = (await OpenAsync(client, bank)).Status;
         }
 
-        recorder.WriteScenarioDbChecks(new { pages = answers.Select(a => new { a.Page, a.Status, a.Titled, a.Named }) });
+        var (approver, _) = await SignInAsync(Iam53Approver, DemoPassword(), "/ui/payroll/");
+        using (approver)
+            answers.Add(await OpenAsync(approver, bank));
+
+        recorder.WriteScenarioDbChecks(new { pages = answers.Select(a => new { a.Page, a.Status, a.Titled, a.Named }), bankToTheAdministrator });
         Assert.All(answers, a => Assert.True(a is { Status: 200, Titled: true, Named: true }, $"{a.Page} answered {a.Status}, titled: {a.Titled}, with the agency's name: {a.Named}"));
+        Assert.Equal(403, bankToTheAdministrator);
         recorder.WriteResult("Pass");
+
+        static async Task<(string Page, int Status, bool Titled, bool Named)> OpenAsync(HttpClient client, (string Path, string Title) asked)
+        {
+            using var page = await client.GetAsync($"https://{AppDomain}{asked.Path}");
+            var html = WebUtility.HtmlDecode(await page.Content.ReadAsStringAsync());
+            return (asked.Path, (int)page.StatusCode, html.Contains(asked.Title, StringComparison.Ordinal), Regex.IsMatch(html, "data-organization-name[^>]*>\\s*[^<\\s]"));
+        }
     }
 
     [SkippableFact]
@@ -94,12 +106,16 @@ public partial class AcOps36VpsBootTests
         string status, batch;
         IReadOnlyList<SyntheticFault> report;
         SyntheticFault[] wrong;
+        byte[] bankTemplate;
+        var (approver, _) = await SignInAsync(Iam53Approver, DemoPassword(), "/ui/payroll/");
+        using (approver)
+            bankTemplate = await BytesAsync(approver, $"{Ops82BankPages}/Template");
         var (client, _) = await SignInAsync(Ops82Admin, DemoPassword(), pages);
         using (client)
         {
             var templates = new SyntheticTemplates(
-                await BytesAsync($"{pages}/Template"), await BytesAsync("/ui/payroll/PayImports/Template"),
-                await BytesAsync("/ui/hr-contracts/LeaveBalances/OpeningTemplate"), await BytesAsync("/ui/payroll/BankConfirmations/Template"));
+                await BytesAsync(client, $"{pages}/Template"), await BytesAsync(client, "/ui/payroll/PayImports/Template"),
+                await BytesAsync(client, "/ui/hr-contracts/LeaveBalances/OpeningTemplate"), bankTemplate);
             var file = SyntheticAgency.Create(templates, new SyntheticOptions { Today = DateOnly.FromDateTime(DateTime.UtcNow), Under = root, Prefix = "CHK", Series = 8, Employees = 20, Units = 5 })
                 .AgencyFile().Content;
             file = Ops82Import.Spoiled(file, employees, 4, "تاريخ الميلاد", "31-12-1990");
@@ -122,7 +138,7 @@ public partial class AcOps36VpsBootTests
             Assert.True(batch.Length > 0, "The demo did not take the file.");
 
             status = await Wf45PollAsync(() => Sql("hr_core_db", $"select \"Status\" from \"ImportBatches\" where \"Id\" = '{batch}'").Single(), s => s != "0");
-            report = Ops82Import.Report(await BytesAsync($"{pages}/Refused/{batch}"));
+            report = Ops82Import.Report(await BytesAsync(client, $"{pages}/Refused/{batch}"));
             await Wf45PostRenderedAsync(client, $"{pages}/Details/{batch}", "Cancel");
         }
 
@@ -137,7 +153,7 @@ public partial class AcOps36VpsBootTests
         Assert.Equal(before, after);
         recorder.WriteResult("Pass");
 
-        async Task<byte[]> BytesAsync(string path)
+        static async Task<byte[]> BytesAsync(HttpClient client, string path)
         {
             using var response = await client.GetAsync($"https://{AppDomain}{path}");
             Assert.True(response.StatusCode == HttpStatusCode.OK, $"{path} answered {(int)response.StatusCode}");
