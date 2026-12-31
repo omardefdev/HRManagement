@@ -17,15 +17,14 @@ restart of the session (P-2).
 | P4 the balances | done |
 | P5 the login accounts | done |
 | P6 the reconciliation and the first setup | done |
-| P7 acceptance class, older tests, review, stack | |
+| P7 acceptance class, older tests, review, stack | done |
 | P8 release, push, server, merge | |
 
 ## Exact next step
 
-P7, after the commit that adds the acceptance class: (1) the reference check of `AcOps82AgencyImportTests` by one read-only subagent (each page, field,
-table, column and sentence it names against the code), its corrections; (2) the whole solution with `-warnaserror`, then the unit suite whole and alone;
-(3) the independent review (the prompt's hunt list), fixes with tests; (4) disk to 15 GB, the images, one stack: an older class first
-(`AcUx84ReachAndGradesTests` or `AcSep62AccessClearanceTests`), then `AcOps82AgencyImportTests`; `down -v`. (2) and (4) need the mains.
+P8: (1) `git fetch`; PR #90 is still open, so `origin/fix/stage-wait-deadline` is merged into this branch; (2) `release/plan-82` from `main` with a
+`--no-ff` merge, the final report and `reports/plan82-pr.md`; (3) P-16's checks before the push; (4) one push, the PR, its checks; (5) beside them the
+demo: backup, images by `deploy.yml`, deploy, `AcOps82VpsChecks`; (6) the merge when every check is green.
 
 ## P7 — what stands
 
@@ -37,7 +36,15 @@ table, column and sentence it names against the code), its corrections; (2) the 
   of the first fifty logins; a role given to a login not provisioned yet was lost in silence. A fifth note (the unit cache, right again within 90 s)
   needs nothing.
 - **The reference check** corrected three lines of the class (two containers' names, one count) and tightened three.
-- Left of P7: the images, one stack, the older scenarios, then the class; the documents of P-19 are written but for the final report.
+- **The stack.** `AcUx84ReachAndGradesTests` 4 of 4. The class's first run was stopped: the events of an import left HR.Core at two a second, because each
+  is sent with a save on the step's own context, which still tracked the step's thousands of entities. A step lets go of them now (one method for the three
+  runners, asserted after every step in the tests on PostgreSQL). On a fresh stack with the two images rebuilt: ten a second; 82a, b, c, e and f passed.
+- **82d** failed there on the test's own line: it compared the officer's employee id with the login id a batch keeps. Corrected, it was run alone against the
+  import that stack already held, through a local change that finds the import instead of making it (not committed): it passed. The whole class from a fresh
+  stack in one run is CI's to prove.
+- **Measured:** the check of 2,000 employees 6 s, their application 230 s (every service had them when it ended), the pay's check 8 s and application 43 s, the
+  balances 14 s, a payroll calculation of 3,102 lines 15 s. The job's limits stay 60 and 85.
+- The stack was taken down with its volumes.
 
 ## P6 — what stands
 

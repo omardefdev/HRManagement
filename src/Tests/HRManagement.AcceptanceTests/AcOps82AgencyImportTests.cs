@@ -788,9 +788,9 @@ public sealed class AcOps82AgencyImportTests(Ops82Import import) : IClassFixture
 
     private static string Claim(JsonElement claims, string name) => claims.TryGetProperty(name, out var value) ? value.ToString() : string.Empty;
 
-    /// <summary>The employee a persona is, from the persona's own token.</summary>
+    /// <summary>The user a persona is, from the persona's own token: what a batch and an account keep of who acted, and what is compared between two people.</summary>
     private static async Task<string> OwnIdAsync(string persona) =>
-        Claim(Sep62Keycloak.Claims(await AcceptanceHarness.FetchPasswordGrantTokenAsync(AcceptanceHarness.RequirePersona(persona))), "employee_id");
+        Claim(Sep62Keycloak.Claims(await AcceptanceHarness.FetchPasswordGrantTokenAsync(AcceptanceHarness.RequirePersona(persona))), "sub");
 
     /// <summary>Rows whose first column is an id, by it.</summary>
     private static async Task<Dictionary<Guid, string[]>> RowsAsync(string database, string sql) =>
