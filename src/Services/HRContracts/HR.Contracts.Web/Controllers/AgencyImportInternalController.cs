@@ -16,12 +16,15 @@ namespace HR.Contracts.Web.Controllers;
 [ApiController]
 [Route("api/internal/agency-import")]
 [Authorize(Policy = ServicePolicies.ContractsAgencyImportS2S)]
+[ValidateAntiForgeryToken]
 [OrgScopeNotApplicable("service-to-service: the reconciliation of an agency's import, which HR.Core shows to its central users alone")]
 public sealed class AgencyImportInternalController(ContractsDbContext db, TimeProvider clock) : ControllerBase
 {
     private const int LatestFiles = 25;
 
+    /// <summary>Reads. No form and no session reach it: the policy takes the service's own token alone, so there is no antiforgery token to check.</summary>
     [HttpPost("presence")]
+    [IgnoreAntiforgeryToken]
     public async Task<ActionResult<ContractsPresence>> Presence([FromBody] AgencyPresenceQuestion question, CancellationToken ct)
     {
         if (!question.IsAnswerable)

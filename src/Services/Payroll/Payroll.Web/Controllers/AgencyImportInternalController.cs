@@ -16,10 +16,13 @@ namespace Payroll.Web.Controllers;
 [ApiController]
 [Route("api/internal/agency-import")]
 [Authorize(Policy = ServicePolicies.PayrollAgencyImportS2S)]
+[ValidateAntiForgeryToken]
 [OrgScopeNotApplicable("service-to-service: the reconciliation of an agency's import, which HR.Core shows to its central users alone")]
 public sealed class AgencyImportInternalController(PayrollDbContext db, ImportBatches batches) : ControllerBase
 {
+    /// <summary>Reads. No form and no session reach it: the policy takes the service's own token alone, so there is no antiforgery token to check.</summary>
     [HttpPost("presence")]
+    [IgnoreAntiforgeryToken]
     public async Task<ActionResult<PayrollPresence>> Presence([FromBody] AgencyPresenceQuestion question, CancellationToken ct)
     {
         if (!question.IsAnswerable)
