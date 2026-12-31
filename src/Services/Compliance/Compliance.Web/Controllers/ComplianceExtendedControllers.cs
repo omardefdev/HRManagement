@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authorization;
 using Compliance.Domain.Entities;
 using Compliance.Domain.Enums;
@@ -7,8 +8,10 @@ using Compliance.Web.Models;
 using HRManagement.MessageContracts.Events;
 using HRManagement.ServiceDefaults;
 using HRManagement.ServiceDefaults.CodeGeneration;
+using HRManagement.ServiceDefaults.Input;
 using HRManagement.ServiceDefaults.Integration;
 using HRManagement.SharedKernel.CodeGeneration;
+using HRManagement.SharedKernel.Input;
 using HRManagement.SharedKernel.ViewModels;
 using MassTransit;
 using Microsoft.AspNetCore.Mvc;
@@ -59,23 +62,36 @@ public class LegalCasesController(
     {
         var model = await db.LegalCases.FindAsync(id);
         if (model is null) return NotFound();
-        return View(model);
+        ViewBag.Case = model;
+        return View(new LegalCaseInput
+        {
+            Subject = model.Subject,
+            Parties = model.Parties,
+            CourtDetails = model.CourtDetails,
+            AssignedTo = model.AssignedTo
+        });
     }
 
     [Authorize(Policy = HrManagementPolicies.ComplianceWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(Guid id, LegalCase model)
+    public async Task<IActionResult> Edit(Guid id, LegalCaseInput input)
     {
         var entity = await db.LegalCases.FindAsync(id);
         if (entity is null) return NotFound();
 
-        entity.Subject = model.Subject;
-        entity.Parties = model.Parties;
-        entity.Status = model.Status;
-        // CaseNumber immutable (COD-001)
-        entity.CourtDetails = model.CourtDetails;
-        entity.AssignedTo = model.AssignedTo;
+        this.KeepPicked(input, i => i.AssignedTo, entity.AssignedTo);
+        if (!ModelState.IsValid)
+        {
+            ViewBag.Case = entity;
+            return View(input);
+        }
+
+        // CaseNumber immutable (COD-001); the status has its own action (PLAN-85: this form does not carry it, and used to reset it).
+        entity.Subject = input.Subject!.Trim();
+        entity.Parties = input.Parties;
+        entity.CourtDetails = input.CourtDetails;
+        entity.AssignedTo = input.AssignedTo;
         await db.SaveChangesAsync();
         TempData["Success"] = "تم تحديث القضية";
         return RedirectToAction(nameof(Details), new { id });
@@ -84,15 +100,18 @@ public class LegalCasesController(
     [Authorize(Policy = HrManagementPolicies.ComplianceWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Assign(Guid id, string? assignedTo)
+    public async Task<IActionResult> Assign(
+        Guid id, [HrLookup(HrLookupKind.Employee, InService = true), Display(Name = "المسند إليه")] Guid? assignedTo)
     {
         var entity = await db.LegalCases.FindAsync(id);
         if (entity is null) return NotFound();
+        if (this.FormRefusal() is { } refusal)
+        {
+            TempData["Error"] = refusal;
+            return RedirectToAction(nameof(Details), new { id });
+        }
 
-        Guid? g = null;
-        if (!string.IsNullOrWhiteSpace(assignedTo) && Guid.TryParse(assignedTo, out var parsed))
-            g = parsed;
-        entity.AssignedTo = g;
+        entity.AssignedTo = assignedTo;
         await db.SaveChangesAsync();
         return RedirectToAction(nameof(Details), new { id });
     }
@@ -537,15 +556,21 @@ public class AuditFindingsController(ComplianceDbContext db) : Controller
     public async Task<IActionResult> Index() =>
         View(await db.AuditFindings.AsNoTracking().OrderByDescending(x => x.CreatedAt).Take(SearchFilterBase.MaxPageSize).ToListAsync());
 
-    public IActionResult Create() => View(new AuditFinding { Status = FindingStatus.Open, Severity = FindingSeverity.Medium });
+    public IActionResult Create() => View(new AuditFindingInput { Status = FindingStatus.Open, Severity = FindingSeverity.Medium });
 
     [Authorize(Policy = HrManagementPolicies.ComplianceWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(AuditFinding model)
+    public async Task<IActionResult> Create(AuditFindingInput input)
     {
-        if (!ModelState.IsValid) return View(model);
-        db.AuditFindings.Add(model);
+        if (!ModelState.IsValid) return View(input);
+        db.AuditFindings.Add(new AuditFinding
+        {
+            Description = input.Description,
+            Severity = input.Severity,
+            Recommendation = input.Recommendation,
+            Status = input.Status
+        });
         await db.SaveChangesAsync();
         TempData["Success"] = "تم تسجيل الملاحظة الرقابية";
         return RedirectToAction(nameof(Index));
@@ -564,22 +589,28 @@ public class AuditFindingsController(ComplianceDbContext db) : Controller
     {
         var model = await db.AuditFindings.FindAsync(id);
         if (model is null) return NotFound();
-        return View(model);
+        return View(new AuditFindingInput
+        {
+            Description = model.Description,
+            Severity = model.Severity,
+            Recommendation = model.Recommendation,
+            Status = model.Status
+        });
     }
 
     [Authorize(Policy = HrManagementPolicies.ComplianceWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(Guid id, AuditFinding model)
+    public async Task<IActionResult> Edit(Guid id, AuditFindingInput input)
     {
         var entity = await db.AuditFindings.FindAsync(id);
         if (entity is null) return NotFound();
+        if (!ModelState.IsValid) return View(input);
 
-        entity.AuditId = model.AuditId;
-        entity.Description = model.Description;
-        entity.Severity = model.Severity;
-        entity.Recommendation = model.Recommendation;
-        entity.Status = model.Status;
+        entity.Description = input.Description;
+        entity.Severity = input.Severity;
+        entity.Recommendation = input.Recommendation;
+        entity.Status = input.Status;
         await db.SaveChangesAsync();
         TempData["Success"] = "تم تحديث الملاحظة";
         return RedirectToAction(nameof(Details), new { id });

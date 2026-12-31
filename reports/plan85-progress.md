@@ -8,12 +8,23 @@ Started (UTC): 2026-12-31T22:27:43Z
 |---|---|
 | P0 — start | done |
 | P1 — the contract | done |
-| P2 — the 32 ids | next |
-| P3..P8 | not started |
+| P2 — the 32 ids | done |
+| P3 — the 21 codes | next |
+| P4..P8 | not started |
 
-**Next step:** P2, service by service: Compliance, IT.Infra, Admin.Logistics, HR.Contracts, Payroll, Auth.Directory, HR.Core, then the name beside a text field
-and the file uploads. For each field: its declaration, `<hr-picker>`, the org-scope key, `KeepPicked` in an edit, the row of the binding allowlist where the
-entity is bound, and the reads and comparisons of the same column.
+**Next step:** P3 (P-9): the qualifications' and the employment record's codes in HR.Core, then IDCard, HR.Contracts, HR.Movements and Payroll; the reference
+page's four kinds and `CanMutate`/`IsPlatformOwned`; the demo's patch; the list of unknown codes. Each new declaration is a line of
+`tests/architecture/picked-fields.txt`.
+
+## P2 — what stands
+
+- Thirty-one of the thirty-two fields; `TargetLegalRegimeId` of a transfer goes with P-10 (P4). The commencement's and the probation's contract (P-10) is done
+  here, in the same pass: `EmployeeContractRule` in the commands, the pickers in both forms.
+- The table of the declarations: `tests/architecture/picked-fields.txt`, equal to the code's own (`PickedFieldTableTests`).
+- `HrPersonName` and `display-names.js`: employee, then the gateway's user, then «قيمة قديمة»; an id an answer lacks reads «غير متاح».
+- The complaint: `ComplaintActor` (both ids); a test per case (`Ux085ComplaintProtectionTests`).
+- The courses: `TrainingCourseList` (both shapes read), `CourseChoices`; an approved nomination leaves its plan's list alone, and the plan's page lists it.
+- Eleven rows left `entity-binding-allowlist/`; the two of `AccessPermissions` leave with its form.
 
 ## P1 — what stands
 
@@ -66,6 +77,19 @@ Running tag `5f709ad3fafd` (a commit of `origin/main`), 25 GB free. Employees 50
 - **`Above` is a member beside a unit's `Sublabel`,** not a change of it: today's callers get today's answer.
 - **A field checked by its action** (a contract, a position, a card): the filter compares it with the field it must differ from, and asks nobody.
 - **A requisition's stored qualification** that has ended stays in its list, marked, and is accepted while unchanged (D-85-3).
+
+- **The complaint's refusal is neutral:** «لا يمكن تعيين هذا الموظف محققاً في هذه الشكوى (فصل واجبات).» The old sentence told whoever assigned that the employee
+  he had chosen is the protected reporter.
+- **A receipt's old receiver** that is a login's id gives a branch's user the scope's refusal when it is posted unchanged, as `employeeId` does.
+- **A chosen course that was archived or is gone** stays chosen and marked; only an added one is refused.
+
+## Defects found on the way, and fixed
+
+- An edit of a legal case put its status back to the first one (the form does not carry it).
+- No device could be created from its page: the form lacked the number the server gives, and the entity required it.
+- «إضافة هدف» and «اعتماد الخطة» of a workforce plan were dead forms (their names carry a prefix no parameter had), and answered in English.
+- A refused leave, advance or commencement said «تعذر إتمام العملية» in place of its reason (`CommandRefusal`).
+- The upload's refusal was written in a line that is hidden while no file is chosen.
 
 ## Notes for the runs
 

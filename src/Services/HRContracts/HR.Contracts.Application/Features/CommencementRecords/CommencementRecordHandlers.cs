@@ -1,6 +1,7 @@
 using HR.Contracts.Application.Abstractions;
 using HR.Contracts.Application.Features.HireCases;
 using HR.Contracts.Application.Models;
+using HR.Contracts.Application.Services;
 using HR.Contracts.Domain.Entities;
 using HR.Contracts.Domain.Enums;
 using MediatR;
@@ -48,6 +49,7 @@ public class CreateCommencementRecordHandler(IContractsRepository repository, IE
     private async Task<Guid> CreateAsync(CreateCommencementRecordCommand request, CancellationToken cancellationToken)
     {
         var vm = request.Model;
+        await EmployeeContractRule.RequireAsync(repository, vm.EmployeeId, vm.ContractId, stored: null, cancellationToken);
         var entity = new CommencementRecord
         {
             EmployeeId = vm.EmployeeId,
@@ -76,6 +78,7 @@ public class UpdateCommencementRecordHandler(IContractsRepository repository) : 
         var entity = await repository.GetCommencementRecordAsync(request.Id, cancellationToken);
         if (entity is null) return false;
         var vm = request.Model;
+        await EmployeeContractRule.RequireAsync(repository, vm.EmployeeId, vm.ContractId, (entity.EmployeeId, entity.ContractId), cancellationToken);
         entity.EmployeeId = vm.EmployeeId;
         entity.ContractId = vm.ContractId;
         entity.StartDate = vm.StartDate;

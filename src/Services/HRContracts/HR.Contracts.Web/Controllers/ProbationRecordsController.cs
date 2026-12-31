@@ -1,10 +1,10 @@
+using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using HR.Contracts.Application.Features.Lookup;
 using HR.Contracts.Application.Features.ProbationRecords;
 using HR.Contracts.Application.Models;
 using HR.Contracts.Domain.Enums;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Rendering;
 using HR.Contracts.Web.ViewModels;
 using MediatR;
 using HRManagement.ServiceDefaults.Integration;
@@ -77,28 +77,33 @@ public class ProbationRecordsController : Controller
         return result;
     }
 
-    private async Task PopulateContractsAsync(ProbationRecordViewModel vm)
+    /// <summary>PLAN-85 (P-10): the picker lists the employee's contracts; the page writes only how the one it holds reads.</summary>
+    private async Task NameContractAsync(ProbationRecordViewModel vm)
     {
-        var contracts = await _mediator.Send(new GetContractsLookupQuery(vm.ContractId, await ContractPickList.InScopeAsync(HttpContext)));
-        var items = contracts.Select(c => new { Id = c.Id, Text = c.Label });
-        vm.Contracts = new SelectList(items, "Id", "Text", vm.ContractId);
+        if (vm.EmployeeId is not { } employeeId || vm.ContractId is not { } contractId)
+            return;
+        var contracts = await _mediator.Send(new GetEmployeeContractsLookupQuery(employeeId, await ContractPickList.InScopeAsync(HttpContext), IncludeEnded: true));
+        vm.ContractText = contracts.FirstOrDefault(c => c.Id == contractId)?.Label;
     }
 
-    public async Task<IActionResult> Create()
-    {
-        var vm = new ProbationRecordViewModel();
-        await PopulateContractsAsync(vm);
-        return View(vm);
-    }
+    public IActionResult Create() => View(new ProbationRecordViewModel());
 
     [Authorize(Policy = HrManagementPolicies.HrContractsWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(ProbationRecordViewModel vm)
     {
-        await PopulateContractsAsync(vm);
-        if (!ModelState.IsValid) return View(vm);
-        await _mediator.Send(new CreateProbationRecordCommand(Map(vm)));
+        if (!ModelState.IsValid) return await FormAsync(vm);
+        try
+        {
+            await _mediator.Send(new CreateProbationRecordCommand(Map(vm)));
+        }
+        catch (ValidationException ex)
+        {
+            ModelState.AddModelError(nameof(vm.ContractId), ex.Sentence());
+            return await FormAsync(vm);
+        }
+
         TempData["Success"] = "تم تسجيل فترة الاختبار";
         return RedirectToAction(nameof(Index));
     }
@@ -120,8 +125,7 @@ public class ProbationRecordsController : Controller
             DecisionDate = e.DecisionDate,
             Notes = e.Notes
         };
-        await PopulateContractsAsync(vm);
-        return View(vm);
+        return await FormAsync(vm);
     }
 
     [Authorize(Policy = HrManagementPolicies.HrContractsWrite)]
@@ -130,10 +134,17 @@ public class ProbationRecordsController : Controller
     public async Task<IActionResult> Edit(Guid id, ProbationRecordViewModel vm)
     {
         if (vm.Id != id) return BadRequest();
-        await PopulateContractsAsync(vm);
-        if (!ModelState.IsValid) return View(vm);
-        var updated = await _mediator.Send(new UpdateProbationRecordCommand(id, Map(vm)));
-        if (!updated) return NotFound();
+        if (!ModelState.IsValid) return await FormAsync(vm);
+        try
+        {
+            if (!await _mediator.Send(new UpdateProbationRecordCommand(id, Map(vm)))) return NotFound();
+        }
+        catch (ValidationException ex)
+        {
+            ModelState.AddModelError(nameof(vm.ContractId), ex.Sentence());
+            return await FormAsync(vm);
+        }
+
         TempData["Success"] = "تم التحديث";
         return RedirectToAction(nameof(Index));
     }
@@ -149,6 +160,12 @@ public class ProbationRecordsController : Controller
         return RedirectToAction(nameof(Index));
     }
 
+    private async Task<IActionResult> FormAsync(ProbationRecordViewModel vm)
+    {
+        await NameContractAsync(vm);
+        return View(vm);
+    }
+
     private static ProbationRecordDto Map(ProbationRecordViewModel vm) =>
-        new(vm.Id, vm.ContractId, vm.EmployeeId, vm.StartDate, vm.EndDate, vm.Result, vm.DecisionBy, vm.DecisionDate, vm.Notes);
+        new(vm.Id, vm.ContractId!.Value, vm.EmployeeId!.Value, vm.StartDate, vm.EndDate, vm.Result, vm.DecisionBy, vm.DecisionDate, vm.Notes);
 }

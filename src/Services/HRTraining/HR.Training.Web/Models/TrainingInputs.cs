@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using HR.Training.Domain.Entities;
+using HR.Training.Domain.Services;
 
 namespace HR.Training.Web.Models;
 
@@ -150,15 +151,14 @@ public class QualificationCodeInput
     public string? TitleEn { get; set; }
 
     [Display(Name = "الدورات المطلوبة")]
-    [StringLength(4000)]
-    public string? RequiredCourses { get; set; }
+    public List<Guid> RequiredCourseIds { get; set; } = [];
 
     public static QualificationCodeInput From(QualificationCode q) => new()
     {
         Code = q.Code,
         TitleAr = q.TitleAr,
         TitleEn = q.TitleEn,
-        RequiredCourses = q.RequiredCourses,
+        RequiredCourseIds = [.. TrainingCourseList.Read(q.RequiredCourses)],
     };
 
     public void ApplyTo(QualificationCode q)
@@ -166,7 +166,7 @@ public class QualificationCodeInput
         q.Code = Code!.Trim();
         q.TitleAr = TitleAr!.Trim();
         q.TitleEn = TitleEn;
-        q.RequiredCourses = string.IsNullOrWhiteSpace(RequiredCourses) ? null : RequiredCourses;
+        q.RequiredCourses = TrainingCourseList.Write(RequiredCourseIds);
     }
 }
 
@@ -182,16 +182,20 @@ public class TrainingPlanInput
     public Guid? OrgUnitId { get; set; }
 
     [Display(Name = "الدورات المخطط لها")]
-    [StringLength(8000)]
-    public string? PlannedCourses { get; set; }
+    public List<Guid> PlannedCourseIds { get; set; } = [];
 
-    public static TrainingPlanInput From(TrainingPlan p) => new() { Year = p.Year, OrgUnitId = p.OrgUnitId, PlannedCourses = p.PlannedCourses };
+    public static TrainingPlanInput From(TrainingPlan p) => new()
+    {
+        Year = p.Year,
+        OrgUnitId = p.OrgUnitId,
+        PlannedCourseIds = [.. TrainingCourseList.Read(p.PlannedCourses)],
+    };
 
     public void ApplyTo(TrainingPlan p)
     {
         p.Year = Year!.Value;
         p.OrgUnitId = OrgUnitId;
-        p.PlannedCourses = string.IsNullOrWhiteSpace(PlannedCourses) ? null : PlannedCourses;
+        p.PlannedCourses = TrainingCourseList.Write(PlannedCourseIds);
     }
 }
 

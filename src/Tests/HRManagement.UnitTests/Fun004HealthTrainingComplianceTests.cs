@@ -125,8 +125,8 @@ public class Fun004ComplianceProtectionTests
             AssignedTo = Guid.NewGuid(),
             ReporterProtectedId = Guid.NewGuid()
         };
-        Assert.False(ComplaintProtectionRules.CanSeeReporter(c, Guid.NewGuid(), isInvestigatorRole: false));
-        Assert.True(ComplaintProtectionRules.CanSeeReporter(c, c.AssignedTo, isInvestigatorRole: true));
+        Assert.False(ComplaintProtectionRules.CanSeeReporter(c, new ComplaintActor(Guid.NewGuid(), Guid.NewGuid()), isInvestigatorRole: false));
+        Assert.True(ComplaintProtectionRules.CanSeeReporter(c, new ComplaintActor(Guid.NewGuid(), c.AssignedTo), isInvestigatorRole: true));
     }
 
     [Fact]
@@ -139,8 +139,8 @@ public class Fun004ComplianceProtectionTests
             Subject = "s",
             ReporterProtectedId = reporter
         };
-        Assert.False(ComplaintProtectionRules.CanAssignInvestigator(c, reporter));
-        Assert.True(ComplaintProtectionRules.CanAssignInvestigator(c, Guid.NewGuid()));
+        Assert.False(ComplaintProtectionRules.CanAssignInvestigator(c, reporter, new ComplaintActor(Guid.NewGuid(), Guid.NewGuid())));
+        Assert.True(ComplaintProtectionRules.CanAssignInvestigator(c, Guid.NewGuid(), new ComplaintActor(Guid.NewGuid(), Guid.NewGuid())));
     }
 
     [Fact]

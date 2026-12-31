@@ -22,12 +22,12 @@
             @if (Model.SeesAll)
             {
                 <div class="col-md-2">
-                    <label class="form-label">المفوِّض</label>
-                    <input type="text" name="principalId" value="@Model.PrincipalId" class="form-control" placeholder="معرّف المستخدم" />
+                    <label class="form-label" for="principalEmployeeId">المفوِّض</label>
+                    <hr-picker name="principalEmployeeId" lookup="Employee" value="@Model.PrincipalEmployeeId" placeholder="ابحث باسم الموظف..." />
                 </div>
                 <div class="col-md-2">
-                    <label class="form-label">المفوَّض</label>
-                    <input type="text" name="delegateId" value="@Model.DelegateId" class="form-control" placeholder="معرّف الموظف أو المستخدم" />
+                    <label class="form-label" for="delegateEmployeeId">المفوَّض</label>
+                    <hr-picker name="delegateEmployeeId" lookup="Employee" value="@Model.DelegateEmployeeId" placeholder="ابحث باسم الموظف..." />
                 </div>
             }
             <div class="col-md-2">

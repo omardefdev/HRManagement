@@ -31,7 +31,7 @@
                 <input type="date" name="startTo" value="@Html.HrDateInputValue(startTo)" class="form-control form-control-sm" placeholder="إلى تاريخ" title="إلى تاريخ" />
             </div>
             <div class="col-auto">
-                <input type="text" name="contractId" value="@contractId" class="form-control form-control-sm" placeholder="معرف العقد" />
+                <hr-picker name="contractId" lookup="Contract" of-employee="employeeId" include-ended="true" value="contractId" text="@(ViewBag.ContractText as string)" class="form-select-sm" aria-label="العقد" placeholder="كل عقود الموظف" />
             </div>
             <div class="col-auto"><button type="submit" class="btn btn-outline-primary btn-sm"><i class="fas fa-filter"></i> تصفية</button></div>
         </form>

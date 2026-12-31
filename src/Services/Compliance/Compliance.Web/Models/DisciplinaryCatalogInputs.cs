@@ -44,7 +44,7 @@ public sealed class SanctionTypeInput
     [Display(Name = "الفئة")]
     public SanctionCategory Category { get; set; }
 
-    [Display(Name = "المرجع القانوني (معرّف سجل التشريعات)")]
+    [Display(Name = "المرجع القانوني")]
     [Required(ErrorMessage = "المرجع القانوني مطلوب")]
     [StringLength(64)]
     public string? LegalSourceId { get; set; }
@@ -54,7 +54,7 @@ public sealed class SanctionTypeInput
     [StringLength(64)]
     public string? Article { get; set; }
 
-    [Display(Name = "استثناء STR-002 (إن وُجد)")]
+    [Display(Name = "الاستثناء القانوني النافذ")]
     [StringLength(64)]
     public string? Str002ExceptionId { get; set; }
 

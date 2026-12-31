@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Auth.Directory.Domain.Entities;
 using Auth.Directory.Infrastructure.Data;
 using Auth.Directory.Infrastructure.Services;
+using Auth.Directory.Web.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using HRManagement.SharedKernel.ViewModels;
@@ -72,15 +73,24 @@ public class DirectoryEntriesController(AuthDirectoryDbContext db) : Controller
     public async Task<IActionResult> Index() =>
         View(await db.DirectoryEntries.AsNoTracking().OrderBy(x => x.DisplayName).Take(SearchFilterBase.MaxPageSize).ToListAsync());
 
-    public IActionResult Create() => View(new DirectoryEntry { LastSyncedAt = DateTime.UtcNow, Status = "active" });
+    public IActionResult Create() => View(new DirectoryEntryInput());
 
     [Authorize(Policy = HrManagementPolicies.AuthDirectoryWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(DirectoryEntry model)
+    public async Task<IActionResult> Create(DirectoryEntryInput input)
     {
-        if (!ModelState.IsValid) return View(model);
-        db.DirectoryEntries.Add(model);
+        if (!ModelState.IsValid) return View(input);
+        db.DirectoryEntries.Add(new DirectoryEntry
+        {
+            EmployeeId = input.EmployeeId!.Value,
+            DisplayName = input.DisplayName!.Trim(),
+            PrimaryEmail = input.PrimaryEmail,
+            PrimaryPhone = input.PrimaryPhone,
+            PrimaryOrgUnitId = input.PrimaryOrgUnitId,
+            Status = "Active",
+            LastSyncedAt = DateTime.UtcNow
+        });
         await db.SaveChangesAsync();
         TempData["Success"] = "تم إضافة مدخل الدليل";
         return RedirectToAction(nameof(Index));

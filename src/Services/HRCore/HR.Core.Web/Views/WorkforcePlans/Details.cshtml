@@ -102,7 +102,7 @@
             <form asp-action="Approve" method="post" class="row g-2 align-items-end">
                 @Html.AntiForgeryToken()
                 <input type="hidden" asp-for="Approve.PlanId" />
-                <div class="col-md-4"><label asp-for="Approve.LegalSourceId" class="form-label">مرجع قانوني</label><input asp-for="Approve.LegalSourceId" class="form-control" /></div>
+                <div class="col-md-4"><label asp-for="Approve.LegalSourceId" class="form-label"></label><select asp-for="Approve.LegalSourceId" asp-items="ViewBag.LegalSources" class="form-select" data-hr-picker="select" data-placeholder="ابحث عن مرجع قانوني..."><option value="">— بلا —</option></select></div>
                 <div class="col-auto"><button type="submit" class="btn btn-success">اعتماد</button></div>
             </form>
         </div>

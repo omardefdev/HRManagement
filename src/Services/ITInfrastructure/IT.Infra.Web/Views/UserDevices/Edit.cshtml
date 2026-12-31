@@ -1,4 +1,4 @@
-@model UserDevice
+@model UserDeviceInput
 @{ ViewData["Title"] = "تعديل جهاز مستخدم"; }
 
 <div class="card">
@@ -7,15 +7,13 @@
     </div>
     <form asp-action="Edit">
         <div class="card-body">
-            <input type="hidden" asp-for="Id" />
             <div class="mb-3">
-                <label asp-for="AssetTag" class="form-label"></label>
-                <input asp-for="AssetTag" class="form-control" readonly />
+                <label for="assetTag" class="form-label">رقم الأصل</label>
+                <input id="assetTag" class="form-control" value="@ViewBag.AssetTag" disabled />
             </div>
             <div class="mb-3">
                 <label asp-for="AssignedTo" class="form-label"></label>
-                <input asp-for="AssignedTo" class="form-control" />
-                <span asp-validation-for="AssignedTo" class="text-danger"></span>
+                <hr-picker asp-for="AssignedTo" />
             </div>
             <div class="mb-3">
                 <label asp-for="DeviceType" class="form-label"></label>
@@ -35,7 +33,7 @@
         </div>
         <div class="card-footer">
             <button type="submit" class="btn btn-primary">حفظ</button>
-            <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-default">إلغاء</a>
+            <a asp-action="Details" asp-route-id="@ViewContext.RouteData.Values["id"]" class="btn btn-default">إلغاء</a>
         </div>
     </form>
 </div>

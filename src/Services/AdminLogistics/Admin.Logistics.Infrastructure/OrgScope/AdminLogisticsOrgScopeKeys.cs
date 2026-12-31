@@ -58,6 +58,8 @@ public static class AdminLogisticsOrgScopeKeys
         registry
             .Id("employeeId", typeof(EmployeeOrgUnitSnapshot))
             .Id("holderEmployeeId", typeof(EmployeeOrgUnitSnapshot))
+            // PLAN-85 (P-8): who received a supply is an employee, chosen inside the caller's scope.
+            .Id("receivedBy", typeof(EmployeeOrgUnitSnapshot))
             .Id("assetId", typeof(Asset))
             .Id("assignmentId", typeof(AssetAssignment))
             .Id("supplyOrderId", typeof(SupplyOrder))

@@ -61,8 +61,8 @@ public class LeaveRequestDtoValidator : AbstractValidator<LeaveRequestDto>
 {
     public LeaveRequestDtoValidator()
     {
-        RuleFor(x => x.EmployeeId).NotEmpty();
-        RuleFor(x => x.EndDate).GreaterThanOrEqualTo(x => x.StartDate);
+        RuleFor(x => x.EmployeeId).NotEmpty().WithMessage("الموظف مطلوب.");
+        RuleFor(x => x.EndDate).GreaterThanOrEqualTo(x => x.StartDate).WithMessage("تاريخ النهاية قبل تاريخ البداية.");
     }
 }
 

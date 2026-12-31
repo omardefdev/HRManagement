@@ -1,4 +1,6 @@
 using HRManagement.ServiceDefaults;
+using HRManagement.ServiceDefaults.Input;
+using IT.Infra.Web.Models;
 using Microsoft.AspNetCore.Authorization;
 using IT.Infrastructure.Domain.Entities;
 using IT.Infrastructure.Domain.Enums;
@@ -88,15 +90,22 @@ public class SystemPermissionRecordsController(ITInfraDbContext db) : Controller
         return View(e);
     }
 
-    public IActionResult Create() => View(new SystemPermissionRecord { GrantedAt = DateTime.UtcNow });
+    public IActionResult Create() => View(new SystemPermissionInput { GrantedAt = DateTime.UtcNow });
 
     [Authorize(Policy = HrManagementPolicies.ItInfraApprove)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(SystemPermissionRecord model)
+    public async Task<IActionResult> Create(SystemPermissionInput input)
     {
-        if (!ModelState.IsValid) return View(model);
-        db.SystemPermissionRecords.Add(model);
+        if (!ModelState.IsValid) return View(input);
+        db.SystemPermissionRecords.Add(new SystemPermissionRecord
+        {
+            UserId = input.UserId!.Value,
+            System = input.System!.Trim(),
+            Roles = input.Roles,
+            GrantedAt = input.GrantedAt,
+            RevokedAt = input.RevokedAt
+        });
         await db.SaveChangesAsync();
         TempData["Success"] = "تم تسجيل الصلاحية التقنية";
         return RedirectToAction(nameof(Index));
@@ -106,23 +115,24 @@ public class SystemPermissionRecordsController(ITInfraDbContext db) : Controller
     {
         var e = await db.SystemPermissionRecords.FindAsync(id);
         if (e is null) return NotFound();
-        return View(e);
+        return View(new SystemPermissionInput { UserId = e.UserId, System = e.System, Roles = e.Roles, GrantedAt = e.GrantedAt, RevokedAt = e.RevokedAt });
     }
 
     [Authorize(Policy = HrManagementPolicies.ItInfraWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(Guid id, SystemPermissionRecord model)
+    public async Task<IActionResult> Edit(Guid id, SystemPermissionInput input)
     {
-        if (id != model.Id) return NotFound();
-        if (!ModelState.IsValid) return View(model);
         var e = await db.SystemPermissionRecords.FindAsync(id);
         if (e is null) return NotFound();
-        e.UserId = model.UserId;
-        e.System = model.System;
-        e.Roles = model.Roles;
-        e.GrantedAt = model.GrantedAt;
-        e.RevokedAt = model.RevokedAt;
+        // PLAN-85 (D-85-3): the permission of a person who has left is still corrected and closed.
+        this.KeepPicked(input, i => i.UserId, e.UserId);
+        if (!ModelState.IsValid) return View(input);
+        e.UserId = input.UserId!.Value;
+        e.System = input.System!.Trim();
+        e.Roles = input.Roles;
+        e.GrantedAt = input.GrantedAt;
+        e.RevokedAt = input.RevokedAt;
         await db.SaveChangesAsync();
         TempData["Success"] = "تم التحديث";
         return RedirectToAction(nameof(Details), new { id });

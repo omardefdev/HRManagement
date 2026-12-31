@@ -1,4 +1,8 @@
+using System.ComponentModel.DataAnnotations;
 using HRManagement.ServiceDefaults;
+using HRManagement.ServiceDefaults.Input;
+using HRManagement.SharedKernel.Input;
+using IT.Infra.Web.Models;
 using Microsoft.AspNetCore.Authorization;
 using IT.Infrastructure.Domain.Entities;
 using IT.Infrastructure.Domain.Enums;
@@ -56,21 +60,20 @@ public class SupportTicketsController(ITInfraDbContext db, IDirectoryEntrySyncSe
     {
         var t = await db.ITSupportTickets.FindAsync(id);
         if (t is null) return NotFound();
-        return View(t);
+        return View(new SupportTicketInput { IssueSummary = t.IssueSummary, Description = t.Description, ReportedBy = t.ReportedBy });
     }
 
     [Authorize(Policy = HrManagementPolicies.ItInfraWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(Guid id, ITSupportTicket model)
+    public async Task<IActionResult> Edit(Guid id, SupportTicketInput input)
     {
-        if (id != model.Id) return NotFound();
-        if (!ModelState.IsValid) return View(model);
         var t = await db.ITSupportTickets.FindAsync(id);
         if (t is null) return NotFound();
-        t.IssueSummary = model.IssueSummary;
-        t.Description = model.Description;
-        t.ReportedBy = model.ReportedBy;
+        if (!ModelState.IsValid) return View(input);
+        t.IssueSummary = input.IssueSummary!.Trim();
+        t.Description = input.Description;
+        t.ReportedBy = input.ReportedBy;
         await db.SaveChangesAsync();
         TempData["Success"] = "تم التحديث";
         return RedirectToAction(nameof(Details), new { id });
@@ -79,16 +82,20 @@ public class SupportTicketsController(ITInfraDbContext db, IDirectoryEntrySyncSe
     [Authorize(Policy = HrManagementPolicies.ItInfraWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Assign(Guid id, string? assignedTo)
+    public async Task<IActionResult> Assign(
+        Guid id, [HrLookup(HrLookupKind.Employee, InService = true), Display(Name = "المسند إليه")] Guid? assignedTo)
     {
         var t = await db.ITSupportTickets.FindAsync(id);
         if (t is null) return NotFound();
         if (!TicketWorkflowRules.CanAssign(t.Status)) return BadRequest();
-        if (!string.IsNullOrWhiteSpace(assignedTo) && Guid.TryParse(assignedTo, out var g))
+        if ((this.FormRefusal() ?? (assignedTo is null ? "اختر الموظف الذي تُسند إليه التذكرة." : null)) is { } refusal)
         {
-            t.AssignedTo = g;
-            t.Status = TicketStatus.Assigned;
+            TempData["Error"] = refusal;
+            return RedirectToAction(nameof(Details), new { id });
         }
+
+        t.AssignedTo = assignedTo;
+        t.Status = TicketStatus.Assigned;
         await db.SaveChangesAsync();
         return RedirectToAction(nameof(Details), new { id });
     }
@@ -151,7 +158,7 @@ public class SupportTicketsController(ITInfraDbContext db, IDirectoryEntrySyncSe
         var employeeId = t.ReportedBy ?? Guid.Empty;
         if (employeeId == Guid.Empty)
         {
-            TempData["Error"] = "لا يوجد EmployeeId على التذكرة";
+            TempData["Error"] = "لا موظف مبلّغاً على التذكرة: عدّلها واختره.";
             return RedirectToAction(nameof(Details), new { id });
         }
 

@@ -1,3 +1,4 @@
+using HRManagement.SharedKernel.Input;
 using System.ComponentModel.DataAnnotations;
 using Admin.Logistics.Domain.Enums;
 
@@ -92,6 +93,7 @@ public sealed class ReceiptRecordFormViewModel
     public Guid? SupplyOrderId { get; set; }
 
     [Display(Name = "استلم بواسطة")]
+    [HrLookup(HrLookupKind.Employee)]
     public Guid? ReceivedBy { get; set; }
 
     [Display(Name = "تاريخ الاستلام")]

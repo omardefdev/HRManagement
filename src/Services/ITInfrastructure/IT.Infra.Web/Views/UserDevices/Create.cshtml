@@ -1,4 +1,4 @@
-@model UserDevice
+@model UserDeviceInput
 @{ ViewData["Title"] = "إضافة جهاز مستخدم"; }
 
 <div class="card">
@@ -7,13 +7,13 @@
     </div>
     <form asp-action="Create">
         <div class="card-body">
+            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
             <div class="alert alert-info mb-3">
                 يُولَّد رقم الأصل (Asset Tag) تلقائياً عند الحفظ وفق سياسة IT.
             </div>
             <div class="mb-3">
                 <label asp-for="AssignedTo" class="form-label"></label>
-                <input asp-for="AssignedTo" class="form-control" />
-                <span asp-validation-for="AssignedTo" class="text-danger"></span>
+                <hr-picker asp-for="AssignedTo" />
             </div>
             <div class="mb-3">
                 <label asp-for="DeviceType" class="form-label"></label>

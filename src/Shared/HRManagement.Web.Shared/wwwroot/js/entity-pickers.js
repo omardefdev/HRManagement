@@ -518,12 +518,14 @@ window.hrSharedUi = window.hrSharedUi || {};
         if (!selectEl || selectEl.tomselect || typeof TomSelect === 'undefined') return;
         var placeholder = selectEl.getAttribute('data-placeholder') || '';
         var isRtl = document.documentElement.getAttribute('dir') === 'rtl';
+        var plugins = { dropdown_input: {} };
+        if (selectEl.multiple) plugins.remove_button = { title: 'إزالة' };
         return new TomSelect(selectEl, {
-            allowEmptyOption: true,
+            allowEmptyOption: !selectEl.multiple,
             create: false,
             maxOptions: null,
             placeholder: placeholder,
-            plugins: ['dropdown_input'],
+            plugins: plugins,
             sortField: { field: 'text', direction: 'asc' },
             dir: isRtl ? 'rtl' : 'ltr'
         });

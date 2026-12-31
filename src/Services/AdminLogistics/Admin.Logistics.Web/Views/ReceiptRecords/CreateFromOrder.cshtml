@@ -22,12 +22,7 @@
                 </div>
                 <div class="col-md-8">
                     <label asp-for="ReceivedBy" class="form-label">استلم بواسطة</label>
-                    <select asp-for="ReceivedBy" class="form-select" data-hr-picker="employee" data-placeholder="ابحث عن موظف...">
-                        @if (Model.ReceivedBy is Guid empId)
-                        {
-                            <option value="@empId" selected="selected">@empId</option>
-                        }
-                    </select>
+                    <hr-picker asp-for="ReceivedBy" />
                 </div>
             </div>
             @if (Model.Lines.Count > 0)

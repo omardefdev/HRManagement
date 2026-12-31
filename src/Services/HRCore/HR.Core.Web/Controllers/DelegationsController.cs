@@ -44,8 +44,8 @@ public class DelegationsController(HRCoreDbContext db, IConfiguration configurat
             .ToList();
 
     public async Task<IActionResult> Index(
-        Guid? principalId,
-        Guid? delegateId,
+        Guid? principalEmployeeId,
+        Guid? delegateEmployeeId,
         string? entityTypeScope,
         bool? activeOnly,
         DateTime? from,
@@ -63,10 +63,11 @@ public class DelegationsController(HRCoreDbContext db, IConfiguration configurat
                                      || (d.DelegateEmployeeId == null && d.DelegateId == me));
         }
 
-        if (principalId is Guid pid)
-            query = query.Where(d => d.PrincipalId == pid);
-        if (delegateId is Guid did)
-            query = query.Where(d => d.DelegateId == did || d.DelegateEmployeeId == did);
+        // PLAN-85 (P-7): both people are employees; a row older than PLAN-50 holds no employee, and is revoked.
+        if (principalEmployeeId is Guid principal)
+            query = query.Where(d => d.PrincipalEmployeeId == principal);
+        if (delegateEmployeeId is Guid delegated)
+            query = query.Where(d => d.DelegateEmployeeId == delegated);
         if (!string.IsNullOrWhiteSpace(entityTypeScope))
             query = query.Where(d => d.EntityTypeScope == entityTypeScope);
         var now = DateTime.UtcNow;
@@ -92,8 +93,8 @@ public class DelegationsController(HRCoreDbContext db, IConfiguration configurat
             SeesAll = SeesAll,
             CurrentUserId = me,
             CurrentEmployeeId = myEmployee,
-            PrincipalId = principalId,
-            DelegateId = delegateId,
+            PrincipalEmployeeId = principalEmployeeId,
+            DelegateEmployeeId = delegateEmployeeId,
             EntityTypeScope = entityTypeScope,
             ActiveOnly = activeOnly,
             From = from,

@@ -1,14 +1,22 @@
 namespace Admin.Logistics.Web.ViewModels;
 
 using Admin.Logistics.Domain.Entities;
+using HRManagement.SharedKernel.Input;
 using HRManagement.SharedKernel.ViewModels;
+using System.ComponentModel.DataAnnotations;
 
 public sealed class CreateReceiptFromOrderViewModel
 {
     public Guid SupplyOrderId { get; init; }
     public string? OrderSummary { get; set; }
+
+    [Display(Name = "تاريخ الاستلام")]
     public DateTime ReceivedAt { get; set; } = DateTime.UtcNow;
+
+    [Display(Name = "استلم بواسطة")]
+    [HrLookup(HrLookupKind.Employee)]
     public Guid? ReceivedBy { get; set; }
+
     public List<ReceiptLineInputViewModel> Lines { get; set; } = [];
 }
 

@@ -3,6 +3,7 @@
 @{
     ViewData["Title"] = "تفاصيل خطة التدريب";
     var mayWrite = (await Authz.AuthorizeAsync(User, HrManagementPolicies.HrTrainingWrite)).Succeeded;
+    var nominations = (IReadOnlyList<HR.Training.Domain.Entities.TrainingNomination>)ViewBag.Nominations;
     var mayApprove = (await Authz.AuthorizeAsync(User, HrManagementPolicies.HrTrainingApprove)).Succeeded;
 }
 <div class="card">
@@ -38,11 +39,30 @@
             }
         </table>
 
-        @if (!string.IsNullOrEmpty(Model.PlannedCourses))
+        @if (ViewBag.CourseNames is IReadOnlyList<string> { Count: > 0 } courseNames)
         {
             <h5 class="mt-3">الدورات المخطط لها</h5>
-            <pre class="bg-light p-2">@Model.PlannedCourses</pre>
+            <ul data-course-names>
+                @foreach (var name in courseNames) { <li>@name</li> }
+            </ul>
         }
+        <h5 class="mt-3">الترشيحات على الخطة</h5>
+        <table class="table table-sm" data-plan-nominations>
+            <thead><tr><th>موظف</th><th>الدورة</th><th>الحالة</th><th>التاريخ</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var n in nominations)
+                {
+                    <tr>
+                        <td>@Html.HrPersonName(n.EmployeeId)</td>
+                        <td>@(n.Course?.TitleAr ?? "—")</td>
+                        <td>@Html.HrEnumDisplay(n.Status)</td>
+                        <td>@Html.HrDate(n.NominatedAt)</td>
+                        <td><a asp-controller="TrainingNominations" asp-action="Details" asp-route-id="@n.Id" class="btn btn-outline-info btn-sm">تفاصيل</a></td>
+                    </tr>
+                }
+                @if (nominations.Count == 0) { <tr><td colspan="5" class="text-center text-muted py-3">لا توجد ترشيحات على الخطة</td></tr> }
+            </tbody>
+        </table>
 
         @if (Model.ApprovedAt == null)
         {

@@ -8,6 +8,7 @@ using HRManagement.SharedKernel.Legal;
 using HRManagement.SharedKernel.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 
 namespace Compliance.Web.Controllers;
@@ -26,6 +27,7 @@ public class DisciplinaryCatalogController(
     ComplianceDbContext db,
     DisciplinaryCatalogService catalog,
     Compliance.Infrastructure.Legal.ILegislationRegister register,
+    Compliance.Infrastructure.Legal.DisciplinaryLegalSourceValidator legalSources,
     IAuthorizationService authorization) : Controller
 {
     private static Guid? ParseUserId(System.Security.Claims.ClaimsPrincipal user)
@@ -58,6 +60,10 @@ public class DisciplinaryCatalogController(
         ViewBag.RegimeName = ServiceRegimeListRules.NameOf(version.LegalRegimeId);
         ViewBag.SourceTitles = version.Types.Select(t => t.LegalSourceId).Distinct()
             .ToDictionary(s => s, s => register.Find(s)?.TitleAr ?? s);
+        // PLAN-85 (P-7): the two lists of the type's form: what is offered is what the entry accepts.
+        ViewBag.LegalSources = legalSources.ActiveSources().Select(s => new SelectListItem($"{s.TitleAr} ({s.LegalSourceId})", s.LegalSourceId)).ToList();
+        ViewBag.Exceptions = legalSources.ActiveExceptions(catalog.Today())
+            .Select(e => new SelectListItem($"{e.Title ?? e.ExceptionId} — حتى {e.ExpiresOn}", e.ExceptionId)).ToList();
         return View(version);
     }
 

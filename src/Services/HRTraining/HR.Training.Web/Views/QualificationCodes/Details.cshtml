@@ -18,10 +18,12 @@
             <tr><th>الكود</th><td>@Model.Code</td></tr>
             <tr><th>الاسم بالإنكليزي</th><td>@(Model.TitleEn ?? "—")</td></tr>
         </table>
-        @if (!string.IsNullOrEmpty(Model.RequiredCourses))
+        @if (ViewBag.CourseNames is IReadOnlyList<string> { Count: > 0 } courseNames)
         {
             <h5 class="mt-3">الدورات المطلوبة</h5>
-            <pre class="bg-light p-2">@Model.RequiredCourses</pre>
+            <ul data-course-names>
+                @foreach (var name in courseNames) { <li>@name</li> }
+            </ul>
         }
         <div class="mt-3">
             <h5>تحليل فجوة المهارات</h5>

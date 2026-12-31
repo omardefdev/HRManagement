@@ -1,0 +1,22 @@
+# PLAN-85: the fields that hold a record or a code, as the code declares them (PickedFieldTableTests):
+# service | the field | the name its refusals call it by | what it accepts
+admin-logistics | CreateReceiptFromOrderViewModel.ReceivedBy | استلم بواسطة | Employee
+admin-logistics | ReceiptRecordFormViewModel.ReceivedBy | استلم بواسطة | Employee
+auth-directory | DirectoryEntryInput.EmployeeId | الموظف | Employee
+auth-directory | DirectoryEntryInput.PrimaryOrgUnitId | الوحدة التنظيمية الرئيسية | OrgUnit, of EmployeeId
+compliance | ComplaintsController.Assign(assignedTo) | مسؤول التحقيق | Employee, in service
+compliance | LegalCaseInput.AssignedTo | مسند إلى | Employee, in service
+compliance | LegalCasesController.Assign(assignedTo) | المسند إليه | Employee, in service
+hr-contracts | CommencementRecordsController.Index(contractId) | — | Contract, of employeeId
+hr-contracts | CommencementRecordViewModel.ContractId | العقد | Contract, of EmployeeId
+hr-contracts | CommencementRecordViewModel.EmployeeId | الموظف | Employee
+hr-contracts | CommencementRecordViewModel.NotifiedBy | المُبلغ | Employee
+hr-contracts | ProbationRecordViewModel.ContractId | العقد | Contract, of EmployeeId
+hr-contracts | ProbationRecordViewModel.DecisionBy | صاحب القرار | Employee
+hr-contracts | ProbationRecordViewModel.EmployeeId | الموظف | Employee
+hr-core | FieldInspectionVisitCreateViewModel.LeadInspectorId | قائد التفتيش | Employee, in service
+it-infra | SupportTicketInput.ReportedBy | مُبلغ بواسطة | Employee
+it-infra | SupportTicketsController.Assign(assignedTo) | المسند إليه | Employee, in service
+it-infra | SystemPermissionInput.UserId | الموظف | Employee, in service
+it-infra | UserDeviceInput.AssignedTo | مخصص لـ | Employee, in service
+payroll | FraudAlertsController.Assign(ownerId) | المسؤول عن المتابعة | Employee, in service

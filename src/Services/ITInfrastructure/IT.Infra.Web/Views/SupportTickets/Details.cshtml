@@ -18,10 +18,10 @@
             <dd class="col-sm-9">@Html.HrEnumDisplay(Model.Status)</dd>
 
             <dt class="col-sm-3">@Html.DisplayNameFor(m => m.ReportedBy)</dt>
-            <dd class="col-sm-9">@Html.HrUserName(Model.ReportedBy)</dd>
+            <dd class="col-sm-9">@Html.HrPersonName(Model.ReportedBy)</dd>
 
             <dt class="col-sm-3">@Html.DisplayNameFor(m => m.AssignedTo)</dt>
-            <dd class="col-sm-9">@Model.AssignedTo</dd>
+            <dd class="col-sm-9">@Html.HrPersonName(Model.AssignedTo)</dd>
 
             <dt class="col-sm-3">@Html.DisplayNameFor(m => m.ResolvedAt)</dt>
             <dd class="col-sm-9">@Html.HrDateTime(Model.ResolvedAt)</dd>
@@ -52,7 +52,7 @@
                 @Html.AntiForgeryToken()
                 <input type="hidden" name="id" value="@Model.Id" />
                 <div class="col-md-8">
-                    <input type="text" name="assignedTo" class="form-control" placeholder="GUID المسند إليه" />
+                    <hr-picker name="assignedTo" lookup="Employee" in-service="true" value="Model.AssignedTo" aria-label="المسند إليه" placeholder="ابحث باسم الموظف..." />
                 </div>
                 <div class="col-md-4">
                     <button type="submit" class="btn btn-outline-primary w-100">تعيين</button>

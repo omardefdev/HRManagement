@@ -908,15 +908,13 @@ public class ReceiptRecordsController(AdminLogisticsDbContext db, IEmployeeLooku
             return RedirectToAction("Details", "SupplyOrders", new { id = supplyOrderId });
         }
 
-        var rawUserId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
-        Guid? receivedBy = Guid.TryParse(rawUserId, out var uid) ? uid : null;
-
         var model = new CreateReceiptFromOrderViewModel
         {
             SupplyOrderId = order.Id,
             OrderSummary = order.Items,
             ReceivedAt = DateTimeLocalInput.TruncateToMinute(DateTime.UtcNow),
-            ReceivedBy = receivedBy,
+            // PLAN-85 (P-7): the receiver is an employee: the user himself when his login names one, never the login's id.
+            ReceivedBy = HrOrgScopeVisibility.GetEmployeeId(User),
             Lines = order.Lines.Count > 0
                 ? order.Lines.Select(l => new ReceiptLineInputViewModel
                 {
@@ -959,6 +957,12 @@ public class ReceiptRecordsController(AdminLogisticsDbContext db, IEmployeeLooku
         if (qtyByLine.Count == 0 && order.Lines.Count > 0)
         {
             ModelState.AddModelError(string.Empty, "أدخل كمية مستلمة لبند واحد على الأقل");
+            model.OrderSummary = order.Items;
+            return View(model);
+        }
+
+        if (!ModelState.IsValid)
+        {
             model.OrderSummary = order.Items;
             return View(model);
         }

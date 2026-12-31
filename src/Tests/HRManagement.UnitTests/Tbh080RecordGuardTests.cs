@@ -87,12 +87,12 @@ public class Tbh080RecordGuardTests
     }
 
     [Fact]
-    public void A_free_lists_course_ids_are_read_whatever_its_shape()
+    public void A_list_of_courses_is_read_in_both_its_shapes()
     {
         var (a, b) = (Guid.NewGuid(), Guid.NewGuid());
-        Assert.Equal([a, b], TrainingArchive.IdsIn($"[\"{a}\",\"{b:D}\",\"{a}\"]"));
-        Assert.Equal([a], TrainingArchive.IdsIn($"[{{\"courseId\":\"{a}\",\"x\":1}}]"));
-        Assert.Empty(TrainingArchive.IdsIn("not a list"));
-        Assert.Empty(TrainingArchive.IdsIn(null));
+        Assert.Equal([a, b], TrainingCourseList.Read($"[\"{a}\",\"{b:D}\",\"{a}\"]"));
+        Assert.Equal([a], TrainingCourseList.Read($"[{{\"courseId\":\"{a}\",\"x\":1}}]"));
+        Assert.Empty(TrainingCourseList.Read("not a list"));
+        Assert.Empty(TrainingCourseList.Read(null));
     }
 }

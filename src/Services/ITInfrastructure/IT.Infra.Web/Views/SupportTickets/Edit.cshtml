@@ -1,4 +1,4 @@
-@model ITSupportTicket
+@model SupportTicketInput
 @{ ViewData["Title"] = "تعديل تذكرة دعم"; }
 
 <div class="card">
@@ -7,7 +7,6 @@
     </div>
     <form asp-action="Edit">
         <div class="card-body">
-            <input type="hidden" asp-for="Id" />
             <div class="mb-3">
                 <label asp-for="IssueSummary" class="form-label"></label>
                 <input asp-for="IssueSummary" class="form-control" />
@@ -20,13 +19,12 @@
             </div>
             <div class="mb-3">
                 <label asp-for="ReportedBy" class="form-label"></label>
-                <input asp-for="ReportedBy" class="form-control" />
-                <span asp-validation-for="ReportedBy" class="text-danger"></span>
+                <hr-picker asp-for="ReportedBy" />
             </div>
         </div>
         <div class="card-footer">
             <button type="submit" class="btn btn-primary">حفظ</button>
-            <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-default">إلغاء</a>
+            <a asp-action="Details" asp-route-id="@ViewContext.RouteData.Values["id"]" class="btn btn-default">إلغاء</a>
         </div>
     </form>
 </div>

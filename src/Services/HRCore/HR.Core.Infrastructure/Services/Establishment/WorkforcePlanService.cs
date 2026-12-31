@@ -44,9 +44,9 @@ public sealed class WorkforcePlanService(HRCoreDbContext db) : IWorkforcePlanSer
         CancellationToken ct = default)
     {
         var plan = await db.WorkforcePlans.FirstOrDefaultAsync(p => p.Id == planId, ct)
-            ?? throw new InvalidOperationException("Workforce plan not found.");
+            ?? throw new InvalidOperationException("الخطة غير موجودة.");
         if (plan.Status != "draft")
-            throw new InvalidOperationException("Cannot edit a non-draft plan.");
+            throw new InvalidOperationException("الخطة ليست مسودة، فلا تُعدَّل أهدافها.");
 
         var line = new WorkforcePlanLine
         {
@@ -68,7 +68,7 @@ public sealed class WorkforcePlanService(HRCoreDbContext db) : IWorkforcePlanSer
             .FirstOrDefaultAsync(l => l.Id == lineId, ct);
         if (line is null) return;
         if (line.WorkforcePlan?.Status != "draft")
-            throw new InvalidOperationException("Cannot edit a non-draft plan.");
+            throw new InvalidOperationException("الخطة ليست مسودة، فلا تُعدَّل أهدافها.");
 
         db.WorkforcePlanLines.Remove(line);
         await db.SaveChangesAsync(ct);

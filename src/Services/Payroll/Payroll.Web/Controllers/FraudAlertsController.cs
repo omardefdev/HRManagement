@@ -1,5 +1,8 @@
+using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using HRManagement.ServiceDefaults;
+using HRManagement.ServiceDefaults.Input;
+using HRManagement.SharedKernel.Input;
 using HRManagement.SharedKernel.ViewModels;
 using Payroll.Application.Abstractions;
 using Microsoft.AspNetCore.Authorization;
@@ -77,21 +80,26 @@ public class FraudAlertsController(
 
     [HttpPost, ValidateAntiForgeryToken]
     [Authorize(Policy = HrManagementPolicies.PayrollProcess)]
-    public async Task<IActionResult> Assign(Guid id, Guid ownerId)
+    public async Task<IActionResult> Assign(
+        Guid id, [HrLookup(HrLookupKind.Employee, InService = true), Display(Name = "المسؤول عن المتابعة")] Guid? ownerId)
     {
         var alert = await db.FraudAlerts.FirstOrDefaultAsync(a => a.Id == id);
         if (alert is null) return NotFound();
 
-        if (ownerId == Guid.Empty)
-            ownerId = RequireUserId();
+        if (this.FormRefusal() is { } refusal)
+        {
+            TempData["Error"] = refusal;
+            return RedirectToAction(nameof(Details), new { id });
+        }
 
-        alert.OwnerId = ownerId;
+        // PLAN-85 (P-7): left empty, it is the user himself: his employee, or his login when it names none.
+        alert.OwnerId = ownerId ?? HrOrgScopeVisibility.GetEmployeeId(User) ?? RequireUserId();
         if (alert.Status == FraudAlertStatus.Open)
             alert.Status = FraudAlertStatus.UnderReview;
         alert.UpdatedAt = DateTime.UtcNow;
         await db.SaveChangesAsync();
 
-        TempData["Success"] = "تم تعيين مالك التنبيه";
+        TempData["Success"] = "تم تعيين المسؤول عن المتابعة";
         return RedirectToAction(nameof(Details), new { id });
     }
 

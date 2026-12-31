@@ -39,23 +39,41 @@ public static class InvestigationChecklistDefaults
     }
 }
 
+/// <summary>
+/// PLAN-85 (P-8): the two ids one person has here: his login's and, from his <c>employee_id</c> claim, his employee's. The assignee of a
+/// complaint and the reporter of an anonymous one are employees; the rows written before hold a login's id.
+/// </summary>
+public readonly record struct ComplaintActor(Guid? UserId, Guid? EmployeeId)
+{
+    public bool Is(Guid? personId) => personId is { } id && id != Guid.Empty && (id == UserId || id == EmployeeId);
+
+    /// <summary>What an anonymous complaint keeps of its reporter: his employee's id, or his login's when he has none.</summary>
+    public Guid? ReporterId => EmployeeId ?? UserId;
+}
+
 public static class ComplaintProtectionRules
 {
-    public static bool CanSeeReporter(Complaint complaint, Guid? viewerUserId, bool isInvestigatorRole)
+    public static bool CanSeeReporter(Complaint complaint, ComplaintActor viewer, bool isInvestigatorRole)
     {
         if (!complaint.IsAnonymous) return true;
         if (!isInvestigatorRole) return false;
-        if (complaint.AssignedTo.HasValue && viewerUserId.HasValue && complaint.AssignedTo == viewerUserId)
+        if (viewer.Is(complaint.AssignedTo))
             return true;
         // Investigators with role but unassigned: still allow for case management after assign gate
         return isInvestigatorRole && complaint.AssignedTo.HasValue;
     }
 
-    public static bool CanAssignInvestigator(Complaint complaint, Guid investigatorId)
+    /// <summary>
+    /// The protected reporter never investigates his own complaint. <paramref name="investigatorId"/> is an employee. A row that holds the
+    /// login's id of its reporter is recognised when he himself names himself: nothing else here links a login to an employee.
+    /// </summary>
+    public static bool CanAssignInvestigator(Complaint complaint, Guid investigatorId, ComplaintActor actor)
     {
-        if (complaint.ReporterProtectedId.HasValue && complaint.ReporterProtectedId == investigatorId)
+        if (complaint.ReporterProtectedId is not { } reporter || reporter == Guid.Empty)
+            return true;
+        if (reporter == investigatorId)
             return false;
-        return true;
+        return !(actor.Is(reporter) && actor.Is(investigatorId));
     }
 
     public static void SoftCancel(Complaint complaint, string? reason)

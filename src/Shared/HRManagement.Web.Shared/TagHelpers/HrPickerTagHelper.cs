@@ -32,11 +32,15 @@ public sealed class HrPickerTagHelper(IHtmlGenerator generator) : TagHelper
     [HtmlAttributeName("field")]
     public string? Field { get; set; }
 
+    // Not nullable, so that a view writes the member's name alone: lookup="Employee".
     [HtmlAttributeName("lookup")]
-    public HrLookupKind? Lookup { get; set; }
+    public HrLookupKind Lookup { get => _lookup ?? default; set => _lookup = value; }
 
     [HtmlAttributeName("reference")]
-    public CatalogKind? Reference { get; set; }
+    public CatalogKind Reference { get => _reference ?? default; set => _reference = value; }
+
+    private HrLookupKind? _lookup;
+    private CatalogKind? _reference;
 
     [HtmlAttributeName("in-service")]
     public bool InService { get; set; }
@@ -142,9 +146,9 @@ public sealed class HrPickerTagHelper(IHtmlGenerator generator) : TagHelper
 
         if (Name is null && Field is null)
             throw new InvalidOperationException("<hr-picker> needs asp-for, name or field.");
-        if (Reference is { } kind)
+        if (_reference is { } kind)
             return (null, new HrReferenceAttribute(kind) { AsOf = AsOf });
-        return Lookup is { } record
+        return _lookup is { } record
             ? (new HrLookupAttribute(record) { InService = InService, OfEmployee = OfEmployee, OfUnit = OfUnit, Under = Under, NotSameAs = NotSameAs }, null)
             : throw new InvalidOperationException($"<hr-picker name=\"{Name ?? Field}\"> needs lookup or reference.");
     }
