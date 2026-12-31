@@ -414,6 +414,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ci-local.ps1 -SkipTe
   التي تعدّها بقية الأصناف، فلا يشاركها مكدساً. أشهره في سجل أشهر الرواتب على المكدس `prodlike-import` (2034-01..06)، و`prodlike-final` ينتظرها. مهلتاها
   الأوليان 85 دقيقة للوظيفة و60 للمرحلة، وتُراجعان بقاعدة QA-066 بعد أول قياس.
 - `meta` تبدأ مكدسها وتنتظر نتائج `CI` كما كانت.
+- **مهلة الانتظار:** `prodlike-final` و`meta` تنتظران بموعد نهائي لا بعدد محاولات: `stage_timeout` للمرحلة المنتظِرة (يصلها في
+  `ACCEPTANCE_STAGE_TIMEOUT_MINUTES`) ناقص ما تحتاجه بعد الانتظار (5 دقائق لـ `prodlike-final`، و20 لـ `meta`). ويتوقف الانتظار قبل ذلك
+  إن انتهت الوظيفة المنتظَرة بلا نتيجة. ومن يرفع `stage_timeout` لـ `prodlike` يرفع مهلة `prodlike-final` معه؛ يحرسه `Qa066StageWaitTests`.
 - `E2E` لا ينتظر `CI`: لم يكن يأخذ منه غير نجاحه.
 - دفعة جديدة إلى PR تلغي تشغيله السابق كله (`concurrency` على مستوى سير العمل).
 
