@@ -191,6 +191,7 @@ one section per plan, for PLAN-83 to do once for the wave.
    signatures.
 6. **The rows of this plan's decisions** (D-81-1, D-81-2, D-81-3) in `docs/OWNER_DECISIONS_REGISTER.md`, with the rules as built that wait for the
    owner's word (`reports/plan81-final-report.md`).
+   **Done on 2027-01-01:** the owner approved the rules as built on 2026-12-29, and the rows are written.
 7. **The retention's start and the hold on an edit or a delete** (ARC-B); **checking a stored file again**, on demand and by schedule (ARC-C).
 8. **An archive clerk without the role `file-storage` cannot upload** (SEC-003): he registers a file another person uploaded.
 9. **A confirmation and a job update** are still marked «مؤرشف» by hand: no event archives them.
@@ -216,5 +217,6 @@ one section per plan, for PLAN-83 to do once for the wave.
    batch.
 7. **The rows of this plan's decisions** (D-82-1, D-82-2, D-82-3 and what was built for D-OPS-3, D-OPS-7 and D-OPS-8) in
    `docs/OWNER_DECISIONS_REGISTER.md`, after the owner's word on the rules as built (`reports/plan82-final-report.md`).
+   **Done on 2027-01-01:** the owner approved the rules as built, and the rows are written.
 8. **The evidence lines of the plan's cards** in `docs/completion-backlog/`, naming AC-OPS-82 and the PR's run.
 9. **A second agency on one installation** (tenancy at G3): the first setup is for the one agency of the deployment (D-OPS-3).
