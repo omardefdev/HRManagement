@@ -57,6 +57,7 @@
 "src/Services/HRCore/HR.Core.Domain/Services/ServiceRegimeTransitionRules.cs","HRCore","Core.Employment","محلي"
 "src/Services/HRCore/HR.Core.Domain/Services/ShiftAllowanceRules.cs","HRCore","Core.Employment","محلي"
 "src/Services/HRCore/HR.Core.Domain/Services/SuccessionReadinessRules.cs","HRCore","Core.Employment","محلي"
+"src/Services/HRCore/HR.Core.Infrastructure/Imports/AgencyImportRules.cs","HRCore","","محلي"
 "src/Services/HRCore/HR.Core.Infrastructure/Services/Workflow/ApprovalRestartRules.cs","HRCore","","محلي"
 "src/Services/HRCore/HR.Core.Web/Services/LegacyPostingClosingDateRules.cs","HRCore","","محلي"
 "src/Services/HRHealth/HR.Health.Domain/Services/EmergencyOverrideRules.cs","HRHealth","Health.Insurance","محلي"
@@ -85,4 +86,5 @@
 "src/Services/Payroll/Payroll.Domain/Services/MedicalCompensationRequestRules.cs","Payroll","Payroll.Period","محلي"
 "src/Services/Payroll/Payroll.Domain/Services/MovementPayRules.cs","Payroll","Payroll.Period","محلي"
 "src/Services/Payroll/Payroll.Domain/Services/PayrollPeriodRules.cs","Payroll","Payroll.Period","محلي"
+"src/Services/Payroll/Payroll.Infrastructure/Imports/PayImportRules.cs","Payroll","Payroll.Period","محلي"
 "src/Services/RecordsArchive/Records.Archive.Domain/Services/ArchiveRetentionRules.cs","RecordsArchive","Archive.Retention","محلي"

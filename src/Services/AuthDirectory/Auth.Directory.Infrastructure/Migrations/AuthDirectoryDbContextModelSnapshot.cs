@@ -128,6 +128,9 @@ namespace Auth.Directory.Infrastructure.Migrations
                     b.Property<DateTime?>("IdpProvisionedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("IdpProvisioningBatchId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("IdpProvisioningError")
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
@@ -171,8 +174,12 @@ namespace Auth.Directory.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("IdpProvisioningBatchId");
+
                     b.HasIndex("TenantId", "Email")
                         .IsUnique();
+
+                    b.HasIndex("TenantId", "EmployeeId");
 
                     b.HasIndex("TenantId", "Username")
                         .IsUnique();
@@ -225,6 +232,8 @@ namespace Auth.Directory.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("TenantId", "EmployeeId");
+
                     b.ToTable("DirectoryEntries");
                 });
 
@@ -267,6 +276,40 @@ namespace Auth.Directory.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("DirectorySyncRecords");
+                });
+
+            modelBuilder.Entity("Auth.Directory.Domain.Entities.IdentityProvisioningBatch", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Requested")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("RequestedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "CreatedAt");
+
+                    b.ToTable("IdentityProvisioningBatches");
                 });
 
             modelBuilder.Entity("Auth.Directory.Domain.Entities.PermissionPolicy", b =>
@@ -480,6 +523,39 @@ namespace Auth.Directory.Infrastructure.Migrations
                         .HasDatabaseName("IX_IntegrationMessageReceipts_Tenant_Message_Consumer");
 
                     b.ToTable("IntegrationMessageReceipts", (string)null);
+                });
+
+            modelBuilder.Entity("HRManagement.SharedKernel.Entities.OrgUnitSnapshot", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("MaterializedPath")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("NameAr")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("ParentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ParentId");
+
+                    b.HasIndex("TenantId", "MaterializedPath");
+
+                    b.ToTable("OrgUnitSnapshots");
                 });
 
             modelBuilder.Entity("MassTransit.EntityFrameworkCoreIntegration.InboxState", b =>

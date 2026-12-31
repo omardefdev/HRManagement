@@ -53,6 +53,10 @@ public class AuthUser : AuditableEntity
     [Display(Name = "تاريخ التزويد")]
     public DateTime? IdpProvisionedAt { get; set; }
 
+    /// <summary>PLAN-82 (P-9): the last batch that asked for this login's Keycloak user.</summary>
+    [Display(Name = "دفعة التزويد")]
+    public Guid? IdpProvisioningBatchId { get; set; }
+
     /// <summary>When Keycloak confirmed the cut-off: the user disabled and no session left, online or offline.</summary>
     [Display(Name = "تاريخ تعطيل الدخول في Keycloak")]
     public DateTime? IdpDisabledAt { get; set; }

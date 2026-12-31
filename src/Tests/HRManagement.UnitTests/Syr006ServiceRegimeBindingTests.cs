@@ -64,8 +64,7 @@ public class Syr006ServiceRegimeBindingTests
         await ServiceRegimeSeeder.SeedAsync(db, legislationProvider);
         var legalValidator = new RecruitmentLegalSourceValidator(legislationProvider);
         var regimeValidator = new ServiceRegimeValidator(db, legalValidator);
-        var transitionService = new ServiceRegimeTransitionService(db, regimeValidator);
-        var exceptionService = new ServiceRegimeExceptionService(db, transitionService);
+        var exceptionService = new ServiceRegimeExceptionService(db);
 
         var employee = new Employee
         {

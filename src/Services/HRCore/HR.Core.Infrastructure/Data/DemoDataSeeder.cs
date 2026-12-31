@@ -2,6 +2,7 @@ using HR.Core.Domain.Entities;
 using HR.Core.Domain.Enums;
 using HR.Core.Domain.Services;
 using HRManagement.ServiceDefaults;
+using HRManagement.SharedKernel;
 using HRManagement.SharedKernel.Enums;
 using HRManagement.SharedKernel.Exports;
 using HRManagement.SharedKernel.Tenancy;
@@ -59,7 +60,9 @@ public static class DemoDataSeeder
 
     public static async Task SeedAsync(HRCoreDbContext db, ILogger? logger = null, CancellationToken ct = default)
     {
-        if (await db.Employees.AnyAsync(e => e.NationalId == "01010000001", ct))
+        // PLAN-82 (P-13): by the number's hash — the column holds protected text, which no text equals.
+        var firstEmployee = PiiMask.Sha256Hex("01010000001");
+        if (await db.Employees.AnyAsync(e => e.NationalIdHash == firstEmployee, ct))
         {
             logger?.LogInformation("Demo data already seeded — skipping.");
             return;

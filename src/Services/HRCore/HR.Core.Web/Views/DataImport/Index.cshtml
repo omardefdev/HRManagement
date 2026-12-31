@@ -1,47 +1,30 @@
+@using HRManagement.SharedKernel.Imports
+@using HRManagement.ServiceDefaults
+@using Microsoft.AspNetCore.Authorization
+@model ImportBatchListPage
+@inject IAuthorizationService Authz
 @{
     ViewData["Title"] = "استيراد البيانات الأولية";
+    var canUpload = (await Authz.AuthorizeAsync(User, HrManagementPolicies.HrCoreWrite)).Succeeded;
+    ViewData["InputName"] = "file";
+    ViewData["InputId"] = "importFile";
+    ViewData["Accept"] = ".xlsx";
+    ViewData["Required"] = true;
+    ViewData["Label"] = "ملف الوحدات والموظفين";
+    ViewData["Hint"] = "ملف Excel ‎(.xlsx)‎ — القالب بعد ملئه";
 }
-<div class="row">
-    <div class="col-md-6">
-        <div class="card">
-            <div class="card-header">استيراد الوحدات التنظيمية (CSV)</div>
-            <div class="card-body">
-                <p>الأعمدة: Code,NameAr</p>
-                <form asp-action="ImportOrgUnits" method="post" enctype="multipart/form-data">
-                    @Html.AntiForgeryToken()
-                    @{
-                        ViewData["InputName"] = "file";
-                        ViewData["InputId"] = "orgUnitsImportFile";
-                        ViewData["Accept"] = ".csv";
-                        ViewData["Required"] = true;
-                        ViewData["Label"] = "ملف الوحدات التنظيمية";
-                        ViewData["Hint"] = "ملف CSV — الأعمدة: Code, NameAr";
-                    }
-                    @await Html.PartialAsync("_ArabicFileInput")
-                    <button type="submit" class="btn btn-primary">استيراد</button>
-                </form>
-            </div>
-        </div>
-    </div>
-    <div class="col-md-6">
-        <div class="card">
-            <div class="card-header">استيراد الموظفين (CSV)</div>
-            <div class="card-body">
-                <p>الأعمدة: NationalId,FirstName,LastName,BirthDate(yyyy-MM-dd),OrgUnitCode</p>
-                <form asp-action="ImportEmployees" method="post" enctype="multipart/form-data">
-                    @Html.AntiForgeryToken()
-                    @{
-                        ViewData["InputName"] = "file";
-                        ViewData["InputId"] = "employeesImportFile";
-                        ViewData["Accept"] = ".csv";
-                        ViewData["Required"] = true;
-                        ViewData["Label"] = "ملف الموظفين";
-                        ViewData["Hint"] = "ملف CSV — الأعمدة: NationalId, FirstName, LastName, BirthDate, OrgUnitCode";
-                    }
-                    @await Html.PartialAsync("_ArabicFileInput")
-                    <button type="submit" class="btn btn-primary">استيراد</button>
-                </form>
-            </div>
-        </div>
+<div class="card">
+    <div class="card-header"><h3 class="card-title mb-0">وحدات الجهة وموظفوها من ملف</h3></div>
+    <div class="card-body">
+        <p>نزّل القالب واملأ ورقتيه. يُفحص كل سطر بعد الرفع ولا يُضاف شيء قبل أن يطبّق الدفعة شخص ثانٍ. الموجود لا يتغيّر، والسطر الخاطئ لا يوقف غيره.</p>
+        <a asp-action="Template" class="btn btn-outline-primary mb-3"><i class="fas fa-file-excel"></i> تنزيل القالب</a>
+        @if (canUpload)
+        {
+            <form asp-action="Upload" method="post" enctype="multipart/form-data">
+                @await Html.PartialAsync("_ArabicFileInput")
+                <button type="submit" class="btn btn-primary">رفع وفحص</button>
+            </form>
+        }
     </div>
 </div>
+@await Html.PartialAsync("_ImportBatches", Model)

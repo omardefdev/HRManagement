@@ -9,6 +9,8 @@
     <!-- PLAN-49: the policy data of a database from before the plan, used by the unit and the PostgreSQL tests of its change sets. -->
     <Compile Include="..\HRManagement.UnitTests\Pol049LegacyPolicyData.cs" Link="Policy\Pol049LegacyPolicyData.cs" />
     <Compile Include="..\HRManagement.UnitTests\PayrollRunForTesting.cs" Link="Payroll\PayrollRunForTesting.cs" />
+    <!-- PLAN-82: the Keycloak admin API in memory, for the directory's own client. -->
+    <Compile Include="..\HRManagement.UnitTests\Sep062FakeKeycloak.cs" Link="Directory\Sep062FakeKeycloak.cs" />
   </ItemGroup>
 
   <ItemGroup>

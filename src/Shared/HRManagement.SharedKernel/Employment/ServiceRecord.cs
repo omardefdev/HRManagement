@@ -35,9 +35,11 @@ public sealed record ServiceRecordDto(
 
 /// <summary>
 /// PLAN-71 (P-5, P-7): one employee in service in his agency, with the hire date HR.Core holds (none when it holds none) and his national
-/// number's hash (the opening file may name him by it; never the number itself).
+/// number's hash (the opening file may name him by it; never the number itself). PLAN-82 (P-7): and the grade of his open employment
+/// record with the day he got it, against which Payroll checks a file of salaries.
 /// </summary>
-public sealed record InServiceEmployee(Guid EmployeeId, DateOnly? HireDate, string Status, string? NationalIdHash = null);
+public sealed record InServiceEmployee(
+    Guid EmployeeId, DateOnly? HireDate, string Status, string? NationalIdHash = null, string? PayGradeCode = null, DateOnly? GradeEffectiveFrom = null);
 
 /// <summary>PLAN-71 (P-5): a page of an agency's employees in service, in the order of their ids.</summary>
 public sealed record InServiceEmployeesPage(IReadOnlyList<InServiceEmployee> Items, int Total, int Skip, int Take);

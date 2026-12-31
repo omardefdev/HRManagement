@@ -1,0 +1,91 @@
+@model ProvisioningBatchPage
+@{
+    ViewData["Title"] = "دفعة تزويد حسابات";
+    ViewData["UnitName"] = Model.UnitName;
+    var line = Model.Batch;
+}
+<div class="card mb-3" data-provisioning-batch="@line.Batch.Id" data-provisioning-state="@line.State">
+    <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <h3 class="card-title mb-0">دفعة تزويد حسابات — @Html.HrEnumDisplay(line.State)</h3>
+        <div class="d-flex gap-2">
+            @if (line.Failed > 0)
+            {
+                <form asp-action="RetryFailed" asp-route-id="@line.Batch.Id" method="post">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn btn-danger btn-sm">إعادة الفاشلة</button>
+                </form>
+            }
+            <a asp-action="Index" class="btn btn-secondary btn-sm">كل الدفعات</a>
+        </div>
+    </div>
+    <div class="card-body">
+        <dl class="row mb-0">
+            <dt class="col-sm-3">طُلبت في</dt><dd class="col-sm-9">@Html.HrDateTime(line.Batch.CreatedAt)</dd>
+            <dt class="col-sm-3">طلبها</dt><dd class="col-sm-9">@Html.HrUserName(line.Batch.RequestedBy)</dd>
+            <dt class="col-sm-3">الحسابات</dt><dd class="col-sm-9" data-batch-requested>@line.Batch.Requested</dd>
+            <dt class="col-sm-3">مزوَّد</dt><dd class="col-sm-9" data-batch-succeeded>@line.Succeeded</dd>
+            <dt class="col-sm-3">بانتظار التزويد</dt><dd class="col-sm-9" data-batch-waiting>@line.Waiting</dd>
+            <dt class="col-sm-3">فشل</dt><dd class="col-sm-9" data-batch-failed>@line.Failed</dd>
+            @if (line.Moved > 0)
+            {
+                <dt class="col-sm-3">في دفعة لاحقة</dt><dd class="col-sm-9">@line.Moved</dd>
+            }
+        </dl>
+        <p class="text-muted mt-3 mb-0">
+            @switch (line.State)
+            {
+                case ProvisioningBatchState.Running:
+                    <text>يجري التزويد في الخلفية. أعد فتح الصفحة لترى ما تمّ.</text>
+                    break;
+                case ProvisioningBatchState.WithFailures:
+                    <text>سبب كل فشل في القائمة أدناه. عالجه ثم اضغط «إعادة الفاشلة».</text>
+                    break;
+                default:
+                    <text>الخطوة التالية: اختر الحسابات أدناه واطبع بطاقات دخولها، ثم امنح موظفي الموارد البشرية أدوارهم من صفحات حساباتهم.</text>
+                    break;
+            }
+        </p>
+    </div>
+</div>
+<div class="card">
+    <div class="card-header"><h3 class="card-title mb-0">الحسابات — <span data-logins-total>@Model.Logins.TotalCount</span></h3></div>
+    <div class="card-body">
+        <form asp-action="Details" asp-route-id="@line.Batch.Id" method="get" class="row g-2 align-items-end">
+            <partial name="_LoginFilterFields" model="Model.Filter" />
+        </form>
+    </div>
+    <form asp-controller="LoginCards" asp-action="Create" method="get">
+        <div class="table-responsive">
+            <table class="table table-sm table-hover mb-0">
+                <thead><tr><th><span class="visually-hidden">اختيار</span></th><th>الموظف</th><th>اسم المستخدم</th><th>الوحدة</th><th>حالة التزويد</th><th>السبب</th></tr></thead>
+                <tbody>
+                    @foreach (var item in Model.Logins.Items)
+                    {
+                        <tr data-login="@item.Login.Id">
+                            <td>
+                                @if (item.Login.IdpProvisioningStatus == IdpProvisioningStatuses.Succeeded)
+                                {
+                                    <input type="checkbox" name="loginIds" value="@item.Login.Id" class="form-check-input" aria-label="اختيار @item.Login.Username" />
+                                }
+                            </td>
+                            <td>@(item.PersonName ?? "—")</td>
+                            <td dir="ltr" class="text-end"><a asp-controller="AuthUsers" asp-action="Details" asp-route-id="@item.Login.Id">@item.Login.Username</a></td>
+                            <td>@(item.UnitName ?? "—")</td>
+                            <td><partial name="_LoginState" model="item.Login" /></td>
+                            <td>@item.Login.IdpProvisioningError</td>
+                        </tr>
+                    }
+                    @if (Model.Logins.TotalCount == 0)
+                    {
+                        <tr><td colspan="6"><partial name="_HrEmptyState" model="@("لا حسابات بهذه التصفية.")" /></td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        @if (Model.Logins.Items.Any(i => i.Login.IdpProvisioningStatus == IdpProvisioningStatuses.Succeeded))
+        {
+            <div class="card-body"><button type="submit" class="btn btn-secondary">بطاقات الدخول للمختارين</button></div>
+        }
+    </form>
+    <div class="card-footer">@await Html.PartialAsync("_HrPagination", HrPaginationModel.From(Model.Logins))</div>
+</div>

@@ -1,5 +1,7 @@
+using Auth.Directory.Domain.Entities;
 using Auth.Directory.Infrastructure.Data;
 using Auth.Directory.Infrastructure.Services;
+using HRManagement.MessageContracts.Commands;
 using HRManagement.MessageContracts.Events;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
@@ -37,6 +39,7 @@ public class EmployeeStatusChangedConsumer(
             await IdentitySafetyNet.RunAsync(
                 context, db, logger, "rehire", m.EmployeeId, keepInactive: false,
                 () => leaver.ReactivateForRehireAsync(m.EmployeeId, context.CancellationToken));
+            await ProvisionDeferredAsync(context);
             return;
         }
 
@@ -55,6 +58,20 @@ public class EmployeeStatusChangedConsumer(
         await IdentitySafetyNet.RunAsync(
             context, db, logger, "status-returned", m.EmployeeId, keepInactive: false,
             () => leaver.ReturnAfterStatusAsync(m.EmployeeId, context.CancellationToken));
+    }
+
+    /// <summary>
+    /// PLAN-82 (P-9): a person whose login was deferred and who is hired again gets his Keycloak user now. The hire's own event does it when it
+    /// comes after this one; before it, it found the login inactive and left it. Whichever is second finds it done.
+    /// </summary>
+    private async Task ProvisionDeferredAsync(ConsumeContext<IEmployeeStatusChanged> context)
+    {
+        var deferred = await db.AuthUsers.AsNoTracking()
+            .Where(u => u.EmployeeId == context.Message.EmployeeId && u.IsActive && u.IdpProvisioningStatus == IdpProvisioningStatuses.Deferred)
+            .Select(u => new { u.Id, u.TenantId })
+            .ToListAsync(context.CancellationToken);
+        foreach (var login in deferred)
+            await context.Publish<IIdentityProvisionRequested>(new { LoginId = login.Id, BatchId = (Guid?)null, TenantId = (Guid?)login.TenantId }, context.CancellationToken);
     }
 
     /// <summary>PLAN-63 (§4): Terminated, Resigned or Retired back to PendingActivation (HR.Core's <c>EmployeeLifecycleService.Rehire</c>).</summary>

@@ -17,7 +17,7 @@ namespace HR.Core.Infrastructure.Seeding;
 /// <para>
 /// For each acceptance agency, under its own tenant: every current employment record (no end date) without a regime is classified
 /// under Law 50/2004 (<c>law50</c>), and the open <c>UnclassifiedRegime</c> exception of such a record is resolved. It writes exactly
-/// what <see cref="ServiceRegimeExceptionService.ResolveAsync"/> and <see cref="ServiceRegimeTransitionService.ApplyTransitionAsync"/>
+/// what <see cref="ServiceRegimeRequests.DecideAsync"/> and <see cref="ServiceRegimeTransitionService.ApplyTransitionAsync"/>
 /// write (the append-only transition row, the record's regime, the exception's resolution), once per record and with one save per
 /// agency instead of two saves per employee; that path publishes no integration event, and neither does this. It deletes nothing,
 /// touches no other exception type and no record that already has a regime, and is idempotent: a second run finds nothing to do.
@@ -104,7 +104,7 @@ public static class AcceptancePayrollRegimePatch
 
                 foreach (var entry in open)
                 {
-                    // As ServiceRegimeExceptionService.ResolveAsync, after its one transition (applied above, never twice).
+                    // As ServiceRegimeRequests.DecideAsync, after its one transition (applied above, never twice).
                     entry.Status = ServiceRegimeExceptionStatus.Resolved;
                     entry.ResolvedRegimeId = RegimeId;
                     entry.Resolution = ResolutionAr;

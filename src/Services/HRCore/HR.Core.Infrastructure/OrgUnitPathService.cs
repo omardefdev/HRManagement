@@ -51,6 +51,15 @@ public class OrgUnitPathService(HRCoreDbContext db)
         return "/" + string.Join('/', segments) + "/";
     }
 
+    /// <summary>PLAN-82: the path of a new unit under its parent, or of a root.</summary>
+    public static string PathUnder(OrgUnit? parent, Guid id)
+    {
+        if (parent is null)
+            return $"/{id:D}/";
+        var above = string.IsNullOrEmpty(parent.MaterializedPath) ? $"/{parent.Id:D}/" : parent.MaterializedPath;
+        return above.TrimEnd('/') + $"/{id:D}/";
+    }
+
     /// <summary>Reject self-parent and moving under own descendant.</summary>
     public async Task<(bool Ok, string? Error)> ValidateNoCycleAsync(
         Guid unitId,

@@ -57,6 +57,7 @@ public static class HrCoreOrgScopeKeys
             .Key(ByEmployee<Qualification>(r => r.EmployeeId))
             .Key(ByEmployee<EmploymentStatusHistory>(r => r.EmployeeId))
             .Key(ByEmployee<ServiceRegimeException>(r => r.EmployeeId))
+            .Key(ByEmployee<EmployeeRegimeClassificationRequest>(r => r.EmployeeId))
             .Key(ByEmployee<ApprovedCV>(r => r.EmployeeId))
             // The legacy approval queue: a request for an approved CV is its employee's; any other target has no key (central).
             .Key<HRCoreDbContext, ApprovalRequest>(db => a => a.EntityType == "ApprovedCV"

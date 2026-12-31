@@ -20,7 +20,7 @@ builder.AddHrDataProtection("Admin.Logistics.Web");
 builder.AddHrOpenTelemetry();
 builder.AddHrLocalization();
 
-builder.Services.AddHrQuestPdfDocuments();
+builder.Services.AddHrQuestPdfDocuments(builder.Configuration["Organization:Name"]);
 builder.Services.AddControllersWithViews()
     .AddHrModuleAuthorizeFilter(HrManagementPolicies.ModuleAdminLogistics, HrManagementPolicies.AdminLogisticsWrite)
     // PLAN-52 (§4, P-8): every controller declares its scope stance; the one filter resolves the ids of a restricted user's request.

@@ -23,11 +23,12 @@ See also [MESSAGE_EVENT_MATRIX.md](./MESSAGE_EVENT_MATRIX.md), [IDEMPOTENCY_STRA
 | No controller fire-and-forget | HR.Core employee/recruitment/Diwan flows use application services + outbox |
 | Consumer idempotency | Two-tier: `IntegrationMessageReceipts` inbox + business-key markers |
 
-## Correctly wired (17 events)
+## Correctly wired (18 events)
 
 | Event | Publisher | Consumers |
 |-------|-----------|-----------|
-| `IEmployeeCreated` | HR.Core | HR.Contracts, HR.Health, IDCard, Auth.Directory, Payroll, IT.Infra, Dev.Analytics |
+| `IEmployeeCreated` | HR.Core | HR.Contracts, HR.Health, HR.Training, IDCard, Admin.Logistics, Auth.Directory, Payroll, IT.Infra, Dev.Analytics, Records.Archive |
+| `IEmployeeServiceRegimeSet` (PLAN-82) | HR.Core | Payroll |
 | `IEmployeeStatusChanged` | HR.Core | Auth.Directory |
 | `ICandidateAccepted` | HR.Core | HR.Contracts |
 | `IContractActivated` | HR.Contracts | Payroll |

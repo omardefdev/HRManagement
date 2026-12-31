@@ -13,12 +13,14 @@ spec:
           env:
             - name: Integration__PayrollBaseUrl
               value: http://payroll-web:8080
+            - name: Integration__HrContractsBaseUrl
+              value: http://hr-contracts-web:8080
             - name: Integration__FileStorageBaseUrl
               value: http://file-storage-web:8080
             - name: ServiceIdentity__ClientId
               value: svc-hr-core
             - name: ServiceIdentity__Scope
-              value: file-storage.references payroll.grades.read file-storage.service-upload
+              value: file-storage.references payroll.grades.read file-storage.service-upload hr-contracts.lookup payroll.agency-import.read
             - name: ServiceIdentity__ClientSecret
               valueFrom:
                 secretKeyRef:

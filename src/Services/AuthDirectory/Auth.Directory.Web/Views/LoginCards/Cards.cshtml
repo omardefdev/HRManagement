@@ -1,0 +1,46 @@
+@model LoginCardsPage
+@{
+    ViewData["Title"] = "بطاقات الدخول";
+}
+<div class="d-print-none mb-3">
+    @if (Model.Issued.Cards.Count > 0)
+    {
+        <div class="alert alert-warning">
+            هذه الكلمات لا تظهر مرة أخرى ولم تُحفظ. اطبع الصفحة الآن وسلّم كل بطاقة إلى صاحبها بيده.
+        </div>
+        <button type="button" class="btn btn-primary" data-hr-print>طباعة البطاقات</button>
+    }
+    <a asp-controller="AuthUsers" asp-action="Index" class="btn btn-secondary">المستخدمون</a>
+</div>
+@if (Model.Issued.Refused.Count > 0)
+{
+    <div class="card d-print-none mb-3">
+        <div class="card-header"><h3 class="card-title mb-0">لم تصدر بطاقة لهؤلاء — <span data-cards-refused>@Model.Issued.Refused.Count</span></h3></div>
+        <ul class="list-group list-group-flush">
+            @foreach (var refused in Model.Issued.Refused)
+            {
+                <li class="list-group-item"><strong>@refused.Who</strong>: @refused.Reason</li>
+            }
+        </ul>
+    </div>
+}
+<div class="row g-3" data-cards-issued="@Model.Issued.Cards.Count">
+    @foreach (var card in Model.Issued.Cards)
+    {
+        <div class="col-6 hr-print-card">
+            <div class="border rounded p-3 h-100" data-login-card="@card.Username">
+                <h4 class="h6 mb-1">@(card.PersonName ?? "—")</h4>
+                <div class="text-muted mb-2">@(card.UnitName ?? "—")</div>
+                <dl class="mb-2">
+                    <dt>اسم المستخدم</dt><dd dir="ltr" class="text-end font-monospace">@card.Username</dd>
+                    <dt>كلمة المرور المؤقتة</dt><dd dir="ltr" class="text-end font-monospace" data-login-password>@card.Password</dd>
+                    @if (Model.SystemAddress is not null)
+                    {
+                        <dt>عنوان النظام</dt><dd dir="ltr" class="text-end">@Model.SystemAddress</dd>
+                    }
+                </dl>
+                <small>تُطلب هذه الكلمة مرة واحدة: يطلب منك النظام اختيار كلمة مرورك عند أول دخول.</small>
+            </div>
+        </div>
+    }
+</div>

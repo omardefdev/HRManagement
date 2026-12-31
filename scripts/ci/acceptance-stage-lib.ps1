@@ -46,6 +46,51 @@ function Get-AcceptanceStageJobs {
         Sort-Object -Property { $position[[string](@($_.stages)[0])] })
 }
 
+# The moment a wait inside a stage has to end: the limit of the step that runs the stage (stage_timeout of ci.yml, which hands it
+# over as ACCEPTANCE_STAGE_TIMEOUT_MINUTES) from the start of the script, less what the stage still does after the wait. Past it
+# GitHub cuts the step, and the job ends without a word of its own about what it waited for.
+function Get-AcceptanceWaitDeadline {
+    param([Parameter(Mandatory)][datetime]$StartedUtc, [string]$LimitMinutes = "", [Parameter(Mandatory)][int]$ReserveMinutes)
+    $limit = 0
+    if (-not [int]::TryParse($LimitMinutes, [ref]$limit) -or $limit -le $ReserveMinutes) {
+        throw "ACCEPTANCE_STAGE_TIMEOUT_MINUTES is '$LimitMinutes': a stage that waits for another job needs its own limit in minutes, over $ReserveMinutes."
+    }
+    return $StartedUtc.AddMinutes($limit - $ReserveMinutes)
+}
+
+# One look at the artifacts of this run: $true or $false, and $null when GitHub did not answer, which proves neither.
+function Test-AcceptanceRunArtifact {
+    param([Parameter(Mandatory)][string]$Name)
+    $names = @(gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID/artifacts?per_page=100" --jq '.artifacts[].name')
+    if ($LASTEXITCODE -ne 0) { return $null }
+    return ($names -contains $Name)
+}
+
+# Waits for an artifact that another job of this run uploads: "found", "ended" (the job is over and left none: nothing will come) or
+# "late" (the deadline passed and the job still runs). The deadline alone ends the wait for a job that runs, never a count of looks:
+# 120 looks were an hour, and the prodlike stage outgrew them. A deadline already past is one look.
+function Wait-AcceptanceRunArtifact {
+    param(
+        [Parameter(Mandatory)][string]$Name,
+        [Parameter(Mandatory)][string]$Job,
+        [Parameter(Mandatory)][datetime]$DeadlineUtc,
+        [int]$PollSeconds = 30
+    )
+    while ($true) {
+        if (Test-AcceptanceRunArtifact -Name $Name) { return "found" }
+        $ended = @(gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID/jobs?per_page=100" --jq '.jobs[] | select(.status == "completed") | .name')
+        if ($ended -contains $Job) {
+            # The job may have uploaded and ended between the two calls. It is over now, so one more look settles it, unless GitHub
+            # did not answer that look.
+            $last = Test-AcceptanceRunArtifact -Name $Name
+            if ($last) { return "found" }
+            if ($null -ne $last) { return "ended" }
+        }
+        if ((Get-Date).ToUniversalTime() -ge $DeadlineUtc) { return "late" }
+        Start-Sleep -Seconds $PollSeconds
+    }
+}
+
 # PLAN-66 (S3): the stage on demand and the classes it holds.
 function Get-AcceptanceRuleClasses {
     param([Parameter(Mandatory)]$ScopeFile)

@@ -64,6 +64,48 @@ public sealed class Sep062AuthUsersEditTests
         keycloak.Verify(k => k.TryEnableUserAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
+    /// <summary>PLAN-82: a list of the first logins never reached the second approver of an agency of thousands: he is named by his login.</summary>
+    [Fact]
+    public async Task The_second_approver_is_found_by_his_login_name_among_the_logins_of_a_whole_agency()
+    {
+        var login = new AuthUser { Username = "e1000900", Email = "t@test.local", IsActive = true, KeycloakUserId = "kc-2" };
+        var (controller, db, keycloak) = await ControllerAsync(login);
+        await using var _ = db;
+        keycloak.SetReturnsDefault(Task.FromResult(new KeycloakProvisionResult(KeycloakOutcome.Succeeded, null)));
+        var role = new Role { Name = "hr-admin" };
+        var approver = new AuthUser { Username = "hr-admin", Email = "a@test.local", IsActive = true };
+        db.AddRange(Enumerable.Range(1, 60).Select(n => new AuthUser { Username = $"e{1000000 + n}", Email = $"{n}@test.local", IsActive = true }));
+        db.AddRange(role, approver);
+        await db.SaveChangesAsync();
+
+        Assert.IsType<ViewResult>(await controller.Edit(login.Id, true, [role.Id], "nobody"));
+        Assert.Contains("لا حساب بهذا الاسم", controller.TempData["Error"]?.ToString());
+        Assert.IsType<ViewResult>(await controller.Edit(login.Id, true, [role.Id], login.Username));
+        Assert.Empty(await db.UserRoles.ToListAsync());
+        controller.TempData.Clear();
+
+        Assert.IsType<RedirectToActionResult>(await controller.Edit(login.Id, true, [role.Id], " HR-admin "));
+        Assert.Null(controller.TempData["Error"]);
+        Assert.Equal(role.Id, Assert.Single(await db.UserRoles.ToListAsync()).RoleId);
+        Assert.Contains($"SecondApprover={approver.Id}", (await db.AuthAuditLogs.SingleAsync()).Details, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_role_is_not_given_to_a_login_that_was_not_provisioned_yet()
+    {
+        var login = new AuthUser { Username = "e1000901", Email = "d@test.local", IsActive = true, IdpProvisioningStatus = IdpProvisioningStatuses.Deferred };
+        var (controller, db, _) = await ControllerAsync(login);
+        await using var __ = db;
+        var role = new Role { Name = "hr-core" };
+        db.Add(role);
+        await db.SaveChangesAsync();
+
+        Assert.IsType<ViewResult>(await controller.Edit(login.Id, true, [role.Id], null));
+
+        Assert.Equal(AuthUsersController.RoleBeforeProvisioningMessage, controller.TempData["Error"]);
+        Assert.Empty(await db.UserRoles.ToListAsync());
+    }
+
     [Fact]
     public async Task A_login_only_deactivated_locally_is_enabled_from_the_directorys_screen()
     {

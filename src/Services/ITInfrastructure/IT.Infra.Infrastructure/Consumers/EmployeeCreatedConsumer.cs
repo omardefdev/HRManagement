@@ -29,6 +29,12 @@ public class EmployeeCreatedConsumer : IConsumer<IEmployeeCreated>
     public async Task Consume(ConsumeContext<IEmployeeCreated> context)
     {
         var m = context.Message;
+        if (m.ImportId is not null)
+        {
+            await SyncImportedAsync(m, context.CancellationToken);
+            return;
+        }
+
         var marker = ConsumerMessageMarkers.EmployeeCreated(m.EmployeeId);
 
         var existing = await _db.ITSupportTickets.FirstOrDefaultAsync(t =>
@@ -76,5 +82,15 @@ public class EmployeeCreatedConsumer : IConsumer<IEmployeeCreated>
         }
 
         await _db.SaveChangesAsync(context.CancellationToken);
+    }
+
+    /// <summary>
+    /// PLAN-82 (P-6): an imported employee is at work with his account and his devices, so no ticket is opened; the directory still gets his
+    /// entry. There is no ticket to keep a failure in, so it is thrown: the bus tries again, and then parks the message.
+    /// </summary>
+    private async Task SyncImportedAsync(IEmployeeCreated m, CancellationToken cancellationToken)
+    {
+        if (!await _directorySync.SyncEmployeeCreatedAsync(m.EmployeeId, m.FullName, m.NationalIdHash, m.PrimaryOrgUnitId, cancellationToken))
+            throw new HttpRequestException("The directory did not take the entry of an imported employee.");
     }
 }

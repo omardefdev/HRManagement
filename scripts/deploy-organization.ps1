@@ -3,7 +3,7 @@
   Deploys the system for one organization (PLAN-36: a wrapper around scripts/vps/deploy.ps1).
 
 .DESCRIPTION
-  Sets HRM_ORGANIZATION_NAME (the name in the gateway and module headers) and deploys the release with
+  Sets HRM_ORGANIZATION_NAME (the name on every page and every official document) and deploys the release with
   scripts/vps/deploy.ps1. On the server the name is written to the HRM_ORGANIZATION_NAME line of
   /opt/hrm/shared/.env (that one key only; it is not a secret); with -Local it is passed in the process environment,
   which takes precedence over the env file.
@@ -26,10 +26,12 @@ param(
 $ErrorActionPreference = "Stop"
 $deploy = Join-Path (Split-Path -Parent $MyInvocation.MyCommand.Path) "vps\deploy.ps1"
 if ($OrganizationName -match "[\r\n]") { throw "OrganizationName must be one line." }
+# PLAN-82 (P-12): the PowerShell that runs this script runs the deployment too: PowerShell 7 alone has no "powershell" command.
+$self = (Get-Process -Id $PID).Path
 
 if ($Local) {
     $env:HRM_ORGANIZATION_NAME = $OrganizationName
-    & powershell -NoProfile -ExecutionPolicy Bypass -File $deploy -Local -EnvFile $EnvFile -Tag $Tag
+    & $self -NoProfile -ExecutionPolicy Bypass -File $deploy -Local -EnvFile $EnvFile -Tag $Tag
 }
 else {
     # Base64 keeps Arabic text and quotes intact through ssh and the remote shell.
@@ -41,7 +43,7 @@ else {
     if ($LASTEXITCODE -ne 0) { throw "could not set HRM_ORGANIZATION_NAME on $SshHost" }
     $deployArgs = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $deploy, "-SshHost", $SshHost)
     if ($Tag) { $deployArgs += @("-Tag", $Tag) }
-    & powershell @deployArgs
+    & $self @deployArgs
 }
 if ($LASTEXITCODE -ne 0) { throw "deployment failed" }
 Write-Host "Deployed for: $OrganizationName"

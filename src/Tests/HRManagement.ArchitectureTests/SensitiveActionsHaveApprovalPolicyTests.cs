@@ -29,13 +29,17 @@ public sealed class SensitiveActionsHaveApprovalPolicyTests
             "ArchiveEmployeeLinks.Decide",
         ],
         ["it-infra"] = ["SystemPermissionRecords.Create", "SystemPermissionRecords.Revoke", "BackupJobs.Run", "BackupJobs.Delete"],
-        ["auth-directory"] = ["Roles.Edit", "Roles.Delete", "AuthUsers.Edit"],
+        // PLAN-82 (P-9): a card carries a password.
+        ["auth-directory"] = ["Roles.Edit", "Roles.Delete", "AuthUsers.Edit", "LoginCards.Issue"],
         ["hr-training"] = ["TrainingPlans.Approve", "TrainingNominations.Approve", "TrainingNominations.Reject", "MissionFiles.Approve"],
         ["hr-movements"] = ["DistributionPlans.Approve"],
         // PLAN-75 (P-8): the appeal's decision moved to the authority's page (DisciplinaryAppeals.Decide, Compliance.AppealDecide).
         ["compliance"] = ["DisciplinaryAppeals.Decide", "Complaints.Resolve"],
         ["dev-analytics"] = ["ReadModels.Rebuild", "EtlJobs.Run"],
         ["admin-logistics"] = ["Assets.MarkLost", "Assets.CancelAsset"],
+        // PLAN-82 (P-17): the second person applies a file, the director signs what it made, and a bank's file verifies accounts.
+        ["hr-core"] = ["DataImport.Apply", "DataImport.Sign"],
+        ["payroll"] = ["PayImports.Apply", "BankConfirmations.Upload", "BankConfirmations.Confirm"],
     };
 
     /// <summary>The policies that are not an approval: the module's own and its write policy, and the gateway's coarse ones.</summary>

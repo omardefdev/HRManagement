@@ -54,6 +54,14 @@
                     </div>
                 </div>
             </div>
+            <div class="mb-3">
+                <label asp-for="LegalRegimeId" class="form-label"></label>
+                <select asp-for="LegalRegimeId" asp-items="Model.LegalRegimes" class="form-control">
+                    <option value="">غير مصنّف بعد</option>
+                </select>
+                <small class="form-text text-muted">سجل مفتوح بلا نظام خدمة يوقف مسير رواتب الجهة حتى يُصنَّف الموظف.</small>
+                <span asp-validation-for="LegalRegimeId" class="text-danger d-block"></span>
+            </div>
             <div class="mb-3 mb-3">
                 <label asp-for="Status" class="form-label"></label>
                 <input asp-for="Status" class="form-control" />

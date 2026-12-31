@@ -32,6 +32,19 @@ public sealed class ServiceRegimeValidator(
         return null;
     }
 
+    /// <summary>PLAN-82: the regimes a person may be given today, by their names — what every form offers.</summary>
+    public async Task<IReadOnlyList<(string Id, string Name)>> AssignableAsync(CancellationToken ct = default)
+    {
+        var assignable = new List<(string, string)>();
+        foreach (var regime in await db.LegalRegimes.AsNoTracking().OrderBy(r => r.LegalRegimeId).Select(r => new { r.LegalRegimeId, r.RegimeName }).ToListAsync(ct))
+        {
+            if (await ValidateAssignableAsync(regime.LegalRegimeId, ct) is null)
+                assignable.Add((regime.LegalRegimeId, regime.RegimeName));
+        }
+
+        return assignable;
+    }
+
     public Task<string?> ValidateBenefitPlanLegalSourceAsync(string? legalSourceId, CancellationToken ct = default) =>
         legalSourceValidator.ValidateOptionalAsync(legalSourceId, ct);
 }

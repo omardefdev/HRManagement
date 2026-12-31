@@ -22,7 +22,7 @@ governed policy domain registers it (`PolicyDomainCatalog`), and `Pol049PolicyDo
 | Service | Keycloak client | Secret variable | URLs | Scopes | Legal packs |
 |---|---|---|---|---|---|
 | `hr-gateway` | (no service identity; OIDC `hr-gateway-client`) | - | `Integration__HrCoreBaseUrl=http://hr-core-web:8080`, `Integration__AuthDirectoryBaseUrl=http://auth-directory-web:8080` | - | - |
-| `hr-core-web` | `svc-hr-core` | `SVC_HR_CORE_CLIENT_SECRET` | `Integration__PayrollBaseUrl=http://payroll-web:8080`, `Integration__FileStorageBaseUrl=http://file-storage-web:8080` | `file-storage.references`, `payroll.grades.read`, `file-storage.service-upload` | `syr003-service-regimes-v1` |
+| `hr-core-web` | `svc-hr-core` | `SVC_HR_CORE_CLIENT_SECRET` | `Integration__PayrollBaseUrl=http://payroll-web:8080`, `Integration__HrContractsBaseUrl=http://hr-contracts-web:8080`, `Integration__FileStorageBaseUrl=http://file-storage-web:8080` | `file-storage.references`, `payroll.grades.read`, `file-storage.service-upload`, `hr-contracts.lookup`, `payroll.agency-import.read` | `syr003-service-regimes-v1` |
 | `hr-contracts-web` | `svc-hr-contracts` | `SVC_HR_CONTRACTS_CLIENT_SECRET` | `Integration__HrCoreBaseUrl=http://hr-core-web:8080`, `Integration__FileStorageBaseUrl=http://file-storage-web:8080` | `hr-core.workflow`, `hr-core.lookup`, `file-storage.references` | `syr003-service-regimes-v1` |
 | `hr-movements-web` | `svc-hr-movements` | `SVC_HR_MOVEMENTS_CLIENT_SECRET` | `Integration__HrCoreBaseUrl=http://hr-core-web:8080`, `Integration__HrContractsBaseUrl=http://hr-contracts-web:8080`, `Integration__PayrollBaseUrl=http://payroll-web:8080` | `hr-core.lookup`, `hr-contracts.lookup`, `payroll.movement-preview` | `syr003-service-regimes-v1` |
 | `payroll-web` | `svc-payroll` | `SVC_PAYROLL_CLIENT_SECRET` | `Integration__HrCoreBaseUrl=http://hr-core-web:8080` | `hr-core.lookup` | - |
@@ -44,6 +44,8 @@ governed policy domain registers it (`PolicyDomainCatalog`), and `Pol049PolicyDo
 | `hr-core-web` | `AddHrFileReferenceClient` | `POST /api/files/{fileId}/references` | file-storage-web | `HrManagementPolicies.ModuleFileStorage`, `ServicePolicies.FileStorageReferences` | `file-storage.references` |  |
 | `hr-core-web` | `AddPayrollGradeLookup` | `GET /api/internal/pay-grades/{gradeCode}` | payroll-web | `ServicePolicies.PayrollGradeLookup` | `payroll.grades.read` |  |
 | `hr-core-web` | `AddCandidateDocumentUploadClient` | `POST /api/files/service-upload` | file-storage-web | `ServicePolicies.FileStorageServiceUpload` | `file-storage.service-upload` |  |
+| `hr-core-web` | `AddAgencyPresenceClient` | `POST /api/internal/agency-import/presence` | payroll-web | `ServicePolicies.PayrollAgencyImportS2S` | `payroll.agency-import.read` |  |
+| `hr-core-web` | `AddAgencyPresenceClient` | `POST /api/internal/agency-import/presence` | hr-contracts-web | `ServicePolicies.ContractsAgencyImportS2S` | `hr-contracts.lookup` |  |
 | `hr-contracts-web` | `AddHrCodeGeneration` | `POST /api/internal/codes/generate` | hr-core-web | `ServicePolicies.CodeGenerate` | `hr-core.workflow` |  |
 | `hr-contracts-web` | `AddHrPolicyEnforceClient` | `POST /api/internal/policies/enforce` | hr-core-web | `ServicePolicies.PolicyEnforceS2S` | `hr-core.workflow` |  |
 | `hr-contracts-web` | `AddHrCoreLookupClient` | `POST /api/lookup/employees/by-ids` | hr-core-web | `HrManagementPolicies.HrCoreLookup` | `hr-core.lookup` |  |
@@ -119,6 +121,7 @@ governed policy domain registers it (`PolicyDomainCatalog`), and `Pol049PolicyDo
 | `AddHrCoreAgencyDirectory` | `src/Shared/HRManagement.ServiceDefaults/Tenancy/KnownTenants.cs` | `Integration__HrCoreBaseUrl` | `hr-contracts-web`, `hr-movements-web`, `payroll-web`, `admin-logistics-web`, `compliance-web`, `auth-directory-web` |
 | `AddHrFileReferenceClient` | `src/Shared/HRManagement.ServiceDefaults/FileReferenceClient.cs` | `Integration__FileStorageBaseUrl` | `hr-core-web`, `hr-contracts-web`, `idcard-web`, `records-archive-web`, `admin-logistics-web`, `compliance-web`, `hr-health-web`, `hr-training-web` |
 | `AddPayrollGradeLookup` | `src/Services/HRCore/HR.Core.Infrastructure/Integration/PayrollGradeLookup.cs` | `Integration__PayrollBaseUrl` | `hr-core-web` |
+| `AddAgencyPresenceClient` | `src/Services/HRCore/HR.Core.Infrastructure/Integration/AgencyPresenceClient.cs` | `Integration__PayrollBaseUrl`, `Integration__HrContractsBaseUrl` | `hr-core-web` |
 | `AddCandidateDocumentUploadClient` | `src/Services/HRCore/HR.Core.Web/Services/CandidateDocumentUploadClient.cs` | `Integration__FileStorageBaseUrl` | `hr-core-web` |
 | `AddComplianceDsarCollector` | `src/Services/Compliance/Compliance.Infrastructure/Privacy/HttpDsarSubjectSources.cs` | `Integration__HrCoreBaseUrl`, `Integration__PayrollBaseUrl`, `Integration__FileStorageBaseUrl` | `compliance-web` |
 | `AddHrCoreWorkflowClient` | `src/Services/AdminLogistics/Admin.Logistics.Infrastructure/DependencyInjection.cs` | `Integration__HrCoreBaseUrl` | `admin-logistics-web` |
@@ -145,7 +148,8 @@ governed policy domain registers it (`PolicyDomainCatalog`), and `Pol049PolicyDo
 | `file-storage.service-upload` | `api-file-storage` | `svc-hr-core` | HR.Core relays candidate document uploads to File.Storage (S2S, PLAN-30) |
 | `directory.sync` | `api-auth-directory` | `svc-it-infra` | Auth.Directory synchronization (S2S) |
 | `evidence.ingest` | `hr-gateway-client` | - | Gateway evidence ingestion (S2S) |
-| `hr-contracts.lookup` | `api-hr-contracts` | `svc-hr-movements` | HR.Movements reads whether an employee has an open separation record in HR.Contracts (S2S, PLAN-72) |
+| `hr-contracts.lookup` | `api-hr-contracts` | `svc-hr-core`, `svc-hr-movements` | HR.Movements reads whether an employee has an open separation record in HR.Contracts (S2S, PLAN-72) |
+| `payroll.agency-import.read` | `api-payroll` | `svc-hr-core` | HR.Core reads which employees and units of an imported batch Payroll holds, in numbers (S2S, PLAN-82) |
 | `payroll.movement-preview` | `api-payroll` | `svc-hr-movements` | HR.Movements reads Payroll's estimate of a transfer's pay effect and the grades in force, before the approval (S2S, PLAN-73) |
 
 ## Allow-list entries without a call (not widened; removal is PLAN-42)

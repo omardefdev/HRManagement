@@ -1,4 +1,7 @@
+@using HRManagement.ServiceDefaults
+@using Microsoft.AspNetCore.Authorization
 @model HR.Core.Web.ViewModels.EmployeeDetailsViewModel
+@inject IAuthorizationService Authz
 @{
     ViewData["Title"] = "تفاصيل الموظف";
     var emp = Model.Employee;
@@ -154,9 +157,22 @@
                     <tr><th>الجنس</th><td>@(emp.Gender == HRManagement.SharedKernel.Enums.Gender.Male ? "ذكر" : emp.Gender == HRManagement.SharedKernel.Enums.Gender.Female ? "أنثى" : "آخر")</td></tr>
                     <tr><th>الحالة الاجتماعية</th><td>@Html.HrEnumDisplay(emp.MaritalStatus)</td></tr>
                     <tr><th>تاريخ التعيين</th><td>@Html.HrDate(emp.HireDate)</td></tr>
-                    @if (!string.IsNullOrWhiteSpace(Model.ServiceRegimeLabel))
+                    @if (Model.HasOpenRecord || Model.ServiceRegimeLabel is not null)
                     {
-                        <tr><th>نظام الخدمة</th><td>@Model.ServiceRegimeLabel</td></tr>
+                        <tr>
+                            <th>نظام الخدمة</th>
+                            <td>
+                                @(Model.ServiceRegimeLabel ?? "غير مصنّف")
+                                @if (Model.HasRegimeRequest)
+                                {
+                                    <span class="badge bg-info">طلب بانتظار الاعتماد</span>
+                                }
+                                else if (Model.HasOpenRecord && (await Authz.AuthorizeAsync(User, HrManagementPolicies.HrCoreWrite)).Succeeded)
+                                {
+                                    <a asp-controller="ServiceRegimeRequests" asp-action="Create" asp-route-employeeIds="@emp.Id" class="btn btn-link btn-sm p-0">@(Model.ServiceRegimeLabel is null ? "اقتراح نظام" : "طلب تغيير النظام")</a>
+                                }
+                            </td>
+                        </tr>
                     }
                     @if (!string.IsNullOrWhiteSpace(Model.ServiceRegimeLegalSourceLabel))
                     {

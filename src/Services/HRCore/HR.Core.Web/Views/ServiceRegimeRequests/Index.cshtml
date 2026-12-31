@@ -1,0 +1,88 @@
+@using HR.Core.Domain.Entities
+@using HR.Core.Domain.Services
+@using HRManagement.ServiceDefaults
+@using Microsoft.AspNetCore.Authorization
+@model RegimeRequestListPage
+@inject IAuthorizationService Authz
+@{
+    ViewData["Title"] = "طلبات نظام الخدمة";
+    var me = ServerAssignedIdentity.ResolveActorEmployeeId(User);
+    var canDecide = (await Authz.AuthorizeAsync(User, HrManagementPolicies.HrCoreApprove)).Succeeded;
+    var filter = Model.Filter;
+    var isPending = filter.Status == RegimeRequestStatus.Pending;
+}
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <h3 class="card-title mb-0">طلبات نظام الخدمة — <span data-regime-requests-total>@Model.Requests.TotalCount</span></h3>
+        <a asp-controller="ServiceRegimeExceptions" asp-action="Index" class="btn btn-outline-secondary btn-sm">الاستثناءات المفتوحة</a>
+    </div>
+    <div class="card-body">
+        <form asp-action="Index" method="get" class="row g-2 align-items-end">
+            <div class="col-md-5">
+                <label for="SearchTerm" class="form-label">بحث</label>
+                <input id="SearchTerm" name="SearchTerm" value="@filter.SearchTerm" type="search" class="form-control" placeholder="اسم الموظف أو مرجع القرار" />
+            </div>
+            <div class="col-md-4">
+                <label for="Status" class="form-label">الحالة</label>
+                <select id="Status" name="Status" class="form-select">
+                    @foreach (var status in Enum.GetValues<RegimeRequestStatus>())
+                    {
+                        <option value="@status" selected="@(filter.Status == status)">@Html.HrEnumDisplay(status)</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3 d-flex gap-2">
+                <button type="submit" class="btn btn-primary">بحث</button>
+                <a asp-action="Index" class="btn btn-outline-secondary">مسح</a>
+            </div>
+        </form>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-striped mb-0">
+            <thead><tr><th>الموظف</th><th>من</th><th>إلى</th><th>القرار</th><th>يسري من</th><th>السبب</th><th>اقترحه</th><th>@(isPending ? "القرار" : "بتّ فيه")</th></tr></thead>
+            <tbody>
+                @foreach (var x in Model.Requests.Items)
+                {
+                    <tr data-regime-request="@x.Id" data-regime-employee="@x.EmployeeId">
+                        <td><a asp-controller="Employees" asp-action="Details" asp-route-id="@x.EmployeeId">@x.Employee?.FullName</a></td>
+                        <td>@Html.HrLegalName(x.FromRegimeId, "غير مصنّف")</td>
+                        <td>
+                            @Html.HrLegalName(x.ToRegimeId)
+                            @if (x.ConditionCode is not null) { <div class="small text-muted">@ServiceRegimeTransitionRules.ConditionName(x.ConditionCode)</div> }
+                        </td>
+                        <td><bdi>@x.DecisionReference</bdi></td>
+                        <td>@(x.EffectiveFrom is { } from ? Html.HrDate(from) : "بداية السجل الوظيفي")</td>
+                        <td>@x.Reason</td>
+                        <td>@Html.HrUserName(x.RequestedBy)<div class="small text-muted">@Html.HrDateTime(x.RequestedAt)</div></td>
+                        <td>
+                            @if (!isPending)
+                            {
+                                @Html.HrUserName(x.DecidedBy)
+                                <div class="small text-muted">@Html.HrDateTime(x.DecidedAt)</div>
+                                @if (x.DecisionNote is not null) { <div>@x.DecisionNote</div> }
+                            }
+                            else if (x.RequestedBy == me)
+                            {
+                                <span class="text-muted">يبتّ فيه شخص آخر</span>
+                            }
+                            else if (canDecide)
+                            {
+                                <form asp-action="Approve" asp-route-id="@x.Id" method="post" class="mb-2" data-hr-confirm="يُسجَّل نظام الخدمة على سجل الموظف ويصل إلى الرواتب." data-hr-confirm-title="اعتماد نظام الخدمة">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn btn-sm btn-success">اعتماد</button>
+                                </form>
+                                <form asp-action="Return" asp-route-id="@x.Id" method="post" class="d-flex gap-2">
+                                    @Html.AntiForgeryToken()
+                                    <input type="text" name="note" maxlength="500" class="form-control form-control-sm" placeholder="سبب الإعادة" aria-label="سبب الإعادة" required />
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">إعادة</button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+                @if (Model.Requests.TotalCount == 0) { <tr><td colspan="8" class="text-center text-muted py-4">لا توجد طلبات</td></tr> }
+            </tbody>
+        </table>
+    </div>
+    <div class="card-footer">@await Html.PartialAsync("_HrPagination", HrPaginationModel.From(Model.Requests))</div>
+</div>

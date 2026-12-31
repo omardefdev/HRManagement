@@ -60,6 +60,10 @@
 | `ITransactionArchived` | `TransactionArchivedConsumer` | HR.Contracts (PLAN-81: جواب الأرشيف وحده ينقل المعاملات الأربع إلى «مؤرشف») |
 | `IArchiveTransactionRequested` | `ArchiveTransactionRequestedConsumer` | Records.Archive (PLAN-81: إعادة إرسال معاملة مكتملة لم يجب عنها الأرشيف؛ يُصنع العنصر أو يُوجد، ويُجاب عنه) |
 | `IEmployeeCreated` | `EmployeeCreatedConsumer` | HR.Contracts (قائمة تحقق P2.1 فقط عند مسار التعيين)، IT.Infra، Dev.Analytics |
+| `IEmployeeServiceRegimeSet` | `EmployeeServiceRegimeSetConsumer` | Payroll (PLAN-82: ملف أجر الموظف على نظام الخدمة الذي اعتمده شخص ثانٍ) |
+| `IImportStepRequested` | `ImportStepConsumer` | HR.Core، Payroll (PLAN-82: الخطوة التالية من استيراد الوحدات والموظفين، أو الرواتب والحسابات، أو ملف المصرف؛ كل خدمة لدفعاتها) |
+| `IIdentityProvisionRequested` | `IdentityProvisionRequestedConsumer` | Auth.Directory (PLAN-82: مستخدم Keycloak لحساب واحد من دفعة تزويد، أو لحساب مؤجَّل أُعيد تعيين صاحبه؛ أربعة في الوقت نفسه) |
+| `IOrgUnitChanged` | `OrgUnitChangedConsumer` | Auth.Directory (PLAN-82: أسماء الوحدات و«الوحدة وما تحتها» في قوائم الحسابات) |
 | `IHireCaseCompleted` | `HireCaseCompletedConsumer` | Records.Archive |
 | `IHireCaseCompleted` | `HireCaseCompletedDiwanConsumer` | HR.Core → `ITransactionRegisteredInDiwan` |
 | `ICardIssued` | `CardIssuedHireChecklistConsumer` | HR.Contracts |
@@ -101,6 +105,7 @@
 ## Auth.Directory
 
 - `EmployeeCreatedConsumer`: إنشاء `AuthUser`؛ **Keycloak Admin API** عند `Keycloak:DirectorySync:Enabled=true` (`KeycloakUserProvisioningService`).
+- PLAN-82: حساب الموظف المستورد **مؤجَّل** (`Deferred`) باسم يُكتب (`e1000001`)؛ يُزوَّد بدفعات من «المستخدمون» أو `POST api/auth-directory/admin/provision-batch` (`IdentityProvisioningBatches`)، ثم تُطبع «بطاقات الدخول» بكلمة مرور مؤقتة تظهر مرة واحدة (`LoginCards`)؛ «الأدوار» تعرض عدد حاملي كل دور.
 - `EmployeeStatusChangedConsumer`: تعطيل تقريبي حسب نص الحالة.
 - `SecondmentExecutedConsumer`: تحديث `DirectoryEntry` + `AuthAuditLog` مع marker idempotency.
 - `AuthUsersController`: مزامنة يدوية عبر `IKeycloakUserProvisioningService` (ليست placeholder).

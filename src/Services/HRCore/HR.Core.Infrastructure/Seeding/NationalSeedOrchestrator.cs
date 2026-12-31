@@ -43,6 +43,7 @@ public static class NationalSeedOrchestrator
             logger?.LogInformation("Applying SEED-001 national mandatory pack");
 
             await HRCoreDataSeeder.SeedAsync(db, serviceProvider, ct);
+            await NameDefaultAgencyAsync(db, config, ct);
             await WorkflowPackSeeder.SeedAsync(db, ct);
             await WorkflowPackSeeder.EnsureCustodyChainAsync(db, ct);
             await WorkflowPackSeeder.EnsureCrossServiceChainsAsync(db, ct);
@@ -88,6 +89,7 @@ public static class NationalSeedOrchestrator
 
     private static async Task ApplyIncrementalPatchesAsync(HRCoreDbContext db, IServiceProvider serviceProvider, CancellationToken ct)
     {
+        await NameDefaultAgencyAsync(db, serviceProvider.GetService<IConfiguration>(), ct);
         await WorkflowPackSeeder.SeedAsync(db, ct);
         await WorkflowPackSeeder.EnsureCustodyChainAsync(db, ct);
         await WorkflowPackSeeder.EnsureCrossServiceChainsAsync(db, ct);
@@ -104,6 +106,21 @@ public static class NationalSeedOrchestrator
         await ServiceRegimeSeeder.SeedAsync(db, legislationProvider, ct: ct);
         await BenefitPlanSeeder.SeedDefaultTenantAsync(db, ct);
         await ServiceRegimeBackfillService.SeedAsync(db, ct);
+    }
+
+    /// <summary>
+    /// PLAN-82 (P-12): the default agency carries the name the deployment gives it, at every start. A deployment that names none leaves the row
+    /// as it is.
+    /// </summary>
+    private static async Task NameDefaultAgencyAsync(HRCoreDbContext db, IConfiguration? configuration, CancellationToken ct)
+    {
+        if (configuration?["Organization:Name"]?.Trim() is not { Length: > 0 and <= 200 } name)
+            return;
+        var agency = await db.Tenants.FirstOrDefaultAsync(t => t.Id == TenantDefaults.DefaultTenantId, ct);
+        if (agency is null || agency.NameAr == name)
+            return;
+        agency.NameAr = name;
+        await db.SaveChangesAsync(ct);
     }
 
     private static Task<bool> IsPackAppliedAsync(

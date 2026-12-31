@@ -277,9 +277,12 @@ public class AcOps39KeycloakDataProtectionTests
     internal static Task<(HttpClient Client, string Page)> BrowserSignInAsync(E2ePersona persona, string startPath, LabBrowser? browser = null) =>
         BrowserSignInAsync(persona.Username, AcceptanceHarness.ResolvePassword(persona), persona.Id, startPath, browser);
 
-    /// <summary>PLAN-62: the same sign-in for a user that is not a persona (a leaver copy's account).</summary>
+    /// <summary>
+    /// PLAN-62: the same sign-in for a user that is not a persona (a leaver copy's account). PLAN-82: with <paramref name="chosen"/>, the
+    /// password is a login card's: Keycloak must ask for another one before it lets the user in, and gets this one.
+    /// </summary>
     internal static async Task<(HttpClient Client, string Page)> BrowserSignInAsync(
-        string username, string password, string label, string startPath, LabBrowser? browser = null)
+        string username, string password, string label, string startPath, LabBrowser? browser = null, string? chosen = null)
     {
         var client = new HttpClient(browser ?? new LabBrowser()) { Timeout = TimeSpan.FromSeconds(90) };
         var login = await client.GetAsync(Gateway + startPath);
@@ -293,6 +296,17 @@ public class AcOps39KeycloakDataProtectionTests
             ["credentialId"] = "",
         }));
         var body = await posted.Content.ReadAsStringAsync();
+        if (chosen is not null)
+        {
+            Assert.True(body.Contains("name=\"password-new\"", StringComparison.Ordinal), $"browser sign-in of {label}: Keycloak did not ask for a new password");
+            posted = await client.PostAsync(WebUtility.HtmlDecode(FormAction.Match(body).Groups["a"].Value), new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["password-new"] = chosen,
+                ["password-confirm"] = chosen,
+            }));
+            body = await posted.Content.ReadAsStringAsync();
+        }
+
         if (body.Contains("signin-oidc", StringComparison.Ordinal))
         {
             var target = WebUtility.HtmlDecode(FormAction.Match(body).Groups["a"].Value);
@@ -329,6 +343,7 @@ public class AcOps39KeycloakDataProtectionTests
         ["MaritalStatus"] = FirstOption(html, "MaritalStatus"),
         ["PrimaryOrgUnitId"] = FirstOption(html, "PrimaryOrgUnitId"),
         ["HireDate"] = "2020-01-01",
+        ["LegalRegimeId"] = FirstOption(html, "LegalRegimeId"),
         ["Cadre"] = Regex.IsMatch(html, "name=\"Cadre\"") ? FirstOption(html, "Cadre") : "Executive",
     };
 
@@ -358,8 +373,9 @@ public class AcOps39KeycloakDataProtectionTests
             Assert.True(clients.ContainsKey(id), $"client {id} missing");
         Assert.All(matrixScopes, s => Assert.Contains(s, scopes));
         // PLAN-72 (D-72-4) added hr-contracts.lookup (HR.Movements reads an open separation from HR.Contracts); PLAN-73 added
-        // payroll.movement-preview (HR.Movements asks Payroll for a transfer's pay estimate): eleven scopes.
-        Assert.Equal(11, matrixScopes.Count);
+        // payroll.movement-preview (HR.Movements asks Payroll for a transfer's pay estimate); PLAN-82 added payroll.agency-import.read
+        // (HR.Core asks Payroll what reached it of an import): twelve scopes.
+        Assert.Equal(12, matrixScopes.Count);
         // The Acceptance exception (the harness signs personas in with the password grant).
         var gatewayPasswordGrantInAcceptance = (bool)clients["hr-gateway-client"]["directAccessGrantsEnabled"]!;
         Assert.True(gatewayPasswordGrantInAcceptance);

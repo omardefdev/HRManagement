@@ -52,7 +52,8 @@ public class EmployeeServiceRecordInternalController(HRCoreDbContext db) : Contr
     /// PLAN-71 (P-5): the employees in service of the caller's agency (the <c>X-Tenant-ID</c> the service client sends; row security keeps
     /// every other agency out) — Active, on leave, seconded or suspended (<see cref="EmploymentStatusInService"/>) — with the hire date
     /// HR.Core holds and the national number's hash (never the number), a page at a time in the order of their ids, and the total.
-    /// HR.Contracts opens each leave year for them, and matches an opening file's rows to them. Read-only.
+    /// HR.Contracts opens each leave year for them, and matches an opening file's rows to them; Payroll matches a file of salaries to them,
+    /// with the grade of the open employment record and its first day (PLAN-82, P-7). Read-only.
     /// </summary>
     [HttpGet("in-service")]
     public async Task<ActionResult<InServiceEmployeesPage>> InService([FromQuery] int skip = 0, [FromQuery] int take = 500, CancellationToken ct = default)
@@ -63,10 +64,20 @@ public class EmployeeServiceRecordInternalController(HRCoreDbContext db) : Contr
         var query = db.Employees.AsNoTracking().Where(e => statuses.Contains(e.CurrentStatus));
         var total = await query.CountAsync(ct);
         var rows = await query.OrderBy(e => e.Id).Skip(skip).Take(take)
-            .Select(e => new { e.Id, e.HireDate, e.CurrentStatus, e.NationalIdHash })
+            .Select(e => new
+            {
+                e.Id,
+                e.HireDate,
+                e.CurrentStatus,
+                e.NationalIdHash,
+                Record = db.EmploymentRecords.Where(r => r.EmployeeId == e.Id && r.EndDate == null)
+                    .OrderByDescending(r => r.StartDate).ThenByDescending(r => r.CreatedAt)
+                    .Select(r => new { r.PayGradeCode, r.GradeEffectiveFrom }).FirstOrDefault()
+            })
             .ToListAsync(ct);
         var items = rows.Select(r => new InServiceEmployee(
-            r.Id, r.HireDate is DateTime hire ? DateOnly.FromDateTime(hire) : null, r.CurrentStatus.ToString(), r.NationalIdHash)).ToList();
+            r.Id, r.HireDate is DateTime hire ? DateOnly.FromDateTime(hire) : null, r.CurrentStatus.ToString(), r.NationalIdHash,
+            r.Record?.PayGradeCode, r.Record?.GradeEffectiveFrom)).ToList();
         return Ok(new InServiceEmployeesPage(items, total, skip, take));
     }
 }

@@ -8,13 +8,47 @@
     {
       "id": "IEmployeeCreated",
       "kind": "event",
-      "schemaVersion": 7,
+      "schemaVersion": 8,
       "namespace": "HRManagement.MessageContracts.Events",
       "publisher": "HR.Core.EmployeeIntegrationService",
-      "consumers": ["HR.Contracts", "HR.Health", "IDCard", "Auth.Directory", "Payroll", "IT.Infra", "Dev.Analytics", "Records.Archive"],
+      "consumers": ["HR.Contracts", "HR.Health", "HR.Training", "IDCard", "Admin.Logistics", "Auth.Directory", "Payroll", "IT.Infra", "Dev.Analytics", "Records.Archive"],
       "category": "domain",
       "compatRule": "additive-only-minor",
       "idempotency": "inbox-filter"
+    },
+    {
+      "id": "IEmployeeServiceRegimeSet",
+      "kind": "event",
+      "schemaVersion": 1,
+      "namespace": "HRManagement.MessageContracts.Events",
+      "publisher": "HR.Core.ServiceRegimeRequests",
+      "consumers": ["Payroll"],
+      "category": "domain",
+      "compatRule": "additive-only-minor",
+      "idempotency": "inbox-filter",
+      "note": "PLAN-82: an employee's service regime approved by a second person; Payroll makes his profile, or a new version of it, on that regime."
+    },
+    {
+      "id": "IImportStepRequested",
+      "kind": "command",
+      "schemaVersion": 1,
+      "namespace": "HRManagement.MessageContracts.Commands",
+      "publisher": "HR.Core.ImportBatches, Payroll.ImportBatches",
+      "consumers": ["HR.Core", "Payroll"],
+      "category": "workflow-integration",
+      "compatRule": "additive-only-minor",
+      "note": "PLAN-82: the next step of an import batch, published by the service that owns the batch to itself (ServiceKey). No value of a file is in it."
+    },
+    {
+      "id": "IIdentityProvisionRequested",
+      "kind": "command",
+      "schemaVersion": 1,
+      "namespace": "HRManagement.MessageContracts.Commands",
+      "publisher": "Auth.Directory.IdentityProvisioningBatches, Auth.Directory.EmployeeStatusChangedConsumer",
+      "consumers": ["Auth.Directory"],
+      "category": "workflow-integration",
+      "compatRule": "additive-only-minor",
+      "note": "PLAN-82: the Keycloak user of one login, asked for by a batch or by a rehire. It names the login only; what the user carries is read from the directory."
     },
     {
       "id": "IEmployeeStatusChanged",

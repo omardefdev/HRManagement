@@ -175,6 +175,16 @@ public static class ServiceAuthorizationExtensions
                 && ServiceCallerPrincipal.HasScope(ctx.User, ServiceScopes.PayrollGradesRead)
                 && IsAllowedClient(ctx.User, ServiceClientIds.HrCore)));
 
+            // PLAN-82 (P-11): what Payroll and HR.Contracts received of an imported batch, for HR.Core's reconciliation alone.
+            options.AddPolicy(ServicePolicies.PayrollAgencyImportS2S, p => p.RequireAssertion(ctx =>
+                ServiceCallerPrincipal.IsServiceAccount(ctx.User)
+                && ServiceCallerPrincipal.HasScope(ctx.User, ServiceScopes.PayrollAgencyImportRead)
+                && IsAllowedClient(ctx.User, ServiceClientIds.HrCore)));
+            options.AddPolicy(ServicePolicies.ContractsAgencyImportS2S, p => p.RequireAssertion(ctx =>
+                ServiceCallerPrincipal.IsServiceAccount(ctx.User)
+                && ServiceCallerPrincipal.HasScope(ctx.User, ServiceScopes.HrContractsLookup)
+                && IsAllowedClient(ctx.User, ServiceClientIds.HrCore)));
+
             // PLAN-30 (FS-030): HR.Core uploads candidate documents to File.Storage on behalf of anonymous candidates.
             options.AddPolicy(ServicePolicies.FileStorageServiceUpload, p => p.RequireAssertion(ctx =>
                 ServiceCallerPrincipal.IsServiceAccount(ctx.User)

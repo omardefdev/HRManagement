@@ -136,37 +136,18 @@ internal static class DisciplineJourney
                 ["Gender"] = "Male",
                 ["MaritalStatus"] = "Single",
                 ["PrimaryOrgUnitId"] = (orgUnit ?? AcceptanceSeedIds.HqOrgUnitId).ToString("D"),
-                ["HireDate"] = Iso(Today().AddYears(-2))
+                ["HireDate"] = Iso(Today().AddYears(-2)),
+                ["LegalRegimeId"] = Regime
             });
         var id = Regex.Match(created.Location ?? "", @"/Employees/Details/([0-9a-fA-F-]{36})");
         Assert.True(id.Success, $"Employees/Create did not redirect to the new employee: {(int)created.Status} {created.Alerts}");
         var employee = Guid.Parse(id.Groups[1].Value);
-        await ClassifyAsync(central, recorder, employee, tag);
-        return employee;
-    }
-
-    /// <summary>
-    /// PLAN-76 (P-13): the subject's service regime, the product's way — HR.Core's employee form gives him an initial employment record that
-    /// names no regime and opens its «unclassified regime» exception; central-a resolves it to law50 on the regimes screen. A decision is
-    /// made only for an employee whose open record names a regime.
-    /// </summary>
-    public static async Task ClassifyAsync(ScreenSession central, EvidenceRecorder recorder, Guid employee, string tag)
-    {
-        var exception = await ScalarAsync("hr_core_db",
-            $"SELECT coalesce((SELECT \"Id\"::text FROM \"ServiceRegimeExceptions\" WHERE \"EmployeeId\"='{employee:D}' AND \"Status\"=0 LIMIT 1), 'none');");
-        Assert.True(Guid.TryParse(exception, out var exceptionId), $"The employee form opened no «unclassified regime» exception for {employee:D}.");
-        var resolved = await central.PostAsync($"regime-{tag}", "ui/hr-core/ServiceRegimeExceptions", $"ui/hr-core/ServiceRegimeExceptions/Resolve/{exceptionId:D}",
-            new Dictionary<string, string>
-            {
-                ["resolvedRegimeId"] = Regime,
-                ["transitionDecisionRef"] = $"قرار تصنيف {tag}",
-                ["effectiveFrom"] = Iso(Today().AddYears(-2)),
-                ["resolution"] = "تصنيف موظف الاختبار في القانون 50/2004"
-            });
+        // PLAN-82 (P-10): the form gives him his regime, so no exception is opened. A decision is made only for an employee whose open record
+        // names one.
         Assert.Equal(Regime, await ScalarAsync("hr_core_db",
             $"SELECT coalesce((SELECT \"LegalRegimeId\" FROM \"EmploymentRecords\" WHERE \"EmployeeId\"='{employee:D}' AND \"EndDate\" IS NULL " +
             "ORDER BY \"StartDate\" DESC LIMIT 1), 'none');"));
-        recorder.CaptureHttp($"classify-{tag}", "FIXTURE", "/journey/classify-regime", (int)resolved.Status, new { employee, exception = exceptionId, regime = Regime });
+        return employee;
     }
 
     /// <summary>A document uploaded by the file custodian (File.Storage's rule: he may upload, the others attach it by id), scanned Clean.</summary>

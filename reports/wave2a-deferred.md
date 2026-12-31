@@ -200,3 +200,21 @@ one section per plan, for PLAN-83 to do once for the wave.
 12. **`docs/DATABASE_SCHEMA_INVENTORY.json`** was last written before wave 1 and does not list the archive's three new tables; no check reads it.
 13. **Two tests that fail by chance**: `AcHcm31CompetitionTests` 31e (a random exam number may make the objecting applicant one of the absent) and
     `HrQuestPdfBootstrap.EnsureInitialized`'s flag, raised before the licence and the fonts are set (two PDF tests side by side).
+
+## PLAN-82 — an agency's own data from Excel (OPS-G)
+
+1. **The older server checks** (PLAN-36..81) and **the picture's baseline and comparison** after PLAN-82's deploy: PLAN-82 ran only its own three
+   checks (`AcOps82VpsChecks.cs`) and the smoke.
+2. **The funded positions and who holds them, brought in by a file.** An imported employee has a job of the catalogue and a unit, no position: his
+   first movement or promotion that asks for a position needs one made on the pages.
+3. **The cards people already carry** (PLAN-77's note): an import makes no card request, so an agency that keeps its old cards has them outside the
+   system until each is replaced.
+4. **The login name of a hire** is still `u_…`; only an imported employee has a name a person can type (`e…`).
+5. **A browser journey of the import as each of its people** (the uploader, the second person, the two payroll officers, the directory's officer, the
+   HR director). AC-OPS-82 reads the pages as markup and Keycloak's page over HTTP; no screenshot was taken.
+6. **The signature of a real reconciliation** is the agency's own act. No agent, script or scenario gives one; the act is proved over HTTP on a made-up
+   batch.
+7. **The rows of this plan's decisions** (D-82-1, D-82-2, D-82-3 and what was built for D-OPS-3, D-OPS-7 and D-OPS-8) in
+   `docs/OWNER_DECISIONS_REGISTER.md`, after the owner's word on the rules as built (`reports/plan82-final-report.md`).
+8. **The evidence lines of the plan's cards** in `docs/completion-backlog/`, naming AC-OPS-82 and the PR's run.
+9. **A second agency on one installation** (tenancy at G3): the first setup is for the one agency of the deployment (D-OPS-3).

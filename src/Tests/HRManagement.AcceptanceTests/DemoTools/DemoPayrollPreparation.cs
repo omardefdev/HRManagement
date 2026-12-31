@@ -23,7 +23,8 @@ namespace HRManagement.AcceptanceTests;
 /// </para>
 /// <para>
 /// The people (D-2): <c>e2e-payroll-processor</c>, <c>e2e-payroll-approver</c> and <c>e2e-payroll-approver-2</c>, <c>e2e-payroll-poster</c>,
-/// <c>e2e-auditor</c> and <c>e2e-auditor-2</c>, and <c>e2e-delegate-hr</c> (central HR) — one person per role. The months: M1
+/// <c>e2e-auditor</c> and <c>e2e-auditor-2</c>, <c>e2e-delegate-hr</c> (central HR), and <c>e2e-checker-mgmt</c>, who approves the regimes
+/// central HR proposed (PLAN-82) — one person per role. The months: M1
 /// (<c>DEMO_PAY_M1</c>, 2026-10) rehearsed to <c>Settled</c>; M2 (<c>DEMO_PAY_M2</c>, 2026-11) closed and left with no run for a live demo.
 /// X (<c>DEMO_PAY_X</c>, or the payable employee with the lowest id) keeps an account waiting for verification; Y (<c>DEMO_PAY_Y</c>, or
 /// the lowest id after X with exactly two absent days in M1) shows the absence deduction.
@@ -40,11 +41,14 @@ public class DemoPayrollPreparation(ITestOutputHelper output)
     private const string Auditor2 = "e2e-auditor-2";
     private const string Central = "e2e-delegate-hr";
 
+    /// <summary>PLAN-82 (P-10): a regime is approved by another person than the one who proposed it.</summary>
+    private const string RegimeApprover = "e2e-checker-mgmt";
+
     private const string PayrollUi = "/ui/payroll/";
     private const string CoreUi = "/ui/hr-core/";
     private const string PayrollAntiforgery = "api/payroll/run-lifecycle/antiforgery";
     private const string PeriodsAntiforgery = "api/attendance/periods/antiforgery";
-    private const string Regimes = "/ui/hr-core/ServiceRegimeExceptions";
+    private const string RegimeRequests = "/ui/hr-core/ServiceRegimeRequests";
     private const string Attendance = "/ui/hr-core/DailyAttendanceRecords";
     private const string Adjustments = "/ui/payroll/PayrollAdjustments";
     private const string Law50 = "law50";
@@ -247,41 +251,47 @@ public class DemoPayrollPreparation(ITestOutputHelper output)
         List<string> left = open;
         if (open.Count > 0)
         {
-            using var central = await DemoSession.SignInAsync(Central, AcOps36VpsBootTests.DemoPassword(), CoreUi);
-            var token = await central.TokenOfAsync($"{Regimes}?filter=UnclassifiedRegime");
-            List<KeyValuePair<string, string>> Fields(string id) =>
-            [
-                new("id", id),
-                new("resolvedRegimeId", Law50),
-                new("transitionDecisionRef", RegimeDecisionRef),
-                new("effectiveFrom", Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)),
-                new("conditionCode", ""),
-                new("conflictNotes", ""),
-                new("resolution", RegimeResolution),
-                new("__RequestVerificationToken", token),
-            ];
-
-            // The first one alone, and its flash read: the screen answers a refusal with a redirect too, so its message is what tells.
-            var (firstStatus, firstLocation, _) = await central.PostFormAsync($"{Regimes}/Resolve", Fields(open[0]));
-            firstFlash = await central.FlashAfterAsync(firstLocation);
-            Assert.True(firstStatus == 302 && firstFlash.Contains("تم حل استثناء نظام الخدمة", StringComparison.Ordinal),
-                $"Resolve answered {firstStatus}: {firstFlash}");
-            await Parallel.ForEachAsync(open.Skip(1), new ParallelOptions { MaxDegreeOfParallelism = 4 }, async (id, _) =>
+            // One proposes them all, a hundred at a time (the screen's limit), leaving out whoever already has a request.
+            var employees = Core("select distinct e.\"EmployeeId\" from \"ServiceRegimeExceptions\" e where e.\"Status\" = 0 and e.\"ExceptionType\" = 0 and not exists " +
+                "(select 1 from \"EmployeeRegimeClassificationRequests\" r where r.\"EmployeeId\" = e.\"EmployeeId\" and r.\"Status\" = 0) order by 1").ToList();
+            using (var central = await DemoSession.SignInAsync(Central, AcOps36VpsBootTests.DemoPassword(), CoreUi))
             {
-                var (status, _, _) = await central.PostFormAsync($"{Regimes}/Resolve", Fields(id));
+                foreach (var page in employees.Chunk(100))
+                {
+                    var token = await central.TokenOfAsync($"{RegimeRequests}/Create?employeeIds={page[0]}");
+                    var (status, location, body) = await central.PostFormAsync($"{RegimeRequests}/Create",
+                    [
+                        .. page.Select(id => new KeyValuePair<string, string>("EmployeeIds", id)),
+                        new("Choice", Law50),
+                        new("DecisionReference", RegimeDecisionRef),
+                        new("Reason", RegimeResolution),
+                        new("__RequestVerificationToken", token),
+                    ]);
+                    firstFlash = status == 302 ? await central.FlashAfterAsync(location) : DemoSession.Alerts(body);
+                    Assert.True(status == 302, $"The proposal answered {status}: {firstFlash}");
+                }
+            }
+
+            // Another approves each of them; a refusal redirects too, so what stays open is what tells.
+            const string mine = "\"EmployeeRegimeClassificationRequests\" where \"Status\" = 0 and \"DecisionReference\" like 'DEMO-PAY:%'";
+            var waiting = Core($"select \"Id\" from {mine} order by \"Id\"").ToList();
+            using var approver = await DemoSession.SignInAsync(RegimeApprover, AcOps36VpsBootTests.DemoPassword(), CoreUi);
+            var approvalToken = await approver.TokenOfAsync(RegimeRequests);
+            Task<(int Status, string? Location, string Body)> ApproveAsync(string id) =>
+                approver.PostFormAsync($"{RegimeRequests}/Approve/{id}", [new("__RequestVerificationToken", approvalToken)]);
+            await Parallel.ForEachAsync(waiting, new ParallelOptions { MaxDegreeOfParallelism = 4 }, async (id, _) =>
+            {
+                var (status, _, _) = await ApproveAsync(id);
                 if (status != 302)
                     refused.Add($"{id}:{status}");
             });
 
-            // One still open is posted again, and the screen's message read: the reason, if any is left.
+            // One still waiting is posted again, and the screen's message read: the reason, if any is left.
+            if (Core($"select \"Id\" from {mine} order by \"Id\" limit 1").FirstOrDefault() is { Length: > 0 } still)
+                leftFlash = await approver.FlashAfterAsync((await ApproveAsync(still)).Location);
             left = Core("select \"Id\" from \"ServiceRegimeExceptions\" where \"Status\" = 0 and \"ExceptionType\" = 0 order by \"Id\"").ToList();
-            if (left.Count > 0)
-            {
-                var (_, leftLocation, _) = await central.PostFormAsync($"{Regimes}/Resolve", Fields(left[0]));
-                leftFlash = await central.FlashAfterAsync(leftLocation);
-                left = Core("select \"Id\" from \"ServiceRegimeExceptions\" where \"Status\" = 0 and \"ExceptionType\" = 0 order by \"Id\"").ToList();
-            }
         }
+
         var result = new
         {
             openBefore = open.Count,
@@ -290,13 +300,13 @@ public class DemoPayrollPreparation(ITestOutputHelper output)
             refused = refused.Count,
             stillOpen = left.Count,
             leftFlash,
-            resolvedByThePreparation = One(Core("select count(*) from \"ServiceRegimeExceptions\" where \"Status\" = 1 and \"Resolution\" like 'DEMO-PAY:%' and \"ResolvedRegimeId\" = 'law50'")),
+            resolvedByThePreparation = One(Core("select count(*) from \"ServiceRegimeExceptions\" where \"Status\" = 1 and \"Resolution\" like '%DEMO-PAY:%' and \"ResolvedRegimeId\" = 'law50'")),
             currentRecordsWithoutRegime = One(Core("select count(*) from \"EmploymentRecords\" where \"EndDate\" is null and \"LegalRegimeId\" is null")),
             transitions = $"{transitionsBefore} -> {One(Core("select count(*) from \"EmploymentRegimeTransitions\""))}",
             seconds = (int)clock.Elapsed.TotalSeconds,
         };
         Say($"regimes: {JsonSerializer.Serialize(result, Indented)}");
-        Assert.True(left.Count == 0, $"{left.Count} exception(s) still open after Resolve: {leftFlash} (refused: {string.Join(", ", refused.Take(5))}).");
+        Assert.True(left.Count == 0, $"{left.Count} exception(s) still open after the approvals: {leftFlash} (refused: {string.Join(", ", refused.Take(5))}).");
         return result;
     }
 

@@ -25,6 +25,11 @@ x-app-production-env: &app-production-env
   # PLAN-36: Data Protection key rings on named volumes (mount only; guard and encryption are PLAN-39).
   DataProtection__KeyRingPath: /var/hrm/dpkeys
   Deployment__RequireLicenseKey: ${HRM_REQUIRE_LICENSE:-false}
+  # PLAN-82 (P-12): the agency's name, on every page, on every official document and on its own row in HR.Core; its logo is a path of
+  # the site (/branding/<file>), which the gateway serves from a folder of the server (docker-compose.vps.yml).
+  Organization__Name: ${HRM_ORGANIZATION_NAME:-شعبة التنظيم والموارد البشرية}
+  Organization__ShortName: ${HRM_ORGANIZATION_SHORT_NAME:-الموارد البشرية}
+  Organization__LogoUrl: ${HRM_ORGANIZATION_LOGO_URL:-}
   # PLAN-38 (D-38-1): the applications of this file connect as their *_app roles; the guard refuses anything else. The
   # single-host demo file (docker-compose.vps-demo.yml) switches to the administrator and to Deployment__DbPosture=demo.
   Deployment__DbPosture: least-privilege
@@ -503,7 +508,6 @@ services:
       # appsettings.Production.json carries a placeholder portal origin (a guard warning); the portal is the gateway.
       Cors__AllowedOrigins__0: https://${APP_DOMAIN:?APP_DOMAIN required}
       AllowedHosts: ${APP_DOMAIN:?APP_DOMAIN required};localhost
-      Organization__Name: ${HRM_ORGANIZATION_NAME:-شعبة التنظيم والموارد البشرية}
       Gateway__EnabledModules__0: hr-core
       Gateway__EnabledModules__1: hr-contracts
       Gateway__EnabledModules__2: hr-health
@@ -570,7 +574,6 @@ services:
       # HCM-030 (PLAN-30 H): /careers/my one-time-code HMAC key (>= 32 chars); hr-core refuses to start without it.
       Recruitment__Portal__OtpHmacKey: ${HR_CORE_OTP_HMAC_KEY:?HR_CORE_OTP_HMAC_KEY required}
       Keycloak__AdditionalValidAudiences: api-hr-core;hr-gateway-client
-      Organization__Name: ${HRM_ORGANIZATION_NAME:-شعبة التنظيم والموارد البشرية}
       # PLAN-36 (D-36-3): HR.Core never registers the file storage service (File.Storage owns the bytes and HR.Core
       # reaches it with its service identity), so it gets no file volume; the provider is set only so that the dev
       # value from docker-compose.yml does not linger.
@@ -921,6 +924,8 @@ services:
       RabbitMQ__Password: ${RABBITMQ_AUTH_DIRECTORY_PASS:?RABBITMQ_AUTH_DIRECTORY_PASS required}
       # PLAN-39 (section 3): optional; the configuration guard requires it only with Keycloak:DirectorySync:Enabled=true.
       Keycloak__DirectorySync__AdminClientSecret: ${KEYCLOAK_DIRECTORY_SYNC_SECRET:-}
+      # PLAN-82 (P-9): the address printed on a login card.
+      HrGateway__PublicBaseUrl: https://${APP_DOMAIN:?APP_DOMAIN required}
       ServiceIdentity__ApiAudience: api-auth-directory
       Keycloak__AdditionalValidAudiences: api-auth-directory;hr-gateway-client
       ServiceIdentity__ClientId: svc-auth-directory

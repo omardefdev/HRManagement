@@ -7,9 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace HR.Core.Infrastructure.Services.Legal;
 
 /// <summary>SYR-007: exception queue for unclassified service regimes.</summary>
-public sealed class ServiceRegimeExceptionService(
-    HRCoreDbContext db,
-    ServiceRegimeTransitionService transitionService)
+public sealed class ServiceRegimeExceptionService(HRCoreDbContext db)
 {
     public async Task<ServiceRegimeException?> EnqueueIfUnclassifiedAsync(
         Employee employee,
@@ -56,28 +54,6 @@ public sealed class ServiceRegimeExceptionService(
         return entry;
     }
 
-    public async Task<IReadOnlyList<ServiceRegimeException>> ListOpenAsync(
-        ServiceRegimeExceptionType? filterType = null,
-        CancellationToken ct = default,
-        HRManagement.ServiceDefaults.OrgAccessScope? scope = null)
-    {
-        var query = db.ServiceRegimeExceptions
-            .Include(e => e.Employee)
-            .Include(e => e.EmploymentRecord)
-            .Where(e => e.Status == ServiceRegimeExceptionStatus.Open)
-            .AsNoTracking();
-        // PLAN-52 (P0 finding): a restricted user lists his scope's exceptions only.
-        if (scope is not null)
-            query = HRManagement.ServiceDefaults.OrgScopeControllerExtensions.WhereInOrgScope(query, HR.Core.Infrastructure.OrgScope.HrCoreOrgScopeKeys.Registry, scope, db);
-
-        if (filterType is ServiceRegimeExceptionType type)
-            query = query.Where(e => e.ExceptionType == type);
-
-        return await query
-            .OrderByDescending(e => e.CreatedAt)
-            .ToListAsync(ct);
-    }
-
     public async Task<ServiceRegimeException?> EnqueueArticle159Async(
         Guid employeeId,
         Guid? employmentRecordId,
@@ -113,16 +89,15 @@ public sealed class ServiceRegimeExceptionService(
         return entry;
     }
 
+    /// <summary>
+    /// The decision and the note of a conflict of article 159. PLAN-82 (P-10): it changes no regime; that is a request two people decide.
+    /// </summary>
     public async Task<string?> ResolveArticle159Async(
         Guid exceptionId,
         string legalDecisionId,
         string resolution,
         Guid? resolvedBy,
         string? conflictNotes = null,
-        string? resolvedRegimeId = null,
-        string? transitionDecisionRef = null,
-        DateTime? effectiveFrom = null,
-        string? conditionCode = null,
         CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(legalDecisionId))
@@ -144,83 +119,12 @@ public sealed class ServiceRegimeExceptionService(
         if (entry.Status != ServiceRegimeExceptionStatus.Open)
             return ServiceRegimeExceptionRules.AlreadyResolvedMessage;
 
-        if (!string.IsNullOrWhiteSpace(resolvedRegimeId))
-        {
-            var transitionError = await transitionService.ApplyTransitionAsync(
-                entry.EmployeeId,
-                resolvedRegimeId,
-                transitionDecisionRef ?? legalDecisionId,
-                conditionCode,
-                effectiveFrom ?? DateTime.UtcNow,
-                resolvedBy,
-                entry.EmploymentRecordId,
-                conflictNotes,
-                ct);
-
-            if (transitionError is not null)
-                return transitionError;
-        }
-
         entry.Status = ServiceRegimeExceptionStatus.Resolved;
         entry.LegalDecisionId = legalDecisionId.Trim();
         entry.ConflictNotes = string.IsNullOrWhiteSpace(conflictNotes) ? null : conflictNotes.Trim();
-        entry.ResolvedRegimeId = resolvedRegimeId;
         entry.Resolution = resolution.Trim();
         entry.ResolvedBy = resolvedBy;
         entry.ResolvedAt = DateTime.UtcNow;
-
-        await db.SaveChangesAsync(ct);
-        return null;
-    }
-
-    public async Task<string?> ResolveAsync(
-        Guid exceptionId,
-        string resolvedRegimeId,
-        string transitionDecisionRef,
-        DateTime effectiveFrom,
-        string? conditionCode,
-        string resolution,
-        Guid? resolvedBy,
-        string? conflictNotes = null,
-        CancellationToken ct = default)
-    {
-        if (string.IsNullOrWhiteSpace(resolvedRegimeId))
-            return ServiceRegimeExceptionRules.RegimeRequiredOnResolveMessage;
-
-        if (string.IsNullOrWhiteSpace(resolution))
-            return ServiceRegimeExceptionRules.ResolutionRequiredMessage;
-
-        var entry = await db.ServiceRegimeExceptions
-            .Include(e => e.EmploymentRecord)
-            .FirstOrDefaultAsync(e => e.Id == exceptionId, ct);
-
-        if (entry is null)
-            return ServiceRegimeExceptionRules.NotFoundMessage;
-
-        if (entry.Status != ServiceRegimeExceptionStatus.Open)
-            return ServiceRegimeExceptionRules.AlreadyResolvedMessage;
-
-        var transitionError = await transitionService.ApplyTransitionAsync(
-            entry.EmployeeId,
-            resolvedRegimeId,
-            transitionDecisionRef,
-            conditionCode,
-            effectiveFrom,
-            resolvedBy,
-            entry.EmploymentRecordId,
-            conflictNotes,
-            ct);
-
-        if (transitionError is not null)
-            return transitionError;
-
-        entry.Status = ServiceRegimeExceptionStatus.Resolved;
-        entry.ResolvedRegimeId = resolvedRegimeId;
-        entry.Resolution = resolution.Trim();
-        entry.ResolvedBy = resolvedBy;
-        entry.ResolvedAt = DateTime.UtcNow;
-        if (!string.IsNullOrWhiteSpace(conflictNotes))
-            entry.ConflictNotes = conflictNotes.Trim();
 
         await db.SaveChangesAsync(ct);
         return null;
@@ -241,6 +145,11 @@ public sealed class ServiceRegimeExceptionService(
 
         if (entry.Status != ServiceRegimeExceptionStatus.Open)
             return ServiceRegimeExceptionRules.AlreadyResolvedMessage;
+
+        // PLAN-82 (P-10): closing it would take him off the list while his record still stops the payroll.
+        if (entry.ExceptionType == ServiceRegimeExceptionType.UnclassifiedRegime
+            && await db.EmploymentRecords.AnyAsync(r => r.EmployeeId == entry.EmployeeId && r.EndDate == null && r.LegalRegimeId == null, ct))
+            return ServiceRegimeExceptionRules.StillUnclassifiedMessage;
 
         entry.Status = ServiceRegimeExceptionStatus.Dismissed;
         entry.Resolution = resolution.Trim();

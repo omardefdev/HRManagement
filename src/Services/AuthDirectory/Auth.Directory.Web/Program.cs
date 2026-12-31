@@ -44,6 +44,12 @@ builder.Services.AddScoped<IdentityLeaverService>();
 builder.Services.AddScoped<IdentityLeaverReconciler>();
 builder.Services.AddScoped<IdentityDriftQuery>();
 builder.Services.AddScoped<IdentityProvisioningService>();
+// PLAN-82 (P-9): the logins in stages — the imported names, the list, the batches, the cards, the roles without a holder.
+builder.Services.AddScoped<IImportedLoginNames, ImportedLoginNames>();
+builder.Services.AddScoped<LoginDirectory>();
+builder.Services.AddScoped<IdentityProvisioningBatches>();
+builder.Services.AddScoped<LoginCards>();
+builder.Services.AddScoped<RoleHolders>();
 builder.Services.AddHostedService<IdentityLeaverReconciliationJob>();
 // PLAN-62 (§2): a hire's default realm role is within the allowed list (hr-employee only, D-IDA-5), or the service does not start.
 DirectorySyncSettings.ValidateDefaultRoles(builder.Configuration);

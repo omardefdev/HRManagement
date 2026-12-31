@@ -229,6 +229,8 @@ deploy() {
   # PLAN-38: `up` waits for hrm-bootstrap (service_completed_successfully); if it fails, no application is started and
   # `up` itself fails. PLAN-39: the same for keycloak-reconcile, so no application starts with a client secret Keycloak
   # does not know (plan section 2, rule 3). current-tag still names the last healthy release.
+  # PLAN-82 (P-12): the folder of the agency's logo, made here so that it belongs to this user; Docker would make it as root.
+  mkdir -p "$HRM_HOME/shared/branding" && chmod 755 "$HRM_HOME/shared/branding"
   if ! dc up -d --remove-orphans; then
     bootstrap_report
     reconcile_report

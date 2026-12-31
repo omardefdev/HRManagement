@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using HR.Core.Domain.Entities;
 using HR.Core.Infrastructure;
 using HR.Core.Infrastructure.Data;
+using HR.Core.Infrastructure.Services.Legal;
 using HR.Core.Web.ViewModels;
 using HRManagement.ServiceDefaults;
 using HRManagement.SharedKernel.Legal;
@@ -20,15 +21,21 @@ public class EmploymentRecordsController : Controller
     private readonly HRCoreDbContext _context;
     private readonly OrgScopeService _orgScope;
     private readonly IServiceRegimeProvider _serviceRegimeProvider;
+    private readonly ServiceRegimeValidator _regimes;
+    private readonly ServiceRegimeExceptionService _regimeExceptions;
 
     public EmploymentRecordsController(
         HRCoreDbContext context,
         OrgScopeService orgScope,
-        IServiceRegimeProvider serviceRegimeProvider)
+        IServiceRegimeProvider serviceRegimeProvider,
+        ServiceRegimeValidator regimes,
+        ServiceRegimeExceptionService regimeExceptions)
     {
         _context = context;
         _orgScope = orgScope;
         _serviceRegimeProvider = serviceRegimeProvider;
+        _regimes = regimes;
+        _regimeExceptions = regimeExceptions;
     }
 
     public async Task<IActionResult> Index(Guid employeeId)
@@ -66,6 +73,42 @@ public class EmploymentRecordsController : Controller
             await (await _context.OrgUnits.AsNoTracking().InOrgScopeAsync(HttpContext, _context)).OrderBy(o => o.NameAr).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "NameAr", vm.OrgUnitId);
     }
 
+    private async Task PopulateListsAsync(EmploymentRecordCreateViewModel vm)
+    {
+        await PopulateOrgUnitsAsync(vm);
+        vm.LegalRegimes = [.. (await _regimes.AssignableAsync()).Select(r => new SelectListItem(r.Name, r.Id))];
+    }
+
+    /// <summary>The regime of the employee's open record, the latest one; null when he has none.</summary>
+    private Task<string?> PresentRegimeAsync(Guid employeeId) =>
+        _context.EmploymentRecords.AsNoTracking().Where(r => r.EmployeeId == employeeId && r.EndDate == null)
+            .OrderByDescending(r => r.StartDate).Select(r => r.LegalRegimeId).FirstOrDefaultAsync();
+
+    /// <summary>PLAN-82 (P-10): one person gives nobody a new regime — an open record names the one the employee has, or none.</summary>
+    private async Task<string?> RegimeRefusalAsync(EmploymentRecordCreateViewModel vm) =>
+        vm.EndDate is null && vm.LegalRegimeId != await PresentRegimeAsync(vm.EmployeeId)
+            ? "ليس هذا نظام الموظف الحالي: اختر «غير مصنّف بعد» واقترح النظام ليعتمده شخص آخر."
+            : await _regimes.ValidateAssignableAsync(vm.LegalRegimeId);
+
+    /// <summary>
+    /// A closed record may name any regime, so opening it again is no way round the second person: only one of the employee's present regime.
+    /// </summary>
+    private async Task<string?> ReopeningRefusalAsync(EmploymentRecord record, DateTime? endDate) =>
+        record.EndDate is not null && endDate is null && record.LegalRegimeId is not null
+        && record.LegalRegimeId != await PresentRegimeAsync(record.EmployeeId)
+            ? "يحمل هذا السجل المغلق نظام خدمة غير نظام الموظف الحالي، فلا يُفتح من هنا: أضف سجلاً مفتوحاً «غير مصنّف بعد» واقترح النظام ليعتمده شخص آخر."
+            : null;
+
+    /// <summary>An open record without a regime stops the agency's payroll run: its exception is opened at once, and the page says so.</summary>
+    private async Task OpenExceptionIfUnclassifiedAsync(EmploymentRecord record)
+    {
+        if (record.EndDate is not null || record.LegalRegimeId is not null)
+            return;
+        var employee = await _context.Employees.FirstAsync(e => e.Id == record.EmployeeId);
+        await _regimeExceptions.EnqueueIfUnclassifiedAsync(employee, record, ServiceRegimeExceptionSource.Hire, legalSourceId: null);
+        TempData["Warning"] = "السجل المفتوح بلا نظام خدمة: يتوقف مسير رواتب الجهة حتى يُصنَّف الموظف. اقترح نظامه من «استثناءات نظام الخدمة».";
+    }
+
     [Authorize(Policy = HrManagementPolicies.HrCoreWrite)]
     public async Task<IActionResult> Create(Guid employeeId)
     {
@@ -76,8 +119,13 @@ public class EmploymentRecordsController : Controller
         if (this.ForbidIfOrgUnitOutOfScope(scope, employee.PrimaryOrgUnitId) is { } denied)
             return denied;
 
-        var vm = new EmploymentRecordCreateViewModel { EmployeeId = employeeId, EmployeeName = employee.FullName };
-        await PopulateOrgUnitsAsync(vm);
+        var vm = new EmploymentRecordCreateViewModel
+        {
+            EmployeeId = employeeId,
+            EmployeeName = employee.FullName,
+            LegalRegimeId = await PresentRegimeAsync(employeeId)
+        };
+        await PopulateListsAsync(vm);
         return View(vm);
     }
 
@@ -86,11 +134,14 @@ public class EmploymentRecordsController : Controller
     [Authorize(Policy = HrManagementPolicies.HrCoreWrite)]
     public async Task<IActionResult> Create(EmploymentRecordCreateViewModel vm)
     {
-        await PopulateOrgUnitsAsync(vm);
+        await PopulateListsAsync(vm);
+        if (!string.IsNullOrWhiteSpace(vm.LegalRegimeId) && await RegimeRefusalAsync(vm) is { } refusal)
+            ModelState.AddModelError(nameof(vm.LegalRegimeId), refusal);
         if (!ModelState.IsValid) return View(vm);
 
         var record = new EmploymentRecord
         {
+            LegalRegimeId = string.IsNullOrWhiteSpace(vm.LegalRegimeId) ? null : vm.LegalRegimeId,
             EmployeeId = vm.EmployeeId,
             PositionTitle = vm.PositionTitle,
             PositionCode = vm.PositionCode,
@@ -114,6 +165,7 @@ public class EmploymentRecordsController : Controller
             Reason = "إنشاء سجل توظيف"
         });
         await _context.SaveChangesAsync();
+        await OpenExceptionIfUnclassifiedAsync(record);
 
         TempData["Success"] = "تم إضافة السجل الوظيفي";
         return RedirectToAction(nameof(Index), new { employeeId = vm.EmployeeId });
@@ -154,6 +206,11 @@ public class EmploymentRecordsController : Controller
 
         var record = await _context.EmploymentRecords.FindAsync(id);
         if (record == null) return NotFound();
+        if (await ReopeningRefusalAsync(record, vm.EndDate) is { } refusal)
+        {
+            ModelState.AddModelError(nameof(vm.EndDate), refusal);
+            return View(vm);
+        }
 
         var oldStatus = record.Status;
 
@@ -181,6 +238,7 @@ public class EmploymentRecordsController : Controller
         }
 
         await _context.SaveChangesAsync();
+        await OpenExceptionIfUnclassifiedAsync(record);
         TempData["Success"] = "تم تحديث السجل الوظيفي";
         return RedirectToAction(nameof(Index), new { employeeId = vm.EmployeeId });
     }

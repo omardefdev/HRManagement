@@ -1,37 +1,81 @@
-@model IReadOnlyList<Auth.Directory.Domain.Entities.Role>
+@model RoleListPage
 @{ ViewData["Title"] = "الأدوار"; }
 <div class="card">
     <div class="card-header d-flex justify-content-between">
-        <h3 class="mb-0">الأدوار</h3>
+        <h3 class="mb-0">الأدوار — <span data-roles-total>@Model.Roles.TotalCount</span></h3>
         <a asp-action="Create" class="btn btn-primary btn-sm">جديد</a>
     </div>
-    <div class="card-body p-0">
+    <div class="card-body">
+        @if (Model.Problem is not null)
+        {
+            <div class="alert alert-warning">لم يجب Keycloak، فالأعداد من سجل الدليل وحده: @Model.Problem</div>
+        }
+        <p class="text-muted">
+            عدد حاملي كل دور من حسابات الجهة النشطة@(Model.FromKeycloak ? "، من Keycloak" : "، من سجل الدليل"). الدور بلا حامل عملٌ لا يستطيع أحد إنجازه:
+            امنحه من صفحة حساب صاحبه في «المستخدمون».
+        </p>
+        <form asp-action="Index" method="get" class="row g-2 align-items-end">
+            <div class="col-md-5">
+                <label for="SearchTerm" class="form-label">بحث</label>
+                <input id="SearchTerm" name="SearchTerm" value="@Model.Filter.SearchTerm" type="search" class="form-control" placeholder="اسم الدور أو وصفه" />
+            </div>
+            <div class="col-md-4">
+                <div class="form-check">
+                    <input id="Unheld" name="Unheld" value="true" type="checkbox" class="form-check-input" checked="@Model.Filter.Unheld" />
+                    <label for="Unheld" class="form-check-label">بلا حامل</label>
+                </div>
+            </div>
+            <div class="col-md-3 d-flex gap-2">
+                <button type="submit" class="btn btn-primary">بحث</button>
+                <a asp-action="Index" class="btn btn-outline-secondary">مسح</a>
+            </div>
+        </form>
+    </div>
+    <div class="table-responsive">
         <table class="table mb-0">
-            <thead><tr><th>الاسم</th><th>الوصف</th><th></th></tr></thead>
+            <thead><tr><th>الاسم</th><th>الوصف</th><th>الحاملون</th><th></th></tr></thead>
             <tbody>
-                @foreach (var x in Model)
+                @foreach (var line in Model.Roles.Items)
                 {
-                    <tr>
-                        <td>@x.Name</td>
-                        <td>@x.Description</td>
+                    <tr data-role="@line.Name" data-role-holders="@line.Holders">
+                        <td>@line.Name</td>
+                        <td>@(line.Role?.Description ?? "—")</td>
                         <td>
-                            <a asp-action="Edit" asp-route-id="@x.Id" class="btn btn-xs btn-warning" aria-label="تعديل"><i aria-hidden="true" class="fas fa-edit"></i></a>
-                            <form asp-action="Delete" asp-route-id="@x.Id" method="post" class="d-inline"
-                                  data-hr-confirm="هل أنت متأكد من الحذف؟"
-                                  data-hr-confirm-title="تأكيد الحذف"
-                                  data-hr-confirm-variant="danger"
-                                  data-hr-confirm-label="حذف">
-                                @Html.AntiForgeryToken()
-                                <button type="submit" class="btn btn-xs btn-danger" aria-label="حذف"><i aria-hidden="true" class="fas fa-trash"></i></button>
-                            </form>
+                            @if (line.Holders == 0)
+                            {
+                                <span class="badge bg-warning text-dark">بلا حامل</span>
+                            }
+                            else
+                            {
+                                @line.Holders
+                            }
+                        </td>
+                        <td>
+                            @if (line.Role is { } role)
+                            {
+                                <a asp-action="Edit" asp-route-id="@role.Id" class="btn btn-xs btn-warning" aria-label="تعديل"><i aria-hidden="true" class="fas fa-edit"></i></a>
+                                <form asp-action="Delete" asp-route-id="@role.Id" method="post" class="d-inline"
+                                      data-hr-confirm="هل أنت متأكد من الحذف؟"
+                                      data-hr-confirm-title="تأكيد الحذف"
+                                      data-hr-confirm-variant="danger"
+                                      data-hr-confirm-label="حذف">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn btn-xs btn-danger" aria-label="حذف"><i aria-hidden="true" class="fas fa-trash"></i></button>
+                                </form>
+                            }
+                            else
+                            {
+                                <span class="text-muted">دور من أدوار النظام، غير مسجّل في الدليل</span>
+                            }
                         </td>
                     </tr>
                 }
-                @if (!Model.Any())
+                @if (Model.Roles.TotalCount == 0)
                 {
-                    <tr><td colspan="3" class="text-center text-muted">لا توجد</td></tr>
+                    <tr><td colspan="4"><partial name="_HrEmptyState" model="@("لا أدوار بهذه التصفية.")" /></td></tr>
                 }
             </tbody>
         </table>
     </div>
+    <div class="card-footer">@await Html.PartialAsync("_HrPagination", HrPaginationModel.From(Model.Roles))</div>
 </div>

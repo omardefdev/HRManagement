@@ -1,0 +1,45 @@
+@model LoginCardsConfirmPage
+@{
+    ViewData["Title"] = "بطاقات الدخول";
+}
+<div class="card">
+    <div class="card-header"><h3 class="card-title mb-0">بطاقات الدخول — <span data-cards-chosen>@Model.Logins.Count</span></h3></div>
+    <form asp-action="Issue" method="post">
+        @Html.AntiForgeryToken()
+        <div class="card-body">
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+            <p>
+                تُنشأ لكل حساب كلمة مرور مؤقتة، يطلب النظام تغييرها عند أول دخول. <strong>تظهر في الصفحة التالية مرة واحدة</strong> ولا تُحفظ في أي مكان:
+                اطبعها قبل أن تغلقها. من أغلقها قبل الطباعة يصدر بطاقات جديدة.
+            </p>
+            <p class="text-muted">لا تصدر بطاقة لمن اختار كلمة مروره: يُذكر اسمه، وتبقى إعادة كلمته لإدارة Keycloak.</p>
+            <div class="table-responsive">
+                <table class="table table-sm mb-0">
+                    <thead><tr><th>الموظف</th><th>اسم المستخدم</th><th>الوحدة</th><th>حالة التزويد</th></tr></thead>
+                    <tbody>
+                        @foreach (var line in Model.Logins)
+                        {
+                            <tr>
+                                <td>@(line.PersonName ?? "—")<input type="hidden" name="loginIds" value="@line.Login.Id" /></td>
+                                <td dir="ltr" class="text-end">@line.Login.Username</td>
+                                <td>@(line.UnitName ?? "—")</td>
+                                <td><partial name="_LoginState" model="line.Login" /></td>
+                            </tr>
+                        }
+                        @if (Model.Logins.Count == 0)
+                        {
+                            <tr><td colspan="4"><partial name="_HrEmptyState" model="@("لم تختر حساباً. اختر في «المستخدمون» الحسابات التي تُطبع بطاقاتها.")" /></td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="card-footer">
+            @if (Model.Logins.Count > 0)
+            {
+                <button type="submit" class="btn btn-primary">إصدار البطاقات</button>
+            }
+            <a asp-controller="AuthUsers" asp-action="Index" class="btn btn-secondary">رجوع إلى المستخدمين</a>
+        </div>
+    </form>
+</div>

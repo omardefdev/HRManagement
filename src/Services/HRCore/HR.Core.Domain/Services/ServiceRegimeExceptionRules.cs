@@ -4,7 +4,7 @@ namespace HR.Core.Domain.Services;
 public static class ServiceRegimeExceptionRules
 {
     public const string AlreadyResolvedMessage = "تم حل هذا الاستثناء مسبقاً.";
-    public const string RegimeRequiredOnResolveMessage = "يجب تحديد نظام خدمة عند حل الاستثناء.";
+    public const string StillUnclassifiedMessage = "الموظف بلا نظام خدمة: لا يُغلق استثناؤه، بل ينتهي باعتماد نظامه.";
     public const string ResolutionRequiredMessage = "يجب إدخال ملاحظة الحل.";
     public const string NotFoundMessage = "الاستثناء غير موجود.";
 

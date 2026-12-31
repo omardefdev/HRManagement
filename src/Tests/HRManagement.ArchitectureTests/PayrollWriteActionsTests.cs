@@ -222,6 +222,25 @@ public sealed class PayrollWriteActionsTests
         ["PayrollAdmin.Antiforgery"] = HrManagementPolicies.PayrollRepair,
     };
 
+    /// <summary>
+    /// PLAN-82 (P-7): a file of salaries and accounts is uploaded, checked again and cancelled with Payroll.Process and applied with
+    /// Payroll.Approve; a bank's file is the approver's alone (the handler refuses him the accounts he registered himself).
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, string> Ops082 = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["PayImports.Upload"] = HrManagementPolicies.PayrollProcess,
+        ["PayImports.Cancel"] = HrManagementPolicies.PayrollProcess,
+        ["PayImports.Continue"] = HrManagementPolicies.PayrollProcess,
+        ["PayImports.Recheck"] = HrManagementPolicies.PayrollProcess,
+        ["PayImports.Apply"] = HrManagementPolicies.PayrollApprove,
+        ["BankConfirmations.Upload"] = HrManagementPolicies.PayrollApprove,
+        ["BankConfirmations.Confirm"] = HrManagementPolicies.PayrollApprove,
+        ["BankConfirmations.Cancel"] = HrManagementPolicies.PayrollApprove,
+        ["BankConfirmations.Continue"] = HrManagementPolicies.PayrollApprove,
+    };
+
+    private static readonly string[] Ops082Controllers = ["PayImports", "BankConfirmations"];
+
     private static IEnumerable<ActionInfo> Writes => ActionCatalog.Of(Service).Where(a => a.IsWrite && !a.Anonymous);
 
     private static ClaimsPrincipal User(params string[] roles) => new(new ClaimsIdentity(
@@ -516,6 +535,40 @@ public sealed class PayrollWriteActionsTests
         Assert.Equal(["PayrollAdmin.BackfillProfileOrgUnit"], await ReachedAsync(User(HrManagementRoles.Admin), repair));
     }
 
+    // --- PLAN-82: the files of salaries and accounts, and the bank's ---
+
+    [Fact]
+    public async Task Each_act_on_a_file_names_its_policy_and_no_role_uploads_and_applies_one()
+    {
+        var writes = Writes.Where(a => Ops082Controllers.Contains(a.ControllerName)).ToList();
+        Assert.Equal(Ops082.Keys.Order(StringComparer.Ordinal), writes.Select(a => a.Key).Distinct().Order(StringComparer.Ordinal));
+        Assert.All(writes, a => Assert.Equal([Ops082[a.Key]], a.ActionPolicies));
+
+        IEnumerable<string> Of(string policy) => Ops082.Where(p => p.Value == policy).Select(p => p.Key).Order(StringComparer.Ordinal);
+        Assert.Equal(Of(HrManagementPolicies.PayrollProcess), await ReachedAsync(User(HrManagementRoles.Payroll, HrManagementRoles.PayrollProcessor), writes));
+        Assert.Equal(Of(HrManagementPolicies.PayrollApprove), await ReachedAsync(User(HrManagementRoles.Payroll, HrManagementRoles.PayrollApprover), writes));
+        foreach (var roles in new string[][]
+                 {
+                     [HrManagementRoles.Payroll], [HrManagementRoles.Payroll, HrManagementRoles.PayrollPoster],
+                     [HrManagementRoles.Payroll, HrManagementRoles.PayrollReverser], [HrManagementRoles.BranchManager, HrManagementRoles.HrCore],
+                     [HrManagementRoles.Admin],
+                 })
+            Assert.Empty(await ReachedAsync(User(roles), writes));
+    }
+
+    [Fact]
+    public async Task The_pages_of_the_files_are_open_to_who_acts_on_them_and_to_no_other_payroll_role()
+    {
+        var reads = ActionCatalog.Of(Service).Where(a => Ops082Controllers.Contains(a.ControllerName) && !a.IsWrite).ToList();
+        var all = reads.Select(a => a.Key).Distinct().Order(StringComparer.Ordinal).ToList();
+        Assert.Equal(8, all.Count);
+        Assert.Equal(all.Where(k => k.StartsWith("PayImports.", StringComparison.Ordinal)),
+            await ReachedAsync(User(HrManagementRoles.Payroll, HrManagementRoles.PayrollProcessor), reads));
+        Assert.Equal(all, await ReachedAsync(User(HrManagementRoles.Payroll, HrManagementRoles.PayrollApprover), reads));
+        Assert.Empty(await ReachedAsync(User(HrManagementRoles.Payroll), reads));
+        Assert.Empty(await ReachedAsync(User(HrManagementRoles.Payroll, HrManagementRoles.PayrollPoster), reads));
+    }
+
     [Fact]
     public void The_registration_form_and_the_verification_page_need_their_writes_policy_and_the_lists_are_open_to_the_module()
     {
@@ -689,11 +742,11 @@ public sealed class PayrollWriteActionsTests
         {
             [HrManagementRoles.PayrollProcessor] =
                 [HrManagementPolicies.PayrollProcess, HrManagementPolicies.PayrollMasterData, HrManagementPolicies.PayrollChangeCancel,
-                 HrManagementPolicies.PayrollRunCancel],
+                 HrManagementPolicies.PayrollRunCancel, HrManagementPolicies.PayrollImport],
             // PLAN-54 (D-PAY-12): the legal attestation is met through the policy the setting names, Payroll.Approve by default.
             [HrManagementRoles.PayrollApprover] =
                 [HrManagementPolicies.PayrollApprove, HrManagementPolicies.PayrollChangeCancel, HrManagementPolicies.PayrollLegalAttest,
-                 HrManagementPolicies.PayrollRunCancel],
+                 HrManagementPolicies.PayrollRunCancel, HrManagementPolicies.PayrollImport],
             [HrManagementRoles.PayrollPoster] = [HrManagementPolicies.PayrollPost, HrManagementPolicies.PayrollReverse],
             [HrManagementRoles.PayrollReverser] = [HrManagementPolicies.PayrollReverse],
         };

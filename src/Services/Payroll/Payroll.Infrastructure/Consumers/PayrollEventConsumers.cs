@@ -324,6 +324,15 @@ public class EmployeeCreatedConsumer(IMediator mediator) : IConsumer<IEmployeeCr
             context.Message.PayrollRegimeCode), context.CancellationToken);
 }
 
+/// <summary>PLAN-82 (P-10): the service regime two people decided reaches the employee's pay profile.</summary>
+public class EmployeeServiceRegimeSetConsumer(IMediator mediator) : IConsumer<IEmployeeServiceRegimeSet>
+{
+    public async Task Consume(ConsumeContext<IEmployeeServiceRegimeSet> context) =>
+        await mediator.Send(new HandleEmployeeServiceRegimeSetCommand(
+            context.Message.EmployeeId, context.Message.PayrollRegimeCode, context.Message.EffectiveFrom, context.Message.DecisionReference),
+            context.CancellationToken);
+}
+
 /// <summary>
 /// PLAN-73 (P-4): Payroll's consumer of the secondment's final event. It applies nothing; a request without its effect row is counted
 /// (<c>movement_pay_effect_missing_total{kind="secondment"}</c>) and named in a warning.

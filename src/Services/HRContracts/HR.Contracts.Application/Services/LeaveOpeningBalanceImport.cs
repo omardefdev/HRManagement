@@ -4,6 +4,7 @@ using System.Text;
 using HR.Contracts.Application.Abstractions;
 using HR.Contracts.Domain.Entities;
 using HR.Contracts.Domain.Enums;
+using HRManagement.Documents.Excel;
 using HRManagement.ServiceDefaults;
 using HRManagement.ServiceDefaults.Integration;
 using HRManagement.SharedKernel.Employment;
@@ -27,8 +28,9 @@ public sealed class LeaveOpeningImportOptions
     public int BatchSize { get; set; } = 200;
 }
 
-/// <summary>One row of an opening file, as read (before it is checked).</summary>
-public sealed record LeaveOpeningRow(int Line, string? EmployeeId, string? NationalIdHash, string? LeaveType, string? Year, string? Entitlement, string? Used);
+/// <summary>One row of an opening file, as read (before it is checked). <paramref name="Fault"/>: what a sheet's cells could not be read for.</summary>
+public sealed record LeaveOpeningRow(
+    int Line, string? EmployeeId, string? NationalIdHash, string? LeaveType, string? Year, string? Entitlement, string? Used, string? Fault = null);
 
 /// <summary>What a dry run or an apply came to.</summary>
 public sealed record LeaveOpeningResult(Guid? ImportId, int Year, int Rows, IReadOnlyList<string> Errors, int Made, int Adjusted, string? Refusal)
@@ -41,7 +43,8 @@ public sealed record LeaveOpeningResult(Guid? ImportId, int Year, int Rows, IRea
 /// <list type="bullet">
 /// <item><b>The file</b> (CSV, UTF-8, a header): <c>employee_id</c> or <c>national_id_hash</c>, <c>leave_type</c>, <c>year</c>,
 /// <c>entitlement</c>, <c>used</c>. It is read as data only — never as a path — within <see cref="LeaveOpeningImportOptions.MaxBytes"/> and
-/// <see cref="LeaveOpeningImportOptions.MaxRows"/>; none of its values is logged.</item>
+/// <see cref="LeaveOpeningImportOptions.MaxRows"/>; none of its values is logged. PLAN-82: or an Excel sheet (<see cref="LeaveOpeningSheet"/>),
+/// told apart by its content.</item>
 /// <item><b>The dry run</b> checks every row — the employee in service in this agency (HR.Core's list) and in the caller's scope, a type that
 /// uses a balance, the year the current or the previous one (one year per file), the numbers in range, no employee and type twice — and
 /// writes nothing but the import's record (the file's SHA-256, its rows and year, its errors, the uploader).</item>
@@ -61,6 +64,7 @@ public sealed class LeaveOpeningBalanceImport(
     public const string TooLarge = "الملف أكبر من الحد المسموح.";
     public const string TooManyRows = "عدد أسطر الملف أكبر من الحد المسموح.";
     public const string NoHeader = "الملف بلا سطر عناوين صحيح (employee_id أو national_id_hash، leave_type، year، entitlement، used).";
+    public const string NoFile = "اختر ملف Excel أو CSV.";
     public const string Empty = "الملف بلا أسطر بيانات.";
     public const string UploaderCannotApply = "لا يطبّق الملفَّ من رفعه؛ يطبّقه موظف آخر.";
     public const string NotReady = "لا يُطبَّق إلا ملف خالٍ من الأخطاء في تشغيله التجريبي.";
@@ -85,6 +89,13 @@ public sealed class LeaveOpeningBalanceImport(
     private static readonly string[] IdentityColumns = ["employee_id", "national_id_hash"];
     private static readonly string[] RequiredColumns = ["leave_type", "year", "entitlement", "used"];
 
+    /// <summary>PLAN-82 (P-8): the Excel template, with the agency's types that use a balance and the two years a file may be of.</summary>
+    public async Task<byte[]> BuildTemplateAsync(CancellationToken ct)
+    {
+        var types = await repository.LeavePolicies.AsNoTracking().Where(p => p.UsesBalance).Select(p => p.LeaveType).Distinct().ToListAsync(ct);
+        return LeaveOpeningSheet.BuildTemplate(types.Order(), LeaveYearClock.Today(clock).Year, Math.Clamp(options.Value.MaxRows, 1, ExcelSheetReader.DefaultMaxRows));
+    }
+
     public static string Sha256Hex(ReadOnlySpan<byte> bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
 
     /// <summary>Reads the file's rows (as text, no value interpreted yet), or why it cannot be read.</summary>
@@ -93,6 +104,8 @@ public sealed class LeaveOpeningBalanceImport(
         ArgumentNullException.ThrowIfNull(bytes);
         if (bytes.Length > Math.Max(1, options.Value.MaxBytes))
             return ([], TooLarge);
+        if (LeaveOpeningSheet.Is(bytes))
+            return LeaveOpeningSheet.Read(bytes, Math.Max(1, options.Value.MaxRows));
         var text = new UTF8Encoding(false, throwOnInvalidBytes: false).GetString(bytes).TrimStart('﻿');
         var lines = text.Split('\n').Select(l => l.TrimEnd('\r')).ToList();
         if (lines.Count == 0 || string.IsNullOrWhiteSpace(lines[0]))
@@ -174,6 +187,12 @@ public sealed class LeaveOpeningBalanceImport(
         foreach (var row in rows)
         {
             string Line(string message) => string.Create(CultureInfo.InvariantCulture, $"السطر {row.Line}: {message}");
+            if (row.Fault is not null)
+            {
+                errors.Add(Line(row.Fault));
+                continue;
+            }
+
             Guid employee;
             if (row.EmployeeId is not null)
             {

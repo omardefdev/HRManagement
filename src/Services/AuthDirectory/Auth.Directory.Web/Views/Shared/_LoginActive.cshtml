@@ -1,0 +1,2 @@
+@model AuthUser
+<span class="badge @(Model.IsActive ? "bg-success" : "bg-danger")">@(Model.IsActive ? "نشط" : "غير نشط")</span>

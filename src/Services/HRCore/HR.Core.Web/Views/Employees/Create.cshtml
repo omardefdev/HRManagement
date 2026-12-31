@@ -108,6 +108,15 @@
                     </div>
                 </div>
                 <div class="col-md-4">
+                    <div class="mb-3">
+                        <label asp-for="LegalRegimeId" class="form-label"></label>
+                        <select asp-for="LegalRegimeId" asp-items="Model.LegalRegimes" class="form-control">
+                            <option value="">-- اختر النظام --</option>
+                        </select>
+                        <span asp-validation-for="LegalRegimeId" class="text-danger"></span>
+                    </div>
+                </div>
+                <div class="col-md-4">
                     @{
                         ViewData["FileUploadName"] = "PhotoFileId";
                         ViewData["FileUploadId"] = "PhotoFileId";

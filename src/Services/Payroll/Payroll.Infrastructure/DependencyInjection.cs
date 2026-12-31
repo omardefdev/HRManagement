@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Payroll.Application;
 using Payroll.Application.Abstractions;
+using Payroll.Infrastructure.Imports;
 using Payroll.Infrastructure.Integration;
 using Payroll.Infrastructure.Repositories;
 using Payroll.Infrastructure.Services;
@@ -34,6 +35,8 @@ public static class DependencyInjection
         services.AddScoped<IBankReconciliationCoordinator, BankReconciliationCoordinator>();
         services.AddScoped<BankReconciliationService>();
         services.AddScoped<ExportJobs.IPayrollExportJobService, ExportJobs.PayrollExportJobService>();
+        // PLAN-82 (P-7): the salaries and the accounts of an agency's file, and the bank's file.
+        services.AddPayImport();
         // PLAN-84 (P-5): a new pay grade's code is checked against HR.Core's reference (the client is registered below).
         services.AddScoped<IPayGradeReferenceCheck, HrCoreGradeReferenceCheck>();
 

@@ -1,0 +1,13 @@
+@model AuthUser
+@{
+    var state = Enum.TryParse<LoginProvisioningState>(Model.IdpProvisioningStatus, out var known) ? known : LoginProvisioningState.None;
+    var badge = state switch
+    {
+        LoginProvisioningState.Succeeded => "bg-success",
+        LoginProvisioningState.Failed => "bg-danger",
+        LoginProvisioningState.Pending => "bg-warning text-dark",
+        LoginProvisioningState.Deferred => "bg-info text-dark",
+        _ => "bg-secondary"
+    };
+}
+<span class="badge @badge" data-login-state="@state">@Html.HrEnumDisplay(state)</span>

@@ -50,7 +50,7 @@ public sealed class Ten048OverlayProvisioningTests
         await using var db = new HRCoreDbContext(new DbContextOptionsBuilder<HRCoreDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
         await MdmReferenceSeeder.SeedAsync(db, TenantDefaults.DefaultTenantId);
         var publish = Mock.Of<IPublishEndpoint>();
-        var orgProvisioner = new AgencyOrgStructureProvisioner(db, new HR.Core.Infrastructure.OrgUnitPathService(db), new OrgUnitIntegrationService(db, publish));
+        var orgProvisioner = AgencyProvisioningTests.Provisioner(db, publish);
         var provisioning = new AgencyProvisioningService(db, new ServiceCollection().BuildServiceProvider(), orgProvisioner, publish,
             NullLogger<AgencyProvisioningService>.Instance);
 

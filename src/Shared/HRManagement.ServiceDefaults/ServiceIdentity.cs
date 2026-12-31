@@ -58,6 +58,9 @@ public static class ServiceScopes
 
     /// <summary>PLAN-73 (P-8): Payroll's estimate of a transfer's pay effect (HR.Movements alone; audience api-payroll).</summary>
     public const string PayrollMovementPreview = "payroll.movement-preview";
+
+    /// <summary>PLAN-82 (P-11): what Payroll holds of an imported batch's employees and units, in numbers (HR.Core alone; audience api-payroll).</summary>
+    public const string PayrollAgencyImportRead = "payroll.agency-import.read";
 }
 
 /// <summary>Authorization policy names for service-to-service endpoints (IAM-004).</summary>
@@ -105,4 +108,9 @@ public static class ServicePolicies
     /// <summary>PLAN-77 (P-6): an employee's status (<c>GET api/internal/employees/{id}/status</c>), asked by IDCard alone before it issues or
     /// replaces a card. No older policy is widened.</summary>
     public const string HrCoreEmployeeStatusS2S = "Service.HrCoreEmployeeStatus";
+
+    /// <summary>PLAN-82 (P-11): what Payroll and HR.Contracts hold of an imported batch (<c>POST api/internal/agency-import/presence</c> in each), for
+    /// HR.Core alone. No older policy is widened.</summary>
+    public const string PayrollAgencyImportS2S = "Service.PayrollAgencyImport";
+    public const string ContractsAgencyImportS2S = "Service.ContractsAgencyImport";
 }

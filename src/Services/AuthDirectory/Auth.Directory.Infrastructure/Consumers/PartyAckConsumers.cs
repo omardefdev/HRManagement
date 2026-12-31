@@ -39,7 +39,8 @@ public class TransferPartyAckConsumer() : TransferPartyAckConsumerBase(ProcessPa
 /// <summary>
 /// PLAN-62 (§2, P-6): the hire's Auth.Directory party waits for the Keycloak account. <c>IdpProvisioningStatus=Succeeded</c> with a
 /// <c>KeycloakUserId</c> → evidence <c>auth:kc:{KeycloakUserId}</c>; <c>Pending</c>, or no login yet, is transient (the party's retries
-/// wait for <c>IEmployeeCreated</c>); <c>Failed</c> faults. Where the sync is off and not required: the local login, evidence
+/// wait for <c>IEmployeeCreated</c>); <c>Failed</c> faults. <c>Deferred</c> (PLAN-82: he was imported, left and is hired again) is transient
+/// too: the hire's event provisions it. Where the sync is off and not required: the local login, evidence
 /// <c>auth:sync-off</c>.
 /// </summary>
 public class HirePartyAckConsumer(AuthDirectoryDbContext db, IConfiguration configuration) : HirePartyAckConsumerBase(ProcessParties.AuthDirectory)

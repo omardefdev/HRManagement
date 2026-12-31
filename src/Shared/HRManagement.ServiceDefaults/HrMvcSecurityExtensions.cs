@@ -42,7 +42,8 @@ public static class HrMvcSecurityExtensions
             options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
         });
 
-        // _HrSharedLayout injects IAgencyBrandingAccessor via _OrganizationBranding.
+        // _HrSharedLayout injects IAgencyBrandingAccessor. PLAN-82 (P-12): every service shows the name the deployment gives the agency.
+        services.AddOptions<OrganizationBrandingOptions>().BindConfiguration(OrganizationBrandingOptions.SectionName);
         services.TryAddSingleton<IAgencyBrandingAccessor, AgencyBrandingAccessor>();
 
         return services;
