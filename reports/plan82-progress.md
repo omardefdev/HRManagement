@@ -22,9 +22,9 @@ restart of the session (P-2).
 
 ## Exact next step
 
-P8: (1) `git fetch`; PR #90 is still open, so `origin/fix/stage-wait-deadline` is merged into this branch; (2) `release/plan-82` from `main` with a
-`--no-ff` merge, the final report and `reports/plan82-pr.md`; (3) P-16's checks before the push; (4) one push, the PR, its checks; (5) beside them the
-demo: backup, images by `deploy.yml`, deploy, `AcOps82VpsChecks`; (6) the merge when every check is green.
+P8, on `release/plan-82` (PR #90's branch merged in): everything P-16 names before the push has passed (final report, "Verified before the push"). Next: one
+push, the PR, its checks; beside them the demo (backup, images by `deploy.yml`, `deploy.ps1`, smoke, `AcOps82VpsChecks`, `-CheckOnly`), notes in
+`artifacts/plan82/after-push.md`; the merge when every check is green. Whoever continues reads `gh pr list --head release/plan-82` first.
 
 ## P7 — what stands
 
