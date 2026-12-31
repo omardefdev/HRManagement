@@ -65,6 +65,10 @@
                                 {
                                     <tr><td><bdi>@count.Label</bdi></td><td>@count.New</td><td>@count.Existing</td><td>@count.Refused</td></tr>
                                 }
+                                @if (table.Counts.Count == 0)
+                                {
+                                    <tr><td colspan="4"><partial name="_HrEmptyState" model="@("لا أعداد بعد.")" /></td></tr>
+                                }
                             </tbody>
                         </table>
                     </div>

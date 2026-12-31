@@ -12,6 +12,8 @@
     "Admin.Logistics.Infrastructure.Consumers.TransferExecutedConsumer",
     "Auth.Directory.Infrastructure.Consumers.EmployeeCreatedConsumer",
     "Auth.Directory.Infrastructure.Consumers.EmployeeStatusChangedConsumer",
+    "Auth.Directory.Infrastructure.Consumers.IdentityProvisionRequestedConsumer",
+    "Auth.Directory.Infrastructure.Consumers.OrgUnitChangedConsumer",
     "Auth.Directory.Infrastructure.Consumers.SecondmentExecutedConsumer",
     "Auth.Directory.Infrastructure.Consumers.SeparationCompletedConsumer",
     "Auth.Directory.Infrastructure.Consumers.TransferExecutedConsumer",

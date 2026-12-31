@@ -29,6 +29,11 @@ public sealed class Sep062FakeKeycloak : HttpMessageHandler
         public HashSet<string> OfflineClients { get; } = new();
         public HashSet<string> Consents { get; } = new();
 
+        /// <summary>PLAN-82: the password Keycloak holds; none for a user who never had one. The API answers its kind only, never it.</summary>
+        public string? Password { get; set; }
+
+        public List<string> RequiredActions { get; } = new();
+
         /// <summary>PLAN-68: the client whose service account this user is (Keycloak's serviceAccountClientLink); null for a person.</summary>
         public string? ServiceAccountClient { get; init; }
     }
@@ -141,7 +146,12 @@ public sealed class Sep062FakeKeycloak : HttpMessageHandler
             };
 
         if (segments is ["roles", var roleName, "users"] && request.Method == HttpMethod.Get)
-            return Json(Users.Where(u => u.Roles.Contains(roleName, StringComparer.OrdinalIgnoreCase)).Select(u => new { id = u.Id, username = u.Username }));
+        {
+            var query = System.Web.HttpUtility.ParseQueryString(request.RequestUri.Query);
+            return Json(Users.Where(u => u.Roles.Contains(roleName, StringComparer.OrdinalIgnoreCase))
+                .Skip(int.TryParse(query["first"], out var from) ? from : 0).Take(int.TryParse(query["max"], out var most) ? most : 100)
+                .Select(u => new { id = u.Id, username = u.Username }));
+        }
 
         if (segments is ["users"] && request.Method == HttpMethod.Post)
         {
@@ -170,7 +180,14 @@ public sealed class Sep062FakeKeycloak : HttpMessageHandler
         switch (segments.Length, request.Method.Method)
         {
             case (2, "GET"):
-                return Json(new { id = target.Id, username = target.Username, enabled = target.Enabled, attributes = target.Attributes });
+                return Json(new
+                {
+                    id = target.Id,
+                    username = target.Username,
+                    enabled = target.Enabled,
+                    attributes = target.Attributes,
+                    requiredActions = target.RequiredActions
+                });
             case (2, "PUT"):
                 {
                     var node = JsonNode.Parse(body!)!.AsObject();
@@ -201,6 +218,16 @@ public sealed class Sep062FakeKeycloak : HttpMessageHandler
                     if (!target.Roles.Contains(name, StringComparer.OrdinalIgnoreCase))
                         target.Roles.Add(name);
                 return new HttpResponseMessage(HttpStatusCode.NoContent);
+            case ("credentials", "GET"):
+                return Json(target.Password is null ? [] : new[] { new { id = "c1", type = "password" } });
+            case ("reset-password", "PUT"):
+                {
+                    var password = JsonNode.Parse(body!)!;
+                    target.Password = password["value"]!.GetValue<string>();
+                    if (password["temporary"]!.GetValue<bool>() && !target.RequiredActions.Contains("UPDATE_PASSWORD"))
+                        target.RequiredActions.Add("UPDATE_PASSWORD");
+                    return new HttpResponseMessage(HttpStatusCode.NoContent);
+                }
             case ("logout", "POST"):
                 target.Sessions = 0;
                 return new HttpResponseMessage(HttpStatusCode.NoContent);

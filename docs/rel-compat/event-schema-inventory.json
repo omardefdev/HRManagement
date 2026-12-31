@@ -40,6 +40,17 @@
       "note": "PLAN-82: the next step of an import batch, published by the service that owns the batch to itself (ServiceKey). No value of a file is in it."
     },
     {
+      "id": "IIdentityProvisionRequested",
+      "kind": "command",
+      "schemaVersion": 1,
+      "namespace": "HRManagement.MessageContracts.Commands",
+      "publisher": "Auth.Directory.IdentityProvisioningBatches, Auth.Directory.EmployeeStatusChangedConsumer",
+      "consumers": ["Auth.Directory"],
+      "category": "workflow-integration",
+      "compatRule": "additive-only-minor",
+      "note": "PLAN-82: the Keycloak user of one login, asked for by a batch or by a rehire. It names the login only; what the user carries is read from the directory."
+    },
+    {
       "id": "IEmployeeStatusChanged",
       "kind": "event",
       "schemaVersion": 1,

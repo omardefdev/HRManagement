@@ -76,6 +76,10 @@
                                 <td>@grade.Waiting</td>
                             </tr>
                         }
+                        @if (Model.Grades.Count == 0)
+                        {
+                            <tr><td colspan="6"><partial name="_HrEmptyState" model="@("لا رواتب بحسب الدرجات بعد.")" /></td></tr>
+                        }
                     </tbody>
                 </table>
             </div>

@@ -1,0 +1,58 @@
+@* PLAN-82 (P-9): the filter of the logins, on «المستخدمون» and on a batch's page. ViewData["UnitName"]: the chosen unit's name; ViewData["Roles"]: the roles, where they are offered. *@
+@model LoginFilter
+@{
+    var roles = ViewData["Roles"] as IReadOnlyList<Role>;
+}
+@if (!ViewData.ModelState.IsValid)
+{
+    <div class="col-12 text-danger">قيمة في التصفية غير صالحة، فلم تُطبَّق. صحّحها ثم ابحث من جديد.</div>
+}
+<div class="col-md-3">
+    <label for="SearchTerm" class="form-label">بحث</label>
+    <input id="SearchTerm" name="SearchTerm" value="@Model.SearchTerm" type="search" class="form-control" placeholder="اسم الموظف أو اسم الدخول" />
+</div>
+<div class="col-md-3">
+    <label for="UnitId" class="form-label">الوحدة وما تحتها</label>
+    <select id="UnitId" name="UnitId" class="form-select" data-hr-picker="org-unit" data-placeholder="كل الوحدات">
+        <option value="">كل الوحدات</option>
+        @if (Model.UnitId is Guid unit)
+        {
+            <option value="@unit" selected="selected">@(ViewData["UnitName"] as string ?? "وحدة غير معروفة")</option>
+        }
+    </select>
+</div>
+<div class="col-md-2">
+    <label for="State" class="form-label">حالة التزويد</label>
+    <select id="State" name="State" class="form-select">
+        <option value="">— الكل —</option>
+        @foreach (var state in Enum.GetValues<LoginProvisioningState>())
+        {
+            <option value="@state" selected="@(Model.State == state)">@Html.HrEnumDisplay(state)</option>
+        }
+    </select>
+</div>
+@if (roles is not null)
+{
+    <div class="col-md-2">
+        <label for="RoleId" class="form-label">الدور</label>
+        <select id="RoleId" name="RoleId" class="form-select">
+            <option value="">— الكل —</option>
+            @foreach (var role in roles)
+            {
+                <option value="@role.Id" selected="@(Model.RoleId == role.Id)">@role.Name</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-2">
+        <label for="Active" class="form-label">النشاط</label>
+        <select id="Active" name="Active" class="form-select">
+            <option value="">— الكل —</option>
+            <option value="true" selected="@(Model.Active == true)">نشط</option>
+            <option value="false" selected="@(Model.Active == false)">غير نشط</option>
+        </select>
+    </div>
+}
+<div class="col-md-2 d-flex gap-2">
+    <button type="submit" class="btn btn-primary">بحث</button>
+    <a asp-action="@ViewContext.RouteData.Values["action"]" asp-route-id="@ViewContext.RouteData.Values["id"]" class="btn btn-outline-secondary">مسح</a>
+</div>

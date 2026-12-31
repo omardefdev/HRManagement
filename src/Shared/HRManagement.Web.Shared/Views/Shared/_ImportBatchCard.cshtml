@@ -75,6 +75,10 @@
                             <td>@part.Unchecked</td>
                         </tr>
                     }
+                    @if (Model.Line.Totals.Count == 0)
+                    {
+                        <tr><td colspan="8"><partial name="_HrEmptyState" model="@("لا أسطر في هذه الدفعة.")" /></td></tr>
+                    }
                 </tbody>
             </table>
         </div>

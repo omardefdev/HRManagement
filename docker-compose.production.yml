@@ -921,6 +921,8 @@ services:
       RabbitMQ__Password: ${RABBITMQ_AUTH_DIRECTORY_PASS:?RABBITMQ_AUTH_DIRECTORY_PASS required}
       # PLAN-39 (section 3): optional; the configuration guard requires it only with Keycloak:DirectorySync:Enabled=true.
       Keycloak__DirectorySync__AdminClientSecret: ${KEYCLOAK_DIRECTORY_SYNC_SECRET:-}
+      # PLAN-82 (P-9): the address printed on a login card.
+      HrGateway__PublicBaseUrl: https://${APP_DOMAIN:?APP_DOMAIN required}
       ServiceIdentity__ApiAudience: api-auth-directory
       Keycloak__AdditionalValidAudiences: api-auth-directory;hr-gateway-client
       ServiceIdentity__ClientId: svc-auth-directory

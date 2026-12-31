@@ -1,5 +1,7 @@
 using Auth.Directory.Domain.Entities;
+using Auth.Directory.Infrastructure.Data;
 using Auth.Directory.Infrastructure.Keycloak;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 
@@ -59,7 +61,7 @@ public sealed class IdentityProvisioningService(
         if (login.ScopeOrgUnitId is Guid scope)
             expected[KeycloakUserProvisioningService.ScopeOrgUnitAttribute] = scope.ToString("D");
         var user = await ReadBackAsync(userId, ct);
-        if (Lost(user, expected).Length > 0 && IsProvisionedName(user, employeeId))
+        if (Lost(user, expected).Length > 0 && IsProvisionedName(user, login))
         {
             // A user of this employee's own provisioned name that lost its attributes (a profile that did not declare them then): written
             // once more, keeping its other fields, and read back again.
@@ -92,6 +94,20 @@ public sealed class IdentityProvisioningService(
         login.IdpProvisionedAt = DateTime.UtcNow;
         logger.LogInformation("Keycloak user provisioned and read back for local login {LoginId}", login.Id);
         return true;
+    }
+
+    /// <summary>
+    /// PLAN-82 (P-9): what the directory's own row says of the login's person. Returns his name (none without a row), and gives a login that
+    /// never had a Keycloak user his present unit: a transfer keeps the row right and empties the login's own unit (PLAN-52), while a login
+    /// that is linked keeps what it has — its emptied scope is the administrator's to give back.
+    /// </summary>
+    public static async Task<string?> TakeDirectoryRowAsync(AuthDirectoryDbContext db, AuthUser login, CancellationToken ct)
+    {
+        var row = await db.DirectoryEntries.AsNoTracking().Where(e => e.EmployeeId == login.EmployeeId)
+            .OrderBy(e => e.CreatedAt).Select(e => new { e.DisplayName, e.PrimaryOrgUnitId }).FirstOrDefaultAsync(ct);
+        if (string.IsNullOrWhiteSpace(login.KeycloakUserId))
+            login.ScopeOrgUnitId = row?.PrimaryOrgUnitId ?? login.ScopeOrgUnitId;
+        return row?.DisplayName;
     }
 
     public const string WithoutTenantMessage = "الحساب بلا جهة (tenant_id): لا يُنشأ مستخدم Keycloak لموظف بلا جهة";
@@ -152,7 +168,7 @@ public sealed class IdentityProvisioningService(
         if (existing.Result.Outcome != KeycloakOutcome.Succeeded || existing.Value is null)
             throw IdentityLifecycleMessages.For(IdentityLifecycleMessages.ProvisionPrefix, "قراءة المستخدم الموجود", existing.Result);
         if (!IsEmployee(existing.Value, employeeId) && !(existing.Value.Attribute(KeycloakUserProvisioningService.EmployeeIdAttribute) is null
-                && IsProvisionedName(existing.Value, employeeId)))
+                && IsProvisionedName(existing.Value, login)))
         {
             throw new IdentityLifecycleException(
                 $"{IdentityLifecycleMessages.ProvisionPrefix}: يوجد في Keycloak مستخدم بالاسم نفسه لا يحمل معرّف هذا الموظف (employee_id)");
@@ -173,9 +189,15 @@ public sealed class IdentityProvisioningService(
     private static string[] Lost(KeycloakUserInfo user, IReadOnlyDictionary<string, string> expected) =>
         expected.Where(e => !string.Equals(user.Attribute(e.Key), e.Value, StringComparison.OrdinalIgnoreCase)).Select(e => e.Key).ToArray();
 
-    /// <summary>The username derived from the employee's own id (<c>u_{employeeId:N}</c>): it names him, unlike any other username.</summary>
-    private static bool IsProvisionedName(KeycloakUserInfo user, Guid employeeId) =>
-        string.Equals(user.Username, IdentityLeaverService.ProvisionedUsername(employeeId), StringComparison.OrdinalIgnoreCase);
+    /// <summary>
+    /// The login's own name, when the directory made it: <c>u_{employeeId:N}</c> of a hire, <c>e1000001</c> of an import (PLAN-82). Each names
+    /// one person; any other username may be somebody else's.
+    /// </summary>
+    private static bool IsProvisionedName(KeycloakUserInfo user, AuthUser login) =>
+        string.Equals(user.Username, login.Username, StringComparison.OrdinalIgnoreCase)
+        && (ImportedLoginNames.IsOne(login.Username)
+            || (login.EmployeeId is Guid employeeId
+                && string.Equals(login.Username, IdentityLeaverService.ProvisionedUsername(employeeId), StringComparison.OrdinalIgnoreCase)));
 
     private static bool IsEmployee(KeycloakUserInfo user, Guid employeeId) =>
         Guid.TryParse(user.Attribute(KeycloakUserProvisioningService.EmployeeIdAttribute), out var id) && id == employeeId;

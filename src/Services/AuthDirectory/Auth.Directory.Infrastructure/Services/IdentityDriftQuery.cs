@@ -33,11 +33,13 @@ public sealed record IdentityDriftReport(
     IReadOnlyList<IdentityDriftLogin> LeaversEnabledInKeycloak,
     IReadOnlyList<IdentityDriftLogin> FailedProvisionings,
     IReadOnlyList<IdentityAttentionItem> NeedsAttention,
-    RealmUsersWithoutTenant RealmUsersWithoutTenant);
+    RealmUsersWithoutTenant RealmUsersWithoutTenant,
+    int DeferredLogins);
 
 /// <summary>
 /// PLAN-62 (P-5): the identity drift of the current agency — the logins with no <c>KeycloakUserId</c> by state, the local leavers whose
-/// Keycloak user is enabled (read from Keycloak), the failed provisionings, and the reconciliation's list. It changes nothing.
+/// Keycloak user is enabled (read from Keycloak), the failed provisionings, and the reconciliation's list. It changes nothing. A deferred
+/// login (PLAN-82) is no drift: it is only counted.
 /// </summary>
 public sealed class IdentityDriftQuery(
     AuthDirectoryDbContext db,
@@ -48,7 +50,7 @@ public sealed class IdentityDriftQuery(
     public async Task<IdentityDriftReport> ReadAsync(CancellationToken ct = default)
     {
         var unlinked = await db.AuthUsers.AsNoTracking()
-            .Where(u => u.KeycloakUserId == null || u.KeycloakUserId == "")
+            .Where(u => (u.KeycloakUserId == null || u.KeycloakUserId == "") && u.IdpProvisioningStatus != IdpProvisioningStatuses.Deferred)
             .Select(u => new { u.IsActive, HasEmployee = u.EmployeeId != null })
             .ToListAsync(ct);
         var counts = new IdentityDriftCounts(
@@ -95,7 +97,8 @@ public sealed class IdentityDriftQuery(
             enabledLeavers,
             failed,
             await reconciler.NeedsAttentionAsync(ct),
-            await RealmUsersWithoutTenantAsync(ct));
+            await RealmUsersWithoutTenantAsync(ct),
+            await db.AuthUsers.CountAsync(u => u.IdpProvisioningStatus == IdpProvisioningStatuses.Deferred, ct));
     }
 
     /// <summary>The page size and the bound of the realm read: 20 pages of 500 users.</summary>

@@ -34,14 +34,7 @@
 
                     <dt class="col-sm-4">الحالة</dt>
                     <dd class="col-sm-8">
-                        @if (Model.IsActive)
-                        {
-                            <span class="badge bg-success">نشط</span>
-                        }
-                        else
-                        {
-                            <span class="badge bg-danger">غير نشط</span>
-                        }
+                        <partial name="_LoginActive" model="Model" />
                     </dd>
 
                     <dt class="col-sm-4">الموظف المرتبط</dt>
@@ -52,20 +45,18 @@
 
                     <dt class="col-sm-4">التزويد في Keycloak</dt>
                     <dd class="col-sm-8" id="idp-provisioning">
-                        @switch (Model.IdpProvisioningStatus)
+                        <partial name="_LoginState" model="Model" />
+                        @if (Model.IdpProvisioningStatus == IdpProvisioningStatuses.Succeeded)
                         {
-                            case Auth.Directory.Domain.Entities.IdpProvisioningStatuses.Succeeded:
-                                <span class="badge bg-success">مزوَّد</span> @Html.HrDateTime(Model.IdpProvisionedAt)
-                                break;
-                            case Auth.Directory.Domain.Entities.IdpProvisioningStatuses.Failed:
-                                <span class="badge bg-danger">فشل التزويد</span> <span>@Model.IdpProvisioningError</span>
-                                break;
-                            case Auth.Directory.Domain.Entities.IdpProvisioningStatuses.Pending:
-                                <span class="badge bg-warning text-dark">بانتظار التزويد</span>
-                                break;
-                            default:
-                                <span>—</span>
-                                break;
+                            @Html.HrDateTime(Model.IdpProvisionedAt)
+                        }
+                        else if (Model.IdpProvisioningStatus == IdpProvisioningStatuses.Failed)
+                        {
+                            <span>@Model.IdpProvisioningError</span>
+                        }
+                        @if (Model.IdpProvisioningBatchId is Guid batch)
+                        {
+                            <a asp-controller="ProvisioningBatches" asp-action="Details" asp-route-id="@batch">دفعة التزويد</a>
                         }
                     </dd>
 

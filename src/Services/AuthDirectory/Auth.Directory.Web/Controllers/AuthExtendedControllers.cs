@@ -2,6 +2,7 @@ using HRManagement.ServiceDefaults;
 using Microsoft.AspNetCore.Authorization;
 using Auth.Directory.Domain.Entities;
 using Auth.Directory.Infrastructure.Data;
+using Auth.Directory.Infrastructure.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using HRManagement.SharedKernel.ViewModels;
@@ -10,8 +11,9 @@ namespace Auth.Directory.Web.Controllers;
 
 public class RolesController(AuthDirectoryDbContext db) : Controller
 {
-    public async Task<IActionResult> Index() =>
-        View(await db.Roles.AsNoTracking().OrderBy(x => x.Name).Take(SearchFilterBase.MaxPageSize).ToListAsync());
+    /// <summary>PLAN-82 (P-9): with how many of the agency's people hold each role, and the ones nobody holds.</summary>
+    public async Task<IActionResult> Index(RoleFilter filter, [FromServices] RoleHolders holders, CancellationToken ct) =>
+        View(await holders.ListAsync(ModelState.IsValid ? filter : new RoleFilter(), ct));
 
     public IActionResult Create() => View(new Role());
 

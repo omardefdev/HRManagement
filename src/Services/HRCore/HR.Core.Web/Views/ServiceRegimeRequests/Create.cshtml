@@ -22,6 +22,10 @@
                                 <td>@Html.HrLegalName(employee.RegimeId, "غير مصنّف")</td>
                             </tr>
                         }
+                        @if (Model.Employees.Count == 0)
+                        {
+                            <tr><td colspan="3"><partial name="_HrEmptyState" model="@("لم يُختر موظف.")" /></td></tr>
+                        }
                     </tbody>
                 </table>
             </div>
@@ -48,7 +52,7 @@
                 </div>
                 <div class="col-md-3 mb-3">
                     <label for="EffectiveFrom" class="form-label">يسري من</label>
-                    <input id="EffectiveFrom" name="EffectiveFrom" type="date" value="@input.EffectiveFrom?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)" class="form-control" required="@Model.IsChange" />
+                    <input id="EffectiveFrom" name="EffectiveFrom" type="date" value="@Html.HrDateInputValue(input.EffectiveFrom)" class="form-control" required="@Model.IsChange" />
                     @if (!Model.IsChange)
                     {
                         <small class="form-text text-muted">إن تُرك فارغاً يسري من بداية السجل الوظيفي.</small>

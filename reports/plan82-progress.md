@@ -15,20 +15,39 @@ restart of the session (P-2).
 | P2 the regime by two people | done |
 | P3 Payroll's file and the bank's | done |
 | P4 the balances | done |
-| P5 the login accounts | |
+| P5 the login accounts | done |
 | P6 the reconciliation and the first setup | |
 | P7 acceptance class, older tests, review, stack | |
 | P8 release, push, server, merge | |
 
 ## Exact next step
 
-P5: the login accounts (P-9): the status `Deferred` and the login name `e1000001…`, the units' snapshots, the list, the batches, the cards, the roles
-without a holder; `Ops082DeferredLoginTests`, `Ops082LoginCardTests`.
+P6: the reconciliation and the first setup (P-11, P-12): the page and PDF with the HR director's signature, the agency's name and logo, the setup script
+and the runbook. Read the two rows of the prompt again first (lines 217 and 218), then P-14.
 
 - Checks that save time here: `dotnet format whitespace . --folder --verify-no-changes --include <files>` (11 s); the whole solution builds in 1 to
   2 minutes at the machine's present clock. A run of the unit suite rewrites `testdata/*/out/*`: restore them before each commit.
 
 - A build that fails with Razor errors in files nobody touched is the shared compiler's stale state: build with `-p:UseSharedCompilation=false`.
+
+- **Run the whole architecture suite at each phase's end** (485 tests, one minute): the filtered runs of P1 to P3 missed the text guard's findings.
+
+## P5 — what stands
+
+- An imported employee's login is `Deferred` under a name from the database's sequence (`e1000001`), or provisioned at once when his row says so. A hire's
+  event or a rehire provisions a deferred one, whichever of the two events comes first; a separation ends it here.
+- `OrgUnitSnapshots` in the directory. HR.Core publishes every unit when it starts, so the directory knows them after a deploy.
+- «المستخدمون» has its search, filters and pages; «دفعات تزويد الحسابات» (`AuthDirectory.Write`) says how many before it starts, one message a login, four
+  at a time, one method with the hire's consumer; `POST api/auth-directory/admin/provision-batch` uses the same service. A filter that cannot be
+  read finds nobody.
+- «بطاقات الدخول» (`AuthDirectory.Approve`, a sensitive action of the guard's list): only a login without a password of its own or whose first one was
+  never changed; the password is in the answer alone. The address on the card is `HrGateway:PublicBaseUrl`, set from `APP_DOMAIN` in production.
+- «الأدوار»: how many of the agency's people hold each role, from Keycloak while the sync is on; the roles of the system nobody holds are found.
+- Repaired here, found by the whole architecture suite: six tables and one date of P1 to P3's pages without their empty message or shared helper.
+- Proved: the whole solution with warnings as errors; 1,509 unit tests (the phase's and what it touches), the whole architecture suite (485); on
+  PostgreSQL as the application role the 3 of `Ops082ProvisionBatchPostgresTests` (a unit and what is under it, twelve events and four starts at
+  once, the pages over HTTP). Not opened in a browser, and Keycloak was the tests' own: P7's stack does both.
+- Not yet done, for P7: the directory's two new tables in `docs/TENANT_ENTITY_CLASSIFICATION.md` and its tests.
 
 ## P4 — what stands
 

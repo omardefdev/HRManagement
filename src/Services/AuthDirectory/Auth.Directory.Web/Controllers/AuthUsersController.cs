@@ -5,6 +5,7 @@ using Auth.Directory.Domain.Entities;
 using Auth.Directory.Infrastructure.Data;
 using Auth.Directory.Infrastructure.Keycloak;
 using Auth.Directory.Infrastructure.Services;
+using Auth.Directory.Web.Models;
 using Microsoft.Extensions.Configuration;
 using HRManagement.SharedKernel.SeparationOfDuties;
 using HRManagement.ServiceDefaults.Integration;
@@ -49,18 +50,25 @@ public class AuthUsersController : Controller
         return Guid.TryParse(v, out var g) ? g : null;
     }
 
-    public async Task<IActionResult> Index()
+    private const int LastFailedShown = 10;
+
+    /// <summary>PLAN-82 (P-9, P-14): searched, filtered and paged; a filter that cannot be read is said and nothing is filtered.</summary>
+    public async Task<IActionResult> Index(LoginFilter filter, CancellationToken ct)
     {
-        // PLAN-62: the leavers' logins the reconciliation could not settle.
-        if (_reconciler is not null)
-            ViewBag.NeedsAttention = await _reconciler.NeedsAttentionAsync(HttpContext.RequestAborted);
+        filter.NormalizePaging();
+        var logins = new LoginDirectory(_db);
+        var found = ModelState.IsValid ? await logins.FindAsync(filter, ct) : _db.AuthUsers.AsNoTracking();
         // PLAN-62: «فشل التزويد» — the failed provisionings, their error and the retry.
-        ViewBag.FailedProvisionings = await _db.AuthUsers.AsNoTracking()
-            .Where(u => u.IdpProvisioningStatus == IdpProvisioningStatuses.Failed)
-            .OrderBy(u => u.Username)
-            .Take(SearchFilterBase.MaxPageSize)
-            .ToListAsync();
-        return View(await _db.AuthUsers.AsNoTracking().OrderBy(u => u.Username).Take(SearchFilterBase.MaxPageSize).ToListAsync());
+        var failed = _db.AuthUsers.AsNoTracking().Where(u => u.IdpProvisioningStatus == IdpProvisioningStatuses.Failed);
+        return View(new LoginListPage(
+            filter,
+            await logins.PageAsync(found, filter, ct),
+            await logins.UnitNameAsync(filter.UnitId, ct),
+            await _db.Roles.AsNoTracking().OrderBy(r => r.Name).ToListAsync(ct),
+            await failed.OrderByDescending(u => u.UpdatedAt).ThenBy(u => u.Username).Take(LastFailedShown).ToListAsync(ct),
+            await failed.CountAsync(ct),
+            // PLAN-62: the leavers' logins the reconciliation could not settle.
+            _reconciler is null ? [] : await _reconciler.NeedsAttentionAsync(ct)));
     }
 
     public async Task<IActionResult> Details(Guid id)

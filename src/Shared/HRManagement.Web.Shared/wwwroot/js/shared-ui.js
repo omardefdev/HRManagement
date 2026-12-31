@@ -368,6 +368,13 @@ window.hrSharedUi = window.hrSharedUi || {};
         container.insertBefore(alert, container.firstChild);
     };
 
+    /* PLAN-82 (P-9): a page made to be printed; the CSP allows no inline handler. */
+    function bindPrintButtons() {
+        document.querySelectorAll('[data-hr-print]').forEach(function (el) {
+            el.addEventListener('click', function () { window.print(); });
+        });
+    }
+
     function bindConfirmForms() {
         document.querySelectorAll('form[data-hr-confirm]').forEach(function (form) {
             if (form.dataset.hrConfirmBound === 'true') return;
@@ -758,6 +765,7 @@ window.hrSharedUi = window.hrSharedUi || {};
         applyProgressWidths();
         bindConfirmForms();
         bindConfirmDeleteElements();
+        bindPrintButtons();
         bindLegacyDeleteModal();
         bindAjaxConfirm();
         bindAssetDetailForms();

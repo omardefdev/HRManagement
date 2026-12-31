@@ -916,6 +916,8 @@ button:focus:not(:focus-visible) {
         margin: 0 !important;
         padding: 0 !important;
     }
+    /* PLAN-82 (P-9): a card is cut out and handed to one person, so no page ends inside it. */
+    .hr-print-card { break-inside: avoid; }
 }
 
 /* ------------------------------------------------------------------------------------------------------------------

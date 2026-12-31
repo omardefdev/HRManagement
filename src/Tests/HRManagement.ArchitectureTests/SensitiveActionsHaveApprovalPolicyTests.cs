@@ -29,7 +29,8 @@ public sealed class SensitiveActionsHaveApprovalPolicyTests
             "ArchiveEmployeeLinks.Decide",
         ],
         ["it-infra"] = ["SystemPermissionRecords.Create", "SystemPermissionRecords.Revoke", "BackupJobs.Run", "BackupJobs.Delete"],
-        ["auth-directory"] = ["Roles.Edit", "Roles.Delete", "AuthUsers.Edit"],
+        // PLAN-82 (P-9): a card carries a password.
+        ["auth-directory"] = ["Roles.Edit", "Roles.Delete", "AuthUsers.Edit", "LoginCards.Issue"],
         ["hr-training"] = ["TrainingPlans.Approve", "TrainingNominations.Approve", "TrainingNominations.Reject", "MissionFiles.Approve"],
         ["hr-movements"] = ["DistributionPlans.Approve"],
         // PLAN-75 (P-8): the appeal's decision moved to the authority's page (DisciplinaryAppeals.Decide, Compliance.AppealDecide).
