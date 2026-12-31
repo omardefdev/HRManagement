@@ -48,6 +48,7 @@ public sealed class Ops082RegimeRequestPostgresTests(PostgreSqlFixture fixture)
         host.WithAsync(db => db.EmployeeRegimeClassificationRequests.AsNoTracking().SingleAsync(r => r.EmployeeId == employee));
 
     [Fact]
+    [Trait("Category", "Testcontainers")]
     public async Task The_approval_writes_everything_in_one_save_and_tells_payroll_once()
     {
         await using var host = await Ops082CoreHost.StartAsync(fixture);
@@ -74,6 +75,7 @@ public sealed class Ops082RegimeRequestPostgresTests(PostgreSqlFixture fixture)
     }
 
     [Fact]
+    [Trait("Category", "Testcontainers")]
     public async Task Two_proposals_at_once_leave_one_open_request()
     {
         await using var host = await Ops082CoreHost.StartAsync(fixture);
@@ -87,6 +89,7 @@ public sealed class Ops082RegimeRequestPostgresTests(PostgreSqlFixture fixture)
     }
 
     [Fact]
+    [Trait("Category", "Testcontainers")]
     public async Task Two_decisions_at_once_give_one()
     {
         await using var host = await Ops082CoreHost.StartAsync(fixture);
@@ -104,6 +107,7 @@ public sealed class Ops082RegimeRequestPostgresTests(PostgreSqlFixture fixture)
     }
 
     [Fact]
+    [Trait("Category", "Testcontainers")]
     public async Task Another_agency_neither_sees_nor_decides_it()
     {
         await using var host = await Ops082CoreHost.StartAsync(fixture);
