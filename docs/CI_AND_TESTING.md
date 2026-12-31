@@ -392,8 +392,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ci-local.ps1 -SkipTe
   (`WorkflowApproval:Sweep`، مهلة `StaleAfterMinutes` = 5 لهذه الخدمة في ملف prod-like) تطبّق نتيجة فاتها الحدث، وأن السحب بعد انتهاء
   الاعتماد يطبّق نتيجته ولا يعيد السجل مسودة. **العزل:** كل سيناريو يفصل نسخة جديدة من الشخصية القالب `a-leaver` (`hr-employee`، الجهة A،
   المقر) عبر `AcceptanceLeaverFixture.CreateAsync`: موظف بشاشة `Employees/Create` في HR.Core (`central-a`) في وحدة القالب، ونظام خدمته
-  مصنّف بالشرط المسبق المعلن لأصناف الرواتب (`AcceptancePayrollRegime.ClassifyRecordsAddedSinceTheSeedAsync`، لأن شاشة الإنشاء لا تفتح
-  استثناء نظام يُحل من `ServiceRegimeExceptions/Resolve`، والتنفيذ يتحقق من نظام الموظف النافذ)، وعقد **معلّق** من شاشة `Contracts/Create`
+  من الشاشة نفسها (PLAN-82: النموذج يطلبه، والتنفيذ يتحقق من نظام الموظف النافذ)، والشرط المسبق المعلن لأصناف الرواتب
+  (`AcceptancePayrollRegime.ClassifyRecordsAddedSinceTheSeedAsync`) لسجلات تركها غيره، وعقد **معلّق** من شاشة `Contracts/Create`
   (`a-contracts-maker`) لا يُفعَّل: لا شاشة تضبط درجة العقد وراتبه، والتفعيل بدونهما يترك حجز المراجعة PAY029-NOSAL في الجهة A، وهو ما
   تمنعه قاعدة عزل AC-PAY-58؛ فلا ملف أجر ولا أثر في الرواتب، والتنفيذ ينهي العقد المعلّق بتاريخ النفاذ كما ينهي النشط. هذا انحراف مسجّل
   عن P-12. لا كتابة SQL في الصنفين ولا في الأداة إلا ذلك الاستدعاء المسمّى، ويحرسه `scripts/sep060-validate.ps1`. كل نسخة لا تُنفَّذ تُلغى بسبب في
@@ -410,7 +410,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ci-local.ps1 -SkipTe
   والمزامنة مطلوبة. الصنف يوقف Keycloak ويعيد إنشاء `auth-directory-web` و`hr-contracts-web` بطبقتين (`docker-compose.acceptance-sep062-sync-off.yml`
   و`-timeout.yml`) ويوقف `hr-health-web`، ويعيد كل ذلك كما تعرّفه ملفاته في آخر كل سيناريو؛ ومدته (~11 دقيقة) كانت قد تتجاوز بوظيفة
   `prodlike` ستين دقيقة، فصارت وظيفته مستقلة، و`prodlike-final` ينتظرها. مهلتها 47 دقيقة (قاعدة QA-066).
+- `prodlike-import` (PLAN-82) تحمل `AcOps82AgencyImportTests` وحده (المجموعة `import`) على مكدس prod-like جديد: الصنف يضيف 120 وحدة و2,000 موظف إلى الجهة A
+  التي تعدّها بقية الأصناف، فلا يشاركها مكدساً. أشهره في سجل أشهر الرواتب على المكدس `prodlike-import` (2034-01..06)، و`prodlike-final` ينتظرها. مهلتاها
+  الأوليان 85 دقيقة للوظيفة و60 للمرحلة، وتُراجعان بقاعدة QA-066 بعد أول قياس.
 - `meta` تبدأ مكدسها وتنتظر نتائج `CI` كما كانت.
+- **مهلة الانتظار:** `prodlike-final` و`meta` تنتظران بموعد نهائي لا بعدد محاولات: `stage_timeout` للمرحلة المنتظِرة (يصلها في
+  `ACCEPTANCE_STAGE_TIMEOUT_MINUTES`) ناقص ما تحتاجه بعد الانتظار (5 دقائق لـ `prodlike-final`، و20 لـ `meta`). ويتوقف الانتظار قبل ذلك
+  إن انتهت الوظيفة المنتظَرة بلا نتيجة. ومن يرفع `stage_timeout` لـ `prodlike` يرفع مهلة `prodlike-final` معه؛ يحرسه `Qa066StageWaitTests`.
 - `E2E` لا ينتظر `CI`: لم يكن يأخذ منه غير نجاحه.
 - دفعة جديدة إلى PR تلغي تشغيله السابق كله (`concurrency` على مستوى سير العمل).
 

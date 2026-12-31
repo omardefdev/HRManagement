@@ -6,12 +6,14 @@ using HR.Core.Domain.Entities.Workflow;
 using HR.Core.Domain.Entities.Policy;
 using HRManagement.SharedKernel;
 using HRManagement.SharedKernel.Entities;
+using HRManagement.SharedKernel.Imports;
 using HRManagement.SharedKernel.Legal;
 using HRManagement.SharedKernel.Benefits;
 using HRManagement.SharedKernel.MasterData;
 using HRManagement.SharedKernel.Signatures;
 using HRManagement.SharedKernel.Tenancy;
 using HRManagement.ServiceDefaults;
+using HRManagement.ServiceDefaults.Imports;
 using HRManagement.ServiceDefaults.Signatures;
 using HR.Core.Infrastructure.Services.Attendance;
 using Microsoft.EntityFrameworkCore;
@@ -95,6 +97,11 @@ public class HRCoreDbContext : TenantAwareDbContext
     public DbSet<HRManagement.SharedKernel.Entities.EntityAuditLog> AuditLogs => Set<HRManagement.SharedKernel.Entities.EntityAuditLog>();
     public DbSet<FileReferenceOutboxMessage> FileReferenceOutbox => Set<FileReferenceOutboxMessage>();
     public DbSet<ExportJob> ExportJobs => Set<ExportJob>();
+
+    // PLAN-82 (P-5): the units and employees an agency is brought in with.
+    public DbSet<ImportBatch> ImportBatches => Set<ImportBatch>();
+    public DbSet<ImportRow> ImportRows => Set<ImportRow>();
+    public DbSet<AgencyImportSignature> AgencyImportSignatures => Set<AgencyImportSignature>();
     public DbSet<MasterDataDuplicateCase> MasterDataDuplicateCases => Set<MasterDataDuplicateCase>();
     public DbSet<WorkflowDefinition> WorkflowDefinitions => Set<WorkflowDefinition>();
     public DbSet<WorkflowInstance> WorkflowInstances => Set<WorkflowInstance>();
@@ -108,6 +115,9 @@ public class HRCoreDbContext : TenantAwareDbContext
     public DbSet<BenefitPlan> BenefitPlans => Set<BenefitPlan>();
     public DbSet<ServiceRegimeException> ServiceRegimeExceptions => Set<ServiceRegimeException>();
     public DbSet<EmploymentRegimeTransition> EmploymentRegimeTransitions => Set<EmploymentRegimeTransition>();
+
+    /// <summary>PLAN-82 (P-10): the regimes one person proposed, decided by another.</summary>
+    public DbSet<EmployeeRegimeClassificationRequest> EmployeeRegimeClassificationRequests => Set<EmployeeRegimeClassificationRequest>();
     public DbSet<OrgUnitVersion> OrgUnitVersions => Set<OrgUnitVersion>();
     public DbSet<JobCatalogEntry> JobCatalogEntries => Set<JobCatalogEntry>();
     public DbSet<FundedPosition> FundedPositions => Set<FundedPosition>();
@@ -1380,6 +1390,7 @@ public class HRCoreDbContext : TenantAwareDbContext
         modelBuilder.ApplyConfiguration(new Configurations.Legal.BenefitPlanConfiguration());
         modelBuilder.ApplyConfiguration(new Configurations.Legal.ServiceRegimeExceptionConfiguration());
         modelBuilder.ApplyConfiguration(new Configurations.Legal.EmploymentRegimeTransitionConfiguration());
+        modelBuilder.ApplyConfiguration(new Configurations.Legal.EmployeeRegimeClassificationRequestConfiguration());
         modelBuilder.ApplyConfiguration(new Configurations.Recruitment.RecruitmentCompetitionConfiguration());
         modelBuilder.ApplyConfiguration(new Configurations.Recruitment.CompetitionLineConfiguration());
         modelBuilder.ApplyConfiguration(new Configurations.Recruitment.CompetitionPreferenceConfiguration());
@@ -1395,6 +1406,14 @@ public class HRCoreDbContext : TenantAwareDbContext
         modelBuilder.ConfigureUtcDateTimeProperties();
         modelBuilder.ConfigureFileReferenceOutbox();
         modelBuilder.ConfigureExportJobs();
+        modelBuilder.ConfigureImports();
+        modelBuilder.Entity<AgencyImportSignature>(entity =>
+        {
+            // A batch is signed once: the index settles two signatures of one moment.
+            entity.HasIndex(s => new { s.TenantId, s.BatchId }).IsUnique();
+            entity.HasOne<ImportBatch>().WithMany().HasForeignKey(s => s.BatchId).OnDelete(DeleteBehavior.Restrict);
+            entity.Property(s => s.Numbers).HasColumnType("text");
+        });
         modelBuilder.ConfigureSignatureRecords();
         modelBuilder.ConfigureTenantQueryFilters(this);
     }

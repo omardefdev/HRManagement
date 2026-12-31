@@ -724,9 +724,20 @@ jobs:
             stages: prodLike:restore
             timeout: 105
             stage_timeout: 75
+          # PLAN-82 (P-15): AC-OPS-82a..f on a prod-like stack of their own: the class adds 120 units and 2,000 employees to agency A, which
+          # every other class counts. First limits from the plan (not less than 60 and 85): the stack (about 16 minutes), the one import with
+          # its three files, a unit's logins provisioned and one calculation of about 3,000 lines. QA-066's rule (about 1.5 times the
+          # measured stage) applies once the PR's runs have measured it.
+          - name: prodlike-import
+            stages: prodLike:import
+            timeout: 85
+            stage_timeout: 60
           # PLAN-78: prodlike-final waits for the folders of prodlike, whose stage now takes about 85 minutes (82 on PR #85's run, three
           # scenarios of its main group failing fast), so its 77 cut it there before prodlike had finished. Its stage cannot end before
-          # prodlike's: its limit follows prodlike's (145) plus its own class and stack (about 5 minutes), and the job adds 25.
+          # prodlike's: its limit follows prodlike's (145) plus the 5 minutes acceptance-job.ps1 keeps for what comes after the wait
+          # (about 2 are used), and the job adds 25. The wait itself lasts until those 5 minutes: it used to stop after 120 looks, about
+          # an hour, whatever this limit said (PR #89: prodlike took 88 minutes). Raise prodlike's limit and this one follows
+          # (Qa066StageWaitTests).
           - name: prodlike-final
             stages: prodLike:final
             timeout: 175
@@ -739,10 +750,14 @@ jobs:
             stages: prodLike:leastpriv
             timeout: 37
             stage_timeout: 12
+          # meta waits for the CI job (60 minutes on PR #89's run, its artifact 39 minutes after this job began) and then runs its
+          # classes for 17m38s, for which acceptance-job.ps1 keeps 20 minutes of the limit. The stage took 54 minutes there: QA-066's
+          # rule gives about 82, so 85, and the job 110; the wait lasts until minute 65, no shorter than its old 120 looks after the
+          # stack.
           - name: meta
             stages: lab:meta
-            timeout: 95
-            stage_timeout: 70
+            timeout: 110
+            stage_timeout: 85
     permissions:
       actions: read
       contents: read
@@ -789,6 +804,8 @@ jobs:
         if: env.RUN_STAGE == 'true'
         timeout-minutes: ${{ matrix.stage_timeout }}
         env:
+          # A stage that waits for another job waits by this limit, not by a count of its own.
+          ACCEPTANCE_STAGE_TIMEOUT_MINUTES: ${{ matrix.stage_timeout }}
           ACCEPTANCE_SIMULATE_MISSING: ${{ inputs.simulate_missing }}
           ACCEPTANCE_CLASSES: ${{ inputs.classes }}
           ACQA35_NEGATIVE_PR: "25"

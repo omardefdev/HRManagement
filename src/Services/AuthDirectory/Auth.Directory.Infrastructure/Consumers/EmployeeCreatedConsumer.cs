@@ -16,14 +16,18 @@ namespace Auth.Directory.Infrastructure.Consumers;
 /// It ends as a party does (PLAN-40): a transient failure with retries left rethrows; the last attempt, or a failure that is not transient,
 /// saves <c>Failed</c> with its message and returns, so the status commits with the inbox receipt and «فشل التزويد» shows it. Where the
 /// sync is off and not required, <c>Pending</c> stays and nothing is thrown.
+/// <para>
+/// PLAN-82 (P-9): an imported employee's login has a name a person can type (<see cref="IImportedLoginNames"/>), and is made
+/// <c>Deferred</c> when his file asked for no account: Keycloak is not called, a batch of the directory does it later. A hire's event for such
+/// a login (he left and is hired again) provisions it.
+/// </para>
 /// </summary>
 public class EmployeeCreatedConsumer(
     AuthDirectoryDbContext db,
     IdentityProvisioningService provisioning,
+    IImportedLoginNames importedNames,
     ILogger<EmployeeCreatedConsumer> logger) : IConsumer<IEmployeeCreated>
 {
-    private const string Savepoint = "identity_provisioning";
-
     public async Task Consume(ConsumeContext<IEmployeeCreated> context)
     {
         var m = context.Message;
@@ -37,14 +41,16 @@ public class EmployeeCreatedConsumer(
             // into every audit log that records a username, and onto any screen that shows who performed an action.
             login = new AuthUser
             {
-                Username = IdentityLeaverService.ProvisionedUsername(m.EmployeeId),
+                Username = m.ImportId is null
+                    ? IdentityLeaverService.ProvisionedUsername(m.EmployeeId)
+                    : await importedNames.NextAsync(context.CancellationToken),
                 Email = $"{m.EmployeeId:N}@directory.local",
                 EmployeeId = m.EmployeeId,
                 ScopeOrgUnitId = m.PrimaryOrgUnitId,
                 TenantId = m.TenantId ?? Guid.Empty,
                 PasswordHash = "EXTERNAL_KEYCLOAK",
                 IsActive = true,
-                IdpProvisioningStatus = IdpProvisioningStatuses.Pending
+                IdpProvisioningStatus = m.ProvisionIdentity == false ? IdpProvisioningStatuses.Deferred : IdpProvisioningStatuses.Pending
             };
             db.AuthUsers.Add(login);
             await db.SaveChangesAsync(context.CancellationToken);
@@ -60,26 +66,13 @@ public class EmployeeCreatedConsumer(
             return;
         }
 
-        var transaction = db.Database.CurrentTransaction;
-        var useSavepoint = transaction is { SupportsSavepoints: true };
-        if (useSavepoint)
-            await transaction!.CreateSavepointAsync(Savepoint, context.CancellationToken);
+        if (m.ProvisionIdentity == false)
+            return;
+        // A login deferred until now never reached Keycloak: it takes the unit he is hired to, as a new one does.
+        if (login.IdpProvisioningStatus == IdpProvisioningStatuses.Deferred && string.IsNullOrWhiteSpace(login.KeycloakUserId))
+            login.ScopeOrgUnitId = m.PrimaryOrgUnitId ?? login.ScopeOrgUnitId;
 
-        try
-        {
-            await provisioning.EnsureAsync(login, m.FullName, context.CancellationToken);
-            await db.SaveChangesAsync(context.CancellationToken);
-        }
-        catch (Exception ex) when (!MessagingFaults.ShouldRetry(ex, context))
-        {
-            if (useSavepoint)
-                await transaction!.RollbackToSavepointAsync(Savepoint, context.CancellationToken);
-            var loginId = login.Id;
-            db.ChangeTracker.Clear();
-            var saved = await db.AuthUsers.FirstAsync(u => u.Id == loginId, context.CancellationToken);
-            IdentityProvisioningService.MarkFailed(saved, ex);
-            await db.SaveChangesAsync(context.CancellationToken);
-            logger.LogWarning(ex, "Keycloak provisioning failed for local login {LoginId}; saved as Failed for a retry.", loginId);
-        }
+        await IdentityProvisioningStep.RunAsync(context, db, logger, login.Id,
+            () => provisioning.EnsureAsync(login, m.FullName, context.CancellationToken));
     }
 }

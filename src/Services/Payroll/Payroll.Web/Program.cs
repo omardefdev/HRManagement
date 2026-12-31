@@ -13,6 +13,7 @@ using HRManagement.ServiceDefaults.NationalScope;
 using HRManagement.ServiceDefaults.LegalControl;
 using HRManagement.ServiceDefaults.ModuleCatalog;
 using HRManagement.ServiceDefaults.NoFork;
+using HRManagement.ServiceDefaults.Privacy;
 using HRManagement.ServiceDefaults.ProgramGovernance;
 using HRManagement.ServiceDefaults.Ownership;
 using HRManagement.ServiceDefaults.ValueKpi;
@@ -94,7 +95,7 @@ builder.AddArcCriticality();
 builder.AddArcReference();
 builder.AddHrLocalization();
 
-builder.Services.AddHrQuestPdfDocuments();
+builder.Services.AddHrQuestPdfDocuments(builder.Configuration["Organization:Name"]);
 builder.Services.AddControllersWithViews()
     .AddHrModuleAuthorizeFilter(HrManagementPolicies.ModulePayroll, HrManagementPolicies.PayrollWrite)
     // PLAN-53 (§2 rule 3): the branch scope of the salary change requests and of the pay profiles (a foreign id is 404 before the action).
@@ -119,6 +120,8 @@ builder.Services.AddDbContext<PayrollDbContext>((sp, options) =>
                sp.GetRequiredService<NpgsqlTenantSessionInterceptor>()));
 builder.Services.AddScoped<DbContext>(sp => sp.GetRequiredService<PayrollDbContext>());
 
+// PLAN-82 (P-5): what an uploaded row holds is protected text until its batch ends.
+builder.Services.AddHrPiiFieldEncryption();
 builder.Services.AddPayrollInfrastructure(builder.Configuration);
 // PLAN-53 (P-7): applies the scheduled salary changes that are due (one replica per cycle, every agency under its own tenant).
 builder.Services.AddHostedService<Payroll.Infrastructure.Services.PayProfileChangeActivationJob>();

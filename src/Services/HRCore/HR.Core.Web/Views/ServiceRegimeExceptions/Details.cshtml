@@ -1,0 +1,70 @@
+@using HR.Core.Domain.Entities
+@model RegimeExceptionPage
+@{
+    var row = Model.Row;
+    var item = row.Exception;
+    ViewData["Title"] = "استثناء نظام خدمة";
+    var isArticle159 = item.ExceptionType == ServiceRegimeExceptionType.Article159Conflict;
+}
+<div class="card">
+    <div class="card-header"><h3 class="card-title mb-0">@item.Employee?.FullName — @Html.HrEnumDisplay(item.ExceptionType)</h3></div>
+    <div class="card-body">
+        <dl class="row mb-0">
+            <dt class="col-sm-3">المصدر</dt><dd class="col-sm-9">@Html.HrEnumDisplay(item.SourceContext)</dd>
+            <dt class="col-sm-3">المرجع القانوني</dt><dd class="col-sm-9">@(Model.LegalSource ?? "—")</dd>
+            <dt class="col-sm-3">السبب</dt><dd class="col-sm-9">@item.Reason</dd>
+            <dt class="col-sm-3">التاريخ</dt><dd class="col-sm-9">@Html.HrDate(item.CreatedAt)</dd>
+        </dl>
+        @if (!string.IsNullOrEmpty(item.ConflictingEntitlementsJson))
+        {
+            <partial name="_TechnicalJson" model="@(new HRManagement.Web.Shared.Models.TechnicalJsonModel(item.ConflictingEntitlementsJson, "عرض تقني: التعارض المسجّل"))" />
+        }
+    </div>
+</div>
+@if (isArticle159)
+{
+    <div class="card">
+        <div class="card-header"><h3 class="card-title mb-0">قرار المادة 159</h3></div>
+        <form asp-action="ResolveArticle159" asp-route-id="@item.Id" method="post">
+            @Html.AntiForgeryToken()
+            <div class="card-body">
+                <p class="text-muted">يُسجَّل القرار وملاحظته هنا. تغيير نظام الخدمة نفسه يُطلب من صفحة الموظف ويعتمده شخص آخر.</p>
+                <div class="mb-3">
+                    <label for="legalDecisionId" class="form-label">قرار الاستثناء</label>
+                    <select id="legalDecisionId" name="legalDecisionId" class="form-select" asp-items="Model.LegalDecisions" required></select>
+                </div>
+                <div class="mb-3">
+                    <label for="conflictNotes" class="form-label">ملاحظات المادة 159</label>
+                    <textarea id="conflictNotes" name="conflictNotes" class="form-control" rows="2" maxlength="1000"></textarea>
+                </div>
+                <div class="mb-3">
+                    <label for="article159Resolution" class="form-label">ملاحظة الحل</label>
+                    <textarea id="article159Resolution" name="resolution" class="form-control" rows="2" maxlength="500" required></textarea>
+                </div>
+            </div>
+            <div class="card-footer"><button type="submit" class="btn btn-primary">تسجيل القرار</button></div>
+        </form>
+    </div>
+}
+@if (row.CanDismiss)
+{
+    <div class="card">
+        <div class="card-header"><h3 class="card-title mb-0">إغلاق الاستثناء</h3></div>
+        <form asp-action="Dismiss" asp-route-id="@item.Id" method="post" data-hr-confirm="يُغلق الاستثناء ولا يعود إلى القائمة." data-hr-confirm-title="إغلاق الاستثناء">
+            @Html.AntiForgeryToken()
+            <div class="card-body">
+                <label for="dismissResolution" class="form-label">سبب الإغلاق</label>
+                <textarea id="dismissResolution" name="resolution" class="form-control" rows="2" maxlength="500" required></textarea>
+            </div>
+            <div class="card-footer"><button type="submit" class="btn btn-outline-danger">إغلاق</button></div>
+        </form>
+    </div>
+}
+else
+{
+    <div class="alert alert-info">
+        الموظف بلا نظام خدمة: لا يُغلق استثناؤه، بل ينتهي باعتماد نظامه.
+        @if (row.CanPropose) { <a asp-controller="ServiceRegimeRequests" asp-action="Create" asp-route-employeeIds="@item.EmployeeId">اقتراح نظام</a> }
+    </div>
+}
+<a asp-action="Index" class="btn btn-secondary">العودة إلى القائمة</a>

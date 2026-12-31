@@ -1,130 +1,90 @@
-using System.Security.Claims;
 using HR.Core.Domain.Entities;
+using HR.Core.Infrastructure.Data;
 using HR.Core.Infrastructure.Services.Legal;
+using HR.Core.Web.ViewModels;
 using HRManagement.ServiceDefaults;
 using HRManagement.SharedKernel.Legal;
+using HRManagement.SharedKernel.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.EntityFrameworkCore;
 
 namespace HR.Core.Web.Controllers;
 
+/// <summary>
+/// The open exceptions of the service regime: who has none, and the conflicts of article 159. PLAN-82 (P-10): nobody sets a regime here; it is
+/// proposed and decided by two people (<see cref="ServiceRegimeRequestsController"/>), and the exception stays open until the decision.
+/// </summary>
 [Authorize(Policy = HrManagementPolicies.HrCoreReadOnly)]
 [OrgScoped(typeof(ServiceRegimeException))]
 public class ServiceRegimeExceptionsController(
-    ServiceRegimeExceptionService exceptionService,
-    IServiceRegimeProvider regimeProvider,
-    ILegislationRegisterProvider legislationProvider) : Controller
+    HRCoreDbContext db, ServiceRegimeExceptionService exceptions, ILegislationRegisterProvider legislation) : Controller
 {
-    public async Task<IActionResult> Index(ServiceRegimeExceptionType? filter)
+    public async Task<IActionResult> Index(RegimeExceptionFilter filter, CancellationToken ct)
     {
-        var items = await exceptionService.ListOpenAsync(filter, scope: await HttpContext.GetOrgScopeAsync());
-        var legalLabels = new Dictionary<string, string>();
-        foreach (var legalSourceId in items.Select(i => i.LegalSourceId).Where(id => !string.IsNullOrWhiteSpace(id)).Distinct())
+        filter.NormalizePaging();
+        // PLAN-52 (P0 finding): a restricted user lists his scope's exceptions only.
+        var open = await db.ServiceRegimeExceptions.AsNoTracking()
+            .Where(e => e.Status == ServiceRegimeExceptionStatus.Open).InOrgScopeAsync(HttpContext, db);
+        if (filter.Kind is { } kind)
+            open = open.Where(e => e.ExceptionType == kind);
+        if (!string.IsNullOrWhiteSpace(filter.SearchTerm))
         {
-            var source = await legislationProvider.GetByIdAsync(legalSourceId!);
-            legalLabels[legalSourceId!] = source?.DisplayLabel ?? legalSourceId!;
+            var term = filter.SearchTerm.Trim();
+            open = open.Where(e => e.Employee!.FullName.Contains(term));
         }
 
-        ViewBag.LegalSourceLabels = legalLabels;
-        ViewBag.RegimeOptions = new SelectList(
-            (await regimeProvider.ListActiveAsync()).Select(r => new { r.LegalRegimeId, Label = r.DisplayLabel }),
-            "LegalRegimeId",
-            "Label");
-        ViewBag.LegalDecisionOptions = new SelectList(
-            LegalDecisionRegisterProvider.ListAll().Select(d => new { d.DecisionId, Label = $"{d.DecisionId} — {d.OfficialSource}" }),
-            "DecisionId",
-            "Label");
-        ViewBag.Filter = filter;
-        return View(items);
+        if (filter.AwaitingProposal)
+            open = open.Where(e => e.ExceptionType == ServiceRegimeExceptionType.UnclassifiedRegime
+                && db.EmploymentRecords.Any(r => r.EmployeeId == e.EmployeeId && r.EndDate == null && r.LegalRegimeId == null)
+                && !db.EmployeeRegimeClassificationRequests.Any(r => r.EmployeeId == e.EmployeeId && r.Status == RegimeRequestStatus.Pending));
+        var page = await Rows(open.OrderByDescending(e => e.CreatedAt).ThenBy(e => e.Id)).ToPaginatedListAsync(filter.Page, filter.PageSize, ct);
+
+        var sources = new Dictionary<string, string>();
+        foreach (var id in page.Items.Select(r => r.Exception.LegalSourceId).OfType<string>().Distinct())
+            sources[id] = await LegalSourceAsync(id, ct) ?? id;
+        var requests = await db.EmployeeRegimeClassificationRequests.AsNoTracking().InOrgScopeAsync(HttpContext, db);
+        return View(new RegimeExceptionListPage(filter, page, sources, await requests.CountAsync(r => r.Status == RegimeRequestStatus.Pending, ct)));
     }
+
+    /// <summary>One exception, with what can be done about it.</summary>
+    public async Task<IActionResult> Details(Guid id, CancellationToken ct)
+    {
+        var row = await Rows(db.ServiceRegimeExceptions.AsNoTracking().Where(e => e.Id == id && e.Status == ServiceRegimeExceptionStatus.Open))
+            .FirstOrDefaultAsync(ct);
+        if (row is null)
+            return NotFound();
+        return View(new RegimeExceptionPage(row, await LegalSourceAsync(row.Exception.LegalSourceId, ct), new SelectList(
+            LegalDecisionRegisterProvider.ListAll().Select(d => new { d.DecisionId, Label = $"{d.DecisionId} — {d.OfficialSource}" }), "DecisionId", "Label")));
+    }
+
+    /// <summary>The decision and the note of a conflict of article 159. It changes no regime: that is a request.</summary>
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [Authorize(Policy = HrManagementPolicies.HrCoreWrite)]
+    public async Task<IActionResult> ResolveArticle159(Guid id, string legalDecisionId, string resolution, string? conflictNotes, CancellationToken ct) =>
+        Answer(id, await exceptions.ResolveArticle159Async(id, legalDecisionId, resolution, ServerAssignedIdentity.ResolveActorEmployeeId(User), conflictNotes, ct),
+            "سُجّل قرار المادة 159.");
 
     [HttpPost]
     [ValidateAntiForgeryToken]
     [Authorize(Policy = HrManagementPolicies.HrCoreWrite)]
-    public async Task<IActionResult> Resolve(
-        Guid id,
-        string resolvedRegimeId,
-        string transitionDecisionRef,
-        DateTime effectiveFrom,
-        string? conditionCode,
-        string resolution,
-        string? conflictNotes = null,
-        string? legalDecisionId = null)
+    public async Task<IActionResult> Dismiss(Guid id, string resolution, CancellationToken ct) =>
+        Answer(id, await exceptions.DismissAsync(id, resolution, ServerAssignedIdentity.ResolveActorEmployeeId(User), ct), "أُغلق الاستثناء.");
+
+    private RedirectToActionResult Answer(Guid id, string? refusal, string done)
     {
-        var error = await exceptionService.ResolveAsync(
-            id,
-            resolvedRegimeId,
-            transitionDecisionRef,
-            effectiveFrom,
-            conditionCode,
-            resolution,
-            ParseUserId(User),
-            conflictNotes);
-
-        if (error is not null)
-        {
-            TempData["Error"] = error;
-            return RedirectToAction(nameof(Index));
-        }
-
-        TempData["Success"] = "تم حل استثناء نظام الخدمة وتطبيق الانتقال.";
-        return RedirectToAction(nameof(Index));
+        TempData[refusal is null ? "Success" : "Error"] = refusal ?? done;
+        return refusal is null ? RedirectToAction(nameof(Index)) : RedirectToAction(nameof(Details), new { id });
     }
 
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    [Authorize(Policy = HrManagementPolicies.HrCoreWrite)]
-    public async Task<IActionResult> ResolveArticle159(
-        Guid id,
-        string legalDecisionId,
-        string resolution,
-        string? conflictNotes = null,
-        string? resolvedRegimeId = null,
-        string? transitionDecisionRef = null,
-        DateTime? effectiveFrom = null,
-        string? conditionCode = null)
-    {
-        var error = await exceptionService.ResolveArticle159Async(
-            id,
-            legalDecisionId,
-            resolution,
-            ParseUserId(User),
-            conflictNotes,
-            resolvedRegimeId,
-            transitionDecisionRef,
-            effectiveFrom,
-            conditionCode);
+    private IQueryable<RegimeExceptionRow> Rows(IQueryable<ServiceRegimeException> source) =>
+        source.Include(e => e.Employee).Select(e => new RegimeExceptionRow(
+            e,
+            db.EmploymentRecords.Any(r => r.EmployeeId == e.EmployeeId && r.EndDate == null && r.LegalRegimeId == null),
+            db.EmployeeRegimeClassificationRequests.Any(r => r.EmployeeId == e.EmployeeId && r.Status == RegimeRequestStatus.Pending)));
 
-        if (error is not null)
-        {
-            TempData["Error"] = error;
-            return RedirectToAction(nameof(Index), new { filter = ServiceRegimeExceptionType.Article159Conflict });
-        }
-
-        TempData["Success"] = "تم حل استثناء المادة 159.";
-        return RedirectToAction(nameof(Index), new { filter = ServiceRegimeExceptionType.Article159Conflict });
-    }
-
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    [Authorize(Policy = HrManagementPolicies.HrCoreWrite)]
-    public async Task<IActionResult> Dismiss(Guid id, string resolution)
-    {
-        var error = await exceptionService.DismissAsync(id, resolution, ParseUserId(User));
-        if (error is not null)
-        {
-            TempData["Error"] = error;
-            return RedirectToAction(nameof(Index));
-        }
-
-        TempData["Success"] = "تم رفض/إغلاق الاستثناء.";
-        return RedirectToAction(nameof(Index));
-    }
-
-    private static Guid? ParseUserId(ClaimsPrincipal user)
-    {
-        var v = user.FindFirstValue(ClaimTypes.NameIdentifier) ?? user.FindFirstValue("sub");
-        return Guid.TryParse(v, out var g) ? g : null;
-    }
+    private async Task<string?> LegalSourceAsync(string? id, CancellationToken ct) =>
+        id is null ? null : (await legislation.GetByIdAsync(id, ct))?.DisplayLabel ?? id;
 }

@@ -189,7 +189,7 @@ public class SoDPolicyIntegrationTests
             TempData = TempData(http)
         };
 
-        var result = await controller.Edit(target, true, [privileged.Id], secondApproverId: null);
+        var result = await controller.Edit(target, true, [privileged.Id], secondApproverName: null);
         Assert.IsType<ViewResult>(result);
         Assert.Contains("ثانٍ", controller.TempData["Error"]?.ToString() ?? "");
     }

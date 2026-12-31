@@ -16,7 +16,8 @@ namespace Auth.Directory.Web.Controllers;
 [Route("api/auth-directory/admin")]
 [Authorize(Policy = HrManagementPolicies.AuthDirectoryLeaverReconcile)]
 [OrgScopeCentralOnly("identity lifecycle: the agency's logins and their Keycloak users")]
-public class IdentityAdminController(IdentityLeaverReconciler reconciler, IdentityDriftQuery drift) : ControllerBase
+public class IdentityAdminController(
+    IdentityLeaverReconciler reconciler, IdentityDriftQuery drift, IdentityProvisioningBatches batches, LoginDirectory logins) : ControllerBase
 {
     /// <summary>The token the reconciliation's POST validates.</summary>
     [HttpGet("antiforgery")]
@@ -29,6 +30,19 @@ public class IdentityAdminController(IdentityLeaverReconciler reconciler, Identi
     [ValidateAntiForgeryToken]
     public async Task<ActionResult<LeaverReconcileSummary>> LeaverReconcile(CancellationToken ct) =>
         Ok(await reconciler.RunAsync(User.Identity?.Name, ct));
+
+    /// <summary>
+    /// PLAN-82 (P-9): «تزويد الحسابات» for the logins named, or for all a filter finds; what the page does. 409 with the reason when nothing
+    /// was started.
+    /// </summary>
+    [Authorize(Policy = HrManagementPolicies.AuthDirectoryWrite)]
+    [HttpPost("provision-batch")]
+    [ValidateAntiForgeryToken]
+    public async Task<ActionResult<ProvisioningStart>> ProvisionBatch([FromBody] LoginChoice choice, CancellationToken ct)
+    {
+        var started = await batches.StartAsync(await logins.ChosenAsync(choice, ct), ServerAssignedIdentity.ResolveActorEmployeeId(User), ct);
+        return started.Refusal is null ? Ok(started) : Conflict(started);
+    }
 
     /// <summary>The identity drift, read-only.</summary>
     [HttpGet("identity-drift")]

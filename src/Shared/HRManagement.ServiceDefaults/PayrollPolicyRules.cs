@@ -27,6 +27,9 @@ public static class PayrollPolicyRules
     /// <summary>PLAN-56 (D-PAY-18): who may cancel a run at all: the processing or the approval role (or hr-admin).</summary>
     public static bool CanCancelRun(ClaimsPrincipal user) => CanProcess(user) || CanApprove(user);
 
+    /// <summary>PLAN-82 (P-7): who sees the files of salaries and accounts: who uploads one, and who applies it.</summary>
+    public static bool CanImport(ClaimsPrincipal user) => CanProcess(user) || CanApprove(user);
+
     public static bool CanChangeMasterData(ClaimsPrincipal user, IConfiguration? configuration) =>
         ConfiguredRolesHandler.IsSatisfied(user, configuration, MasterData);
 

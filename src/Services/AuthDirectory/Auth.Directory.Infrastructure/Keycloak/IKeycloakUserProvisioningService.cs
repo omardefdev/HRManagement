@@ -71,6 +71,12 @@ public interface IKeycloakUserProvisioningService
     /// as without it.
     /// </summary>
     Task<KeycloakCall<bool>> AttributeVisibleToAdminAsync(string attribute, CancellationToken ct = default);
+
+    /// <summary>PLAN-82 (P-9): whether Keycloak holds a password for the user (its credentials' kinds are read, never a value).</summary>
+    Task<KeycloakCall<bool>> HasPasswordAsync(string keycloakUserId, CancellationToken ct = default);
+
+    /// <summary>PLAN-82 (P-9): sets a password that Keycloak asks the user to replace at his next sign-in. Written to no log.</summary>
+    Task<KeycloakProvisionResult> SetTemporaryPasswordAsync(string keycloakUserId, string password, CancellationToken ct = default);
 }
 
 /// <summary>PLAN-62: what a Keycloak call came to.</summary>
@@ -128,8 +134,12 @@ public sealed record KeycloakCall<T>(KeycloakProvisionResult Result, T? Value)
 /// <summary>The part of a Keycloak user the lifecycle reads.</summary>
 /// <summary>A realm user; <paramref name="ServiceAccountClientId"/> is Keycloak's <c>serviceAccountClientLink</c> (set for a client's service account only).</summary>
 public sealed record KeycloakUserInfo(
-    string Id, string Username, bool Enabled, IReadOnlyDictionary<string, string[]> Attributes, string? ServiceAccountClientId = null)
+    string Id, string Username, bool Enabled, IReadOnlyDictionary<string, string[]> Attributes, string? ServiceAccountClientId = null,
+    IReadOnlyList<string>? RequiredActions = null)
 {
+    /// <summary>Keycloak still waits for the user to choose a password of his own.</summary>
+    public bool MustChoosePassword => RequiredActions?.Contains("UPDATE_PASSWORD", StringComparer.OrdinalIgnoreCase) == true;
+
     /// <summary>The service account of a client, by Keycloak's own link, never by the user's name.</summary>
     public bool IsServiceAccount => !string.IsNullOrEmpty(ServiceAccountClientId);
 

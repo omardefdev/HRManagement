@@ -97,7 +97,8 @@ public class AcLva71LeaveBalancesTests
                 ["Gender"] = "Male",
                 ["MaritalStatus"] = "Single",
                 ["PrimaryOrgUnitId"] = Hq.ToString("D"),
-                ["HireDate"] = Iso(hireDate)
+                ["HireDate"] = Iso(hireDate),
+                ["LegalRegimeId"] = "law50"
             });
         var id = Regex.Match(created.Location ?? "", @"/Employees/Details/([0-9a-fA-F-]{36})");
         Assert.True(id.Success, $"Employees/Create did not redirect to the new employee: {(int)created.Status} {created.Alerts}");

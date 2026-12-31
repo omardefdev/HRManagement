@@ -36,6 +36,10 @@ public enum PayProfileChangeSource
     Transfer = 4,
     [Display(Name = "تصحيح")]
     Correction = 5,
+
+    /// <summary>PLAN-82 (P-7): the first salary of an employee an agency brought in from its file, from the day he got his grade.</summary>
+    [Display(Name = "استيراد الجهة")]
+    Migration = 6,
 }
 
 /// <summary>PLAN-53: the states of a salary change request. Open = <see cref="PendingApproval"/> or <see cref="Scheduled"/> (D-53-3).</summary>

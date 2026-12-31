@@ -99,6 +99,13 @@ h1, h2, h3, h4, h5, h6,
     margin: 0;
 }
 
+/* PLAN-82: the agency's logo, in the sidebar and in the gateway's header. */
+.hr-brand-logo {
+    max-height: 2rem;
+    max-width: 4rem;
+    object-fit: contain;
+}
+
 .app-sidebar .brand-link .brand-text {
     color: var(--sy-white) !important;
     display: block;
@@ -916,6 +923,8 @@ button:focus:not(:focus-visible) {
         margin: 0 !important;
         padding: 0 !important;
     }
+    /* PLAN-82 (P-9): a card is cut out and handed to one person, so no page ends inside it. */
+    .hr-print-card { break-inside: avoid; }
 }
 
 /* ------------------------------------------------------------------------------------------------------------------

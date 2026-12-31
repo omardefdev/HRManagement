@@ -58,6 +58,8 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+# The limit of a stage's step counts from here: see Get-AcceptanceWaitDeadline.
+$startedUtc = (Get-Date).ToUniversalTime()
 if ([string]::IsNullOrWhiteSpace($RepoRoot)) { $RepoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot) }
 Set-Location $RepoRoot
 $scripts = Join-Path $RepoRoot "scripts"
@@ -341,18 +343,16 @@ function Use-Stack {
     }
 }
 
-# AC-QA-34 reads the results of the CI job of the same commit, which runs beside this job.
+# AC-QA-34 reads the results of the CI job of the same commit, which runs beside this job. The wait keeps 20 minutes of the stage's
+# limit for the classes that come after it (17m38s on PR #89's run) and stops early when the CI job ended without the artifact.
 function Get-CiJobResults {
     if (-not $inCi) { return }
     Measure-Step "Wait for the results of the CI job" {
         $repo = $env:GITHUB_REPOSITORY
-        $found = $false
-        for ($i = 1; $i -le 120; $i++) {
-            $names = gh api "repos/$repo/actions/runs/$env:GITHUB_RUN_ID/artifacts" --jq '.artifacts[].name'
-            if (@($names) -contains "test-results") { $found = $true; break }
-            Start-Sleep -Seconds 30
-        }
-        if (-not $found) { Write-Host "::warning::The CI job left no test-results artifact; AC-QA-34 will report it."; return }
+        $deadline = Get-AcceptanceWaitDeadline -StartedUtc $startedUtc -LimitMinutes $env:ACCEPTANCE_STAGE_TIMEOUT_MINUTES -ReserveMinutes 20
+        $outcome = Wait-AcceptanceRunArtifact -Name "test-results" -Job "CI" -DeadlineUtc $deadline
+        if ($outcome -eq "ended") { Write-Host "::warning::The CI job left no test-results artifact; AC-QA-34 will report it."; return }
+        if ($outcome -eq "late") { Write-Host "::warning::The CI job was still running when this stage had to stop waiting for it; AC-QA-34 will report it."; return }
         $download = Join-Path (Join-Path (Join-Path $RepoRoot "artifacts") "ci-local") "download"
         gh run download $env:GITHUB_RUN_ID --repo $repo --name test-results --dir $download
         if ($LASTEXITCODE -ne 0) { throw "Could not download the test-results artifact." }
@@ -368,23 +368,24 @@ function Get-CiJobResults {
 }
 
 # PLAN-66: the results of other stage jobs of this run. Stage jobs upload them as acceptance-stage-<name>; a job that needs them
-# waits here while they run, with its stack already up. A stage that ended without a result stops the wait: nothing will come.
+# waits here while they run, with its stack already up. A stage that ended without a result stops the wait: nothing will come. One
+# deadline holds for all the names, and it is this stage's own limit less 5 minutes for its class, the scan and the guard (about 2),
+# so the wait lasts as long as the slowest stage may: Qa066StageWaitTests keeps the limits of ci.yml that far apart. -NoWait looks once,
+# for the merge, which starts when every stage job is over.
 function Get-StageResults {
-    param([Parameter(Mandatory)][string[]]$Names, [int]$Attempts = 120, [switch]$Optional)
+    param([Parameter(Mandatory)][string[]]$Names, [switch]$NoWait, [switch]$Optional)
     if (-not $inCi) { return }
     $repo = $env:GITHUB_REPOSITORY
+    $deadline = if ($NoWait) { [datetime]::MinValue } else { Get-AcceptanceWaitDeadline -StartedUtc $startedUtc -LimitMinutes $env:ACCEPTANCE_STAGE_TIMEOUT_MINUTES -ReserveMinutes 5 }
     foreach ($name in $Names) {
         $target = Join-Path $stagesDir $name
         $artifact = "acceptance-stage-$name"
-        $found = $false
-        for ($i = 1; $i -le $Attempts; $i++) {
-            $artifacts = @(gh api "repos/$repo/actions/runs/$env:GITHUB_RUN_ID/artifacts?per_page=100" --jq '.artifacts[].name')
-            if ($artifacts -contains $artifact) { $found = $true; break }
-            $ended = @(gh api "repos/$repo/actions/runs/$env:GITHUB_RUN_ID/jobs?per_page=100" --jq '.jobs[] | select(.status == "completed") | .name')
-            if ($ended -contains "Acceptance stage ($name)") { break }
-            Start-Sleep -Seconds 30
+        $outcome = Wait-AcceptanceRunArtifact -Name $artifact -Job "Acceptance stage ($name)" -DeadlineUtc $deadline
+        if ($outcome -ne "found") {
+            $reason = if ($outcome -eq "late") { "was still running when this stage had to stop waiting for it" } else { "left no result" }
+            if (-not $Optional) { [void]$jobFailures.Add("Stage ${name} $reason.") }
+            continue
         }
-        if (-not $found) { if (-not $Optional) { [void]$jobFailures.Add("Stage ${name} left no result.") }; continue }
         if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Recurse -Force }
         gh run download $env:GITHUB_RUN_ID --repo $repo --name $artifact --dir $target
         if ($LASTEXITCODE -ne 0) { [void]$jobFailures.Add("Could not download the artifact $artifact.") }
@@ -558,7 +559,7 @@ $script:stageTimings = @()
 if ($MergeStages) {
     Measure-Step "Merge the stage results" {
         $names = @(Get-AcceptanceStageJobs -ScopeFile $scopeFile | ForEach-Object { [string]$_.name })
-        Get-StageResults -Names $names -Attempts 1 -Optional
+        Get-StageResults -Names $names -NoWait -Optional
         $merged = & (Join-Path $PSScriptRoot "acceptance-merge.ps1") -RepoRoot $RepoRoot -Scope $scopePath -StagesDir $stagesDir -RunDir $runDir -SourceSha $SourceSha -CodeTree $codeTree -Limit ($limit -join ",") -Ran $ran
         foreach ($failure in @($merged.failures)) { if ($failure) { [void]$jobFailures.Add([string]$failure) } }
         $script:stageTimings = @($merged.stages)

@@ -78,6 +78,7 @@
     <Project Path="src/Services/FileStorage/File.Storage.Web/File.Storage.Web.csproj" />
   </Folder>
   <Folder Name="/src/Shared/">
+    <Project Path="src/Shared/HRManagement.Documents.Excel/HRManagement.Documents.Excel.csproj" />
     <Project Path="src/Shared/HRManagement.Documents.QuestPdf/HRManagement.Documents.QuestPdf.csproj" />
     <Project Path="src/Shared/HRManagement.FileStorage/HRManagement.FileStorage.csproj" />
     <Project Path="src/Shared/HRManagement.Integration.Abstractions/HRManagement.Integration.Abstractions.csproj" />
@@ -94,5 +95,8 @@
     <Project Path="src/Tests/HRManagement.ArchitectureTests/HRManagement.ArchitectureTests.csproj" />
     <Project Path="src/Tests/HRManagement.E2E/HRManagement.E2E.csproj" />
     <Project Path="src/Tests/HRManagement.AcceptanceTests/HRManagement.AcceptanceTests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/SyntheticAgency/SyntheticAgency.csproj" />
   </Folder>
 </Solution>

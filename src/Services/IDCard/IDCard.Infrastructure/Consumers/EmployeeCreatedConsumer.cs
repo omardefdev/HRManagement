@@ -23,6 +23,10 @@ public class EmployeeCreatedConsumer : IConsumer<IEmployeeCreated>
     public async Task Consume(ConsumeContext<IEmployeeCreated> context)
     {
         var m = context.Message;
+        // PLAN-82 (P-6): an imported employee has the card he works with; a new one is asked for by hand when he needs it.
+        if (m.ImportId is not null)
+            return;
+
         _logger.LogInformation("IDCard: EmployeeCreated EmployeeId={EmployeeId}", m.EmployeeId);
 
         // PLAN-46: a draft, a submitted or an approved request is still open; the hire adds none beside it. The request stays a draft

@@ -1,0 +1,30 @@
+@using HRManagement.SharedKernel.Imports
+@using HRManagement.ServiceDefaults
+@model ImportBatchListPage
+@{
+    ViewData["Title"] = "استيراد الرواتب والحسابات";
+    ViewData["InputName"] = "file";
+    ViewData["InputId"] = "importFile";
+    ViewData["Accept"] = ".xlsx";
+    ViewData["Required"] = true;
+    ViewData["Label"] = "ملف الرواتب والحسابات";
+    ViewData["Hint"] = "ملف Excel ‎(.xlsx)‎ — القالب بعد ملئه";
+}
+<div class="card">
+    <div class="card-header"><h3 class="card-title mb-0">رواتب موظفي الجهة وحساباتهم من ملف</h3></div>
+    <div class="card-body">
+        <p>
+            يُملأ القالب بعد إضافة الموظفين من «استيراد البيانات الأولية» في الموارد البشرية. يُفحص كل سطر بعد الرفع، ويطبّق الدفعة معتمد رواتب غير الذي رفعها.
+            يبدأ الراتب من تاريخ بداية الدرجة، ويُسجَّل الحساب بانتظار التحقق. من له ملف أجر نافذ لا يتغيّر.
+        </p>
+        <a asp-action="Template" class="btn btn-outline-primary mb-3"><i class="fas fa-file-excel"></i> تنزيل القالب</a>
+        @if (PayrollPolicyRules.CanProcess(User))
+        {
+            <form asp-action="Upload" method="post" enctype="multipart/form-data">
+                @await Html.PartialAsync("_ArabicFileInput")
+                <button type="submit" class="btn btn-primary">رفع وفحص</button>
+            </form>
+        }
+    </div>
+</div>
+@await Html.PartialAsync("_ImportBatches", Model)

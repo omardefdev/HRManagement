@@ -112,7 +112,9 @@ public sealed class IdentityLeaverReconciler(
     {
         var excluded = DirectorySyncSettings.ReconcileExcludedUsernames(configuration);
         var rows = (await db.AuthUsers.AsNoTracking()
-                .Where(u => u.EmployeeId != null && !u.IsActive && u.IdpDisabledAt == null)
+                .Where(u => u.EmployeeId != null && !u.IsActive && u.IdpDisabledAt == null
+                            // PLAN-82: a deferred login never had a Keycloak user, so his leaving left nothing open.
+                            && (u.IdpProvisioningStatus != IdpProvisioningStatuses.Deferred || u.KeycloakUserId != null))
                 .OrderBy(u => u.Username)
                 .Take(SearchFilterBase.MaxPageSize)
                 .Select(u => new { u.Id, u.Username, u.EmployeeId, u.KeycloakUserId })

@@ -38,6 +38,14 @@ internal static class EmployeeBankAccountHttp
             resource: $"BankAccount:{rowId:D}",
             detailJson: $"{{\"action\":\"{action}\"}}");
 
+    /// <summary>PLAN-82 (P-7): a bank's file confirmed. Each account it verifies has its own row in the audit log, with the verifier's name.</summary>
+    public static void AuditFile(HttpContext context, Guid batchId) =>
+        SecurityAudit.Log(
+            context,
+            SecurityAudit.EventTypes.PayrollOverride,
+            resource: $"ImportBatch:{batchId:D}",
+            detailJson: "{\"action\":\"BankFileConfirm\"}");
+
     public const string ActionRegister = "BankAccountRegister";
     public const string ActionVerify = "BankAccountVerify";
     public const string ActionReject = "BankAccountReject";

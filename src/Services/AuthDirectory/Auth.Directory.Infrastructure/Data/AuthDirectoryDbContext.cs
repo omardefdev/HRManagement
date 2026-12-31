@@ -20,6 +20,8 @@ public class AuthDirectoryDbContext : TenantAwareDbContext
     public DbSet<PermissionPolicy> PermissionPolicies => Set<PermissionPolicy>();
     public DbSet<UserRole> UserRoles => Set<UserRole>();
     public DbSet<AuthAuditLog> AuthAuditLogs => Set<AuthAuditLog>();
+    public DbSet<IdentityProvisioningBatch> IdentityProvisioningBatches => Set<IdentityProvisioningBatch>();
+    public DbSet<OrgUnitSnapshot> OrgUnitSnapshots => Set<OrgUnitSnapshot>();
     public DbSet<IntegrationMessageReceipt> IntegrationMessageReceipts => Set<IntegrationMessageReceipt>();
     public DbSet<HRManagement.SharedKernel.Entities.EntityAuditLog> AuditLogs => Set<HRManagement.SharedKernel.Entities.EntityAuditLog>();
 
@@ -31,7 +33,12 @@ public class AuthDirectoryDbContext : TenantAwareDbContext
         {
             entity.HasIndex(e => new { e.TenantId, e.Username }).IsUnique();
             entity.HasIndex(e => new { e.TenantId, e.Email }).IsUnique();
+            entity.HasIndex(e => new { e.TenantId, e.EmployeeId });
+            entity.HasIndex(e => e.IdpProvisioningBatchId);
         });
+
+        modelBuilder.Entity<DirectoryEntry>().HasIndex(e => new { e.TenantId, e.EmployeeId });
+        modelBuilder.Entity<IdentityProvisioningBatch>().HasIndex(e => new { e.TenantId, e.CreatedAt });
 
         modelBuilder.Entity<AuthToken>(entity =>
         {

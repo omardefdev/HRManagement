@@ -14,10 +14,12 @@ namespace Payroll.Application.Features.PayProfileChanges;
 public sealed record PayProfileChangeApproval(Guid DecidedBy, string? DecidedByName, string? Note);
 
 /// <summary>
-/// PLAN-55 (§3): what the activation of a contract needs from the applier, and no other source gets. A first activation finds no
+/// PLAN-55 (§3): what the activation of a contract needs from the applier. A first activation finds no
 /// profile in force (only the inactive placeholder <c>IEmployeeCreated</c> wrote, or none), so the version starts from the employee's
 /// latest profile, or is the first one. PAY-029 stays as it is: with no salary known the activation proposes nothing and still makes
-/// its (unpriced) version, which <see cref="FirstVersionIsActive"/> says is active or not.
+/// its (unpriced) version, which <see cref="FirstVersionIsActive"/> says is active or not. One other source gets these terms: the file an
+/// agency is brought in with (PLAN-82, <see cref="PayProfileChangeSource.Migration"/>), which must give a salary and a grade and never
+/// touches a profile in force.
 /// </summary>
 /// <param name="FirstVersionIsActive">Whether the version is active when no profile was in force (PAY-029: false for an unpriced
 /// profile under <c>Payroll:RequireBaseSalaryOnActivation</c>). Over a profile in force the new version is always active.</param>
@@ -116,6 +118,15 @@ public interface IPayProfileChangeApplier
     /// </summary>
     [StagesOutboxMessages]
     Task<PayProfileChangeStaged> StageSystemChangeAsync(PayProfileSystemChange change, CancellationToken ct = default);
+
+    /// <summary>
+    /// PLAN-82 (P-7): the first salary of an imported employee (<see cref="PayProfileChangeSource.Migration"/>), staged and <b>not</b> saved, on
+    /// the terms of a first activation: the version starts from his placeholder and takes its unit and regime. Refused without a salary and a
+    /// grade, and for an employee who has a profile in force.
+    /// </summary>
+    [StagesOutboxMessages]
+    Task<PayProfileChangeStaged> StageMigrationAsync(
+        Guid employeeId, decimal baseSalary, Guid payGradeId, DateOnly effectiveFrom, string sourceReference, CancellationToken ct = default);
 }
 
 public sealed class PayProfileChangeApplier(
@@ -272,6 +283,15 @@ public sealed class PayProfileChangeApplier(
         return StageAsync(change, null, ct);
     }
 
+    [StagesOutboxMessages]
+    public Task<PayProfileChangeStaged> StageMigrationAsync(
+        Guid employeeId, decimal baseSalary, Guid payGradeId, DateOnly effectiveFrom, string sourceReference, CancellationToken ct = default) =>
+        StageAsync(
+            new PayProfileSystemChange(
+                employeeId, PayProfileChangeKind.BaseSalaryAndGrade, PayProfileChangeSource.Migration, sourceReference, baseSalary, payGradeId, effectiveFrom),
+            new PayProfileContractActivation(FirstVersionIsActive: true, sourceReference),
+            ct);
+
     /// <summary>
     /// The system change, staged and unsaved: validated, the request row made (applied at once), the open requests superseded, the version
     /// staged and <c>IPayProfileChangeApplied</c> staged. A refusal stages nothing.
@@ -284,8 +304,11 @@ public sealed class PayProfileChangeApplier(
 
         if (!PayProfileChangeRequest.IsAutomatic(source))
             return Refused(PayProfileChangeResult.Fail(PayProfileChangeFailure.Invalid, PayProfileChangeMessages.AutomaticSourceOnly));
-        if (activation is not null && source != PayProfileChangeSource.ContractActivated)
+        if (activation is not null && source is not (PayProfileChangeSource.ContractActivated or PayProfileChangeSource.Migration))
             return Refused(PayProfileChangeResult.Fail(PayProfileChangeFailure.Invalid, PayProfileChangeMessages.ActivationTermsForContractOnly));
+        if (source == PayProfileChangeSource.Migration
+            && (activation is null || kind != PayProfileChangeKind.BaseSalaryAndGrade || proposedBaseSalary is null || proposedPayGradeId is null))
+            return Refused(PayProfileChangeResult.Fail(PayProfileChangeFailure.Invalid, PayProfileChangeMessages.MigrationNeedsSalaryAndGrade));
         if (sourceReference is { Length: > PayProfileChangeRequest.SourceReferenceMaxLength })
             return Refused(PayProfileChangeResult.Fail(PayProfileChangeFailure.Invalid, PayProfileChangeMessages.SourceReferenceTooLong));
 
@@ -326,6 +349,8 @@ public sealed class PayProfileChangeApplier(
         }
 
         var profile = profiles.FirstOrDefault(p => p.IsActive);
+        if (source == PayProfileChangeSource.Migration && profile is not null)
+            return Refused(PayProfileChangeResult.Fail(PayProfileChangeFailure.Conflict, PayProfileChangeMessages.MigrationOverProfile));
         var startsFrom = EmployeePayProfileVersioning.PreviousOf(profiles);
         var now = calendar.UtcNow;
         var request = new PayProfileChangeRequest

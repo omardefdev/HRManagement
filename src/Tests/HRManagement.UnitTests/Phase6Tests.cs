@@ -266,13 +266,15 @@ public class Phase6_EventSchemaTests
     }
 
     [Fact]
-    public void IEmployeeCreated_SchemaVersion_Is7()
+    public void IEmployeeCreated_SchemaVersion_Is8()
     {
         // v6 adds LegalRegimeId + PayrollRegimeCode on the hire fan-out event; v7 (PLAN-71) the optional ServiceStartDate, which a
-        // publisher that does not set it leaves empty.
+        // publisher that does not set it leaves empty; v8 (PLAN-82) the optional ImportId and ProvisionIdentity, empty in the same way.
         var e = new EmployeeCreatedStub();
-        Assert.Equal(7, ((HRManagement.MessageContracts.Events.IEmployeeCreated)e).SchemaVersion);
+        Assert.Equal(8, ((HRManagement.MessageContracts.Events.IEmployeeCreated)e).SchemaVersion);
         Assert.Null(((HRManagement.MessageContracts.Events.IEmployeeCreated)e).ServiceStartDate);
+        Assert.Null(((HRManagement.MessageContracts.Events.IEmployeeCreated)e).ImportId);
+        Assert.Null(((HRManagement.MessageContracts.Events.IEmployeeCreated)e).ProvisionIdentity);
     }
 
     private class PayrollProcessedStub : HRManagement.MessageContracts.Events.IPayrollProcessed

@@ -12,6 +12,7 @@
     "directory.sync": { "description": "Auth.Directory synchronization (S2S)", "audiences": ["api-auth-directory"] },
     "evidence.ingest": { "description": "Gateway evidence ingestion (S2S)", "audiences": ["hr-gateway-client"], "note": "CI evidence publishing; no service client requests it" },
     "hr-contracts.lookup": { "description": "HR.Movements reads whether an employee has an open separation record in HR.Contracts (S2S, PLAN-72)", "audiences": ["api-hr-contracts"] },
+    "payroll.agency-import.read": { "description": "HR.Core reads which employees and units of an imported batch Payroll holds, in numbers (S2S, PLAN-82)", "audiences": ["api-payroll"] },
     "payroll.movement-preview": { "description": "HR.Movements reads Payroll's estimate of a transfer's pay effect and the grades in force, before the approval (S2S, PLAN-73)", "audiences": ["api-payroll"] }
   },
   "endpoints": {
@@ -120,6 +121,16 @@
       "controller": "src/Services/Payroll/Payroll.Web/Controllers/PayGradeLookupInternalController.cs",
       "serverPolicies": ["ServicePolicies.PayrollGradeLookup"], "scope": "payroll.grades.read"
     },
+    "payroll.agency-import.presence": {
+      "target": "payroll-web", "method": "POST", "path": "/api/internal/agency-import/presence",
+      "controller": "src/Services/Payroll/Payroll.Web/Controllers/AgencyImportInternalController.cs",
+      "serverPolicies": ["ServicePolicies.PayrollAgencyImportS2S"], "scope": "payroll.agency-import.read"
+    },
+    "hr-contracts.agency-import.presence": {
+      "target": "hr-contracts-web", "method": "POST", "path": "/api/internal/agency-import/presence",
+      "controller": "src/Services/HRContracts/HR.Contracts.Web/Controllers/AgencyImportInternalController.cs",
+      "serverPolicies": ["ServicePolicies.ContractsAgencyImportS2S"], "scope": "hr-contracts.lookup"
+    },
     "payroll.movement-pay-preview": {
       "target": "payroll-web", "method": "GET", "path": "/api/internal/movement-pay-preview",
       "controller": "src/Services/Payroll/Payroll.Web/Controllers/MovementPayPreviewInternalController.cs",
@@ -162,6 +173,7 @@
     "AddHrCoreAgencyDirectory": { "definedIn": "src/Shared/HRManagement.ServiceDefaults/Tenancy/KnownTenants.cs", "urlKeys": ["Integration__HrCoreBaseUrl"] },
     "AddHrFileReferenceClient": { "definedIn": "src/Shared/HRManagement.ServiceDefaults/FileReferenceClient.cs", "urlKeys": ["Integration__FileStorageBaseUrl"] },
     "AddPayrollGradeLookup": { "definedIn": "src/Services/HRCore/HR.Core.Infrastructure/Integration/PayrollGradeLookup.cs", "urlKeys": ["Integration__PayrollBaseUrl"] },
+    "AddAgencyPresenceClient": { "definedIn": "src/Services/HRCore/HR.Core.Infrastructure/Integration/AgencyPresenceClient.cs", "urlKeys": ["Integration__PayrollBaseUrl", "Integration__HrContractsBaseUrl"] },
     "AddCandidateDocumentUploadClient": { "definedIn": "src/Services/HRCore/HR.Core.Web/Services/CandidateDocumentUploadClient.cs", "urlKeys": ["Integration__FileStorageBaseUrl"] },
     "AddComplianceDsarCollector": { "definedIn": "src/Services/Compliance/Compliance.Infrastructure/Privacy/HttpDsarSubjectSources.cs", "urlKeys": ["Integration__HrCoreBaseUrl", "Integration__PayrollBaseUrl", "Integration__FileStorageBaseUrl"] },
     "AddHrCoreWorkflowClient": { "definedIn": "src/Services/AdminLogistics/Admin.Logistics.Infrastructure/DependencyInjection.cs", "urlKeys": ["Integration__HrCoreBaseUrl"] },
@@ -215,14 +227,17 @@
       "secretEnv": "SVC_HR_CORE_CLIENT_SECRET",
       "urls": {
         "Integration__PayrollBaseUrl": "http://payroll-web:8080",
+        "Integration__HrContractsBaseUrl": "http://hr-contracts-web:8080",
         "Integration__FileStorageBaseUrl": "http://file-storage-web:8080"
       },
-      "scopes": ["file-storage.references", "payroll.grades.read", "file-storage.service-upload"],
-      "registrations": ["AddHrFileReferenceClient", "AddPayrollGradeLookup", "AddCandidateDocumentUploadClient"],
+      "scopes": ["file-storage.references", "payroll.grades.read", "file-storage.service-upload", "hr-contracts.lookup", "payroll.agency-import.read"],
+      "registrations": ["AddHrFileReferenceClient", "AddPayrollGradeLookup", "AddCandidateDocumentUploadClient", "AddAgencyPresenceClient"],
       "calls": [
         { "client": "AddHrFileReferenceClient", "endpoint": "file-storage.references", "scope": "file-storage.references" },
         { "client": "AddPayrollGradeLookup", "endpoint": "payroll.pay-grades", "scope": "payroll.grades.read" },
-        { "client": "AddCandidateDocumentUploadClient", "endpoint": "file-storage.service-upload", "scope": "file-storage.service-upload" }
+        { "client": "AddCandidateDocumentUploadClient", "endpoint": "file-storage.service-upload", "scope": "file-storage.service-upload" },
+        { "client": "AddAgencyPresenceClient", "endpoint": "payroll.agency-import.presence", "scope": "payroll.agency-import.read" },
+        { "client": "AddAgencyPresenceClient", "endpoint": "hr-contracts.agency-import.presence", "scope": "hr-contracts.lookup" }
       ],
       "legalPacks": ["syr003-service-regimes-v1"]
     },

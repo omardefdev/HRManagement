@@ -1,20 +1,29 @@
-@model IReadOnlyList<Auth.Directory.Domain.Entities.AuthUser>
+@using HRManagement.ServiceDefaults
+@using Microsoft.AspNetCore.Authorization
+@model LoginListPage
+@inject IAuthorizationService Authz
 @{
     ViewData["Title"] = "مستخدمو الدليل";
-    var needsAttention = ViewBag.NeedsAttention as IReadOnlyList<Auth.Directory.Infrastructure.Services.IdentityAttentionItem>
-        ?? Array.Empty<Auth.Directory.Infrastructure.Services.IdentityAttentionItem>();
-    var failedProvisionings = ViewBag.FailedProvisionings as IReadOnlyList<Auth.Directory.Domain.Entities.AuthUser>
-        ?? Array.Empty<Auth.Directory.Domain.Entities.AuthUser>();
+    ViewData["UnitName"] = Model.UnitName;
+    ViewData["Roles"] = Model.Roles;
+    var canProvision = (await Authz.AuthorizeAsync(User, HrManagementPolicies.AuthDirectoryWrite)).Succeeded;
+    var canIssueCards = (await Authz.AuthorizeAsync(User, HrManagementPolicies.AuthDirectoryApprove)).Succeeded;
 }
 @* PLAN-62 (P-6): the hires whose Keycloak account could not be provisioned, with the error and the retry. *@
 <div class="card mb-3" id="failed-provisionings">
-    <div class="card-header"><h3 class="card-title mb-0">فشل التزويد</h3></div>
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h3 class="card-title mb-0">فشل التزويد — <span data-logins-failed>@Model.Failed</span></h3>
+        @if (Model.Failed > Model.LastFailed.Count)
+        {
+            <a asp-action="Index" asp-route-State="@LoginProvisioningState.Failed" class="btn btn-outline-danger btn-sm">عرض الكل</a>
+        }
+    </div>
     <div class="card-body p-0">
         <div class="table-responsive">
             <table class="table table-sm mb-0">
                 <thead><tr><th>اسم المستخدم</th><th>الخطأ</th><th></th></tr></thead>
                 <tbody>
-                    @foreach (var f in failedProvisionings)
+                    @foreach (var f in Model.LastFailed)
                     {
                         <tr>
                             <td><a asp-action="Details" asp-route-id="@f.Id">@f.Username</a></td>
@@ -27,7 +36,7 @@
                             </td>
                         </tr>
                     }
-                    @if (failedProvisionings.Count == 0)
+                    @if (Model.Failed == 0)
                     {
                         <tr><td colspan="3"><partial name="_HrEmptyState" model="@("لا حالات فشل في التزويد.")" /></td></tr>
                     }
@@ -37,41 +46,74 @@
     </div>
 </div>
 <div class="card">
-    <div class="card-header"><h3 class="card-title mb-0">المستخدمون</h3></div>
-    <div class="card-body p-0">
-        <div class="table-responsive">
-<table class="table table-sm mb-0">
-            <thead><tr><th>اسم المستخدم</th><th>البريد</th><th>نشط</th><th></th></tr></thead>
-            <tbody>
-                @foreach (var u in Model)
-                {
-                    <tr>
-                        <td><a asp-action="Details" asp-route-id="@u.Id">@u.Username</a></td>
-                        <td>@(u.Email ?? "—")</td>
-                        <td>
-                            @if (u.IsActive)
-                            {
-                                <span class="badge bg-success">نشط</span>
-                            }
-                            else
-                            {
-                                <span class="badge bg-danger">غير نشط</span>
-                            }
-                        </td>
-                        <td>
-                            <a asp-action="Edit" asp-route-id="@u.Id" class="btn btn-xs btn-warning" aria-label="تعديل"><i aria-hidden="true" class="fas fa-edit"></i></a>
-                        </td>
-                    </tr>
-                }
-                @if (!Model.Any()) { <tr><td colspan="4" class="text-center text-muted py-4">لا مستخدمين</td></tr> }
-            @if (!(Model).Any())
-                {
-                    <tr><td colspan="4"><partial name="_HrEmptyState" model="@("لا توجد سجلات لعرضها.")" /></td></tr>
-                }
-            </tbody>
-        </table>
-</div>
+    <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <h3 class="card-title mb-0">المستخدمون — <span data-logins-total>@Model.Logins.TotalCount</span></h3>
+        @if (canProvision)
+        {
+            <a asp-controller="ProvisioningBatches" asp-action="Index" class="btn btn-outline-primary btn-sm">دفعات تزويد الحسابات</a>
+        }
     </div>
+    <div class="card-body">
+        <p class="text-muted">
+            الحساب المؤجَّل يُنشأ له مستخدم في Keycloak عند تزويده، ثم تُطبع بطاقة دخوله الأولى. الأدوار تُمنح من صفحة الحساب، ولا يمنحها التزويد.
+        </p>
+        <form asp-action="Index" method="get" class="row g-2 align-items-end">
+            <partial name="_LoginFilterFields" model="Model.Filter" />
+        </form>
+    </div>
+    <form asp-controller="ProvisioningBatches" asp-action="Create" method="get">
+        @if (ViewData.ModelState.IsValid)
+        {
+            <partial name="_LoginChoiceFields" model="Model.Filter" />
+        }
+        <div class="table-responsive">
+            <table class="table table-sm table-hover mb-0">
+                <thead>
+                    <tr>
+                        <th><span class="visually-hidden">اختيار</span></th>
+                        <th>الموظف</th><th>اسم المستخدم</th><th>الوحدة</th><th>البريد</th><th>حالة التزويد</th><th>نشط</th><th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var line in Model.Logins.Items)
+                    {
+                        var u = line.Login;
+                        <tr data-login="@u.Id">
+                            <td><input type="checkbox" name="loginIds" value="@u.Id" class="form-check-input" aria-label="اختيار @u.Username" /></td>
+                            <td>@(line.PersonName ?? "—")</td>
+                            <td dir="ltr" class="text-end"><a asp-action="Details" asp-route-id="@u.Id">@u.Username</a></td>
+                            <td>@(line.UnitName ?? "—")</td>
+                            <td>@(u.Email ?? "—")</td>
+                            <td><partial name="_LoginState" model="u" /></td>
+                            <td><partial name="_LoginActive" model="u" /></td>
+                            <td>
+                                <a asp-action="Edit" asp-route-id="@u.Id" class="btn btn-xs btn-warning" aria-label="تعديل"><i aria-hidden="true" class="fas fa-edit"></i></a>
+                            </td>
+                        </tr>
+                    }
+                    @if (Model.Logins.TotalCount == 0)
+                    {
+                        <tr><td colspan="8"><partial name="_HrEmptyState" model="@("لا حسابات بهذه التصفية.")" /></td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        @if (Model.Logins.Items.Count > 0)
+        {
+            <div class="card-body d-flex flex-wrap gap-2">
+                @if (canProvision)
+                {
+                    <button type="submit" class="btn btn-primary">تزويد المختارين</button>
+                    <button type="submit" name="All" value="true" class="btn btn-outline-primary">تزويد كل ما وجده البحث</button>
+                }
+                @if (canIssueCards)
+                {
+                    <button type="submit" class="btn btn-secondary" formaction="@Url.Action("Create", "LoginCards")">بطاقات الدخول للمختارين</button>
+                }
+            </div>
+        }
+    </form>
+    <div class="card-footer">@await Html.PartialAsync("_HrPagination", HrPaginationModel.From(Model.Logins))</div>
 </div>
 
 @* PLAN-62 (P-5): the leavers' logins the daily reconciliation could not settle — no Keycloak user, or a cut-off Keycloak did not confirm. *@
@@ -82,7 +124,7 @@
             <table class="table table-sm mb-0">
                 <thead><tr><th>اسم المستخدم</th><th>مستخدم Keycloak</th><th>السبب</th></tr></thead>
                 <tbody>
-                    @foreach (var item in needsAttention)
+                    @foreach (var item in Model.NeedsAttention)
                     {
                         <tr>
                             <td><a asp-action="Details" asp-route-id="@item.AuthUserId">@item.Username</a></td>
@@ -90,7 +132,7 @@
                             <td>@item.Reason</td>
                         </tr>
                     }
-                    @if (needsAttention.Count == 0)
+                    @if (Model.NeedsAttention.Count == 0)
                     {
                         <tr><td colspan="3"><partial name="_HrEmptyState" model="@("لا حسابات تحتاج معالجة.")" /></td></tr>
                     }

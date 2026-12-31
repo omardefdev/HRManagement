@@ -1,0 +1,84 @@
+@using HR.Core.Infrastructure.Imports
+@using HR.Core.Web.Controllers
+@using HRManagement.SharedKernel.Imports
+@using HRManagement.ServiceDefaults
+@using HRManagement.ServiceDefaults.Imports
+@using Microsoft.AspNetCore.Authorization
+@model AgencyImportPage
+@inject IAuthorizationService Authz
+@{
+    var batch = Model.Batch.Batch;
+    ViewData["Title"] = $"الدفعة {batch.Number} — استيراد البيانات الأولية";
+    ViewData["RefreshSeconds"] = Model.Batch.RefreshSeconds;
+    var canWrite = (await Authz.AuthorizeAsync(User, HrManagementPolicies.HrCoreWrite)).Succeeded;
+    var canApply = (await Authz.AuthorizeAsync(User, HrManagementPolicies.HrManagementApprove)).Succeeded;
+    var refused = Model.Batch.Count(ImportRowResult.Refused);
+    var question = $"تُضاف {Model.Batch.New(ImportRowPart.Units)} وحدة و{Model.Batch.New(ImportRowPart.Employees)} موظفاً، وتبقى {refused} من الأسطر مرفوضة لا تدخل. أتطبّق الدفعة؟";
+    (string Heading, string Column, IReadOnlyList<AgencyImportCount> Counts)[] tables = Model.Summary is { } summary
+        ? [("بحسب الوحدة", "الوحدة من المستوى الأول", summary.ByUnit), ("بحسب نظام الخدمة", "النظام", summary.ByRegime), ("بحسب الدرجة", "الدرجة", summary.ByGrade)]
+        : [];
+}
+<p><a asp-action="Index">استيراد البيانات الأولية</a></p>
+@await Html.PartialAsync("_ImportBatchCard", Model.Batch)
+
+<div class="d-flex flex-wrap gap-2 mb-3">
+    @if (batch.Status == ImportBatchStatus.Ready && canApply && !Model.IsUploader)
+    {
+        <form asp-action="Apply" asp-route-id="@batch.Id" method="post" data-hr-confirm="@question" data-hr-confirm-title="تطبيق الدفعة">
+            <button type="submit" class="btn btn-success">تطبيق الدفعة</button>
+        </form>
+    }
+    @if (canWrite && Model.Batch.StandsStill)
+    {
+        <form asp-action="Continue" asp-route-id="@batch.Id" method="post"><button type="submit" class="btn btn-warning">متابعة</button></form>
+    }
+    @if (canWrite && batch.IsOpen)
+    {
+        <form asp-action="Cancel" asp-route-id="@batch.Id" method="post" data-hr-confirm="تُلغى الدفعة ويُمحى محتوى أسطرها. ما أُضيف منها يبقى." data-hr-confirm-title="إلغاء الدفعة" data-hr-confirm-variant="danger">
+            <button type="submit" class="btn btn-outline-danger">إلغاء</button>
+        </form>
+    }
+    @if (batch.Status == ImportBatchStatus.Applied)
+    {
+        <a asp-action="Reconciliation" asp-route-id="@batch.Id" class="btn btn-primary">المطابقة والتوقيع</a>
+    }
+    @if (refused > 0)
+    {
+        <a asp-action="Refused" asp-route-id="@batch.Id" class="btn btn-outline-primary">تنزيل المرفوض</a>
+    }
+</div>
+@if (batch.Status == ImportBatchStatus.Ready && Model.IsUploader)
+{
+    <div class="alert alert-info">@ImportBatches.OwnFileMessage</div>
+}
+
+@if (tables.Length > 0)
+{
+    <div class="card">
+        <div class="card-header"><h3 class="card-title mb-0">ما يوافق عليه من يطبّق — الموظفون</h3></div>
+        <div class="card-body">
+            <div class="row">
+                @foreach (var table in tables)
+                {
+                    <div class="col-lg-4">
+                        <h4 class="h6">@table.Heading</h4>
+                        <table class="table table-sm">
+                            <thead><tr><th>@table.Column</th><th>جديد</th><th>موجود</th><th>مرفوض</th></tr></thead>
+                            <tbody>
+                                @foreach (var count in table.Counts)
+                                {
+                                    <tr><td><bdi>@count.Label</bdi></td><td>@count.New</td><td>@count.Existing</td><td>@count.Refused</td></tr>
+                                }
+                                @if (table.Counts.Count == 0)
+                                {
+                                    <tr><td colspan="4"><partial name="_HrEmptyState" model="@("لا أعداد بعد.")" /></td></tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+}
+@await Html.PartialAsync("_ImportRows", Model.Batch.Rows)

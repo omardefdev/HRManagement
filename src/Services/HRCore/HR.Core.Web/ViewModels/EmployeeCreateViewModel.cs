@@ -103,7 +103,13 @@ public class EmployeeCreateViewModel
 
 
 
+    [Display(Name = "نظام الخدمة")]
+    [Required(ErrorMessage = "نظام الخدمة مطلوب")]
+    public string? LegalRegimeId { get; set; }
+
     public SelectList? OrgUnits { get; set; }
+
+    public IReadOnlyList<SelectListItem> LegalRegimes { get; set; } = [];
 
 }
 

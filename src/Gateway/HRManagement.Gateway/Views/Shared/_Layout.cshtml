@@ -2,6 +2,8 @@
 @inject IAgencyBrandingAccessor AgencyBranding
 @inject Microsoft.AspNetCore.Authorization.IAuthorizationService AuthorizationService
 @{
+    var organization = AgencyBranding.GetBranding();
+    var organizationLogo = HRManagement.ServiceDefaults.OrganizationBrandingSanitizer.LogoPath(organization.LogoUrl);
     // PLAN-51 (§3): the operations and audit links show only to the owners of the gateway's audit (Gateway.Audit).
     var canReadAudit = User.Identity?.IsAuthenticated == true
         && (await AuthorizationService.AuthorizeAsync(User, HRManagement.ServiceDefaults.HrManagementPolicies.GatewayAudit)).Succeeded;
@@ -21,8 +23,15 @@
     <nav class="navbar navbar-expand-lg gateway-navbar" aria-label="التنقل الرئيسي">
         <div class="container">
             <a class="navbar-brand d-flex align-items-center gap-2" href="/">
-                <i class="fas fa-building" aria-hidden="true"></i>
-                <span data-organization-name>@AgencyBranding.GetBranding().Name</span>
+                @if (organizationLogo is not null)
+                {
+                    <img src="@organizationLogo" alt="" class="hr-brand-logo" />
+                }
+                else
+                {
+                    <i class="fas fa-building" aria-hidden="true"></i>
+                }
+                <span data-organization-name>@organization.Name</span>
             </a>
             @await Html.PartialAsync("_DeploymentBanner")
             <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#gatewayNav"
@@ -72,7 +81,7 @@
     </main>
     <footer class="gateway-footer">
         <div class="container d-flex justify-content-between align-items-center">
-            <strong>شعبة التنظيم والموارد البشرية</strong>
+            <strong>@organization.Name</strong>
             <span>&copy; @DateTime.Now.Year &mdash; نظام إدارة الموارد البشرية</span>
         </div>
     </footer>

@@ -114,14 +114,18 @@ internal static class AcceptanceLeaveBalances
         return day;
     }
 
-    /// <summary>The opening file's API (<c>dry-run</c> or <c>apply</c>) as <paramref name="persona"/>: its status and JSON answer.</summary>
-    public static async Task<(HttpStatusCode Status, JsonElement Body)> OpeningAsync(string persona, string action, byte[] file, Guid? importId = null)
+    /// <summary>
+    /// The opening file's API (<c>dry-run</c> or <c>apply</c>) as <paramref name="persona"/>: its status and JSON answer. What the bytes hold
+    /// decides whether it is read as a sheet or as a CSV; the name is only kept.
+    /// </summary>
+    public static async Task<(HttpStatusCode Status, JsonElement Body)> OpeningAsync(
+        string persona, string action, byte[] file, Guid? importId = null, string fileName = "opening.csv")
     {
         using var http = await Sep62Api.AntiforgeryClientAsync(persona, "ui/hr-contracts/api/leave-balances/antiforgery");
         using var form = new MultipartFormDataContent();
         var content = new ByteArrayContent(file);
         content.Headers.ContentType = new MediaTypeHeaderValue("text/csv");
-        form.Add(content, "file", "opening.csv");
+        form.Add(content, "file", fileName);
         if (importId is Guid id)
             form.Add(new StringContent(id.ToString("D")), "importId");
         using var response = await http.PostAsync($"ui/hr-contracts/api/leave-balances/opening/{action}", form);

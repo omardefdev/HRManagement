@@ -174,6 +174,7 @@ public sealed class Sep062ProvisioningTests
                 .AddDbContext<AuthDirectoryDbContext>(o => o.UseInMemoryDatabase(dbName))
                 .AddSingleton<IKeycloakUserProvisioningService>(_ => Kc.Client(configuration))
                 .AddScoped<IdentityProvisioningService>()
+                .AddSingleton<IImportedLoginNames, Ops082ImportedNames>()
                 .AddMassTransitTestHarness(x =>
                 {
                     x.AddConsumer<EmployeeCreatedConsumer>();

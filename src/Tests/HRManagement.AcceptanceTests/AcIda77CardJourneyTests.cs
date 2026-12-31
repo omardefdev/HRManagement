@@ -58,7 +58,8 @@ internal static class CardJourney
             ["Gender"] = "Male",
             ["MaritalStatus"] = "Single",
             ["PrimaryOrgUnitId"] = AcceptanceSeedIds.HqOrgUnitId.ToString("D"),
-            ["HireDate"] = DateTime.UtcNow.AddYears(-2).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+            ["HireDate"] = DateTime.UtcNow.AddYears(-2).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            ["LegalRegimeId"] = "law50"
         };
         using var posted = await central.PostAsync("ui/hr-core/Employees/Create", new FormUrlEncodedContent(fields));
         recorder?.CaptureHttp($"hire-{tag}-{Central}", "POST", "/ui/hr-core/Employees/Create", (int)posted.StatusCode);

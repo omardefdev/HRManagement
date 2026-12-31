@@ -215,6 +215,7 @@ if (!app.Environment.IsDevelopment())
 
 app.UseStatusCodePagesWithReExecute("/Home/ErrorStatus/{0}");
 app.UseStaticFiles();
+app.UseAgencyLogo();
 app.UseRouting();
 // PLAN-67: the gateway's own API ([ApiController], e.g. api/user-names) answers its status as it is. Re-executed as the GET-only
 // error page, a refused POST answered 405 instead of 403. Proxied routes and pages keep the error pages.

@@ -1,0 +1,44 @@
+@using HRManagement.SharedKernel.Imports
+@using Payroll.Web.Controllers
+@model BankConfirmationPage
+@{
+    var batch = Model.Batch.Batch;
+    ViewData["Title"] = $"الدفعة {batch.Number} — تحقق بملف المصرف";
+    ViewData["RefreshSeconds"] = Model.Batch.RefreshSeconds;
+    var refused = Model.Batch.Count(ImportRowResult.Refused);
+    var due = Model.Batch.Count(ImportRowResult.New);
+    var question = $"يصير {due} حساباً نافذاً بمرجع كتاب المصرف «{batch.Reference}»، ويُحال الحساب السابق لكل موظف. تبقى {refused} من الأسطر خارجها. أتؤكّد؟";
+}
+<p><a asp-action="Index">تحقق بملف المصرف</a></p>
+@await Html.PartialAsync("_ImportBatchCard", Model.Batch)
+
+<div class="d-flex flex-wrap gap-2 mb-3">
+    @if (batch.Status == ImportBatchStatus.Ready)
+    {
+        <form asp-action="Confirm" asp-route-id="@batch.Id" method="post" data-hr-confirm="@question" data-hr-confirm-title="التحقق من الحسابات">
+            <button type="submit" class="btn btn-success">تأكيد التحقق</button>
+        </form>
+    }
+    @if (Model.Batch.StandsStill)
+    {
+        <form asp-action="Continue" asp-route-id="@batch.Id" method="post"><button type="submit" class="btn btn-warning">متابعة</button></form>
+    }
+    @if (batch.IsOpen)
+    {
+        <form asp-action="Cancel" asp-route-id="@batch.Id" method="post" data-hr-confirm="تُلغى الدفعة ويُمحى محتوى أسطرها. ما جرى التحقق منه يبقى." data-hr-confirm-title="إلغاء الدفعة" data-hr-confirm-variant="danger">
+            <button type="submit" class="btn btn-outline-danger">إلغاء</button>
+        </form>
+    }
+    @if (refused > 0)
+    {
+        <a asp-action="Refused" asp-route-id="@batch.Id" class="btn btn-outline-primary">تنزيل المرفوض</a>
+    }
+</div>
+@if (Model.NotInFile > 0)
+{
+    <div class="alert alert-info">
+        @Model.NotInFile من الحسابات بانتظار التحقق ليست في هذا الملف، وتبقى كما هي.
+        <a asp-controller="EmployeeBankAccounts" asp-action="Pending">حسابات بانتظار التحقق</a>
+    </div>
+}
+@await Html.PartialAsync("_ImportRows", Model.Batch.Rows)

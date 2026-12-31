@@ -28,7 +28,7 @@ public class Syr007RegimeGovernanceTests
         var legalValidator = new RecruitmentLegalSourceValidator(legislationProvider);
         var regimeValidator = new ServiceRegimeValidator(db, legalValidator);
         var transitionService = new ServiceRegimeTransitionService(db, regimeValidator);
-        var exceptionService = new ServiceRegimeExceptionService(db, transitionService);
+        var exceptionService = new ServiceRegimeExceptionService(db);
         return (db, exceptionService, transitionService);
     }
 

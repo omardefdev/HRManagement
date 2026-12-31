@@ -63,8 +63,7 @@ internal static class Hcm029TestSupport
     {
         var legalValidator = new RecruitmentLegalSourceValidator(new LegislationRegisterProvider(db));
         var regimeValidator = new ServiceRegimeValidator(db, legalValidator);
-        var exceptionService = new ServiceRegimeExceptionService(
-            db, new ServiceRegimeTransitionService(db, regimeValidator));
+        var exceptionService = new ServiceRegimeExceptionService(db);
         return new RecruitmentHireClosureService(
             db,
             new EstablishmentService(),

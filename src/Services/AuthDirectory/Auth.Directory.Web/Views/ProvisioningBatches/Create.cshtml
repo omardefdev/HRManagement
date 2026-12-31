@@ -1,0 +1,35 @@
+@model ProvisioningConfirmPage
+@{
+    ViewData["Title"] = "تزويد الحسابات";
+    var choice = Model.Choice;
+}
+<div class="card">
+    <div class="card-header"><h3 class="card-title mb-0">تزويد الحسابات</h3></div>
+    <form asp-action="Start" method="post">
+        @Html.AntiForgeryToken()
+        <partial name="_LoginChoiceFields" model="choice" />
+        <input type="hidden" name="All" value="@(choice.All ? "true" : "false")" />
+        @foreach (var id in choice.LoginIds)
+        {
+            <input type="hidden" name="LoginIds" value="@id" />
+        }
+        <div class="card-body">
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+            <p>
+                @(choice.All ? "وجد البحث" : "اخترت") <strong>@Model.Chosen</strong> حساب@(Model.UnitName is null ? "" : $" في «{Model.UnitName}» وما تحتها")،
+                يُزوَّد منها <strong data-provision-count>@Model.Count</strong>.
+            </p>
+            <p class="text-muted mb-0">
+                يُزوَّد الحساب المؤجَّل أو الذي فشل تزويده، النشط غير المقطوع. يُنشأ لكل منها مستخدم في Keycloak بجهته وموظفه ووحدته كما في الدليل،
+                ولا يُمنح دوراً ولا كلمة مرور: كلمة المرور الأولى في بطاقة الدخول.
+            </p>
+        </div>
+        <div class="card-footer">
+            @if (Model.Count > 0)
+            {
+                <button type="submit" class="btn btn-primary">ابدأ التزويد</button>
+            }
+            <a asp-controller="AuthUsers" asp-action="Index" class="btn btn-secondary">رجوع إلى المستخدمين</a>
+        </div>
+    </form>
+</div>

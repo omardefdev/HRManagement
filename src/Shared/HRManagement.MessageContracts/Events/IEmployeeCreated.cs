@@ -40,5 +40,17 @@ public interface IEmployeeCreated
     /// </summary>
     DateOnly? ServiceStartDate => null;
 
-    int SchemaVersion => 7;
+    /// <summary>
+    /// PLAN-82 (P-6, schema 8): the import batch that brought this employee; none for a hire. An imported employee is already at work, so
+    /// IT.Infra opens no ticket and IDCard makes no draft request for him; every other subscriber works as for a hire.
+    /// </summary>
+    Guid? ImportId => null;
+
+    /// <summary>
+    /// PLAN-82 (P-6, P-9, schema 8): whether his login is made in Keycloak at once (<c>true</c>) or later, by the directory's own tool
+    /// (<c>false</c>). None means «as before»: at once.
+    /// </summary>
+    bool? ProvisionIdentity => null;
+
+    int SchemaVersion => 8;
 }

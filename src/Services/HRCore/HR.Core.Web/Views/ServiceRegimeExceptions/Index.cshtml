@@ -1,149 +1,105 @@
-@model IReadOnlyList<HR.Core.Domain.Entities.ServiceRegimeException>
-@using HR.Core.Domain.Entities
-@{
-    ViewData["Title"] = "استثناءات نظام الخدمة";
-    var legalLabels = ViewBag.LegalSourceLabels as IDictionary<string, string> ?? new Dictionary<string, string>();
-    var regimeOptions = ViewBag.RegimeOptions as SelectList ?? new SelectList(Enumerable.Empty<object>());
-    var legalDecisionOptions = ViewBag.LegalDecisionOptions as SelectList ?? new SelectList(Enumerable.Empty<object>());
-    var filter = ViewBag.Filter as ServiceRegimeExceptionType?;
-}
-
-<div class="card mb-3">
-    <div class="card-body d-flex flex-wrap gap-2">
-        <a asp-action="Index" class="btn btn-sm @(filter is null ? "btn-primary" : "btn-outline-primary")">الكل</a>
-        <a asp-action="Index" asp-route-filter="@ServiceRegimeExceptionType.Article159Conflict" class="btn btn-sm @(filter == ServiceRegimeExceptionType.Article159Conflict ? "btn-primary" : "btn-outline-primary")">المادة 159</a>
-        <a asp-action="Index" asp-route-filter="@ServiceRegimeExceptionType.UnclassifiedRegime" class="btn btn-sm @(filter == ServiceRegimeExceptionType.UnclassifiedRegime ? "btn-primary" : "btn-outline-primary")">غير مصنّف</a>
-    </div>
-</div>
-
-<div class="card">
-    <div class="card-header">
-        <h3 class="card-title"><i class="fas fa-exclamation-triangle"></i> استثناءات نظام الخدمة المفتوحة</h3>
-    </div>
-    <div class="card-body p-0">
-        <table class="table table-striped table-hover mb-0">
-            <thead>
-                <tr>
-                    <th>الموظف</th>
-                    <th>النوع</th>
-                    <th>المصدر</th>
-                    <th>المرجع القانوني</th>
-                    <th>السبب</th>
-                    <th>التاريخ</th>
-                    <th>إجراء</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var item in Model)
-                {
-                    var isArticle159 = item.ExceptionType == ServiceRegimeExceptionType.Article159Conflict;
-                    <tr>
-                        <td>@(item.Employee?.FullName ?? item.EmployeeId.ToString())</td>
-                        <td>@Html.HrEnumDisplay(item.ExceptionType)</td>
-                        <td>@item.SourceContext</td>
-                        <td>@(item.LegalSourceId is null ? "—" : (legalLabels.TryGetValue(item.LegalSourceId, out var label) ? label : item.LegalSourceId))</td>
-                        <td>@item.Reason</td>
-                        <td>@Html.HrDate(item.CreatedAt)</td>
-                        <td>
-                            <button type="button" class="btn btn-primary btn-xs" data-bs-toggle="modal" data-bs-target="#resolveModal-@item.Id">
-                                حل
-                            </button>
-                        </td>
-                    </tr>
-
-                    <div class="modal fade" id="resolveModal-@item.Id" tabindex="-1">
-                        <div class="modal-dialog modal-lg">
-                            <div class="modal-content">
-                                @if (isArticle159)
-                                {
-                                    <form asp-action="ResolveArticle159" method="post">
-                                        @Html.AntiForgeryToken()
-                                        <input type="hidden" name="id" value="@item.Id" />
-                                        <div class="modal-header">
-                                            <h5 class="modal-title">حل المادة 159 — @(item.Employee?.FullName)</h5>
-                                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                                        </div>
-                                        <div class="modal-body">
-                                            @if (!string.IsNullOrEmpty(item.ConflictingEntitlementsJson))
-                                            {
-                                                <div class="mb-2"><partial name="_TechnicalJson" model="@(new HRManagement.Web.Shared.Models.TechnicalJsonModel(item.ConflictingEntitlementsJson, "عرض تقني: التعارض المسجّل"))" /></div>
-                                            }
-                                            <div class="mb-2">
-                                                <label class="form-label">قرار الاستثناء</label>
-                                                <select name="legalDecisionId" class="form-select" asp-items="legalDecisionOptions" required></select>
-                                            </div>
-                                            <div class="mb-2">
-                                                <label class="form-label">نظام الخدمة (اختياري — لتطبيق انتقال)</label>
-                                                <select name="resolvedRegimeId" class="form-select" asp-items="regimeOptions"></select>
-                                            </div>
-                                            <div class="mb-2">
-                                                <label class="form-label">مرجع القرار/المرسوم (اختياري)</label>
-                                                <input name="transitionDecisionRef" class="form-control" />
-                                            </div>
-                                            <div class="mb-2">
-                                                <label class="form-label">ملاحظات المادة 159</label>
-                                                <textarea name="conflictNotes" class="form-control" rows="2"></textarea>
-                                            </div>
-                                            <div class="mb-2">
-                                                <label class="form-label">ملاحظة الحل</label>
-                                                <textarea name="resolution" class="form-control" rows="2" required></textarea>
-                                            </div>
-                                        </div>
-                                        <div class="modal-footer">
-                                            <button type="submit" class="btn btn-primary">حفظ</button>
-                                        </div>
-                                    </form>
-                                }
-                                else
-                                {
-                                    <form asp-action="Resolve" method="post">
-                                        @Html.AntiForgeryToken()
-                                        <input type="hidden" name="id" value="@item.Id" />
-                                        <div class="modal-header">
-                                            <h5 class="modal-title">حل استثناء — @(item.Employee?.FullName)</h5>
-                                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                                        </div>
-                                        <div class="modal-body">
-                                            <div class="mb-2">
-                                                <label class="form-label">نظام الخدمة</label>
-                                                <select name="resolvedRegimeId" class="form-select" asp-items="regimeOptions" required></select>
-                                            </div>
-                                            <div class="mb-2">
-                                                <label class="form-label">مرجع القرار/المرسوم</label>
-                                                <input name="transitionDecisionRef" class="form-control" required />
-                                            </div>
-                                            <div class="mb-2">
-                                                <label class="form-label">ساري من</label>
-                                                <input name="effectiveFrom" type="date" class="form-control" value="@Html.HrDateInputValue(DateTime.UtcNow)" required />
-                                            </div>
-                                            <div class="mb-2">
-                                                <label class="form-label">رمز الشرط (اختياري)</label>
-                                                <input name="conditionCode" class="form-control" placeholder="agency_reclassification" />
-                                            </div>
-                                            <div class="mb-2">
-                                                <label class="form-label">ملاحظات المادة 159 (اختياري)</label>
-                                                <textarea name="conflictNotes" class="form-control" rows="2"></textarea>
-                                            </div>
-                                            <div class="mb-2">
-                                                <label class="form-label">ملاحظة الحل</label>
-                                                <textarea name="resolution" class="form-control" rows="2" required></textarea>
-                                            </div>
-                                        </div>
-                                        <div class="modal-footer">
-                                            <button type="submit" class="btn btn-primary">حفظ</button>
-                                        </div>
-                                    </form>
-                                }
-                            </div>
-                        </div>
-                    </div>
-                }
-                @if (!Model.Any())
-                {
-                    <tr><td colspan="7" class="text-center text-muted py-4">لا توجد استثناءات مفتوحة</td></tr>
-                }
-            </tbody>
-        </table>
-    </div>
-</div>
-
+@using HR.Core.Domain.Entities
+@using HRManagement.ServiceDefaults
+@using Microsoft.AspNetCore.Authorization
+@model RegimeExceptionListPage
+@inject IAuthorizationService Authz
+@{
+    ViewData["Title"] = "استثناءات نظام الخدمة";
+    var canPropose = (await Authz.AuthorizeAsync(User, HrManagementPolicies.HrCoreWrite)).Succeeded;
+    var filter = Model.Filter;
+}
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <h3 class="card-title mb-0">الاستثناءات المفتوحة — <span data-regime-exceptions-total>@Model.Rows.TotalCount</span></h3>
+        <a asp-controller="ServiceRegimeRequests" asp-action="Index" class="btn btn-outline-primary btn-sm">بانتظار الاعتماد: @Model.AwaitingApproval</a>
+    </div>
+    <div class="card-body">
+        <p class="text-muted">الموظف بلا نظام خدمة يوقف مسير رواتب الجهة. يقترح شخص النظام بقراره، ويعتمده شخص آخر؛ ويبقى الاستثناء مفتوحاً حتى الاعتماد.</p>
+        <form asp-action="Index" method="get" class="row g-2 align-items-end">
+            <div class="col-md-4">
+                <label for="SearchTerm" class="form-label">بحث</label>
+                <input id="SearchTerm" name="SearchTerm" value="@filter.SearchTerm" type="search" class="form-control" placeholder="اسم الموظف" />
+            </div>
+            <div class="col-md-3">
+                <label for="Kind" class="form-label">النوع</label>
+                <select id="Kind" name="Kind" class="form-select">
+                    <option value="">— الكل —</option>
+                    @foreach (var kind in Enum.GetValues<ServiceRegimeExceptionType>())
+                    {
+                        <option value="@kind" selected="@(filter.Kind == kind)">@Html.HrEnumDisplay(kind)</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3">
+                <div class="form-check">
+                    <input id="AwaitingProposal" name="AwaitingProposal" value="true" type="checkbox" class="form-check-input" checked="@filter.AwaitingProposal" />
+                    <label for="AwaitingProposal" class="form-check-label">بانتظار الاقتراح فقط</label>
+                </div>
+            </div>
+            <div class="col-md-2 d-flex gap-2">
+                <button type="submit" class="btn btn-primary">بحث</button>
+                <a asp-action="Index" class="btn btn-outline-secondary">مسح</a>
+            </div>
+        </form>
+    </div>
+    <form asp-controller="ServiceRegimeRequests" asp-action="Create" method="get">
+        <div class="table-responsive">
+            <table class="table table-striped table-hover mb-0">
+                <thead>
+                    <tr>
+                        @if (canPropose) { <th><span class="visually-hidden">اختيار</span></th> }
+                        <th>الموظف</th><th>النوع</th><th>المصدر</th><th>المرجع القانوني</th><th>السبب</th><th>التاريخ</th><th>إجراء</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in Model.Rows.Items)
+                    {
+                        var item = row.Exception;
+                        <tr data-regime-exception="@item.Id" data-regime-employee="@item.EmployeeId">
+                            @if (canPropose)
+                            {
+                                <td>
+                                    @if (row.CanPropose)
+                                    {
+                                        <input type="checkbox" name="employeeIds" value="@item.EmployeeId" class="form-check-input" aria-label="اختيار @item.Employee?.FullName" />
+                                    }
+                                </td>
+                            }
+                            <td><a asp-controller="Employees" asp-action="Details" asp-route-id="@item.EmployeeId">@(item.Employee?.FullName ?? "موظف غير معروف")</a></td>
+                            <td>@Html.HrEnumDisplay(item.ExceptionType)</td>
+                            <td>@Html.HrEnumDisplay(item.SourceContext)</td>
+                            <td>@(item.LegalSourceId is { } source ? Model.LegalSources[source] : "—")</td>
+                            <td>@item.Reason</td>
+                            <td>@Html.HrDate(item.CreatedAt)</td>
+                            <td class="text-nowrap">
+                                @if (row.IsAsked)
+                                {
+                                    <span class="badge bg-info">بانتظار الاعتماد</span>
+                                }
+                                else if (row.CanPropose && canPropose)
+                                {
+                                    <a asp-controller="ServiceRegimeRequests" asp-action="Create" asp-route-employeeIds="@item.EmployeeId" class="btn btn-primary btn-sm">اقتراح نظام</a>
+                                }
+                                @if (canPropose && row.CanDismiss)
+                                {
+                                    <a asp-action="Details" asp-route-id="@item.Id" class="btn btn-outline-secondary btn-sm">معالجة</a>
+                                }
+                            </td>
+                        </tr>
+                    }
+                    @if (Model.Rows.TotalCount == 0)
+                    {
+                        <tr><td colspan="8" class="text-center text-muted py-4">لا توجد استثناءات مفتوحة</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        @if (canPropose && Model.Rows.Items.Any(r => r.CanPropose))
+        {
+            <div class="card-body">
+                <button type="submit" class="btn btn-primary">اقتراح نظام للمختارين</button>
+            </div>
+        }
+    </form>
+    <div class="card-footer">@await Html.PartialAsync("_HrPagination", HrPaginationModel.From(Model.Rows))</div>
+</div>

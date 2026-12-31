@@ -16,7 +16,7 @@ public static class HrOfficialDocumentLayout
         page.ConfigureArabicPage(marginPoints, pageSize: pageSize);
 
         var org = string.IsNullOrWhiteSpace(organizationName)
-            ? HrOfficialDocumentDefaults.OrganizationNameAr
+            ? HrOfficialDocumentDefaults.OrganizationName
             : organizationName.Trim();
 
         page.Header().Column(col =>

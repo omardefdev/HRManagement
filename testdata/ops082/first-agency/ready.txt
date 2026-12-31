@@ -1,0 +1,11 @@
+name|جهة الاختبار
+roots|1
+workflows|12
+policies|9
+regimes|3
+grades|10
+jobs|4
+unclassified|0
+scales|1
+framework|1
+leave|8

@@ -1,3 +1,4 @@
+using HR.Core.Domain.Entities;
 using HR.Core.Infrastructure.Data;
 using HR.Core.Infrastructure.Services.Legal;
 using HR.Core.Web.ViewModels;
@@ -46,7 +47,10 @@ public class EmployeeDetailsViewBuilder(
             Evaluations = await context.PerformanceEvaluations.Where(ev => ev.EmployeeId == employeeId).OrderByDescending(ev => ev.Year).ToListAsync(),
             StatusHistory = await context.EmploymentStatusHistories.Where(h => h.EmployeeId == employeeId).OrderByDescending(h => h.ChangedAt).ToListAsync(),
             Profile = await context.EmployeeProfiles.FirstOrDefaultAsync(p => p.EmployeeId == employeeId),
-            RegimeTransitions = await transitionService.ListForEmployeeAsync(employeeId)
+            RegimeTransitions = await transitionService.ListForEmployeeAsync(employeeId),
+            HasOpenRecord = employmentRecords.Any(r => r.EndDate is null),
+            HasRegimeRequest = await context.EmployeeRegimeClassificationRequests
+                .AnyAsync(r => r.EmployeeId == employeeId && r.Status == RegimeRequestStatus.Pending)
         };
 
         var currentRecord = employmentRecords.FirstOrDefault(r => r.EndDate is null)

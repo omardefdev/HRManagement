@@ -592,6 +592,10 @@ public sealed class Pay055ProfileVersioningTests
         public Task<PayProfileChangeStaged> StageSystemChangeAsync(PayProfileSystemChange change, CancellationToken ct = default) =>
             Task.FromResult(new PayProfileChangeStaged(Conflict(), null, null));
 
+        public Task<PayProfileChangeStaged> StageMigrationAsync(
+            Guid employeeId, decimal baseSalary, Guid payGradeId, DateOnly effectiveFrom, string sourceReference, CancellationToken ct = default) =>
+            Task.FromResult(new PayProfileChangeStaged(Conflict(), null, null));
+
         private static PayProfileChangeResult Conflict() =>
             PayProfileChangeResult.Fail(PayProfileChangeFailure.Conflict, PayProfileChangeMessages.DecidedConcurrently);
     }

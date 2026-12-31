@@ -97,21 +97,24 @@ public class MasterDataDuplicatesController(HRCoreDbContext db) : ControllerBase
         return Ok(new { entity.Id, entity.Status, entity.ResolvedAt });
     }
 
-    /// <summary>Suggest candidates sharing the same NationalId key (should be empty if UK holds).</summary>
+    /// <summary>
+    /// The employees who share a national number (at most one while the unique key holds). PLAN-82 (P-13): asked by the number's SHA-256 — a
+    /// number in an address ends in logs — and answered without any number.
+    /// </summary>
     [HttpGet("scan-national-id")]
-    public async Task<ActionResult<object>> ScanNationalId([FromQuery] string nationalId, CancellationToken ct)
+    public async Task<ActionResult<object>> ScanNationalId([FromQuery] string nationalIdHash, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(nationalId))
-            return BadRequest("nationalId required");
+        var key = nationalIdHash?.Trim().ToLowerInvariant();
+        if (key is not { Length: 64 } || !key.All(char.IsAsciiHexDigitLower))
+            return BadRequest("nationalIdHash required: the SHA-256 of the national number, 64 hexadecimal digits");
 
-        var key = nationalId.Trim();
         var matches = await db.Employees.AsNoTracking()
-            .Where(e => e.NationalId == key)
-            .Select(e => new { e.Id, e.FullName, e.NationalId, e.CurrentStatus })
+            .Where(e => e.NationalIdHash == key)
+            .Select(e => new { e.Id, e.FullName, e.CurrentStatus })
             .Take(20)
             .ToListAsync(ct);
 
-        return Ok(new { key, count = matches.Count, matches });
+        return Ok(new { count = matches.Count, matches });
     }
 
     private static bool IsAllowed(MasterDataDuplicateCaseStatus from, MasterDataDuplicateCaseStatus to) =>

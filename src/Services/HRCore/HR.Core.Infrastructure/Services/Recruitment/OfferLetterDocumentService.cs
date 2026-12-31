@@ -15,7 +15,7 @@ namespace HR.Core.Infrastructure.Services.Recruitment;
 /// <summary>
 /// HCM-029 (D1): the rendered fields of an official offer letter. No national id. Dates are calendar dates (UTC date
 /// of the stored value) so rendering and hashing never depend on the server time zone. The organization name in the
-/// page header is a layout constant (<c>HrOfficialDocumentDefaults</c>) and is not part of the hash.
+/// page header comes from the layout (<c>HrOfficialDocumentDefaults</c>) and is not part of the hash.
 /// </summary>
 public sealed record OfferLetterDocumentData(
     string? OrgUnitName,

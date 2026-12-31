@@ -9,6 +9,10 @@
     // The review's page is central only ([OrgScopeCentralOnly]): not shown to a branch user.
     var isReviewer = (await Authz.AuthorizeAsync(User, HRManagement.ServiceDefaults.HrManagementPolicies.PayrollAuditReview)).Succeeded
                      && HRManagement.ServiceDefaults.HrOrgScopeVisibility.GetScopeClaimResult(User).Kind == HRManagement.ServiceDefaults.OrgScopeClaimKind.NotScoped;
+    // PLAN-82 (P-7): the files of an agency's salaries and accounts are for the processor and the approver, central ones only.
+    var isCentral = HRManagement.ServiceDefaults.HrOrgScopeVisibility.GetScopeClaimResult(User).Kind == HRManagement.ServiceDefaults.OrgScopeClaimKind.NotScoped;
+    var showsImports = isCentral && (await Authz.AuthorizeAsync(User, HRManagement.ServiceDefaults.HrManagementPolicies.PayrollImport)).Succeeded;
+    var showsBankFile = isCentral && (await Authz.AuthorizeAsync(User, HRManagement.ServiceDefaults.HrManagementPolicies.PayrollApprove)).Succeeded;
 }
 
 @section SidebarItems {
@@ -31,8 +35,16 @@
     <li class="nav-item"><a asp-controller="PayGrades" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-layer-group"></i><p>الدرجات الوظيفية</p></a></li>
     <li class="nav-item"><a asp-controller="EmployeePayProfiles" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-id-card"></i><p>ملفات الراتب</p></a></li>
     <li class="nav-item"><a asp-controller="PayProfileChanges" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-exchange-alt"></i><p>طلبات تغيير الراتب</p></a></li>
+    @if (showsImports)
+    {
+        <li class="nav-item"><a asp-controller="PayImports" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-file-import"></i><p>استيراد الرواتب والحسابات</p></a></li>
+    }
     <li class="nav-item"><a asp-controller="MovementRetroPending" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-hourglass-half"></i><p>الفروق الرجعية المعلّقة</p></a></li>
     <li class="nav-item"><a asp-controller="EmployeeBankAccounts" asp-action="Pending" class="nav-link"><i class="nav-icon fas fa-university"></i><p>حسابات بانتظار التحقق</p></a></li>
+    @if (showsBankFile)
+    {
+        <li class="nav-item"><a asp-controller="BankConfirmations" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-check-double"></i><p>تحقق بملف المصرف</p></a></li>
+    }
     <li class="nav-item"><a asp-controller="PayrollReferenceChanges" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-clipboard-check"></i><p>طلبات البيانات المرجعية</p></a></li>
     <li class="nav-item"><a asp-controller="DeductionTypes" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-percentage"></i><p>أنواع الخصومات</p></a></li>
     <li class="nav-item"><a asp-controller="CompensationTypes" asp-action="Index" class="nav-link"><i class="nav-icon fas fa-coins"></i><p>أنواع التعويض</p></a></li>

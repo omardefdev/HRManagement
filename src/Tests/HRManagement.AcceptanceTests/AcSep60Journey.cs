@@ -79,6 +79,36 @@ internal sealed class ScreenSession : IDisposable
         return await SendAsync(step, path, fields, token);
     }
 
+    /// <summary>PLAN-82: a file posted with the antiforgery token <paramref name="tokenPage"/> renders. The evidence has its name and size, never what it holds.</summary>
+    public async Task<ScreenPage> PostFileAsync(string step, string tokenPage, string path, string fileName, byte[] content,
+        IReadOnlyDictionary<string, string>? fields = null)
+    {
+        var token = AcMsg40AtomicPublishingTests.RequireAntiforgeryToken(await (await PacedAsync(() => _http.GetAsync(tokenPage))).Content.ReadAsStringAsync());
+        using var posted = await PacedAsync(() =>
+        {
+            var form = new MultipartFormDataContent { { new StringContent(token), "__RequestVerificationToken" }, { new ByteArrayContent(content), "file", fileName } };
+            foreach (var (key, value) in fields ?? new Dictionary<string, string>())
+                form.Add(new StringContent(value), key);
+            return _http.PostAsync(path, form);
+        });
+        var location = posted.Headers.Location?.OriginalString;
+        var html = WebUtility.HtmlDecode(await posted.Content.ReadAsStringAsync());
+        if (location is not null)
+            html = (await GetAsync($"{step}-landed", location)).Html;
+        var alerts = AcS2s42TrustBoundaryTests.Alerts(html);
+        _recorder.CaptureHttp($"{step}-{Persona}", "POST", "/" + path.TrimStart('/'), (int)posted.StatusCode, new { file = fileName, bytes = content.Length, location, alerts });
+        return new ScreenPage(posted.StatusCode, location, html, alerts);
+    }
+
+    /// <summary>PLAN-82: a file a page gives (a template, a report, a PDF).</summary>
+    public async Task<(HttpStatusCode Status, string? MediaType, byte[] Content)> DownloadAsync(string step, string path)
+    {
+        using var response = await PacedAsync(() => _http.GetAsync(path));
+        var content = await response.Content.ReadAsByteArrayAsync();
+        _recorder.CaptureHttp($"{step}-{Persona}", "GET", "/" + path.TrimStart('/'), (int)response.StatusCode, new { bytes = content.Length });
+        return (response.StatusCode, response.Content.Headers.ContentType?.MediaType, content);
+    }
+
     /// <summary>The form <paramref name="page"/> renders for <paramref name="sepAction"/> (and the item's step), posted as rendered.</summary>
     public async Task<ScreenPage> PostRenderedAsync(string step, string page, string sepAction, string? item = null,
         IReadOnlyDictionary<string, string>? fields = null)
@@ -143,7 +173,7 @@ internal sealed class ScreenSession : IDisposable
         var alerts = AcS2s42TrustBoundaryTests.Alerts(html);
         _recorder.CaptureHttp($"{step}-{Persona}", "POST", target, (int)status, new
         {
-            fields = form.Keys.Where(k => k != "__RequestVerificationToken").Select(k => $"{k}={form[k]}"),
+            fields = form.Keys.Where(k => k != "__RequestVerificationToken").Select(k => $"{k}={(k == "NationalId" ? "***" : form[k])}"),
             location,
             alerts
         });

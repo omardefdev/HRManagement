@@ -327,6 +327,12 @@ public static class HrManagementPolicies
     public const string PayrollRunCancel = "Payroll.RunCancel";
 
     /// <summary>
+    /// PLAN-82 (P-7): the pages of a file of salaries and accounts: exactly whoever passes <see cref="PayrollProcess"/> (he uploads) or
+    /// <see cref="PayrollApprove"/> (he applies), and nobody else of the module.
+    /// </summary>
+    public const string PayrollImport = "Payroll.Import";
+
+    /// <summary>
     /// PLAN-58 (D-PAY-3): the independent review before a posting: opening and closing a run's review record. Roles from
     /// <c>Payroll:Audit:ReviewerRoles</c> (comma-separated; <c>auditor</c> by default). The reviewer reaches the review screens, a run's
     /// read and the two review API writes, and nothing else; he is never the run's creator, approver or poster (the handler's rule).

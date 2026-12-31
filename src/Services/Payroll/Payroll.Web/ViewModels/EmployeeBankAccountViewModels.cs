@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using HRManagement.SharedKernel.ViewModels;
 using Payroll.Application.Features.BankAccounts;
 using Payroll.Domain.Entities;
 using Payroll.Domain.Enums;
@@ -17,10 +18,64 @@ public sealed class EmployeeBankAccountsViewModel
     public bool HasPending => Accounts.Any(a => a.Status == BankAccountStatus.PendingVerification);
 }
 
+/// <summary>Whose registrations a list of waiting accounts shows: an approver verifies those of others.</summary>
+public enum BankAccountRegistrar
+{
+    [Display(Name = "سجّلته أنا")]
+    Me = 0,
+
+    [Display(Name = "سجّله غيري")]
+    Others = 1,
+}
+
+/// <summary>
+/// PLAN-82 (P-14): the search of the waiting accounts. Never the whole number: it stands in the page's address, so four characters are all it takes.
+/// </summary>
+public sealed class PendingBankAccountFilter : SearchFilterBase
+{
+    [RegularExpression("^[0-9A-Za-z]{1,4}$")]
+    public string? LastFour { get; set; }
+
+    public Guid? EmployeeId { get; set; }
+
+    [MaxLength(EmployeeBankAccount.BankNameMaxLength)]
+    public string? Bank { get; set; }
+
+    public BankAccountRegistrar? Registrar { get; set; }
+
+    public IQueryable<EmployeeBankAccount> Apply(IQueryable<EmployeeBankAccount> accounts, Guid me)
+    {
+        if (!string.IsNullOrEmpty(LastFour))
+        {
+            var end = LastFour.ToUpperInvariant();
+            accounts = accounts.Where(a => a.AccountNumber.EndsWith(end));
+        }
+
+        if (EmployeeId is Guid employee)
+            accounts = accounts.Where(a => a.EmployeeId == employee);
+        if (!string.IsNullOrWhiteSpace(Bank))
+            accounts = accounts.Where(a => a.BankNameAr == Bank);
+        return Registrar switch
+        {
+            BankAccountRegistrar.Me => accounts.Where(a => a.CreatedBy == me),
+            BankAccountRegistrar.Others => accounts.Where(a => a.CreatedBy != me),
+            _ => accounts,
+        };
+    }
+}
+
 /// <summary>PLAN-55: the accounts that wait for verification, in the caller's scope.</summary>
 public sealed class PendingBankAccountsViewModel
 {
-    public IReadOnlyList<EmployeeBankAccount> Accounts { get; init; } = [];
+    public required PendingBankAccountFilter Filter { get; init; }
+    public required PaginatedList<EmployeeBankAccount> Accounts { get; init; }
+
+    /// <summary>The banks of the accounts that wait, for the filter's list.</summary>
+    public IReadOnlyList<string> Banks { get; init; } = [];
+
+    /// <summary>PLAN-82 (P-7): a central approver may verify many of them by the bank's file.</summary>
+    public bool CanUseBankFile { get; init; }
+
     public bool CanApprove { get; init; }
     public Guid CurrentUserId { get; init; }
 }

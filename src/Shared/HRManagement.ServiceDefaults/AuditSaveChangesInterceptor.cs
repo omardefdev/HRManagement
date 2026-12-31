@@ -140,6 +140,7 @@ public sealed class AuditSaveChangesInterceptor(
     {
         var sub = httpContextAccessor.HttpContext?.User?.FindFirstValue(ClaimTypes.NameIdentifier)
                   ?? httpContextAccessor.HttpContext?.User?.FindFirstValue("sub");
-        return Guid.TryParse(sub, out var id) ? id : null;
+        // PLAN-82 (P-5): work no request does names the person it acts for (a step of an import acts for the one who applied the file).
+        return Guid.TryParse(sub, out var id) ? id : ActingUserScope.Current?.UserId;
     }
 }

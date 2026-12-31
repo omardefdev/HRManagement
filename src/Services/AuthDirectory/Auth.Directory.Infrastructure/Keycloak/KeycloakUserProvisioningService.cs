@@ -312,25 +312,35 @@ public sealed class KeycloakUserProvisioningService : IKeycloakUserProvisioningS
         }
     }
 
-    /// <summary>PLAN-68 (P-5): the ids of the users who hold a realm role directly (the platform admins, counted apart).</summary>
+    private const int RoleHoldersPage = 1000;
+    private const int RoleHoldersPages = 20;
+
+    /// <summary>PLAN-68 (P-5): the ids of the users who hold a realm role directly. PLAN-82: read page by page, for a role a whole agency holds.</summary>
     public async Task<KeycloakCall<IReadOnlyList<string>>> ListRealmRoleUserIdsAsync(string role, CancellationToken ct = default)
     {
-        var (result, response) = await SendAsync(HttpMethod.Get,
-            $"roles/{Escape(role)}/users?briefRepresentation=true&first=0&max=1000", null, "list role users", ct);
-        using (response)
+        var holders = new List<string>();
+        for (var page = 0; page < RoleHoldersPages; page++)
         {
-            if (response is null)
-                return KeycloakCall<IReadOnlyList<string>>.From(result);
-            if (response.StatusCode == HttpStatusCode.NotFound)
-                return KeycloakCall<IReadOnlyList<string>>.Of([]);
-            if (!response.IsSuccessStatusCode)
-                return KeycloakCall<IReadOnlyList<string>>.From(Fail("list role users", response.StatusCode));
-            using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
-            return KeycloakCall<IReadOnlyList<string>>.Of(doc.RootElement.EnumerateArray()
-                .Select(u => u.TryGetProperty("id", out var id) ? id.GetString() ?? string.Empty : string.Empty)
-                .Where(id => id.Length > 0)
-                .ToList());
+            var (result, response) = await SendAsync(HttpMethod.Get,
+                $"roles/{Escape(role)}/users?briefRepresentation=true&first={page * RoleHoldersPage}&max={RoleHoldersPage}", null, "list role users", ct);
+            using (response)
+            {
+                if (response is null)
+                    return KeycloakCall<IReadOnlyList<string>>.From(result);
+                if (response.StatusCode == HttpStatusCode.NotFound)
+                    return KeycloakCall<IReadOnlyList<string>>.Of([]);
+                if (!response.IsSuccessStatusCode)
+                    return KeycloakCall<IReadOnlyList<string>>.From(Fail("list role users", response.StatusCode));
+                using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+                holders.AddRange(doc.RootElement.EnumerateArray()
+                    .Select(u => u.TryGetProperty("id", out var id) ? id.GetString() ?? string.Empty : string.Empty)
+                    .Where(id => id.Length > 0));
+                if (doc.RootElement.GetArrayLength() < RoleHoldersPage)
+                    break;
+            }
         }
+
+        return KeycloakCall<IReadOnlyList<string>>.Of(holders);
     }
 
     private static KeycloakUserInfo ParseUser(JsonElement root, string fallbackId)
@@ -351,7 +361,10 @@ public sealed class KeycloakUserProvisioningService : IKeycloakUserProvisioningS
             root.TryGetProperty("username", out var u) ? u.GetString() ?? string.Empty : string.Empty,
             root.TryGetProperty("enabled", out var e) && e.ValueKind == JsonValueKind.True,
             attributes,
-            root.TryGetProperty("serviceAccountClientLink", out var link) && link.ValueKind == JsonValueKind.String ? link.GetString() : null);
+            root.TryGetProperty("serviceAccountClientLink", out var link) && link.ValueKind == JsonValueKind.String ? link.GetString() : null,
+            root.TryGetProperty("requiredActions", out var actions) && actions.ValueKind == JsonValueKind.Array
+                ? actions.EnumerateArray().Select(a => a.GetString() ?? string.Empty).ToArray()
+                : []);
     }
 
     /// <summary>PLAN-68 (review): the realm's user profile, read for whether the admin API shows <paramref name="attribute"/>.</summary>
@@ -492,6 +505,38 @@ public sealed class KeycloakUserProvisioningService : IKeycloakUserProvisioningS
             return KeycloakCall<KeycloakSessionCount>.From(grantsResult);
 
         return KeycloakCall<KeycloakSessionCount>.Of(new KeycloakSessionCount(online, grants.Count(g => g.HasOfflineToken)));
+    }
+
+    public async Task<KeycloakCall<bool>> HasPasswordAsync(string keycloakUserId, CancellationToken ct = default)
+    {
+        var (result, response) = await SendAsync(HttpMethod.Get, $"users/{Escape(keycloakUserId)}/credentials", null, "read credentials", ct);
+        using (response)
+        {
+            if (response is null)
+                return KeycloakCall<bool>.From(result);
+            if (response.StatusCode == HttpStatusCode.NotFound)
+                return KeycloakCall<bool>.From(KeycloakProvisionResult.NotFound("user not found"));
+            if (!response.IsSuccessStatusCode)
+                return KeycloakCall<bool>.From(Fail("read credentials", response.StatusCode));
+            using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+            return KeycloakCall<bool>.Of(doc.RootElement.EnumerateArray()
+                .Any(c => c.TryGetProperty("type", out var type) && type.GetString() == "password"));
+        }
+    }
+
+    public async Task<KeycloakProvisionResult> SetTemporaryPasswordAsync(string keycloakUserId, string password, CancellationToken ct = default)
+    {
+        var (result, response) = await SendAsync(
+            HttpMethod.Put, $"users/{Escape(keycloakUserId)}/reset-password",
+            JsonContent.Create(new { type = "password", value = password, temporary = true }), "set temporary password", ct);
+        using (response)
+        {
+            if (response is null)
+                return result;
+            return response.IsSuccessStatusCode
+                ? KeycloakProvisionResult.Succeeded(keycloakUserId)
+                : Fail("set temporary password", response.StatusCode);
+        }
     }
 
     public async Task<KeycloakProvisionResult> ProbeAdminAccessAsync(CancellationToken ct = default)

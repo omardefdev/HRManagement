@@ -155,6 +155,7 @@ public class AcOps70BackupRestoreTests
         ["MaritalStatus"] = FirstOption(html, "MaritalStatus"),
         ["PrimaryOrgUnitId"] = FirstOption(html, "PrimaryOrgUnitId"),
         ["HireDate"] = "2021-01-01",
+        ["LegalRegimeId"] = FirstOption(html, "LegalRegimeId"),
         ["Cadre"] = Regex.IsMatch(html, "name=\"Cadre\"") ? FirstOption(html, "Cadre") : "Executive",
     };
 
