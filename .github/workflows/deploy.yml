@@ -209,7 +209,7 @@ jobs:
         with:
           ref: ${{ github.event.inputs.source_sha || github.sha }}
 
-      - uses: docker/login-action@v3
+      - uses: docker/login-action@v4
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
@@ -328,7 +328,7 @@ jobs:
 
       - uses: sigstore/cosign-installer@v3.7.0
 
-      - uses: docker/login-action@v3
+      - uses: docker/login-action@v4
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
@@ -434,7 +434,7 @@ jobs:
 
       - uses: sigstore/cosign-installer@v3.7.0
 
-      - uses: docker/login-action@v3
+      - uses: docker/login-action@v4
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
