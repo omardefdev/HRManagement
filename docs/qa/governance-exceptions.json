@@ -69,8 +69,8 @@
       "owner": "qa",
       "recordedOn": "2026-10-30",
       "reviewBy": "2027-01-28",
-      "status": "Open",
-      "closeWhen": "Microsoft.Playwright is upgraded to a version that supports the current ubuntu-latest (Dependabot PR #20 offers 1.61.0) and the pins are removed."
+      "status": "Closed",
+      "closeWhen": "Microsoft.Playwright is upgraded to a version that supports the current ubuntu-latest (Dependabot PR #20 offers 1.61.0) and the pins are removed. Closed on 2027-01-01: Microsoft.Playwright is 1.61.0, which installs Chromium on Ubuntu 26.04, and every job runs on ubuntu-latest again."
     }
   ]
 }
