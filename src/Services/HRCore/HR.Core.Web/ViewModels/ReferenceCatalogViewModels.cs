@@ -1,3 +1,4 @@
+using HRManagement.SharedKernel.Input;
 using System.ComponentModel.DataAnnotations;
 using HR.Core.Domain.Services;
 using HR.Core.Infrastructure.Services.MasterData;
@@ -87,6 +88,7 @@ public class ReferenceCatalogFormViewModel
 
     [Display(Name = "صالح حتى")]
     [DataType(DataType.Date)]
+    [HrDateNotBefore(nameof(ValidFrom))]
     public DateTime? ValidTo { get; set; }
 
     public string KindLabel => ReferenceCatalogKinds.Singular(Kind);

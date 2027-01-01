@@ -48,7 +48,7 @@ public sealed record UnitsCheck(
 /// </summary>
 public static class AgencyImportRules
 {
-    public const int YoungestHireAge = 15;
+    public const int YoungestHireAge = EmployeeDateRules.YoungestHireAge;
     public const int LateAge = 60;
 
     public const string ParentUnknown = "الوحدة الأم غير موجودة في الملف ولا في الجهة.";
@@ -57,9 +57,9 @@ public static class AgencyImportRules
     public const string RootTakesNameNote = "تأخذ الجهة الاسم الوارد في الملف.";
     public const string OtherParentNote = "الوحدة موجودة تحت وحدة أخرى: لا ينقلها الملف.";
     public const string ServiceEnded = "انتهت خدمة هذا الشخص هنا: يعود بتعيين جديد، لا بملف.";
-    public const string BirthInFuture = "تاريخ الميلاد في المستقبل.";
+    public const string BirthInFuture = EmployeeDateRules.BirthInFuture;
     public const string HireInFuture = "تاريخ التعيين في المستقبل.";
-    public const string HireTooEarly = "تاريخ التعيين قبل بلوغ خمس عشرة سنة: راجع تاريخي الميلاد والتعيين.";
+    public const string HireTooEarly = EmployeeDateRules.HireTooEarly;
     public const string GradeBeforeHire = "بداية الدرجة قبل تاريخ التعيين.";
     public const string GradeInFuture = "بداية الدرجة في المستقبل.";
     public const string UnitUnknown = "الوحدة غير موجودة في الملف ولا في الجهة.";
@@ -245,12 +245,12 @@ public static class AgencyImportRules
                 Refuse(EmployeeColumns.LoginAccount, NotInList);
 
             var (birth, hire, gradeStart) = (Date(EmployeeColumns.BirthDate), Date(EmployeeColumns.HireDate), Date(EmployeeColumns.GradeStart));
-            if (birth > reference.Today)
-                Refuse(EmployeeColumns.BirthDate, BirthInFuture);
+            if (EmployeeDateRules.BirthRefusal(birth, reference.Today) is { } birthRefusal)
+                Refuse(EmployeeColumns.BirthDate, birthRefusal);
             if (hire > reference.Today)
                 Refuse(EmployeeColumns.HireDate, HireInFuture);
-            else if (birth is { } born && born <= reference.Today && hire is { } hired && hired < born.AddYears(YoungestHireAge))
-                Refuse(EmployeeColumns.HireDate, HireTooEarly);
+            else if (EmployeeDateRules.HireRefusal(birth, hire, reference.Today) is { } hireRefusal)
+                Refuse(EmployeeColumns.HireDate, hireRefusal);
             if (gradeStart > reference.Today)
                 Refuse(EmployeeColumns.GradeStart, GradeInFuture);
             else if (gradeStart < hire)

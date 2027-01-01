@@ -15,6 +15,7 @@ using Microsoft.EntityFrameworkCore;
 using HRManagement.SharedKernel.ViewModels;
 using HRManagement.ServiceDefaults;
 using HRManagement.ServiceDefaults.Input;
+using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 
 namespace Admin.Logistics.Web.Controllers;
@@ -204,7 +205,9 @@ public class SupplyOrdersController(AdminLogisticsDbContext db, IEmployeeLookup 
     [Authorize(Policy = HrManagementPolicies.AdminLogisticsWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> AddLine(Guid id, string? sku, int qtyRequested, decimal? unitCost, bool isCapitalizable, Guid? inventoryItemId)
+    public async Task<IActionResult> AddLine(
+        Guid id, string? sku, [Display(Name = "الكمية")] int qtyRequested, [Display(Name = "تكلفة الوحدة"), Range(0, double.MaxValue)] decimal? unitCost,
+        bool isCapitalizable, Guid? inventoryItemId)
     {
         var order = await db.SupplyOrders.FindAsync(id);
         if (order is null) return NotFound();
@@ -216,6 +219,11 @@ public class SupplyOrdersController(AdminLogisticsDbContext db, IEmployeeLookup 
         if (qtyRequested <= 0)
         {
             AdminLogisticsFlash.Error(TempData, "الكمية يجب أن تكون أكبر من صفر");
+            return RedirectToAction(nameof(Details), new { id });
+        }
+        if (this.FormRefusal() is { } refusal)
+        {
+            AdminLogisticsFlash.Error(TempData, refusal);
             return RedirectToAction(nameof(Details), new { id });
         }
 

@@ -1,3 +1,4 @@
+using HRManagement.SharedKernel.Input;
 using System.ComponentModel.DataAnnotations;
 
 using HRManagement.SharedKernel.Enums;
@@ -52,6 +53,7 @@ public class DocumentCreateViewModel
 
     [DataType(DataType.Date)]
 
+    [HrDateNotBefore(nameof(IssueDate))]
     public DateTime? ExpiryDate { get; set; }
 
 

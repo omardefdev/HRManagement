@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace HRManagement.SharedKernel.Imports;
 
 /// <summary>PLAN-82: the national number of a row, in every sheet that names an employee by it. It is compared as its hash and shown as four digits.</summary>
@@ -16,6 +18,31 @@ public static class ImportNationalId
             Length - 1 => TenDigitsMessage,
             _ => NotElevenDigitsMessage
         };
+
+    /// <summary>PLAN-85 (P-12): a number typed in a form as the sheet reads it: Latin digits, no space around and no invisible direction mark.</summary>
+    public static string Typed(string? value)
+    {
+        var result = new StringBuilder(value?.Length ?? 0);
+        foreach (var ch in value ?? string.Empty)
+        {
+            switch (ch)
+            {
+                case >= '\u0660' and <= '\u0669':
+                    result.Append((char)('0' + (ch - '\u0660')));
+                    break;
+                case >= '\u06F0' and <= '\u06F9':
+                    result.Append((char)('0' + (ch - '\u06F0')));
+                    break;
+                case '\u200E' or '\u200F' or '\uFEFF' or (>= '\u202A' and <= '\u202E') or (>= '\u2066' and <= '\u2069'):
+                    break;
+                default:
+                    result.Append(ch);
+                    break;
+            }
+        }
+
+        return result.ToString().Trim();
+    }
 
     public static string Hash(string value) => PiiMask.Sha256Hex(value);
 

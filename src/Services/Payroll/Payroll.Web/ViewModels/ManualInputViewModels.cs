@@ -1,3 +1,4 @@
+using HRManagement.SharedKernel.Input;
 using System.ComponentModel.DataAnnotations;
 using HRManagement.ServiceDefaults.Localization;
 using Microsoft.AspNetCore.Mvc;
@@ -34,6 +35,7 @@ public sealed class ManualAllowanceCreateViewModel
 
     [Display(Name = "ساري إلى")]
     [DataType(DataType.Date)]
+    [HrDateNotBefore(nameof(EffectiveFrom))]
     public DateOnly? EffectiveTo { get; set; }
 
     [Required(ErrorMessage = "السبب مطلوب"), MaxLength(ManualPayInputRules.ReasonMaxLength)]

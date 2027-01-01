@@ -81,7 +81,8 @@ public class SuccessionPlansController(HRCoreDbContext db) : Controller
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> AddCandidate(
-        Guid successionPlanId, [Display(Name = "الموظف"), HrLookup(HrLookupKind.Employee)] Guid employeeId, decimal? latestEvaluationScore, int yearsInService,
+        Guid successionPlanId, [Display(Name = "الموظف"), HrLookup(HrLookupKind.Employee)] Guid employeeId,
+        [Display(Name = "آخر درجة تقييم"), Range(0, 100)] decimal? latestEvaluationScore, [Display(Name = "سنوات الخدمة")] int yearsInService,
         bool meetsQualification)
     {
         var plan = await db.SuccessionPlans.FindAsync(successionPlanId);

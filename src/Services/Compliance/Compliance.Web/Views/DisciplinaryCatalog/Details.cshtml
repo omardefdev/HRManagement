@@ -115,13 +115,13 @@
                 <div class="col-md-2"><label class="form-label" for="Article">المادة</label><input class="form-control" id="Article" name="Article" maxlength="64" /></div>
                 <div class="col-md-3"><label class="form-label" for="Str002ExceptionId">الاستثناء القانوني النافذ (اختياري)</label>
                     <select class="form-select" id="Str002ExceptionId" name="Str002ExceptionId" asp-items="exceptions" disabled="@(exceptions.Count == 0)"><option value="">@(exceptions.Count == 0 ? Compliance.Infrastructure.Legal.DisciplinaryLegalSourceValidator.NoExceptionMessage : "بلا استثناء")</option></select></div>
-                <div class="col-md-2"><label class="form-label" for="DeductionPercent">نسبة الحسم ٪</label><input class="form-control" id="DeductionPercent" name="DeductionPercent" type="number" step="0.01" /></div>
-                <div class="col-md-2"><label class="form-label" for="DeductionMonths">أشهر الحسم</label><input class="form-control" id="DeductionMonths" name="DeductionMonths" type="number" /></div>
-                <div class="col-md-2"><label class="form-label" for="SuspensionDays">أيام الوقف</label><input class="form-control" id="SuspensionDays" name="SuspensionDays" type="number" /></div>
-                <div class="col-md-2"><label class="form-label" for="SuspensionPayPercent">الأجر المحفوظ ٪</label><input class="form-control" id="SuspensionPayPercent" name="SuspensionPayPercent" type="number" step="0.01" /></div>
-                <div class="col-md-2"><label class="form-label" for="PromotionBlockMonths">حجب الترفيع (شهر)</label><input class="form-control" id="PromotionBlockMonths" name="PromotionBlockMonths" type="number" /></div>
-                <div class="col-md-2"><label class="form-label" for="RaiseBlockMonths">حجب الزيادة (شهر)</label><input class="form-control" id="RaiseBlockMonths" name="RaiseBlockMonths" type="number" /></div>
-                <div class="col-md-2"><label class="form-label" for="ErasureMonths">المحو (شهر)</label><input class="form-control" id="ErasureMonths" name="ErasureMonths" type="number" /></div>
+                <div class="col-md-2"><label class="form-label" for="DeductionPercent">نسبة الحسم ٪</label><input class="form-control" id="DeductionPercent" name="DeductionPercent" type="number" min="0.01" max="100" step="0.01" /></div>
+                <div class="col-md-2"><label class="form-label" for="DeductionMonths">أشهر الحسم</label><input class="form-control" id="DeductionMonths" name="DeductionMonths" type="number" min="1" max="60" /></div>
+                <div class="col-md-2"><label class="form-label" for="SuspensionDays">أيام الوقف</label><input class="form-control" id="SuspensionDays" name="SuspensionDays" type="number" min="1" max="365" /></div>
+                <div class="col-md-2"><label class="form-label" for="SuspensionPayPercent">الأجر المحفوظ ٪</label><input class="form-control" id="SuspensionPayPercent" name="SuspensionPayPercent" type="number" min="0" max="100" step="0.01" /></div>
+                <div class="col-md-2"><label class="form-label" for="PromotionBlockMonths">حجب الترفيع (شهر)</label><input class="form-control" id="PromotionBlockMonths" name="PromotionBlockMonths" type="number" min="1" max="240" /></div>
+                <div class="col-md-2"><label class="form-label" for="RaiseBlockMonths">حجب الزيادة (شهر)</label><input class="form-control" id="RaiseBlockMonths" name="RaiseBlockMonths" type="number" min="1" max="240" /></div>
+                <div class="col-md-2"><label class="form-label" for="ErasureMonths">المحو (شهر)</label><input class="form-control" id="ErasureMonths" name="ErasureMonths" type="number" min="1" max="240" /></div>
                 <div class="col-md-2 d-flex align-items-end"><button type="submit" class="btn btn-primary">إضافة</button></div>
             </form>
         </div>

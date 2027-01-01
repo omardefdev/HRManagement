@@ -1,3 +1,4 @@
+using HRManagement.SharedKernel.Input;
 using System.ComponentModel.DataAnnotations;
 
 namespace HR.Core.Web.ViewModels;
@@ -25,6 +26,7 @@ public class ApprovalDelegationCreateViewModel
     public DateTime ActiveFrom { get; set; }
 
     [Display(Name = "ينتهي في")]
+    [HrDateNotBefore(nameof(ActiveFrom))]
     public DateTime ActiveUntil { get; set; }
 
     [Required(ErrorMessage = "سبب التفويض مطلوب.")]

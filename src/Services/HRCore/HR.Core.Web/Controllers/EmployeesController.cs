@@ -2,6 +2,7 @@ using HRManagement.ServiceDefaults.Input;
 using HR.Core.Domain.Enums;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
@@ -9,13 +10,16 @@ using System.Text.Json;
 using HR.Core.Domain.Entities;
 using HR.Core.Domain.Services;
 using HR.Core.Infrastructure.Data;
+using HR.Core.Infrastructure.Imports;
 using HR.Core.Infrastructure.Services.Legal;
+using HR.Core.Infrastructure.Services.Recruitment;
 using HR.Core.Web.Services;
 using HR.Core.Web.ViewModels;
 using HRManagement.ServiceDefaults;
 using HRManagement.ServiceDefaults.Tenancy;
 using HRManagement.SharedKernel;
 using HRManagement.SharedKernel.Enums;
+using HRManagement.SharedKernel.Imports;
 using HRManagement.SharedKernel.SeparationOfDuties;
 using HRManagement.SharedKernel.ViewModels;
 
@@ -32,6 +36,8 @@ public class EmployeesController : Controller
     private readonly IEmployeeDetailsViewBuilder _detailsBuilder;
     private readonly TenantQuarantineGuard _quarantineGuard;
     private readonly ServiceRegimeValidator _regimes;
+
+    public const string NationalIdTaken = "يوجد موظف بهذا الرقم الوطني.";
 
     public EmployeesController(
         HRCoreDbContext context,
@@ -253,6 +259,8 @@ public class EmployeesController : Controller
         // PLAN-82 (P-10): a new employee has his service regime from this form, so his first payroll run finds it.
         if (!string.IsNullOrWhiteSpace(vm.LegalRegimeId) && await _regimes.ValidateAssignableAsync(vm.LegalRegimeId) is { } notAssignable)
             ModelState.AddModelError(nameof(vm.LegalRegimeId), notAssignable);
+        vm.NationalId = ImportNationalId.Typed(vm.NationalId);
+        await CheckIdentityAsync(vm.NationalId, vm.BirthDate, vm.HireDate, stored: null);
 
         if (!ModelState.IsValid)
         {
@@ -289,8 +297,19 @@ public class EmployeesController : Controller
             PhotoFileId = vm.PhotoFileId
         };
 
-        _context.Employees.Add(employee);
-        employee = await _integration.CreateEmployeeWithEventAsync(employee, vm.LegalRegimeId);
+        try
+        {
+            _context.Employees.Add(employee);
+            employee = await _integration.CreateEmployeeWithEventAsync(employee, vm.LegalRegimeId);
+        }
+        catch (DbUpdateException ex) when (HireClosureException.FromSaveFailure(ex) is { Kind: HireClosureErrorKind.DuplicatePerson })
+        {
+            // Saved by somebody else between the check and this save.
+            ModelState.AddModelError(nameof(vm.NationalId), NationalIdTaken);
+            await PopulateOrgUnitsAsync(vm);
+            ViewBag.CadreLocked = HrCadreVisibility.GetRestrictedCadre(User);
+            return View(vm);
+        }
 
         if (vm.PhotoFileId.HasValue)
         {
@@ -301,6 +320,35 @@ public class EmployeesController : Controller
 
         TempData["Success"] = $"تم إضافة الموظف {employee.FullName} بنجاح";
         return RedirectToAction(nameof(Details), new { id = employee.Id });
+    }
+
+    /// <summary>
+    /// PLAN-85 (P-12): the employee's form says what the import says, of the same rules: the number's form, who already has it (found by its
+    /// hash: the person is not named), a birth in the future, a hire before fifteen years of age. What the record holds stays while it is unchanged.
+    /// </summary>
+    private async Task CheckIdentityAsync(string nationalId, DateTime birthDate, DateTime? hireDate, Employee? stored)
+    {
+        if (ModelState.GetFieldValidationState(nameof(Employee.NationalId)) != ModelValidationState.Invalid
+            && !string.Equals(nationalId, stored?.NationalId, StringComparison.Ordinal))
+        {
+            var hash = ImportNationalId.Hash(nationalId);
+            if (ImportNationalId.Refusal(nationalId) is { } refusal)
+                ModelState.AddModelError(nameof(Employee.NationalId), refusal);
+            else if (await _context.Employees.AnyAsync(e => e.NationalIdHash == hash))
+                ModelState.AddModelError(nameof(Employee.NationalId), NationalIdTaken);
+        }
+
+        if (stored is not null && stored.BirthDate.Date == birthDate.Date && stored.HireDate?.Date == hireDate?.Date)
+            return;
+        var today = AgencyReferenceReader.Today();
+        var birth = DateOnly.FromDateTime(birthDate);
+        var hire = hireDate is { } day ? DateOnly.FromDateTime(day) : (DateOnly?)null;
+        if (ModelState.GetFieldValidationState(nameof(Employee.BirthDate)) == ModelValidationState.Invalid)
+            return;
+        if (EmployeeDateRules.BirthRefusal(birth, today) is { } birthRefusal)
+            ModelState.AddModelError(nameof(Employee.BirthDate), birthRefusal);
+        if (EmployeeDateRules.HireRefusal(birth, hire, today) is { } hireRefusal)
+            ModelState.AddModelError(nameof(Employee.HireDate), hireRefusal);
     }
 
     [Authorize(Policy = HrManagementPolicies.HrCoreWrite)]
@@ -371,6 +419,16 @@ public class EmployeesController : Controller
         {
             ModelState.AddModelError(string.Empty, "تعذر تحديد هوية المستخدم من التوكن");
             await PopulateOrgUnitsAsync(vm);
+            return View(vm);
+        }
+
+        if (!string.Equals(employee.NationalId, vm.NationalId, StringComparison.Ordinal))
+            vm.NationalId = ImportNationalId.Typed(vm.NationalId);
+        await CheckIdentityAsync(vm.NationalId, vm.BirthDate, vm.HireDate, employee);
+        if (!ModelState.IsValid)
+        {
+            await PopulateOrgUnitsAsync(vm);
+            ViewBag.CadreLocked = HrCadreVisibility.GetRestrictedCadre(User);
             return View(vm);
         }
 

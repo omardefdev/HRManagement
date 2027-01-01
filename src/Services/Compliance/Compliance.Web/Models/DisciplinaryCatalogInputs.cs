@@ -59,23 +59,30 @@ public sealed class SanctionTypeInput
     public string? Str002ExceptionId { get; set; }
 
     [Display(Name = "نسبة الحسم من الأساس (٪)")]
+    [Range(0.01, 100)]
     public decimal? DeductionPercent { get; set; }
 
     [Display(Name = "أشهر الحسم")]
+    [Range(1, 60)]
     public int? DeductionMonths { get; set; }
 
     [Display(Name = "أيام الوقف عن العمل")]
+    [Range(1, 365)]
     public int? SuspensionDays { get; set; }
 
     [Display(Name = "نسبة الأجر المحفوظة خلال الوقف (٪)")]
+    [Range(0, 100)]
     public decimal? SuspensionPayPercent { get; set; }
 
     [Display(Name = "أشهر حجب الترفيع")]
+    [Range(1, 240)]
     public int? PromotionBlockMonths { get; set; }
 
     [Display(Name = "أشهر حجب الزيادة")]
+    [Range(1, 240)]
     public int? RaiseBlockMonths { get; set; }
 
     [Display(Name = "أشهر المحو")]
+    [Range(1, 240)]
     public int? ErasureMonths { get; set; }
 }

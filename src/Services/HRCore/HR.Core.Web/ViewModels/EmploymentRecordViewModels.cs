@@ -32,6 +32,7 @@ public class EmploymentRecordCreateViewModel
 
     [Display(Name = "تاريخ النهاية")]
     [DataType(DataType.Date)]
+    [HrDateNotBefore(nameof(StartDate))]
     public DateTime? EndDate { get; set; }
 
     [Display(Name = "نوع التوظيف")]

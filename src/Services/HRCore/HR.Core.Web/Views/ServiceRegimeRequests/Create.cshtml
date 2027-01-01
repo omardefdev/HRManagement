@@ -43,12 +43,12 @@
                             <option value="@choice.Value" selected="@(choice.Value == input.Choice)">@choice.Text</option>
                         }
                     </select>
-                    @Html.ValidationMessage("Choice", new { @class = "text-danger" })
+                    @Html.HrValidationMessage("Choice")
                 </div>
                 <div class="col-md-3 mb-3">
                     <label for="DecisionReference" class="form-label">رقم القرار أو مرجعه</label>
                     <input id="DecisionReference" name="DecisionReference" value="@input.DecisionReference" maxlength="100" class="form-control" required />
-                    @Html.ValidationMessage("DecisionReference", new { @class = "text-danger" })
+                    @Html.HrValidationMessage("DecisionReference")
                 </div>
                 <div class="col-md-3 mb-3">
                     <label for="EffectiveFrom" class="form-label">يسري من</label>
@@ -57,13 +57,13 @@
                     {
                         <small class="form-text text-muted">إن تُرك فارغاً يسري من بداية السجل الوظيفي.</small>
                     }
-                    @Html.ValidationMessage("EffectiveFrom", new { @class = "text-danger d-block" })
+                    @Html.HrValidationMessage("EffectiveFrom")
                 </div>
             </div>
             <div class="mb-3">
                 <label for="Reason" class="form-label">السبب</label>
                 <textarea id="Reason" name="Reason" class="form-control" rows="3" maxlength="500" required>@input.Reason</textarea>
-                @Html.ValidationMessage("Reason", new { @class = "text-danger" })
+                @Html.HrValidationMessage("Reason")
             </div>
         </div>
         <div class="card-footer">

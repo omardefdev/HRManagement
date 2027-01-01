@@ -38,7 +38,7 @@
             @Html.AntiForgeryToken()
             <input type="hidden" name="successionPlanId" value="@Model.Id" />
             <div class="col-md-4"><label class="form-label">الموظف</label><hr-picker name="employeeId" lookup="Employee" required /></div>
-            <div class="col-md-2"><label class="form-label">آخر درجة تقييم</label><input name="latestEvaluationScore" type="number" step="0.1" class="form-control" placeholder="تلقائي" /></div>
+            <div class="col-md-2"><label class="form-label">آخر درجة تقييم</label><input name="latestEvaluationScore" type="number" min="0" max="100" step="0.1" class="form-control" placeholder="تلقائي" /></div>
             <div class="col-md-2"><label class="form-label">سنوات الخدمة</label><input name="yearsInService" type="number" min="0" value="0" class="form-control" /></div>
             <div class="col-md-2 d-flex align-items-end"><div class="form-check"><input name="meetsQualification" value="true" type="checkbox" class="form-check-input" checked /><label class="form-check-label">يستوفي المؤهل</label></div></div>
             <div class="col-md-2 d-flex align-items-end"><button type="submit" class="btn btn-primary w-100">إضافة</button></div>

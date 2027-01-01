@@ -1,3 +1,4 @@
+using HRManagement.SharedKernel.Input;
 using System.ComponentModel.DataAnnotations;
 using HR.Contracts.Domain.Enums;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
@@ -23,6 +24,7 @@ public class ContractCreateViewModel
 
     [Display(Name = "تاريخ النهاية")]
     [DataType(DataType.Date)]
+    [HrDateNotBefore(nameof(StartDate))]
     public DateOnly? EndDate { get; set; }
 
     /// <summary>

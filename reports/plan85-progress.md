@@ -11,10 +11,23 @@ Started (UTC): 2026-12-31T22:27:43Z
 | P2 — the 32 ids | done |
 | P3 — the 21 codes | done |
 | P4 — what follows, and whole lists | done |
-| P5 — limits, and refusals that are said | next |
-| P6..P8 | not started |
+| P5 — limits, and refusals that are said | done |
+| P6 — the guard | next |
+| P7, P8 | not started |
 
-**Next step:** P5 (P-12): the framework's sentences in `AddHrLocalization`; the refusals the layout says; the dates and the ranges; the employee's form.
+**Next step:** P6 (P-13): `InputFieldScanner`, `InputFieldGuardTests`, a planted defect for each rule.
+
+## P5 — what stands
+
+- The framework's own sentences are Arabic and name the field (`HrFieldSentences`, by `PostConfigure<MvcOptions>`); a sentence that a model writes stays.
+- A refusal with no place on the page is said above it (the shared layout and its `_HrUnsaidRefusals`, `RefusalsShown`): only for a form that was posted.
+- `[HrYear]` (2000 to five years ahead), `[HrDateNotBefore]` and `[Range]` stand on the models; `HrInputLimitsTagHelper` writes them at the field, and
+  `shared-ui.js` moves a last day's minimum with its first day.
+- The employee's form reads a national number as the agency's file does (`ImportNationalId.Typed`: Arabic digits too), refuses a taken one at its field, and
+  the dates by the file's rules (`EmployeeDateRules`); so do the hire of a winner and an application that HR enters. An old number or date stays while
+  nobody changes it.
+- No label of a form says «معرّف». Two views that no action opens are gone (`PaymentBatches/Create`, `TrainingResults/Create`).
+- Tried in headless Chromium: `artifacts/plan85/js/dates.html`.
 
 ## P4 — what stands
 
@@ -117,6 +130,11 @@ Running tag `5f709ad3fafd` (a commit of `origin/main`), 25 GB free. Employees 50
 - **The note of a cut list shows only when it is cut.** Filters by run offer the newest fifty; forms that choose a run (posted, reviewable) offer them all.
 - **A record's present value stays in its list** when it was archived, cancelled or stopped since (a course's provider, a complaint, a salary scale, a contract).
 - **«The unit follows the branch»** is the position's form and the requisition's; no third form was found.
+- **A list's filter gets neither the box nor a date's minimum:** what it cannot read it leaves out, as before.
+- **Wider year ranges that a model already had stay.**
+- **The public careers form is unchanged:** a candidate's number has its own rule there.
+- **The facts of a policy's simulation, a KPI's value and a pay adjustment's amount get no limit:** each may be negative or of any size.
+- **The approval page's fact labels stay** («معرّف …»): they name raw facts of a record, not a field to fill.
 - **`Employees/Index`'s filter is left alone** (PLAN-86's); `DistributionPlanForm.TransferRequestId` is accepted by its action and shown by no page.
 
 ## Defects found on the way, and fixed
@@ -131,12 +149,15 @@ Running tag `5f709ad3fafd` (a commit of `origin/main`), 25 GB free. Employees 50
 - A refused leave, advance or commencement said «تعذر إتمام العملية» in place of its reason (`CommandRefusal`).
 - `SecondmentRequest` was named «طلب ندب» in the shared table of types and «طلب انتداب» in its own module: one name now, its module's.
 - The upload's refusal was written in a line that is hidden while no file is chosen.
+- `/Dashboards` of Dev.Analytics answered 500 to everyone (on `main` too): its action gave a tuple of lists where the view asked for read-only ones.
 
 ## Notes for the runs
 
 - Builds: `artifacts/plan85/b.sh <csproj> <log>` — a compiler server of this task's own (the shared one held stale Razor state and may be another project's).
 - Tests: `artifacts/plan85/t.sh <u|i|a|e> <filter> <log>`; database tests need `RUN_TESTCONTAINERS=true` (the script sets it).
   `bg.sh` is the same without the limit of 285 s, for the background: the demo's start-up tests (`Ux084`) need it.
+- The whole suites run as CI runs them, `artifacts/plan85/suites.sh`: the unit suite, then the integration suite in two processes. In one process it passes
+  Entity Framework's limit of twenty internal providers and fails in classes that are right.
 - `Sep063RehireRulesTests` fails under load (its harness times out) and passes alone.
 
 ## Open issues

@@ -11,6 +11,7 @@ public class WorkforcePlanCreateViewModel
     public string Title { get; set; } = string.Empty;
 
     [Display(Name = "السنة المالية")]
+    [HrYear]
     public int FiscalYear { get; set; }
 
     [Display(Name = "الوحدة التنظيمية")]
@@ -31,6 +32,7 @@ public class HrStatisticReportCreateViewModel
     public DateOnly PeriodStart { get; set; }
 
     [Display(Name = "نهاية الفترة")]
+    [HrDateNotBefore(nameof(PeriodStart))]
     public DateOnly PeriodEnd { get; set; }
 
     [Display(Name = "الوحدة التنظيمية")]

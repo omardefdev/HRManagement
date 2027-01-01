@@ -170,6 +170,12 @@
 
                     @await Html.PartialAsync("_HrAlerts")
 
+                    @{ var unsaid = HRManagement.Web.Shared.Models.RefusalsShown.Unsaid(Context, ViewData); }
+                    @if (unsaid.Count > 0)
+                    {
+                        @await Html.PartialAsync("_HrUnsaidRefusals", unsaid)
+                    }
+
                     @RenderBody()
 
                 </div>

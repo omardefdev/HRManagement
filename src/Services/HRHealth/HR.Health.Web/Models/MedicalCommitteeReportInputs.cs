@@ -1,3 +1,4 @@
+using HRManagement.SharedKernel.Input;
 using System.ComponentModel.DataAnnotations;
 using HR.Health.Domain.Entities;
 using HR.Health.Domain.Enums;
@@ -43,6 +44,7 @@ public class MedicalCommitteeReportInput
     public DateOnly? DutyFirstDay { get; set; }
 
     [Display(Name = "يوم المراجعة")]
+    [HrDateNotBefore(nameof(DutyFirstDay))]
     public DateOnly? DutyReviewDay { get; set; }
 
     /// <summary>

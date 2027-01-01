@@ -18,7 +18,7 @@ public class EmployeeDocument : AuditableEntity
     [StringLength(200)]
     public string DocTitle { get; set; } = string.Empty;
 
-    [Display(Name = "معرف الملف")]
+    [Display(Name = "الملف")]
     public Guid? FileId { get; set; }
 
     [Display(Name = "جهة الإصدار")]

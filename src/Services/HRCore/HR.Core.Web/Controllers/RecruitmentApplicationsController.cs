@@ -14,6 +14,7 @@ using HRManagement.ServiceDefaults;
 using HRManagement.ServiceDefaults.Input;
 using HRManagement.ServiceDefaults.Policy;
 using HRManagement.SharedKernel;
+using HRManagement.SharedKernel.Imports;
 using HRManagement.SharedKernel.Legal;
 using HRManagement.SharedKernel.Policy;
 using HRManagement.SharedKernel.ViewModels;
@@ -191,6 +192,11 @@ public class RecruitmentApplicationsController(
     [Authorize(Policy = HrManagementPolicies.HrCoreWrite)]
     public async Task<IActionResult> Create(RecruitmentApplicationCreateViewModel vm)
     {
+        // PLAN-85 (P-12): the number the hire compares with is written here: the same form, so that the hire does not refuse it later.
+        vm.NationalId = ImportNationalId.Typed(vm.NationalId);
+        if (vm.NationalId.Length > 0 && ImportNationalId.Refusal(vm.NationalId) is { } refusal)
+            ModelState.AddModelError(nameof(vm.NationalId), refusal);
+
         if (!ModelState.IsValid)
         {
             var indexVm = await BuildIndexViewModelAsync(new RecruitmentApplicationsFilter(), vm, showCreateModal: true);
@@ -526,8 +532,12 @@ public class RecruitmentApplicationsController(
         }
         else
         {
-            if (string.IsNullOrWhiteSpace(vm.NationalId))
+            // PLAN-85 (P-12): a number typed here has the same form as in the employee's page and in the agency's file.
+            vm.NationalId = ImportNationalId.Typed(vm.NationalId);
+            if (vm.NationalId.Length == 0)
                 ModelState.AddModelError(nameof(vm.NationalId), "الرقم الوطني مطلوب.");
+            else if (ImportNationalId.Refusal(vm.NationalId) is { } refusal)
+                ModelState.AddModelError(nameof(vm.NationalId), refusal);
             if (string.IsNullOrWhiteSpace(vm.FirstName))
                 ModelState.AddModelError(nameof(vm.FirstName), "الاسم الأول مطلوب.");
             if (string.IsNullOrWhiteSpace(vm.LastName))

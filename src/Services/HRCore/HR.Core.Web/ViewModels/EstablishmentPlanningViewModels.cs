@@ -74,6 +74,7 @@ public sealed class EstablishmentGapReportViewModel
 public sealed class FinanceImportViewModel
 {
     [Display(Name = "السنة المالية")]
+    [HrYear]
     public int FiscalYear { get; set; } = DateTime.UtcNow.Year;
 
     public IFormFile? File { get; set; }

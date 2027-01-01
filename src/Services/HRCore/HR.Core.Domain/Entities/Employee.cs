@@ -58,7 +58,7 @@ public class Employee : AuditableEntity
     [Required(ErrorMessage = "الجنس مطلوب")]
     public Gender Gender { get; set; }
 
-    [Display(Name = "معرف ملف الصورة")]
+    [Display(Name = "صورة الموظف")]
     public Guid? PhotoFileId { get; set; }
 
     [Display(Name = "الحالة الاجتماعية")]

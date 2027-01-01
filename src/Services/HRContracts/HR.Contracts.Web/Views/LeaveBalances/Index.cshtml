@@ -45,7 +45,7 @@
                 </select>
             </div>
             <div class="col-auto">
-                <input type="number" name="year" value="@ViewBag.Year" class="form-control form-control-sm" />
+                <input type="number" name="year" min="@HRManagement.SharedKernel.Input.HrYearAttribute.First" max="@HRManagement.SharedKernel.Input.HrYearAttribute.Last" value="@ViewBag.Year" class="form-control form-control-sm" />
             </div>
             <div class="col-auto">
                 <button type="submit" class="btn btn-outline-primary btn-sm"><i class="fas fa-search"></i> بحث</button>

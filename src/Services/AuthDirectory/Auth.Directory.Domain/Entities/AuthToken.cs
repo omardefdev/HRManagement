@@ -6,8 +6,8 @@ namespace Auth.Directory.Domain.Entities;
 [Display(Name = "رمز الجلسة")]
 public class AuthToken : BaseEntity
 {
-    [Display(Name = "معرّف المستخدم")]
-    [Required(ErrorMessage = "معرّف المستخدم مطلوب")]
+    [Display(Name = "المستخدم")]
+    [Required(ErrorMessage = "المستخدم مطلوب")]
     public Guid UserId { get; set; }
 
     [Display(Name = "الرمز")]

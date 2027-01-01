@@ -42,7 +42,7 @@ public class Lesson : AuditableEntity
 
 
 
-    [Display(Name = "معرف ملف المحتوى")]
+    [Display(Name = "ملف المحتوى")]
 
     public Guid? ContentFileId { get; set; }
 

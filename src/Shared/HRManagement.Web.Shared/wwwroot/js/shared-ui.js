@@ -760,6 +760,26 @@ window.hrSharedUi = window.hrSharedUi || {};
 
     ui.applyProgressWidths = applyProgressWidths;
 
+    /**
+     * PLAN-85 (P-12): a date that does not come before another one of its form ([HrDateNotBefore] on the server): its earliest day follows the
+     * other field, and is never earlier than the one the page wrote.
+     */
+    function bindDateMinimums() {
+        document.querySelectorAll('input[data-hr-min-from]').forEach(function (field) {
+            var other = field.form && field.form.querySelector('input[name="' + CSS.escape(field.getAttribute('data-hr-min-from')) + '"]');
+            if (!other || other.type !== field.type) return;
+            var own = field.getAttribute('min') || '';
+            function follow() {
+                var min = other.value > own ? other.value : own;
+                if (min) field.setAttribute('min', min);
+                else field.removeAttribute('min');
+            }
+            other.addEventListener('input', follow);
+            other.addEventListener('change', follow);
+            follow();
+        });
+    }
+
     document.addEventListener('DOMContentLoaded', function () {
         ui.installFetchConflictHandler();
         applyProgressWidths();
@@ -769,6 +789,7 @@ window.hrSharedUi = window.hrSharedUi || {};
         bindLegacyDeleteModal();
         bindAjaxConfirm();
         bindAssetDetailForms();
+        bindDateMinimums();
         showFlashAndValidationDialogs();
         scrollGlobalAlertsIntoView();
         initSidebarNavigation();

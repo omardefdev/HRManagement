@@ -40,7 +40,7 @@
         <form asp-action="AddModule" method="post" class="row g-2">
             @Html.AntiForgeryToken()
             <input type="hidden" name="courseId" value="@Model.Id" />
-            <div class="col-md-2"><input name="order" type="number" class="form-control" value="@(Model.Modules.Count + 1)" placeholder="الترتيب" /></div>
+            <div class="col-md-2"><input name="order" type="number" min="1" class="form-control" value="@(Model.Modules.Count + 1)" placeholder="الترتيب" /></div>
             <div class="col-md-8"><input name="title" class="form-control" placeholder="عنوان الوحدة" required /></div>
             <div class="col-md-2"><button type="submit" class="btn btn-primary w-100">إضافة وحدة</button></div>
         </form>
@@ -89,7 +89,7 @@
                 <input type="hidden" name="courseId" value="@Model.Id" />
                 <input type="hidden" name="moduleId" value="@m.Id" />
                 <div class="row g-2 align-items-end">
-                    <div class="col-md-1"><input name="order" type="number" class="form-control form-control-sm" value="@(m.Lessons.Count + 1)" /></div>
+                    <div class="col-md-1"><input name="order" type="number" min="1" class="form-control form-control-sm" value="@(m.Lessons.Count + 1)" /></div>
                     <div class="col-md-3"><input name="title" class="form-control form-control-sm" placeholder="عنوان الدرس" required /></div>
                     <div class="col-md-3">
                         @{

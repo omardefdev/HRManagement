@@ -16,6 +16,7 @@ public sealed class InventoryItemFormViewModel
     public string Name { get; set; } = string.Empty;
 
     [Display(Name = "الكمية")]
+    [Range(0, int.MaxValue)]
     public int Quantity { get; set; }
 
     [Display(Name = "الوحدة")]
@@ -25,6 +26,7 @@ public sealed class InventoryItemFormViewModel
     public string? Location { get; set; }
 
     [Display(Name = "حد إعادة الطلب")]
+    [Range(0, int.MaxValue)]
     public int? ReorderThreshold { get; set; }
 }
 
@@ -79,6 +81,7 @@ public sealed class MaintenanceRecordFormViewModel
     public string? PerformedBy { get; set; }
 
     [Display(Name = "التكلفة")]
+    [Range(0, double.MaxValue)]
     public decimal? Cost { get; set; }
 
     [Display(Name = "ملاحظات")]
@@ -134,6 +137,7 @@ public sealed class AssetEditFormViewModel
     public DateTime? PurchaseDate { get; set; }
 
     [Display(Name = "القيمة")]
+    [Range(0, double.MaxValue)]
     public decimal? Value { get; set; }
 
     [Display(Name = "الحالة")]
@@ -177,6 +181,7 @@ public sealed class AssetLegacyCreateFormViewModel
     public DateTime? PurchaseDate { get; set; }
 
     [Display(Name = "القيمة")]
+    [Range(0, double.MaxValue)]
     public decimal? Value { get; set; }
 
     [Display(Name = "الحالة")]

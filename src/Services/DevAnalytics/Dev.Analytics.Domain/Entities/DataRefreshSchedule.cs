@@ -6,7 +6,7 @@ namespace Dev.Analytics.Domain.Entities;
 [Display(Name = "جدول تحديث البيانات")]
 public class DataRefreshSchedule : BaseEntity
 {
-    [Display(Name = "معرّف نموذج القراءة")]
+    [Display(Name = "نموذج القراءة")]
     public Guid? TargetReadModelId { get; set; }
 
     [Display(Name = "تعبير Cron")]

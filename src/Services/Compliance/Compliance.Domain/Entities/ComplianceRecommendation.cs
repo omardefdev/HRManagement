@@ -7,7 +7,7 @@ namespace Compliance.Domain.Entities;
 [Display(Name = "توصية رقابية")]
 public class ComplianceRecommendation : AuditableEntity
 {
-    [Display(Name = "معرّف النتيجة")]
+    [Display(Name = "النتيجة")]
     public Guid? FindingId { get; set; }
 
     [Display(Name = "الشكوى")]

@@ -1,3 +1,4 @@
+using HRManagement.SharedKernel.Input;
 using System.ComponentModel.DataAnnotations;
 using HR.Training.Domain.Entities;
 using HR.Training.Domain.Services;
@@ -259,6 +260,7 @@ public class MissionFileInput
     public DateOnly? StartDate { get; set; }
 
     [Display(Name = "تاريخ النهاية")]
+    [HrDateNotBefore(nameof(StartDate))]
     public DateOnly? EndDate { get; set; }
 
     [Display(Name = "الغرض")]

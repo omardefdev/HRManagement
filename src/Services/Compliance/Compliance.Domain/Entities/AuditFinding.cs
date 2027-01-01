@@ -7,7 +7,7 @@ namespace Compliance.Domain.Entities;
 [Display(Name = "نتيجة تحقيق رقابي")]
 public class AuditFinding : AuditableEntity
 {
-    [Display(Name = "معرّف التدقيق")]
+    [Display(Name = "التدقيق")]
     public Guid? AuditId { get; set; }
 
     [Display(Name = "الوصف")]

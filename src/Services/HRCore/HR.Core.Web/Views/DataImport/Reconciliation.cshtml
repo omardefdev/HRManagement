@@ -190,6 +190,7 @@
 <div class="card" id="signature">
     <div class="card-header"><h3 class="card-title mb-0">@AgencyReconciliationDocument.SignatureHeading</h3></div>
     <div class="card-body">
+        @{ HRManagement.Web.Shared.Models.RefusalsShown.Field(Context, string.Empty); }
         @foreach (var error in ViewData.ModelState[string.Empty]?.Errors ?? [])
         {
             <div class="alert alert-danger">@error.ErrorMessage</div>

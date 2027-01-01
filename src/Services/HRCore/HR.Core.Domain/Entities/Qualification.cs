@@ -26,7 +26,7 @@ public class Qualification : AuditableEntity
     [DataType(DataType.Date)]
     public DateTime? CompletionDate { get; set; }
 
-    [Display(Name = "معرف ملف الشهادة")]
+    [Display(Name = "ملف الشهادة")]
     public Guid? FileId { get; set; }
 
     public virtual Employee? Employee { get; set; }

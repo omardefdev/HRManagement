@@ -2,6 +2,7 @@ using HR.Core.Domain.Entities;
 using HR.Core.Infrastructure.Data;
 using HRManagement.MessageContracts.Events;
 using HRManagement.ServiceDefaults;
+using HRManagement.SharedKernel.Input;
 using HRManagement.SharedKernel.ViewModels;
 using HRManagement.SharedKernel.Enums;
 using DocumentType = HRManagement.SharedKernel.Enums.DocumentType;
@@ -201,12 +202,15 @@ public class EssLeaveRequestModel
     [System.ComponentModel.DataAnnotations.Display(Name = "تاريخ البداية")]
     public DateOnly StartDate { get; set; }
     [System.ComponentModel.DataAnnotations.Display(Name = "تاريخ النهاية")]
+    [HrDateNotBefore(nameof(StartDate))]
     public DateOnly EndDate { get; set; }
     public string? Notes { get; set; }
 }
 
 public class EssAdvanceRequestModel
 {
+    [System.ComponentModel.DataAnnotations.Display(Name = "المبلغ")]
+    [System.ComponentModel.DataAnnotations.Range(0.01, double.MaxValue, ErrorMessage = "المبلغ يجب أن يكون أكبر من صفر")]
     public decimal Amount { get; set; }
     public string? Reason { get; set; }
 }

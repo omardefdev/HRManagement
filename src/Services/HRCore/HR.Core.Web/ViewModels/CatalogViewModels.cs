@@ -166,6 +166,7 @@ public class ShiftRosterCreateViewModel
     public DateOnly PeriodStart { get; set; }
 
     [Display(Name = "نهاية الفترة")]
+    [HrDateNotBefore(nameof(PeriodStart))]
     public DateOnly PeriodEnd { get; set; }
 
     [Display(Name = "ملاحظات")]

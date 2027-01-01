@@ -1,4 +1,5 @@
 using HRManagement.ServiceDefaults;
+using HRManagement.ServiceDefaults.Input;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -10,6 +11,7 @@ using Records.Archive.Infrastructure.ExportJobs;
 using Records.Archive.Infrastructure.Services;
 using Records.Archive.Web.Models;
 using HRManagement.SharedKernel.ViewModels;
+using System.ComponentModel.DataAnnotations;
 
 namespace Records.Archive.Web.Controllers;
 
@@ -373,10 +375,16 @@ public class ArchiveItemsController(
     [Authorize(Policy = HrManagementPolicies.RecordsArchiveApprove)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> UpdateRetention(Guid id, int? retentionPeriodYears)
+    public async Task<IActionResult> UpdateRetention(Guid id, [Display(Name = "سنوات الاحتفاظ"), Range(1, 200)] int? retentionPeriodYears)
     {
         var item = await db.ArchiveItems.FindAsync(id);
         if (item is null) return NotFound();
+        if (this.FormRefusal() is { } refusal)
+        {
+            TempData["Error"] = refusal;
+            return RedirectToAction(nameof(Details), new { id = id });
+        }
+
         item.RetentionPeriodYears = retentionPeriodYears;
         await db.SaveChangesAsync();
         return RedirectToAction(nameof(Details), new { id });

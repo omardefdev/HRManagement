@@ -13,7 +13,7 @@
             </div>
             <div class="col-md-2">
                 <label class="form-label">السنة المالية</label>
-                <input type="number" name="fiscalYear" value="@Model.FiscalYear" class="form-control" />
+                <input type="number" name="fiscalYear" min="@HRManagement.SharedKernel.Input.HrYearAttribute.First" max="@HRManagement.SharedKernel.Input.HrYearAttribute.Last" value="@Model.FiscalYear" class="form-control" />
             </div>
             <div class="col-md-2">
                 <label class="form-label">في تاريخ (اختياري)</label>

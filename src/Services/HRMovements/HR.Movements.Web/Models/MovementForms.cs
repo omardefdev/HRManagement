@@ -91,6 +91,7 @@ public sealed class SecondmentRequestForm
 
     [Required]
     [Display(Name = "تاريخ النهاية")]
+    [HrDateNotBefore(nameof(StartDate))]
     public DateOnly EndDate { get; set; }
 
     [Display(Name = "الشروط")]
@@ -136,6 +137,7 @@ public sealed class LoanAssignmentRequestForm
 
     [Required]
     [Display(Name = "تاريخ النهاية")]
+    [HrDateNotBefore(nameof(StartDate))]
     public DateOnly EndDate { get; set; }
 
     [Display(Name = "الشروط")]
@@ -206,6 +208,7 @@ public sealed class DelegationRequestForm
 
     [Required]
     [Display(Name = "تاريخ النهاية")]
+    [HrDateNotBefore(nameof(StartDate))]
     public DateOnly EndDate { get; set; }
 
     [Display(Name = "الشروط")]

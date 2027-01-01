@@ -1,3 +1,4 @@
+using HRManagement.SharedKernel.Input;
 using System.ComponentModel.DataAnnotations;
 using HR.Movements.Domain.Enums;
 using HRManagement.SharedKernel.Entities;
@@ -21,6 +22,7 @@ public class SecondmentRequest : AuditableEntity
 
     [Required]
     [Display(Name = "تاريخ النهاية")]
+    [HrDateNotBefore(nameof(StartDate))]
     public DateOnly EndDate { get; set; }
 
     [Display(Name = "الحالة")]
