@@ -240,6 +240,7 @@ one section per plan, for PLAN-83 to do once for the wave.
 7. **The rows of D-85-1, D-85-2 and D-85-3** in `docs/OWNER_DECISIONS_REGISTER.md`, after the owner's word on the rules as built
    (`reports/plan85-final-report.md`). The plans' package (the plan file, UX-005, the coding study) was not in the tree, so the «الحالة» of G-UX-17
    and G-COD-14 was not written.
+   **The rows: done on 2027-01-01,** after the owner approved every rule as built. The «الحالة» of the two gaps is still not written.
 8. **A grade that a competition's line, a plan's goal or an offer carries is not counted** when somebody stops it on the reference's page: the count is
    the one of before PLAN-85 (the catalogue of jobs).
 9. **Several agencies on one server** (D-OPS-3): the national rows are the default agency's own, so that agency can stop a code that another agency,
