@@ -96,6 +96,10 @@ public sealed class SubmitPayProfileChangeHandler(
         if (proposedGrade is Guid gradeId
             && !await repository.PayGrades.AsNoTracking().AnyAsync(g => g.Id == gradeId, cancellationToken))
             return Invalid(PayProfileChangeMessages.GradeNotFound);
+        // PLAN-85 (P-10): a grade of a scale in force on the day the change starts, as the form offers.
+        if (proposedGrade is Guid inForce
+            && (await PayGradesInForce.ListAsync(repository, request.EffectiveFrom, cancellationToken)).All(g => g.Id != inForce))
+            return Invalid(PayProfileChangeMessages.GradeNotInForce);
         if (await rules.CheckBoundsAsync(proposedSalary ?? profile.BaseSalary, proposedGrade ?? profile.PayGradeId, cancellationToken) is { } bounds)
             return Invalid(bounds);
 

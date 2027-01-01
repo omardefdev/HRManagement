@@ -1,3 +1,4 @@
+using HRManagement.SharedKernel.Input;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
@@ -22,7 +23,7 @@ public class StatusHistoryController : Controller
         _orgScope = orgScope;
     }
 
-    public async Task<IActionResult> Index(Guid? employeeId, string? status, DateTime? from, DateTime? to, int page = 1, int pageSize = 30)
+    public async Task<IActionResult> Index([HrLookup(HrLookupKind.Employee)] Guid? employeeId, string? status, DateTime? from, DateTime? to, int page = 1, int pageSize = 30)
     {
         page = SearchFilterBase.ClampPage(page);
         pageSize = SearchFilterBase.ClampPageSize(pageSize);
@@ -90,10 +91,6 @@ public class StatusHistoryController : Controller
             var emp = await _context.Employees.FindAsync(employeeId.Value);
             ViewBag.Employee = emp;
         }
-
-        ViewBag.Employees = new SelectList(
-            await (await _context.Employees.AsNoTracking().InOrgScopeAsync(HttpContext, _context)).OrderBy(e => e.FullName).Take(SearchFilterBase.LookupMaxPageSize).Select(e => new { e.Id, e.FullName }).ToListAsync(),
-            "Id", "FullName", employeeId);
 
         return View(items);
     }

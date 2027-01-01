@@ -1,12 +1,14 @@
+using System.ComponentModel.DataAnnotations;
 using HRManagement.ServiceDefaults;
+using HRManagement.ServiceDefaults.Input;
 using Microsoft.AspNetCore.Authorization;
 using HR.Core.Domain.Entities;
 using HR.Core.Domain.Services;
 using HR.Core.Infrastructure.Data;
 using HR.Core.Web.ViewModels;
+using HRManagement.SharedKernel.Input;
 using HRManagement.SharedKernel.ViewModels;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 
 namespace HR.Core.Web.Controllers;
@@ -16,18 +18,7 @@ public class RostersController(HRCoreDbContext db) : Controller
 {
     private const decimal IndicativeHourlyWage = 100m;
 
-    private async Task PopulateLookups()
-    {
-        // PLAN-52: a branch user's pick-lists hold his scope's units and employees only; shifts are the agency's catalogue.
-        ViewBag.OrgUnits = new SelectList(
-            await (await db.OrgUnits.AsNoTracking().InOrgScopeAsync(HttpContext, db)).OrderBy(o => o.NameAr).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "NameAr");
-        ViewBag.Shifts = new SelectList(
-            await db.Shifts.AsNoTracking().Where(s => s.IsActive).OrderBy(s => s.Code).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "NameAr");
-        ViewBag.Employees = new SelectList(
-            await (await db.Employees.AsNoTracking().InOrgScopeAsync(HttpContext, db)).OrderBy(e => e.FullName).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "FullName");
-    }
-
-    public async Task<IActionResult> Index(Guid? orgUnitId, DateOnly? periodFrom, DateOnly? periodTo, string? q)
+    public async Task<IActionResult> Index([HrLookup(HrLookupKind.OrgUnit)] Guid? orgUnitId, DateOnly? periodFrom, DateOnly? periodTo, string? q)
     {
         var query = await db.ShiftRosters.AsNoTracking().Include(r => r.OrgUnit).AsQueryable().InOrgScopeAsync(HttpContext, db);
         if (orgUnitId is Guid ou)
@@ -43,20 +34,15 @@ public class RostersController(HRCoreDbContext db) : Controller
         }
 
         var items = await query.OrderByDescending(r => r.PeriodStart).Take(SearchFilterBase.MaxPageSize).ToListAsync();
-        ViewBag.OrgUnits = new SelectList(
-            await (await db.OrgUnits.AsNoTracking().InOrgScopeAsync(HttpContext, db)).OrderBy(o => o.NameAr).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "NameAr", orgUnitId);
         return View(new RostersIndexViewModel { Items = items, OrgUnitId = orgUnitId, PeriodFrom = periodFrom, PeriodTo = periodTo, Q = q });
     }
 
-    public async Task<IActionResult> Create()
-    {
-        await PopulateLookups();
-        return View(new ShiftRosterCreateViewModel
+    public IActionResult Create() =>
+        View(new ShiftRosterCreateViewModel
         {
             PeriodStart = DateOnly.FromDateTime(DateTime.UtcNow),
             PeriodEnd = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(7)
         });
-    }
 
     [Authorize(Policy = HrManagementPolicies.HrCoreWrite)]
     [HttpPost]
@@ -64,10 +50,7 @@ public class RostersController(HRCoreDbContext db) : Controller
     public async Task<IActionResult> Create(ShiftRosterCreateViewModel vm)
     {
         if (!ModelState.IsValid)
-        {
-            await PopulateLookups();
             return View(vm);
-        }
         var model = new ShiftRoster
         {
             Title = vm.Title,
@@ -103,17 +86,25 @@ public class RostersController(HRCoreDbContext db) : Controller
         ViewBag.Allowances = breakdown;
         ViewBag.IndicativeHourlyWage = IndicativeHourlyWage;
         ViewBag.TotalAllowance = breakdown.Values.Sum(b => b.TotalAllowance);
-        await PopulateLookups();
+        // The shifts are the agency's catalogue; the units and the people are asked for by the pickers.
+        ViewBag.Shifts = await HrOptionList.ReadAsync(
+            db.Shifts.AsNoTracking().Where(s => s.IsActive).OrderBy(s => s.Code), s => s.Id, s => s.NameAr);
         return View(roster);
     }
 
     [Authorize(Policy = HrManagementPolicies.HrCoreWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> AddAssignment(Guid rosterId, Guid shiftId, Guid employeeId, DateOnly workDate, decimal overtimeHours)
+    public async Task<IActionResult> AddAssignment(
+        Guid rosterId, Guid shiftId, [Display(Name = "الموظف"), HrLookup(HrLookupKind.Employee)] Guid employeeId, DateOnly workDate, decimal overtimeHours)
     {
         var roster = await db.ShiftRosters.FindAsync(rosterId);
         if (roster == null) return NotFound();
+        if (this.FormRefusal() is { } refusal)
+        {
+            TempData["Error"] = refusal;
+            return RedirectToAction(nameof(Details), new { id = rosterId });
+        }
 
         if (workDate < roster.PeriodStart || workDate > roster.PeriodEnd)
         {

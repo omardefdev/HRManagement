@@ -192,6 +192,7 @@ public sealed class HrPickerTagHelper(IHtmlGenerator generator) : TagHelper
         HrLookupKind.Contract => "contract",
         HrLookupKind.IssuedCard => "issued-card",
         HrLookupKind.RegimeTransition => "regime-transition",
+        HrLookupKind.JobCatalogEntry => "job-catalog",
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
     };
 

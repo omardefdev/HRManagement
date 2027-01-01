@@ -15,8 +15,8 @@ public class DashboardsController(AnalyticsDbContext db) : Controller
     public async Task<IActionResult> Index()
     {
         var dashboards = await db.Dashboards.AsNoTracking().OrderByDescending(x => x.CreatedAt).Take(SearchFilterBase.MaxPageSize).ToListAsync();
-        var kpis = await db.KPIs.AsNoTracking().OrderBy(x => x.Code).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync();
-        var jobs = await db.ETLJobs.AsNoTracking().OrderByDescending(x => x.CreatedAt).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync();
+        var kpis = await db.KPIs.AsNoTracking().OrderBy(x => x.Code).Take(SearchFilterBase.MaxPageSize).ToListAsync();
+        var jobs = await db.ETLJobs.AsNoTracking().OrderByDescending(x => x.CreatedAt).Take(SearchFilterBase.MaxPageSize).ToListAsync();
         // HCM-032 (PLAN-32): «التوظيف» — requisitions closed in the last 12 months, small cells suppressed.
         var since = DateTime.UtcNow.AddMonths(-12);
         var facts = await db.RecruitmentRequisitionFacts.AsNoTracking()
@@ -25,7 +25,9 @@ public class DashboardsController(AnalyticsDbContext db) : Controller
             .Take(SearchFilterBase.MaxExportRows)
             .ToListAsync();
         var recruitment = Dev.Analytics.Domain.Services.RecruitmentFactRules.BuildCard(facts);
-        return View((dashboards, kpis, jobs, recruitment));
+        // The view's model names the lists as read-only ones, and a tuple of lists is not a tuple of those.
+        (IReadOnlyList<Dashboard>, IReadOnlyList<KPI>, IReadOnlyList<ETLJob>, Dev.Analytics.Domain.Services.RecruitmentCard) page = (dashboards, kpis, jobs, recruitment);
+        return View(page);
     }
 
     public async Task<IActionResult> Details(Guid id)

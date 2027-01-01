@@ -19,5 +19,8 @@ public enum HrLookupKind
     IssuedCard,
 
     /// <summary>A service regime the employee's present one may change to (HR.Core; the regime's id).</summary>
-    RegimeTransition
+    RegimeTransition,
+
+    /// <summary>A job of the agency's catalogue (HR.Core): checked by the service that saves it, with its grade.</summary>
+    JobCatalogEntry
 }

@@ -1,4 +1,5 @@
 using HRManagement.ServiceDefaults;
+using HRManagement.ServiceDefaults.Input;
 using Microsoft.AspNetCore.Authorization;
 using HR.Training.Domain.Entities;
 using HR.Training.Infrastructure.Data;
@@ -13,10 +14,11 @@ namespace HR.Training.Web.Controllers;
 
 public class TrainingCoursesController(TrainingDbContext db) : Controller
 {
-    // PLAN-80 (P-10): an archived provider is offered to no course.
-    private async Task PopulateProviders() =>
-        ViewBag.Providers = new SelectList(await db.TrainingProviders.AsNoTracking().Where(p => p.ArchivedAt == null)
-            .OrderBy(p => p.Name).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "Name");
+    // PLAN-80 (P-10): an archived provider is offered to no course; the course that has one keeps it.
+    private async Task PopulateProviders(Guid? current) =>
+        ViewBag.Providers = await HrOptionList.ReadAsync(
+            db.TrainingProviders.AsNoTracking().Where(p => p.ArchivedAt == null || p.Id == current).OrderBy(p => p.Name), p => p.Id, p => p.Name,
+            current, HttpContext.RequestAborted);
 
     private async Task RefuseArchivedProviderAsync(Guid? providerId, Guid? current = null)
     {
@@ -30,7 +32,7 @@ public class TrainingCoursesController(TrainingDbContext db) : Controller
 
     public async Task<IActionResult> Create()
     {
-        await PopulateProviders();
+        await PopulateProviders(null);
         return View(new TrainingCourseInput());
     }
 
@@ -42,7 +44,7 @@ public class TrainingCoursesController(TrainingDbContext db) : Controller
         await RefuseArchivedProviderAsync(input.ProviderId);
         if (!ModelState.IsValid)
         {
-            await PopulateProviders();
+            await PopulateProviders(null);
             return View(input);
         }
         var course = new TrainingCourse();
@@ -70,7 +72,7 @@ public class TrainingCoursesController(TrainingDbContext db) : Controller
         var c = await db.TrainingCourses.FindAsync(id);
         if (c == null) return NotFound();
         if (c.ArchivedAt is not null) { TempData["Error"] = TrainingArchive.NotEditable; return RedirectToAction(nameof(Details), new { id }); }
-        await PopulateProviders();
+        await PopulateProviders(c.ProviderId);
         ViewData["Id"] = id;
         return View(TrainingCourseInput.From(c));
     }
@@ -86,7 +88,7 @@ public class TrainingCoursesController(TrainingDbContext db) : Controller
         await RefuseArchivedProviderAsync(input.ProviderId, c.ProviderId);
         if (!ModelState.IsValid)
         {
-            await PopulateProviders();
+            await PopulateProviders(c.ProviderId);
             ViewData["Id"] = id;
             return View(input);
         }

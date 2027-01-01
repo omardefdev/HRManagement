@@ -10,11 +10,23 @@ Started (UTC): 2026-12-31T22:27:43Z
 | P1 — the contract | done |
 | P2 — the 32 ids | done |
 | P3 — the 21 codes | done |
-| P4 — what follows, and whole lists | next |
-| P5..P8 | not started |
+| P4 — what follows, and whole lists | done |
+| P5 — limits, and refusals that are said | next |
+| P6..P8 | not started |
 
-**Next step:** P4 (P-10, P-11): the transfer's and the loan's units and regime (the last typed id, `TargetLegalRegimeId`, with them), the record's position, the
-pay change's grade, the permission's card, the plan's goal; then `HrOptionList` and the drop-downs that become pickers.
+**Next step:** P5 (P-12): the framework's sentences in `AddHrLocalization`; the refusals the layout says; the dates and the ranges; the employee's form.
+
+## P4 — what stands
+
+- A transfer and a loan: the source unit is the employee's own (read again at the save), the target another one, the regime one the matrix allows him, the
+  condition the server's. A pending transfer corrected to another employee takes that employee's unit and present regime.
+- The record's position is one of its unit; a pay change's grade is one of a scale in force on its first day (`PayGradesInForce`: the list and the command read
+  it); a permission's card is a live one; a plan's goal names a job (whose grade it takes) or a grade.
+- `HrOptionList` (whole up to 500, «القائمة تعرض أول 500» beyond; the newest fifty runs say «آخر 50 تشغيلاً») and its tag helper (a search box from fifteen
+  options). `LookupMaxPageSize` is left to the lookups. The long drop-downs of people and units became pickers.
+- `AuthUsers/Edit` reads the posted roles, not the first fifty by name, and refuses an id that is no role.
+- The picker keeps the order the server gives; the vacant positions say when there are more (`X-Has-More`, the answer's shape unchanged).
+- Tried in headless Chromium: `artifacts/plan85/js/h.html`, `p4.html`.
 
 ## P3 — what stands
 
@@ -98,7 +110,20 @@ Running tag `5f709ad3fafd` (a commit of `origin/main`), 25 GB free. Employees 50
 - **Bringing a code back clears its last day,** as before this plan.
 - **The system's deductions are refused ignoring the case,** because the engine compares them so; a type an agency named by such a word is not offered.
 
+- **A transfer without a target regime has no condition;** the posted one is read by nobody.
+- **The pay change's check is exactly its list:** one grade per code, the latest scale's.
+- **A permission's stored card passes unchanged** though it is dead; the form reads the card's holder again, no page posts it.
+- **Clearing a goal's job leaves a grade that was chosen;** only a grade the job brought goes with it.
+- **The note of a cut list shows only when it is cut.** Filters by run offer the newest fifty; forms that choose a run (posted, reviewable) offer them all.
+- **A record's present value stays in its list** when it was archived, cancelled or stopped since (a course's provider, a complaint, a salary scale, a contract).
+- **«The unit follows the branch»** is the position's form and the requisition's; no third form was found.
+- **`Employees/Index`'s filter is left alone** (PLAN-86's); `DistributionPlanForm.TransferRequestId` is accepted by its action and shown by no page.
+
 ## Defects found on the way, and fixed
+
+- A pending transfer corrected to another employee kept the first one's regime and condition.
+- A role past the fiftieth by name was passed over without a word.
+- A plan's goal could name one job and another job's grade, or nothing at all.
 
 - An edit of a legal case put its status back to the first one (the form does not carry it).
 - No device could be created from its page: the form lacked the number the server gives, and the entity required it.

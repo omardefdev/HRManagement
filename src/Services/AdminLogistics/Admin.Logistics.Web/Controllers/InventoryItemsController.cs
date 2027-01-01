@@ -5,6 +5,7 @@ using Admin.Logistics.Web.Helpers;
 using Admin.Logistics.Web.Services;
 using Admin.Logistics.Web.ViewModels;
 using HRManagement.ServiceDefaults;
+using HRManagement.ServiceDefaults.Input;
 using HRManagement.ServiceDefaults.CodeGeneration;
 using HRManagement.ServiceDefaults.Mvc;
 using HRManagement.SharedKernel.ViewModels;
@@ -42,23 +43,17 @@ public class InventoryItemsController(AdminLogisticsDbContext db, ICodeGeneratio
         };
         var (normalizedPage, normalizedPageSize) = filter.NormalizePaging();
 
-        var locationOptions = await db.InventoryItems.AsNoTracking()
+        ViewBag.Locations = await HrOptionList.ReadTextAsync(db.InventoryItems.AsNoTracking()
             .Where(x => x.Location != null && x.Location != "")
             .Select(x => x.Location!)
             .Distinct()
-            .OrderBy(l => l)
-            .Take(SearchFilterBase.LookupMaxPageSize)
-            .ToListAsync();
-        ViewBag.Locations = new SelectList(locationOptions, location);
+            .OrderBy(l => l), location);
 
-        var unitOptions = await db.InventoryItems.AsNoTracking()
+        ViewBag.Units = await HrOptionList.ReadTextAsync(db.InventoryItems.AsNoTracking()
             .Where(x => x.Unit != null && x.Unit != "")
             .Select(x => x.Unit!)
             .Distinct()
-            .OrderBy(u => u)
-            .Take(SearchFilterBase.LookupMaxPageSize)
-            .ToListAsync();
-        ViewBag.Units = new SelectList(unitOptions, unit);
+            .OrderBy(u => u), unit);
 
         var paged = await filter.Apply(db.InventoryItems.AsNoTracking())
             .OrderBy(x => x.Sku)

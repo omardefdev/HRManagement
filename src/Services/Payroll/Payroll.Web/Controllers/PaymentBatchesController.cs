@@ -1,3 +1,4 @@
+using Payroll.Web.Models;
 using System.Text.Json;
 using HRManagement.ServiceDefaults;
 using HRManagement.SharedKernel.ViewModels;
@@ -41,9 +42,7 @@ public class PaymentBatchesController(PayrollDbContext db, IMediator mediator, I
         ViewBag.ProcessedFrom = processedFrom;
         ViewBag.ProcessedTo = processedTo;
         ViewBag.HasBankReference = hasBankReference;
-        ViewBag.PayrollRuns = new SelectList(
-            await db.PayrollRuns.AsNoTracking().OrderByDescending(r => r.RunDate).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(),
-            "Id", "RunDate", payrollRunId);
+        ViewBag.PayrollRuns = await PayrollRunOptions.NewestAsync(db, payrollRunId, HttpContext.RequestAborted);
         return View(items);
     }
 

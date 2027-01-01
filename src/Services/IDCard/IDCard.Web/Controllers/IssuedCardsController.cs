@@ -9,6 +9,7 @@ using IDCard.Infrastructure.Data;
 using IDCard.Infrastructure.Services;
 using IDCard.Web.Models;
 using HRManagement.ServiceDefaults;
+using HRManagement.ServiceDefaults.Input;
 using HRManagement.SharedKernel.ViewModels;
 
 namespace IDCard.Web.Controllers;
@@ -111,11 +112,9 @@ public class IssuedCardsController : Controller
         return RedirectToAction(nameof(Details), new { id });
     }
 
-    private async Task LoadDesignsAsync(Guid? selected)
-    {
-        var designs = await _db.CardDesigns.AsNoTracking().OrderBy(d => d.Name).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync();
-        ViewBag.Designs = new SelectList(designs, "Id", "Name", selected);
-    }
+    private async Task LoadDesignsAsync(Guid? selected) =>
+        ViewBag.Designs = await HrOptionList.ReadAsync(
+            _db.CardDesigns.AsNoTracking().OrderBy(d => d.Name), d => d.Id, d => d.Name, selected, HttpContext.RequestAborted);
 
     [Authorize(Policy = HrManagementPolicies.IdCardWrite)]
     [HttpPost]

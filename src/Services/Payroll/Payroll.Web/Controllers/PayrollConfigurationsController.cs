@@ -92,13 +92,9 @@ public class PayrollConfigurationsController(
     {
         ViewBag.Regimes = new SelectList(
             LegalRegimeCodes.All.Select(code => new { Code = code, Name = LegalRegimeCodes.DisplayNameAr(code) }), "Code", "Name", model.RegimeCode);
-        var versions = await db.PayrollConfigurations.AsNoTracking()
-            .OrderBy(c => c.Code).ThenByDescending(c => c.VersionNumber)
-            .Take(SearchFilterBase.LookupMaxPageSize)
-            .Select(c => new { c.Id, c.Code, c.VersionNumber, c.NameAr })
-            .ToListAsync();
-        ViewBag.Versions = new SelectList(
-            versions.Select(v => new { v.Id, Name = FormattableString.Invariant($"{v.Code} v{v.VersionNumber} — {v.NameAr}") }), "Id", "Name", model.CloneFromId);
+        ViewBag.Versions = await HrOptionList.ReadAsync(
+            db.PayrollConfigurations.AsNoTracking().OrderBy(c => c.Code).ThenByDescending(c => c.VersionNumber),
+            c => c.Id, c => FormattableString.Invariant($"{c.Code} v{c.VersionNumber} — {c.NameAr}"), model.CloneFromId, HttpContext.RequestAborted);
     }
 
     [Authorize(Policy = HrManagementPolicies.PayrollMasterData)]
@@ -136,14 +132,11 @@ public class PayrollConfigurationsController(
 
     private async Task FillImportListsAsync(PayrollFrameworkImportViewModel model)
     {
-        var drafts = await db.PayrollConfigurations.AsNoTracking()
-            .Where(c => c.PublicationStatus == PayrollConfigPublicationStatus.Draft)
-            .OrderBy(c => c.Code).ThenByDescending(c => c.VersionNumber)
-            .Take(SearchFilterBase.LookupMaxPageSize)
-            .Select(c => new { c.Id, c.Code, c.VersionNumber })
-            .ToListAsync();
-        ViewBag.Drafts = new SelectList(
-            drafts.Select(d => new { d.Id, Name = FormattableString.Invariant($"{d.Code} v{d.VersionNumber}") }), "Id", "Name", model.TargetDraftId);
+        ViewBag.Drafts = await HrOptionList.ReadAsync(
+            db.PayrollConfigurations.AsNoTracking()
+                .Where(c => c.PublicationStatus == PayrollConfigPublicationStatus.Draft)
+                .OrderBy(c => c.Code).ThenByDescending(c => c.VersionNumber),
+            c => c.Id, c => FormattableString.Invariant($"{c.Code} v{c.VersionNumber}"), model.TargetDraftId, HttpContext.RequestAborted);
     }
 
     [Authorize(Policy = HrManagementPolicies.PayrollMasterData)]

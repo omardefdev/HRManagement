@@ -7,6 +7,7 @@ using HR.Training.Infrastructure.Services;
 using HR.Training.Web.Models;
 using HRManagement.MessageContracts.Events;
 using HRManagement.ServiceDefaults;
+using HRManagement.ServiceDefaults.Input;
 using HRManagement.ServiceDefaults.Messaging;
 using HRManagement.SharedKernel.Enums;
 using HRManagement.SharedKernel.ViewModels;
@@ -330,9 +331,9 @@ public class TrainingNominationsController(TrainingDbContext db, TrainingEnrollm
     private async Task PopulateNominationListsAsync()
     {
         // PLAN-80 (P-10): an archived course takes no nomination.
-        ViewBag.Courses = new SelectList(await db.TrainingCourses.AsNoTracking().Where(c => c.ArchivedAt == null)
-            .OrderBy(c => c.Code).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "TitleAr");
-        ViewBag.TrainingPlans = new SelectList(await db.TrainingPlans.AsNoTracking().OrderByDescending(p => p.Year).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "Year");
+        ViewBag.Courses = await CourseChoices.OneAsync(db, HttpContext.RequestAborted);
+        ViewBag.TrainingPlans = await HrOptionList.ReadAsync(
+            db.TrainingPlans.AsNoTracking().OrderByDescending(p => p.Year), p => p.Id, p => p.Year.ToString(), ct: HttpContext.RequestAborted);
     }
 
     public async Task<IActionResult> Create()

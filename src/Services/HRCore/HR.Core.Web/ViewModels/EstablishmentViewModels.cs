@@ -3,6 +3,7 @@ using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using HR.Core.Web.Services;
 using HR.Core.Domain.Entities;
+using HRManagement.SharedKernel.Input;
 using HRManagement.SharedKernel.ViewModels;
 
 namespace HR.Core.Web.ViewModels;
@@ -67,6 +68,8 @@ public class FundedPositionsIndexViewModel : SearchFilterBase
 {
     public int? BudgetYear { get; set; }
     public FundedPositionStatus? Status { get; set; }
+    [Display(Name = "الوحدة التنظيمية")]
+    [HrLookup(HrLookupKind.OrgUnit)]
     public Guid? OrgUnitId { get; set; }
     public Guid? ScopeOrgUnitId { get; set; }
     [BindNever]

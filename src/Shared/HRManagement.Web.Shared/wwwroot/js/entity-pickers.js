@@ -62,7 +62,7 @@ window.hrSharedUi = window.hrSharedUi || {};
             placeholder: 'ابحث في دليل الوظائف...', empty: 'اكتب حرفين على الأقل للبحث في دليل الوظائف...'
         },
         'reference': {
-            path: '/api/lookup/reference-data', one: referenceCode, min: 2, opens: true, code: true,
+            path: '/api/lookup/reference-data', one: referenceCode, min: 2, opens: true, code: true, dated: true,
             placeholder: 'ابحث في المرجع الوطني...', empty: 'اكتب حرفين على الأقل للبحث...'
         },
         'funded-position': {
@@ -80,6 +80,11 @@ window.hrSharedUi = window.hrSharedUi || {};
         'issued-card': {
             path: '/api/lookup/issued-cards', base: '/ui/idcard', min: 0, opens: true, whole: true,
             placeholder: 'اختر البطاقة...', empty: 'لا بطاقة مطابقة'
+        },
+        // PLAN-85 (P-10): the grades of the scales in force on the change's day, from Payroll.
+        'pay-grade': {
+            path: '/api/lookup/pay-grades', base: '/ui/payroll', min: 0, opens: true, whole: true, dated: true,
+            placeholder: 'اختر الدرجة...', empty: 'لا درجة في سلّم نافذ في هذا التاريخ'
         },
         // PLAN-81 (P-12): it asks Records.Archive itself, through the gateway; the page renders the item chosen so far.
         'archive-item': {
@@ -162,7 +167,12 @@ window.hrSharedUi = window.hrSharedUi || {};
         if (!dep || !ts) return;
         var placeholder = selectEl.getAttribute('data-placeholder') || ts.settings.placeholder || '';
 
+        // What the answer told beside the field (the present regime) belongs to the parent that was asked about.
+        var told = document.getElementById(selectEl.getAttribute('data-hr-present') || '');
+        var untold = told ? told.textContent : '';
+
         function sync() {
+            if (told && !dep.value()) told.textContent = untold;
             if (dep.value()) {
                 ts.enable();
                 showPlaceholder(ts, placeholder);
@@ -187,6 +197,20 @@ window.hrSharedUi = window.hrSharedUi || {};
         ts.hrAnswers = {};
         ts.clearOptions();
         ts.loadedSearches = {};
+    }
+
+    /** The last line of an open list: there is more than it shows. */
+    function sayMore(ts, more) {
+        if (!ts || !ts.dropdown) return;
+        var line = ts.dropdown.querySelector('.hr-picker-more');
+        if (!line) {
+            line = document.createElement('div');
+            line.className = 'hr-picker-more text-muted small border-top px-2 py-1 d-none';
+            line.setAttribute('aria-live', 'polite');
+            line.textContent = MORE_RESULTS;
+            ts.dropdown.appendChild(line);
+        }
+        line.classList.toggle('d-none', !more);
     }
 
     function getJson(url) {
@@ -283,6 +307,7 @@ window.hrSharedUi = window.hrSharedUi || {};
         var placeholder = selectEl.getAttribute('data-placeholder') || source.placeholder;
         var excluded = (selectEl.getAttribute('data-exclude-code') || '').trim().toLowerCase();
         var rendered = getSelectedOptionText(selectEl);
+        var renderedValue = selectEl.value;
         var ts;
 
         function noneText() {
@@ -293,7 +318,8 @@ window.hrSharedUi = window.hrSharedUi || {};
         function addressOf(query) {
             var url = (source.base || lookupBase()) + source.path + '?q=' + encodeURIComponent(query || '') + '&page=1&pageSize=30';
             if (source.path === SOURCES.reference.path)
-                url += '&kind=' + encodeURIComponent(kindOf(selectEl)) + '&asOf=' + encodeURIComponent(dayOf(selectEl));
+                url += '&kind=' + encodeURIComponent(kindOf(selectEl));
+            if (source.dated) url += '&asOf=' + encodeURIComponent(dayOf(selectEl));
             if (selectEl.getAttribute('data-hr-in-service') === 'true') url += '&inService=true';
             if (selectEl.getAttribute('data-hr-include-ended') === 'true') url += '&includeEnded=true';
             return url + dependencyQuery(selectEl);
@@ -305,19 +331,10 @@ window.hrSharedUi = window.hrSharedUi || {};
             return value !== excluded && !(other && other.value && other.value.toLowerCase() === value);
         }
 
-        /** The last line of the list: there is more than it shows. */
         function showMore() {
             if (!ts || !ts.dropdown) return;
-            var line = ts.dropdown.querySelector('.hr-picker-more');
-            if (!line) {
-                line = document.createElement('div');
-                line.className = 'hr-picker-more text-muted small border-top px-2 py-1 d-none';
-                line.setAttribute('aria-live', 'polite');
-                line.textContent = MORE_RESULTS;
-                ts.dropdown.appendChild(line);
-            }
             var answer = (ts.hrAnswers || {})[ts.lastValue || ''];
-            line.classList.toggle('d-none', !(answer && answer.more));
+            sayMore(ts, !!(answer && answer.more));
         }
 
         function load(query, callback) {
@@ -361,8 +378,10 @@ window.hrSharedUi = window.hrSharedUi || {};
             var value = self.getValue();
             if (value) {
                 if (source.whole && !data.hasMore && !(self.hrAnswers[''].held[value])) {
-                    var name = named(rendered, value) ? rendered + ' — ' : '';
-                    showSelected(self, value, name + OLD_VALUE);
+                    // The name the page wrote, or the one this list gave when it was chosen from it on another day.
+                    var option = self.options[value];
+                    var name = named(rendered, value) && renderedValue === value ? rendered : option && option.label;
+                    showSelected(self, value, named(name, value) && name.indexOf(OLD_VALUE) < 0 ? name + ' — ' + OLD_VALUE : OLD_VALUE);
                 }
                 return;
             }
@@ -494,8 +513,8 @@ window.hrSharedUi = window.hrSharedUi || {};
             onChange: function (value) {
                 if (!gradeInput) return;
                 if (!value) {
-                    if (gradeInput.tomselect) gradeInput.tomselect.clear(true);
-                    else gradeInput.value = '';
+                    // A grade that is the job's alone goes with it; one the form lets a person choose stays.
+                    if (gradeInput.readOnly) gradeInput.value = '';
                     showGradeStatus(form, null);
                     return;
                 }
@@ -514,6 +533,7 @@ window.hrSharedUi = window.hrSharedUi || {};
         return ts;
     };
 
+    /** A search box over the options of the page, in the order the server gave them. */
     ui.initSelectPicker = function (selectEl) {
         if (!selectEl || selectEl.tomselect || typeof TomSelect === 'undefined') return;
         var placeholder = selectEl.getAttribute('data-placeholder') || '';
@@ -526,7 +546,6 @@ window.hrSharedUi = window.hrSharedUi || {};
             maxOptions: null,
             placeholder: placeholder,
             plugins: plugins,
-            sortField: { field: 'text', direction: 'asc' },
             dir: isRtl ? 'rtl' : 'ltr'
         });
     };
@@ -590,6 +609,7 @@ window.hrSharedUi = window.hrSharedUi || {};
             })
                 .then(function (r) {
                     if (!r.ok) throw new Error('vacant-positions failed');
+                    sayMore(ts, r.headers.get('X-Has-More') === 'true');
                     return r.json();
                 })
                 .then(function (data) {

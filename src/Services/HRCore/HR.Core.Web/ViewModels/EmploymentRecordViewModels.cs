@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using HRManagement.SharedKernel.Enums;
+using HRManagement.SharedKernel.Input;
 using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace HR.Core.Web.ViewModels;
@@ -14,11 +15,14 @@ public class EmploymentRecordCreateViewModel
     [StringLength(200)]
     public string PositionTitle { get; set; } = string.Empty;
 
-    [Display(Name = "كود الوظيفة")]
+    /// <summary>PLAN-85 (P-10): the code of a funded position of the record's unit; an old record keeps the code it holds.</summary>
+    [Display(Name = "المنصب")]
+    [HrLookup(HrLookupKind.FundedPosition, OfUnit = nameof(OrgUnitId))]
     [StringLength(50)]
     public string? PositionCode { get; set; }
 
     [Display(Name = "الوحدة التنظيمية")]
+    [HrLookup(HrLookupKind.OrgUnit)]
     public Guid? OrgUnitId { get; set; }
 
     [Display(Name = "تاريخ البداية")]
@@ -45,8 +49,6 @@ public class EmploymentRecordCreateViewModel
     /// <summary>PLAN-82 (P-10): empty is «not classified yet». An open record takes the employee's present regime or none; another one is a request.</summary>
     [Display(Name = "نظام الخدمة")]
     public string? LegalRegimeId { get; set; }
-
-    public SelectList? OrgUnits { get; set; }
 
     public IReadOnlyList<SelectListItem> LegalRegimes { get; set; } = [];
 }

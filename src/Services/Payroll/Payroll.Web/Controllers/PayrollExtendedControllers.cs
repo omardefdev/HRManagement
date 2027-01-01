@@ -1,4 +1,6 @@
+using Payroll.Web.Models;
 using HRManagement.ServiceDefaults;
+using HRManagement.ServiceDefaults.Input;
 using HRManagement.SharedKernel.ViewModels;
 using Payroll.Application.Abstractions;
 using Payroll.Application.Services;
@@ -67,9 +69,7 @@ public class AllowanceRecordsController(PayrollDbContext db, IEmployeeLookup emp
         ViewBag.AllowanceTypeId = allowanceTypeId;
         ViewBag.EffectiveFrom = effectiveFrom;
         ViewBag.EffectiveTo = effectiveTo;
-        ViewBag.AllowanceTypes = new SelectList(
-            await db.CompensationTypes.AsNoTracking().OrderBy(x => x.Code).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(),
-            "Id", "NameAr", allowanceTypeId);
+        ViewBag.AllowanceTypes = await TypeOptionsAsync(allowanceTypeId);
         ViewBag.EmployeeNames = await employeeLookup.GetEmployeeDisplayNamesAsync(
             items.Select(x => x.EmployeeId).Append(employeeId ?? Guid.Empty).Where(id => id != Guid.Empty),
             HttpContext.RequestAborted);
@@ -78,8 +78,10 @@ public class AllowanceRecordsController(PayrollDbContext db, IEmployeeLookup emp
     }
 
     private async Task FillTypesAsync(Guid? selected) =>
-        ViewBag.Types = new SelectList(
-            await db.CompensationTypes.AsNoTracking().OrderBy(x => x.Code).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "NameAr", selected);
+        ViewBag.Types = await TypeOptionsAsync(selected);
+
+    private Task<HrOptionList> TypeOptionsAsync(Guid? selected) =>
+        HrOptionList.ReadAsync(db.CompensationTypes.AsNoTracking().OrderBy(x => x.Code), x => x.Id, x => x.NameAr, selected, HttpContext.RequestAborted);
 
     [Authorize(Policy = HrManagementPolicies.PayrollProcess)]
     public async Task<IActionResult> Create()
@@ -180,9 +182,7 @@ public class DeductionRecordsController(PayrollDbContext db, IEmployeeLookup emp
         ViewBag.AppliedInRunId = appliedInRunId;
         ViewBag.DueFrom = dueFrom;
         ViewBag.DueTo = dueTo;
-        ViewBag.PayrollRuns = new SelectList(
-            await db.PayrollRuns.AsNoTracking().OrderByDescending(r => r.RunDate).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(),
-            "Id", "RunDate", appliedInRunId);
+        ViewBag.PayrollRuns = await PayrollRunOptions.NewestAsync(db, appliedInRunId, HttpContext.RequestAborted);
         ViewBag.EmployeeNames = await employeeLookup.GetEmployeeDisplayNamesAsync(
             items.Select(x => x.EmployeeId).Append(employeeId ?? Guid.Empty).Where(id => id != Guid.Empty),
             HttpContext.RequestAborted);
@@ -289,9 +289,7 @@ public class PayrollAdjustmentsController(PayrollDbContext db, IEmployeeLookup e
         ViewBag.PayrollRunId = payrollRunId;
         ViewBag.CreatedFrom = createdFrom;
         ViewBag.CreatedTo = createdTo;
-        ViewBag.PayrollRuns = new SelectList(
-            await db.PayrollRuns.AsNoTracking().OrderByDescending(r => r.RunDate).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(),
-            "Id", "RunDate", payrollRunId);
+        ViewBag.PayrollRuns = await PayrollRunOptions.NewestAsync(db, payrollRunId, HttpContext.RequestAborted);
         ViewBag.EmployeeNames = await employeeLookup.GetEmployeeDisplayNamesAsync(
             items.Select(x => x.EmployeeId).Append(employeeId ?? Guid.Empty).Where(id => id != Guid.Empty),
             HttpContext.RequestAborted);
@@ -316,17 +314,10 @@ public class PayrollAdjustmentsController(PayrollDbContext db, IEmployeeLookup e
     /// <summary>
     /// PLAN-56 (G-PAY-03): the posted runs an adjustment may be aimed at, for the form's list: each by its period and its type.
     /// </summary>
-    private async Task StampPostedRunsAsync(Guid? selected)
-    {
-        var posted = await db.PayrollRuns.AsNoTracking()
-            .Where(r => r.Status == PayrollRunStatus.Posted)
-            .OrderByDescending(r => r.PeriodStart)
-            .Take(SearchFilterBase.LookupMaxPageSize)
-            .Select(r => new { r.Id, r.PeriodStart, r.RunType })
-            .ToListAsync();
-        ViewBag.PostedRuns = new SelectList(
-            posted.Select(r => new { r.Id, Label = PostedRunLabel(r.PeriodStart, r.RunType) }), "Id", "Label", selected);
-    }
+    private async Task StampPostedRunsAsync(Guid? selected) =>
+        ViewBag.PostedRuns = await HrOptionList.ReadAsync(
+            db.PayrollRuns.AsNoTracking().Where(r => r.Status == PayrollRunStatus.Posted).OrderByDescending(r => r.PeriodStart),
+            r => r.Id, r => PostedRunLabel(r.PeriodStart, r.RunType), selected, HttpContext.RequestAborted);
 
     internal static string PostedRunLabel(DateTime periodStart, PayrollRunType runType) =>
         $"{periodStart:yyyy-MM} — {HRManagement.SharedKernel.Localization.EnumDisplayExtensions.GetDisplayName(runType)}";
@@ -419,9 +410,7 @@ public class PayrollAuditRecordsController(PayrollDbContext db, IMediator mediat
         ViewBag.Status = status;
         ViewBag.CreatedFrom = createdFrom;
         ViewBag.CreatedTo = createdTo;
-        ViewBag.PayrollRuns = new SelectList(
-            await db.PayrollRuns.AsNoTracking().OrderByDescending(r => r.RunDate).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(),
-            "Id", "RunDate", payrollRunId);
+        ViewBag.PayrollRuns = await PayrollRunOptions.NewestAsync(db, payrollRunId, HttpContext.RequestAborted);
         ViewBag.UserId = RequireUserId();
         return View(items);
     }
@@ -474,12 +463,10 @@ public class PayrollAuditRecordsController(PayrollDbContext db, IMediator mediat
         return RedirectToAction(nameof(Index));
     }
 
-    private async Task<SelectList> ReviewableRunsAsync() =>
-        new(await db.PayrollRuns.AsNoTracking()
+    private Task<HrOptionList> ReviewableRunsAsync() =>
+        HrOptionList.ReadAsync(
+            db.PayrollRuns.AsNoTracking()
                 .Where(r => r.Status == PayrollRunStatus.UnderReview || r.Status == PayrollRunStatus.Approved)
-                .OrderByDescending(r => r.RunDate)
-                .Take(SearchFilterBase.LookupMaxPageSize)
-                .Select(r => new { r.Id, Label = r.PeriodStart.ToString("yyyy-MM") })
-                .ToListAsync(),
-            "Id", "Label");
+                .OrderByDescending(r => r.RunDate),
+            r => r.Id, r => PayrollRunOptions.Label(r.PeriodStart, r.RunType, r.RunDate), ct: HttpContext.RequestAborted);
 }

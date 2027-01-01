@@ -14,6 +14,7 @@ public class WorkforcePlanCreateViewModel
     public int FiscalYear { get; set; }
 
     [Display(Name = "الوحدة التنظيمية")]
+    [HrLookup(HrLookupKind.OrgUnit)]
     public Guid? OrgUnitId { get; set; }
 
     [Display(Name = "ملخص")]
@@ -33,6 +34,7 @@ public class HrStatisticReportCreateViewModel
     public DateOnly PeriodEnd { get; set; }
 
     [Display(Name = "الوحدة التنظيمية")]
+    [HrLookup(HrLookupKind.OrgUnit)]
     public Guid? OrgUnitId { get; set; }
 
     [Display(Name = "ملخص المؤشرات")]
@@ -92,6 +94,7 @@ public class FieldInspectionVisitCreateViewModel
 
     /// <summary>PLAN-52 (D-52-2): a restricted creator's visit takes his scope root; a central user chooses (empty = central).</summary>
     [Display(Name = "الوحدة التنظيمية")]
+    [HrLookup(HrLookupKind.OrgUnit)]
     public Guid? OrgUnitId { get; set; }
 }
 
@@ -115,9 +118,11 @@ public class DiwanCorrespondenceCreateViewModel
     public string? Body { get; set; }
 
     [Display(Name = "موظف مرتبط")]
+    [HrLookup(HrLookupKind.Employee)]
     public Guid? RelatedEmployeeId { get; set; }
 
     /// <summary>PLAN-52 (D-52-2): the related employee's unit, else a restricted creator's scope root, else this choice (empty = central).</summary>
     [Display(Name = "الوحدة التنظيمية")]
+    [HrLookup(HrLookupKind.OrgUnit)]
     public Guid? OrgUnitId { get; set; }
 }

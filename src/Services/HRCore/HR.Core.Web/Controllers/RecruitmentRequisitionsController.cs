@@ -9,6 +9,7 @@ using HR.Core.Infrastructure.Services.Workflow;
 using HR.Core.Web.Services;
 using HR.Core.Web.ViewModels;
 using HRManagement.ServiceDefaults;
+using HRManagement.ServiceDefaults.Input;
 using HRManagement.ServiceDefaults.CodeGeneration;
 using HRManagement.SharedKernel.CodeGeneration;
 using HRManagement.SharedKernel.Legal;
@@ -40,6 +41,8 @@ public class RecruitmentRequisitionsController(
     IOptions<RecruitmentOptions> recruitmentOptions,
     UnifiedIntakeService unifiedIntake) : Controller
 {
+    private const int VacantPositionsShown = 50;
+
     [HttpGet("/api/recruitment/vacant-positions")]
     public async Task<IActionResult> VacantPositions(
         [FromQuery] int? budgetYear,
@@ -76,8 +79,14 @@ public class RecruitmentRequisitionsController(
                 p.BudgetYear,
                 p.JobCatalogEntry != null ? p.JobCatalogEntry.TitleAr : null,
                 p.OrgUnit != null ? p.OrgUnit.NameAr : null))
-            .Take(SearchFilterBase.LookupMaxPageSize)
+            .Take(VacantPositionsShown + 1)
             .ToListAsync(ct);
+        if (items.Count > VacantPositionsShown)
+        {
+            // PLAN-85 (P-11): the answer is a list and stays one; that it holds more is said beside it.
+            items.RemoveAt(VacantPositionsShown);
+            Response.Headers["X-Has-More"] = "true";
+        }
 
         if (includeId is Guid id && items.All(x => x.Id != id))
         {

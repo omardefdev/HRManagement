@@ -31,5 +31,5 @@ public sealed class HrLookupAttribute(HrLookupKind kind) : Attribute
     /// A record of the service that owns the form, or one whose old value only the action can tell: the action or its handler checks it, and
     /// the filter checks no more than <see cref="NotSameAs"/>.
     /// </summary>
-    public bool CheckedByAction => Kind is HrLookupKind.FundedPosition or HrLookupKind.Contract or HrLookupKind.IssuedCard;
+    public bool CheckedByAction => Kind is HrLookupKind.FundedPosition or HrLookupKind.Contract or HrLookupKind.IssuedCard or HrLookupKind.JobCatalogEntry;
 }

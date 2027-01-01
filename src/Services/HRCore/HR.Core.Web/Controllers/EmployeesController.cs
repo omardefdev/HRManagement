@@ -1,3 +1,4 @@
+using HRManagement.ServiceDefaults.Input;
 using HR.Core.Domain.Enums;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -539,9 +540,7 @@ public class EmployeesController : Controller
         var units = _context.OrgUnits.AsQueryable();
         if (scope.MustFilter)
             units = units.Where(o => scope.AllowedOrgUnitIds.Contains(o.Id));
-        vm.OrgUnits = new SelectList(
-            OrgUnitDisplayService.BuildOptions(await units.ToListAsync()),
-            "Value", "Text");
+        vm.OrgUnits = HrOptionList.Of(OrgUnitDisplayService.BuildOptions(await units.ToListAsync()));
         vm.LegalRegimes = [.. (await _regimes.AssignableAsync()).Select(r => new SelectListItem(r.Name, r.Id))];
     }
 
@@ -551,9 +550,7 @@ public class EmployeesController : Controller
         var units = _context.OrgUnits.AsQueryable();
         if (scope.MustFilter)
             units = units.Where(o => scope.AllowedOrgUnitIds.Contains(o.Id));
-        vm.OrgUnits = new SelectList(
-            OrgUnitDisplayService.BuildOptions(await units.ToListAsync(), vm.PrimaryOrgUnitId),
-            "Value", "Text", vm.PrimaryOrgUnitId?.ToString());
+        vm.OrgUnits = HrOptionList.Of(OrgUnitDisplayService.BuildOptions(await units.ToListAsync(), vm.PrimaryOrgUnitId), vm.PrimaryOrgUnitId?.ToString());
     }
 
     private async Task<bool> CanAccessEmployeeAsync(Employee employee)

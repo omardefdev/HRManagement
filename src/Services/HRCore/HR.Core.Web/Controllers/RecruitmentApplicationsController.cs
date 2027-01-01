@@ -831,11 +831,7 @@ public class RecruitmentApplicationsController(
             published = published.Where(r => inScope.Contains(r.Id)).ToList();
         }
         var requisitionOptions = published
-            .Select(r => new
-            {
-                r.Id,
-                Label = $"{r.RequisitionNumber} — {r.JobTitle} ({r.OrgUnitName ?? "—"})"
-            })
+            .Select(r => new SelectListItem($"{r.RequisitionNumber} — {r.JobTitle} ({r.OrgUnitName ?? "—"})", r.Id.ToString()))
             .ToList();
 
         var query = db.RecruitmentApplications
@@ -887,7 +883,7 @@ public class RecruitmentApplicationsController(
             .ToListAsync();
 
         createModel ??= NewCreateModel();
-        createModel.PublishedRequisitions = new SelectList(requisitionOptions, "Id", "Label", createModel.RequisitionId);
+        createModel.PublishedRequisitions = HrOptionList.Of(requisitionOptions, createModel.RequisitionId.ToString());
 
         ViewBag.LegacyHireWithoutOffer = legacyFlag;
 
@@ -898,7 +894,7 @@ public class RecruitmentApplicationsController(
             ShowCreateModal = showCreateModal,
             Filter = filter,
             TotalCount = totalCount,
-            RequisitionFilterOptions = new SelectList(requisitionOptions, "Id", "Label", filter.RequisitionId),
+            RequisitionFilterOptions = HrOptionList.Of(requisitionOptions, filter.RequisitionId?.ToString()),
             DocumentCompleteness = await candidateDocuments.GetCompletenessAsync(applications)
         };
     }
@@ -942,31 +938,13 @@ public class RecruitmentApplicationsController(
 
     private async Task PopulateSelectListsAsync(RecruitmentHireViewModel vm)
     {
-        // PLAN-52: the unit and employee pick-lists of a branch user hold his scope only.
+        // PLAN-52: the unit list of a branch user holds his scope only.
         var orgUnits = await (await db.OrgUnits.AsNoTracking().InOrgScopeAsync(HttpContext, db)).ToListAsync();
-        vm.OrgUnits = new SelectList(
-            OrgUnitDisplayService.BuildOptions(orgUnits, vm.PrimaryOrgUnitId),
-            "Value", "Text", vm.PrimaryOrgUnitId?.ToString());
+        vm.OrgUnits = HrOptionList.Of(OrgUnitDisplayService.BuildOptions(orgUnits, vm.PrimaryOrgUnitId), vm.PrimaryOrgUnitId?.ToString());
 
-        var scopedEmployees = await db.Employees.AsNoTracking().InOrgScopeAsync(HttpContext, db);
-        var employeeRows = await scopedEmployees
-            .OrderBy(e => e.FullName)
-            .Take(SearchFilterBase.LookupMaxPageSize)
-            .ToListAsync();
-
-        // HCM-029: a pre-selected (matched) employee must be in the list even past the lookup page size.
-        if (vm.ExistingEmployeeId is Guid selectedId && employeeRows.All(e => e.Id != selectedId)
-            && await scopedEmployees.FirstOrDefaultAsync(e => e.Id == selectedId) is Employee selected)
-            employeeRows.Insert(0, selected);
-
-        var employees = employeeRows
-            .Select(e => new
-            {
-                e.Id,
-                Display = e.FullName + " (" + EmployeeNationalIdPresentation.ResolveDisplayNationalId(e, User) + ")"
-            })
-            .ToList();
-
-        vm.Employees = new SelectList(employees, "Id", "Display", vm.ExistingEmployeeId);
+        // HCM-029: the matched employee is chosen already; one the caller may not see is not (the picker asks for his scope only).
+        if (vm.ExistingEmployeeId is Guid selectedId
+            && !await (await db.Employees.AsNoTracking().InOrgScopeAsync(HttpContext, db)).AnyAsync(e => e.Id == selectedId))
+            vm.ExistingEmployeeId = null;
     }
 }

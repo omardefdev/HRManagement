@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+using HRManagement.SharedKernel.Input;
 using System.Security.Claims;
 using HR.Core.Domain.Entities;
 using HR.Core.Domain.Enums;
@@ -226,12 +228,7 @@ public sealed class CompetitionsController(
             CanFinalize = competition.Status == RecruitmentCompetitionStatus.ResultsPublished
                 && CompetitionWorkflowRules.ObjectionDeadlineUtc(competition.ResultsFirstPublishedAt, competition.ObjectionWindowDays) is DateTime finalizeAfter
                 && DateTime.UtcNow > finalizeAfter,
-            ObjectionDeadlineUtc = CompetitionWorkflowRules.ObjectionDeadlineUtc(competition.ResultsFirstPublishedAt, competition.ObjectionWindowDays),
-            MarkerCandidates = await db.Employees.AsNoTracking()
-                .OrderBy(e => e.FullName)
-                .Take(500)
-                .Select(e => new SelectListItem(e.FullName, e.Id.ToString()))
-                .ToListAsync(ct)
+            ObjectionDeadlineUtc = CompetitionWorkflowRules.ObjectionDeadlineUtc(competition.ResultsFirstPublishedAt, competition.ObjectionWindowDays)
         });
     }
 
@@ -258,8 +255,11 @@ public sealed class CompetitionsController(
     [HttpPost]
     [ValidateAntiForgeryToken]
     [Authorize(Policy = HrManagementPolicies.HrCoreWrite)]
-    public async Task<IActionResult> AssignMarker(Guid id, Guid sessionId, Guid? employeeId, ExamMarkerRole role, CancellationToken ct)
+    public async Task<IActionResult> AssignMarker(
+        Guid id, Guid sessionId, [Display(Name = "الموظف المصحح"), HrLookup(HrLookupKind.Employee)] Guid? employeeId, ExamMarkerRole role, CancellationToken ct)
     {
+        if (this.FormRefusal() is { } refusal)
+            return Result((false, refusal), id, null);
         if (employeeId is not Guid employee)
             return Result((false, "اختر الموظف المصحح."), id, null);
         return Result(await seating.AssignMarkerAsync(sessionId, employee, role, ParseUserId(User), ct), id, "تم تكليف المصحح.");
@@ -662,7 +662,6 @@ public sealed class CompetitionsController(
     {
         var competition = await db.RecruitmentCompetitions.AsNoTracking().FirstOrDefaultAsync(c => c.Id == id, ct);
         if (competition is null) return NotFound();
-        await PopulateLineListsAsync(ct);
         return View("LineForm", new CompetitionLineFormViewModel { CompetitionId = id });
     }
 
@@ -671,7 +670,6 @@ public sealed class CompetitionsController(
     {
         var line = await db.CompetitionLines.AsNoTracking().FirstOrDefaultAsync(l => l.Id == id, ct);
         if (line is null) return NotFound();
-        await PopulateLineListsAsync(ct);
         return View("LineForm", new CompetitionLineFormViewModel
         {
             CompetitionId = line.CompetitionId,
@@ -703,7 +701,6 @@ public sealed class CompetitionsController(
             }
             ModelState.AddModelError(string.Empty, error);
         }
-        await PopulateLineListsAsync(ct);
         return View("LineForm", vm);
     }
 
@@ -792,19 +789,6 @@ public sealed class CompetitionsController(
     {
         var sources = await legislationProvider.ListActiveAsync(ct);
         ViewBag.LegalSources = sources.Select(s => new SelectListItem(s.DisplayLabel, s.LegalSourceId)).ToList();
-    }
-
-    private async Task PopulateLineListsAsync(CancellationToken ct)
-    {
-        ViewBag.JobCatalogEntries = await db.JobCatalogEntries.AsNoTracking()
-            .Where(j => j.IsActive)
-            .OrderBy(j => j.JobCode)
-            .Select(j => new SelectListItem($"{j.JobCode} — {j.TitleAr} ({j.GradeCode})", j.Id.ToString()))
-            .ToListAsync(ct);
-        ViewBag.OrgUnits = await db.OrgUnits.AsNoTracking()
-            .OrderBy(o => o.NameAr)
-            .Select(o => new SelectListItem(o.NameAr, o.Id.ToString()))
-            .ToListAsync(ct);
     }
 
     /// <summary>PLAN-25 (G-04): every role claim, the employee id and the branch scope claim.</summary>

@@ -15,7 +15,9 @@ public sealed class WorkforcePlanLineEditViewModel
     [HrReference(CatalogKind.Grade)]
     public string? GradeCode { get; set; }
 
+    /// <summary>PLAN-85 (P-10): a job or a grade is enough; a job brings its own grade.</summary>
     [Display(Name = "دليل الوظيفة")]
+    [HrLookup(HrLookupKind.JobCatalogEntry)]
     public Guid? JobCatalogEntryId { get; set; }
 
     [Display(Name = "العدد المخطط")]

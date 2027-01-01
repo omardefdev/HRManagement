@@ -48,6 +48,21 @@ public sealed class WorkforcePlanService(HRCoreDbContext db) : IWorkforcePlanSer
         if (plan.Status != "draft")
             throw new InvalidOperationException("الخطة ليست مسودة، فلا تُعدَّل أهدافها.");
 
+        // PLAN-85 (P-10): a job or a grade is enough; the grade of a job is its own.
+        gradeCode = string.IsNullOrWhiteSpace(gradeCode) ? null : gradeCode.Trim();
+        if (jobCatalogEntryId is { } jobId)
+        {
+            var job = await db.JobCatalogEntries.AsNoTracking().Where(j => j.Id == jobId && j.IsActive).Select(j => new { j.GradeCode }).FirstOrDefaultAsync(ct)
+                ?? throw new InvalidOperationException("دليل الوظيفة: الوظيفة المختارة غير موجودة في الدليل أو موقوفة.");
+            if (gradeCode is not null && !string.Equals(gradeCode, job.GradeCode, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("الدرجة: للوظيفة المختارة درجتها في الدليل، وهي غير الدرجة المختارة. اترك الدرجة فارغة لتُكتب درجة الوظيفة.");
+            gradeCode = job.GradeCode;
+        }
+        else if (gradeCode is null)
+        {
+            throw new InvalidOperationException("اختر الوظيفة أو الدرجة: يكفي أحدهما.");
+        }
+
         var line = new WorkforcePlanLine
         {
             WorkforcePlanId = planId,

@@ -1,7 +1,10 @@
+using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using HR.Core.Domain.Enums;
 using HR.Core.Domain.Services.RecruitmentKpi;
 using HR.Core.Infrastructure.Services.Recruitment.Analytics;
+using HRManagement.ServiceDefaults.Input;
+using HRManagement.SharedKernel.Input;
 
 namespace HR.Core.Web.ViewModels;
 
@@ -15,6 +18,8 @@ public sealed class RecruitmentReportFilterForm
     public string? To { get; set; }
     // PLAN-52: report filters, not keys (the 200 with an empty report is kept).
     [HRManagement.ServiceDefaults.NotOrgScopeKey("a report filter: the metrics intersect it with the scope, and outside it the report is empty (AC-HCM-32b)")]
+    [Display(Name = "الوحدة التنظيمية")]
+    [HrLookup(HrLookupKind.OrgUnit)]
     public Guid? OrgUnitId { get; set; }
     [HRManagement.ServiceDefaults.NotOrgScopeKey("a report filter: the metrics intersect it with the scope, and outside it the report is empty (AC-HCM-32b)")]
     public Guid? RequisitionId { get; set; }
@@ -47,8 +52,6 @@ public sealed class RecruitmentReportFilterForm
         DateOnly.TryParseExact(value?.Trim(), DateFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ? date : null;
 }
 
-public sealed record ReportOption(string Value, string Label);
-
 /// <summary>HCM-032: «تقارير التوظيف» (<c>RecruitmentReports/Index</c>).</summary>
 public sealed class RecruitmentReportsViewModel
 {
@@ -67,8 +70,7 @@ public sealed class RecruitmentReportsViewModel
     public required CompetitionsResult Competitions { get; init; }
     public required RequisitionTableResult Requisitions { get; init; }
 
-    public IReadOnlyList<ReportOption> OrgUnits { get; init; } = [];
-    public IReadOnlyList<ReportOption> CompetitionOptions { get; init; } = [];
+    public HrOptionList? CompetitionOptions { get; init; }
     public bool IsScoped { get; init; }
     public DateTime GeneratedAt { get; init; }
     public string DefinitionsVersion { get; init; } = RecruitmentMetricsService.DefinitionsVersion;

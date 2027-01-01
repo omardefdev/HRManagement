@@ -1,5 +1,6 @@
 using HR.Training.Domain.Services;
 using HR.Training.Infrastructure.Data;
+using HRManagement.ServiceDefaults.Input;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 
@@ -22,6 +23,10 @@ public static class CourseChoices
         options.AddRange(chosen.Except(courses.Select(c => c.Id)).Select(id => new SelectListItem("قيمة قديمة", id.ToString("D"), true)));
         return options;
     }
+
+    /// <summary>The courses one of which a nomination or an enrollment names: every course in use.</summary>
+    public static Task<HrOptionList> OneAsync(TrainingDbContext db, CancellationToken ct = default) =>
+        HrOptionList.ReadAsync(db.TrainingCourses.AsNoTracking().Where(c => c.ArchivedAt == null).OrderBy(c => c.Code), c => c.Id, c => c.TitleAr, ct: ct);
 
     /// <summary>The names of a stored list, in its order.</summary>
     public static async Task<IReadOnlyList<string>> NamesAsync(TrainingDbContext db, string? stored, CancellationToken ct = default)

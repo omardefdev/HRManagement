@@ -13,7 +13,7 @@
             </div>
             <div class="col-md-3">
                 <label class="form-label">الوحدة التنظيمية</label>
-                <select name="orgUnitId" asp-items="ViewBag.OrgUnits" class="form-select"><option value="">— الكل —</option></select>
+                <hr-picker name="orgUnitId" lookup="OrgUnit" value="@Model.OrgUnitId" placeholder="— الكل —" />
             </div>
             <div class="col-md-2">
                 <label class="form-label">الفترة من</label>

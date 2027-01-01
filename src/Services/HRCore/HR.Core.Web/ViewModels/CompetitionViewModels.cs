@@ -116,9 +116,11 @@ public sealed class CompetitionLineFormViewModel
     public string? GradeCode { get; set; }
 
     [Display(Name = "الوظيفة في الدليل")]
+    [HrLookup(HrLookupKind.JobCatalogEntry)]
     public Guid? JobCatalogEntryId { get; set; }
 
     [Display(Name = "الوحدة التنظيمية")]
+    [HrLookup(HrLookupKind.OrgUnit)]
     public Guid? OrgUnitId { get; set; }
 
     [Display(Name = "درجة نجاح السطر")]
@@ -234,7 +236,6 @@ public sealed class CompetitionDetailsViewModel
     public DateTime? ObjectionDeadlineUtc { get; init; }
 
     public IReadOnlyList<ExamSessionRow> ExamSessions { get; init; } = [];
-    public IReadOnlyList<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem> MarkerCandidates { get; init; } = [];
 
     public CompetitionApplicantsViewModel Applicants { get; init; } = new();
     public IReadOnlyList<HR.Core.Infrastructure.Services.Recruitment.Competitions.CompetitionBulkItemResult> BulkResults { get; init; } = [];

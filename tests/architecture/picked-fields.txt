@@ -14,14 +14,54 @@ hr-contracts | CommencementRecordViewModel.NotifiedBy | المُبلغ | Employe
 hr-contracts | ProbationRecordViewModel.ContractId | العقد | Contract, of EmployeeId
 hr-contracts | ProbationRecordViewModel.DecisionBy | صاحب القرار | Employee
 hr-contracts | ProbationRecordViewModel.EmployeeId | الموظف | Employee
+hr-core | AttendancePeriodsController.Close(orgUnitId) | الوحدة التنظيمية | OrgUnit
+hr-core | CompetitionLineFormViewModel.GradeCode | الدرجة | Grade
+hr-core | CompetitionLineFormViewModel.JobCatalogEntryId | الوظيفة في الدليل | JobCatalogEntry
+hr-core | CompetitionLineFormViewModel.OrgUnitId | الوحدة التنظيمية | OrgUnit
+hr-core | CompetitionsController.AssignMarker(employeeId) | الموظف المصحح | Employee
+hr-core | CreateOfferForm.GradeCode | الدرجة | Grade as of ProposedStartDate
+hr-core | DailyAttendanceRecordsController.BulkEntry(orgUnitId) | الوحدة التنظيمية | OrgUnit
+hr-core | DiwanCorrespondenceCreateViewModel.OrgUnitId | الوحدة التنظيمية | OrgUnit
+hr-core | DiwanCorrespondenceCreateViewModel.RelatedEmployeeId | موظف مرتبط | Employee
+hr-core | EmploymentRecordCreateViewModel.OrgUnitId | الوحدة التنظيمية | OrgUnit
+hr-core | EmploymentRecordCreateViewModel.PositionCode | المنصب | FundedPosition, in OrgUnitId
+hr-core | EstablishmentFinanceController.Reconciliation(orgUnitId) | الوحدة التنظيمية | OrgUnit
 hr-core | FieldInspectionVisitCreateViewModel.LeadInspectorId | قائد التفتيش | Employee, in service
+hr-core | FieldInspectionVisitCreateViewModel.OrgUnitId | الوحدة التنظيمية | OrgUnit
+hr-core | FundedPositionsIndexViewModel.OrgUnitId | الوحدة التنظيمية | OrgUnit
+hr-core | HrStatisticReportCreateViewModel.OrgUnitId | الوحدة التنظيمية | OrgUnit
+hr-core | HrStatisticReportsController.Index(orgUnitId) | — | OrgUnit
+hr-core | InternalVacancyCreateViewModel.OrgUnitId | الوحدة التنظيمية | OrgUnit
+hr-core | KeyPositionCreateViewModel.CurrentHolderEmployeeId | شاغل المنصب الحالي | Employee
+hr-core | KeyPositionCreateViewModel.OrgUnitId | الوحدة التنظيمية | OrgUnit
+hr-core | KeyPositionsController.Index(orgUnitId) | — | OrgUnit
+hr-core | OrgUnitCreateViewModel.HeadEmployeeId | رئيس الوحدة | Employee
+hr-core | OrgUnitCreateViewModel.ParentId | الوحدة الأم | OrgUnit
+hr-core | QualificationCreateViewModel.QualificationCode | رمز المؤهل | Qualification
+hr-core | RecruitmentHireViewModel.ExistingEmployeeId | موظف موجود | Employee
+hr-core | RecruitmentReportFilterForm.OrgUnitId | الوحدة التنظيمية | OrgUnit
+hr-core | RostersController.AddAssignment(employeeId) | الموظف | Employee
+hr-core | RostersController.Index(orgUnitId) | — | OrgUnit
+hr-core | ShiftRosterCreateViewModel.OrgUnitId | الوحدة التنظيمية | OrgUnit
+hr-core | StatusHistoryController.Index(employeeId) | — | Employee
+hr-core | SuccessionPlansController.AddCandidate(employeeId) | الموظف | Employee
+hr-core | TalentMarketplaceController.Index(orgUnitId) | — | OrgUnit
+hr-core | WorkforcePlanCreateViewModel.OrgUnitId | الوحدة التنظيمية | OrgUnit
+hr-core | WorkforcePlanLineEditViewModel.GradeCode | الدرجة | Grade
+hr-core | WorkforcePlanLineEditViewModel.JobCatalogEntryId | دليل الوظيفة | JobCatalogEntry
+hr-core | WorkforcePlansController.GapReport(orgUnitId) | الوحدة التنظيمية | OrgUnit
+hr-core | WorkforcePlansController.Index(orgUnitId) | — | OrgUnit
+hr-movements | LoanAssignmentRequestForm.BorrowingOrgUnitId | الوحدة المستفيدة | OrgUnit, not LendingOrgUnitId
+hr-movements | LoanAssignmentRequestForm.EmployeeId | الموظف | Employee
+hr-movements | LoanAssignmentRequestForm.LendingOrgUnitId | الوحدة المُعيرة | OrgUnit, of EmployeeId
+hr-movements | TransferRequestForm.EmployeeId | الموظف | Employee
+hr-movements | TransferRequestForm.FromOrgUnitId | الوحدة المصدر | OrgUnit, of EmployeeId
+hr-movements | TransferRequestForm.TargetLegalRegimeId | نظام الخدمة الهدف | RegimeTransition, of EmployeeId
+hr-movements | TransferRequestForm.ToOrgUnitId | الوحدة المقصد | OrgUnit, not FromOrgUnitId
+idcard | AccessPermissionInput.IssuedCardId | البطاقة | IssuedCard, of HolderId
 it-infra | SupportTicketInput.ReportedBy | مُبلغ بواسطة | Employee
 it-infra | SupportTicketsController.Assign(assignedTo) | المسند إليه | Employee, in service
 it-infra | SystemPermissionInput.UserId | الموظف | Employee, in service
 it-infra | UserDeviceInput.AssignedTo | مخصص لـ | Employee, in service
 payroll | FraudAlertsController.Assign(ownerId) | المسؤول عن المتابعة | Employee, in service
-hr-core | CompetitionLineFormViewModel.GradeCode | الدرجة | Grade
-hr-core | CreateOfferForm.GradeCode | الدرجة | Grade as of ProposedStartDate
-hr-core | QualificationCreateViewModel.QualificationCode | رمز المؤهل | Qualification
-hr-core | WorkforcePlanLineEditViewModel.GradeCode | الدرجة | Grade
 payroll | PayrollFrameworkEditViewModel.CurrencyCode | العملة | Currency as of EffectiveFrom

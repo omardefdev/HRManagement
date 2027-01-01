@@ -1,7 +1,7 @@
 using System.ComponentModel.DataAnnotations;
+using HRManagement.SharedKernel.Input;
 using HRManagement.SharedKernel.ViewModels;
 using HR.Core.Domain.Entities;
-using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace HR.Core.Web.ViewModels;
 
@@ -29,13 +29,12 @@ public class OrgUnitCreateViewModel
     [Display(Name = "الوحدة الأم")]
     // PLAN-52: the actions validate the parent (outside the scope, or none for a restricted user, is a form error: the kept answer).
     [HRManagement.ServiceDefaults.NotOrgScopeKey("validated by the action: a parent outside the scope, or none for a restricted user, is a form error (kept answer)")]
+    [HrLookup(HrLookupKind.OrgUnit)]
     public Guid? ParentId { get; set; }
 
     [Display(Name = "رئيس الوحدة")]
+    [HrLookup(HrLookupKind.Employee)]
     public Guid? HeadEmployeeId { get; set; }
-
-    public SelectList? ParentUnits { get; set; }
-    public SelectList? Employees { get; set; }
 }
 
 public class OrgUnitEditViewModel : OrgUnitCreateViewModel

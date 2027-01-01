@@ -34,9 +34,7 @@
             </div>
             <div class="col-md-2">
                 <label class="form-label">الوحدة</label>
-                <select name="OrgUnitId" asp-items="ViewBag.OrgUnits" class="form-select">
-                    <option value="">— الكل —</option>
-                </select>
+                <hr-picker name="OrgUnitId" lookup="OrgUnit" value="@Model.OrgUnitId" placeholder="— الكل —" />
             </div>
             <div class="col-md-2">
                 <label class="form-label">بحث</label>

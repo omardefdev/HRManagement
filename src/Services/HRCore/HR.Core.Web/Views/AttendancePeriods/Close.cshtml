@@ -40,12 +40,9 @@
             </div>
             <div class="mb-3">
                 <label class="form-label" for="closeOrgUnit">الوحدة التنظيمية</label>
-                <select id="closeOrgUnit" name="orgUnitId" class="form-control" asp-items="Model.OrgUnits" required="@(Model.CanCloseWholeAgency ? null : "required")">
-                    @if (Model.CanCloseWholeAgency)
-                    {
-                        <option value="">— الجهة كلها —</option>
-                    }
-                </select>
+                <hr-picker id="closeOrgUnit" name="orgUnitId" lookup="OrgUnit" value="@Model.OrgUnitId"
+                           placeholder="@(Model.CanCloseWholeAgency ? "— الجهة كلها —" : "اختر الوحدة...")"
+                           required="@(Model.CanCloseWholeAgency ? null : "required")" />
             </div>
             @if (Model.IncompleteTotal > 0)
             {

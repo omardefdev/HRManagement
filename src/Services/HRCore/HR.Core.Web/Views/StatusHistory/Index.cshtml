@@ -16,9 +16,7 @@
         <form method="get" class="row mb-3 g-2">
             <div class="col-md-3">
                 <label class="form-label">الموظف</label>
-                <select name="employeeId" class="form-control form-control-sm" asp-items="@((SelectList)ViewBag.Employees)">
-                    <option value="">الكل</option>
-                </select>
+                <hr-picker name="employeeId" lookup="Employee" value="@ViewBag.EmployeeId" placeholder="الكل" />
             </div>
             <div class="col-md-2">
                 <label class="form-label">الحالة</label>

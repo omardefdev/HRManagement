@@ -7,6 +7,7 @@ using HR.Core.Infrastructure.Services.Recruitment.Analytics;
 using HR.Core.Web.ViewModels;
 using HR.Core.Web.Services;
 using HRManagement.ServiceDefaults;
+using HRManagement.ServiceDefaults.Input;
 using HRManagement.SharedKernel.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -88,8 +89,7 @@ public class RecruitmentReportsController(
             Approvals = await metrics.GetApprovalSlaAsync(filter, scope, ct),
             Competitions = await metrics.GetCompetitionsAsync(filter, scope, ct),
             Requisitions = await metrics.GetRequisitionTableAsync(filter, scope, page, requisitionPageSize, ct, maxPageSize: requisitionPageSize),
-            OrgUnits = await OrgUnitOptionsAsync(scope, ct),
-            CompetitionOptions = scope.IsUnrestricted ? await CompetitionOptionsAsync(ct) : [],
+            CompetitionOptions = scope.IsUnrestricted ? await CompetitionOptionsAsync(filter.CompetitionId, ct) : null,
             IsScoped = scope.MustFilter,
             GeneratedAt = metrics.UtcNow,
             ChartJson = ChartJson(funnel, channels)
@@ -97,32 +97,10 @@ public class RecruitmentReportsController(
         return vm;
     }
 
-    private async Task<IReadOnlyList<ReportOption>> OrgUnitOptionsAsync(OrgAccessScope scope, CancellationToken ct)
-    {
-        var units = db.OrgUnits.AsNoTracking().AsQueryable();
-        if (scope.MustFilter)
-        {
-            var allowed = scope.AllowedOrgUnitIds.ToArray();
-            units = units.Where(u => allowed.Contains(u.Id));
-        }
-        return (await units
-            .OrderBy(u => u.MaterializedPath).ThenBy(u => u.NameAr)
-            .Take(500)
-            .Select(u => new { u.Id, u.NameAr })
-            .ToListAsync(ct))
-            .Select(u => new ReportOption(u.Id.ToString(), u.NameAr))
-            .ToList();
-    }
-
-    private async Task<IReadOnlyList<ReportOption>> CompetitionOptionsAsync(CancellationToken ct) =>
-        (await db.RecruitmentCompetitions.AsNoTracking()
-            .Where(c => c.AnnouncedAt != null)
-            .OrderByDescending(c => c.AnnouncedAt)
-            .Take(200)
-            .Select(c => new { c.Id, c.Number, c.Title })
-            .ToListAsync(ct))
-            .Select(c => new ReportOption(c.Id.ToString(), c.Number + " — " + c.Title))
-            .ToList();
+    private Task<HrOptionList> CompetitionOptionsAsync(Guid? selected, CancellationToken ct) =>
+        HrOptionList.ReadAsync(
+            db.RecruitmentCompetitions.AsNoTracking().Where(c => c.AnnouncedAt != null).OrderByDescending(c => c.AnnouncedAt).ThenBy(c => c.Id),
+            c => c.Id, c => c.Number + " — " + c.Title, selected, ct);
 
     private static string ChartJson(FunnelResult funnel, ChannelMixResult channels) =>
         JsonSerializer.Serialize(new

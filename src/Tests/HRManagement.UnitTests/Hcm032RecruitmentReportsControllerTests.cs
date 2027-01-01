@@ -88,8 +88,7 @@ public class Hcm032RecruitmentReportsControllerTests
         Assert.False(vm.IsScoped);
         Assert.True(vm.Competitions.Visible);
         Assert.Equal(2, vm.Approvals.OverdueCount);
-        Assert.Equal(2, vm.OrgUnits.Count);
-        Assert.NotEmpty(vm.CompetitionOptions);
+        Assert.NotEmpty(vm.CompetitionOptions!);
     }
 
     [Fact]
@@ -103,8 +102,8 @@ public class Hcm032RecruitmentReportsControllerTests
         Assert.True(vm.IsScoped);
         Assert.Equal(12, vm.Funnel.CohortCount);
         Assert.False(vm.Competitions.Visible);
-        Assert.Empty(vm.CompetitionOptions);
-        Assert.Equal([UnitBranch.ToString()], vm.OrgUnits.Select(u => u.Value));
+        // PLAN-85 (P-11): the unit is a picker; what it offers a branch is proven where the lookup is (Ux084LookupTests, Ux085LookupTests).
+        Assert.Null(vm.CompetitionOptions);
         Assert.Equal(0, vm.Approvals.OverdueCount);
     }
 

@@ -68,16 +68,23 @@ public class EmploymentRecordsController : Controller
         return View(records);
     }
 
-    private async Task PopulateOrgUnitsAsync(EmploymentRecordCreateViewModel vm)
-    {
-        vm.OrgUnits = new SelectList(
-            await (await _context.OrgUnits.AsNoTracking().InOrgScopeAsync(HttpContext, _context)).OrderBy(o => o.NameAr).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "NameAr", vm.OrgUnitId);
-    }
-
-    private async Task PopulateListsAsync(EmploymentRecordCreateViewModel vm)
-    {
-        await PopulateOrgUnitsAsync(vm);
+    private async Task PopulateListsAsync(EmploymentRecordCreateViewModel vm) =>
         vm.LegalRegimes = [.. (await _regimes.AssignableAsync()).Select(r => new SelectListItem(r.Name, r.Id))];
+
+    /// <summary>
+    /// PLAN-85 (P-10): a new or changed code names a position of the record's unit. The code a record holds already passes while nobody changes
+    /// it: a closed record keeps the code of a position that is there no more.
+    /// </summary>
+    private async Task CheckPositionAsync(EmploymentRecordCreateViewModel vm, string? stored)
+    {
+        var code = vm.PositionCode?.Trim();
+        vm.PositionCode = string.IsNullOrEmpty(code) ? null : code;
+        if (vm.PositionCode is null || vm.PositionCode == stored?.Trim())
+            return;
+        if (vm.OrgUnitId is not { } unit)
+            ModelState.AddModelError(nameof(vm.PositionCode), "المنصب: اختر الوحدة التنظيمية أولاً، فالمنصب من مناصبها.");
+        else if (!await _context.FundedPositions.AsNoTracking().AnyAsync(p => p.PositionCode == vm.PositionCode && p.OrgUnitId == unit))
+            ModelState.AddModelError(nameof(vm.PositionCode), "المنصب: ليس من مناصب الوحدة المختارة.");
     }
 
     /// <summary>The regime of the employee's open record, the latest one; null when he has none.</summary>
@@ -138,6 +145,7 @@ public class EmploymentRecordsController : Controller
         await PopulateListsAsync(vm);
         if (!string.IsNullOrWhiteSpace(vm.LegalRegimeId) && await RegimeRefusalAsync(vm) is { } refusal)
             ModelState.AddModelError(nameof(vm.LegalRegimeId), refusal);
+        await CheckPositionAsync(vm, stored: null);
         if (AcceptedStatus(vm, stored: null) is { } status)
             vm.Status = status;
         if (!ModelState.IsValid) return View(vm);
@@ -194,7 +202,6 @@ public class EmploymentRecordsController : Controller
             Status = record.Status,
             Notes = record.Notes
         };
-        await PopulateOrgUnitsAsync(vm);
         return View(vm);
     }
 
@@ -204,10 +211,10 @@ public class EmploymentRecordsController : Controller
     public async Task<IActionResult> Edit(Guid id, EmploymentRecordEditViewModel vm)
     {
         if (id != vm.Id) return BadRequest();
-        await PopulateOrgUnitsAsync(vm);
         var record = await _context.EmploymentRecords.Include(r => r.Employee).FirstOrDefaultAsync(r => r.Id == id);
         if (record == null) return NotFound();
         vm.EmployeeName = record.Employee?.FullName;
+        await CheckPositionAsync(vm, record.PositionCode);
         if (AcceptedStatus(vm, record.Status) is { } status)
             vm.Status = status;
         if (!ModelState.IsValid) return View(vm);

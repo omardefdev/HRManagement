@@ -3,9 +3,9 @@ using Microsoft.AspNetCore.Authorization;
 using HR.Core.Domain.Entities;
 using HR.Core.Infrastructure.Data;
 using HR.Core.Web.ViewModels;
+using HRManagement.SharedKernel.Input;
 using HRManagement.SharedKernel.ViewModels;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 
 namespace HR.Core.Web.Controllers;
@@ -13,17 +13,9 @@ namespace HR.Core.Web.Controllers;
 [OrgScoped(typeof(KeyPosition))]
 public class KeyPositionsController(HRCoreDbContext db) : Controller
 {
-    private async Task PopulateLookups()
+    public async Task<IActionResult> Index([HrLookup(HrLookupKind.OrgUnit)] Guid? orgUnitId, string? q, int? minCriticality)
     {
-        ViewBag.OrgUnits = new SelectList(
-            await (await db.OrgUnits.AsNoTracking().InOrgScopeAsync(HttpContext, db)).OrderBy(o => o.NameAr).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "NameAr");
-        ViewBag.Employees = new SelectList(
-            await (await db.Employees.AsNoTracking().InOrgScopeAsync(HttpContext, db)).OrderBy(e => e.FullName).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "FullName");
-    }
-
-    public async Task<IActionResult> Index(Guid? orgUnitId, string? q, int? minCriticality)
-    {
-        // PLAN-52: a branch user lists his scope's key positions only; his pick-lists hold his scope only.
+        // PLAN-52: a branch user lists his scope's key positions only; his pickers ask for his scope only.
         var query = await db.KeyPositions.AsNoTracking().Include(k => k.OrgUnit).AsQueryable().InOrgScopeAsync(HttpContext, db);
         if (orgUnitId is Guid ou)
             query = query.Where(k => k.OrgUnitId == ou);
@@ -36,16 +28,10 @@ public class KeyPositionsController(HRCoreDbContext db) : Controller
         }
 
         var items = await query.OrderByDescending(k => k.Criticality).Take(SearchFilterBase.MaxPageSize).ToListAsync();
-        ViewBag.OrgUnits = new SelectList(
-            await (await db.OrgUnits.AsNoTracking().InOrgScopeAsync(HttpContext, db)).OrderBy(o => o.NameAr).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "NameAr", orgUnitId);
         return View(new KeyPositionsIndexViewModel { Items = items, OrgUnitId = orgUnitId, Q = q, MinCriticality = minCriticality });
     }
 
-    public async Task<IActionResult> Create()
-    {
-        await PopulateLookups();
-        return View(new KeyPositionCreateViewModel());
-    }
+    public IActionResult Create() => View(new KeyPositionCreateViewModel());
 
     [Authorize(Policy = HrManagementPolicies.HrCoreWrite)]
     [HttpPost]
@@ -53,10 +39,7 @@ public class KeyPositionsController(HRCoreDbContext db) : Controller
     public async Task<IActionResult> Create(KeyPositionCreateViewModel vm)
     {
         if (!ModelState.IsValid)
-        {
-            await PopulateLookups();
             return View(vm);
-        }
         db.KeyPositions.Add(new KeyPosition
         {
             Title = vm.Title,
@@ -75,7 +58,6 @@ public class KeyPositionsController(HRCoreDbContext db) : Controller
     {
         var pos = await db.KeyPositions.FindAsync(id);
         if (pos == null) return NotFound();
-        await PopulateLookups();
         return View(new KeyPositionEditViewModel
         {
             Id = pos.Id,
@@ -96,10 +78,7 @@ public class KeyPositionsController(HRCoreDbContext db) : Controller
         var pos = await db.KeyPositions.FindAsync(id);
         if (pos == null) return NotFound();
         if (!ModelState.IsValid)
-        {
-            await PopulateLookups();
             return View(vm);
-        }
         pos.Title = vm.Title;
         // PLAN-52: a restricted user cannot move it out of his scope (a foreign unit was refused; none means his root).
         pos.OrgUnitId = vm.OrgUnitId ?? await HttpContext.GetRestrictedRootAsync();

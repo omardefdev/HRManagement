@@ -76,13 +76,6 @@ public class FundedPositionsController(
             _ => { },
             filter.ScopeOrgUnitId);
 
-        var orgUnits = db.OrgUnits.AsNoTracking().AsQueryable();
-        if (scope.MustFilter)
-            orgUnits = orgUnits.Where(o => scope.AllowedOrgUnitIds.Contains(o.Id));
-        ViewBag.OrgUnits = new SelectList(
-            await orgUnits.OrderBy(o => o.NameAr).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(),
-            "Id", "NameAr", filter.OrgUnitId);
-
         return View(filter);
     }
 

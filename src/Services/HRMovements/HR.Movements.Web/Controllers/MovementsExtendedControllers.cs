@@ -132,9 +132,6 @@ public class DistributionPlansController(MovementsDbContext db) : Controller
 
     public async Task<IActionResult> Create()
     {
-        ViewBag.TransferRequests = new SelectList(
-            await db.TransferRequests.AsNoTracking().OrderByDescending(t => t.RequestDate).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(),
-            "Id", "EmployeeId");
         return View(new DistributionPlan
         {
             EffectiveDate = DateOnly.FromDateTime(DateTime.UtcNow),
@@ -150,7 +147,6 @@ public class DistributionPlansController(MovementsDbContext db) : Controller
         var model = form.ToEntity();
         if (!ModelState.IsValid)
         {
-            ViewBag.TransferRequests = new SelectList(await db.TransferRequests.AsNoTracking().Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "EmployeeId");
             return View(model);
         }
         if (await EnsurePlanInScopeAsync(model.OrgUnitId) is { } denied) return denied;
@@ -179,9 +175,6 @@ public class DistributionPlansController(MovementsDbContext db) : Controller
             TempData["Error"] = "لا يمكن تعديل خطة غير مسودة";
             return RedirectToAction(nameof(Details), new { id });
         }
-        ViewBag.TransferRequests = new SelectList(
-            await db.TransferRequests.AsNoTracking().OrderByDescending(t => t.RequestDate).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(),
-            "Id", "EmployeeId", p.TransferRequestId);
         return View(p);
     }
 
@@ -202,7 +195,6 @@ public class DistributionPlansController(MovementsDbContext db) : Controller
         }
         if (!ModelState.IsValid)
         {
-            ViewBag.TransferRequests = new SelectList(await db.TransferRequests.AsNoTracking().Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "EmployeeId", model.TransferRequestId);
             return View(model.ToEntity(id));
         }
         p.OrgUnitId = model.OrgUnitId;
@@ -739,11 +731,10 @@ public class LoanAssignmentRequestsController(MovementsDbContext db, IPublishEnd
     }
 
     [Authorize(Policy = HrManagementPolicies.HrMovementsWrite)]
-    public IActionResult Create() => View(new LoanAssignmentRequest
+    public IActionResult Create() => View(new LoanAssignmentRequestForm
     {
         StartDate = DateOnly.FromDateTime(DateTime.UtcNow),
-        EndDate = DateOnly.FromDateTime(DateTime.UtcNow.AddMonths(6)),
-        Status = LoanAssignmentStatus.Pending
+        EndDate = DateOnly.FromDateTime(DateTime.UtcNow.AddMonths(6))
     });
 
     [HttpPost]
@@ -755,7 +746,7 @@ public class LoanAssignmentRequestsController(MovementsDbContext db, IPublishEnd
         // PLAN-72 (review): a period that ends before it starts is no period (G-MOV-14); the decision refuses it too.
         if (model.EndDate < model.StartDate)
             ModelState.AddModelError(nameof(model.EndDate), "فترة الحركة غير صالحة: تاريخ النهاية قبل تاريخ البداية");
-        if (!ModelState.IsValid) return View(model);
+        if (!ModelState.IsValid) return View(form);
         if (await EnsureOrgIdsAssignableAsync(model.LendingOrgUnitId, model.BorrowingOrgUnitId) is { } denied) return denied;
         // PLAN-50: always the authenticated caller (as for transfers): a client-supplied value would skew the creator check of the approval.
         model.RequestedBy = ParseUserId(User);

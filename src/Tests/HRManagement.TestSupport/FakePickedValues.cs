@@ -16,6 +16,9 @@ public sealed class FakePickedValues : IPickedValueSource
 
     public bool AcceptAll { get; set; }
 
+    /// <summary>An answer that hangs on more than the value: the employee a unit must be of. Null leaves it to the answers by hand.</summary>
+    public Func<PickedQuestion, PickedAnswer?>? Rule { get; set; }
+
     /// <summary>The source is down.</summary>
     public Exception? Failure { get; set; }
 
@@ -47,7 +50,7 @@ public sealed class FakePickedValues : IPickedValueSource
         if (Silent)
             await Task.Delay(Timeout.InfiniteTimeSpan, ct);
         return questions
-            .Select(q => (Question: q, Answer: AcceptAll ? PickedAnswer.Accepted : _answers.GetValueOrDefault(q.Value, PickedAnswer.Missing)))
+            .Select(q => (Question: q, Answer: Rule?.Invoke(q) ?? (AcceptAll ? PickedAnswer.Accepted : _answers.GetValueOrDefault(q.Value, PickedAnswer.Missing))))
             .Where(a => a.Answer.Verdict != PickedVerdict.Unavailable)
             .ToDictionary(a => a.Question, a => a.Answer);
     }

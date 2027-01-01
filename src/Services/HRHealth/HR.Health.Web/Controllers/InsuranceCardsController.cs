@@ -4,6 +4,7 @@ using HR.Health.Domain.Services;
 using HR.Health.Infrastructure.Data;
 using HR.Health.Web.Models;
 using HRManagement.ServiceDefaults;
+using HRManagement.ServiceDefaults.Input;
 using HRManagement.ServiceDefaults.Localization;
 using HRManagement.SharedKernel.ViewModels;
 using Microsoft.AspNetCore.Authorization;
@@ -36,7 +37,7 @@ public class InsuranceCardsController(HealthDbContext db, TimeProvider clock, IL
 
     public async Task<IActionResult> Create()
     {
-        await PopulateContracts();
+        await PopulateContracts(null);
         return View(new InsuranceCardCreateInput { IssueDate = Today, ExpiryDate = Today.AddYears(1) });
     }
 
@@ -45,7 +46,7 @@ public class InsuranceCardsController(HealthDbContext db, TimeProvider clock, IL
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(InsuranceCardCreateInput input)
     {
-        if (!ModelState.IsValid || input.EmployeeId is not Guid employeeId) { await PopulateContracts(); return View(input); }
+        if (!ModelState.IsValid || input.EmployeeId is not Guid employeeId) { await PopulateContracts(null); return View(input); }
         var card = new InsuranceCard { EmployeeId = employeeId, MemberNumber = string.Empty, Status = InsuranceCardStatus.Draft };
         input.ApplyTo(card);
         db.InsuranceCards.Add(card);
@@ -72,7 +73,7 @@ public class InsuranceCardsController(HealthDbContext db, TimeProvider clock, IL
             return RedirectToAction(nameof(Details), new { id });
         }
 
-        await PopulateContracts();
+        await PopulateContracts(card.InsuranceContractId);
         ViewBag.Card = card;
         return View(InsuranceCardInput.From(card));
     }
@@ -92,7 +93,7 @@ public class InsuranceCardsController(HealthDbContext db, TimeProvider clock, IL
 
         if (!ModelState.IsValid)
         {
-            await PopulateContracts();
+            await PopulateContracts(card.InsuranceContractId);
             ViewBag.Card = card;
             return View(input);
         }
@@ -269,14 +270,10 @@ public class InsuranceCardsController(HealthDbContext db, TimeProvider clock, IL
         return false;
     }
 
-    private async Task PopulateContracts()
+    private async Task PopulateContracts(Guid? current)
     {
-        ViewBag.Contracts = new SelectList(
-            await db.InsuranceContracts.AsNoTracking()
-                .Where(c => !c.IsCancelled)
-                .OrderByDescending(c => c.StartDate)
-                .Take(SearchFilterBase.LookupMaxPageSize)
-                .ToListAsync(),
-            "Id", "Provider");
+        ViewBag.Contracts = await HrOptionList.ReadAsync(
+            db.InsuranceContracts.AsNoTracking().Where(c => !c.IsCancelled || c.Id == current).OrderByDescending(c => c.StartDate),
+            c => c.Id, c => c.Provider, current, HttpContext.RequestAborted);
     }
 }
