@@ -81,7 +81,7 @@ public sealed class Ux085CourseListTests
         {
             var controller = Controller(new TrainingPlansController(_db));
             var view = Assert.IsType<ViewResult>(await controller.Edit(plan.Id, new TrainingPlanInput { Year = 2027, PlannedCourseIds = [course, chosen] }));
-            Assert.Equal(sentence, Assert.Single(controller.ModelState[nameof(TrainingPlanInput.PlannedCourseIds)]!.Errors).ErrorMessage);
+            Assert.Equal($"الدورات المخطط لها: {sentence}", Assert.Single(controller.ModelState[nameof(TrainingPlanInput.PlannedCourseIds)]!.Errors).ErrorMessage);
             Assert.NotNull(view.ViewData["Courses"]);
             Assert.Equal([course], TrainingCourseList.Read(plan.PlannedCourses));
         }

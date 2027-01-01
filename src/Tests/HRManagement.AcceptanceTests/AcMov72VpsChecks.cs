@@ -84,7 +84,7 @@ public partial class AcOps36VpsBootTests
             "select distinct \"EmployeeId\"::text from \"SeparationRecords\" where \"Status\" in ('Draft', 'PendingApproval', 'Approved', 'Executing', 'AwaitingIntervention', 'Compensating')")
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var subject = executed.FirstOrDefault(e => !busy.Contains(e) && !leaving.Contains(e)
-            && Sql("hr_core_db", $"select count(*) from \"Employees\" where \"Id\" = '{e}' and \"CurrentStatus\" = 0 and \"TenantId\" = '{HRManagement.SharedKernel.Tenancy.TenantDefaults.DefaultTenantId:D}'").Single() == "1");
+            && Sql("hr_core_db", $"select count(*) from \"Employees\" where \"Id\" = '{e}' and \"CurrentStatus\" = 0 and \"PrimaryOrgUnitId\" is not null and \"TenantId\" = '{HRManagement.SharedKernel.Tenancy.TenantDefaults.DefaultTenantId:D}'").Single() == "1");
         // Where it stops and why when the demo has no such employee: nothing is written (the gate records it as Blocked).
         recorder.WriteScenarioDbChecks(new { executedTransferEmployees = executed.Count, subject, stoppedAt = subject is null ? "choosing the employee" : null });
         AcceptanceGate.RequireData(recorder, subject is not null,
@@ -97,14 +97,14 @@ public partial class AcOps36VpsBootTests
         using (approver)
         using (creator)
         {
-            var units = Sql("hr_core_db", "select \"Id\" from \"OrgUnits\" order by \"Code\" limit 2");
+            var (from, to) = OwnAndOtherUnit(subject!);
             var reason = $"{Mov72Marker} {Guid.NewGuid():N}"[..44];
             var (create, createPath, _) = await PostFormAsync(creator, "/ui/hr-movements/TransferRequests/Create", new Dictionary<string, string>
             {
                 ["__RequestVerificationToken"] = await TokenAsync(creator, "/ui/hr-movements/TransferRequests/Create"),
                 ["EmployeeId"] = subject!,
-                ["FromOrgUnitId"] = units[0],
-                ["ToOrgUnitId"] = units[^1],
+                ["FromOrgUnitId"] = from,
+                ["ToOrgUnitId"] = to,
                 ["RequestDate"] = DateTime.UtcNow.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                 ["EffectiveDate"] = day,
                 ["Reason"] = reason

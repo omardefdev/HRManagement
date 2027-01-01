@@ -692,10 +692,13 @@ jobs:
           # PLAN-81 (P-15): AC-ARC-81 joins it as the group archive, after reach and before the two groups that stop services, because its
           # 81b stops HR.Core. PR #88's last run took 25 min for the job, 21.5 of them the stage; the class adds about 15 (a hire through its
           # saga, HR.Core stopped and started, six scenarios), so about 37 for the stage: QA-066's rule gives 56, and the present limits stay.
+          # PLAN-85 (P-14): AC-UX-85 joins it as the group input, after archive and before the two groups that stop services, because its
+          # Chromium and its forms need every service up. PR #91's last run took 32 min for the stage; the class adds about 20 (thirty-three
+          # converted forms saved and then refused, and a page for each kind of picker), so about 52: QA-066's rule gives 78, and the job 103.
           - name: prodlike-identity
-            stages: prodLike:health,prodLike:training,prodLike:reach,prodLike:archive,prodLike:identity,prodLike:compensation
-            timeout: 91
-            stage_timeout: 66
+            stages: prodLike:health,prodLike:training,prodLike:reach,prodLike:archive,prodLike:input,prodLike:identity,prodLike:compensation
+            timeout: 103
+            stage_timeout: 78
           # PLAN-59 (P-11): the monthly payroll cycle on a prod-like stack of its own (it gives every employee of agency A a verified
           # account). QA-066's rule: about 1.5 times the measured duration — 17m25s on PR #60's first run (locally ~26 min): 27.
           - name: prodlike-cycle

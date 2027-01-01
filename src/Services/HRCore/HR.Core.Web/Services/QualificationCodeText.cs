@@ -12,5 +12,5 @@ public static class QualificationCodeText
         string.IsNullOrWhiteSpace(code) ? "—"
         : Qualification.IsCourseCode(code) ? Course
         : names.TryGetValue(code, out var name) ? $"{name} ({code})"
-        : code;
+        : $"قيمة قديمة ({code})";
 }

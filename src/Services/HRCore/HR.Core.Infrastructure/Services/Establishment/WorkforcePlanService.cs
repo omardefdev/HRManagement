@@ -30,7 +30,7 @@ public sealed class WorkforcePlanService(HRCoreDbContext db) : IWorkforcePlanSer
 {
     public Task<WorkforcePlan?> GetWithLinesAsync(Guid id, CancellationToken ct = default) =>
         db.WorkforcePlans
-            .Include(p => p.Lines)
+            .Include(p => p.Lines).ThenInclude(l => l.JobCatalogEntry)
             .Include(p => p.OrgUnit)
             .FirstOrDefaultAsync(p => p.Id == id, ct);
 

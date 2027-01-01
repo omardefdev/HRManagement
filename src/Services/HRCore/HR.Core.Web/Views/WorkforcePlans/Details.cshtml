@@ -45,13 +45,14 @@
     <div class="card-header"><h4 class="mb-0">أهداف الخطة</h4></div>
     <div class="card-body p-0">
         <table class="table mb-0">
-            <thead><tr><th>الدرجة</th><th>العدد المخطط</th><th>مكافئ الدوام الكامل (FTE)</th><th>ممول</th><th>مشغول</th><th>شاغر</th><th>مجمد</th><th>عجز</th><th></th></tr></thead>
+            <thead><tr><th>الدرجة</th><th>الوظيفة</th><th>العدد المخطط</th><th>مكافئ الدوام الكامل (FTE)</th><th>ممول</th><th>مشغول</th><th>شاغر</th><th>مجمد</th><th>عجز</th><th></th></tr></thead>
             <tbody>
             @foreach (var line in p.Lines)
             {
                 var lg = gap?.Lines.FirstOrDefault(x => x.GradeCode == line.GradeCode && x.JobCatalogEntryId == line.JobCatalogEntryId);
                 <tr>
                     <td>@(line.GradeCode ?? "—")</td>
+                    <td>@(line.JobCatalogEntry?.TitleAr ?? "—")</td>
                     <td>@line.PlannedCount</td>
                     <td>@line.PlannedFTE</td>
                     <td>@(lg?.FundedCount.ToString() ?? "—")</td>
@@ -72,7 +73,7 @@
                     </td>
                 </tr>
             }
-            @if (!p.Lines.Any()) { <tr><td colspan="9" class="text-center text-muted">لا توجد أهداف</td></tr> }
+            @if (!p.Lines.Any()) { <tr><td colspan="10" class="text-center text-muted">لا توجد أهداف</td></tr> }
             </tbody>
         </table>
     </div>

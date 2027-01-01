@@ -24,7 +24,7 @@ public class TrainingPlansController(TrainingDbContext db) : Controller
     private async Task RefuseCoursesAsync(TrainingPlanInput input, string? stored)
     {
         if (await CourseChoices.RefusalAsync(db, input.PlannedCourseIds, stored) is { } refusal)
-            ModelState.AddModelError(nameof(TrainingPlanInput.PlannedCourseIds), refusal);
+            ModelState.AddModelError(nameof(TrainingPlanInput.PlannedCourseIds), $"الدورات المخطط لها: {refusal}");
     }
 
     private async Task<IActionResult> FormAsync(TrainingPlanInput input, Guid? id = null)
@@ -122,7 +122,7 @@ public class QualificationCodesController(TrainingDbContext db) : Controller
     private async Task RefuseCoursesAsync(QualificationCodeInput input, string? stored)
     {
         if (await CourseChoices.RefusalAsync(db, input.RequiredCourseIds, stored) is { } refusal)
-            ModelState.AddModelError(nameof(QualificationCodeInput.RequiredCourseIds), refusal);
+            ModelState.AddModelError(nameof(QualificationCodeInput.RequiredCourseIds), $"الدورات المطلوبة: {refusal}");
     }
 
     private async Task<IActionResult> FormAsync(QualificationCodeInput input, Guid? id = null)
