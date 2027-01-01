@@ -77,6 +77,45 @@
       "decidedAt": "2026-11-01",
       "renewsObligation": "QA-CI-EXCLUSIONS/ObjectStorage (excludedOn 2026-10-30, reviewBy 2026-12-14)",
       "notes": "PLAN-38 / D-38-7 (owner accepted 2026-10-31): no vetted, digest-pinned MinIO image is set (MINIO_IMAGE / HRM_MINIO_IMAGE), so the ObjectStorage test category stays out of CI. The PLAN-34 exclusion is marked Renewed (its date is not moved) and a new exclusion entry starts 2026-11-01 with its own review date and the next owner (wave 2, OPS-E object storage). File.Storage runs on the Local provider; hrm-bootstrap provisions the MinIO user only with the minio profile and refuses to run with it until a MinIO client and image are vetted."
+    },
+    {
+      "decisionId": "PG-QA34-ACCEPTANCE-EXCLUSIONS-2027-01",
+      "type": "ExceptionGrant",
+      "ownerRole": "operations",
+      "reviewerRole": "qa",
+      "board": "Architecture",
+      "adrRef": "docs/ADR-STR-005-program-governance-boards.md",
+      "status": "Approved",
+      "evidenceRef": "docs/qa/DATED-OBLIGATIONS-HORIZON-2027.md",
+      "decidedAt": "2027-01-01",
+      "renewsObligation": "QA-ACCEPTANCE-CI-EXCLUSIONS: nine classes (reviewBy 2027-01-28) and DemoPayrollPreparation (reviewBy 2027-01-31)",
+      "notes": "The owner approved the renewal on 2027-01-01, with qa as the reviewing role. The ten acceptance classes outside CI are renewed until 2027-04-30, each with the reason that still holds. The register gets the Renewed form of tests/ci-exclusions.json: the old row keeps its date, a new row starts, and only Excluded rows count."
+    },
+    {
+      "decisionId": "PG-QA34-GOVERNANCE-EXCEPTIONS-2027-01",
+      "type": "ExceptionGrant",
+      "ownerRole": "program",
+      "reviewerRole": "qa",
+      "board": "Architecture",
+      "adrRef": "docs/ADR-STR-005-program-governance-boards.md",
+      "status": "Approved",
+      "evidenceRef": "docs/qa/DATED-OBLIGATIONS-HORIZON-2027.md",
+      "decidedAt": "2027-01-01",
+      "renewsObligation": "QA-GOVERNANCE-EXCEPTIONS: SCM-REVIEW-COUNT-0, SCM-UNSIGNED-COMMITS, SCM-MERGE-COMMITS, SUP001-DEPENDABOT-ALERTS-TOKEN (reviewBy 2027-01-28)",
+      "notes": "The owner approved the renewal on 2027-01-01, with qa as the reviewing role. The four exceptions are renewed until 2027-04-30: each closes only with an act of the owner on GitHub (closeWhen). The register gets the same Renewed form. CI-PLAYWRIGHT-UBUNTU-2404-PIN is Closed by work, not renewed."
+    },
+    {
+      "decisionId": "PG-QA34-OBJECTSTORAGE-CI-2027-01",
+      "type": "ExceptionGrant",
+      "ownerRole": "operations",
+      "reviewerRole": "qa",
+      "board": "Architecture",
+      "adrRef": "docs/ADR-STR-005-program-governance-boards.md",
+      "status": "Approved",
+      "evidenceRef": "docs/qa/DATED-OBLIGATIONS-HORIZON-2027.md",
+      "decidedAt": "2027-01-01",
+      "renewsObligation": "QA-CI-EXCLUSIONS/ObjectStorage (excludedOn 2026-11-01, reviewBy 2027-01-31)",
+      "notes": "The owner approved the renewal on 2027-01-01, with qa as the reviewing role. No MinIO image is vetted and pinned by digest yet, so the ObjectStorage test category stays out of CI until 2027-04-30. File.Storage runs on the Local provider."
     }
   ]
 }

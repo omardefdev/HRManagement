@@ -37,7 +37,10 @@ public class AcceptanceCiScopeTests
         var scope = Scope(out var document);
         using (document)
         {
-            var excludedClasses = ClassesOf(scope, "excluded").Where(c => !c.Contains('.')).ToList();
+            // A Renewed row is history (DatedObligationsTests checks it): only its Excluded successor lists the class.
+            var excludedClasses = scope.GetProperty("excluded").EnumerateArray()
+                .Where(e => e.GetProperty("status").GetString() != "Renewed")
+                .Select(e => e.GetProperty("class").GetString()!).Where(c => !c.Contains('.')).ToList();
             var listed = ClassesOf(scope, "lab").Concat(ClassesOf(scope, "prodLike")).Concat(excludedClasses).ToList();
 
             Assert.Equal(listed.Count, listed.Distinct(StringComparer.Ordinal).Count());
@@ -58,6 +61,7 @@ public class AcceptanceCiScopeTests
                 Assert.False(string.IsNullOrWhiteSpace(entry.GetProperty("reason").GetString()));
                 Assert.False(string.IsNullOrWhiteSpace(entry.GetProperty("ownerPlan").GetString()));
                 Assert.Matches(@"^\d{4}-\d{2}-\d{2}$", entry.GetProperty("reviewBy").GetString()!);
+                Assert.Contains(entry.GetProperty("status").GetString(), new[] { "Excluded", "Renewed" });
             });
         }
     }

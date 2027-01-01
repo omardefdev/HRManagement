@@ -210,4 +210,64 @@ public class DatedObligationsTests
         Assert.True(exit == 0, $"real registry on 2026-10-30: {stdout}\n{stderr}");
         Assert.Contains("Nearest open obligation:", stdout, StringComparison.Ordinal);
     }
+
+    /// <summary>
+    /// A renewal never moves a date: the old row keeps its own and becomes Renewed with an approved decision of a different reviewer, and a
+    /// later row of the same item takes over. So a Renewed row can never be the last word on an item.
+    /// </summary>
+    [Theory]
+    [InlineData("QA-CI-EXCLUSIONS")]
+    [InlineData("QA-ACCEPTANCE-CI-EXCLUSIONS")]
+    [InlineData("QA-GOVERNANCE-EXCEPTIONS")]
+    public void A_renewed_row_names_its_decision_and_has_a_later_successor(string obligationId)
+    {
+        var ob = Registry.GetProperty("obligations").EnumerateArray().Single(o => o.GetProperty("id").GetString() == obligationId);
+        using var file = JsonDocument.Parse(System.IO.File.ReadAllText(Path.Combine(RepoPaths.Root, ob.GetProperty("file").GetString()!)));
+        using var log = JsonDocument.Parse(System.IO.File.ReadAllText(Path.Combine(RepoPaths.Root, "docs/str-governance/decision-log.json")));
+        var rows = file.RootElement.GetProperty(ob.GetProperty("selector").GetString()!.Replace("[*]", "")).EnumerateArray().ToList();
+
+        var problems = RenewalProblems(rows, ob.GetProperty("idField").GetString()!, log.RootElement.GetProperty("decisions").EnumerateArray().ToList());
+
+        Assert.Empty(problems);
+        Assert.Contains(rows, r => r.GetProperty("status").GetString() == "Renewed");
+    }
+
+    [Theory]
+    [InlineData("""[{"id":"a","reviewBy":"2027-01-28","status":"Renewed","decisionRef":"log#D1"}]""", "no later row")]
+    [InlineData("""[{"id":"a","reviewBy":"2027-01-28","status":"Renewed","decisionRef":"log#D1"},{"id":"a","reviewBy":"2027-01-28","status":"Open"}]""", "no later row")]
+    [InlineData("""[{"id":"a","reviewBy":"2027-01-28","status":"Renewed"},{"id":"a","reviewBy":"2027-04-30","status":"Open"}]""", "no approved decision")]
+    [InlineData("""[{"id":"a","reviewBy":"2027-01-28","status":"Renewed","decisionRef":"log#D2"},{"id":"a","reviewBy":"2027-04-30","status":"Open"}]""", "no approved decision")]
+    [InlineData("""[{"id":"a","reviewBy":"2027-01-28","status":"Open"},{"id":"a","reviewBy":"2027-04-30","status":"Open"}]""", "two live rows")]
+    public void A_renewal_without_its_decision_or_successor_is_found(string rows, string expected)
+    {
+        using var file = JsonDocument.Parse(rows);
+        using var log = JsonDocument.Parse("""[{"decisionId":"D1","status":"Approved","ownerRole":"program","reviewerRole":"qa"},{"decisionId":"D2","status":"Approved","ownerRole":"qa","reviewerRole":"qa"}]""");
+
+        var problems = RenewalProblems(file.RootElement.EnumerateArray().ToList(), "id", log.RootElement.EnumerateArray().ToList());
+
+        Assert.Contains(expected, Assert.Single(problems), StringComparison.Ordinal);
+    }
+
+    private static List<string> RenewalProblems(List<JsonElement> rows, string idField, List<JsonElement> decisions)
+    {
+        var problems = new List<string>();
+        foreach (var item in rows.GroupBy(r => r.GetProperty(idField).GetString()!, StringComparer.Ordinal))
+        {
+            var live = item.Where(r => r.GetProperty("status").GetString() != "Renewed").ToList();
+            if (live.Count > 1)
+                problems.Add($"{item.Key}: two live rows");
+            foreach (var old in item.Where(r => r.GetProperty("status").GetString() == "Renewed"))
+            {
+                // yyyy-MM-dd: the ordinal order is the order of the days.
+                if (!live.Exists(r => string.CompareOrdinal(r.GetProperty("reviewBy").GetString(), old.GetProperty("reviewBy").GetString()) > 0))
+                    problems.Add($"{item.Key}: Renewed ({old.GetProperty("reviewBy").GetString()}) with no later row");
+                var id = old.TryGetProperty("decisionRef", out var reference) ? reference.GetString()!.Split('#')[^1] : "";
+                if (!decisions.Exists(d => d.GetProperty("decisionId").GetString() == id && d.GetProperty("status").GetString() == "Approved"
+                                           && d.GetProperty("ownerRole").GetString() != d.GetProperty("reviewerRole").GetString()))
+                    problems.Add($"{item.Key}: Renewed with no approved decision of a different reviewer ('{id}')");
+            }
+        }
+
+        return problems;
+    }
 }

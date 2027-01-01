@@ -121,7 +121,7 @@ function Test-Scope($scope, [string]$workflow) {
         if ($entry.Count -ne 1 -or -not $entry[0].required -or $entry[0].group -ne "main") { $problems += "$class is not a required prodLike class of the group main" }
         if (@($scope.lab | Where-Object { $_.class -eq $class }).Count -ne 0) { $problems += "$class is still in lab[]" }
     }
-    if (@($scope.excluded | Where-Object { $_.class -eq "Ac22PayrollResumeAfterKillTests" }).Count -ne 1) { $problems += "Ac22PayrollResumeAfterKillTests is not in excluded[]" }
+    if (@($scope.excluded | Where-Object { $_.class -eq "Ac22PayrollResumeAfterKillTests" -and $_.status -ne "Renewed" }).Count -ne 1) { $problems += "Ac22PayrollResumeAfterKillTests is not in excluded[]" }
     return $problems
 }
 

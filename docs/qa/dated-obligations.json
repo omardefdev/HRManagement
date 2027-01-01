@@ -187,9 +187,11 @@
       "selector": "excluded[*]",
       "idField": "class",
       "dateField": "reviewBy",
+      "statusField": "status",
+      "closedStatuses": ["Renewed"],
       "enforcedBy": ["ci:Dated obligations horizon (QA-034)", "ci:Acceptance (scripts/ci/acceptance-guard.ps1)", "test:AcceptanceCiScopeTests"],
       "owner": "qa",
-      "note": "PLAN-41 (P-6): an acceptance class left out of the Acceptance job needs a reason CI cannot meet, an owner plan and a review date."
+      "note": "PLAN-41 (P-6): an acceptance class left out of the Acceptance job needs a reason CI cannot meet, an owner plan and a review date. A renewal (2027-01-01) marks the old row Renewed with its decision and starts a new one; DatedObligationsTests checks the pair."
     },
     {
       "id": "QA-ACCEPTANCE-SQL-WRITES",
@@ -210,13 +212,13 @@
       "idField": "id",
       "dateField": "reviewBy",
       "statusField": "status",
-      "closedStatuses": ["Closed"],
+      "closedStatuses": ["Closed", "Renewed"],
       "enforcedBy": [
         "ci:Dated obligations horizon (QA-034)",
         "unit:Scm001BranchProtectionExceptionTests (scm001-branch-protection-validate.ps1 accepts a relaxed protection value only through an Open, unexpired entry)"
       ],
       "owner": "omardefdev",
-      "note": "PLAN-35: branch-protection relaxations (D-QA-1, D-QA-16, merge commits), the Acceptance job disabled until PLAN-41, the Dependabot alerts token. Close by restoring the policy value, never by moving the date."
+      "note": "PLAN-35: branch-protection relaxations (D-QA-1, D-QA-16, merge commits), the Acceptance job disabled until PLAN-41, the Dependabot alerts token. Close by restoring the policy value, never by moving the date. A renewal (2027-01-01) marks the old entry Renewed with its decision and starts a new one of the same id; DatedObligationsTests checks the pair."
     },
     {
       "id": "QA-CODEQL-BASELINE",

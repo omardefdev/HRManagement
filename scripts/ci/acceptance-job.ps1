@@ -421,7 +421,7 @@ function Invoke-TestRun {
     $parts = @($Entries | ForEach-Object { "FullyQualifiedName~.$($_.class)." })
     $filter = "(" + ($parts -join '|') + ")"
     # An entry of excluded[] may name one method: Class.Method.
-    foreach ($exclusion in @($scopeFile.excluded | Where-Object { [string]$_.class -like "*.*" })) {
+    foreach ($exclusion in @($scopeFile.excluded | Where-Object { [string]$_.class -like "*.*" -and [string]$_.status -ne "Renewed" })) {
         $filter += "&FullyQualifiedName!~.$($exclusion.class)"
     }
     Measure-Step "Tests $Name" {

@@ -43,9 +43,9 @@
 
 | القاعدة | القيمة الآن | الاستثناء | المراجعة |
 |---|---|---|---|
-| Required approving reviews / CODEOWNERS / last-push approval | 0 / لا / لا | `SCM-REVIEW-COUNT-0` (D-QA-1، مطوّر واحد؛ يُغلق بمراجع ثانٍ، SYD-017) | 2027-01-28 |
-| Require signed commits | لا | `SCM-UNSIGNED-COMMITS` (D-QA-16؛ لا إعادة كتابة للتاريخ) | 2027-01-28 |
-| Require linear history | لا | `SCM-MERGE-COMMITS` (التاريخ المدفوع فيه commits دمج، والـ PR تُدمج بـ merge) | 2027-01-28 |
+| Required approving reviews / CODEOWNERS / last-push approval | 0 / لا / لا | `SCM-REVIEW-COUNT-0` (D-QA-1، مطوّر واحد؛ يُغلق بمراجع ثانٍ، SYD-017) | 2027-04-30 (جُدّد في 2027-01-01، `PG-QA34-GOVERNANCE-EXCEPTIONS-2027-01`) |
+| Require signed commits | لا | `SCM-UNSIGNED-COMMITS` (D-QA-16؛ لا إعادة كتابة للتاريخ) | 2027-04-30 (جُدّد في 2027-01-01، `PG-QA34-GOVERNANCE-EXCEPTIONS-2027-01`) |
+| Require linear history | لا | `SCM-MERGE-COMMITS` (التاريخ المدفوع فيه commits دمج، والـ PR تُدمج بـ merge) | 2027-04-30 (جُدّد في 2027-01-01، `PG-QA34-GOVERNANCE-EXCEPTIONS-2027-01`) |
 | PR إلزامي، فحوص `strict`، enforce admins، لا force-push ولا حذف | نعم | لا استثناء ممكن | — |
 
 المدقّق يرفض:

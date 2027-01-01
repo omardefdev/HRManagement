@@ -345,7 +345,8 @@ public class AcceptanceSkipPatternArchitectureTests
             }
         }
         var excluded = root.TryGetProperty("excluded", out var ex)
-            ? ex.EnumerateArray().Select(e => e.GetProperty("class").GetString()!.Split('.')[0]).ToHashSet(StringComparer.Ordinal)
+            ? ex.EnumerateArray().Where(e => !e.TryGetProperty("status", out var status) || status.GetString() != "Renewed")
+                .Select(e => e.GetProperty("class").GetString()!.Split('.')[0]).ToHashSet(StringComparer.Ordinal)
             : [];
 
         var declarations = sources.SelectMany(Declarations).ToList();
