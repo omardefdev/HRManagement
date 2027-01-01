@@ -35,8 +35,8 @@ card. Both typed a file's id before; now they upload the file. Without the role 
 |---|---|
 | Qualifications (HR.Core) | 999 of 999 (`SEC`, `UNI`, `MSC`); right at once when this release adds the three codes |
 | Employment records, the position's code | 647 of 647 |
-| Legal cases, the assignee | 2 of 5 |
-| Complaints, the investigator / the protected reporter | 18 of 25 / 4 of 4 |
+| Legal cases, the assignee | 5 of 5 |
+| Complaints, the investigator / the protected reporter | 25 of 25 / 4 of 4 |
 | Findings that carry an audit's number | 15 |
 | Tickets, devices, permissions, receipts, commencements, deductions, payroll alerts | none |
 
@@ -96,6 +96,11 @@ Three things of the prompt's list of tests have other names: one class (`Ux085Co
 - **Seven older acceptance classes broke with the calendar on 2027-01-01,** on `main` too: they asked for the vacant positions of «this year», and the seed's are of 2026. They name
   the seed's year now.
 - **`AcMov72d`** moved an employee from a unit that was not his own; it reads his unit now, and still expects the refusal for his ended service.
+- **`AcSep64` broke with the calendar as well** (CI's first run): an opening file of leave takes this year or last year, and in January its leaver's effective date falls in last year.
+  The class now prefers a month whose leaver leaves in the open year, and gives the file a year it accepts. **Until 15 January no such month exists:** the class then proves the
+  leave of the effective year alone, by the branch its assertion already had; the days carried from the year before are proved again from that date.
+- **Entity Framework's limit of twenty internal providers in one process** turned four tests of `Hcm027` red in CI: the new classes changed the order, and that class came late.
+  `SharedEfProviders` opens the kinds the tests share before any test, so the order no longer decides. Nothing of the product changed.
 
 No assertion was weakened.
 

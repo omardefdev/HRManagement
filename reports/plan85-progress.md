@@ -127,8 +127,8 @@ Running tag `5f709ad3fafd` (a commit of `origin/main`), 25 GB free. Employees 50
 | Employment records, position's code | 647 of 647 name no funded position |
 | Permissions, devices (IT.Infra) | 0 of 200, 0 of 200 |
 | Tickets, reporter / assignee (IT.Infra) | 0 of 100, 0 of 75 |
-| Legal cases, assignee (Compliance) | 2 of 5 |
-| Complaints, assignee / protected reporter (Compliance) | 18 of 25, 4 of 4 |
+| Legal cases, assignee (Compliance) | 5 of 5 |
+| Complaints, assignee / protected reporter (Compliance) | 25 of 25, 4 of 4 (corrected after the deploy: the first count took distinct values) |
 | Findings with an audit's id (Compliance) | 15 rows carry one |
 | Payroll alerts, owner | none set |
 | Receipts, receiver (Admin.Logistics) | 0 of 40 |

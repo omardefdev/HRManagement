@@ -6,7 +6,7 @@ namespace HRManagement.AcceptanceTests;
 
 /// <summary>
 /// PLAN-85 (P-14) on the demo server (<c>VPS_SSH_HOST=hrm-vps</c>) after the deploy, with the AC-OPS-36 helpers. <b>Read-only, counts and the
-/// reference's codes only:</b> the forms of P-7 and P-9 open for the demo's administrator with a picker in the field's place; the pickers' new
+/// reference's codes only:</b> the forms of P-7 and P-9 open for the demo's administrator (Payroll's for its processor) with a picker in the field's place; the pickers' new
 /// addresses answer them; a code that ended is not offered; the demo's reference holds <c>SEC</c>, <c>UNI</c> and <c>MSC</c>; the numbers of
 /// P-3 again, listed and never failed: an old value is the owner's to correct by choosing. Nothing is posted and nothing changes. Evidence
 /// under <c>artifacts/plan85/vps</c>, never committed, without a name, an id or a picked value.
@@ -16,6 +16,9 @@ namespace HRManagement.AcceptanceTests;
 public partial class AcOps36VpsBootTests
 {
     private const string Ux85Admin = "hradmin";
+
+    /// <summary>Payroll's rows: the administrator carries two payroll roles that conflict, and Payroll refuses such a token (D-PAY-20).</summary>
+    private const string Ux85Payroll = "e2e-payroll-processor";
     private const string Ux85National = "00000000-0000-4000-8000-000000000001";
     private static readonly string Ux85Out = Path.Combine(AcceptanceHarness.RepoRoot, "artifacts", "plan85", "vps");
 
@@ -70,23 +73,28 @@ public partial class AcOps36VpsBootTests
     private static HashSet<string> Ux85Set(string database, string sql) =>
         [.. Ux85One(database, sql).Split(',', StringSplitOptions.RemoveEmptyEntries)];
 
+    private static HttpClient Ux85Caller(HttpClient administrator, HttpClient payroll, string address) =>
+        address.StartsWith("/ui/payroll/", StringComparison.Ordinal) ? payroll : administrator;
+
     private static string Ux85Employee() =>
         Ux85One("hr_core_db", $"select \"Id\" from \"Employees\" where \"TenantId\" = '{Ux85National}' and \"CurrentStatus\" = 0 and \"PrimaryOrgUnitId\" is not null order by \"Id\" limit 1");
 
     [SkippableFact]
     public async Task AC_UX_85_vps_the_converted_forms_open_with_a_picker_in_the_fields_place()
     {
-        var recorder = StartUx85("forms", $"Demo server: {Ux85Forms.Length} forms of P-7 and P-9 open for {Ux85Admin}, each with its picker and without a typed field");
+        var recorder = StartUx85("forms", $"Demo server: {Ux85Forms.Length} forms of P-7 and P-9 open for {Ux85Admin} (Payroll's for {Ux85Payroll}), each with its picker and without a typed field");
         var employee = Ux85Employee();
         AcceptanceGate.RequireData(recorder, employee.Length == 36, "لا موظف على رأس العمل", "The demo holds no employee in service.");
         var (client, _) = await SignInAsync(Ux85Admin, DemoPassword(), "/ui/hr-core/Employees");
+        var (payroll, _) = await SignInAsync(Ux85Payroll, DemoPassword(), "/ui/payroll/EmployeePayProfiles");
         var seen = new List<object>();
         var failed = new List<string>();
         using (client)
+        using (payroll)
         {
             foreach (var (path, field, picker) in Ux85Forms)
             {
-                using var page = await client.GetAsync($"https://{AppDomain}{string.Format(System.Globalization.CultureInfo.InvariantCulture, path, employee)}");
+                using var page = await Ux85Caller(client, payroll, path).GetAsync($"https://{AppDomain}{string.Format(System.Globalization.CultureInfo.InvariantCulture, path, employee)}");
                 var html = WebUtility.HtmlDecode(await page.Content.ReadAsStringAsync());
                 var controls = Regex.Matches(html, $@"<(?:select|input|textarea)\b[^>]*\bname=""{field}""[^>]*>", RegexOptions.IgnoreCase)
                     .Select(m => m.Value).Where(c => !c.Contains("type=\"hidden\"", StringComparison.OrdinalIgnoreCase)).ToList();
@@ -107,7 +115,7 @@ public partial class AcOps36VpsBootTests
     [SkippableFact]
     public async Task AC_UX_85_vps_the_pickers_new_addresses_answer_and_offer_no_code_that_ended()
     {
-        var recorder = StartUx85("addresses", $"Demo server: the pickers' new addresses answer {Ux85Admin}; the reference's address offers the codes in force and none that is stopped or past its last day");
+        var recorder = StartUx85("addresses", $"Demo server: the pickers' new addresses answer {Ux85Admin} (Payroll's {Ux85Payroll}); the reference's address offers the codes in force and none that is stopped or past its last day");
         var employee = Ux85Employee();
         AcceptanceGate.RequireData(recorder, employee.Length == 36, "لا موظف على رأس العمل", "The demo holds no employee in service.");
         var unit = Ux85One("hr_core_db", $"select \"OrgUnitId\" from \"FundedPositions\" where \"TenantId\" = '{Ux85National}' and \"OrgUnitId\" is not null order by \"PositionCode\" limit 1");
@@ -123,11 +131,13 @@ public partial class AcOps36VpsBootTests
         var failed = new List<string>();
         var codes = new List<object>();
         var (client, _) = await SignInAsync(Ux85Admin, DemoPassword(), "/ui/hr-core/Employees");
+        var (payroll, _) = await SignInAsync(Ux85Payroll, DemoPassword(), "/ui/payroll/EmployeePayProfiles");
         using (client)
+        using (payroll)
         {
             foreach (var address in addresses)
             {
-                using var answer = await client.GetAsync($"https://{AppDomain}{address}");
+                using var answer = await Ux85Caller(client, payroll, address).GetAsync($"https://{AppDomain}{address}");
                 var items = answer.StatusCode == HttpStatusCode.OK
                     ? JsonDocument.Parse(await answer.Content.ReadAsStringAsync()).RootElement.GetProperty("items").GetArrayLength()
                     : -1;
