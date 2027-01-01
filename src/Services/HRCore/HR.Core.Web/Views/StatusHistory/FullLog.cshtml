@@ -14,8 +14,9 @@
                        class="form-control form-control-sm" placeholder="بحث بالاسم أو السبب..." />
             </div>
             <div class="col-md-2">
-                <input type="text" name="status" value="@ViewBag.StatusFilter"
-                       class="form-control form-control-sm" placeholder="الحالة" />
+                <select name="status" class="form-select form-select-sm" aria-label="الحالة الجديدة" asp-items="StatusChoices.OfHistory((string?)ViewBag.StatusFilter)">
+                    <option value="">كل الحالات</option>
+                </select>
             </div>
             <div class="col-md-2">
                 <input type="date" name="from" value="@ViewBag.FromDate" class="form-control form-control-sm" />

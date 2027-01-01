@@ -1,6 +1,7 @@
 using HR.Core.Domain.Services;
 using HR.Core.Infrastructure.Data;
 using HRManagement.ServiceDefaults;
+using HRManagement.ServiceDefaults.Localization;
 using HRManagement.SharedKernel.MasterData;
 using HRManagement.SharedKernel.Tenancy;
 using Microsoft.EntityFrameworkCore;
@@ -28,12 +29,30 @@ public sealed class ReferenceDataProvider(HRCoreDbContext db) : IReferenceDataPr
         CancellationToken ct = default) =>
         SearchActiveAsync(kind, query: null, skip: 0, take: int.MaxValue, ct);
 
-    public async Task<IReadOnlyList<ReferenceCatalogEntry>> SearchActiveAsync(
+    public Task<IReadOnlyList<ReferenceCatalogEntry>> SearchActiveAsync(
         CatalogKind kind,
         string? query,
         int skip,
         int take,
-        CancellationToken ct = default)
+        CancellationToken ct = default) =>
+        SearchAsync(kind, query, day: null, skip, take, ct);
+
+    public Task<IReadOnlyList<ReferenceCatalogEntry>> SearchInForceAsync(
+        CatalogKind kind,
+        string? query,
+        DateOnly day,
+        int skip,
+        int take,
+        CancellationToken ct = default) =>
+        SearchAsync(kind, query, day, skip, take, ct);
+
+    private async Task<IReadOnlyList<ReferenceCatalogEntry>> SearchAsync(
+        CatalogKind kind,
+        string? query,
+        DateOnly? day,
+        int skip,
+        int take,
+        CancellationToken ct)
     {
         var tenantId = db.CurrentTenantId ?? TenantDefaults.DefaultTenantId;
         var scoped = (await QueryAsync(kind, ct)).Where(e => e.IsActive);
@@ -53,6 +72,7 @@ public sealed class ReferenceDataProvider(HRCoreDbContext db) : IReferenceDataPr
             .ToListAsync(ct);
 
         return matches
+            .Where(e => day is not { } on || ReferenceDataLifecycleService.IsEffectiveOn(e, on))
             .GroupBy(e => e.Code, StringComparer.OrdinalIgnoreCase)
             .Select(g => g.First())
             .OrderBy(e => e.NameAr)
@@ -67,11 +87,14 @@ public sealed class ReferenceDataProvider(HRCoreDbContext db) : IReferenceDataPr
         DateTime asOfDate,
         CancellationToken ct = default)
     {
+        // PLAN-85 (P-5): the day itself. Turned into UTC by the machine's zone, a date became the evening before and refused a code on its
+        // first day.
+        var day = HrLocalTime.DayOf(asOfDate);
         var current = await GetByCodeAsync(kind, code, ct);
         const int maxChain = 10;
         for (var i = 0; i < maxChain && current != null; i++)
         {
-            if (ReferenceDataLifecycleService.IsEffectiveAt(current, asOfDate.ToUniversalTime()))
+            if (ReferenceDataLifecycleService.IsEffectiveOn(current, day))
                 return current;
 
             if (string.IsNullOrWhiteSpace(current.ReplacedByCode))
@@ -80,7 +103,7 @@ public sealed class ReferenceDataProvider(HRCoreDbContext db) : IReferenceDataPr
             current = await GetByCodeAsync(kind, current.ReplacedByCode, ct);
         }
 
-        return current is not null && ReferenceDataLifecycleService.IsEffectiveAt(current, asOfDate.ToUniversalTime())
+        return current is not null && ReferenceDataLifecycleService.IsEffectiveOn(current, day)
             ? current
             : null;
     }

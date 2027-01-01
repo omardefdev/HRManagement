@@ -2,12 +2,6 @@
 @using HRManagement.SharedKernel.MasterData
 @{
     ViewData["Title"] = Model.Entry.Code;
-    var replacementPicker = Model.Entry.CatalogKind == CatalogKind.Grade
-        ? "reference-grade"
-        : "reference-job-classification";
-    var replacementPlaceholder = Model.Entry.CatalogKind == CatalogKind.Grade
-        ? "اختر الدرجة البديلة (اختياري)..."
-        : "اختر التصنيف البديل (اختياري)...";
 }
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
@@ -45,6 +39,10 @@
         </dl>
 
         <h5 class="mt-4">تحليل الأثر</h5>
+        @if (Model.Entry.CatalogKind == CatalogKind.Currency)
+        {
+            <p class="text-muted" data-hr-impact-note>أطر الرواتب التي تعتمد هذه العملة تُدار في خدمة الرواتب ولا تُحصى هنا: راجعها قبل تعطيل العملة.</p>
+        }
         @if (Model.Impact.Count == 0)
         {
             <p class="text-muted mb-0">لا توجد سجلات تابعة.</p>
@@ -57,7 +55,7 @@
                 @foreach (var row in Model.Impact)
                 {
                     <tr>
-                        <td>@row.Entity</td>
+                        <td>@Html.HrEntityTypeDisplay(row.Entity)</td>
                         <td>@row.AffectedCount</td>
                     </tr>
                 }
@@ -75,11 +73,11 @@
                         يوقف هذا الرمز عن الظهور في القوائم المنسدلة. لا يُحذف من السجل — يُعطَّل فقط.
                         @if (Model.Impact.Count == 0)
                         {
-                            <span>يمكن التعطيل لأنه غير مستخدم في دليل الوظائف أو سجلات أخرى.</span>
+                            <span>يمكن التعطيل لأنه غير مستخدم في السجلات المعدودة أعلاه.</span>
                         }
                         else
                         {
-                            <span class="text-danger">لا يمكن التعطيل طالما توجد سجلات تابعة أعلاه.</span>
+                            <span class="text-danger">لا يمكن التعطيل طالما توجد سجلات تابعة أعلاه. لإنهاء العمل به حدّد «صالح حتى» من «تعديل»: يبقى ما سُجّل به كما هو.</span>
                         }
                     </p>
                     @if (Model.Impact.Count == 0)
@@ -90,12 +88,8 @@
                             <div class="row g-2 align-items-end hr-maxw-560px">
                                 <div class="col-md-8">
                                     <label for="replacedByCode" class="form-label">استُبدل برمز (اختياري)</label>
-                                    <select id="replacedByCode" name="replacedByCode" class="form-select"
-                                            data-hr-picker="@replacementPicker"
-                                            data-exclude-code="@Model.Entry.Code"
-                                            data-placeholder="@replacementPlaceholder">
-                                        <option value="">— بدون استبدال —</option>
-                                    </select>
+                                    <hr-picker name="replacedByCode" reference="@Model.Entry.CatalogKind"
+                                               data-exclude-code="@Model.Entry.Code" placeholder="اختر الرمز البديل (اختياري)..." />
                                     <div class="form-text">
                                         إن كان هذا الرمز يُستبدل برمز آخر، اختر البديل من المرجع الوطني.
                                         اتركه فارغاً إذا أردت التعطيل فقط.

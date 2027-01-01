@@ -19,14 +19,16 @@ public sealed class DisciplinaryLegalSourceValidator(ILegislationRegister regist
     public const string UnknownSourceMessage = "المرجع القانوني غير موجود أو غير نافذ في سجل التشريعات";
     public const string ArticleMessage = "رقم المادة القانونية مطلوب";
 
+    public const string InactiveExceptionMessage = "الاستثناء القانوني المختار غير نافذ للانضباط اليوم";
+    public const string NoExceptionMessage = "لا استثناء نافذ للانضباط";
+
     /// <summary>The STR-002 domain an exception's linked control must have to ground a sanction's effect.</summary>
     public const string DisciplineDomain = "discipline";
 
     /// <summary>Null when <paramref name="type"/> may be published today; else the refusal, naming the type.</summary>
     public string? CheckForPublish(DisciplinarySanctionType type, DateOnly today)
     {
-        var source = register.Find(type.LegalSourceId);
-        if (source is null || !string.Equals(source.Status, "active", StringComparison.OrdinalIgnoreCase))
+        if (register.Find(type.LegalSourceId) is not { IsActive: true } source)
             return $"{UnknownSourceMessage}: «{type.NameAr}»";
         if (string.IsNullOrWhiteSpace(type.Article))
             return $"{ArticleMessage}: «{type.NameAr}»";
@@ -36,6 +38,21 @@ public sealed class DisciplinaryLegalSourceValidator(ILegislationRegister regist
             ? null
             : $"{GateMessage}: «{type.NameAr}»";
     }
+
+    /// <summary>PLAN-85 (P-7): what the form offers is what it accepts, at the entry and not only at the publishing. Null when both are.</summary>
+    public string? CheckForEntry(string? legalSourceId, string? exceptionId, DateOnly today)
+    {
+        if (register.Find(legalSourceId) is not { IsActive: true })
+            return UnknownSourceMessage;
+        return string.IsNullOrWhiteSpace(exceptionId) || IsExceptionActive(exceptionId, today) ? null : InactiveExceptionMessage;
+    }
+
+    /// <summary>The sources in force, by title.</summary>
+    public IReadOnlyList<LegislationSourceEntry> ActiveSources() => register.Active();
+
+    /// <summary>The exceptions that ground a sanction's effect today: the same test as the check's.</summary>
+    public IReadOnlyList<CatalogException> ActiveExceptions(DateOnly today) =>
+        [.. controls.Catalog.Exceptions.Where(e => IsExceptionActive(e.ExceptionId, today)).OrderBy(e => e.Title ?? e.ExceptionId, StringComparer.Ordinal)];
 
     /// <summary>
     /// A decision takes an effect from a type only while its ground stands: a certified source, or an exception still active today (P-6).

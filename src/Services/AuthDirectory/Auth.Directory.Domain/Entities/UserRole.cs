@@ -6,10 +6,10 @@ namespace Auth.Directory.Domain.Entities;
 [Display(Name = "دور المستخدم")]
 public class UserRole : BaseEntity
 {
-    [Display(Name = "معرّف المستخدم")]
+    [Display(Name = "المستخدم")]
     public Guid AuthUserId { get; set; }
 
-    [Display(Name = "معرّف الدور")]
+    [Display(Name = "الدور")]
     public Guid RoleId { get; set; }
 
     [Display(Name = "تاريخ التعيين")]

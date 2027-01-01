@@ -1,4 +1,6 @@
+using Payroll.Web.Models;
 using HRManagement.ServiceDefaults;
+using HRManagement.ServiceDefaults.Input;
 using HRManagement.SharedKernel.ViewModels;
 using Payroll.Application.Abstractions;
 using Payroll.Application.Services;
@@ -67,9 +69,7 @@ public class AllowanceRecordsController(PayrollDbContext db, IEmployeeLookup emp
         ViewBag.AllowanceTypeId = allowanceTypeId;
         ViewBag.EffectiveFrom = effectiveFrom;
         ViewBag.EffectiveTo = effectiveTo;
-        ViewBag.AllowanceTypes = new SelectList(
-            await db.CompensationTypes.AsNoTracking().OrderBy(x => x.Code).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(),
-            "Id", "NameAr", allowanceTypeId);
+        ViewBag.AllowanceTypes = await TypeOptionsAsync(allowanceTypeId);
         ViewBag.EmployeeNames = await employeeLookup.GetEmployeeDisplayNamesAsync(
             items.Select(x => x.EmployeeId).Append(employeeId ?? Guid.Empty).Where(id => id != Guid.Empty),
             HttpContext.RequestAborted);
@@ -78,8 +78,10 @@ public class AllowanceRecordsController(PayrollDbContext db, IEmployeeLookup emp
     }
 
     private async Task FillTypesAsync(Guid? selected) =>
-        ViewBag.Types = new SelectList(
-            await db.CompensationTypes.AsNoTracking().OrderBy(x => x.Code).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "NameAr", selected);
+        ViewBag.Types = await TypeOptionsAsync(selected);
+
+    private Task<HrOptionList> TypeOptionsAsync(Guid? selected) =>
+        HrOptionList.ReadAsync(db.CompensationTypes.AsNoTracking().OrderBy(x => x.Code), x => x.Id, x => x.NameAr, selected, HttpContext.RequestAborted);
 
     [Authorize(Policy = HrManagementPolicies.PayrollProcess)]
     public async Task<IActionResult> Create()
@@ -157,20 +159,30 @@ public class DeductionRecordsController(PayrollDbContext db, IEmployeeLookup emp
             query = query.Where(x => inScope.Contains(x.EmployeeId));
         }
         if (employeeId.HasValue) query = query.Where(x => x.EmployeeId == employeeId.Value);
-        if (!string.IsNullOrWhiteSpace(deductionType)) query = query.Where(x => x.DeductionType == deductionType.Trim());
+        var types = await db.DeductionTypes.AsNoTracking().ToListAsync();
+        var choices = DeductionTypeChoices.ForFilter(types);
+        if (!string.IsNullOrWhiteSpace(deductionType))
+        {
+            var wanted = deductionType.Trim();
+            var stored = choices.FirstOrDefault(c => string.Equals(c.Value, wanted, StringComparison.Ordinal))?.Stored ?? [wanted];
+            query = query.Where(x => stored.Contains(x.DeductionType));
+        }
         if (appliedInRunId.HasValue) query = query.Where(x => x.AppliedInRunId == appliedInRunId.Value);
         if (dueFrom.HasValue) query = query.Where(x => x.DueDate >= dueFrom.Value);
         if (dueTo.HasValue) query = query.Where(x => x.DueDate <= dueTo.Value);
 
         var items = await query.OrderByDescending(x => x.CreatedAt).Take(SearchFilterBase.MaxPageSize).ToListAsync();
         ViewBag.EmployeeId = employeeId;
-        ViewBag.DeductionType = deductionType;
+        ViewBag.DeductionTypes = choices.Select(c => new SelectListItem(c.NameAr, c.Value, c.Value == deductionType?.Trim()))
+            .Concat(string.IsNullOrWhiteSpace(deductionType) || choices.Any(c => c.Value == deductionType.Trim())
+                ? []
+                : [new SelectListItem($"{DeductionTypeChoices.NameOf(deductionType, types)} — قيمة قديمة", deductionType, selected: true)])
+            .ToList();
+        ViewBag.DeductionTypeNames = items.Select(x => x.DeductionType).Distinct().ToDictionary(t => t, t => DeductionTypeChoices.NameOf(t, types));
         ViewBag.AppliedInRunId = appliedInRunId;
         ViewBag.DueFrom = dueFrom;
         ViewBag.DueTo = dueTo;
-        ViewBag.PayrollRuns = new SelectList(
-            await db.PayrollRuns.AsNoTracking().OrderByDescending(r => r.RunDate).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(),
-            "Id", "RunDate", appliedInRunId);
+        ViewBag.PayrollRuns = await PayrollRunOptions.NewestAsync(db, appliedInRunId, HttpContext.RequestAborted);
         ViewBag.EmployeeNames = await employeeLookup.GetEmployeeDisplayNamesAsync(
             items.Select(x => x.EmployeeId).Append(employeeId ?? Guid.Empty).Where(id => id != Guid.Empty),
             HttpContext.RequestAborted);
@@ -179,7 +191,17 @@ public class DeductionRecordsController(PayrollDbContext db, IEmployeeLookup emp
     }
 
     [Authorize(Policy = HrManagementPolicies.PayrollProcess)]
-    public IActionResult Create() => View(new ManualDeductionCreateViewModel());
+    public async Task<IActionResult> Create()
+    {
+        await StampDeductionTypesAsync(null);
+        return View(new ManualDeductionCreateViewModel());
+    }
+
+    /// <summary>PLAN-85 (P-9): the types a person may enter, whole; the handler refuses any other.</summary>
+    private async Task StampDeductionTypesAsync(string? selected) =>
+        ViewBag.DeductionTypes = DeductionTypeChoices.Offered(await db.DeductionTypes.AsNoTracking().ToListAsync())
+            .Select(name => new SelectListItem(name, name, name == selected))
+            .ToList();
 
     /// <summary>
     /// A manual deduction is entered pending: it counts in no calculation before a second person approves it (PLAN-54 §4). The form
@@ -199,6 +221,7 @@ public class DeductionRecordsController(PayrollDbContext db, IEmployeeLookup emp
         {
             if (result is not null) ModelState.AddModelError(string.Empty, result.Error!);
             Response.StatusCode = StatusCodes.Status400BadRequest;
+            await StampDeductionTypesAsync(model.DeductionType);
             return View(model);
         }
 
@@ -266,9 +289,7 @@ public class PayrollAdjustmentsController(PayrollDbContext db, IEmployeeLookup e
         ViewBag.PayrollRunId = payrollRunId;
         ViewBag.CreatedFrom = createdFrom;
         ViewBag.CreatedTo = createdTo;
-        ViewBag.PayrollRuns = new SelectList(
-            await db.PayrollRuns.AsNoTracking().OrderByDescending(r => r.RunDate).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(),
-            "Id", "RunDate", payrollRunId);
+        ViewBag.PayrollRuns = await PayrollRunOptions.NewestAsync(db, payrollRunId, HttpContext.RequestAborted);
         ViewBag.EmployeeNames = await employeeLookup.GetEmployeeDisplayNamesAsync(
             items.Select(x => x.EmployeeId).Append(employeeId ?? Guid.Empty).Where(id => id != Guid.Empty),
             HttpContext.RequestAborted);
@@ -293,17 +314,10 @@ public class PayrollAdjustmentsController(PayrollDbContext db, IEmployeeLookup e
     /// <summary>
     /// PLAN-56 (G-PAY-03): the posted runs an adjustment may be aimed at, for the form's list: each by its period and its type.
     /// </summary>
-    private async Task StampPostedRunsAsync(Guid? selected)
-    {
-        var posted = await db.PayrollRuns.AsNoTracking()
-            .Where(r => r.Status == PayrollRunStatus.Posted)
-            .OrderByDescending(r => r.PeriodStart)
-            .Take(SearchFilterBase.LookupMaxPageSize)
-            .Select(r => new { r.Id, r.PeriodStart, r.RunType })
-            .ToListAsync();
-        ViewBag.PostedRuns = new SelectList(
-            posted.Select(r => new { r.Id, Label = PostedRunLabel(r.PeriodStart, r.RunType) }), "Id", "Label", selected);
-    }
+    private async Task StampPostedRunsAsync(Guid? selected) =>
+        ViewBag.PostedRuns = await HrOptionList.ReadAsync(
+            db.PayrollRuns.AsNoTracking().Where(r => r.Status == PayrollRunStatus.Posted).OrderByDescending(r => r.PeriodStart),
+            r => r.Id, r => PostedRunLabel(r.PeriodStart, r.RunType), selected, HttpContext.RequestAborted);
 
     internal static string PostedRunLabel(DateTime periodStart, PayrollRunType runType) =>
         $"{periodStart:yyyy-MM} — {HRManagement.SharedKernel.Localization.EnumDisplayExtensions.GetDisplayName(runType)}";
@@ -396,9 +410,7 @@ public class PayrollAuditRecordsController(PayrollDbContext db, IMediator mediat
         ViewBag.Status = status;
         ViewBag.CreatedFrom = createdFrom;
         ViewBag.CreatedTo = createdTo;
-        ViewBag.PayrollRuns = new SelectList(
-            await db.PayrollRuns.AsNoTracking().OrderByDescending(r => r.RunDate).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(),
-            "Id", "RunDate", payrollRunId);
+        ViewBag.PayrollRuns = await PayrollRunOptions.NewestAsync(db, payrollRunId, HttpContext.RequestAborted);
         ViewBag.UserId = RequireUserId();
         return View(items);
     }
@@ -451,12 +463,10 @@ public class PayrollAuditRecordsController(PayrollDbContext db, IMediator mediat
         return RedirectToAction(nameof(Index));
     }
 
-    private async Task<SelectList> ReviewableRunsAsync() =>
-        new(await db.PayrollRuns.AsNoTracking()
+    private Task<HrOptionList> ReviewableRunsAsync() =>
+        HrOptionList.ReadAsync(
+            db.PayrollRuns.AsNoTracking()
                 .Where(r => r.Status == PayrollRunStatus.UnderReview || r.Status == PayrollRunStatus.Approved)
-                .OrderByDescending(r => r.RunDate)
-                .Take(SearchFilterBase.LookupMaxPageSize)
-                .Select(r => new { r.Id, Label = r.PeriodStart.ToString("yyyy-MM") })
-                .ToListAsync(),
-            "Id", "Label");
+                .OrderByDescending(r => r.RunDate),
+            r => r.Id, r => PayrollRunOptions.Label(r.PeriodStart, r.RunType, r.RunDate), ct: HttpContext.RequestAborted);
 }

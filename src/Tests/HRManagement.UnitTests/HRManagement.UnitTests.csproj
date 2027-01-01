@@ -48,6 +48,8 @@
     <ProjectReference Include="..\..\Services\HRMovements\HR.Movements.Web\HR.Movements.Web.csproj" />
     <ProjectReference Include="..\..\Services\HRTraining\HR.Training.Domain\HR.Training.Domain.csproj" />
     <ProjectReference Include="..\..\Services\HRTraining\HR.Training.Infrastructure\HR.Training.Infrastructure.csproj" />
+    <!-- PLAN-85 (P-7): the courses a plan and a qualification code choose. -->
+    <ProjectReference Include="..\..\Services\HRTraining\HR.Training.Web\HR.Training.Web.csproj" />
     <ProjectReference Include="..\..\Services\HRHealth\HR.Health.Domain\HR.Health.Domain.csproj" />
     <ProjectReference Include="..\..\Services\HRHealth\HR.Health.Infrastructure\HR.Health.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Services\Compliance\Compliance.Domain\Compliance.Domain.csproj" />

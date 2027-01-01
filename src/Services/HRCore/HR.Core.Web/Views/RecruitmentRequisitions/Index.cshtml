@@ -45,7 +45,7 @@
             </div>
             <div class="col-md-2">
                 <label class="form-label">سنة الموازنة</label>
-                <input type="number" name="budgetYear" value="@Model.BudgetYear" class="form-control" />
+                <input type="number" name="budgetYear" min="@HRManagement.SharedKernel.Input.HrYearAttribute.First" max="@HRManagement.SharedKernel.Input.HrYearAttribute.Last" value="@Model.BudgetYear" class="form-control" />
             </div>
             <div class="col-md-auto">
                 <button type="submit" class="btn btn-primary">تصفية</button>

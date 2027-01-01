@@ -96,7 +96,7 @@ public static partial class InterfaceTextScanner
         }
     }
 
-    private static Type? ResolveModelType(string text)
+    internal static Type? ResolveModelType(string text)
     {
         var m = ModelDirectiveRegex().Match(text);
         if (!m.Success)
@@ -118,7 +118,7 @@ public static partial class InterfaceTextScanner
         return candidates.Count == 1 ? candidates[0] : null;
     }
 
-    private static PropertyInfo? WalkProperty(Type type, string path)
+    internal static PropertyInfo? WalkProperty(Type type, string path)
     {
         PropertyInfo? property = null;
         var current = type;

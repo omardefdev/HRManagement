@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using HR.Core.Domain.Enums;
+using HRManagement.SharedKernel.Input;
 
 namespace HR.Core.Web.ViewModels;
 
@@ -10,9 +11,11 @@ public class WorkforcePlanCreateViewModel
     public string Title { get; set; } = string.Empty;
 
     [Display(Name = "السنة المالية")]
+    [HrYear]
     public int FiscalYear { get; set; }
 
     [Display(Name = "الوحدة التنظيمية")]
+    [HrLookup(HrLookupKind.OrgUnit)]
     public Guid? OrgUnitId { get; set; }
 
     [Display(Name = "ملخص")]
@@ -29,9 +32,11 @@ public class HrStatisticReportCreateViewModel
     public DateOnly PeriodStart { get; set; }
 
     [Display(Name = "نهاية الفترة")]
+    [HrDateNotBefore(nameof(PeriodStart))]
     public DateOnly PeriodEnd { get; set; }
 
     [Display(Name = "الوحدة التنظيمية")]
+    [HrLookup(HrLookupKind.OrgUnit)]
     public Guid? OrgUnitId { get; set; }
 
     [Display(Name = "ملخص المؤشرات")]
@@ -81,8 +86,8 @@ public class FieldInspectionVisitCreateViewModel
     [Display(Name = "تاريخ الزيارة")]
     public DateOnly VisitDate { get; set; }
 
-    // PLAN-52: the inspector may belong to any unit; the visit's own unit is OrgUnitId.
-    [HRManagement.ServiceDefaults.NotOrgScopeKey("the inspector: an employee of any unit; the visit's unit is OrgUnitId")]
+    // PLAN-85 (P-7, P-8): an employee in service, chosen from the list the caller's scope allows (the registry's leadInspectorId).
+    [HrLookup(HrLookupKind.Employee, InService = true)]
     [Display(Name = "قائد التفتيش")]
     public Guid? LeadInspectorId { get; set; }
 
@@ -91,6 +96,7 @@ public class FieldInspectionVisitCreateViewModel
 
     /// <summary>PLAN-52 (D-52-2): a restricted creator's visit takes his scope root; a central user chooses (empty = central).</summary>
     [Display(Name = "الوحدة التنظيمية")]
+    [HrLookup(HrLookupKind.OrgUnit)]
     public Guid? OrgUnitId { get; set; }
 }
 
@@ -114,9 +120,11 @@ public class DiwanCorrespondenceCreateViewModel
     public string? Body { get; set; }
 
     [Display(Name = "موظف مرتبط")]
+    [HrLookup(HrLookupKind.Employee)]
     public Guid? RelatedEmployeeId { get; set; }
 
     /// <summary>PLAN-52 (D-52-2): the related employee's unit, else a restricted creator's scope root, else this choice (empty = central).</summary>
     [Display(Name = "الوحدة التنظيمية")]
+    [HrLookup(HrLookupKind.OrgUnit)]
     public Guid? OrgUnitId { get; set; }
 }

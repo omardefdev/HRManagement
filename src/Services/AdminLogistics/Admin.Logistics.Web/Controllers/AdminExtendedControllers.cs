@@ -14,6 +14,8 @@ using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 using HRManagement.SharedKernel.ViewModels;
 using HRManagement.ServiceDefaults;
+using HRManagement.ServiceDefaults.Input;
+using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 
 namespace Admin.Logistics.Web.Controllers;
@@ -203,7 +205,9 @@ public class SupplyOrdersController(AdminLogisticsDbContext db, IEmployeeLookup 
     [Authorize(Policy = HrManagementPolicies.AdminLogisticsWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> AddLine(Guid id, string? sku, int qtyRequested, decimal? unitCost, bool isCapitalizable, Guid? inventoryItemId)
+    public async Task<IActionResult> AddLine(
+        Guid id, string? sku, [Display(Name = "الكمية")] int qtyRequested, [Display(Name = "تكلفة الوحدة"), Range(0, double.MaxValue)] decimal? unitCost,
+        bool isCapitalizable, Guid? inventoryItemId)
     {
         var order = await db.SupplyOrders.FindAsync(id);
         if (order is null) return NotFound();
@@ -215,6 +219,11 @@ public class SupplyOrdersController(AdminLogisticsDbContext db, IEmployeeLookup 
         if (qtyRequested <= 0)
         {
             AdminLogisticsFlash.Error(TempData, "الكمية يجب أن تكون أكبر من صفر");
+            return RedirectToAction(nameof(Details), new { id });
+        }
+        if (this.FormRefusal() is { } refusal)
+        {
+            AdminLogisticsFlash.Error(TempData, refusal);
             return RedirectToAction(nameof(Details), new { id });
         }
 
@@ -339,14 +348,11 @@ public class VendorsController(AdminLogisticsDbContext db) : Controller
         };
         var (normalizedPage, normalizedPageSize) = filter.NormalizePaging();
 
-        var countryOptions = await db.Vendors.AsNoTracking()
+        ViewBag.Countries = await HrOptionList.ReadTextAsync(db.Vendors.AsNoTracking()
             .Where(v => v.Country != null && v.Country != "")
             .Select(v => v.Country!)
             .Distinct()
-            .OrderBy(c => c)
-            .Take(SearchFilterBase.LookupMaxPageSize)
-            .ToListAsync();
-        ViewBag.Countries = new SelectList(countryOptions, country);
+            .OrderBy(c => c), country);
 
         var paged = await filter.Apply(db.Vendors.AsNoTracking())
             .OrderBy(x => x.Name)
@@ -748,24 +754,9 @@ public class MaintenanceRecordsController(AdminLogisticsDbContext db) : Controll
     private async Task LoadMaintenanceAssetSelectListAsync(Guid? selectedId = null)
     {
         // PLAN-52: a restricted user picks an asset of his scope only.
-        var scopedAssets = await db.Assets.AsNoTracking().InOrgScopeAsync(HttpContext, db);
-        var assets = await scopedAssets
-            .OrderBy(a => a.TagNumber)
-            .Take(SearchFilterBase.LookupMaxPageSize)
-            .Select(a => new { a.Id, a.TagNumber })
-            .ToListAsync();
-
-        if (selectedId is Guid id && assets.All(a => a.Id != id))
-        {
-            var selected = await scopedAssets
-                .Where(a => a.Id == id)
-                .Select(a => new { a.Id, a.TagNumber })
-                .FirstOrDefaultAsync();
-            if (selected is not null)
-                assets.Insert(0, selected);
-        }
-
-        ViewBag.Assets = new SelectList(assets, "Id", "TagNumber", selectedId);
+        ViewBag.Assets = await HrOptionList.ReadAsync(
+            (await db.Assets.AsNoTracking().InOrgScopeAsync(HttpContext, db)).OrderBy(a => a.TagNumber),
+            a => a.Id, a => a.TagNumber, selectedId, HttpContext.RequestAborted);
     }
 }
 
@@ -908,15 +899,13 @@ public class ReceiptRecordsController(AdminLogisticsDbContext db, IEmployeeLooku
             return RedirectToAction("Details", "SupplyOrders", new { id = supplyOrderId });
         }
 
-        var rawUserId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
-        Guid? receivedBy = Guid.TryParse(rawUserId, out var uid) ? uid : null;
-
         var model = new CreateReceiptFromOrderViewModel
         {
             SupplyOrderId = order.Id,
             OrderSummary = order.Items,
             ReceivedAt = DateTimeLocalInput.TruncateToMinute(DateTime.UtcNow),
-            ReceivedBy = receivedBy,
+            // PLAN-85 (P-7): the receiver is an employee: the user himself when his login names one, never the login's id.
+            ReceivedBy = HrOrgScopeVisibility.GetEmployeeId(User),
             Lines = order.Lines.Count > 0
                 ? order.Lines.Select(l => new ReceiptLineInputViewModel
                 {
@@ -959,6 +948,12 @@ public class ReceiptRecordsController(AdminLogisticsDbContext db, IEmployeeLooku
         if (qtyByLine.Count == 0 && order.Lines.Count > 0)
         {
             ModelState.AddModelError(string.Empty, "أدخل كمية مستلمة لبند واحد على الأقل");
+            model.OrderSummary = order.Items;
+            return View(model);
+        }
+
+        if (!ModelState.IsValid)
+        {
             model.OrderSummary = order.Items;
             return View(model);
         }
@@ -1014,8 +1009,8 @@ public class ReceiptRecordsController(AdminLogisticsDbContext db, IEmployeeLooku
     {
         var e = await db.ReceiptRecords.FindAsync(id);
         if (e is null) return NotFound();
-        ViewBag.Orders = await OrderOptionsAsync();
-        ViewBag.InventoryItems = new SelectList(await db.InventoryItems.AsNoTracking().Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "Name", e.InventoryItemId);
+        ViewBag.Orders = await OrderOptionsAsync(e.SupplyOrderId);
+        ViewBag.InventoryItems = await InventoryItemOptionsAsync(e.InventoryItemId);
         return View(new ReceiptRecordFormViewModel
         {
             Id = e.Id,
@@ -1040,8 +1035,8 @@ public class ReceiptRecordsController(AdminLogisticsDbContext db, IEmployeeLooku
             ModelState.AddModelError(nameof(model.SupplyOrderId), "اختر طلب تجهيز ضمن نطاقك.");
         if (!ModelState.IsValid)
         {
-            ViewBag.Orders = await OrderOptionsAsync();
-            ViewBag.InventoryItems = new SelectList(await db.InventoryItems.AsNoTracking().Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "Name");
+            ViewBag.Orders = await OrderOptionsAsync(model.SupplyOrderId);
+            ViewBag.InventoryItems = await InventoryItemOptionsAsync(model.InventoryItemId);
             return View(model);
         }
         var e = await db.ReceiptRecords.FindAsync(id);
@@ -1058,6 +1053,11 @@ public class ReceiptRecordsController(AdminLogisticsDbContext db, IEmployeeLooku
     }
 
     /// <summary>PLAN-52 (review 2, P-4): the orders a receipt form offers are those of the caller's scope.</summary>
-    private async Task<SelectList> OrderOptionsAsync() =>
-        new(await (await db.SupplyOrders.AsNoTracking().InOrgScopeAsync(HttpContext, db)).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "Items");
+    private async Task<HrOptionList> OrderOptionsAsync(Guid? selected) =>
+        await HrOptionList.ReadAsync(
+            (await db.SupplyOrders.AsNoTracking().InOrgScopeAsync(HttpContext, db)).OrderByDescending(o => o.CreatedAt).ThenBy(o => o.Id),
+            o => o.Id, o => o.Items ?? "—", selected, HttpContext.RequestAborted);
+
+    private Task<HrOptionList> InventoryItemOptionsAsync(Guid? selected) =>
+        HrOptionList.ReadAsync(db.InventoryItems.AsNoTracking().OrderBy(i => i.Name).ThenBy(i => i.Sku), i => i.Id, i => i.Name, selected, HttpContext.RequestAborted);
 }

@@ -276,6 +276,12 @@ public static class Iam052ScopeHttp
         return Guid.NewGuid();
     }
 
+    /// <summary>The key the id is posted under: a model with <c>[Bind(Prefix = …)]</c> reads its fields under that prefix alone.</summary>
+    private static string PostedName(OrgScopeIdSlot slot) =>
+        slot.Property is null ? slot.Parameter.Name!
+        : slot.Parameter.GetCustomAttribute<BindAttribute>()?.Prefix is { Length: > 0 } prefix ? $"{prefix}.{slot.Property.Name}"
+        : slot.Property.Name;
+
     private static async Task<(HttpStatusCode Status, string Body)> SendAsync(
         HttpClient client, string verb, Type controller, MethodInfo method, IIam052ScopeHost host,
         IReadOnlyList<OrgScopeIdSlot> keyed, OrgScopeIdSlot? target, string token, bool unknownIds = false, bool bare = false)
@@ -287,10 +293,10 @@ public static class Iam052ScopeHttp
         var fromBody = method.GetParameters().FirstOrDefault(p => p.IsDefined(typeof(FromBodyAttribute)));
         // A route id and a model's Id bind from the same key: every slot of the target's name carries the target's (foreign) value, as a
         // real request would; otherwise the own value of the other slot would win and the check would not test the foreign id at all.
-        var targetName = target is null ? null : target.Property?.Name ?? target.Parameter.Name!;
+        var targetName = target is null ? null : PostedName(target);
         foreach (var slot in all)
         {
-            var bindingName = slot.Property?.Name ?? slot.Parameter.Name!;
+            var bindingName = PostedName(slot);
             var effectiveTarget = target is not null && string.Equals(bindingName, targetName, StringComparison.OrdinalIgnoreCase) ? slot : null;
             var id = Value(host, slot, effectiveTarget, unknownIds);
             if (effectiveTarget is not null && target!.Rule?.EntityType != slot.Rule?.EntityType)
@@ -298,7 +304,7 @@ public static class Iam052ScopeHttp
             if (slot.Property is not null && slot.Parameter == fromBody)
                 body[slot.Property.Name] = slot.IsList ? new[] { id } : id;
             else
-                values[slot.Property?.Name ?? slot.Parameter.Name!] = id.ToString("D");
+                values[bindingName] = id.ToString("D");
         }
 
         var (path, used) = Path(controller, method, values);

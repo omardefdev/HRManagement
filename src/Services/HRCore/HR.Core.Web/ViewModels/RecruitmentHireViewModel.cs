@@ -1,8 +1,9 @@
 using System.ComponentModel.DataAnnotations;
 using HR.Core.Domain.Entities;
 using HR.Core.Domain.Services;
+using HRManagement.ServiceDefaults.Input;
 using HRManagement.SharedKernel.Enums;
-using Microsoft.AspNetCore.Mvc.Rendering;
+using HRManagement.SharedKernel.Input;
 
 namespace HR.Core.Web.ViewModels;
 
@@ -69,6 +70,7 @@ public class RecruitmentHireViewModel
 
     [Display(Name = "موظف موجود")]
     [HRManagement.ServiceDefaults.OrgScopeId(typeof(HR.Core.Domain.Entities.Employee))]
+    [HrLookup(HrLookupKind.Employee)]
     public Guid? ExistingEmployeeId { get; set; }
 
     [Display(Name = "تاريخ المباشرة المتوقع")]
@@ -101,8 +103,7 @@ public class RecruitmentHireViewModel
     /// <summary>HCM-029 (A1): same normalized name and birth date — a warning only.</summary>
     public string? PossibleMatchEmployeeName { get; set; }
 
-    public SelectList? OrgUnits { get; set; }
-    public SelectList? Employees { get; set; }
+    public HrOptionList? OrgUnits { get; set; }
 
     public static RecruitmentHireViewModel FromApplication(
         RecruitmentApplication app,

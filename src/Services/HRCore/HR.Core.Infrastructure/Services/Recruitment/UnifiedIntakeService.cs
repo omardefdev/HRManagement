@@ -217,14 +217,17 @@ public sealed class UnifiedIntakeService(HRCoreDbContext db, IOptions<Recruitmen
     /// HCM-030 (D1): active MDM qualifications of the tenant (or the national platform catalog when the tenant has no
     /// copy), in rank order. Readable from the anonymous portal.
     /// </summary>
-    public async Task<IReadOnlyList<QualificationOption>> GetQualificationOptionsAsync(Guid tenantId, CancellationToken ct = default)
+    /// <param name="inForceOn">PLAN-85 (P-5): only the codes in force on that day (a requisition's minimum); without it, the active ones.</param>
+    /// <param name="stored">D-85-3: the code the record already holds, offered still, and marked, when it is no longer in force.</param>
+    public async Task<IReadOnlyList<QualificationOption>> GetQualificationOptionsAsync(
+        Guid tenantId, DateOnly? inForceOn = null, string? stored = null, CancellationToken ct = default)
     {
         // PLAN-48: the national read path. The agency's own set still replaces the national one (COD-F decides a merge).
         var entries = db.ReferenceCatalogEntries.OwnOrNational(tenantId).AsNoTracking()
-            .Where(e => e.CatalogKind == CatalogKind.Qualification && e.IsActive);
+            .Where(e => e.CatalogKind == CatalogKind.Qualification && (e.IsActive || (stored != null && e.Code == stored)));
         var rows = await entries.Where(e => e.TenantId == tenantId).ToListAsync(ct);
-        if (rows.Count == 0 && tenantId != NationalTenant.Id)
-            rows = await entries.Where(e => e.TenantId == NationalTenant.Id).ToListAsync(ct);
+        if (!rows.Any(e => e.IsActive) && tenantId != NationalTenant.Id)
+            rows = [.. rows, .. await entries.Where(e => e.TenantId == NationalTenant.Id).ToListAsync(ct)];
 
         var ranks = options.Value.Eligibility.QualificationRanks;
         return rows
@@ -232,7 +235,9 @@ public sealed class UnifiedIntakeService(HRCoreDbContext db, IOptions<Recruitmen
             .Select(g => g.First())
             .OrderBy(e => ranks.TryGetValue(e.Code, out var rank) ? rank : int.MaxValue)
             .ThenBy(e => e.NameAr)
-            .Select(e => new QualificationOption(e.Code, e.NameAr))
+            .Select(e => (Entry: e, Offered: inForceOn is { } day ? ReferenceDataLifecycleService.IsEffectiveOn(e, day) : e.IsActive))
+            .Where(e => e.Offered || (stored is not null && string.Equals(e.Entry.Code, stored, StringComparison.OrdinalIgnoreCase)))
+            .Select(e => new QualificationOption(e.Entry.Code, e.Offered ? e.Entry.NameAr : $"{e.Entry.NameAr} — قيمة قديمة"))
             .ToList();
     }
 

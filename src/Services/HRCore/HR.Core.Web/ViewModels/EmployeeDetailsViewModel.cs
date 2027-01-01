@@ -9,6 +9,9 @@ public class EmployeeDetailsViewModel
     /// <summary>PLAN-63 (§4): the signed-in person may record a rehire review (HrManagementApprove).</summary>
     public bool CanReviewRehire { get; set; }
     public IReadOnlyList<Qualification> Qualifications { get; set; } = [];
+
+    /// <summary>PLAN-85 (P-9): the reference's names of the rows' codes.</summary>
+    public IReadOnlyDictionary<string, string> QualificationNames { get; set; } = new Dictionary<string, string>();
     public IReadOnlyList<ContactInfo> Contacts { get; set; } = [];
     public IReadOnlyList<EmployeeDocument> Documents { get; set; } = [];
     public IReadOnlyList<EmploymentRecord> EmploymentRecords { get; set; } = [];

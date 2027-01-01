@@ -13,6 +13,6 @@ public class Dashboard : AuditableEntity
     [Display(Name = "الأدوات")]
     public string? Widgets { get; set; }
 
-    [Display(Name = "معرّف المالك")]
+    [Display(Name = "المالك")]
     public Guid? OwnerId { get; set; }
 }

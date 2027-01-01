@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using IDCard.Domain.Entities;
 using IDCard.Infrastructure.Data;
+using IDCard.Web.Models;
 using HRManagement.ServiceDefaults;
 using HRManagement.SharedKernel.ViewModels;
 using Microsoft.AspNetCore.Mvc;
@@ -22,19 +23,18 @@ public class AccessPermissionsController(IDCardDbContext db) : Controller
         return View(e);
     }
 
-    public async Task<IActionResult> Create()
-    {
-        ViewBag.Cards = new SelectList(await db.IssuedCards.AsNoTracking().OrderByDescending(c => c.IssuedAt).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "SerialNumber");
-        return View(new AccessPermission());
-    }
+    public IActionResult Create() => View(new AccessPermissionInput());
 
     [Authorize(Policy = HrManagementPolicies.IdCardApprove)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(AccessPermission model)
+    public async Task<IActionResult> Create(AccessPermissionInput model)
     {
-        if (!ModelState.IsValid) { ViewBag.Cards = new SelectList(await db.IssuedCards.AsNoTracking().Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "SerialNumber"); return View(model); }
-        db.AccessPermissions.Add(model);
+        await CheckCardAsync(model, stored: null);
+        if (!ModelState.IsValid) return View(model);
+        var permission = new AccessPermission();
+        model.ApplyTo(permission);
+        db.AccessPermissions.Add(permission);
         await db.SaveChangesAsync();
         TempData["Success"] = "تم تسجيل صلاحية الدخول";
         return RedirectToAction(nameof(Index));
@@ -42,30 +42,44 @@ public class AccessPermissionsController(IDCardDbContext db) : Controller
 
     public async Task<IActionResult> Edit(Guid id)
     {
-        var e = await db.AccessPermissions.FindAsync(id);
+        var e = await db.AccessPermissions.AsNoTracking().Include(a => a.IssuedCard).FirstOrDefaultAsync(a => a.Id == id);
         if (e is null) return NotFound();
-        ViewBag.Cards = new SelectList(await db.IssuedCards.AsNoTracking().Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "SerialNumber");
-        return View(e);
+        ViewBag.CardText = CardText(e.IssuedCard);
+        return View(AccessPermissionInput.From(e));
     }
 
     [Authorize(Policy = HrManagementPolicies.IdCardApprove)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(Guid id, AccessPermission model)
+    public async Task<IActionResult> Edit(Guid id, AccessPermissionInput model)
     {
         if (id != model.Id) return NotFound();
-        if (!ModelState.IsValid) { ViewBag.Cards = new SelectList(await db.IssuedCards.AsNoTracking().Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "SerialNumber"); return View(model); }
         var e = await db.AccessPermissions.FindAsync(id);
         if (e is null) return NotFound();
-        e.IssuedCardId = model.IssuedCardId;
-        e.Resource = model.Resource;
-        e.AccessLevel = model.AccessLevel;
-        e.ValidFrom = model.ValidFrom;
-        e.ValidTo = model.ValidTo;
+        await CheckCardAsync(model, e.IssuedCardId);
+        if (!ModelState.IsValid) return View(model);
+        model.ApplyTo(e);
         await db.SaveChangesAsync();
         TempData["Success"] = "تم التحديث";
         return RedirectToAction(nameof(Details), new { id });
     }
+
+    /// <summary>
+    /// PLAN-85 (P-10): a permission is written for a card in use; the card a permission already names passes while nobody changes it. For a
+    /// form that comes back, the card's holder is read again: the page does not post him.
+    /// </summary>
+    private async Task CheckCardAsync(AccessPermissionInput model, Guid? stored)
+    {
+        if (model.IssuedCardId is not { } cardId) return;
+        var card = await db.IssuedCards.AsNoTracking().FirstOrDefaultAsync(c => c.Id == cardId);
+        if (cardId != stored && !await IssuedCardLookupController.Usable(db.IssuedCards.AsNoTracking()).AnyAsync(c => c.Id == cardId))
+            ModelState.AddModelError(nameof(model.IssuedCardId), "البطاقة: ليست بطاقة سارية. اختر من بطاقات الموظف.");
+        model.HolderId = card?.EmployeeId;
+        ViewBag.CardText = CardText(card);
+    }
+
+    private static string? CardText(IssuedCard? card) =>
+        card is null ? null : $"{card.SerialNumber} — {IssuedCardLookupController.Description(card)}";
 
     [Authorize(Policy = HrManagementPolicies.IdCardApprove)]
     [HttpPost]

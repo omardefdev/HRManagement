@@ -1,4 +1,5 @@
 using HRManagement.ServiceDefaults;
+using HRManagement.ServiceDefaults.Input;
 using Microsoft.AspNetCore.Authorization;
 using IDCard.Domain.Entities;
 using IDCard.Domain.Enums;
@@ -48,8 +49,8 @@ public class CardRequestsController(IDCardDbContext db, CardRequestApprovalServi
         ViewBag.Checklist = await db.CardChecklists.AsNoTracking()
             .Where(c => c.CorrelationId == id).OrderBy(c => c.Step).ToListAsync();
         // PLAN-77 (P-4): the card office chooses the design among the agency's designs; none is chosen for it.
-        var designs = await db.CardDesigns.AsNoTracking().OrderBy(d => d.Name).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync();
-        ViewBag.Designs = new SelectList(designs, nameof(CardDesign.Id), nameof(CardDesign.Name));
+        ViewBag.Designs = await HrOptionList.ReadAsync(
+            db.CardDesigns.AsNoTracking().OrderBy(d => d.Name), d => d.Id, d => d.Name, ct: HttpContext.RequestAborted);
         return View(e);
     }
 

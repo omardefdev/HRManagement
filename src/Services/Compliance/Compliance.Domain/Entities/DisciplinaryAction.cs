@@ -7,8 +7,8 @@ namespace Compliance.Domain.Entities;
 [Display(Name = "إجراء تأديبي")]
 public class DisciplinaryAction : AuditableEntity
 {
-    [Display(Name = "معرّف الموظف")]
-    [Required(ErrorMessage = "معرّف الموظف مطلوب")]
+    [Display(Name = "الموظف")]
+    [Required(ErrorMessage = "الموظف مطلوب")]
     public Guid EmployeeId { get; set; }
 
     [Display(Name = "نوع الإجراء")]

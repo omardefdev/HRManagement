@@ -15,7 +15,7 @@ public class DsarRequest : AuditableEntity
     [Display(Name = "الحالة")]
     public DsarRequestStatus Status { get; set; } = DsarRequestStatus.Open;
 
-    [Display(Name = "معرّف الموظف")]
+    [Display(Name = "الموظف")]
     public Guid? SubjectEmployeeId { get; set; }
 
     [Display(Name = "طلب المواطن")]

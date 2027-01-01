@@ -104,8 +104,9 @@ internal static partial class PayrollCycleDriver
     /// <see cref="AcceptanceGate.RequireData"/>, asking for <c>scripts/acceptance-reset.ps1</c>.
     /// </summary>
     public static async Task<(DateOnly Month, string RunId, IReadOnlyList<string> Refused)> CycleMonthAsync(
-        PayrollApi processor, PayrollApi central, EvidenceRecorder recorder, string step, string owner, string stack) =>
-        await AcceptancePayrollMonths.CreateRunAsync(processor.Http, recorder, step, AcceptancePayrollMonths.CycleCandidates(owner, stack),
+        PayrollApi processor, PayrollApi central, EvidenceRecorder recorder, string step, string owner, string stack, Func<DateOnly, bool>? first = null) =>
+        await AcceptancePayrollMonths.CreateRunAsync(processor.Http, recorder, step,
+            AcceptancePayrollMonths.CycleCandidates(owner, stack).OrderBy(month => first is null || first(month) ? 0 : 1),
             skip: async month => await ClosedEmployeesAsync(central, $"{step}-attendance-{AcceptancePayrollMonths.Ym(month)}", month) > 0);
 
     /// <summary>How many employees of agency A have a closed attendance summary for the month (0 for a month nobody closed).</summary>

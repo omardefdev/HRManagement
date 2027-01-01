@@ -1,12 +1,15 @@
 using System.ComponentModel.DataAnnotations;
 using HR.Movements.Domain.Entities;
+using HRManagement.SharedKernel.Input;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace HR.Movements.Web.Models;
 
 // PLAN-51 (P-8): the create and edit forms of HR.Movements bind these view models, never an entity. Each carries only the fields its form
 // posts and its action uses, with the entity's validation; what the server owns (Id, TenantId, the audit stamps, Status, RequestedBy,
 // IssuedBy, the approver, the cancellation, the source legal regime) cannot be set by a client. The views keep rendering the entity:
-// ToEntity() rebuilds it for a form that fails validation.
+// ToEntity() rebuilds it for a form that fails validation. A transfer and a loan are rendered from their forms (PLAN-85): their pickers read
+// the fields' declarations.
 
 public sealed class MovementNoticeForm
 {
@@ -88,6 +91,7 @@ public sealed class SecondmentRequestForm
 
     [Required]
     [Display(Name = "تاريخ النهاية")]
+    [HrDateNotBefore(nameof(StartDate))]
     public DateOnly EndDate { get; set; }
 
     [Display(Name = "الشروط")]
@@ -114,14 +118,17 @@ public sealed class LoanAssignmentRequestForm
 {
     [Required]
     [Display(Name = "الموظف")]
+    [HrLookup(HrLookupKind.Employee)]
     public Guid EmployeeId { get; set; }
 
     [Required]
     [Display(Name = "الوحدة المُعيرة")]
+    [HrLookup(HrLookupKind.OrgUnit, OfEmployee = nameof(EmployeeId))]
     public Guid LendingOrgUnitId { get; set; }
 
     [Required]
     [Display(Name = "الوحدة المستفيدة")]
+    [HrLookup(HrLookupKind.OrgUnit, NotSameAs = nameof(LendingOrgUnitId))]
     public Guid BorrowingOrgUnitId { get; set; }
 
     [Required]
@@ -130,6 +137,7 @@ public sealed class LoanAssignmentRequestForm
 
     [Required]
     [Display(Name = "تاريخ النهاية")]
+    [HrDateNotBefore(nameof(StartDate))]
     public DateOnly EndDate { get; set; }
 
     [Display(Name = "الشروط")]
@@ -200,6 +208,7 @@ public sealed class DelegationRequestForm
 
     [Required]
     [Display(Name = "تاريخ النهاية")]
+    [HrDateNotBefore(nameof(StartDate))]
     public DateOnly EndDate { get; set; }
 
     [Display(Name = "الشروط")]
@@ -215,20 +224,27 @@ public sealed class DelegationRequestForm
     };
 }
 
+/// <summary>
+/// What the transfer's form posts. PLAN-85 (P-10): the source is the unit of the employee's own record and the target another one; the target
+/// regime is a change his present regime allows, and the condition that change carries is the server's to write.
+/// </summary>
 public sealed class TransferRequestForm
 {
     public Guid Id { get; set; }
 
     [Required]
     [Display(Name = "الموظف")]
+    [HrLookup(HrLookupKind.Employee)]
     public Guid EmployeeId { get; set; }
 
     [Required]
     [Display(Name = "الوحدة المصدر")]
+    [HrLookup(HrLookupKind.OrgUnit, OfEmployee = nameof(EmployeeId))]
     public Guid FromOrgUnitId { get; set; }
 
     [Required]
     [Display(Name = "الوحدة المقصد")]
+    [HrLookup(HrLookupKind.OrgUnit, NotSameAs = nameof(FromOrgUnitId))]
     public Guid ToOrgUnitId { get; set; }
 
     [Required]
@@ -242,15 +258,16 @@ public sealed class TransferRequestForm
     public DateOnly EffectiveDate { get; set; }
 
     [MaxLength(50)]
+    [Display(Name = "نظام الخدمة الهدف")]
+    [HrLookup(HrLookupKind.RegimeTransition, OfEmployee = nameof(EmployeeId))]
     public string? TargetLegalRegimeId { get; set; }
 
     [MaxLength(200)]
+    [Display(Name = "مرجع القرار/المرسوم")]
     public string? TransitionDecisionRef { get; set; }
 
-    [MaxLength(100)]
-    public string? ConditionCode { get; set; }
-
     [MaxLength(1000)]
+    [Display(Name = "ملاحظات المادة 159")]
     public string? ConflictNotes { get; set; }
 
     /// <summary>PLAN-73 (P-8): the pay grade the transfer moves the employee to; empty means «the same grade».</summary>
@@ -258,7 +275,27 @@ public sealed class TransferRequestForm
     [Display(Name = "الدرجة المطلوبة")]
     public string? TargetPayGradeCode { get; set; }
 
+    /// <summary>Who asked for it: shown on the edit page, never posted.</summary>
+    [BindNever]
+    public Guid? RequestedBy { get; set; }
+
     public static string? NormalizeGrade(string? code) => string.IsNullOrWhiteSpace(code) ? null : code.Trim();
+
+    public static TransferRequestForm From(TransferRequest request) => new()
+    {
+        Id = request.Id,
+        EmployeeId = request.EmployeeId,
+        FromOrgUnitId = request.FromOrgUnitId,
+        ToOrgUnitId = request.ToOrgUnitId,
+        RequestDate = request.RequestDate,
+        Reason = request.Reason,
+        EffectiveDate = request.EffectiveDate,
+        TargetLegalRegimeId = request.TargetLegalRegimeId,
+        TransitionDecisionRef = request.TransitionDecisionRef,
+        ConflictNotes = request.ConflictNotes,
+        TargetPayGradeCode = request.TargetPayGradeCode,
+        RequestedBy = request.RequestedBy
+    };
 
     public TransferRequest ToEntity() => new()
     {
@@ -270,15 +307,7 @@ public sealed class TransferRequestForm
         EffectiveDate = EffectiveDate,
         TargetLegalRegimeId = TargetLegalRegimeId,
         TransitionDecisionRef = TransitionDecisionRef,
-        ConditionCode = ConditionCode,
         ConflictNotes = ConflictNotes,
         TargetPayGradeCode = NormalizeGrade(TargetPayGradeCode)
     };
-
-    public TransferRequest ToEntity(Guid id)
-    {
-        var entity = ToEntity();
-        entity.Id = id;
-        return entity;
-    }
 }

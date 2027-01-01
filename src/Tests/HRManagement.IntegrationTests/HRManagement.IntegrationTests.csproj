@@ -44,8 +44,10 @@
     <ProjectReference Include="..\..\Services\AdminLogistics\Admin.Logistics.Infrastructure\Admin.Logistics.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Services\AdminLogistics\Admin.Logistics.Web\Admin.Logistics.Web.csproj" />
     <ProjectReference Include="..\..\Services\ITInfrastructure\IT.Infra.Infrastructure\IT.Infra.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Services\ITInfrastructure\IT.Infra.Web\IT.Infra.Web.csproj" />
     <ProjectReference Include="..\..\Services\DevAnalytics\Dev.Analytics.Application\Dev.Analytics.Application.csproj" />
     <ProjectReference Include="..\..\Services\DevAnalytics\Dev.Analytics.Infrastructure\Dev.Analytics.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Services\DevAnalytics\Dev.Analytics.Web\Dev.Analytics.Web.csproj" />
     <ProjectReference Include="..\..\Services\RecordsArchive\Records.Archive.Infrastructure\Records.Archive.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Services\AuthDirectory\Auth.Directory.Infrastructure\Auth.Directory.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Services\IDCard\IDCard.Infrastructure\IDCard.Infrastructure.csproj" />
@@ -56,10 +58,12 @@
     <ProjectReference Include="..\..\Services\HRMovements\HR.Movements.Web\HR.Movements.Web.csproj" />
     <ProjectReference Include="..\..\Services\AuthDirectory\Auth.Directory.Web\Auth.Directory.Web.csproj" />
     <ProjectReference Include="..\..\Services\HRTraining\HR.Training.Infrastructure\HR.Training.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Services\HRTraining\HR.Training.Web\HR.Training.Web.csproj" />
     <ProjectReference Include="..\..\Services\HRHealth\HR.Health.Infrastructure\HR.Health.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Services\HRHealth\HR.Health.Web\HR.Health.Web.csproj" />
     <ProjectReference Include="..\..\Services\RecordsArchive\Records.Archive.Web\Records.Archive.Web.csproj" />
     <ProjectReference Include="..\..\Services\Compliance\Compliance.Infrastructure\Compliance.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Services\Compliance\Compliance.Web\Compliance.Web.csproj" />
     <ProjectReference Include="..\..\Gateway\HRManagement.Gateway\HRManagement.Gateway.csproj" />
     <ProjectReference Include="..\..\Shared\HRManagement.ServiceDefaults\HRManagement.ServiceDefaults.csproj" />
     <ProjectReference Include="..\..\Shared\HRManagement.MessageContracts\HRManagement.MessageContracts.csproj" />

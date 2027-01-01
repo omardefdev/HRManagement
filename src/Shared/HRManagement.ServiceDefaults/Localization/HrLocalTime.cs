@@ -135,6 +135,13 @@ public static class HrLocalTime
         return true;
     }
 
+    /// <summary>
+    /// PLAN-85 (P-5): the calendar day of a date or a time, never moved by the machine's zone. A date (midnight, as a date field posts it and
+    /// the database keeps it) is its own day; an instant in UTC is the day the user's calendar shows at that time.
+    /// </summary>
+    public static DateOnly DayOf(DateTime value) =>
+        DateOnly.FromDateTime(value.Kind == DateTimeKind.Utc && value.TimeOfDay != TimeSpan.Zero ? ToLocal(value, Zone) : value);
+
     public static string FormatDate(DateOnly value) => value.ToString(DateFormat, CultureInfo.InvariantCulture);
 
     public static string FormatDate(DateTime stored, TimeZoneInfo zone) =>

@@ -23,6 +23,8 @@ public class AuthUsersController : Controller
     public const string RoleBeforeProvisioningMessage =
         "لم يُزوَّد هذا الحساب بعد، فلا يصل إليه دور: زوّده أولاً من «دفعات تزويد الحسابات» أو من صفحته، ثم امنحه أدواره.";
 
+    public const string UnknownRoleMessage = "الأدوار: بين ما أُرسل دور غير موجود. افتح الصفحة من جديد واختر الأدوار من القائمة.";
+
     private readonly AuthDirectoryDbContext _db;
     private readonly IKeycloakUserProvisioningService _keycloak;
     private readonly IHrCoreLookupClient? _hrCoreLookup;
@@ -115,9 +117,16 @@ public class AuthUsersController : Controller
             return RedirectToAction(nameof(Edit), new { id });
         }
 
-        var allRoles = await _db.Roles.AsNoTracking().OrderBy(r => r.Name).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync();
-        var roleById = allRoles.ToDictionary(r => r.Id);
         var selected = (selectedRoles ?? Array.Empty<Guid>()).ToHashSet();
+        // PLAN-85 (P-11): the rule reads the roles that were chosen, never the list of a page; an id that is no role is refused, not passed over.
+        var roleById = await _db.Roles.AsNoTracking().Where(r => selected.Contains(r.Id)).ToDictionaryAsync(r => r.Id);
+        if (roleById.Count != selected.Count)
+        {
+            TempData["Error"] = UnknownRoleMessage;
+            await PopulateEditLookupsAsync(secondApproverName);
+            return View(user);
+        }
+
         var currentRoleIds = user.UserRoles.Select(ur => ur.RoleId).ToHashSet();
         var toAdd = selected.Except(currentRoleIds).ToList();
         var remainingRoleNames = user.UserRoles
@@ -139,9 +148,7 @@ public class AuthUsersController : Controller
 
         foreach (var roleId in toAdd)
         {
-            if (!roleById.TryGetValue(roleId, out var role))
-                continue;
-
+            var role = roleById[roleId];
             SodResult guardResult;
             if (RoleAssignmentGuard.IsPrivileged(role.Name))
             {
@@ -288,7 +295,6 @@ public class AuthUsersController : Controller
         ViewBag.AllRoles = await _db.Roles
             .AsNoTracking()
             .OrderBy(r => r.Name)
-            .Take(SearchFilterBase.LookupMaxPageSize)
             .ToListAsync();
         ViewBag.SecondApproverName = secondApproverName;
     }

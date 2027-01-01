@@ -109,7 +109,8 @@ public class Est007ReferenceCatalogAdminTests
         var (success, error) = await service.DeactivateAsync(grade.Id, null);
 
         Assert.False(success);
-        Assert.Contains("JobCatalogEntry", error, StringComparison.Ordinal);
+        // PLAN-85 (P-9): the refusal names what uses the code in Arabic.
+        Assert.Contains("وظيفة في الدليل: 1", error, StringComparison.Ordinal);
         Assert.True(await db.ReferenceCatalogEntries.Where(e => e.Id == grade.Id).Select(e => e.IsActive).FirstAsync());
     }
 

@@ -26,8 +26,14 @@ public class Qualification : AuditableEntity
     [DataType(DataType.Date)]
     public DateTime? CompletionDate { get; set; }
 
-    [Display(Name = "معرف ملف الشهادة")]
+    [Display(Name = "ملف الشهادة")]
     public Guid? FileId { get; set; }
 
     public virtual Employee? Employee { get; set; }
+
+    /// <summary>
+    /// PLAN-85 (P-9): a completed training writes the course's id as the code, and knows a second delivery of the same message by it. Such a
+    /// code is no code of the reference, and no form changes it.
+    /// </summary>
+    public static bool IsCourseCode(string? code) => Guid.TryParse(code, out _);
 }

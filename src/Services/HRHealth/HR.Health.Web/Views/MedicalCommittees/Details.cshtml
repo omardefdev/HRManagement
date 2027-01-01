@@ -62,7 +62,7 @@
                                 @Html.AntiForgeryToken()
                                 <input type="hidden" name="memberId" value="@m.Id" />
                                 <input type="date" name="firstDay" class="form-control form-control-sm" value="@Html.HrDateInputValue(today)" aria-label="أول يوم في العضوية" />
-                                <input type="date" name="lastDay" class="form-control form-control-sm" aria-label="آخر يوم في العضوية" />
+                                <input type="date" name="lastDay" data-hr-min-from="firstDay" class="form-control form-control-sm" aria-label="آخر يوم في العضوية" />
                                 <button type="submit" class="btn btn-sm btn-primary">تثبيت</button>
                             </form>
                         }

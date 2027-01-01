@@ -19,7 +19,7 @@
             <dt class="col-sm-3">تفاصيل المحكمة</dt>
             <dd class="col-sm-9">@(Model.CourtDetails ?? "—")</dd>
             <dt class="col-sm-3">مسند إلى</dt>
-            <dd class="col-sm-9">@(Model.AssignedTo?.ToString() ?? "غير مسند")</dd>
+            <dd class="col-sm-9">@Html.HrPersonName(Model.AssignedTo, "غير مسند")</dd>
         </dl>
     </div>
 </div>
@@ -31,7 +31,7 @@
             <div class="card-body">
                 <form asp-action="Assign" asp-route-id="@Model.Id" method="post">
                     @Html.AntiForgeryToken()
-                    <input name="assignedTo" class="form-control mb-2" placeholder="معرّف المستخدم " />
+                    <div class="mb-2"><hr-picker name="assignedTo" lookup="Employee" in-service="true" value="Model.AssignedTo" aria-label="المسند إليه" placeholder="ابحث باسم الموظف..." /></div>
                     <button type="submit" class="btn btn-outline-primary btn-sm">إسناد</button>
                 </form>
             </div>

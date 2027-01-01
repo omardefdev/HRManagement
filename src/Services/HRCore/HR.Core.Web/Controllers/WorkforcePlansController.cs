@@ -1,9 +1,14 @@
+using System.ComponentModel.DataAnnotations;
+using HRManagement.SharedKernel.Input;
 using HR.Core.Domain.Services;
 using HR.Core.Infrastructure;
 using HR.Core.Infrastructure.Services.Establishment;
+using HR.Core.Infrastructure.Services.Recruitment;
 using HR.Core.Web.Services;
 using HR.Core.Web.ViewModels;
 using HRManagement.ServiceDefaults;
+using HRManagement.ServiceDefaults.Input;
+using HRManagement.SharedKernel.Legal;
 using HRManagement.SharedKernel.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -19,9 +24,11 @@ public class WorkforcePlansController(
     IWorkforcePlanService workforcePlanService,
     IEstablishmentGapAnalysisService gapAnalysisService,
     EstablishmentScopeService establishmentScope,
-    OrgScopeService orgScope) : Controller
+    OrgScopeService orgScope,
+    ILegislationRegisterProvider legislationProvider,
+    RecruitmentLegalSourceValidator legalSources) : Controller
 {
-    public async Task<IActionResult> Index(int? fiscalYear, Guid? orgUnitId, string? status)
+    public async Task<IActionResult> Index(int? fiscalYear, [HrLookup(HrLookupKind.OrgUnit)] Guid? orgUnitId, string? status)
     {
         var scope = await establishmentScope.GetScopeAsync(User);
         if (scope.IsDenied) return Forbid();
@@ -41,7 +48,6 @@ public class WorkforcePlansController(
         }
 
         var items = await query.OrderByDescending(x => x.FiscalYear).Take(SearchFilterBase.MaxPageSize).ToListAsync();
-        await PopulateOrgUnitsAsync(orgUnitId);
         return View(new WorkforcePlansIndexViewModel { Items = items, FiscalYear = fiscalYear, OrgUnitId = orgUnitId, Status = status });
     }
 
@@ -54,7 +60,6 @@ public class WorkforcePlansController(
             return RedirectToAction(nameof(Index));
         }
 
-        await PopulateOrgUnitsAsync();
         var y = DateTime.UtcNow.Year;
         return View(new WorkforcePlanCreateViewModel { FiscalYear = y });
     }
@@ -71,10 +76,7 @@ public class WorkforcePlansController(
         }
 
         if (!ModelState.IsValid)
-        {
-            await PopulateOrgUnitsAsync(vm.OrgUnitId);
             return View(vm);
-        }
 
         db.WorkforcePlans.Add(new HR.Core.Domain.Entities.WorkforcePlan
         {
@@ -106,9 +108,8 @@ public class WorkforcePlansController(
             : null;
 
         var canEdit = await establishmentScope.ValidateCentralWriteAsync(User) is null && plan.Status == "draft";
-        ViewBag.JobCatalog = new SelectList(
-            await db.JobCatalogEntries.AsNoTracking().Where(j => j.IsActive).OrderBy(j => j.JobCode).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(),
-            "Id", "TitleAr");
+        if (canEdit)
+            ViewBag.LegalSources = new SelectList(await legislationProvider.ListActiveAsync(), "LegalSourceId", "DisplayLabel");
 
         return View(new WorkforcePlanDetailsViewModel
         {
@@ -124,11 +125,17 @@ public class WorkforcePlansController(
     [HttpPost]
     [ValidateAntiForgeryToken]
     [Authorize(Policy = HrManagementPolicies.HrCoreWrite)]
-    public async Task<IActionResult> AddLine(WorkforcePlanLineEditViewModel vm)
+    public async Task<IActionResult> AddLine([Bind(Prefix = nameof(WorkforcePlanDetailsViewModel.NewLine))] WorkforcePlanLineEditViewModel vm)
     {
         if (await establishmentScope.ValidateCentralWriteAsync(User) is { } err)
         {
             TempData["Error"] = err;
+            return RedirectToAction(nameof(Details), new { id = vm.PlanId });
+        }
+
+        if (this.FormRefusal() is { } refusal)
+        {
+            TempData["Error"] = refusal;
             return RedirectToAction(nameof(Details), new { id = vm.PlanId });
         }
 
@@ -175,11 +182,18 @@ public class WorkforcePlansController(
     [HttpPost]
     [ValidateAntiForgeryToken]
     [Authorize(Policy = HrManagementPolicies.HrCoreDecision)]
-    public async Task<IActionResult> Approve(WorkforcePlanApproveViewModel vm)
+    public async Task<IActionResult> Approve([Bind(Prefix = nameof(WorkforcePlanDetailsViewModel.Approve))] WorkforcePlanApproveViewModel vm)
     {
         if (await establishmentScope.ValidateCentralWriteAsync(User) is { } err)
         {
             TempData["Error"] = err;
+            return RedirectToAction(nameof(Details), new { id = vm.PlanId });
+        }
+
+        // PLAN-85 (P-7): an active source of the register, as the page offers it.
+        if ((this.FormRefusal() ?? await legalSources.ValidateOptionalAsync(vm.LegalSourceId, HttpContext.RequestAborted)) is { } refusal)
+        {
+            TempData["Error"] = refusal;
             return RedirectToAction(nameof(Details), new { id = vm.PlanId });
         }
 
@@ -190,7 +204,7 @@ public class WorkforcePlansController(
     }
 
     public async Task<IActionResult> GapReport(
-        Guid? orgUnitId, int? fiscalYear, [OrgScopeId(typeof(HR.Core.Domain.Entities.WorkforcePlan))] Guid? planId, DateTime? asOf)
+        [Display(Name = "الوحدة التنظيمية"), HrLookup(HrLookupKind.OrgUnit)] Guid? orgUnitId, int? fiscalYear, [OrgScopeId(typeof(HR.Core.Domain.Entities.WorkforcePlan))] Guid? planId, DateTime? asOf)
     {
         var scope = await orgScope.GetAllowedOrgUnitIdsAsync(User);
         if (scope.IsDenied) return Forbid();
@@ -220,7 +234,6 @@ public class WorkforcePlansController(
                 : await gapAnalysisService.AnalyzeOrgAsync(ou, year, [], asOf);
         }
 
-        await PopulateOrgUnitsAsync(orgUnitId);
         return View(new EstablishmentGapReportViewModel
         {
             OrgUnitId = orgUnitId,
@@ -230,14 +243,5 @@ public class WorkforcePlansController(
             Summary = summary,
             OrgUnitName = orgName
         });
-    }
-
-    private async Task PopulateOrgUnitsAsync(Guid? selected = null)
-    {
-        var scope = await establishmentScope.GetScopeAsync(User);
-        var query = db.OrgUnits.AsNoTracking().OrderBy(o => o.NameAr).AsQueryable();
-        if (scope.MustFilter)
-            query = query.Where(o => scope.AllowedOrgUnitIds.Contains(o.Id));
-        ViewBag.OrgUnits = new SelectList(await query.Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "NameAr", selected);
     }
 }

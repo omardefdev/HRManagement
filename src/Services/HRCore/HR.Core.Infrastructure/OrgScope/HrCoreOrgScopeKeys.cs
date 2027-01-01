@@ -105,6 +105,8 @@ public static class HrCoreOrgScopeKeys
             .Id("headEmployeeId", typeof(Employee))
             .Id("currentHolderEmployeeId", typeof(Employee))
             .Id("evaluatorId", typeof(Employee))
+            // PLAN-85 (P-8): a person chosen in a form is one of the caller's scope, as employeeId is.
+            .Id("leadInspectorId", typeof(Employee))
             .Id("orgUnitId", typeof(OrgScopeUnit))
             .Id("primaryOrgUnitId", typeof(OrgScopeUnit))
             .Id("scopeOrgUnitId", typeof(OrgScopeUnit))

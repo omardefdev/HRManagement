@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using HRManagement.ServiceDefaults;
+using HRManagement.ServiceDefaults.Input;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
@@ -25,10 +26,9 @@ internal static class ArchiveFormSupport
     public static void Add(this ModelStateDictionary state, ArchiveFormRefusal refusal) => state.AddModelError(refusal.Field, refusal.Message);
 
     /// <summary>Every class of the agency: a class left out of the list could not be chosen.</summary>
-    public static async Task<SelectList> ClassificationsAsync(ArchiveDbContext db, CancellationToken ct) =>
-        new((await db.DocumentClassifications.AsNoTracking().OrderBy(c => c.NameAr).ThenBy(c => c.Code)
-            .Select(c => new { c.Id, c.NameAr, c.Code }).ToListAsync(ct))
-            .Select(c => new { c.Id, Text = $"{c.NameAr} ({c.Code})" }), "Id", "Text");
+    public static Task<HrOptionList> ClassificationsAsync(ArchiveDbContext db, CancellationToken ct) =>
+        HrOptionList.ReadAsync(
+            db.DocumentClassifications.AsNoTracking().OrderBy(c => c.NameAr).ThenBy(c => c.Code), c => c.Id, c => c.NameAr + " (" + c.Code + ")", ct: ct);
 
     /// <summary>The upload box is for who may upload (<c>FileStorage.Write</c>); no role is widened by the archive.</summary>
     public static async Task<bool> MayUploadAsync(this ControllerBase controller) =>

@@ -108,7 +108,8 @@ public sealed class DisciplinaryCatalogService(
             return CatalogResult.Refused(NotFoundMessage);
         var type = new DisciplinarySanctionType { CatalogVersionId = version.Id, TenantId = version.TenantId };
         Fill(type, request);
-        if ((SanctionCatalogRules.CheckType(type, version.MonthlyDeductionCapPercent) ?? SanctionCatalogRules.CheckUnique(version.Types, type)) is { } invalid)
+        if ((SanctionCatalogRules.CheckType(type, version.MonthlyDeductionCapPercent) ?? SanctionCatalogRules.CheckUnique(version.Types, type)
+             ?? gate.CheckForEntry(type.LegalSourceId, type.Str002ExceptionId, Today())) is { } invalid)
             return CatalogResult.Refused(invalid);
         if (Edit(version, actor) is { } refusal)
             return CatalogResult.Refused(refusal);
@@ -124,7 +125,8 @@ public sealed class DisciplinaryCatalogService(
             return CatalogResult.Refused(NotFoundMessage);
         var probe = new DisciplinarySanctionType { Id = type.Id, CatalogVersionId = version.Id };
         Fill(probe, request);
-        if ((SanctionCatalogRules.CheckType(probe, version.MonthlyDeductionCapPercent) ?? SanctionCatalogRules.CheckUnique(version.Types, probe)) is { } invalid)
+        if ((SanctionCatalogRules.CheckType(probe, version.MonthlyDeductionCapPercent) ?? SanctionCatalogRules.CheckUnique(version.Types, probe)
+             ?? gate.CheckForEntry(probe.LegalSourceId, probe.Str002ExceptionId, Today())) is { } invalid)
             return CatalogResult.Refused(invalid);
         if (Edit(version, actor) is { } refusal)
             return CatalogResult.Refused(refusal);

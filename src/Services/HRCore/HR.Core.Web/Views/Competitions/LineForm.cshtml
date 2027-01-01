@@ -17,8 +17,7 @@
                 </div>
                 <div class="col-md-3">
                     <label asp-for="GradeCode" class="form-label"></label>
-                    <input asp-for="GradeCode" class="form-control" aria-describedby="gradeHelp" />
-                    <span asp-validation-for="GradeCode" class="text-danger"></span>
+                    <hr-picker asp-for="GradeCode" aria-describedby="gradeHelp" placeholder="اختر الدرجة..." />
                     <div id="gradeHelp" class="form-text">تُربط بالسطر طلبات الشواغر المعتمدة التي تطابق درجة منصبها الممول هذه الدرجة.</div>
                 </div>
                 <div class="col-md-3">
@@ -28,15 +27,11 @@
                 </div>
                 <div class="col-md-6">
                     <label asp-for="JobCatalogEntryId" class="form-label"></label>
-                    <select asp-for="JobCatalogEntryId" class="form-select" asp-items="ViewBag.JobCatalogEntries">
-                        <option value="">— أي وظيفة بالدرجة نفسها —</option>
-                    </select>
+                    <hr-picker asp-for="JobCatalogEntryId" placeholder="— أي وظيفة بالدرجة نفسها —" />
                 </div>
                 <div class="col-md-6">
                     <label asp-for="OrgUnitId" class="form-label"></label>
-                    <select asp-for="OrgUnitId" class="form-select" asp-items="ViewBag.OrgUnits">
-                        <option value="">— غير محدد —</option>
-                    </select>
+                    <hr-picker asp-for="OrgUnitId" placeholder="— غير محدد —" />
                 </div>
             </div>
             <div class="mt-3 d-flex gap-2">

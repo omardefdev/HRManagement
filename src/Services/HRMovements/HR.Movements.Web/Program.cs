@@ -3,6 +3,7 @@ using HR.Movements.Infrastructure.Services;
 using HRManagement.ServiceDefaults.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using HRManagement.ServiceDefaults;
+using HRManagement.ServiceDefaults.Input;
 using HRManagement.ServiceDefaults.Messaging;
 using HRManagement.ServiceDefaults.Integration;
 using HRManagement.ServiceDefaults.Delegation;
@@ -24,6 +25,8 @@ builder.Services.AddControllersWithViews()
     .AddOrgScopeFilter<HR.Movements.Infrastructure.Data.MovementsDbContext>(
         HR.Movements.Infrastructure.OrgScope.MovementsOrgScopeKeys.Service, HR.Movements.Infrastructure.OrgScope.MovementsOrgScopeKeys.Configure);
 builder.Services.AddSnapshotOrgScopeProvider<HR.Movements.Infrastructure.Data.MovementsDbContext>();
+// PLAN-85 (P-6): a picked person, unit or code is checked against what its list offers, asked of HR.Core (scope hr-core.lookup).
+builder.Services.AddHrCorePickedValues(builder.Configuration);
 builder.Services.AddHrOpenApi("HR.Movements API");
 
 builder.Services.AddHttpContextAccessor();

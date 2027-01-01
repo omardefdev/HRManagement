@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+using HRManagement.SharedKernel.Input;
 using HR.Core.Infrastructure;
 using HR.Core.Infrastructure.Services.Establishment;
 using HR.Core.Web.Services;
@@ -14,7 +16,6 @@ namespace HR.Core.Web.Controllers;
 [Authorize(Policy = HrManagementPolicies.HrCoreReadOnly)]
 [OrgScoped(OutOfScope = OrgScopeAnswer.Forbid)]
 public class EstablishmentFinanceController(
-    HR.Core.Infrastructure.Data.HRCoreDbContext db,
     IFinanceBudgetImportService financeImportService,
     IEstablishmentFinanceReconciliationService reconciliationService,
     EstablishmentScopeService establishmentScope,
@@ -57,7 +58,7 @@ public class EstablishmentFinanceController(
     public async Task<IActionResult> Reconciliation(
         int? fiscalYear,
         [NotOrgScopeKey("an agency budget import batch: the reconciliation is narrowed by the unit")] Guid? batchId,
-        Guid? orgUnitId)
+        [Display(Name = "الوحدة التنظيمية"), HrLookup(HrLookupKind.OrgUnit)] Guid? orgUnitId)
     {
         var scope = await orgScope.GetAllowedOrgUnitIdsAsync(User);
         if (scope.IsDenied) return Forbid();
@@ -69,7 +70,6 @@ public class EstablishmentFinanceController(
 
         var year = fiscalYear ?? DateTime.UtcNow.Year;
         var result = await reconciliationService.ReconcileAsync(year, batchId, orgUnitId, unitCostCentersOnly: scope.MustFilter);
-        await PopulateOrgUnitsAsync(orgUnitId);
         return View(new FinanceReconciliationViewModel
         {
             FiscalYear = year,
@@ -77,14 +77,5 @@ public class EstablishmentFinanceController(
             OrgUnitId = orgUnitId,
             Result = result
         });
-    }
-
-    private async Task PopulateOrgUnitsAsync(Guid? selected = null)
-    {
-        var scope = await establishmentScope.GetScopeAsync(User);
-        var query = db.OrgUnits.AsNoTracking().OrderBy(o => o.NameAr).AsQueryable();
-        if (scope.MustFilter)
-            query = query.Where(o => scope.AllowedOrgUnitIds.Contains(o.Id));
-        ViewBag.OrgUnits = new SelectList(await query.Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "NameAr", selected);
     }
 }

@@ -19,7 +19,7 @@
             <tr><th>الموظف</th><td>@await Html.PartialAsync("_EmployeeDisplayName", new EmployeeDisplayNameModel(Model.EmployeeId, ViewBag.EmployeeName as string))</td></tr>
             <tr><th>تشغيل الرواتب</th><td>@if (Model.PayrollRunId is Guid runId) { <a asp-controller="PayrollRuns" asp-action="Details" asp-route-id="@runId">عرض مسير الرواتب</a> } else { <span>—</span> }</td></tr>
             <tr><th>الحالة</th><td>@Html.HrStoredEnumDisplay("Code", Model.Status)</td></tr>
-            <tr><th>المالك</th><td>@Html.HrUserName(Model.OwnerId)</td></tr>
+            <tr><th>المسؤول عن المتابعة</th><td>@Html.HrPersonName(Model.OwnerId)</td></tr>
             <tr><th>التفاصيل</th><td>@(Model.Details ?? "—")</td></tr>
             <tr><th>حجز الصرف</th><td>@if (Model.PaymentHoldId is Guid holdId) { <a asp-controller="PaymentHolds" asp-action="Details" asp-route-id="@holdId">عرض حجز الصرف</a> } else { <span>—</span> }</td></tr>
             <tr><th>وقت الاكتشاف</th><td>@Html.HrDateTime(Model.DetectedAtUtc)</td></tr>
@@ -31,8 +31,8 @@
                 @Html.AntiForgeryToken()
                 <div class="row g-2 align-items-end">
                     <div class="col-md-6">
-                        <label class="form-label">تعيين مالك (اتركه فارغاً لتعيينك)</label>
-                        <input name="ownerId" class="form-control" placeholder="Guid" />
+                        <label class="form-label" for="ownerId">المسؤول عن المتابعة (اتركه فارغاً لتعيينك)</label>
+                        <hr-picker name="ownerId" lookup="Employee" in-service="true" placeholder="ابحث باسم الموظف..." />
                     </div>
                     <div class="col-md-3">
                         <button type="submit" class="btn btn-primary">تعيين</button>

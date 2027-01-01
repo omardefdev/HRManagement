@@ -27,6 +27,9 @@ public sealed class FilesApiController(
     FileAccessGrantService grantService,
     ITenantContext tenantContext) : ControllerBase
 {
+    /// <summary>How many files one question about many of them may name.</summary>
+    private const int MaxBatchFiles = 50;
+
     public sealed record FileUploadResponseDto(
         Guid FileId,
         string OriginalName,
@@ -160,7 +163,7 @@ public sealed class FilesApiController(
         [FromBody] BatchMetadataRequestDto request,
         CancellationToken cancellationToken)
     {
-        var fileIds = (request.FileIds ?? []).Take(SearchFilterBase.LookupMaxPageSize).ToArray();
+        var fileIds = (request.FileIds ?? []).Take(MaxBatchFiles).ToArray();
         var allowed = new List<FileRecord>();
         foreach (var fileId in fileIds)
         {
@@ -172,7 +175,7 @@ public sealed class FilesApiController(
                 allowed.Add(record);
         }
 
-        return Ok(allowed.Select(ToMetadataDto).Take(SearchFilterBase.LookupMaxPageSize).ToList());
+        return Ok(allowed.Select(ToMetadataDto).ToList());
     }
 
     [HttpGet("{fileId:guid}/presigned-url")]

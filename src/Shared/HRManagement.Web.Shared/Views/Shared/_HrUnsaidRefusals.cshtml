@@ -1,0 +1,11 @@
+@* PLAN-85 (P-12): a refusal no field and no summary of the page shows is said here, above the page. The layout renders it after the page. *@
+@model IReadOnlyList<string>
+<div class="alert alert-danger" role="alert" data-hr-unsaid>
+    <strong>لم يُحفظ النموذج:</strong>
+    <ul class="mb-0">
+        @foreach (var sentence in Model)
+        {
+            <li>@sentence</li>
+        }
+    </ul>
+</div>

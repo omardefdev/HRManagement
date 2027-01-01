@@ -23,15 +23,13 @@
                 <div class="col-md-6">
                     <div class="mb-3 mb-3">
                         <label asp-for="PositionCode" class="form-label"></label>
-                        <input asp-for="PositionCode" class="form-control" />
+                        <hr-picker asp-for="PositionCode" placeholder="اختر من مناصب الوحدة (اختياري)..." />
                     </div>
                 </div>
             </div>
             <div class="mb-3 mb-3">
                 <label asp-for="OrgUnitId" class="form-label"></label>
-                <select asp-for="OrgUnitId" asp-items="Model.OrgUnits" class="form-control">
-                    <option value="">— اختر الوحدة —</option>
-                </select>
+                <hr-picker asp-for="OrgUnitId" placeholder="— اختر الوحدة —" />
             </div>
             <div class="row">
                 <div class="col-md-4">
@@ -64,7 +62,8 @@
             </div>
             <div class="mb-3 mb-3">
                 <label asp-for="Status" class="form-label"></label>
-                <input asp-for="Status" class="form-control" />
+                <select asp-for="Status" asp-items="StatusChoices.OfRecord(Model.Status)" class="form-select"></select>
+                <span asp-validation-for="Status" class="text-danger"></span>
             </div>
             <div class="mb-3 mb-3">
                 <label asp-for="Notes" class="form-label"></label>

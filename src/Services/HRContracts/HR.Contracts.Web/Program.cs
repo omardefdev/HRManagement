@@ -4,6 +4,7 @@ using HR.Contracts.Application;
 using HR.Contracts.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using HRManagement.ServiceDefaults;
+using HRManagement.ServiceDefaults.Input;
 using HRManagement.ServiceDefaults.Workflow.CrossService;
 using HRManagement.ServiceDefaults.Messaging;
 using HRManagement.ServiceDefaults.CodeGeneration;
@@ -26,6 +27,8 @@ builder.Services.AddControllersWithViews()
     .AddOrgScopeFilter<HR.Contracts.Infrastructure.Data.ContractsDbContext>(
         HR.Contracts.Infrastructure.OrgScope.ContractsOrgScopeKeys.Service, HR.Contracts.Infrastructure.OrgScope.ContractsOrgScopeKeys.Configure);
 builder.Services.AddSnapshotOrgScopeProvider<HR.Contracts.Infrastructure.Data.ContractsDbContext>();
+// PLAN-85 (P-6): a picked person, unit or code is checked against what its list offers, asked of HR.Core (scope hr-core.lookup).
+builder.Services.AddHrCorePickedValues(builder.Configuration);
 builder.Services.AddHrOpenApi("HR.Contracts API");
 
 builder.Services.AddHttpContextAccessor();

@@ -10,6 +10,7 @@ using Admin.Logistics.Web.Helpers;
 using Admin.Logistics.Web.Services;
 using Admin.Logistics.Web.ViewModels;
 using HRManagement.ServiceDefaults;
+using HRManagement.ServiceDefaults.Input;
 using HRManagement.ServiceDefaults.CodeGeneration;
 using HRManagement.ServiceDefaults.Integration;
 using HRManagement.SharedKernel.CodeGeneration;
@@ -79,23 +80,17 @@ public class AssetsController(
         if (this.ForbidIfOrgScopeDenied(scope) is { } scopeDenied)
             return scopeDenied;
 
-        var categoryOptions = await db.Assets.AsNoTracking()
+        ViewBag.Categories = await HrOptionList.ReadTextAsync(db.Assets.AsNoTracking()
             .Where(a => a.Category != null && a.Category != "")
             .Select(a => a.Category!)
             .Distinct()
-            .OrderBy(c => c)
-            .Take(SearchFilterBase.LookupMaxPageSize)
-            .ToListAsync();
-        ViewBag.Categories = new SelectList(categoryOptions, category);
+            .OrderBy(c => c), category);
 
-        var brandOptions = await db.Assets.AsNoTracking()
+        ViewBag.Brands = await HrOptionList.ReadTextAsync(db.Assets.AsNoTracking()
             .Where(a => a.Brand != null && a.Brand != "")
             .Select(a => a.Brand!)
             .Distinct()
-            .OrderBy(b => b)
-            .Take(SearchFilterBase.LookupMaxPageSize)
-            .ToListAsync();
-        ViewBag.Brands = new SelectList(brandOptions, brand);
+            .OrderBy(b => b), brand);
 
         var assetQuery = filter.Apply(db.Assets.AsNoTracking());
         if (scope.MustFilter)
@@ -996,13 +991,9 @@ public class AssetsController(
     /// <summary>PLAN-52 (review 2, P-4): the receipts an asset form offers are those of the caller's scope (a receipt's unit is its order's).</summary>
     private async Task LoadReceiptSelectListAsync(Guid? selected = null)
     {
-        ViewBag.ReceiptRecords = new SelectList(
-            await (await db.ReceiptRecords.AsNoTracking().InOrgScopeAsync(HttpContext, db))
-                .OrderByDescending(r => r.ReceivedAt)
-                .Take(SearchFilterBase.LookupMaxPageSize)
-                .Select(r => new { r.Id, Label = $"{r.ReceivedAt:yyyy/MM/dd} — {r.ItemsReceived}" })
-                .ToListAsync(),
-            "Id", "Label", selected);
+        ViewBag.ReceiptRecords = await HrOptionList.ReadAsync(
+            (await db.ReceiptRecords.AsNoTracking().InOrgScopeAsync(HttpContext, db)).OrderByDescending(r => r.ReceivedAt),
+            r => r.Id, r => $"{r.ReceivedAt:yyyy/MM/dd} — {r.ItemsReceived}", selected, HttpContext.RequestAborted);
     }
 
     private async Task<(bool Ok, string? Code, string? Error)> GenerateAssetTagAsync(Asset asset)

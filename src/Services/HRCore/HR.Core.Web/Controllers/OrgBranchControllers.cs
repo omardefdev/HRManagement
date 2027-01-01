@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using HR.Core.Domain.Entities;
@@ -6,10 +7,11 @@ using HR.Core.Infrastructure.Data;
 using HR.Core.Infrastructure.Services.Attendance;
 using HR.Core.Web.ViewModels;
 using HRManagement.ServiceDefaults;
+using HRManagement.ServiceDefaults.Input;
 using HRManagement.SharedKernel.Enums;
+using HRManagement.SharedKernel.Input;
 using HRManagement.SharedKernel.ViewModels;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 
 namespace HR.Core.Web.Controllers;
@@ -17,12 +19,7 @@ namespace HR.Core.Web.Controllers;
 [OrgScoped(typeof(HrStatisticReport))]
 public class HrStatisticReportsController(HRCoreDbContext db) : Controller
 {
-    // PLAN-52: a branch user's pick-list holds his scope's units only.
-    private async Task<SelectList> OrgUnitsAsync(Guid? selected = null) =>
-        new(await (await db.OrgUnits.AsNoTracking().InOrgScopeAsync(HttpContext, db))
-            .OrderBy(o => o.NameAr).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "NameAr", selected);
-
-    public async Task<IActionResult> Index(Guid? orgUnitId, DateOnly? periodFrom, DateOnly? periodTo, string? q)
+    public async Task<IActionResult> Index([HrLookup(HrLookupKind.OrgUnit)] Guid? orgUnitId, DateOnly? periodFrom, DateOnly? periodTo, string? q)
     {
         var query = await db.HrStatisticReports.AsNoTracking().Include(r => r.OrgUnit).AsQueryable().InOrgScopeAsync(HttpContext, db);
         if (orgUnitId is Guid ou)
@@ -40,13 +37,11 @@ public class HrStatisticReportsController(HRCoreDbContext db) : Controller
         }
 
         var items = await query.OrderByDescending(x => x.PeriodEnd).Take(SearchFilterBase.MaxPageSize).ToListAsync();
-        ViewBag.OrgUnits = await OrgUnitsAsync(orgUnitId);
         return View(new HrStatisticReportsIndexViewModel { Items = items, OrgUnitId = orgUnitId, PeriodFrom = periodFrom, PeriodTo = periodTo, Q = q });
     }
 
-    public async Task<IActionResult> Create()
+    public IActionResult Create()
     {
-        ViewBag.OrgUnits = await OrgUnitsAsync();
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         return View(new HrStatisticReportCreateViewModel { PeriodStart = today, PeriodEnd = today });
     }
@@ -57,10 +52,7 @@ public class HrStatisticReportsController(HRCoreDbContext db) : Controller
     public async Task<IActionResult> Create(HrStatisticReportCreateViewModel vm)
     {
         if (!ModelState.IsValid)
-        {
-            ViewBag.OrgUnits = await OrgUnitsAsync(vm.OrgUnitId);
             return View(vm);
-        }
         db.HrStatisticReports.Add(new HrStatisticReport
         {
             Title = vm.Title,
@@ -289,12 +281,7 @@ public class DailyAttendanceRecordsController(
     public async Task<IActionResult> BulkEntry()
     {
         var scope = await orgScope.GetAllowedOrgUnitIdsAsync(User);
-        if (scope.IsDenied) return Forbid();
-        var units = db.OrgUnits.AsQueryable();
-        if (scope.MustFilter)
-            units = units.Where(o => scope.AllowedOrgUnitIds.Contains(o.Id));
-        ViewBag.OrgUnits = new SelectList(await units.OrderBy(o => o.NameAr).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "NameAr");
-        return View();
+        return scope.IsDenied ? Forbid() : View();
     }
 
     /// <summary>
@@ -304,10 +291,16 @@ public class DailyAttendanceRecordsController(
     [Authorize(Policy = HrManagementPolicies.HrCoreAttendanceWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> BulkEntry(Guid orgUnitId, string month, DailyAttendanceStatus defaultStatus)
+    public async Task<IActionResult> BulkEntry(
+        [Display(Name = "الوحدة التنظيمية"), HrLookup(HrLookupKind.OrgUnit)] Guid orgUnitId, string month, DailyAttendanceStatus defaultStatus)
     {
         var actor = await ActorAsync();
         if (actor.Scope.IsDenied || !actor.Scope.CanAccess(orgUnitId)) return Forbid();
+        if (this.FormRefusal() is { } refusal)
+        {
+            TempData["Error"] = refusal;
+            return RedirectToAction(nameof(BulkEntry));
+        }
 
         if (!DateOnly.TryParseExact(month + "-01", "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
                 System.Globalization.DateTimeStyles.None, out var monthStart))
@@ -398,16 +391,8 @@ public class FieldInspectionVisitsController(HRCoreDbContext db) : Controller
         return View(new FieldInspectionVisitsIndexViewModel { Items = items, Status = status, VisitFrom = visitFrom, VisitTo = visitTo, Q = q });
     }
 
-    // PLAN-52: a branch user's pick-list holds his scope's units only.
-    private async Task<SelectList> OrgUnitsAsync(Guid? selected = null) =>
-        new(await (await db.OrgUnits.AsNoTracking().InOrgScopeAsync(HttpContext, db))
-            .OrderBy(o => o.NameAr).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "NameAr", selected);
-
-    public async Task<IActionResult> Create()
-    {
-        ViewBag.OrgUnits = await OrgUnitsAsync();
-        return View(new FieldInspectionVisitCreateViewModel { VisitDate = DateOnly.FromDateTime(DateTime.UtcNow) });
-    }
+    public IActionResult Create() =>
+        View(new FieldInspectionVisitCreateViewModel { VisitDate = DateOnly.FromDateTime(DateTime.UtcNow) });
 
     [Authorize(Policy = HrManagementPolicies.HrCoreWrite)]
     [HttpPost]
@@ -415,10 +400,7 @@ public class FieldInspectionVisitsController(HRCoreDbContext db) : Controller
     public async Task<IActionResult> Create(FieldInspectionVisitCreateViewModel vm)
     {
         if (!ModelState.IsValid)
-        {
-            ViewBag.OrgUnits = await OrgUnitsAsync(vm.OrgUnitId);
             return View(vm);
-        }
         db.FieldInspectionVisits.Add(new FieldInspectionVisit
         {
             Title = vm.Title,
@@ -481,22 +463,7 @@ public class DiwanCorrespondencesController(HRCoreDbContext db, HR.Core.Infrastr
         });
     }
 
-    // PLAN-52: a branch user's pick-lists hold his scope's employees and units only.
-    private async Task PopulateAsync(Guid? orgUnitId = null)
-    {
-        ViewBag.Employees = new SelectList(
-            await (await db.Employees.AsNoTracking().InOrgScopeAsync(HttpContext, db))
-                .OrderBy(e => e.FullName).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "FullName");
-        ViewBag.OrgUnits = new SelectList(
-            await (await db.OrgUnits.AsNoTracking().InOrgScopeAsync(HttpContext, db))
-                .OrderBy(o => o.NameAr).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "NameAr", orgUnitId);
-    }
-
-    public async Task<IActionResult> Create()
-    {
-        await PopulateAsync();
-        return View(new DiwanCorrespondenceCreateViewModel { Direction = CorrespondenceDirection.Inbound });
-    }
+    public IActionResult Create() => View(new DiwanCorrespondenceCreateViewModel { Direction = CorrespondenceDirection.Inbound });
 
     [Authorize(Policy = HrManagementPolicies.HrCoreWrite)]
     [HttpPost]
@@ -504,10 +471,7 @@ public class DiwanCorrespondencesController(HRCoreDbContext db, HR.Core.Infrastr
     public async Task<IActionResult> Create(DiwanCorrespondenceCreateViewModel vm)
     {
         if (!ModelState.IsValid)
-        {
-            await PopulateAsync(vm.OrgUnitId);
             return View(vm);
-        }
         // PLAN-52 (D-52-2): the related employee's unit, else the unit chosen on the form (the filter refused one outside a restricted
         // creator's scope), else a restricted creator's scope root; a central user who chose nothing makes a central record.
         // The filter refused a foreign employee before this line.

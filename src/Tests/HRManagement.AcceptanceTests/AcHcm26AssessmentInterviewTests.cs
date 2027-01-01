@@ -3,6 +3,7 @@ using System.Net;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using HRManagement.ServiceDefaults;
+using HRManagement.ServiceDefaults.Seeding;
 using HRManagement.SharedKernel.Legal;
 using HRManagement.E2E;
 
@@ -423,7 +424,7 @@ public class AcHcm26AssessmentInterviewTests
 
     private static async Task<string?> FindFreeBr1PositionAsync(Ui central)
     {
-        var json = await central.GetAsync("vacant-positions", $"ui/hr-core/api/recruitment/vacant-positions?orgUnitId={Br1Scope}");
+        var json = await central.GetAsync("vacant-positions", $"ui/hr-core/api/recruitment/vacant-positions?orgUnitId={Br1Scope}&budgetYear={AcceptanceSeedCatalog.ReferenceDate.Year}");
         using var doc = JsonDocument.Parse(json);
         foreach (var item in doc.RootElement.EnumerateArray())
         {

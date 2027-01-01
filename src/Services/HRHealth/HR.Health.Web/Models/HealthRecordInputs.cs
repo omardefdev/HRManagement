@@ -1,3 +1,4 @@
+using HRManagement.SharedKernel.Input;
 using System.ComponentModel.DataAnnotations;
 using HR.Health.Domain.Entities;
 
@@ -22,6 +23,7 @@ public class PeriodicMedicalCheckInput
     public string? Vitals { get; set; }
 
     [Display(Name = "الفحص التالي")]
+    [HrDateNotBefore(nameof(CheckDate))]
     public DateOnly? NextDue { get; set; }
 
     public static PeriodicMedicalCheckInput From(PeriodicMedicalCheck check) => new()
@@ -144,6 +146,7 @@ public class InsuranceCardInput
 
     [Required(ErrorMessage = "تاريخ الانتهاء مطلوب")]
     [Display(Name = "تاريخ الانتهاء")]
+    [HrDateNotBefore(nameof(IssueDate))]
     public DateOnly? ExpiryDate { get; set; }
 
     [Display(Name = "أفراد الأسرة")]
@@ -198,6 +201,7 @@ public class InsuranceContractInput
     public DateOnly? StartDate { get; set; }
 
     [Display(Name = "تاريخ النهاية")]
+    [HrDateNotBefore(nameof(StartDate))]
     public DateOnly? EndDate { get; set; }
 
     public static InsuranceContractInput From(InsuranceContract contract) => new()

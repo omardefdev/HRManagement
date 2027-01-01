@@ -1,0 +1,11 @@
+@model IDCard.Web.Models.AccessPermissionInput
+@* PLAN-85 (P-10): the employee first (he is not posted), then his cards in use. *@
+<div class="mb-3">
+    <label for="cardHolder" class="form-label">الموظف</label>
+    <hr-picker id="cardHolder" field="HolderId" lookup="Employee" value="@Model.HolderId" />
+</div>
+<div class="mb-3"><label asp-for="IssuedCardId" class="form-label"></label><hr-picker asp-for="IssuedCardId" text="@(ViewBag.CardText as string)" /></div>
+<div class="mb-3"><label asp-for="Resource" class="form-label"></label><input asp-for="Resource" class="form-control" /><span asp-validation-for="Resource" class="text-danger"></span></div>
+<div class="mb-3"><label asp-for="AccessLevel" class="form-label"></label><input asp-for="AccessLevel" class="form-control" /><span asp-validation-for="AccessLevel" class="text-danger"></span></div>
+<div class="mb-3"><label asp-for="ValidFrom" class="form-label"></label><input asp-for="ValidFrom" class="form-control" type="date" /><span asp-validation-for="ValidFrom" class="text-danger"></span></div>
+<div class="mb-3"><label asp-for="ValidTo" class="form-label"></label><input asp-for="ValidTo" class="form-control" type="date" /><span asp-validation-for="ValidTo" class="text-danger"></span></div>

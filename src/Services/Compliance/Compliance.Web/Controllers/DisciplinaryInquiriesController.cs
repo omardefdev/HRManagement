@@ -78,9 +78,9 @@ public class DisciplinaryInquiriesController(
     }
 
     [Authorize(Policy = HrManagementPolicies.ComplianceWrite)]
-    public IActionResult Create(Guid? complaintId)
+    public async Task<IActionResult> Create(Guid? complaintId)
     {
-        LoadComplaints();
+        await LoadComplaintsAsync(complaintId);
         return View(new DisciplinaryInquiryInput { ComplaintId = complaintId });
     }
 
@@ -100,7 +100,7 @@ public class DisciplinaryInquiriesController(
             ModelState.AddModelError(string.Empty, unknown);
         if (!ModelState.IsValid)
         {
-            LoadComplaints();
+            await LoadComplaintsAsync(input.ComplaintId);
             return View(input);
         }
 
@@ -231,9 +231,8 @@ public class DisciplinaryInquiriesController(
     private bool IsVisibleTo(DisciplinaryInquiry inquiry) =>
         IsModuleUser || (CallerEmployeeId is Guid mine && mine == inquiry.InvestigatorEmployeeId);
 
-    private void LoadComplaints() =>
-        ViewBag.Complaints = new SelectList(db.Complaints.AsNoTracking().Where(c => !c.IsCancelled)
-            .OrderByDescending(c => c.CreatedAt).Take(SearchFilterBase.LookupMaxPageSize).ToList(), "Id", "Subject");
+    private async Task LoadComplaintsAsync(Guid? selected) =>
+        ViewBag.Complaints = await ComplaintOptions.ReadAsync(db, selected, HttpContext.RequestAborted);
 
     private async Task<Dictionary<Guid, string>> NamesAsync(IEnumerable<Guid> ids)
     {

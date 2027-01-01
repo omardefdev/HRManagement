@@ -11,6 +11,7 @@ using HR.Contracts.Web.ViewModels;
 using HRManagement.SharedKernel.ViewModels;
 using HRManagement.ServiceDefaults.Integration;
 using HRManagement.ServiceDefaults;
+using HRManagement.ServiceDefaults.Input;
 
 namespace HR.Contracts.Web.Controllers;
 
@@ -83,11 +84,9 @@ public class ContractsController : Controller
         return View(contract);
     }
 
-    private async Task PopulateContractTypesAsync(ContractCreateViewModel vm)
-    {
-        var types = await _db.ContractTypes.OrderBy(t => t.NameAr).AsNoTracking().Take(SearchFilterBase.LookupMaxPageSize).ToListAsync();
-        vm.ContractTypes = new SelectList(types, "Id", "NameAr", vm.ContractTypeId);
-    }
+    private async Task PopulateContractTypesAsync(ContractCreateViewModel vm) =>
+        vm.ContractTypes = await HrOptionList.ReadAsync(
+            _db.ContractTypes.AsNoTracking().OrderBy(t => t.NameAr), t => t.Id, t => t.NameAr, vm.ContractTypeId, HttpContext.RequestAborted);
 
     public async Task<IActionResult> Create()
     {

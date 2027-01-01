@@ -11,8 +11,10 @@ using HR.Core.Infrastructure.Services.Recruitment;
 using HR.Core.Web.Services;
 using HR.Core.Web.ViewModels;
 using HRManagement.ServiceDefaults;
+using HRManagement.ServiceDefaults.Input;
 using HRManagement.ServiceDefaults.Policy;
 using HRManagement.SharedKernel;
+using HRManagement.SharedKernel.Imports;
 using HRManagement.SharedKernel.Legal;
 using HRManagement.SharedKernel.Policy;
 using HRManagement.SharedKernel.ViewModels;
@@ -190,6 +192,11 @@ public class RecruitmentApplicationsController(
     [Authorize(Policy = HrManagementPolicies.HrCoreWrite)]
     public async Task<IActionResult> Create(RecruitmentApplicationCreateViewModel vm)
     {
+        // PLAN-85 (P-12): the number the hire compares with is written here: the same form, so that the hire does not refuse it later.
+        vm.NationalId = ImportNationalId.Typed(vm.NationalId);
+        if (vm.NationalId.Length > 0 && ImportNationalId.Refusal(vm.NationalId) is { } refusal)
+            ModelState.AddModelError(nameof(vm.NationalId), refusal);
+
         if (!ModelState.IsValid)
         {
             var indexVm = await BuildIndexViewModelAsync(new RecruitmentApplicationsFilter(), vm, showCreateModal: true);
@@ -403,9 +410,11 @@ public class RecruitmentApplicationsController(
     [Authorize(Policy = HrManagementPolicies.HrCoreWrite)]
     public async Task<IActionResult> CreateOffer(CreateOfferForm form)
     {
-        if (!ModelState.IsValid)
+        // PLAN-85 (P-6): the position holds its grade, also one whose last day has passed; Payroll's scale has the last word on it.
+        this.KeepPicked(form, f => f.GradeCode, await PositionGradeAsync(form.ApplicationId));
+        if (this.FormRefusal() is { } refusal)
         {
-            TempData["Error"] = "يرجى التحقق من بيانات العرض.";
+            TempData["Error"] = refusal;
             return RedirectToAction(nameof(Details), new { id = form.ApplicationId });
         }
 
@@ -430,6 +439,12 @@ public class RecruitmentApplicationsController(
         TempData["Success"] = "تم إنشاء مسودة خطاب العرض";
         return RedirectToAction("Details", "OfferLetters", new { id = offer.Id });
     }
+
+    private Task<string?> PositionGradeAsync(Guid applicationId) =>
+        db.RecruitmentApplications.AsNoTracking()
+            .Where(a => a.Id == applicationId && a.Requisition != null && a.Requisition.FundedPosition != null)
+            .Select(a => (string?)a.Requisition!.FundedPosition!.GradeCode)
+            .FirstOrDefaultAsync();
 
     public async Task<IActionResult> Hire(Guid id)
     {
@@ -517,8 +532,12 @@ public class RecruitmentApplicationsController(
         }
         else
         {
-            if (string.IsNullOrWhiteSpace(vm.NationalId))
+            // PLAN-85 (P-12): a number typed here has the same form as in the employee's page and in the agency's file.
+            vm.NationalId = ImportNationalId.Typed(vm.NationalId);
+            if (vm.NationalId.Length == 0)
                 ModelState.AddModelError(nameof(vm.NationalId), "الرقم الوطني مطلوب.");
+            else if (ImportNationalId.Refusal(vm.NationalId) is { } refusal)
+                ModelState.AddModelError(nameof(vm.NationalId), refusal);
             if (string.IsNullOrWhiteSpace(vm.FirstName))
                 ModelState.AddModelError(nameof(vm.FirstName), "الاسم الأول مطلوب.");
             if (string.IsNullOrWhiteSpace(vm.LastName))
@@ -822,11 +841,7 @@ public class RecruitmentApplicationsController(
             published = published.Where(r => inScope.Contains(r.Id)).ToList();
         }
         var requisitionOptions = published
-            .Select(r => new
-            {
-                r.Id,
-                Label = $"{r.RequisitionNumber} — {r.JobTitle} ({r.OrgUnitName ?? "—"})"
-            })
+            .Select(r => new SelectListItem($"{r.RequisitionNumber} — {r.JobTitle} ({r.OrgUnitName ?? "—"})", r.Id.ToString()))
             .ToList();
 
         var query = db.RecruitmentApplications
@@ -878,7 +893,7 @@ public class RecruitmentApplicationsController(
             .ToListAsync();
 
         createModel ??= NewCreateModel();
-        createModel.PublishedRequisitions = new SelectList(requisitionOptions, "Id", "Label", createModel.RequisitionId);
+        createModel.PublishedRequisitions = HrOptionList.Of(requisitionOptions, createModel.RequisitionId.ToString());
 
         ViewBag.LegacyHireWithoutOffer = legacyFlag;
 
@@ -889,7 +904,7 @@ public class RecruitmentApplicationsController(
             ShowCreateModal = showCreateModal,
             Filter = filter,
             TotalCount = totalCount,
-            RequisitionFilterOptions = new SelectList(requisitionOptions, "Id", "Label", filter.RequisitionId),
+            RequisitionFilterOptions = HrOptionList.Of(requisitionOptions, filter.RequisitionId?.ToString()),
             DocumentCompleteness = await candidateDocuments.GetCompletenessAsync(applications)
         };
     }
@@ -933,31 +948,13 @@ public class RecruitmentApplicationsController(
 
     private async Task PopulateSelectListsAsync(RecruitmentHireViewModel vm)
     {
-        // PLAN-52: the unit and employee pick-lists of a branch user hold his scope only.
+        // PLAN-52: the unit list of a branch user holds his scope only.
         var orgUnits = await (await db.OrgUnits.AsNoTracking().InOrgScopeAsync(HttpContext, db)).ToListAsync();
-        vm.OrgUnits = new SelectList(
-            OrgUnitDisplayService.BuildOptions(orgUnits, vm.PrimaryOrgUnitId),
-            "Value", "Text", vm.PrimaryOrgUnitId?.ToString());
+        vm.OrgUnits = HrOptionList.Of(OrgUnitDisplayService.BuildOptions(orgUnits, vm.PrimaryOrgUnitId), vm.PrimaryOrgUnitId?.ToString());
 
-        var scopedEmployees = await db.Employees.AsNoTracking().InOrgScopeAsync(HttpContext, db);
-        var employeeRows = await scopedEmployees
-            .OrderBy(e => e.FullName)
-            .Take(SearchFilterBase.LookupMaxPageSize)
-            .ToListAsync();
-
-        // HCM-029: a pre-selected (matched) employee must be in the list even past the lookup page size.
-        if (vm.ExistingEmployeeId is Guid selectedId && employeeRows.All(e => e.Id != selectedId)
-            && await scopedEmployees.FirstOrDefaultAsync(e => e.Id == selectedId) is Employee selected)
-            employeeRows.Insert(0, selected);
-
-        var employees = employeeRows
-            .Select(e => new
-            {
-                e.Id,
-                Display = e.FullName + " (" + EmployeeNationalIdPresentation.ResolveDisplayNationalId(e, User) + ")"
-            })
-            .ToList();
-
-        vm.Employees = new SelectList(employees, "Id", "Display", vm.ExistingEmployeeId);
+        // HCM-029: the matched employee is chosen already; one the caller may not see is not (the picker asks for his scope only).
+        if (vm.ExistingEmployeeId is Guid selectedId
+            && !await (await db.Employees.AsNoTracking().InOrgScopeAsync(HttpContext, db)).AnyAsync(e => e.Id == selectedId))
+            vm.ExistingEmployeeId = null;
     }
 }

@@ -18,8 +18,10 @@ public class DeductionType : BaseEntity
     public bool IsStatutory { get; set; }
 
     [Display(Name = "نسبة مئوية")]
+    [Range(0, 100)]
     public decimal? Percentage { get; set; }
 
     [Display(Name = "مبلغ ثابت")]
+    [Range(0, double.MaxValue)]
     public decimal? FixedAmount { get; set; }
 }

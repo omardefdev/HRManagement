@@ -1,3 +1,4 @@
+using Payroll.Web.Models;
 using HRManagement.ServiceDefaults;
 using HRManagement.SharedKernel.ViewModels;
 using Payroll.Application.Abstractions;
@@ -61,9 +62,7 @@ public class ArrearsController(PayrollDbContext db, IEmployeeLookup employeeLook
         ViewBag.PayrollRunId = payrollRunId;
         ViewBag.CreatedFrom = createdFrom;
         ViewBag.CreatedTo = createdTo;
-        ViewBag.PayrollRuns = new SelectList(
-            await db.PayrollRuns.AsNoTracking().OrderByDescending(r => r.RunDate).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(),
-            "Id", "RunDate", payrollRunId);
+        ViewBag.PayrollRuns = await PayrollRunOptions.NewestAsync(db, payrollRunId, HttpContext.RequestAborted);
         return View(items);
     }
 

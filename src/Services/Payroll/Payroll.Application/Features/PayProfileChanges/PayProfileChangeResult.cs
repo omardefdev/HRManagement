@@ -70,6 +70,7 @@ public static class PayProfileChangeMessages
     public const string NothingProposed = "لم يُقترح تغيير: اذكر راتباً أساسياً أو درجة تختلف عن الحالية";
     public const string SalaryNotPositive = "الراتب الأساسي المقترح يجب أن يكون أكبر من صفر";
     public const string GradeNotFound = "الدرجة المقترحة غير موجودة";
+    public const string GradeNotInForce = "الدرجة المقترحة: ليست من سلّم رواتب نافذ في تاريخ السريان. اختر درجة من القائمة.";
     public const string MonthStartRequired = "تاريخ السريان يجب أن يكون أول يوم من شهر";
     public const string BeforeCurrentMonth = "تاريخ السريان لا يسبق الشهر الجاري";
     public const string BeforeCurrentVersion = "تاريخ السريان يسبق بداية ملف الأجر الحالي للموظف";

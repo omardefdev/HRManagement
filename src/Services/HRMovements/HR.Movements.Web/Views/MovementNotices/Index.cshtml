@@ -10,7 +10,7 @@
         <form asp-action="Generate" method="post" class="d-flex flex-wrap gap-2 align-items-end mb-3">
             @Html.AntiForgeryToken()
             <div><label class="form-label small">من</label><input type="date" name="from" class="form-control form-control-sm" /></div>
-            <div><label class="form-label small">إلى</label><input type="date" name="to" class="form-control form-control-sm" /></div>
+            <div><label class="form-label small">إلى</label><input type="date" name="to" data-hr-min-from="from" class="form-control form-control-sm" /></div>
             <button type="submit" class="btn btn-outline-success btn-sm">توليد تلقائي</button>
         </form>
     </div>

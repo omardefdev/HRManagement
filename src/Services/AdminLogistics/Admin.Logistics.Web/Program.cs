@@ -2,6 +2,7 @@ using HRManagement.SharedKernel.Tenancy;
 using HRManagement.ServiceDefaults.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using HRManagement.ServiceDefaults;
+using HRManagement.ServiceDefaults.Input;
 using HRManagement.ServiceDefaults.Messaging;
 using HRManagement.ServiceDefaults.Localization;
 using HRManagement.Documents.QuestPdf;
@@ -27,6 +28,8 @@ builder.Services.AddControllersWithViews()
     .AddOrgScopeFilter<Admin.Logistics.Infrastructure.Data.AdminLogisticsDbContext>(
         Admin.Logistics.Infrastructure.OrgScope.AdminLogisticsOrgScopeKeys.Service, Admin.Logistics.Infrastructure.OrgScope.AdminLogisticsOrgScopeKeys.Configure);
 builder.Services.AddSnapshotOrgScopeProvider<Admin.Logistics.Infrastructure.Data.AdminLogisticsDbContext>();
+// PLAN-85 (P-6): a picked person, unit or code is checked against what its list offers, asked of HR.Core (scope hr-core.lookup).
+builder.Services.AddHrCorePickedValues(builder.Configuration);
 builder.Services.AddHrOpenApi("Admin.Logistics API");
 
 builder.Services.AddHttpContextAccessor();

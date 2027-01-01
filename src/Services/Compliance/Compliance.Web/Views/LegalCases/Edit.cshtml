@@ -1,15 +1,17 @@
-@model LegalCase
-@{ ViewData["Title"] = "تعديل القضية"; }
+@model LegalCaseInput
+@{
+    ViewData["Title"] = "تعديل القضية";
+    var legalCase = (LegalCase)ViewBag.Case;
+}
 
 <div class="card">
-    <form asp-action="Edit" asp-route-id="@Model.Id" method="post">
+    <form asp-action="Edit" asp-route-id="@legalCase.Id" method="post">
         @Html.AntiForgeryToken()
         <div class="card-header"><h3 class="mb-0">تعديل القضية</h3></div>
         <div class="card-body">
             <div class="mb-3 mb-3">
-                <label asp-for="CaseNumber" class="form-label"></label>
-                <input asp-for="CaseNumber" class="form-control" />
-                <span asp-validation-for="CaseNumber" class="text-danger"></span>
+                <label class="form-label" for="caseNumber">رقم القضية</label>
+                <input id="caseNumber" class="form-control" value="@legalCase.CaseNumber" disabled />
             </div>
             <div class="mb-3 mb-3">
                 <label asp-for="Subject" class="form-label"></label>
@@ -22,7 +24,7 @@
             </div>
             <div class="mb-3 mb-3">
                 <label class="form-label">الحالة</label>
-                <input class="form-control" value="@EnumDisplayExtensions.GetDisplayName(Model.Status)" disabled />
+                <input class="form-control" value="@EnumDisplayExtensions.GetDisplayName(legalCase.Status)" disabled />
                 <div class="form-text">تُحدَّث حالة القضية من شاشة التفاصيل عبر إجراء تحديث الحالة.</div>
             </div>
             <div class="mb-3 mb-3">
@@ -31,12 +33,12 @@
             </div>
             <div class="mb-3 mb-3">
                 <label asp-for="AssignedTo" class="form-label"></label>
-                <input asp-for="AssignedTo" class="form-control" />
+                <hr-picker asp-for="AssignedTo" />
             </div>
         </div>
         <div class="card-footer">
             <button type="submit" class="btn btn-primary">حفظ</button>
-            <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-secondary">إلغاء</a>
+            <a asp-action="Details" asp-route-id="@legalCase.Id" class="btn btn-secondary">إلغاء</a>
         </div>
     </form>
 </div>

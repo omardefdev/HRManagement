@@ -1,4 +1,5 @@
 using HRManagement.ServiceDefaults;
+using HRManagement.ServiceDefaults.Input;
 using Microsoft.AspNetCore.Authorization;
 using Dev.Analytics.Application.Services;
 using Dev.Analytics.Domain.Entities;
@@ -238,10 +239,13 @@ public class DataRefreshSchedulesController(AnalyticsDbContext db) : Controller
         return View(e);
     }
 
+    private async Task LoadReadModelsAsync(Guid? selected) =>
+        ViewBag.ReadModels = await HrOptionList.ReadAsync(
+            db.ReadModels.AsNoTracking().OrderBy(x => x.Name), x => x.Id, x => x.Name, selected, HttpContext.RequestAborted);
+
     public async Task<IActionResult> Create()
     {
-        ViewBag.ReadModels = new SelectList(
-            await db.ReadModels.AsNoTracking().OrderBy(x => x.Name).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "Name");
+        await LoadReadModelsAsync(null);
         return View(new DataRefreshSchedule());
     }
 
@@ -252,8 +256,7 @@ public class DataRefreshSchedulesController(AnalyticsDbContext db) : Controller
     {
         if (!ModelState.IsValid)
         {
-            ViewBag.ReadModels = new SelectList(
-                await db.ReadModels.AsNoTracking().OrderBy(x => x.Name).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "Name");
+            await LoadReadModelsAsync(null);
             return View(model);
         }
         db.DataRefreshSchedules.Add(model);
@@ -266,8 +269,7 @@ public class DataRefreshSchedulesController(AnalyticsDbContext db) : Controller
     {
         var e = await db.DataRefreshSchedules.FindAsync(id);
         if (e is null) return NotFound();
-        ViewBag.ReadModels = new SelectList(
-            await db.ReadModels.AsNoTracking().OrderBy(x => x.Name).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "Name", e.TargetReadModelId);
+        await LoadReadModelsAsync(e.TargetReadModelId);
         return View(e);
     }
 
@@ -279,8 +281,7 @@ public class DataRefreshSchedulesController(AnalyticsDbContext db) : Controller
         if (id != model.Id) return NotFound();
         if (!ModelState.IsValid)
         {
-            ViewBag.ReadModels = new SelectList(
-                await db.ReadModels.AsNoTracking().OrderBy(x => x.Name).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "Name", model.TargetReadModelId);
+            await LoadReadModelsAsync(model.TargetReadModelId);
             return View(model);
         }
         var e = await db.DataRefreshSchedules.FindAsync(id);

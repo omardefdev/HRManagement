@@ -104,10 +104,7 @@
                 <div class="tab-pane fade @(linkMode ? "show active" : "")" id="tab-link">
                     <div class="mb-3">
                         <label asp-for="ExistingEmployeeId" class="form-label"></label>
-                        <select asp-for="ExistingEmployeeId" class="form-select" asp-items="Model.Employees">
-                            <option value="">— اختر موظفاً —</option>
-                        </select>
-                        <span asp-validation-for="ExistingEmployeeId" class="text-danger"></span>
+                        <hr-picker asp-for="ExistingEmployeeId" placeholder="— اختر موظفاً —" />
                         <div class="form-text">يُستخدم عندما يكون سجل الموظف موجوداً مسبقاً في النواة.</div>
                     </div>
                 </div>

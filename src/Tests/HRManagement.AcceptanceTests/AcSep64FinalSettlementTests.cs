@@ -566,7 +566,7 @@ public class AcSep64FinalSettlementTests
         using var poster = await PayrollApi.PayrollAsync(recorder, Poster, "64m");
         using var central = await PayrollApi.AttendanceAsync(recorder, CoreStep, "64m");
         var since = DateTime.UtcNow;
-        var (month, run, refused) = await PayrollCycleDriver.CycleMonthAsync(processor, central, recorder, "64m-month", Ac, Stack);
+        var (month, run, refused) = await PayrollCycleDriver.CycleMonthAsync(processor, central, recorder, "64m-month", Ac, Stack, first: LeavesInTheOpenYear);
         try
         {
             var a = await AcceptanceLeaverFixture.HiredAsync("64a", month, recorder);
@@ -578,8 +578,11 @@ public class AcSep64FinalSettlementTests
             // agency's earlier records are: an opening file of one row, checked by a-contracts-maker and applied by a-contracts-checker
             // (once per agency and year: a second run on the same stack finds the year taken and goes on without it). The effective
             // year's balance comes from the accrual and is brought to 30 by two people.
-            var opened = await AcceptanceLeaveBalances.OpeningRowAsync("a-contracts-maker", "a-contracts-checker", a.EmployeeId, leaveYear - 1, 30, 0);
-            recorder.CaptureHttp("copy-year-before-64a", "FIXTURE", "/fixture/opening-row", 200, new { year = leaveYear - 1, opened });
+            // A file takes this year or last year and no other. In January's first half every month free for M0 has its effective date in
+            // last year: last year's own balance is then what the file gives (the accrual opens no past year), and a has no year before.
+            var fileYear = Math.Min(leaveYear, TodayInDamascus().Year - 1);
+            var opened = await AcceptanceLeaveBalances.OpeningRowAsync("a-contracts-maker", "a-contracts-checker", a.EmployeeId, fileYear, 30, 0);
+            recorder.CaptureHttp("copy-year-before-64a", "FIXTURE", "/fixture/opening-row", 200, new { year = fileYear, effectiveYear = leaveYear, opened });
             Assert.True(await AcceptanceLeaverFixture.LeaveBalanceAsync(a, leaveYear, 30, recorder), $"a has no annual balance of {leaveYear}.");
             var advance = await AcceptanceLeaverFixture.AdvanceAsync(a, 30_000m, recorder);
             Assert.True(advance.Installments.Count >= 4, $"The advance has {advance.Installments.Count} installments; the scenario needs some left after M0.");
@@ -620,6 +623,13 @@ public class AcSep64FinalSettlementTests
 
     /// <summary>a's effective date: the 15th of M0+1, or today when M0+1 is the current month and its 15th is still ahead.</summary>
     private static DateOnly EffectiveOfA(DateOnly month) => new[] { month.AddMonths(1).AddDays(14), TodayInDamascus() }.Min();
+
+    /// <summary>
+    /// The months tried first for M0: a leaves in the year that is open now, so the year before it is the one the opening file takes
+    /// (PLAN-71) and the carried days are proved. From 15 January on there is one.
+    /// </summary>
+    private static bool LeavesInTheOpenYear(DateOnly month) =>
+        month.AddMonths(1).AddDays(14) is var day && day <= TodayInDamascus() && day.Year == TodayInDamascus().Year;
 
     [SkippableFact]
     public async Task Ac64a_Law50_the_last_days_the_leave_and_the_advance_once_from_a_service_since_2006()

@@ -2,6 +2,7 @@ using HRManagement.SharedKernel.Tenancy;
 using HRManagement.ServiceDefaults.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using HRManagement.ServiceDefaults;
+using HRManagement.ServiceDefaults.Input;
 using HRManagement.ServiceDefaults.Messaging;
 using HRManagement.ServiceDefaults.CodeGeneration;
 using HRManagement.ServiceDefaults.Localization;
@@ -19,6 +20,8 @@ builder.AddHrLocalization();
 
 builder.Services.AddControllersWithViews()
     .AddHrModuleAuthorizeFilter(HrManagementPolicies.ModuleItInfra, HrManagementPolicies.ItInfraWrite);
+// PLAN-85 (P-6): a picked person, unit or code is checked against what its list offers, asked of HR.Core (scope hr-core.lookup).
+builder.Services.AddHrCorePickedValues(builder.Configuration);
 builder.Services.AddHrOpenApi("IT.Infra API");
 
 builder.Services.AddHttpContextAccessor();

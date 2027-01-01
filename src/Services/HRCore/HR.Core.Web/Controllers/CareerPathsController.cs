@@ -1,4 +1,5 @@
 using HRManagement.ServiceDefaults;
+using HRManagement.ServiceDefaults.Input;
 using Microsoft.AspNetCore.Authorization;
 using HR.Core.Domain.Entities;
 using HR.Core.Infrastructure.Data;
@@ -6,6 +7,7 @@ using HR.Core.Web.ViewModels;
 using HRManagement.SharedKernel.ViewModels;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.ComponentModel.DataAnnotations;
 
 namespace HR.Core.Web.Controllers;
 
@@ -53,13 +55,21 @@ public class CareerPathsController(HRCoreDbContext db) : Controller
     [Authorize(Policy = HrManagementPolicies.HrCoreWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> AddStep(Guid careerPathId, int order, string positionTitle, int minYears, string? requirements)
+    public async Task<IActionResult> AddStep(
+        Guid careerPathId, [Display(Name = "الترتيب"), Range(1, int.MaxValue)] int order, [Display(Name = "المسمى الوظيفي")] string positionTitle,
+        [Display(Name = "سنوات الخبرة")] int minYears, string? requirements)
     {
         var path = await db.CareerPaths.FindAsync(careerPathId);
         if (path == null) return NotFound();
         if (string.IsNullOrWhiteSpace(positionTitle))
         {
             TempData["Error"] = "المسمى الوظيفي مطلوب";
+            return RedirectToAction(nameof(Details), new { id = careerPathId });
+        }
+
+        if (this.FormRefusal() is { } refusal)
+        {
+            TempData["Error"] = refusal;
             return RedirectToAction(nameof(Details), new { id = careerPathId });
         }
 

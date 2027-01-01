@@ -1,3 +1,4 @@
+using HRManagement.SharedKernel.Input;
 using System.ComponentModel.DataAnnotations;
 using HR.Core.Domain.Services;
 using HR.Core.Infrastructure.Services.MasterData;
@@ -21,11 +22,45 @@ public sealed class ReferenceCatalogIndexViewModel : SearchFilterBase
     [Microsoft.AspNetCore.Mvc.ModelBinding.BindNever]
     public IReadOnlyList<HR.Core.Infrastructure.Services.Establishment.UnreferencedGradeCode> UnreferencedGrades { get; set; } = [];
 
-    public string KindLabel => Kind switch
+    /// <summary>PLAN-85 (P-9): the qualification codes in use (employees, requisitions) that the reference does not hold.</summary>
+    [Microsoft.AspNetCore.Mvc.ModelBinding.BindNever]
+    public IReadOnlyList<HR.Core.Infrastructure.Services.Establishment.UnreferencedQualificationCode> UnreferencedQualifications { get; set; } = [];
+
+    public string KindLabel => ReferenceCatalogKinds.Plural(Kind);
+}
+
+/// <summary>PLAN-85 (P-9): the kinds the reference's page manages — every kind a form takes a code of — and their Arabic names.</summary>
+public static class ReferenceCatalogKinds
+{
+    public static readonly IReadOnlyList<CatalogKind> Managed =
+        [CatalogKind.Grade, CatalogKind.JobClassification, CatalogKind.Qualification, CatalogKind.Currency];
+
+    public static string Plural(CatalogKind kind) => kind switch
     {
         CatalogKind.Grade => "الدرجات",
         CatalogKind.JobClassification => "التصنيفات الوظيفية",
-        _ => Kind.ToString()
+        CatalogKind.Qualification => "المؤهلات",
+        CatalogKind.Currency => "العملات",
+        _ => kind.ToString()
+    };
+
+    public static string Singular(CatalogKind kind) => kind switch
+    {
+        CatalogKind.Grade => "الدرجة",
+        CatalogKind.JobClassification => "التصنيف الوظيفي",
+        CatalogKind.Qualification => "المؤهل",
+        CatalogKind.Currency => "العملة",
+        _ => kind.ToString()
+    };
+
+    /// <summary>What a code of the kind looks like, for the create form.</summary>
+    public static string Example(CatalogKind kind) => kind switch
+    {
+        CatalogKind.Grade => "مثل GR-16",
+        CatalogKind.JobClassification => "مثل JC-HR",
+        CatalogKind.Qualification => "مثل BACH",
+        CatalogKind.Currency => "مثل EUR",
+        _ => string.Empty
     };
 }
 
@@ -53,14 +88,10 @@ public class ReferenceCatalogFormViewModel
 
     [Display(Name = "صالح حتى")]
     [DataType(DataType.Date)]
+    [HrDateNotBefore(nameof(ValidFrom))]
     public DateTime? ValidTo { get; set; }
 
-    public string KindLabel => Kind switch
-    {
-        CatalogKind.Grade => "الدرجة",
-        CatalogKind.JobClassification => "التصنيف الوظيفي",
-        _ => Kind.ToString()
-    };
+    public string KindLabel => ReferenceCatalogKinds.Singular(Kind);
 }
 
 public sealed class ReferenceCatalogEditViewModel : ReferenceCatalogFormViewModel

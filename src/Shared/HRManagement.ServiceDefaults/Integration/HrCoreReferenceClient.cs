@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Net;
+using HRManagement.ServiceDefaults.Localization;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -25,6 +27,9 @@ public enum ReferenceCodeAnswer
 public interface IHrCoreReferenceClient
 {
     Task<ReferenceCodeAnswer> CheckAsync(string kind, string code, CancellationToken ct = default);
+
+    /// <summary>PLAN-85 (P-5): is the code in force on <paramref name="asOf"/>, both ends of its dates included.</summary>
+    Task<ReferenceCodeAnswer> CheckAsync(string kind, string code, DateOnly asOf, CancellationToken ct = default) => CheckAsync(kind, code, ct);
 }
 
 public sealed class HrCoreReferenceClient(IHttpClientFactory httpClientFactory) : IHrCoreReferenceClient
@@ -35,7 +40,11 @@ public sealed class HrCoreReferenceClient(IHttpClientFactory httpClientFactory) 
     public static string PathFor(string kind, string code) =>
         $"api/lookup/reference-data/{Uri.EscapeDataString(kind)}/{Uri.EscapeDataString(code)}";
 
-    public async Task<ReferenceCodeAnswer> CheckAsync(string kind, string code, CancellationToken ct = default)
+    public Task<ReferenceCodeAnswer> CheckAsync(string kind, string code, CancellationToken ct = default) => AskAsync(kind, code, null, ct);
+
+    public Task<ReferenceCodeAnswer> CheckAsync(string kind, string code, DateOnly asOf, CancellationToken ct = default) => AskAsync(kind, code, asOf, ct);
+
+    private async Task<ReferenceCodeAnswer> AskAsync(string kind, string code, DateOnly? asOf, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(kind) || string.IsNullOrWhiteSpace(code))
             return ReferenceCodeAnswer.NotInReference;
@@ -46,7 +55,8 @@ public sealed class HrCoreReferenceClient(IHttpClientFactory httpClientFactory) 
 
         try
         {
-            using var response = await client.GetAsync(PathFor(kind.Trim(), code.Trim()), ct);
+            var day = asOf?.ToString(HrLocalTime.DateInputFormat, CultureInfo.InvariantCulture);
+            using var response = await client.GetAsync(PathFor(kind.Trim(), code.Trim()) + (day is null ? null : "?asOf=" + day), ct);
             return response.StatusCode switch
             {
                 HttpStatusCode.OK => ReferenceCodeAnswer.InReference,

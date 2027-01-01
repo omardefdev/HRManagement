@@ -316,18 +316,6 @@ public sealed class MovementPayPlanner(
     }
 
     /// <summary>The grades of the active scales in force on the date, for the transfer pages' list (code, name, scale value, bounds).</summary>
-    public async Task<IReadOnlyList<PayGrade>> GradesInForceAsync(DateOnly date, CancellationToken ct)
-    {
-        var day = EmployeePayProfileVersioning.ToStoredDate(date);
-        var grades = await repository.PayGrades.AsNoTracking()
-            .Where(g => g.SalaryScale != null
-                        && g.SalaryScale.IsActive
-                        && g.SalaryScale.EffectiveFrom <= day
-                        && (g.SalaryScale.EffectiveTo == null || g.SalaryScale.EffectiveTo >= day))
-            .OrderByDescending(g => g.SalaryScale!.EffectiveFrom)
-            .ToListAsync(ct);
-        // One grade per code: the latest scale's.
-        return grades.GroupBy(g => g.GradeCode, StringComparer.OrdinalIgnoreCase).Select(g => g.First())
-            .OrderByDescending(g => g.BaseSalary).ThenBy(g => g.GradeCode, StringComparer.Ordinal).ToList();
-    }
+    public Task<IReadOnlyList<PayGrade>> GradesInForceAsync(DateOnly date, CancellationToken ct) =>
+        PayGradesInForce.ListAsync(repository, date, ct);
 }

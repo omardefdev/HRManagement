@@ -41,13 +41,8 @@
         </div>
         <div class="col-md-3">
             <label class="form-label" for="report-unit">الوحدة التنظيمية</label>
-            <select class="form-select form-select-sm" id="report-unit" name="OrgUnitId">
-                <option value="">@(Model.IsScoped ? "كل وحدات نطاقي" : "كل الوحدات")</option>
-                @foreach (var unit in Model.OrgUnits)
-                {
-                    <option value="@unit.Value" selected="@(filter.OrgUnitId?.ToString() == unit.Value)">@unit.Label</option>
-                }
-            </select>
+            <hr-picker name="OrgUnitId" id="report-unit" lookup="OrgUnit" value="@filter.OrgUnitId" class="form-select-sm"
+                       placeholder="@(Model.IsScoped ? "كل وحدات نطاقي" : "كل الوحدات")" />
         </div>
         <div class="col-md-2">
             <label class="form-label" for="report-channel">قناة التقديم</label>
@@ -63,12 +58,8 @@
         {
             <div class="col-md-3">
                 <label class="form-label" for="report-competition">المسابقة</label>
-                <select class="form-select form-select-sm" id="report-competition" name="CompetitionId">
+                <select class="form-select form-select-sm" id="report-competition" name="CompetitionId" asp-items="Model.CompetitionOptions">
                     <option value="">بلا تحديد</option>
-                    @foreach (var competition in Model.CompetitionOptions)
-                    {
-                        <option value="@competition.Value" selected="@(filter.CompetitionId?.ToString() == competition.Value)">@competition.Label</option>
-                    }
                 </select>
             </div>
         }

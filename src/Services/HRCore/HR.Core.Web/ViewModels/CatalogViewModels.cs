@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using HRManagement.SharedKernel.Input;
 using HR.Core.Domain.Enums;
 
 namespace HR.Core.Web.ViewModels;
@@ -52,9 +53,11 @@ public class KeyPositionCreateViewModel
     public string Title { get; set; } = string.Empty;
 
     [Display(Name = "الوحدة التنظيمية")]
+    [HrLookup(HrLookupKind.OrgUnit)]
     public Guid? OrgUnitId { get; set; }
 
     [Display(Name = "شاغل المنصب الحالي")]
+    [HrLookup(HrLookupKind.Employee)]
     public Guid? CurrentHolderEmployeeId { get; set; }
 
     [Display(Name = "درجة الأهمية (1-5)")]
@@ -80,6 +83,7 @@ public class InternalVacancyCreateViewModel
     // PLAN-52: a restricted user cannot place a vacancy in another branch (the recruitment filter resolves it).
     [HRManagement.ServiceDefaults.OrgScopeId(typeof(HRManagement.ServiceDefaults.OrgScopeUnit))]
     [Display(Name = "الوحدة التنظيمية")]
+    [HrLookup(HrLookupKind.OrgUnit)]
     public Guid? OrgUnitId { get; set; }
 
     [Display(Name = "الوصف")]
@@ -155,12 +159,14 @@ public class ShiftRosterCreateViewModel
     public string Title { get; set; } = string.Empty;
 
     [Display(Name = "الوحدة التنظيمية")]
+    [HrLookup(HrLookupKind.OrgUnit)]
     public Guid? OrgUnitId { get; set; }
 
     [Display(Name = "بداية الفترة")]
     public DateOnly PeriodStart { get; set; }
 
     [Display(Name = "نهاية الفترة")]
+    [HrDateNotBefore(nameof(PeriodStart))]
     public DateOnly PeriodEnd { get; set; }
 
     [Display(Name = "ملاحظات")]

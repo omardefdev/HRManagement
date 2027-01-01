@@ -32,6 +32,7 @@
         if (empty) empty.classList.remove('d-none');
         if (file) file.classList.add('d-none');
         zone.classList.remove('is-selected', 'is-uploading', 'is-error');
+        clearError(pickerRoot);
     }
 
     function showFileState(pickerRoot, fileName, meta) {
@@ -47,6 +48,7 @@
         if (statusEl && meta !== undefined) statusEl.textContent = meta || '';
         zone.classList.add('is-selected');
         zone.classList.remove('is-uploading', 'is-error');
+        clearError(pickerRoot);
     }
 
     function setUploading(pickerRoot, message) {
@@ -100,12 +102,22 @@
         }
     }
 
+    // PLAN-85 (P-7): the refusal has a line of its own: the status stands in the part of the widget that is hidden while no file is chosen.
     function setError(pickerRoot, message) {
         var zone = getZone(pickerRoot);
         zone.classList.add('is-error');
         zone.classList.remove('is-uploading');
-        var statusEl = pickerRoot.querySelector('[data-file-status]');
-        if (statusEl) statusEl.textContent = message || 'فشل الرفع';
+        var line = pickerRoot.querySelector('[data-file-error]') || pickerRoot.querySelector('[data-file-status]');
+        if (!line) return;
+        line.textContent = message || 'فشل الرفع';
+        line.classList.remove('d-none');
+    }
+
+    function clearError(pickerRoot) {
+        var line = pickerRoot.querySelector('[data-file-error]');
+        if (!line) return;
+        line.textContent = '';
+        line.classList.add('d-none');
     }
 
     async function uploadFile(file, uploadUrl) {
@@ -116,6 +128,7 @@
             body: formData,
             credentials: 'include'
         });
+        if (response.status === 403) throw new Error('لا تملك صلاحية رفع الملفات');
         if (!response.ok) {
             var text = await response.text();
             var message = text || 'فشل رفع الملف';

@@ -29,7 +29,7 @@
                 <select asp-for="RoleScope" class="form-select">
                     @foreach (var role in Model.DelegableRoles)
                     {
-                        <option value="@role">@role</option>
+                        <option value="@role" selected="@(role == Model.RoleScope)">@RoleNamesAr.Get(role)</option>
                     }
                 </select>
             </div>
@@ -39,7 +39,7 @@
                     <option value="">— كل الأنواع —</option>
                     @foreach (var type in Model.EntityTypes)
                     {
-                        <option value="@type">@type</option>
+                        <option value="@type" selected="@(type == Model.EntityTypeScope)">@Html.HrEntityTypeDisplay(type)</option>
                     }
                 </select>
             </div>

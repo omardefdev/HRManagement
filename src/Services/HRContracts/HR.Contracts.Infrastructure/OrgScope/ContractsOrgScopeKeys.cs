@@ -60,6 +60,8 @@ public static class ContractsOrgScopeKeys
         registry
             .Id("employeeId", typeof(EmployeeOrgUnitSnapshot))
             .Id("relatedEmployeeId", typeof(EmployeeOrgUnitSnapshot))
+            // PLAN-85 (P-8): who announced a commencement is an employee, chosen inside the caller's scope.
+            .Id("notifiedBy", typeof(EmployeeOrgUnitSnapshot))
             .Id("transactionId", typeof(ServiceTransaction))
             .Id("serviceTransactionId", typeof(ServiceTransaction))
             .Id("contractId", typeof(Contract))

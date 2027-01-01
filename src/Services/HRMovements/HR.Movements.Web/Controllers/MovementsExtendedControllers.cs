@@ -1,3 +1,5 @@
+using HRManagement.ServiceDefaults.Input;
+using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using HR.Movements.Domain.Entities;
 using HR.Movements.Domain.Enums;
@@ -76,8 +78,14 @@ public class MovementNoticesController(MovementsDbContext db) : Controller
     [Authorize(Policy = HrManagementPolicies.HrMovementsWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Generate(DateOnly from, DateOnly to)
+    public async Task<IActionResult> Generate([Display(Name = "من")] DateOnly from, [Display(Name = "إلى")] DateOnly to)
     {
+        if ((this.FormRefusal() ?? (to < from ? "«إلى» قبل «من»" : null)) is { } refusal)
+        {
+            TempData["Error"] = refusal;
+            return RedirectToAction(nameof(Index));
+        }
+
         var executed = await db.MovementExecutionRecords
             .Include(r => r.TransferRequest)
             .Where(r => r.TransferRequest != null
@@ -132,9 +140,6 @@ public class DistributionPlansController(MovementsDbContext db) : Controller
 
     public async Task<IActionResult> Create()
     {
-        ViewBag.TransferRequests = new SelectList(
-            await db.TransferRequests.AsNoTracking().OrderByDescending(t => t.RequestDate).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(),
-            "Id", "EmployeeId");
         return View(new DistributionPlan
         {
             EffectiveDate = DateOnly.FromDateTime(DateTime.UtcNow),
@@ -150,7 +155,6 @@ public class DistributionPlansController(MovementsDbContext db) : Controller
         var model = form.ToEntity();
         if (!ModelState.IsValid)
         {
-            ViewBag.TransferRequests = new SelectList(await db.TransferRequests.AsNoTracking().Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "EmployeeId");
             return View(model);
         }
         if (await EnsurePlanInScopeAsync(model.OrgUnitId) is { } denied) return denied;
@@ -179,9 +183,6 @@ public class DistributionPlansController(MovementsDbContext db) : Controller
             TempData["Error"] = "لا يمكن تعديل خطة غير مسودة";
             return RedirectToAction(nameof(Details), new { id });
         }
-        ViewBag.TransferRequests = new SelectList(
-            await db.TransferRequests.AsNoTracking().OrderByDescending(t => t.RequestDate).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(),
-            "Id", "EmployeeId", p.TransferRequestId);
         return View(p);
     }
 
@@ -202,7 +203,6 @@ public class DistributionPlansController(MovementsDbContext db) : Controller
         }
         if (!ModelState.IsValid)
         {
-            ViewBag.TransferRequests = new SelectList(await db.TransferRequests.AsNoTracking().Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "EmployeeId", model.TransferRequestId);
             return View(model.ToEntity(id));
         }
         p.OrgUnitId = model.OrgUnitId;
@@ -290,9 +290,6 @@ public class SecondmentRequestsController(MovementsDbContext db, IPublishEndpoin
     public async Task<IActionResult> Create(SecondmentRequestForm form)
     {
         var model = form.ToEntity();
-        // PLAN-72 (review): a period that ends before it starts is no period (G-MOV-14); the decision refuses it too.
-        if (model.EndDate < model.StartDate)
-            ModelState.AddModelError(nameof(model.EndDate), "فترة الحركة غير صالحة: تاريخ النهاية قبل تاريخ البداية");
         if (!ModelState.IsValid) return View(model);
         // PLAN-50: always the authenticated caller (as for transfers): a client-supplied value would skew the creator check of the approval.
         model.RequestedBy = ParseUserId(User);
@@ -356,8 +353,6 @@ public class SecondmentRequestsController(MovementsDbContext db, IPublishEndpoin
             TempData["Error"] = "لا يمكن تعديل طلب غير معلّق";
             return RedirectToAction(nameof(Details), new { id });
         }
-        if (model.EndDate < model.StartDate)
-            ModelState.AddModelError(nameof(model.EndDate), "فترة الحركة غير صالحة: تاريخ النهاية قبل تاريخ البداية");
         if (!ModelState.IsValid) return View(model.ToEntity(id));
 
         // PLAN-72 (review): an edit of a pending request takes the employee's lock and re-checks that it is still pending, so an
@@ -739,11 +734,10 @@ public class LoanAssignmentRequestsController(MovementsDbContext db, IPublishEnd
     }
 
     [Authorize(Policy = HrManagementPolicies.HrMovementsWrite)]
-    public IActionResult Create() => View(new LoanAssignmentRequest
+    public IActionResult Create() => View(new LoanAssignmentRequestForm
     {
         StartDate = DateOnly.FromDateTime(DateTime.UtcNow),
-        EndDate = DateOnly.FromDateTime(DateTime.UtcNow.AddMonths(6)),
-        Status = LoanAssignmentStatus.Pending
+        EndDate = DateOnly.FromDateTime(DateTime.UtcNow.AddMonths(6))
     });
 
     [HttpPost]
@@ -752,10 +746,7 @@ public class LoanAssignmentRequestsController(MovementsDbContext db, IPublishEnd
     public async Task<IActionResult> Create(LoanAssignmentRequestForm form)
     {
         var model = form.ToEntity();
-        // PLAN-72 (review): a period that ends before it starts is no period (G-MOV-14); the decision refuses it too.
-        if (model.EndDate < model.StartDate)
-            ModelState.AddModelError(nameof(model.EndDate), "فترة الحركة غير صالحة: تاريخ النهاية قبل تاريخ البداية");
-        if (!ModelState.IsValid) return View(model);
+        if (!ModelState.IsValid) return View(form);
         if (await EnsureOrgIdsAssignableAsync(model.LendingOrgUnitId, model.BorrowingOrgUnitId) is { } denied) return denied;
         // PLAN-50: always the authenticated caller (as for transfers): a client-supplied value would skew the creator check of the approval.
         model.RequestedBy = ParseUserId(User);
@@ -1569,9 +1560,6 @@ public class DelegationRequestsController(MovementsDbContext db, IPublishEndpoin
     public async Task<IActionResult> Create(DelegationRequestForm form)
     {
         var model = form.ToEntity();
-        // PLAN-72 (review): a period that ends before it starts is no period (G-MOV-14); the decision refuses it too.
-        if (model.EndDate < model.StartDate)
-            ModelState.AddModelError(nameof(model.EndDate), "فترة الحركة غير صالحة: تاريخ النهاية قبل تاريخ البداية");
         var regimeError = MovementRegimeValidationService.ValidatePreservingMovement("delegation", null);
         if (regimeError is not null)
             ModelState.AddModelError(string.Empty, regimeError);

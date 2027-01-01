@@ -34,7 +34,7 @@
 
             <thead>
 
-                <tr><th>اسم المؤهل</th><th>كود التأهيل</th><th>الجهة المانحة</th><th>تاريخ الإتمام</th><th>إجراءات</th></tr>
+                <tr><th>اسم المؤهل</th><th>المؤهل في المرجع</th><th>الجهة المانحة</th><th>تاريخ الإتمام</th><th>إجراءات</th></tr>
 
             </thead>
 
@@ -48,7 +48,7 @@
 
                         <td>@q.Title</td>
 
-                        <td>@(q.QualificationCode ?? "—")</td>
+                        <td>@QualificationCodeText.Of(q.QualificationCode, Model.QualificationNames)</td>
 
                         <td>@(q.Provider ?? "—")</td>
 

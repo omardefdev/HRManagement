@@ -57,7 +57,7 @@ public sealed class Pay054ManualInputApprovalTests
             Microsoft.Extensions.Options.Options.Create(new PayrollManualInputOptions { RequireApproval = requireApproval }),
             Environment(environment)).Handle(
             new CreateManualInputCommand(kind, employee ?? Employee, amount, reason, actor ?? Maker,
-                AllowanceTypeId: allowanceType, DeductionType: kind == ManualInputKind.Deduction ? "Other" : null,
+                AllowanceTypeId: allowanceType, DeductionType: kind == ManualInputKind.Deduction ? DeductionTypeChoices.Other : null,
                 EffectiveFrom: kind == ManualInputKind.Allowance ? from ?? new DateOnly(2026, 10, 1) : null, EffectiveTo: to),
             CancellationToken.None);
     }
@@ -109,7 +109,7 @@ public sealed class Pay054ManualInputApprovalTests
                 Assert.Equal(new DateTime(2026, 10, 1, 0, 0, 0, DateTimeKind.Utc), a.EffectiveFrom);
                 break;
             case DeductionRecord d:
-                Assert.Equal((1_500m, "قرار الوزير 12 لعام 2026", "Other"), (d.Amount, d.Reason, d.DeductionType));
+                Assert.Equal((1_500m, "قرار الوزير 12 لعام 2026", DeductionTypeChoices.Other), (d.Amount, d.Reason, d.DeductionType));
                 Assert.Null(d.AppliedInRunId);
                 Assert.Null(d.SourceReference);
                 break;

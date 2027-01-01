@@ -33,7 +33,8 @@
 
             <div class="mb-3">
                 <label asp-for="ProposedPayGradeId" class="form-label"></label>
-                <select asp-for="ProposedPayGradeId" asp-items="ViewBag.Grades" class="form-select"><option value="">— بلا تغيير في الدرجة —</option></select>
+                <select asp-for="ProposedPayGradeId" asp-items="ViewBag.Grades" class="form-select" data-hr-picker="pay-grade" data-hr-as-of="EffectiveFrom" data-placeholder="— بلا تغيير في الدرجة —"><option value="">— بلا تغيير في الدرجة —</option></select>
+                <div class="form-text">درجات السلالم النافذة في تاريخ السريان.</div>
             </div>
 
             <div class="mb-3">

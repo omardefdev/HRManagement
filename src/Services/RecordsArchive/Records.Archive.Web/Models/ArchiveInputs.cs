@@ -1,3 +1,4 @@
+using HRManagement.SharedKernel.Input;
 using System.ComponentModel.DataAnnotations;
 using HRManagement.ServiceDefaults;
 using Records.Archive.Domain.Entities;
@@ -110,6 +111,7 @@ public class LoanInput
     [Required(ErrorMessage = "تاريخ الاستحقاق مطلوب")]
     [DataType(DataType.Date)]
     [Display(Name = "تاريخ الاستحقاق")]
+    [HrDateNotBefore(nameof(LoanDate))]
     public DateTime? DueDate { get; set; }
 }
 
@@ -124,6 +126,7 @@ public class LoanEditInput : LoanInput
 {
     [DataType(DataType.Date)]
     [Display(Name = "تاريخ الإعادة")]
+    [HrDateNotBefore(nameof(LoanDate))]
     public DateTime? ReturnedDate { get; set; }
 
     public static LoanEditInput From(LoanRecord loan) => new()

@@ -546,7 +546,7 @@ public static partial class InterfaceTextScanner
         return sb.ToString();
     }
 
-    private static string StripComments(string text)
+    internal static string StripComments(string text)
     {
         static string Blank(Match m) => new(m.Value.Select(c => c == '\n' ? '\n' : ' ').ToArray());
         var t = RazorCommentRegex().Replace(text, Blank);

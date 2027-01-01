@@ -117,12 +117,7 @@ public class OrgUnitsController : Controller
     }
 
     [Authorize(Policy = HrManagementPolicies.HrCoreWrite)]
-    public async Task<IActionResult> Create()
-    {
-        var vm = new OrgUnitCreateViewModel();
-        await PopulateSelectListsAsync(vm);
-        return View(vm);
-    }
+    public IActionResult Create() => View(new OrgUnitCreateViewModel());
 
     [HttpPost]
     [ValidateAntiForgeryToken]
@@ -130,23 +125,18 @@ public class OrgUnitsController : Controller
     public async Task<IActionResult> Create(OrgUnitCreateViewModel vm)
     {
         if (!ModelState.IsValid)
-        {
-            await PopulateSelectListsAsync(vm);
             return View(vm);
-        }
 
         var createScope = await _orgScope.GetAllowedOrgUnitIdsAsync(User);
         if (createScope.IsDenied) return Forbid();
         if (vm.ParentId.HasValue && !createScope.CanAccess(vm.ParentId))
         {
             ModelState.AddModelError(nameof(vm.ParentId), "الوحدة الأب خارج نطاق صلاحيتك");
-            await PopulateSelectListsAsync(vm);
             return View(vm);
         }
         if (!vm.ParentId.HasValue && createScope.MustFilter)
         {
             ModelState.AddModelError(nameof(vm.ParentId), "يجب اختيار وحدة أب ضمن نطاقك");
-            await PopulateSelectListsAsync(vm);
             return View(vm);
         }
 
@@ -154,7 +144,6 @@ public class OrgUnitsController : Controller
         if (!depthOk)
         {
             ModelState.AddModelError(nameof(vm.ParentId), depthError!);
-            await PopulateSelectListsAsync(vm);
             return View(vm);
         }
 
@@ -218,7 +207,6 @@ public class OrgUnitsController : Controller
             HeadEmployeeId = orgUnit.HeadEmployeeId
         };
 
-        await PopulateSelectListsAsync(vm);
         return View(vm);
     }
 
@@ -230,10 +218,7 @@ public class OrgUnitsController : Controller
         if (id != vm.Id) return BadRequest();
 
         if (!ModelState.IsValid)
-        {
-            await PopulateSelectListsAsync(vm);
             return View(vm);
-        }
 
         var orgUnit = await _context.OrgUnits.FindAsync(id);
         if (orgUnit == null) return NotFound();
@@ -246,7 +231,6 @@ public class OrgUnitsController : Controller
         if (vm.ParentId.HasValue && !postScope.CanAccess(vm.ParentId))
         {
             ModelState.AddModelError(nameof(vm.ParentId), "الوحدة الأب خارج نطاق صلاحيتك");
-            await PopulateSelectListsAsync(vm);
             return View(vm);
         }
 
@@ -254,7 +238,6 @@ public class OrgUnitsController : Controller
         if (!vm.ParentId.HasValue && postScope.MustFilter)
         {
             ModelState.AddModelError(nameof(vm.ParentId), "يجب اختيار وحدة أب ضمن نطاقك");
-            await PopulateSelectListsAsync(vm);
             return View(vm);
         }
 
@@ -294,7 +277,6 @@ public class OrgUnitsController : Controller
             if (error is not null)
             {
                 ModelState.AddModelError(nameof(vm.ParentId), error ?? "فشل نقل الوحدة");
-                await PopulateSelectListsAsync(vm);
                 return View(vm);
             }
 
@@ -390,21 +372,5 @@ public class OrgUnitsController : Controller
                 .Select(child => BuildTree(child, all))
                 .ToList()
         };
-    }
-
-    private async Task PopulateSelectListsAsync(OrgUnitCreateViewModel vm)
-    {
-        var scope = await _orgScope.GetAllowedOrgUnitIdsAsync(User);
-        var units = _context.OrgUnits.AsQueryable();
-        var employees = _context.Employees.AsQueryable();
-        if (scope.MustFilter)
-        {
-            units = units.Where(o => scope.AllowedOrgUnitIds.Contains(o.Id));
-            employees = employees.Where(e => e.PrimaryOrgUnitId.HasValue && scope.AllowedOrgUnitIds.Contains(e.PrimaryOrgUnitId.Value));
-        }
-        vm.ParentUnits = new SelectList(
-            await units.OrderBy(o => o.NameAr).Take(SearchFilterBase.MaxPageSize).ToListAsync(), "Id", "NameAr");
-        vm.Employees = new SelectList(
-            await employees.OrderBy(e => e.FullName).Take(SearchFilterBase.MaxPageSize).ToListAsync(), "Id", "FullName");
     }
 }

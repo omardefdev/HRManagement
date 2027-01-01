@@ -21,7 +21,7 @@ The live evidence of the boundary is acceptance, not this table: `AC-S2S-42` (PL
 | Resource API | Audience | Valid callers |
 |--------------|----------|---------------|
 | Auth.Directory internal sync | `api-auth-directory` | `svc-it-infra`, `svc-hr-core` |
-| HR.Core lookup | `api-hr-core` | `svc-payroll`, `svc-hr-movements`, `svc-admin-logistics`, interactive users via gateway |
+| HR.Core lookup | `api-hr-core` | `svc-payroll`, `svc-hr-movements`, `svc-admin-logistics`, `svc-hr-contracts`, `svc-compliance`, `svc-auth-directory`, `svc-it-infra` (PLAN-85: this scope alone for what its forms pick), interactive users via gateway |
 | File.Storage references | `api-file-storage` | `svc-hr-core`, `svc-hr-contracts`, `svc-hr-training`, `svc-idcard`, `svc-records-archive` |
 | Payroll pay grades (HCM-027) | `api-payroll` | `svc-hr-core` |
 | File.Storage service upload (PLAN-30) | `api-file-storage` | `svc-hr-core` |
@@ -42,6 +42,7 @@ and/or `Keycloak:AdditionalValidAudiences=api-hr-core`.
 |-------|----------|--------|
 | `directory.sync` | `POST /api/internal/directory/sync-employee` | `Service.DirectorySync` |
 | `hr-core.lookup` | `/api/lookup/**` (S2S) | `HrCore.Lookup` |
+| `hr-core.lookup` | `POST /api/lookup/employees/by-ids`, `GET /api/lookup/org-units`, `POST /api/lookup/org-units/by-ids`, `GET /api/lookup/regime-transitions`, `GET /api/lookup/reference-data/{kind}/{code}` (S2S, PLAN-85) | `HrCore.Lookup`. A service asks them while it saves a form, for the values a person picked (`HrCorePickedValueSource`): in the request's agency, nothing kept between two requests, and no answer refuses the save |
 | `hr-core.lookup` | `/api/internal/service-regime/**` | `Service.HrCoreInternal` (PLAN-42): service account + scope + `svc-hr-contracts`, `svc-hr-movements`, `svc-payroll` |
 | `hr-core.lookup` | `GET /api/internal/employees/{id}/lifecycle-flags` | `Service.HrCoreLifecycle` (PLAN-42): service account + scope + `svc-hr-contracts`, `svc-hr-movements` |
 | `hr-core.workflow` | `POST /api/workflow-instances` (S2S) | `HrCoreWrite` / service scope |

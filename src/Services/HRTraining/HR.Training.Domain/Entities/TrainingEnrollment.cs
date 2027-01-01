@@ -25,7 +25,7 @@ public class TrainingEnrollment : AuditableEntity
     [Display(Name = "الدرجة النهائية")]
     public decimal? FinalScore { get; set; }
 
-    [Display(Name = "معرف ملف الشهادة")]
+    [Display(Name = "ملف الشهادة")]
     public Guid? CertificateFileId { get; set; }
 
     /// <summary>FUN-004: classroom certificate number for verify API.</summary>

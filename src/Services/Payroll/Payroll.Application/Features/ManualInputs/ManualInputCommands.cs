@@ -126,6 +126,7 @@ public static class ManualInputMessages
     public const string ReasonTooLong = "السبب أطول من 500 حرف";
     public const string AllowanceTypeRequired = "نوع البدل إلزامي وموجود في الفهرس";
     public const string DeductionTypeRequired = "نوع الخصم إلزامي ولا يتجاوز 100 حرف";
+    public const string DeductionTypeNotOffered = "نوع الخصم: اختر نوعاً من القائمة. الأنواع التي يكتبها النظام لا تُدخل يدوياً.";
     public const string EffectiveFromRequired = "تاريخ سريان البدل إلزامي";
     public const string EffectiveToBeforeFrom = "نهاية سريان البدل لا تسبق بدايته";
     public const string NotFound = "المدخل غير موجود";
@@ -244,6 +245,10 @@ public sealed class CreateManualInputHandler(
                 var deductionType = request.DeductionType?.Trim();
                 if (string.IsNullOrEmpty(deductionType) || deductionType.Length > 100)
                     return Invalid(ManualInputMessages.DeductionTypeRequired);
+                // PLAN-85 (P-9): one of the agency's own types or «خصم آخر», whoever sends it; never a word of the system's own.
+                if (!DeductionTypeChoices.Offered(await repository.DeductionTypes.AsNoTracking().ToListAsync(cancellationToken))
+                        .Contains(deductionType, StringComparer.Ordinal))
+                    return Invalid(ManualInputMessages.DeductionTypeNotOffered);
                 var deduction = Entered(new DeductionRecord
                 {
                     EmployeeId = request.EmployeeId,

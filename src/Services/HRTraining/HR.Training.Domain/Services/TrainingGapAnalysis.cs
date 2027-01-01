@@ -1,5 +1,3 @@
-using System.Text.Json;
-
 namespace HR.Training.Domain.Services;
 
 public record GapAnalysisResult(
@@ -12,24 +10,7 @@ public static class TrainingGapAnalysis
 {
     public static GapAnalysisResult AnalyzeGap(List<Guid> completedCourseIds, string? requiredCoursesJson)
     {
-        var required = new List<Guid>();
-        if (!string.IsNullOrWhiteSpace(requiredCoursesJson))
-        {
-            try
-            {
-                var parsed = JsonSerializer.Deserialize<List<string>>(requiredCoursesJson);
-                if (parsed != null)
-                {
-                    foreach (var s in parsed)
-                    {
-                        if (Guid.TryParse(s, out var g))
-                            required.Add(g);
-                    }
-                }
-            }
-            catch { }
-        }
-
+        var required = TrainingCourseList.Read(requiredCoursesJson).ToList();
         if (required.Count == 0)
             return new GapAnalysisResult(required, [], [], 100);
 

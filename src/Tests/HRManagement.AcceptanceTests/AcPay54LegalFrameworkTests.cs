@@ -766,7 +766,7 @@ public class AcPay54LegalFrameworkTests
         // 5. A deduction with a posted run id on the form.
         const string deductionReason = "استرداد مبلغ صُرف خطأً — AC-PAY-54e";
         await processorUi.PostWithStatusAsync("54e-enter-deduction", $"{deductionsUi}/Create", $"{deductionsUi}/Create", F(
-            ("EmployeeId", employee), ("DeductionType", "Other"), ("Amount", "123.45"), ("Reason", deductionReason),
+            ("EmployeeId", employee), ("DeductionType", "خصم آخر"), ("Amount", "123.45"), ("Reason", deductionReason),
             ("AppliedInRunId", postedRun), ("ApprovalStatus", "Approved"), ("Origin", "System")));
         var deduction = await Db($"SELECT COALESCE(max(\"Id\"::text), '') FROM \"DeductionRecords\" WHERE \"EmployeeId\"='{employee}' AND \"Reason\"='{deductionReason}';");
         Assert.True(deduction.Length > 0, "54e: the deduction was not entered.");

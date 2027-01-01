@@ -1,6 +1,5 @@
 using HR.Core.Domain.Enums;
 using HR.Core.Infrastructure.Services.Attendance;
-using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace HR.Core.Web.ViewModels;
 
@@ -21,8 +20,6 @@ public sealed class AttendancePeriodCloseViewModel
     public string? Month { get; set; }
 
     public Guid? OrgUnitId { get; set; }
-
-    public SelectList? OrgUnits { get; set; }
 
     /// <summary>A central user may close the whole agency (no unit chosen); a branch chooses a unit of its tree.</summary>
     public bool CanCloseWholeAgency { get; set; }

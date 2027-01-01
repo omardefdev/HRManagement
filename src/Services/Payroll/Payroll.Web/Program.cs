@@ -6,6 +6,7 @@ using Payroll.Infrastructure.Consumers;
 using Payroll.Infrastructure.Data;
 using Payroll.Infrastructure;
 using HRManagement.ServiceDefaults;
+using HRManagement.ServiceDefaults.Input;
 using HRManagement.ServiceDefaults.Messaging;
 using HRManagement.Documents.QuestPdf;
 using HRManagement.ServiceDefaults.Localization;
@@ -102,6 +103,8 @@ builder.Services.AddControllersWithViews()
     .AddOrgScopeFilter<PayrollDbContext>(
         Payroll.Infrastructure.OrgScope.PayrollOrgScopeKeys.Service, Payroll.Infrastructure.OrgScope.PayrollOrgScopeKeys.Configure);
 builder.Services.AddSnapshotOrgScopeProvider<PayrollDbContext>();
+// PLAN-85 (P-6): a picked person, unit or code is checked against what its list offers, asked of HR.Core (scope hr-core.lookup).
+builder.Services.AddHrCorePickedValues(builder.Configuration);
 builder.Services.AddHrOpenApi("Payroll API");
 
 builder.Services.AddHttpContextAccessor();

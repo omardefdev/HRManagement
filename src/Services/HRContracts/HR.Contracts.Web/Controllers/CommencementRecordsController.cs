@@ -1,12 +1,13 @@
+using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using HR.Contracts.Application.Features.CommencementRecords;
 using HR.Contracts.Application.Features.Lookup;
 using HR.Contracts.Application.Models;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Rendering;
 using HR.Contracts.Web.ViewModels;
 using MediatR;
 using HRManagement.ServiceDefaults.Integration;
+using HRManagement.SharedKernel.Input;
 using HR.Contracts.Infrastructure.Data;
 using HRManagement.ServiceDefaults;
 using Microsoft.EntityFrameworkCore;
@@ -29,7 +30,9 @@ public class CommencementRecordsController : Controller
         _db = db;
     }
 
-    public async Task<IActionResult> Index(Guid? employeeId, DateOnly? startFrom, DateOnly? startTo, Guid? contractId)
+    public async Task<IActionResult> Index(
+        Guid? employeeId, DateOnly? startFrom, DateOnly? startTo,
+        [HrLookup(HrLookupKind.Contract, OfEmployee = nameof(employeeId))] Guid? contractId)
     {
         // QA-034 (IAM-002): branch scope. A restricted user gets 403 for an employee outside the scope and lists only
         // employees inside it (no snapshot = outside, fail-closed); an unrestricted user is unchanged.
@@ -59,6 +62,10 @@ public class CommencementRecordsController : Controller
         ViewBag.StartFrom = startFrom;
         ViewBag.StartTo = startTo;
         ViewBag.ContractId = contractId;
+        ViewBag.ContractText = employeeId is { } holder && contractId is { } chosen
+            ? (await _mediator.Send(new GetEmployeeContractsLookupQuery(holder, await ContractPickList.InScopeAsync(HttpContext), IncludeEnded: true)))
+                .FirstOrDefault(c => c.Id == chosen)?.Label
+            : null;
         var nameIds = items.Select(x => x.EmployeeId).ToList();
         if (employeeId.HasValue)
             nameIds.Add(employeeId.Value);
@@ -82,28 +89,33 @@ public class CommencementRecordsController : Controller
         return result;
     }
 
-    private async Task PopulateContractsAsync(CommencementRecordViewModel vm)
+    /// <summary>PLAN-85 (P-10): the picker lists the employee's contracts; the page writes only how the one it holds reads.</summary>
+    private async Task NameContractAsync(CommencementRecordViewModel vm)
     {
-        var contracts = await _mediator.Send(new GetContractsLookupQuery(vm.ContractId, await ContractPickList.InScopeAsync(HttpContext)));
-        var items = contracts.Select(c => new { Id = c.Id, Text = c.Label });
-        vm.Contracts = new SelectList(items, "Id", "Text", vm.ContractId);
+        if (vm.EmployeeId is not { } employeeId || vm.ContractId is not { } contractId)
+            return;
+        var contracts = await _mediator.Send(new GetEmployeeContractsLookupQuery(employeeId, await ContractPickList.InScopeAsync(HttpContext), IncludeEnded: true));
+        vm.ContractText = contracts.FirstOrDefault(c => c.Id == contractId)?.Label;
     }
 
-    public async Task<IActionResult> Create()
-    {
-        var vm = new CommencementRecordViewModel();
-        await PopulateContractsAsync(vm);
-        return View(vm);
-    }
+    public IActionResult Create() => View(new CommencementRecordViewModel());
 
     [Authorize(Policy = HrManagementPolicies.HrContractsWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(CommencementRecordViewModel vm)
     {
-        await PopulateContractsAsync(vm);
-        if (!ModelState.IsValid) return View(vm);
-        await _mediator.Send(new CreateCommencementRecordCommand(Map(vm)));
+        if (!ModelState.IsValid) return await FormAsync(vm);
+        try
+        {
+            await _mediator.Send(new CreateCommencementRecordCommand(Map(vm)));
+        }
+        catch (ValidationException ex)
+        {
+            ModelState.AddModelError(nameof(vm.ContractId), ex.Sentence());
+            return await FormAsync(vm);
+        }
+
         TempData["Success"] = "تم تسجيل إذن المباشرة";
         return RedirectToAction(nameof(Index));
     }
@@ -122,8 +134,7 @@ public class CommencementRecordsController : Controller
             NotifiedBy = e.NotifiedBy,
             NotificationDate = e.NotificationDate
         };
-        await PopulateContractsAsync(vm);
-        return View(vm);
+        return await FormAsync(vm);
     }
 
     [Authorize(Policy = HrManagementPolicies.HrContractsWrite)]
@@ -132,10 +143,17 @@ public class CommencementRecordsController : Controller
     public async Task<IActionResult> Edit(Guid id, CommencementRecordViewModel vm)
     {
         if (vm.Id != id) return BadRequest();
-        await PopulateContractsAsync(vm);
-        if (!ModelState.IsValid) return View(vm);
-        var updated = await _mediator.Send(new UpdateCommencementRecordCommand(id, Map(vm)));
-        if (!updated) return NotFound();
+        if (!ModelState.IsValid) return await FormAsync(vm);
+        try
+        {
+            if (!await _mediator.Send(new UpdateCommencementRecordCommand(id, Map(vm)))) return NotFound();
+        }
+        catch (ValidationException ex)
+        {
+            ModelState.AddModelError(nameof(vm.ContractId), ex.Sentence());
+            return await FormAsync(vm);
+        }
+
         TempData["Success"] = "تم التحديث";
         return RedirectToAction(nameof(Index));
     }
@@ -151,6 +169,12 @@ public class CommencementRecordsController : Controller
         return RedirectToAction(nameof(Index));
     }
 
+    private async Task<IActionResult> FormAsync(CommencementRecordViewModel vm)
+    {
+        await NameContractAsync(vm);
+        return View(vm);
+    }
+
     private static CommencementRecordDto Map(CommencementRecordViewModel vm) =>
-        new(vm.Id, vm.EmployeeId, vm.ContractId, vm.StartDate, vm.NotifiedBy, vm.NotificationDate);
+        new(vm.Id, vm.EmployeeId!.Value, vm.ContractId, vm.StartDate, vm.NotifiedBy, vm.NotificationDate);
 }

@@ -65,8 +65,8 @@ public class ComplianceDomainRulesTests
     public void ComplaintProtectionRules_hides_anonymous_reporter_from_non_investigators()
     {
         var complaint = new Complaint { IsAnonymous = true, AssignedTo = Guid.NewGuid() };
-        Assert.False(ComplaintProtectionRules.CanSeeReporter(complaint, Guid.NewGuid(), isInvestigatorRole: false));
-        Assert.True(ComplaintProtectionRules.CanSeeReporter(complaint, complaint.AssignedTo, isInvestigatorRole: true));
+        Assert.False(ComplaintProtectionRules.CanSeeReporter(complaint, new ComplaintActor(Guid.NewGuid(), Guid.NewGuid()), isInvestigatorRole: false));
+        Assert.True(ComplaintProtectionRules.CanSeeReporter(complaint, new ComplaintActor(Guid.NewGuid(), complaint.AssignedTo), isInvestigatorRole: true));
     }
 
     [Fact]
@@ -74,8 +74,8 @@ public class ComplianceDomainRulesTests
     {
         var reporterId = Guid.NewGuid();
         var complaint = new Complaint { ReporterProtectedId = reporterId };
-        Assert.False(ComplaintProtectionRules.CanAssignInvestigator(complaint, reporterId));
-        Assert.True(ComplaintProtectionRules.CanAssignInvestigator(complaint, Guid.NewGuid()));
+        Assert.False(ComplaintProtectionRules.CanAssignInvestigator(complaint, reporterId, new ComplaintActor(Guid.NewGuid(), Guid.NewGuid())));
+        Assert.True(ComplaintProtectionRules.CanAssignInvestigator(complaint, Guid.NewGuid(), new ComplaintActor(Guid.NewGuid(), Guid.NewGuid())));
     }
 
     [Fact]

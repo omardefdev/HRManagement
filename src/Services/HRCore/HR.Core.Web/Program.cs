@@ -4,6 +4,7 @@ using HRManagement.ServiceDefaults;
 using HRManagement.ServiceDefaults.Messaging;
 using HRManagement.ServiceDefaults.Policy;
 using HRManagement.ServiceDefaults.Privacy;
+using HRManagement.ServiceDefaults.Input;
 using HRManagement.ServiceDefaults.Localization;
 using HRManagement.ServiceDefaults.CodeGeneration;
 using HRManagement.ServiceDefaults.NationalScope;
@@ -123,6 +124,8 @@ builder.Services.AddControllersWithViews(options =>
     // PLAN-52 (§1, P-4): every controller declares its scope stance; the one filter resolves the ids of a restricted user's request.
     .AddOrgScopeFilter<HR.Core.Infrastructure.Data.HRCoreDbContext>(
         HR.Core.Infrastructure.OrgScope.HrCoreOrgScopeKeys.Service, HR.Core.Infrastructure.OrgScope.HrCoreOrgScopeKeys.Configure);
+// PLAN-85 (P-6): a picked person, unit or code is checked against what its list offers, from this service's own database.
+builder.Services.AddPickedValueFilter<HR.Core.Infrastructure.Services.MasterData.HrCorePickedValues>();
 builder.Services.AddHrOpenApi("HR.Core API");
 
 builder.Services.AddHttpContextAccessor();
@@ -223,6 +226,7 @@ builder.Services.AddScoped<HR.Core.Infrastructure.Services.MasterData.IReference
 builder.Services.AddScoped<HR.Core.Infrastructure.Services.Establishment.EstablishmentReferenceValidator>();
 // PLAN-84 (P-4): the grade codes in use that the reference refuses (the card on the reference's page).
 builder.Services.AddScoped<HR.Core.Infrastructure.Services.Establishment.UnreferencedGradeCodeReport>();
+builder.Services.AddScoped<HR.Core.Infrastructure.Services.Establishment.UnreferencedQualificationCodeReport>();
 builder.Services.AddScoped<HR.Core.Web.Services.EstablishmentPayloadSummaryBuilder>();
 builder.Services.AddHrEstablishmentTemporal();
 builder.Services.AddHrEstablishmentPlanning();
