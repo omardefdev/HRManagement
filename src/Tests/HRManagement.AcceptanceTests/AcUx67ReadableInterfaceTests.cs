@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using HRManagement.E2E;
 using HRManagement.ServiceDefaults;
+using HRManagement.ServiceDefaults.Seeding;
 using HRManagement.SharedKernel.Legal;
 using Microsoft.Playwright;
 
@@ -353,7 +354,7 @@ public class AcUx67ReadableInterfaceTests
         await using (context)
         {
             await page.GotoAsync("/ui/hr-core/RecruitmentRequisitions/Create");
-            var vacant = await context.APIRequest.GetAsync($"/ui/hr-core/api/recruitment/vacant-positions?orgUnitId={Br1Scope}");
+            var vacant = await context.APIRequest.GetAsync($"/ui/hr-core/api/recruitment/vacant-positions?orgUnitId={Br1Scope}&budgetYear={AcceptanceSeedCatalog.ReferenceDate.Year}");
             Assert.Equal(200, vacant.Status);
             string? position = null;
             foreach (var item in (await vacant.JsonAsync())!.Value.EnumerateArray())

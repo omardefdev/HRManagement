@@ -31,7 +31,9 @@ public static class DeductionTypeChoices
     public static IReadOnlyList<string> Offered(IEnumerable<DeductionType> types) =>
         [.. types.Where(t => !t.IsStatutory)
             .Select(t => t.NameAr.Trim())
-            .Where(name => name.Length is > 0 and <= NameMaxLength && !System.ContainsKey(name) && name != Other)
+            .Where(name => name.Length is > 0 and <= NameMaxLength && name != Other
+                // Neither a word of the system's nor the name a page prints for it: two rows would read alike and be two things.
+                && !System.ContainsKey(name) && !System.Values.Contains(name, StringComparer.Ordinal))
             .Distinct(StringComparer.Ordinal)
             .Order(StringComparer.Ordinal),
             Other];

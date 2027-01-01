@@ -499,7 +499,7 @@ internal static partial class AcceptanceLeaverFixture
     public static async Task<Guid> FreePositionAsync(EvidenceRecorder recorder)
     {
         using var central = await ScreenSession.OpenAsync("central-a", recorder);
-        var list = await central.GetAsync("vacant-positions", $"ui/hr-core/api/recruitment/vacant-positions?orgUnitId={AcceptanceSeedIds.Br1OrgUnitId:D}");
+        var list = await central.GetAsync("vacant-positions", $"ui/hr-core/api/recruitment/vacant-positions?orgUnitId={AcceptanceSeedIds.Br1OrgUnitId:D}&budgetYear={AcceptanceSeedCatalog.ReferenceDate.Year}");
         Assert.True(list.Status == System.Net.HttpStatusCode.OK, $"vacant-positions: {(int)list.Status}");
         using var doc = System.Text.Json.JsonDocument.Parse(list.Html);
         foreach (var item in doc.RootElement.EnumerateArray())

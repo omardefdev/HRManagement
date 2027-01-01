@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Text.RegularExpressions;
 using HRManagement.ServiceDefaults;
+using HRManagement.ServiceDefaults.Seeding;
 using HRManagement.SharedKernel.Legal;
 
 namespace HRManagement.AcceptanceTests;
@@ -64,7 +65,7 @@ public partial class AcUx85GuardedInputTests
                 .Split(',', StringSplitOptions.RemoveEmptyEntries).Select(x => x.Split('|')).Select(x => (Id: Guid.Parse(x[0]), Unit: Guid.Parse(x[1]))).ToList();
             // A worker with a contract in force and a card in use, so one person serves every form that follows the employee.
             var ids = string.Join(",", workers.Select(w => $"'{w.Id:D}'"));
-            var contracted = (await Db(Contracts, $"SELECT COALESCE(string_agg(DISTINCT \"EmployeeId\"::text, ','), '') FROM \"Contracts\" WHERE \"Status\" = 1 AND \"EmployeeId\" IN ({ids});")).Split(',').ToHashSet();
+            var contracted = (await Db(Contracts, $"SELECT COALESCE(string_agg(DISTINCT \"EmployeeId\"::text, ','), '') FROM \"Contracts\" WHERE \"Status\" = 'Active' AND \"EmployeeId\" IN ({ids});")).Split(',').ToHashSet();
             var carded = (await Db(Cards, $"SELECT COALESCE(string_agg(DISTINCT \"EmployeeId\"::text, ','), '') FROM \"IssuedCards\" c WHERE {UsableCard} AND \"EmployeeId\" IN ({ids});")).Split(',').ToHashSet();
             var usable = workers.Where(w => contracted.Contains(w.Id.ToString("D")) && carded.Contains(w.Id.ToString("D"))).ToList();
             AcceptanceGate.RequireData(scenario.Recorder, usable.Count >= 2,
@@ -168,7 +169,7 @@ public partial class AcUx85GuardedInputTests
             var (plan, page) = await PlanAsync(s);
             await s.MakeAsync(Central, "plan-goal", page, "ui/hr-core/WorkforcePlans/AddLine", [.. Goal(plan).Select(f => (f.Key, f.Value)), ("NewLine.GradeCode", await GradeInForceAsync())]);
             return new OpenForm(page, "ui/hr-core/WorkforcePlans/Approve", Fields(("Approve.PlanId", $"{plan:D}")), Syr001LegislationIds.Law50_2004, null, $"SYR-NONE-{s.Tag}",
-                Reads(CoreDb, $"SELECT \"LegalSourceId\" FROM \"WorkforcePlans\" WHERE \"Id\"='{plan:D}' AND \"Status\"='approved'")) { Shown = On(page, "تم اعتماد الخطة") };
+                Reads(CoreDb, $"SELECT \"LegalSourceId\" FROM \"WorkforcePlans\" WHERE \"Id\"='{plan:D}' AND \"Status\"='approved'")) { Shown = On(page, ">معتمد<") };
         }),
         new("competition-line", Central, "الدرجة", "GradeCode", AGrade, async s =>
         {
@@ -233,7 +234,7 @@ public partial class AcUx85GuardedInputTests
                 PutBack = async () =>
                 {
                     var id = await Id(CoreDb, $"SELECT \"Id\" FROM \"EmploymentRecords\" WHERE \"PositionTitle\"='{title}';", "the employment record");
-                    await s.MakeAsync(Central, "record-delete", $"ui/hr-core/EmploymentRecords?employeeId={s.Worker:D}", $"ui/hr-core/EmploymentRecords/Delete/{id:D}");
+                    await s.MakeAsync(Administrator, "record-delete", $"ui/hr-core/EmploymentRecords?employeeId={s.Worker:D}", $"ui/hr-core/EmploymentRecords/Delete/{id:D}");
                 },
             };
         }),
@@ -276,7 +277,7 @@ public partial class AcUx85GuardedInputTests
             var (course, name) = await CourseAsync(s);
             var code = $"AC85-{s.Tag}-{Guid.NewGuid().ToString("N")[..6]}";
             return new OpenForm(page, page, Fields(("Code", code), ("TitleAr", "تأهيل قبول")), $"{course:D}", null, NewId(),
-                Reads(TrainingDb, $"SELECT \"RequiredCourses\" FROM \"QualificationCodes\" WHERE \"Code\"='{code}'"))
+                Reads(TrainingDb, $"SELECT \"RequiredCourses\"::text FROM \"QualificationCodes\" WHERE \"Code\"='{code}'"))
             {
                 Shown = async () => ($"ui/hr-training/QualificationCodes/Details/{await Db(TrainingDb, $"SELECT \"Id\" FROM \"QualificationCodes\" WHERE \"Code\"='{code}';")}", name),
             };
@@ -285,8 +286,8 @@ public partial class AcUx85GuardedInputTests
         {
             const string page = "ui/hr-training/TrainingPlans/Create";
             var (course, name) = await CourseAsync(s);
-            string Plan(string column) => $"SELECT {column} FROM \"TrainingPlans\" WHERE \"Year\"=2099 AND \"PlannedCourses\" LIKE '%{course:D}%'";
-            return new OpenForm(page, page, Fields(("Year", "2099")), $"{course:D}", null, NewId(), Reads(TrainingDb, Plan("\"PlannedCourses\"")))
+            string Plan(string column) => $"SELECT {column} FROM \"TrainingPlans\" WHERE \"Year\"=2099 AND \"PlannedCourses\"::text LIKE '%{course:D}%'";
+            return new OpenForm(page, page, Fields(("Year", "2099")), $"{course:D}", null, NewId(), Reads(TrainingDb, Plan("\"PlannedCourses\"::text")))
             {
                 Shown = async () => ($"ui/hr-training/TrainingPlans/Details/{await Db(TrainingDb, Plan("\"Id\"") + ";")}", name),
             };
@@ -381,7 +382,7 @@ public partial class AcUx85GuardedInputTests
                 $"{s.Worker:D}", Employees(s.Worker, inService: false), NewId(), Reads(LogisticsDb, $"SELECT \"ReceivedBy\"::text FROM \"ReceiptRecords\" WHERE \"Id\"='{receipt.Id:D}'"))
             {
                 Before = await Db(LogisticsDb, $"SELECT COALESCE(\"ReceivedBy\"::text, '') FROM \"ReceiptRecords\" WHERE \"Id\"='{receipt.Id:D}';"),
-                Shown = On($"ui/admin-logistics/ReceiptRecords/Details/{receipt.Id:D}", Person(s.Worker)),
+                Shown = async () => ($"ui/admin-logistics/ReceiptRecords/Details/{receipt.Id:D}", await NameOfAsync(s.Worker)),
             };
         }),
         new("directory-unit", Directory, "الوحدة التنظيمية الرئيسية", "PrimaryOrgUnitId", ["data-hr-picker=\"org-unit\"", "data-hr-depends-on=\"EmployeeId\"", "data-hr-choose-single=\"true\""], s =>
@@ -441,13 +442,13 @@ public partial class AcUx85GuardedInputTests
             const string page = "ui/payroll/EmployeePayProfiles/Create";
             var employee = await WithoutOpenPayRequestAsync(s);
             var grade = (await Db(PayrollDb,
-                "SELECT COALESCE((SELECT g.\"Id\"::text || '|' || g.\"GradeCode\" FROM \"PayGrades\" g JOIN \"SalaryScales\" sc ON sc.\"Id\"=g.\"SalaryScaleId\" " +
+                "SELECT COALESCE((SELECT g.\"Id\"::text || '|' || g.\"GradeNameAr\" || '|' || g.\"BaseSalary\"::text FROM \"PayGrades\" g JOIN \"SalaryScales\" sc ON sc.\"Id\"=g.\"SalaryScaleId\" " +
                 $"WHERE g.\"TenantId\"='{TenantA}' AND sc.\"IsActive\" AND sc.\"EffectiveFrom\" <= now() AND sc.\"EffectiveTo\" IS NULL " +
                 $"AND g.\"Id\" <> COALESCE((SELECT \"PayGradeId\" FROM \"EmployeePayProfiles\" WHERE \"EmployeeId\"='{employee:D}' ORDER BY \"EffectiveFrom\" DESC LIMIT 1), '{Guid.Empty:D}') " +
                 "ORDER BY g.\"GradeCode\" LIMIT 1), '');")).Split('|');
             var reason = $"AC85 {s.Tag}-{Guid.NewGuid():N}";
             Task<string> Request() => Db(PayrollDb, $"SELECT \"Id\" FROM \"PayProfileChangeRequests\" WHERE \"Reason\"='{reason}';");
-            return new OpenForm(page, page, Fields(("EmployeeId", $"{employee:D}"), ("EffectiveFrom", NextMonth), ("Reason", reason), ("LegalReference", Ac)), grade[0],
+            return new OpenForm(page, page, Fields(("EmployeeId", $"{employee:D}"), ("EffectiveFrom", NextMonth), ("ProposedBaseSalary", grade[2]), ("Reason", reason), ("LegalReference", Ac)), grade[0],
                 $"ui/payroll/api/lookup/pay-grades?asOf={NextMonth}", NewId(), Reads(PayrollDb, $"SELECT \"ProposedPayGradeId\"::text FROM \"PayProfileChangeRequests\" WHERE \"Reason\"='{reason}'"))
             {
                 Shown = async () => ($"ui/payroll/PayProfileChanges/Details/{await Request()}", grade[1]),
@@ -477,7 +478,7 @@ public partial class AcUx85GuardedInputTests
 
     // ------------------------------------------------------------------------------------------------------------- what the table's rows share
 
-    private static string Reference(string kind, string code) => $"ui/hr-core/api/lookup/reference-data?kind={kind}&q={Uri.EscapeDataString(code)}";
+    private static string Reference(string kind, string code) => $"ui/hr-core/api/lookup/reference-data?kind={kind}&q={Uri.EscapeDataString(code)}&asOf={Day(0)}";
 
     private static string ContractsOf(Guid employee) => $"ui/hr-contracts/api/lookup/contracts?ofEmployee={employee:D}";
 
@@ -505,17 +506,17 @@ public partial class AcUx85GuardedInputTests
         const string requisitions = "ui/hr-core/RecruitmentRequisitions";
         const string applications = "ui/hr-core/RecruitmentApplications";
         var branch = AcceptanceSeedIds.Br1OrgUnitId.ToString("D");
-        var (_, vacant) = await AskAsync(Central, $"ui/hr-core/api/recruitment/vacant-positions?orgUnitId={branch}");
+        var (_, vacant) = await AskAsync(Central, $"ui/hr-core/api/recruitment/vacant-positions?orgUnitId={branch}&budgetYear={AcceptanceSeedCatalog.ReferenceDate.Year}");
         var ids = System.Text.Json.JsonDocument.Parse(vacant).RootElement.EnumerateArray().Select(p => p.GetProperty("id").GetString()!).ToList();
         var position = ids.Count == 0 ? [] : (await Core(
             $"SELECT COALESCE((SELECT p.\"Id\"::text || '|' || p.\"GradeCode\" FROM \"FundedPositions\" p WHERE p.\"Id\" IN ({string.Join(",", ids.Select(i => $"'{i}'"))}) AND p.\"GradeCode\" ~ '^G([1-9]|10)$' " +
             "AND NOT EXISTS (SELECT 1 FROM \"RecruitmentRequisitions\" r WHERE r.\"FundedPositionId\"=p.\"Id\" AND r.\"Status\" NOT IN ('Closed', 'Cancelled', 'Rejected')) ORDER BY p.\"PositionCode\" LIMIT 1), '');")).Split('|');
         AcceptanceGate.RequireData(s.Scenario.Recorder, position.Length == 2, "لم يتبقَّ منصب شاغر مُدرَّج في الفرع الأول دون طلب شاغر", "No graded vacant position of the first branch is left without a requisition.");
 
-        var job = $"AC85 شاغر {s.Tag}-{Guid.NewGuid():N}";
-        await s.MakeAsync(Central, "requisition", $"{requisitions}/Create", $"{requisitions}/Create", ("ScopeOrgUnitId", branch), ("FundedPositionId", position[0]), ("JobTitle", job),
-            ("JustificationNotes", Ac), ("LegalSourceId", Syr001LegislationIds.Law50_2004), ("BudgetYear", DateTime.UtcNow.Year.ToString(CultureInfo.InvariantCulture)), ("PublishingChannel", "PublicOnly"));
-        var requisition = await Id(CoreDb, $"SELECT \"Id\" FROM \"RecruitmentRequisitions\" WHERE \"JobTitle\"='{job}';", "the requisition");
+        // The title is the job's own, whatever is posted; the position has no other requisition under way.
+        await s.MakeAsync(Central, "requisition", $"{requisitions}/Create", $"{requisitions}/Create", ("ScopeOrgUnitId", branch), ("FundedPositionId", position[0]), ("JobTitle", Ac),
+            ("JustificationNotes", Ac), ("LegalSourceId", Syr001LegislationIds.Law50_2004), ("BudgetYear", AcceptanceSeedCatalog.ReferenceDate.Year.ToString(CultureInfo.InvariantCulture)), ("PublishingChannel", "PublicOnly"));
+        var requisition = await Id(CoreDb, $"SELECT \"Id\" FROM \"RecruitmentRequisitions\" WHERE \"FundedPositionId\"='{position[0]}' ORDER BY \"CreatedAt\" DESC LIMIT 1;", "the requisition");
         var page = $"{requisitions}/Details/{requisition:D}";
         await s.MakeAsync(Central, "requisition-submit", page, $"{requisitions}/Submit/{requisition:D}");
         foreach (var approver in new[] { BranchStore, ManagementApprover })
@@ -552,7 +553,7 @@ public partial class AcUx85GuardedInputTests
         Fields(("NewLine.PlanId", $"{plan:D}"), ("NewLine.PlannedCount", "1"), ("NewLine.PlannedFTE", "1"));
 
     private static Task<Guid> ContractOfAsync(Guid employee) =>
-        Id(Contracts, $"SELECT \"Id\" FROM \"Contracts\" WHERE \"EmployeeId\"='{employee:D}' AND \"Status\"=1 ORDER BY \"StartDate\" DESC, \"Id\" LIMIT 1;", "the worker's contract in force");
+        Id(Contracts, $"SELECT \"Id\" FROM \"Contracts\" WHERE \"EmployeeId\"='{employee:D}' AND \"Status\"='Active' ORDER BY \"StartDate\" DESC, \"Id\" LIMIT 1;", "the worker's contract in force");
 
     private static async Task<OpenForm> CommencementAsync(Stage s, string field, string chosen, string offer, params (string Name, string Value)[] others)
     {

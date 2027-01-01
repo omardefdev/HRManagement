@@ -66,6 +66,7 @@ governed policy domain registers it (`PolicyDomainCatalog`), and `Pol049PolicyDo
 | `hr-movements-web` | `AddHrContractsOpenSeparationClient` | `GET /api/internal/employees/{employeeId}/open-separation` | hr-contracts-web | `ServicePolicies.ContractsOpenSeparationS2S` | `hr-contracts.lookup` |  |
 | `hr-movements-web` | `AddPayrollMovementPayPreviewClient` | `GET /api/internal/movement-pay-preview` | payroll-web | `ServicePolicies.PayrollMovementPreviewS2S` | `payroll.movement-preview` |  |
 | `hr-movements-web` | `AddPayrollMovementPayPreviewClient` | `GET /api/internal/movement-pay-preview/grades` | payroll-web | `ServicePolicies.PayrollMovementPreviewS2S` | `payroll.movement-preview` |  |
+| `hr-movements-web` | `AddHrCorePickedValues` | `POST /api/lookup/employees/by-ids` | hr-core-web | `HrManagementPolicies.HrCoreLookup` | `hr-core.lookup` |  |
 | `hr-movements-web` | `AddHrCorePickedValues` | `GET /api/lookup/org-units` | hr-core-web | `HrManagementPolicies.HrCoreLookup` | `hr-core.lookup` |  |
 | `hr-movements-web` | `AddHrCorePickedValues` | `POST /api/lookup/org-units/by-ids` | hr-core-web | `HrManagementPolicies.HrCoreLookup` | `hr-core.lookup` |  |
 | `hr-movements-web` | `AddHrCorePickedValues` | `GET /api/lookup/regime-transitions` | hr-core-web | `HrManagementPolicies.HrCoreLookup` | `hr-core.lookup` |  |
@@ -112,6 +113,7 @@ governed policy domain registers it (`PolicyDomainCatalog`), and `Pol049PolicyDo
 | `compliance-web` | `AddHrCorePickedValues` | `POST /api/lookup/employees/by-ids` | hr-core-web | `HrManagementPolicies.HrCoreLookup` | `hr-core.lookup` |  |
 | `auth-directory-web` | `AddHrCoreLookupClient` | `POST /api/lookup/employees/by-ids` | hr-core-web | `HrManagementPolicies.HrCoreLookup` | `hr-core.lookup` |  |
 | `auth-directory-web` | `AddHrCoreAgencyDirectory` | `GET /api/internal/agencies` | hr-core-web | `ServicePolicies.HrCoreAgencyDirectory` | `hr-core.lookup` |  |
+| `auth-directory-web` | `AddHrCorePickedValues` | `POST /api/lookup/employees/by-ids` | hr-core-web | `HrManagementPolicies.HrCoreLookup` | `hr-core.lookup` |  |
 | `auth-directory-web` | `AddHrCorePickedValues` | `GET /api/lookup/org-units` | hr-core-web | `HrManagementPolicies.HrCoreLookup` | `hr-core.lookup` |  |
 | `hr-health-web` | `AddHrFileReferenceClient` | `POST /api/files/{fileId}/references` | file-storage-web | `HrManagementPolicies.ModuleFileStorage`, `ServicePolicies.FileStorageReferences` | `file-storage.references` |  |
 | `hr-training-web` | `AddHrFileReferenceClient` | `POST /api/files/{fileId}/references` | file-storage-web | `HrManagementPolicies.ModuleFileStorage`, `ServicePolicies.FileStorageReferences` | `file-storage.references` |  |

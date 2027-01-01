@@ -173,7 +173,8 @@ window.hrSharedUi = window.hrSharedUi || {};
 
         function sync() {
             if (told && !dep.value()) told.textContent = untold;
-            if (dep.value()) {
+            // A closed field is not posted: one that holds an old value stays open, so that a save which leaves it alone keeps it.
+            if (dep.value() || ts.getValue()) {
                 ts.enable();
                 showPlaceholder(ts, placeholder);
             } else {

@@ -1,6 +1,7 @@
 using System.Globalization;
 using HRManagement.SharedKernel.Input;
 using HRManagement.SharedKernel.MasterData;
+using HRManagement.Web.Shared.Models;
 using Microsoft.AspNetCore.Mvc.ModelBinding.Metadata;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.AspNetCore.Mvc.ViewFeatures;
@@ -126,9 +127,12 @@ public sealed class HrPickerTagHelper(IHtmlGenerator generator) : TagHelper
             output.Content.AppendHtml(option);
         }
 
-        if (For is not null)
-            output.PostElement.AppendHtml(generator.GenerateValidationMessage(
-                ViewContext, For.ModelExplorer, For.Name, message: null, tag: null, new { @class = "text-danger" }));
+        if (For is null)
+            return;
+        output.PostElement.AppendHtml(generator.GenerateValidationMessage(
+            ViewContext, For.ModelExplorer, For.Name, message: null, tag: null, new { @class = "text-danger" }));
+        // P-12: said here, so the layout does not say it again.
+        RefusalsShown.Field(ViewContext.HttpContext, fullName!);
     }
 
     private (HrLookupAttribute? Lookup, HrReferenceAttribute? Reference) Declaration()

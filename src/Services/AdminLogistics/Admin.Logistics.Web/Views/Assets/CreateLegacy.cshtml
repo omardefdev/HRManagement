@@ -27,4 +27,6 @@
         </div>
     </form>
 </div>
-@section Scripts { <partial name="_ValidationScriptsPartial" /> @await Html.PartialAsync("_ValidationDialogTrigger") }
+@* In the body, not in the section: the layout asks what was said before it writes its scripts. *@
+@await Html.PartialAsync("_ValidationDialogTrigger")
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

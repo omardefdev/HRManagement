@@ -81,6 +81,9 @@ public sealed class Ux085FieldSentenceTests
         // The order of the services' own start: the localization first, MVC after it.
         services.AddHrLocalization();
         services.AddControllersWithViews();
+        // A host's own: the views' helpers ask for it.
+        services.AddSingleton<System.Diagnostics.DiagnosticListener>(new System.Diagnostics.DiagnosticListener("ux085"));
+        services.AddSingleton<System.Diagnostics.DiagnosticSource>(sp => sp.GetRequiredService<System.Diagnostics.DiagnosticListener>());
         return services.BuildServiceProvider();
     }
 
@@ -175,6 +178,40 @@ public sealed class Ux085FieldSentenceTests
         // A page that is only opened saved nothing and refused nothing.
         Assert.Empty(RefusalsShown.Unsaid(Http("GET"), viewData));
         Assert.Empty(RefusalsShown.Unsaid(Http("POST"), ViewData(services, new Form())));
+    }
+
+    public sealed class Picked
+    {
+        [Display(Name = "الموظف")]
+        [HrLookup(HrLookupKind.Employee)]
+        public Guid? EmployeeId { get; set; }
+    }
+
+    [Fact]
+    public void A_picker_says_its_refusal_at_the_field_and_the_page_does_not_say_it_again()
+    {
+        using var services = Services();
+        var provider = services.GetRequiredService<IModelMetadataProvider>();
+        var state = new ModelStateDictionary();
+        state.AddModelError("row.EmployeeId", "الموظف: القيمة المختارة غير موجودة.");
+        var viewData = new ViewDataDictionary<Picked>(provider, state) { Model = new Picked(), TemplateInfo = { HtmlFieldPrefix = "row" } };
+        var http = Http("POST");
+        http.RequestServices = services;
+        var view = new ViewContext { ViewData = viewData, HttpContext = http, ValidationMessageElement = "span" };
+        var output = new TagHelperOutput("hr-picker", [], (_, _) => Task.FromResult<TagHelperContent>(new DefaultTagHelperContent()));
+        Assert.Single(RefusalsShown.Unsaid(http, viewData));
+
+        new HrPickerTagHelper(services.GetRequiredService<IHtmlGenerator>())
+        {
+            For = new ModelExpression("EmployeeId", provider.GetModelExplorerForType(typeof(Picked), viewData.Model).GetExplorerForProperty("EmployeeId")),
+            ViewContext = view
+        }.Process(new TagHelperContext([], new Dictionary<object, object>(), "x"), output);
+
+        using var writer = new StringWriter();
+        output.PostElement.WriteTo(writer, System.Text.Encodings.Web.HtmlEncoder.Default);
+        Assert.Contains("القيمة المختارة غير موجودة", System.Net.WebUtility.HtmlDecode(writer.ToString()), StringComparison.Ordinal);
+        Assert.Equal("row.EmployeeId", output.Attributes["name"].Value);
+        Assert.Empty(RefusalsShown.Unsaid(http, viewData));
     }
 
     private static TagHelperAttributeList Limits(ServiceProvider services, string property, string type, string prefix = "", params TagHelperAttribute[] written)

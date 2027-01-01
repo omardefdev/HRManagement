@@ -80,7 +80,7 @@ public class DisciplinaryInquiriesController(
     [Authorize(Policy = HrManagementPolicies.ComplianceWrite)]
     public async Task<IActionResult> Create(Guid? complaintId)
     {
-        await LoadComplaintsAsync(null);
+        await LoadComplaintsAsync(complaintId);
         return View(new DisciplinaryInquiryInput { ComplaintId = complaintId });
     }
 
@@ -100,7 +100,7 @@ public class DisciplinaryInquiriesController(
             ModelState.AddModelError(string.Empty, unknown);
         if (!ModelState.IsValid)
         {
-            await LoadComplaintsAsync(null);
+            await LoadComplaintsAsync(input.ComplaintId);
             return View(input);
         }
 

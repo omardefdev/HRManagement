@@ -167,7 +167,7 @@ public class QualificationCodeInput
         q.Code = Code!.Trim();
         q.TitleAr = TitleAr!.Trim();
         q.TitleEn = TitleEn;
-        q.RequiredCourses = TrainingCourseList.Write(RequiredCourseIds);
+        q.RequiredCourses = TrainingCourseList.Write(RequiredCourseIds, q.RequiredCourses);
     }
 }
 
@@ -196,7 +196,7 @@ public class TrainingPlanInput
     {
         p.Year = Year!.Value;
         p.OrgUnitId = OrgUnitId;
-        p.PlannedCourses = TrainingCourseList.Write(PlannedCourseIds);
+        p.PlannedCourses = TrainingCourseList.Write(PlannedCourseIds, p.PlannedCourses);
     }
 }
 

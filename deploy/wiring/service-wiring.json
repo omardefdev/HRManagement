@@ -307,6 +307,7 @@
         { "client": "AddHrContractsOpenSeparationClient", "endpoint": "hr-contracts.employees.open-separation", "scope": "hr-contracts.lookup" },
         { "client": "AddPayrollMovementPayPreviewClient", "endpoint": "payroll.movement-pay-preview", "scope": "payroll.movement-preview" },
         { "client": "AddPayrollMovementPayPreviewClient", "endpoint": "payroll.movement-pay-preview.grades", "scope": "payroll.movement-preview" },
+        { "client": "AddHrCorePickedValues", "endpoint": "hr-core.lookup.by-ids", "scope": "hr-core.lookup" },
         { "client": "AddHrCorePickedValues", "endpoint": "hr-core.lookup.org-units", "scope": "hr-core.lookup" },
         { "client": "AddHrCorePickedValues", "endpoint": "hr-core.lookup.org-units-by-ids", "scope": "hr-core.lookup" },
         { "client": "AddHrCorePickedValues", "endpoint": "hr-core.lookup.regime-transitions", "scope": "hr-core.lookup" }
@@ -474,6 +475,7 @@
       "calls": [
         { "client": "AddHrCoreLookupClient", "endpoint": "hr-core.lookup.by-ids", "scope": "hr-core.lookup" },
         { "client": "AddHrCoreAgencyDirectory", "endpoint": "hr-core.agencies.list", "scope": "hr-core.lookup" },
+        { "client": "AddHrCorePickedValues", "endpoint": "hr-core.lookup.by-ids", "scope": "hr-core.lookup" },
         { "client": "AddHrCorePickedValues", "endpoint": "hr-core.lookup.org-units", "scope": "hr-core.lookup" }
       ],
       "legalPacks": []

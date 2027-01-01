@@ -28,16 +28,17 @@ public static class CourseChoices
     public static Task<HrOptionList> OneAsync(TrainingDbContext db, CancellationToken ct = default) =>
         HrOptionList.ReadAsync(db.TrainingCourses.AsNoTracking().Where(c => c.ArchivedAt == null).OrderBy(c => c.Code), c => c.Id, c => c.TitleAr, ct: ct);
 
-    /// <summary>The names of a stored list, in its order.</summary>
+    /// <summary>The names of a stored list, in its order; the old names nobody can match to a course stand last, as they were typed.</summary>
     public static async Task<IReadOnlyList<string>> NamesAsync(TrainingDbContext db, string? stored, CancellationToken ct = default)
     {
         var ids = TrainingCourseList.Read(stored);
+        var old = TrainingCourseList.Unread(stored).Select(text => $"{text} — قيمة قديمة");
         if (ids.Count == 0)
-            return [];
+            return [.. old];
         var names = await db.TrainingCourses.AsNoTracking().Where(c => ids.Contains(c.Id))
             .Select(c => new { c.Id, c.Code, c.TitleAr, Archived = c.ArchivedAt != null })
             .ToDictionaryAsync(c => c.Id, c => Name(c.TitleAr, c.Code, c.Archived), ct);
-        return ids.Select(id => names.GetValueOrDefault(id, "قيمة قديمة")).ToList();
+        return [.. ids.Select(id => names.GetValueOrDefault(id, "قيمة قديمة")), .. old];
     }
 
     /// <summary>

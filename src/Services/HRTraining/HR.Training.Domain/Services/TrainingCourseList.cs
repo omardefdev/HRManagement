@@ -8,6 +8,9 @@ namespace HR.Training.Domain.Services;
 /// </summary>
 public static class TrainingCourseList
 {
+    /// <summary>A row that names nothing a person wrote; what it holds may be the ids of people, so it is not printed.</summary>
+    private const string Nameless = "بلا اسم";
+
     public static IReadOnlyList<Guid> Read(string? stored)
     {
         if (string.IsNullOrWhiteSpace(stored))
@@ -23,6 +26,40 @@ public static class TrainingCourseList
         {
             return [];
         }
+    }
+
+    /// <summary>
+    /// What a stored list says without naming a course by its id: the names somebody typed while the field was a text. D-85-3: shown as old
+    /// values, never dropped in silence.
+    /// </summary>
+    public static IReadOnlyList<string> Unread(string? stored)
+    {
+        if (string.IsNullOrWhiteSpace(stored))
+            return [];
+        try
+        {
+            using var document = JsonDocument.Parse(stored);
+            if (document.RootElement.ValueKind is JsonValueKind.Null)
+                return [];
+            if (document.RootElement.ValueKind != JsonValueKind.Array)
+                return [Nameless];
+            return document.RootElement.EnumerateArray()
+                .Where(item => CourseId(item) is null && item.ValueKind != JsonValueKind.Null)
+                .Select(item => item.ValueKind == JsonValueKind.String ? item.GetString()! : Nameless)
+                .Where(text => !string.IsNullOrWhiteSpace(text))
+                .Distinct(StringComparer.Ordinal).ToList();
+        }
+        catch (JsonException)
+        {
+            return [stored.Trim()];
+        }
+    }
+
+    /// <summary>The stored form after a save: a list with old names stays as it is while the chosen courses are the ones it named.</summary>
+    public static string? Write(IEnumerable<Guid>? courseIds, string? stored)
+    {
+        var chosen = (courseIds ?? []).Where(id => id != Guid.Empty).ToHashSet();
+        return Unread(stored).Count > 0 && chosen.SetEquals(Read(stored)) ? stored : Write(chosen);
     }
 
     /// <summary>The stored form of the chosen courses; null for none.</summary>

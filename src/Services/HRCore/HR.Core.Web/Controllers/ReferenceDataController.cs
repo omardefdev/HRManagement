@@ -19,8 +19,9 @@ namespace HR.Core.Web.Controllers;
 public class ReferenceDataController : ControllerBase
 {
     private readonly HRCoreDbContext _db;
+    private readonly IReferenceCatalogAdminService _admin;
 
-    public ReferenceDataController(HRCoreDbContext db) => _db = db;
+    public ReferenceDataController(HRCoreDbContext db, IReferenceCatalogAdminService admin) => (_db, _admin) = (db, admin);
 
     public sealed record CatalogEntryDto(
         Guid Id, string CatalogKind, string Code,
@@ -192,6 +193,7 @@ public class ReferenceDataController : ControllerBase
     {
         var entry = await _db.ReferenceCatalogEntries.FindAsync([id], ct);
         if (entry is null) return NotFound();
+        if (await RefusalAsync(entry, stops: entry.IsActive && !dto.IsActive, ct) is { } refusal) return refusal;
 
         entry.NameAr = dto.NameAr;
         entry.NameEn = dto.NameEn;
@@ -215,10 +217,21 @@ public class ReferenceDataController : ControllerBase
     {
         var entry = await _db.ReferenceCatalogEntries.FindAsync([id], ct);
         if (entry is null) return NotFound();
+        if (await RefusalAsync(entry, stops: entry.IsActive, ct) is { } refusal) return refusal;
 
         entry.IsActive = false;
         await _db.SaveChangesAsync(ct);
         return NoContent();
+    }
+
+    /// <summary>PLAN-85 (P-9): the page's two rules hold here too: a national row is not changed, and a code in use is not stopped.</summary>
+    private async Task<ActionResult?> RefusalAsync(ReferenceCatalogEntry entry, bool stops, CancellationToken ct)
+    {
+        if (!_admin.CanMutate(entry))
+            return Conflict("لا يمكن تعديل سجل المرجع الوطني (المنصة).");
+        return stops && (await _admin.AnalyzeImpactAsync(entry.Id, ct)).Any(i => i.AffectedCount > 0)
+            ? Conflict("لا يمكن التعطيل — السجل مستخدم. لإنهاء العمل به حدّد «صالح حتى».")
+            : null;
     }
 
     // GET api/reference-data/{id}/impact

@@ -538,7 +538,7 @@ public class AcHcm28CommitteeAppealTests
 
     private static async Task<string?> FindFreeGradedBr1PositionAsync(Ui central)
     {
-        var json = await central.GetAsync("vacant-positions", $"ui/hr-core/api/recruitment/vacant-positions?orgUnitId={Br1Scope}");
+        var json = await central.GetAsync("vacant-positions", $"ui/hr-core/api/recruitment/vacant-positions?orgUnitId={Br1Scope}&budgetYear={AcceptanceSeedCatalog.ReferenceDate.Year}");
         using var doc = JsonDocument.Parse(json);
         foreach (var item in doc.RootElement.EnumerateArray())
         {

@@ -13,10 +13,26 @@ Started (UTC): 2026-12-31T22:27:43Z
 | P4 — what follows, and whole lists | done |
 | P5 — limits, and refusals that are said | done |
 | P6 — the guard | done |
-| P7 — the acceptance class, the older tests, the review, the stack | next |
+| P7 — the acceptance class, the older tests, the review, the stack | the class, the older tests, the two reviews and their fixes are done; the images and the stack are next |
 | P8 | not started |
 
-**Next step:** P7 (P-14, P-15, P-16): the older tests that named a unit of their own, the pinned lists, `AcUx85GuardedInputTests`.
+**Next step:** P7.4: free the disk to 15 GB (this checkout's `bin`/`obj`, this project's own old migrator cache by id), build the images once
+(`artifacts/plan85/build-images.ps1`), one stack: `AcMov72ConflictGateTests`, `AcIam50…`, `AcSep62…`, one class that uses a vacant position, then
+`AcUx85GuardedInputTests`; `down -v`. Then P8. The final report and the PR text are drafted (`reports/plan85-final-report.md`, `plan85-pr.md`).
+
+## P7 — what stands
+
+- `AcUx85GuardedInputTests` (a to f) on a table of every converted form, group `input` of the job `prodlike-identity`; `AcUx85VpsChecks`.
+- The integration tests: `Ux085CorePostgresTests` holds the three PostgreSQL parts that P-15 names for HR.Core; `Ux085ServiceListsPostgresTests`;
+  `Ux085SilentHrCoreTests`. 32 of 32.
+- **The reference check** corrected sixteen lines of the class and found no defect of the product.
+- **The review** had twelve findings (two important, no leak, no money moved): ten repaired, one is as P-10 says (the only contract chosen at once on an edit),
+  one on the deferred list (a grade's use in offers, lines and goals).
+- **The calendar broke seven older acceptance classes on 2027-01-01,** on `main` too: `vacant-positions` without a year means this year, and the seed's
+  positions are of 2026. They name the seed's year now.
+- The unit suite whole, alone: 9,245 of 9,249; the four were a moved rule, a row of an inventory and two lines of the class, repaired and passed. The
+  architecture project: 526 of 526. The PostgreSQL half of the integration suite: 555 passed, 1 skipped (as before). The whole solution in Release with
+  warnings as errors: 0 errors.
 
 ## P6 — what stands
 
@@ -104,12 +120,12 @@ Running tag `5f709ad3fafd` (a commit of `origin/main`), 25 GB free. Employees 50
 | Qualifications (HR.Core) | 999 of 999: `SEC` 500, `UNI` 333, `MSC` 166 — right at once when the demo's patch adds the three codes |
 | Employment records, position's code | 647 of 647 name no funded position |
 | Permissions, devices (IT.Infra) | 0 of 200, 0 of 200 |
-| Tickets, reporter / assignee (IT.Infra) | 3 of 3, 3 of 3 |
+| Tickets, reporter / assignee (IT.Infra) | not read: the script named a table that is not there (`ITSupportTickets` is right) |
 | Legal cases, assignee (Compliance) | 2 of 5 |
 | Complaints, assignee / protected reporter (Compliance) | 18 of 25, 4 of 4 |
 | Findings with an audit's id (Compliance) | 15 rows carry one |
 | Payroll alerts, owner | none set |
-| Receipts, receiver (Admin.Logistics) | 1 of 1 |
+| Receipts, receiver (Admin.Logistics) | not read: a wrong database name (`admin_db` is right) |
 | Commencements, notifier (HR.Contracts) | 0 of 100 |
 | Deductions, type (Payroll) | 500 rows, each a code of `DeductionTypes` (10 codes); none a system's word, none free text |
 

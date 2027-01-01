@@ -3,10 +3,12 @@ using HR.Core.Infrastructure.Data;
 using HR.Core.Infrastructure.Seeding;
 using HR.Core.Infrastructure.Services.Establishment;
 using HR.Core.Infrastructure.Services.MasterData;
+using HR.Core.Web.Controllers;
 using HRManagement.SharedKernel.MasterData;
 using HRManagement.SharedKernel.Seeding;
 using HRManagement.SharedKernel.Tenancy;
 using HRManagement.ServiceDefaults.Tenancy;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
@@ -213,5 +215,31 @@ public sealed class Ux085ReferenceTests : IDisposable
         var left = await db.ReferenceCatalogEntries.AsNoTracking().SingleAsync(e => e.Code == "UNI");
         Assert.Equal(("إجازة المالك", false), (left.NameAr, left.IsActive));
         Assert.Empty(await DemoMdmReferencePatch.ApplyAsync(db));
+    }
+
+    [Fact]
+    public async Task The_references_api_changes_no_national_row_and_stops_no_code_in_use()
+    {
+        await NationalAsync(Row(CatalogKind.Qualification, "BACH", "إجازة"), Row(CatalogKind.Qualification, "SEC", "ثانوية", source: null), Row(CatalogKind.Qualification, "FREE", "غير مستعمل", source: null));
+        await using var db = Db(National);
+        var person = Person("85000000002");
+        db.Employees.Add(person);
+        db.Qualifications.Add(new Qualification { TenantId = National, EmployeeId = person.Id, QualificationCode = "SEC", Title = "الثانوية العامة" });
+        await db.SaveChangesAsync();
+        var ids = await db.ReferenceCatalogEntries.ToDictionaryAsync(e => e.Code, e => e.Id);
+        var api = new ReferenceDataController(db, new ReferenceCatalogAdminService(db));
+        static ReferenceDataController.CatalogEntryUpdateDto Dto(string name, bool active, string? source = null) => new(name, null, null, null, null, null, source, null, active);
+
+        Assert.IsType<ConflictObjectResult>((await api.Update(ids["BACH"], Dto("غيره", true), default)).Result);
+        Assert.IsType<ConflictObjectResult>(await api.Delete(ids["BACH"], default));
+        Assert.IsType<ConflictObjectResult>((await api.Update(ids["SEC"], Dto("ثانوية", false), default)).Result);
+        Assert.IsType<ConflictObjectResult>(await api.Delete(ids["SEC"], default));
+        Assert.IsType<OkObjectResult>((await api.Update(ids["SEC"], Dto("الثانوية", true), default)).Result);
+        Assert.IsType<NoContentResult>(await api.Delete(ids["FREE"], default));
+        Assert.IsType<NotFoundResult>(await api.Delete(Guid.NewGuid(), default));
+
+        db.ChangeTracker.Clear();
+        Assert.Equal([("BACH", "إجازة", true), ("FREE", "غير مستعمل", false), ("SEC", "الثانوية", true)],
+            (await db.ReferenceCatalogEntries.OrderBy(e => e.Code).ToListAsync()).Select(e => (e.Code, e.NameAr, e.IsActive)));
     }
 }

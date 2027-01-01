@@ -227,6 +227,7 @@ public sealed class Ux085TypedCodeTests : IAsyncLifetime
         Assert.Equal((course, "دورة السلامة المهنية"), (saved.QualificationCode, saved.Title));
         Assert.Equal(QualificationCodeText.Course, QualificationCodeText.Of(saved.QualificationCode, new Dictionary<string, string>()));
         Assert.Equal("إجازة جامعية (UNI)", QualificationCodeText.Of("UNI", new Dictionary<string, string> { ["UNI"] = "إجازة جامعية" }));
+        Assert.Equal("قيمة قديمة (OLD)", QualificationCodeText.Of("OLD", new Dictionary<string, string> { ["UNI"] = "إجازة جامعية" }));
     }
 
     // ---- A manual deduction's type ---------------------------------------------------------------------------------------------------------
@@ -237,6 +238,8 @@ public sealed class Ux085TypedCodeTests : IAsyncLifetime
         new() { Code = "INS", NameAr = "تأمينات اجتماعية", IsStatutory = true },
         // A type under one of the system's words: never offered, whatever it is called.
         new() { Code = "REC", NameAr = "correctionrecovery" },
+        // Nor one that reads like the system's own in every list.
+        new() { Code = "ADV", NameAr = "استرداد سلفة" },
     ];
 
     [Fact]

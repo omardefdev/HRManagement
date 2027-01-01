@@ -132,4 +132,33 @@ public sealed class Ux085CourseListTests
         Assert.Equal(["دورة K5 (K5)"], Assert.IsAssignableFrom<IReadOnlyList<string>>(page.ViewData["CourseNames"]));
         Assert.Equal(1, await _db.TrainingEnrollments.CountAsync(e => e.Status == EnrollmentStatus.Enrolled));
     }
+
+    [Fact]
+    public async Task Names_typed_before_the_list_existed_are_shown_as_old_values_and_stay_until_the_courses_are_chosen()
+    {
+        var course = await CourseAsync("K7");
+        var plan = new TrainingPlan { Year = 2027, PlannedCourses = """["السلامة المهنية"]""" };
+        var code = new QualificationCode { Code = "Q7", TitleAr = "تأهيل", RequiredCourses = $"""["{course}","إسعاف أولي",{"{"}"nominationId":"{Guid.NewGuid()}"{"}"}]""" };
+        _db.AddRange(plan, code);
+        await _db.SaveChangesAsync();
+        var (names, mixed) = (plan.PlannedCourses, code.RequiredCourses);
+
+        // The page prints what somebody wrote; a row without a name may hold the ids of people, so only its place is said.
+        Assert.Equal(["السلامة المهنية — قيمة قديمة"], await CourseChoices.NamesAsync(_db, names));
+        Assert.Equal(["دورة K7 (K7)", "إسعاف أولي — قيمة قديمة", "بلا اسم — قيمة قديمة"], await CourseChoices.NamesAsync(_db, mixed));
+        var form = Assert.IsType<ViewResult>(await Controller(new TrainingPlansController(_db)).Edit(plan.Id));
+        Assert.Equal(["السلامة المهنية"], Assert.IsAssignableFrom<IReadOnlyList<string>>(form.ViewData["OldCourses"]));
+
+        // Another field is changed and the courses are left alone.
+        Assert.IsType<RedirectToActionResult>(await Controller(new TrainingPlansController(_db)).Edit(plan.Id, new TrainingPlanInput { Year = 2028 }));
+        Assert.Equal((2028, names), (plan.Year, plan.PlannedCourses));
+        await Controller(new QualificationCodesController(_db)).Edit(code.Id, new QualificationCodeInput { Code = "Q7", TitleAr = "تأهيل آخر", RequiredCourseIds = [course] });
+        Assert.Equal(("تأهيل آخر", mixed), (code.TitleAr, code.RequiredCourses));
+
+        // The right ones take their place, and a list without an old name may be emptied as before.
+        await Controller(new TrainingPlansController(_db)).Edit(plan.Id, new TrainingPlanInput { Year = 2028, PlannedCourseIds = [course] });
+        Assert.Equal(TrainingCourseList.Write([course]), plan.PlannedCourses);
+        await Controller(new TrainingPlansController(_db)).Edit(plan.Id, new TrainingPlanInput { Year = 2028 });
+        Assert.Null(plan.PlannedCourses);
+    }
 }

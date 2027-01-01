@@ -27,8 +27,9 @@ public class TrainingPlansController(TrainingDbContext db) : Controller
             ModelState.AddModelError(nameof(TrainingPlanInput.PlannedCourseIds), $"الدورات المخطط لها: {refusal}");
     }
 
-    private async Task<IActionResult> FormAsync(TrainingPlanInput input, Guid? id = null)
+    private async Task<IActionResult> FormAsync(TrainingPlanInput input, Guid? id = null, string? stored = null)
     {
+        ViewBag.OldCourses = TrainingCourseList.Unread(stored);
         ViewData["Id"] = id;
         ViewBag.Courses = await CourseChoices.OptionsAsync(db, input.PlannedCourseIds);
         return View(input);
@@ -71,7 +72,7 @@ public class TrainingPlansController(TrainingDbContext db) : Controller
         var p = await db.TrainingPlans.FindAsync(id);
         if (p == null) return NotFound();
         if (p.ApprovedAt != null) { TempData["Error"] = "لا يمكن تعديل خطة معتمدة"; return RedirectToAction(nameof(Details), new { id }); }
-        return await FormAsync(TrainingPlanInput.From(p), id);
+        return await FormAsync(TrainingPlanInput.From(p), id, p.PlannedCourses);
     }
 
     [Authorize(Policy = HrManagementPolicies.HrTrainingWrite)]
@@ -83,7 +84,7 @@ public class TrainingPlansController(TrainingDbContext db) : Controller
         if (p == null) return NotFound();
         if (p.ApprovedAt != null) { TempData["Error"] = "لا يمكن تعديل خطة معتمدة"; return RedirectToAction(nameof(Details), new { id }); }
         await RefuseCoursesAsync(input, p.PlannedCourses);
-        if (!ModelState.IsValid) return await FormAsync(input, id);
+        if (!ModelState.IsValid) return await FormAsync(input, id, p.PlannedCourses);
         var actor = TrainingActor.Id(User);
         if (actor is null) return Forbid();
         input.ApplyTo(p);
@@ -125,8 +126,9 @@ public class QualificationCodesController(TrainingDbContext db) : Controller
             ModelState.AddModelError(nameof(QualificationCodeInput.RequiredCourseIds), $"الدورات المطلوبة: {refusal}");
     }
 
-    private async Task<IActionResult> FormAsync(QualificationCodeInput input, Guid? id = null)
+    private async Task<IActionResult> FormAsync(QualificationCodeInput input, Guid? id = null, string? stored = null)
     {
+        ViewBag.OldCourses = TrainingCourseList.Unread(stored);
         ViewData["Id"] = id;
         ViewBag.Courses = await CourseChoices.OptionsAsync(db, input.RequiredCourseIds);
         return View(input);
@@ -165,7 +167,7 @@ public class QualificationCodesController(TrainingDbContext db) : Controller
         var q = await db.QualificationCodes.FindAsync(id);
         if (q == null) return NotFound();
         if (q.ArchivedAt is not null) { TempData["Error"] = TrainingArchive.NotEditable; return RedirectToAction(nameof(Details), new { id }); }
-        return await FormAsync(QualificationCodeInput.From(q), id);
+        return await FormAsync(QualificationCodeInput.From(q), id, q.RequiredCourses);
     }
 
     [Authorize(Policy = HrManagementPolicies.HrTrainingWrite)]
@@ -177,7 +179,7 @@ public class QualificationCodesController(TrainingDbContext db) : Controller
         if (q == null) return NotFound();
         if (q.ArchivedAt is not null) { TempData["Error"] = TrainingArchive.NotEditable; return RedirectToAction(nameof(Details), new { id }); }
         await RefuseCoursesAsync(input, q.RequiredCourses);
-        if (!ModelState.IsValid) return await FormAsync(input, id);
+        if (!ModelState.IsValid) return await FormAsync(input, id, q.RequiredCourses);
         input.ApplyTo(q);
         await db.SaveChangesAsync();
         TempData["Success"] = "تم تحديث رمز التأهيل";

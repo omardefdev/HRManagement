@@ -34,6 +34,8 @@ public partial class AcUx85GuardedInputTests
     private const string Training = "a-training";
     private const string CardOfficer = "a-idcard";
     private const string Directory = "a-directory-maker";
+    /// <summary>Deletes a record a scenario made: nobody else may.</summary>
+    private const string Administrator = "a-directory-checker";
     private const string BranchManager = "a-homs-mgr";
     private const string BranchStore = "br1-mgr";
     private const string ManagementApprover = "a-management-approver";
@@ -121,7 +123,7 @@ public partial class AcUx85GuardedInputTests
     public async Task Ac85a_Every_converted_field_is_picked_saved_and_shown_by_its_name()
     {
         var s = await StartAsync("85a", "Every converted form: the field is a picker, its own address offers the value, the form saves it, the row holds it and the page shows its name; one form of each kind of picker by the keyboard in Chromium",
-            Central, ContractsMaker, Movements, ComplianceUser, PayrollProcessor, PayrollApprover, It, Logistics, LogisticsChecker, Training, CardOfficer, Directory, BranchStore, ManagementApprover);
+            Central, ContractsMaker, Movements, ComplianceUser, PayrollProcessor, PayrollApprover, It, Logistics, LogisticsChecker, Training, CardOfficer, Directory, Administrator, BranchStore, ManagementApprover);
         using var stage = await Stage.OpenAsync(s);
         s.Before(new { forms = Forms.Count });
 
@@ -183,7 +185,7 @@ public partial class AcUx85GuardedInputTests
             "The exception of a sanction is neither a list nor said to be none.");
         foreach (var (persona, path, field) in new[]
                  {
-                     (Central, "ui/hr-core/Delegations", "principalEmployeeId"), (Central, "ui/hr-core/Delegations", "delegateEmployeeId"),
+                     (Administrator, "ui/hr-core/Delegations", "principalEmployeeId"), (Administrator, "ui/hr-core/Delegations", "delegateEmployeeId"),
                      (Central, "ui/hr-core/Delegations", "entityTypeScope"), (ContractsMaker, "ui/hr-contracts/CommencementRecords", "contractId"),
                      (PayrollProcessor, "ui/payroll/DeductionRecords", "deductionType"), (Central, "ui/hr-core/StatusHistory", "status"),
                      (Central, "ui/hr-core/WorkInbox", "entityType"), (Central, $"ui/hr-core/EmploymentRecords/Create?employeeId={stage.Worker:D}", "Status"),
@@ -237,12 +239,12 @@ public partial class AcUx85GuardedInputTests
         PickedForm Row(string key) => Forms.Single(f => f.Key == key);
         var besides = new List<string>();
 
-        // An assignee that cannot be read leaves the one the ticket has.
-        var ticket = await Row("ticket-assignee").Make(stage);
-        await stage.MakeAsync(It, "assign", ticket.Page, ticket.Action, [.. ticket.Fields.Select(f => (f.Key, f.Value)), ("assignedTo", $"{stage.Worker:D}")]);
-        besides.Add(await RefusedAsync("unreadable-assignee", It, ticket with { Before = $"{stage.Worker:D}" }, "assignedTo", "ليس معرّفاً", "المسند إليه"));
+        // An assignee that cannot be read leaves the one the case has.
+        var assigned = await Row("case-assign").Make(stage);
+        await stage.MakeAsync(ComplianceUser, "assign", assigned.Page, assigned.Action, ("assignedTo", $"{stage.Worker:D}"));
+        besides.Add(await RefusedAsync("unreadable-assignee", ComplianceUser, assigned with { Before = $"{stage.Worker:D}" }, "assignedTo", "ليس معرّفاً", "المسند إليه"));
 
-        foreach (var word in new[] { "AdvanceRecovery", "CorrectionRecovery", "DisciplinaryDeduction", "UnpaidLeave" })
+        foreach (var word in new[] { "AdvanceRecovery", "AdvanceFinalRecovery", "CorrectionRecovery", "DisciplinaryDeduction", "UnpaidLeave" })
             besides.Add(await RefusedAsync($"deduction-{word}", PayrollProcessor, await Row("deduction-type").Make(stage), "DeductionType", word, "نوع الخصم"));
 
         besides.Add(await RefusedAsync("transfer-from-another-unit", Movements, await Row("transfer-source").Make(stage), "FromOrgUnitId", $"{stage.OtherUnit:D}", "الوحدة المصدر: ليست هذه وحدة الموظف الحالية."));
@@ -293,8 +295,9 @@ public partial class AcUx85GuardedInputTests
             await DecidedAsync("scale-delete", $"ui/payroll/SalaryScales/Delete/{scale:D}", $"ui/payroll/SalaryScales/Delete/{scale:D}", ("Id", $"{scale:D}"));
         }
 
-        Assert.Equal("0", await Db(PayrollDb, $"SELECT count(*) FROM \"SalaryScales\" WHERE \"Id\"='{scale:D}';"));
-        return new { made = true, removed = true };
+        var left = await Db(PayrollDb, $"SELECT count(*) FROM \"SalaryScales\" WHERE \"Id\"='{scale:D}';");
+        Assert.Equal("0", left);
+        return new { scale, left };
     }
 
     private static async Task<object> EmployeeFormAsync(Stage s)
@@ -422,13 +425,14 @@ public partial class AcUx85GuardedInputTests
             var found = await OffersByNameOfAsync(Central, persona, stage.Worker);
             Assert.False(found, $"{persona} finds an employee of another branch.");
             var answer = await (await stage.As(persona)).PostAsync($"85e-{persona}", open.Page, open.Action, With(open.Fields, field, $"{stage.Worker:D}"));
-            Assert.True(answer.Status == HttpStatusCode.Forbidden || Refusals(answer.Html).Length > 0, $"{persona}: the post answered {(int)answer.Status} without a refusal.");
+            // An id outside the reach is «not found», as every key of the scope's filter.
+            Assert.True(answer.Status is HttpStatusCode.Forbidden or HttpStatusCode.NotFound || Refusals(answer.Html).Length > 0, $"{persona}: the post answered {(int)answer.Status} without a refusal.");
             Assert.Equal(open.Before, await open.Stored());
             return new { persona, field, foundByName = found, single = (int)single, posted = (int)answer.Status };
         }
 
         static Task<Guid> OfBranchAsync(string persona) => Id(CoreDb,
-            $"SELECT e.\"Id\" FROM \"Employees\" e WHERE e.\"TenantId\"='{TenantA}' AND e.\"CurrentStatus\"=0 AND e.\"PrimaryOrgUnitId\"='{AcceptanceHarness.RequirePersona(persona).ScopeOrgUnitId}' ORDER BY e.\"NationalId\", e.\"Id\" LIMIT 1;",
+            $"SELECT e.\"Id\" FROM \"Employees\" e WHERE e.\"TenantId\"='{TenantA}' AND e.\"CurrentStatus\"=0 AND e.\"PrimaryOrgUnitId\" IN (SELECT \"Id\" FROM \"OrgUnits\" WHERE \"MaterializedPath\" LIKE '%/{AcceptanceHarness.RequirePersona(persona).ScopeOrgUnitId}/%') ORDER BY e.\"NationalId\", e.\"Id\" LIMIT 1;",
             $"an employee of {persona}'s branch");
 
         var visit = await Forms.Single(f => f.Key == "inspection-leader").Make(stage);
@@ -534,10 +538,10 @@ public partial class AcUx85GuardedInputTests
 
         s.Checks(new
         {
-            unknown = new { listed = true, form = onForm.Contains("قيمة قديمة", StringComparison.Ordinal), asItIs = (int)asItIs.Status, chosen = "BACH" },
+            unknown = new { listed = list.Says("قيمة قديمة (Q-01)"), form = onForm.Contains("قيمة قديمة", StringComparison.Ordinal), asItIs = (int)asItIs.Status, kept = afterRefusal, chosen = await CodeOf(old.Id) },
             ended = new { kept = (int)unchanged.Status },
-            leaversDevice = new { edited = (int)edited.Status, holderKept = true },
-            added = new { code = "Q-02", saved = (int)carried.Status, stopRefusedWhileCarried = true },
+            leaversDevice = new { edited = (int)edited.Status, holderKept = held.StartsWith(device[1], StringComparison.OrdinalIgnoreCase) },
+            added = new { code = carriedCode, saved = (int)carried.Status, stopped = await Core($"SELECT (NOT \"IsActive\")::text FROM \"ReferenceCatalogEntries\" WHERE \"Id\"='{added:D}';") },
         });
         s.Steps("""
             1. A qualification of the seed with Q-01: its list and its form say «قيمة قديمة»; saved as it is, it is refused by the field's name; with BACH chosen it is saved.

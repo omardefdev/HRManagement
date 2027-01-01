@@ -7,7 +7,12 @@
             <div class="mb-3"><label asp-for="Code" class="form-label"></label><input asp-for="Code" class="form-control" /><span asp-validation-for="Code" class="text-danger"></span></div>
             <div class="mb-3"><label asp-for="TitleAr" class="form-label"></label><input asp-for="TitleAr" class="form-control" /><span asp-validation-for="TitleAr" class="text-danger"></span></div>
             <div class="mb-3"><label asp-for="TitleEn" class="form-label"></label><input asp-for="TitleEn" class="form-control" /><span asp-validation-for="TitleEn" class="text-danger"></span></div>
-            <div class="mb-3"><label asp-for="RequiredCourseIds" class="form-label"></label><select asp-for="RequiredCourseIds" asp-items="ViewBag.Courses" multiple class="form-select" data-hr-picker="select" data-placeholder="ابحث عن دورة..."></select><span asp-validation-for="RequiredCourseIds" class="text-danger"></span></div>
+            <div class="mb-3"><label asp-for="RequiredCourseIds" class="form-label"></label><select asp-for="RequiredCourseIds" asp-items="ViewBag.Courses" multiple class="form-select" data-hr-picker="select" data-placeholder="ابحث عن دورة..."></select><span asp-validation-for="RequiredCourseIds" class="text-danger"></span>
+                @if (ViewBag.OldCourses is IReadOnlyList<string> { Count: > 0 } oldCourses)
+                {
+                    <div class="form-text" data-old-courses>قيمة قديمة: @string.Join("، ", oldCourses). اختر الدورات من القائمة لتحل محلها، أو اترك الحقل كما هو لتبقى.</div>
+                }
+            </div>
         </div>
         <div class="card-footer"><button type="submit" class="btn btn-primary">حفظ</button> <a asp-action="Details" asp-route-id="@ViewData["Id"]" class="btn btn-secondary">إلغاء</a></div>
     </form>

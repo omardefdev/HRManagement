@@ -176,7 +176,10 @@ one section per plan, for PLAN-83 to do once for the wave.
    of Payroll and HR.Training may render without their module's own assets.
 8. **Dates in the reference pickers and in Payroll's check** (PLAN-85): an entry whose end date has passed is still offered, and Payroll's
    check reads «active», not «effective today».
+   **Done by PLAN-85:** a code is offered and accepted inside its dates only, in the pickers, in the import's template and in Payroll's check.
 9. **G-COD-14**: an agency that adds one code of a kind stops seeing the national entries of that kind.
+   **Done by PLAN-85 on the reference's page:** the national rows are copied with the agency's first own code, in one transaction (the API's own
+   `POST` is § PLAN-85, item 10).
 
 ## PLAN-81 — an archive that can be trusted and searched (ARC-A)
 
@@ -220,3 +223,30 @@ one section per plan, for PLAN-83 to do once for the wave.
    **Done on 2027-01-01:** the owner approved the rules as built, and the rows are written.
 8. **The evidence lines of the plan's cards** in `docs/completion-backlog/`, naming AC-OPS-82 and the PR's run.
 9. **A second agency on one installation** (tenancy at G3): the first setup is for the one agency of the deployment (D-OPS-3).
+
+## PLAN-85 — guarded input: nothing typed that can be chosen (UX-C)
+
+1. **The older server checks** (PLAN-36..82) and **the picture's baseline and comparison** after PLAN-85's deploy: PLAN-85 ran only its own checks
+   (`AcUx85VpsChecks.cs`) and the smoke.
+2. **A browser journey of the forms as each role.** AC-UX-85 drives one form of each kind of picker by the keyboard in Chromium; the others are read as
+   markup and posted over HTTP.
+3. **The ninety older pickers of employees and units.** Their forms check the caller's branch and not that the record exists or is in force. Declaring
+   them makes each of their saves wait for HR.Core's answer.
+4. **An upload needs the role `file-storage`** (SEC-003): the proof of representation on a disciplinary action and the receipt of a card are now an
+   upload where an id was typed, so the officer who fills them needs it.
+5. **The bank's name is typed** for an IBAN whose bank nobody defined; **an `sku`** that the store has never held is typed; **a supply order's
+   requester** is a login shown as an employee.
+6. **Text areas where people write JSON:** a distribution plan's positions, a salary scale's permissions, vital signs, a family's members and their like.
+7. **The rows of D-85-1, D-85-2 and D-85-3** in `docs/OWNER_DECISIONS_REGISTER.md`, after the owner's word on the rules as built
+   (`reports/plan85-final-report.md`). The plans' package (the plan file, UX-005, the coding study) was not in the tree, so the «الحالة» of G-UX-17
+   and G-COD-14 was not written.
+8. **A grade that a competition's line, a plan's goal or an offer carries is not counted** when somebody stops it on the reference's page: the count is
+   the one of before PLAN-85 (the catalogue of jobs).
+9. **Several agencies on one server** (D-OPS-3): the national rows are the default agency's own, so that agency can stop a code that another agency,
+   with no code of its own of that kind, still reads.
+10. **The reference's API adds an agency's first code without copying the national rows** (`POST api/reference-data`); the page does. It refuses, as
+    the page does, a change of a national row and the stop of a code in use.
+11. **A requisition's form offers no position when none is funded for its budget year.** On the demo every position is of 2026, so a requisition of
+    2027 finds none until the year's positions are made.
+12. **The reference to a position on old employment records:** the demo's 647 records carry a position's code that names no funded position; each is
+    marked as an old value and stays while nobody changes it.

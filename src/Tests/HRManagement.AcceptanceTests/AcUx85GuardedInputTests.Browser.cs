@@ -6,6 +6,8 @@ using Microsoft.Playwright;
 namespace HRManagement.AcceptanceTests;
 
 /// <summary>PLAN-85: what only a browser shows — a picker typed into and chosen from with the keyboard, and one that follows another field.</summary>
+[Trait("Plan", "85")]
+[Trait("Wave", "2A")]
 public partial class AcUx85GuardedInputTests
 {
     /// <summary>One Chromium per scenario; each person's session state is a temporary file, deleted at the end.</summary>
@@ -103,7 +105,7 @@ public partial class AcUx85GuardedInputTests
             }
 
             await page.Keyboard.TypeAsync(letters, new() { Delay = 30 });
-            await UntilAsync($"ts.lastValue === {JsonSerializer.Serialize(letters)} && !ts.loading && ts.dropdown_content.querySelector('.option[data-value]:not([data-value=\"\"])')", "the search found nothing");
+            await UntilAsync($"ts.lastValue === {JsonSerializer.Serialize(letters)} && !ts.refreshTimeout && !ts.loading && ts.dropdown_content.querySelector('.option[data-value]:not([data-value=\"\"])')", "the search found nothing");
             // The answer replaces the first matches; the list stands still before the arrows are pressed.
             await page.WaitForTimeoutAsync(500);
             var offered = JsonSerializer.Deserialize<List<string>>(await ReadAsync<string>("JSON.stringify([...ts.dropdown_content.querySelectorAll('.option[data-value]')].map(o => o.getAttribute('data-value')).filter(v => v))"))!;
@@ -123,13 +125,12 @@ public partial class AcUx85GuardedInputTests
 
     private static async Task WaitAsync(IPage page, string function, object argument, string what)
     {
-        try
+        // Polled from here: WaitForFunction evaluates a string in the page, which the enforced policy refuses (no 'unsafe-eval').
+        for (var deadline = DateTime.UtcNow.AddSeconds(15); ; await page.WaitForTimeoutAsync(150))
         {
-            await page.WaitForFunctionAsync(function, argument, new() { Timeout = 15_000 });
-        }
-        catch (TimeoutException)
-        {
-            Assert.Fail(what);
+            if (await page.EvaluateAsync<bool>(function, argument))
+                return;
+            Assert.True(DateTime.UtcNow < deadline, what);
         }
     }
 
