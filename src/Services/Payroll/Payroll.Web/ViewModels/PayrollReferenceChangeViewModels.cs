@@ -1,3 +1,4 @@
+using HRManagement.SharedKernel.Input;
 using System.ComponentModel.DataAnnotations;
 using HRManagement.ServiceDefaults.Localization;
 using Microsoft.AspNetCore.Mvc;
@@ -42,6 +43,7 @@ public sealed class SalaryScaleChangeViewModel : PayrollReferenceChangeFieldsVie
 
     [DataType(DataType.Date)]
     [Display(Name = "ساري إلى")]
+    [HrDateNotBefore(nameof(EffectiveFrom))]
     public DateOnly? EffectiveTo { get; set; }
 
     [Display(Name = "فعّال")]

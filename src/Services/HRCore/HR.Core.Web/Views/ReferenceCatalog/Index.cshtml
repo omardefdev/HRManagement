@@ -13,14 +13,13 @@
     </div>
     <div class="card-body border-bottom">
         <ul class="nav nav-pills mb-3">
-            <li class="nav-item">
-                <a class="nav-link @(Model.Kind == CatalogKind.Grade ? "active" : "")"
-                   asp-action="Index" asp-route-kind="Grade">الدرجات</a>
-            </li>
-            <li class="nav-item">
-                <a class="nav-link @(Model.Kind == CatalogKind.JobClassification ? "active" : "")"
-                   asp-action="Index" asp-route-kind="JobClassification">التصنيفات الوظيفية</a>
-            </li>
+            @foreach (var kind in ReferenceCatalogKinds.Managed)
+            {
+                <li class="nav-item">
+                    <a class="nav-link @(Model.Kind == kind ? "active" : "")"
+                       asp-action="Index" asp-route-kind="@kind">@ReferenceCatalogKinds.Plural(kind)</a>
+                </li>
+            }
         </ul>
         @if (Model.Kind == CatalogKind.Grade && Model.UnreferencedGrades.Any())
         {
@@ -36,6 +35,26 @@
                             @if (Model.CanAddCode)
                             {
                                 <a asp-action="Create" asp-route-kind="Grade" asp-route-code="@used.Code" class="btn btn-sm btn-outline-primary">إضافة رمز</a>
+                            }
+                        </li>
+                    }
+                </ul>
+            </div>
+        }
+        @if (Model.Kind == CatalogKind.Qualification && Model.UnreferencedQualifications.Any())
+        {
+            <div class="alert alert-warning" data-hr-unreferenced-qualifications>
+                <h4 class="h6 mb-2"><i class="fas fa-triangle-exclamation"></i> رموز مستعملة غير معرّفة في المرجع</h4>
+                <p class="mb-2 small">رموز مؤهلات يحملها موظفون أو طلبات شواغر، ولا يقبلها التحقق عند حفظ مؤهل. إضافة الرمز هنا تصحّحه لكل من يحمله.</p>
+                <ul class="list-unstyled mb-0">
+                    @foreach (var used in Model.UnreferencedQualifications)
+                    {
+                        <li class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                            <strong>@used.Code</strong>
+                            <span class="text-muted small">موظفون: @used.EmployeeCount — طلبات شواغر: @used.RequisitionCount</span>
+                            @if (Model.CanAddCode)
+                            {
+                                <a asp-action="Create" asp-route-kind="Qualification" asp-route-code="@used.Code" class="btn btn-sm btn-outline-primary">إضافة رمز</a>
                             }
                         </li>
                     }

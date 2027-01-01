@@ -92,7 +92,7 @@ public class AdvanceRequestsController : Controller
         }
         catch (ValidationException ex)
         {
-            ModelState.AddModelError(string.Empty, SafeClientError.ForUser(ex));
+            ModelState.AddModelError(string.Empty, ex.Sentence());
             return View(vm);
         }
     }
@@ -131,7 +131,7 @@ public class AdvanceRequestsController : Controller
         }
         catch (ValidationException ex)
         {
-            ModelState.AddModelError(string.Empty, SafeClientError.ForUser(ex));
+            ModelState.AddModelError(string.Empty, ex.Sentence());
             return View(vm);
         }
     }

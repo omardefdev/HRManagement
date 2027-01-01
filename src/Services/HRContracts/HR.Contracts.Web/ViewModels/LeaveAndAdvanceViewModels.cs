@@ -1,3 +1,4 @@
+using HRManagement.SharedKernel.Input;
 using System.ComponentModel.DataAnnotations;
 using HR.Contracts.Domain.Enums;
 using HRManagement.SharedKernel.Enums;
@@ -10,7 +11,7 @@ public class LeaveRequestViewModel
 {
     public Guid? Id { get; set; }
 
-    [Display(Name = "معرّف الموظف")]
+    [Display(Name = "الموظف")]
     [Required]
     public Guid EmployeeId { get; set; }
 
@@ -25,6 +26,7 @@ public class LeaveRequestViewModel
     [Display(Name = "تاريخ النهاية")]
     [Required]
     [DataType(DataType.Date)]
+    [HrDateNotBefore(nameof(StartDate))]
     public DateOnly EndDate { get; set; }
 
     [Display(Name = "عدد الأيام")]
@@ -51,7 +53,7 @@ public class AdvanceRequestViewModel
 {
     public Guid? Id { get; set; }
 
-    [Display(Name = "معرّف الموظف")]
+    [Display(Name = "الموظف")]
     [Required]
     public Guid EmployeeId { get; set; }
 

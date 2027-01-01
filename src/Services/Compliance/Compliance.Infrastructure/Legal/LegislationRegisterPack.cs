@@ -3,7 +3,10 @@ using System.Text.Json;
 namespace Compliance.Infrastructure.Legal;
 
 /// <summary>One source of the SYR-001 legislation register as Compliance reads it: its id, its status and its certified text's hash.</summary>
-public sealed record LegislationSourceEntry(string LegalSourceId, string Status, string? CertifiedTextHash, string TitleAr);
+public sealed record LegislationSourceEntry(string LegalSourceId, string Status, string? CertifiedTextHash, string TitleAr)
+{
+    public bool IsActive => string.Equals(Status, "active", StringComparison.OrdinalIgnoreCase);
+}
 
 /// <summary>
 /// PLAN-76 (P-5): the SYR-001 legislation register as HR.Core seeds it (<c>docs/syr/legislation-register.json</c>, shipped with this service as
@@ -13,6 +16,9 @@ public sealed record LegislationSourceEntry(string LegalSourceId, string Status,
 public interface ILegislationRegister
 {
     LegislationSourceEntry? Find(string? legalSourceId);
+
+    /// <summary>PLAN-85 (P-7): the sources in force, by title: what a sanction's form offers and accepts.</summary>
+    IReadOnlyList<LegislationSourceEntry> Active();
 }
 
 public sealed class LegislationRegisterPack : ILegislationRegister
@@ -25,6 +31,9 @@ public sealed class LegislationRegisterPack : ILegislationRegister
 
     public LegislationSourceEntry? Find(string? legalSourceId) =>
         !string.IsNullOrWhiteSpace(legalSourceId) && _sources.TryGetValue(legalSourceId.Trim(), out var entry) ? entry : null;
+
+    public IReadOnlyList<LegislationSourceEntry> Active() =>
+        [.. _sources.Values.Where(s => s.IsActive).OrderBy(s => s.TitleAr, StringComparer.Ordinal)];
 
     /// <summary>The shipped copy, else (in a source tree: tests, development) the repository's file found walking up; none → an error at start.</summary>
     public static LegislationRegisterPack Load(string? baseDirectory = null)

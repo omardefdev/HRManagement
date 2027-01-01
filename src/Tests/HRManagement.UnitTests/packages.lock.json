@@ -802,6 +802,19 @@
           "SQLitePCLRaw.bundle_e_sqlite3": "[2.1.12, )"
         }
       },
+      "hr.training.web": {
+        "type": "Project",
+        "dependencies": {
+          "HR.Training.Domain": "[1.0.0, )",
+          "HR.Training.Infrastructure": "[1.0.0, )",
+          "HRManagement.MessageContracts": "[1.0.0, )",
+          "HRManagement.ServiceDefaults": "[1.0.0, )",
+          "HRManagement.SharedKernel": "[1.0.0, )",
+          "HRManagement.Web.Shared": "[1.0.0, )",
+          "MassTransit": "[8.5.10, )",
+          "SQLitePCLRaw.bundle_e_sqlite3": "[2.1.12, )"
+        }
+      },
       "hrmanagement.documents.excel": {
         "type": "Project",
         "dependencies": {

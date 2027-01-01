@@ -345,7 +345,7 @@ services:
       Services__AuthDirectory__BaseUrl: http://auth-directory-web:8080
       ServiceIdentity__ClientId: svc-it-infra
       ServiceIdentity__ClientSecret: ${SVC_IT_INFRA_CLIENT_SECRET:-dev-svc-secret-local-only}
-      ServiceIdentity__Scope: hr-core.workflow directory.sync
+      ServiceIdentity__Scope: hr-core.workflow directory.sync hr-core.lookup
     depends_on:
       postgresql:
         condition: service_healthy

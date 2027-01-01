@@ -3,7 +3,9 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using HR.Core.Domain.Services;
 using HR.Core.Infrastructure.Data;
+using HR.Core.Infrastructure.Services.MasterData;
 using HRManagement.ServiceDefaults;
+using HRManagement.ServiceDefaults.Localization;
 using HRManagement.SharedKernel.MasterData;
 using HRManagement.SharedKernel.ViewModels;
 
@@ -17,8 +19,9 @@ namespace HR.Core.Web.Controllers;
 public class ReferenceDataController : ControllerBase
 {
     private readonly HRCoreDbContext _db;
+    private readonly IReferenceCatalogAdminService _admin;
 
-    public ReferenceDataController(HRCoreDbContext db) => _db = db;
+    public ReferenceDataController(HRCoreDbContext db, IReferenceCatalogAdminService admin) => (_db, _admin) = (db, admin);
 
     public sealed record CatalogEntryDto(
         Guid Id, string CatalogKind, string Code,
@@ -133,7 +136,7 @@ public class ReferenceDataController : ControllerBase
         const int maxChain = 10;
         for (var i = 0; i < maxChain && current != null; i++)
         {
-            var expired = current.ValidTo.HasValue && current.ValidTo.Value < asOf;
+            var expired = current.ValidTo is { } last && DateOnly.FromDateTime(last) < HrLocalTime.DayOf(asOf);
             if (!expired || string.IsNullOrEmpty(current.ReplacedByCode))
                 break;
 
@@ -190,6 +193,7 @@ public class ReferenceDataController : ControllerBase
     {
         var entry = await _db.ReferenceCatalogEntries.FindAsync([id], ct);
         if (entry is null) return NotFound();
+        if (await RefusalAsync(entry, stops: entry.IsActive && !dto.IsActive, ct) is { } refusal) return refusal;
 
         entry.NameAr = dto.NameAr;
         entry.NameEn = dto.NameEn;
@@ -213,10 +217,21 @@ public class ReferenceDataController : ControllerBase
     {
         var entry = await _db.ReferenceCatalogEntries.FindAsync([id], ct);
         if (entry is null) return NotFound();
+        if (await RefusalAsync(entry, stops: entry.IsActive, ct) is { } refusal) return refusal;
 
         entry.IsActive = false;
         await _db.SaveChangesAsync(ct);
         return NoContent();
+    }
+
+    /// <summary>PLAN-85 (P-9): the page's two rules hold here too: a national row is not changed, and a code in use is not stopped.</summary>
+    private async Task<ActionResult?> RefusalAsync(ReferenceCatalogEntry entry, bool stops, CancellationToken ct)
+    {
+        if (!_admin.CanMutate(entry))
+            return Conflict("لا يمكن تعديل سجل المرجع الوطني (المنصة).");
+        return stops && (await _admin.AnalyzeImpactAsync(entry.Id, ct)).Any(i => i.AffectedCount > 0)
+            ? Conflict("لا يمكن التعطيل — السجل مستخدم. لإنهاء العمل به حدّد «صالح حتى».")
+            : null;
     }
 
     // GET api/reference-data/{id}/impact
@@ -230,17 +245,8 @@ public class ReferenceDataController : ControllerBase
             .FirstOrDefaultAsync(e => e.Id == id, ct);
         if (entry is null) return NotFound();
 
-        Task<int> CountByCode(string entity, string code, CancellationToken c) => entity switch
-        {
-            "JobCatalogEntry.GradeCode" => _db.JobCatalogEntries.CountAsync(e => e.GradeCode == code, c),
-            "JobCatalogEntry.OccupationalGroup" => _db.JobCatalogEntries.CountAsync(
-                e => e.OccupationalGroup == code, c),
-            "EmploymentRecord" => _db.EmploymentRecords.CountAsync(r => r.JobClassificationCode == code, c),
-            "CareerPathStep" => _db.CareerPathSteps.CountAsync(s => s.JobClassificationCode == code, c),
-            _ => Task.FromResult(0)
-        };
-
-        var results = await ReferenceImpactAnalyzer.AnalyzeAsync(entry, CountByCode, ct);
+        var results = await ReferenceImpactAnalyzer.AnalyzeAsync(
+            entry, (entity, code, c) => ReferenceUsageCounter.CountAsync(_db, entity, code, c), ct);
         return Ok(results.Select(r => new ImpactResultDto(r.Entity, r.AffectedCount)).ToList());
     }
 

@@ -3,7 +3,7 @@
     <div class="card-header"><h3 class="card-title"><i class="fas fa-chart-bar"></i> ملخص شهري - @ViewBag.Month/@ViewBag.Year</h3></div>
     <div class="card-body">
         <form method="get" class="row g-2 mb-4">
-            <div class="col-auto"><input type="number" name="year" value="@ViewBag.Year" class="form-control form-control-sm" /></div>
+            <div class="col-auto"><input type="number" name="year" min="@HRManagement.SharedKernel.Input.HrYearAttribute.First" max="@HRManagement.SharedKernel.Input.HrYearAttribute.Last" value="@ViewBag.Year" class="form-control form-control-sm" /></div>
             <div class="col-auto"><input type="number" name="month" value="@ViewBag.Month" min="1" max="12" class="form-control form-control-sm" /></div>
             <div class="col-auto"><button type="submit" class="btn btn-outline-primary btn-sm"><i class="fas fa-search"></i> عرض</button></div>
         </form>

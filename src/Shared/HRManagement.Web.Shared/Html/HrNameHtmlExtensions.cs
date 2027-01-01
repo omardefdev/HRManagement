@@ -13,6 +13,7 @@ namespace HRManagement.Web.Shared.Html;
 /// knows the user. A value that is already a name is printed as it is.</item>
 /// <item><see cref="HrEmployeeName"/> and <see cref="HrOrgUnitName"/>: <c>[data-hr-employee-id]</c> and <c>[data-hr-org-unit-id]</c>, filled
 /// from HR.Core's lookups.</item>
+/// <item><see cref="HrPersonName"/> (PLAN-85, P-8): the person a form names, an employee; the rows written before hold a login's id.</item>
 /// <item><see cref="HrLegalName"/>: a regime or legislation code by its Arabic title, the code as secondary text.</item>
 /// </list>
 /// </summary>
@@ -43,6 +44,15 @@ public static partial class HrNameHtmlExtensions
     public static IHtmlContent HrEmployeeName(this IHtmlHelper html, Guid? employeeId, string missing = "—") =>
         employeeId is { } id && id != Guid.Empty
             ? new HtmlString($"<span data-hr-employee-id=\"{id:D}\">{LoadingAr}</span>")
+            : new HtmlString(WebUtility.HtmlEncode(missing));
+
+    /// <summary>
+    /// The person a form chose: an employee, by the employees' lookup; else, for a row written when the field took a login's id, the user of
+    /// that login; else «قيمة قديمة» with the id in a tooltip.
+    /// </summary>
+    public static IHtmlContent HrPersonName(this IHtmlHelper html, Guid? personId, string missing = "—") =>
+        personId is { } id && id != Guid.Empty
+            ? new HtmlString($"<span data-hr-person-id=\"{id:D}\">{LoadingAr}</span>")
             : new HtmlString(WebUtility.HtmlEncode(missing));
 
     public static IHtmlContent HrOrgUnitName(this IHtmlHelper html, Guid? orgUnitId, string missing = "—") =>

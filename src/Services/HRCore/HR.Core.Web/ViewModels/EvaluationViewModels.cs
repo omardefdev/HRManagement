@@ -1,3 +1,4 @@
+using HRManagement.SharedKernel.Input;
 using System.ComponentModel.DataAnnotations;
 using HRManagement.SharedKernel.ViewModels;
 using HR.Core.Domain.Entities;
@@ -23,6 +24,7 @@ public class EvaluationCreateViewModel
 
     [Display(Name = "السنة")]
     [Required(ErrorMessage = "السنة مطلوبة")]
+    [HrYear]
     public int Year { get; set; } = DateTime.Now.Year;
 
     [Display(Name = "الدرجة")]

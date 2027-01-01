@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using HRManagement.ServiceDefaults;
 using HRManagement.ServiceDefaults.Delegation;
+using HRManagement.ServiceDefaults.Input;
 using HRManagement.ServiceDefaults.Messaging;
 using MassTransit;
 using Microsoft.AspNetCore.Authorization;
@@ -124,11 +125,10 @@ public class TransferRequestsController : Controller
     public async Task<IActionResult> Create()
     {
         await LoadPayGradesAsync();
-        return View(new TransferRequest
+        return View(new TransferRequestForm
         {
             RequestDate = DateOnly.FromDateTime(DateTime.UtcNow),
-            EffectiveDate = DateOnly.FromDateTime(DateTime.UtcNow),
-            Status = ApprovalStatus.Pending
+            EffectiveDate = DateOnly.FromDateTime(DateTime.UtcNow)
         });
     }
 
@@ -138,10 +138,12 @@ public class TransferRequestsController : Controller
     public async Task<IActionResult> Create(TransferRequestForm form)
     {
         var model = form.ToEntity();
+        // PLAN-85 (P-10): the condition is the chosen change's own, from the answer that accepted it.
+        model.ConditionCode = this.PickedCondition(form, f => f.TargetLegalRegimeId);
         if (!ModelState.IsValid)
         {
             await LoadPayGradesAsync();
-            return View(model);
+            return View(form);
         }
         if (await EnsureOrgIdsAssignableAsync(model.FromOrgUnitId, model.ToOrgUnitId) is { } denied) return denied;
         if (model.EffectiveDate == default)
@@ -157,7 +159,7 @@ public class TransferRequestsController : Controller
         {
             ModelState.AddModelError(string.Empty, regimeError);
             await LoadPayGradesAsync();
-            return View(model);
+            return View(form);
         }
         _db.TransferRequests.Add(model);
         await _db.SaveChangesAsync();
@@ -215,7 +217,7 @@ public class TransferRequestsController : Controller
             return RedirectToAction(nameof(Details), new { id });
         }
         await LoadPayGradesAsync();
-        return View(t);
+        return View(TransferRequestForm.From(t));
     }
 
     [HttpPost]
@@ -234,14 +236,17 @@ public class TransferRequestsController : Controller
         if (!ModelState.IsValid)
         {
             await LoadPayGradesAsync();
-            return View(model.ToEntity(id));
+            return View(model);
         }
         if (await EnsureOrgIdsAssignableAsync(model.FromOrgUnitId, model.ToOrgUnitId) is { } orgDenied) return orgDenied;
 
-        // HR.Core's regime is read before the lock (for the edited employee when the request has none yet).
-        var regime = string.IsNullOrWhiteSpace(t.SourceLegalRegimeId)
+        // HR.Core's regime is read before the lock: for the edited employee when the request has none yet, and when it now names another
+        // employee (PLAN-85: the first one's regime is not his).
+        var regime = string.IsNullOrWhiteSpace(t.SourceLegalRegimeId) || t.EmployeeId != model.EmployeeId
             ? await SourceRegimeAsync(new TransferRequest { EmployeeId = model.EmployeeId })
             : t.SourceLegalRegimeId;
+        // PLAN-85 (P-10): the condition is the chosen change's own, from the answer that accepted it.
+        var condition = this.PickedCondition(model, f => f.TargetLegalRegimeId);
         // PLAN-72 (review): an edit of a pending request takes the employee's lock and re-checks that it is still pending, so an
         // approval and an edit serialize: an edit never changes the employee or the date of a request approved meanwhile.
         string? regimeError = null;
@@ -253,6 +258,8 @@ public class TransferRequestsController : Controller
                 current = await _db.TransferRequests.FirstOrDefaultAsync(x => x.Id == id, ct);
                 if (current is null || !TransferWorkflowRules.CanEdit(current))
                     return MovementPreparation.Stop("لا يمكن تعديل طلب غير معلّق");
+                if (string.IsNullOrWhiteSpace(current.SourceLegalRegimeId) || current.EmployeeId != model.EmployeeId)
+                    current.SourceLegalRegimeId = regime;
                 current.EmployeeId = model.EmployeeId;
                 current.FromOrgUnitId = model.FromOrgUnitId;
                 current.ToOrgUnitId = model.ToOrgUnitId;
@@ -260,12 +267,10 @@ public class TransferRequestsController : Controller
                 current.EffectiveDate = model.EffectiveDate == default ? current.EffectiveDate : model.EffectiveDate;
                 current.TargetLegalRegimeId = model.TargetLegalRegimeId;
                 current.TransitionDecisionRef = model.TransitionDecisionRef;
-                current.ConditionCode = model.ConditionCode;
+                current.ConditionCode = condition;
                 current.ConflictNotes = model.ConflictNotes;
                 // PLAN-73 (P-8): the target grade changes only while the request is pending, under the guard like any edit.
                 current.TargetPayGradeCode = TransferRequestForm.NormalizeGrade(model.TargetPayGradeCode);
-                if (string.IsNullOrWhiteSpace(current.SourceLegalRegimeId))
-                    current.SourceLegalRegimeId = regime;
                 regimeError = MovementRegimeValidationService.ValidateTransferRegimeFields(current);
                 return regimeError is null ? MovementPreparation.ProceedClosing() : MovementPreparation.Stop(regimeError);
             },
@@ -276,7 +281,7 @@ public class TransferRequestsController : Controller
         {
             TempData["Error"] = regimeError;
             await LoadPayGradesAsync();
-            return View(model.ToEntity(id));
+            return View(model);
         }
         await MovementDecisionUi.AnswerAsync(this, _db, outcome, "تم تحديث طلب النقل");
         return RedirectToAction(nameof(Details), new { id });

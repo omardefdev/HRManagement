@@ -1001,3 +1001,14 @@ button:focus:not(:focus-visible) {
 .hr-rule-effect { color: var(--sy-teal-dark); }
 .hr-technical-json pre { max-height: 18rem; overflow: auto; white-space: pre-wrap; }
 .hr-user-system { font-style: italic; color: var(--sy-gray); }
+
+/* PLAN-85 (P-4): a picker in which nothing is chosen says what to do, or that there is nothing to choose. The library counts the empty choice
+   as a chosen item and hides the sentence; an empty choice with words of its own keeps them. */
+.ts-wrapper.plugin-dropdown_input:not(.dropdown-active) .ts-control > .item[data-value=""]:empty { display: none; }
+.ts-wrapper.plugin-dropdown_input:not(.dropdown-active) .ts-control > .item[data-value=""]:empty ~ .items-placeholder { display: inline-block !important; }
+.ts-wrapper .items-placeholder::placeholder { color: #595f66; opacity: 1; }
+/* A closed picker's sentence is read, so it is not faded; the grey ground says that it is closed. */
+.ts-wrapper.single.disabled .ts-control { opacity: 1; }
+/* The library keeps the arrow's room on the wrong side in a right-to-left page: the text touched the edge. */
+.ts-wrapper.single.rtl .ts-control { padding-right: 0.75rem !important; padding-left: 2.25rem !important; }
+.ts-wrapper.single.rtl .ts-control > .items-placeholder { padding: 0 !important; margin: 0 !important; }

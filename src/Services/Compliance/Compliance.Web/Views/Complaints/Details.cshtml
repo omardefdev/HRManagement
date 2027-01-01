@@ -24,7 +24,7 @@
             <dt class="col-sm-3">ضد</dt><dd class="col-sm-9">@Model.Against</dd>
             <dt class="col-sm-3">الوصف</dt><dd class="col-sm-9">@Model.Description</dd>
             <dt class="col-sm-3">تاريخ التقديم</dt><dd class="col-sm-9">@Html.HrDate(Model.FiledAt)</dd>
-            <dt class="col-sm-3">مسند إلى</dt><dd class="col-sm-9">@(Model.AssignedTo?.ToString() ?? "—")</dd>
+            <dt class="col-sm-3">مسند إلى</dt><dd class="col-sm-9">@Html.HrPersonName(Model.AssignedTo)</dd>
             <dt class="col-sm-3">القرار</dt><dd class="col-sm-9">@Model.Resolution</dd>
         </dl>
     </div>
@@ -39,8 +39,8 @@
                 @Html.AntiForgeryToken()
                 <input type="hidden" name="id" value="@Model.Id" />
                 <div class="col-md-8">
-                    <label class="form-label">معرّف المستخدم </label>
-                    <input type="text" name="assignedTo" class="form-control" placeholder="00000000-0000-0000-0000-000000000000" />
+                    <label class="form-label" for="assignedTo">مسؤول التحقيق</label>
+                    <hr-picker name="assignedTo" lookup="Employee" in-service="true" value="Model.AssignedTo" placeholder="ابحث باسم الموظف..." />
                 </div>
                 <div class="col-md-4">
                     <button type="submit" class="btn btn-outline-primary w-100">حفظ التعيين</button>

@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.DataAnnotations;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -37,6 +38,14 @@ public static class HrLocalizationExtensions
         // to a page is read in that zone and bound as UTC.
         services.AddSingleton<ICalendarService>(sp => new DamascusCalendarService(sp.GetService<IConfiguration>()));
         services.Configure<MvcOptions>(options => options.ModelBinderProviders.Insert(0, new HrLocalDateTimeModelBinderProvider()));
+        // PLAN-85 (P-12): a refusal nobody wrote a sentence for is said in Arabic, by the field's name. After every other set-up of MVC: the
+        // framework's provider of attributes is registered by one of them.
+        services.AddSingleton<IValidationAttributeAdapterProvider, HrFieldSentenceAdapters>();
+        services.PostConfigure<MvcOptions>(options =>
+        {
+            HrFieldSentences.Speak(options.ModelBindingMessageProvider, HrFieldSentences.NameOf([]));
+            options.ModelMetadataDetailsProviders.Add(new HrFieldSentenceProvider());
+        });
         return services;
     }
 

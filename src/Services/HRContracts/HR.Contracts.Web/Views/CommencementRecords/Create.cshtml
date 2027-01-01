@@ -6,10 +6,10 @@
         @Html.AntiForgeryToken()
         <div class="card-body">
             <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
-            <div class="mb-3"><label asp-for="EmployeeId" class="form-label"></label><select asp-for="EmployeeId" class="form-select" data-hr-picker="employee" data-placeholder="ابحث عن موظف..."><option value="">— اختر موظف —</option></select></div>
-            <div class="mb-3"><label asp-for="ContractId" class="form-label"></label><select asp-for="ContractId" asp-items="Model.Contracts" class="form-control"><option value="">— اختياري —</option></select></div>
+            <div class="mb-3"><label asp-for="EmployeeId" class="form-label"></label><hr-picker asp-for="EmployeeId" /></div>
+            <div class="mb-3"><label asp-for="ContractId" class="form-label"></label><hr-picker asp-for="ContractId" text="@Model.ContractText" choose-single="true" /></div>
             <div class="mb-3"><label asp-for="StartDate" class="form-label"></label><input asp-for="StartDate" class="form-control" type="date" /></div>
-            <div class="mb-3"><label asp-for="NotifiedBy" class="form-label"></label><input asp-for="NotifiedBy" class="form-control" /></div>
+            <div class="mb-3"><label asp-for="NotifiedBy" class="form-label"></label><hr-picker asp-for="NotifiedBy" /></div>
             <div class="mb-3"><label asp-for="NotificationDate" class="form-label"></label><input asp-for="NotificationDate" class="form-control" type="date" /></div>
         </div>
         <div class="card-footer">

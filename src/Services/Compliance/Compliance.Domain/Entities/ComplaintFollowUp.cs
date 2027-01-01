@@ -6,8 +6,8 @@ namespace Compliance.Domain.Entities;
 [Display(Name = "سجل متابعة الشكوى")]
 public class ComplaintFollowUp : BaseEntity
 {
-    [Display(Name = "معرّف الشكوى")]
-    [Required(ErrorMessage = "معرّف الشكوى مطلوب")]
+    [Display(Name = "الشكوى")]
+    [Required(ErrorMessage = "الشكوى مطلوب")]
     public Guid ComplaintId { get; set; }
 
     [Display(Name = "الإجراء المتخذ")]

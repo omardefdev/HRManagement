@@ -338,21 +338,22 @@ public class AcTbh80TrainingPathTests
         var s = await StartAsync("80b", "The plan: the organiser creates a plan and the approver approves it — its ApprovedBy is the approver's own id as the directory holds it; the administrator's own plan is refused to him",
             Organiser, Approver, Admin);
         var tag = Tag("80b");
-        var marker = $"AC80-{Upper(tag)}";
         var year = Today().Year + 1;
 
-        async Task<Guid> PlanAsync(string persona, string mark)
+        // PLAN-85 (P-7): a plan names courses of the list, not a typed text; each plan here has a course of its own, which finds it.
+        async Task<Guid> PlanAsync(string persona, string courseTag)
         {
+            var course = await CourseAsync(courseTag, $"دورة الخطة {courseTag}");
             var page = await PostAsync(persona, "ui/hr-training/TrainingPlans/Create", "Create", new Dictionary<string, string>
             {
                 ["Year"] = year.ToString(CultureInfo.InvariantCulture),
-                ["PlannedCourses"] = $"[\"{mark}\"]"
+                ["PlannedCourseIds"] = course.ToString("D")
             });
-            return await IdAsync($"SELECT coalesce((SELECT \"Id\"::text FROM \"TrainingPlans\" WHERE \"PlannedCourses\"::text LIKE '%{mark}%'), 'none');",
-                $"The plan {mark} ({Alerts(page)})");
+            return await IdAsync($"SELECT coalesce((SELECT \"Id\"::text FROM \"TrainingPlans\" WHERE \"PlannedCourses\"::text LIKE '%{course:D}%'), 'none');",
+                $"The plan of {courseTag} ({Alerts(page)})");
         }
 
-        var plan = await PlanAsync(Organiser, marker);
+        var plan = await PlanAsync(Organiser, tag);
         var approverId = await UserIdAsync(Approver);
         var organiserId = await UserIdAsync(Organiser);
         var makers = await Db($"SELECT (\"CreatedBy\"='{organiserId:D}')::text || '|' || (\"EditedBy\"='{organiserId:D}')::text FROM \"TrainingPlans\" WHERE \"Id\"='{plan:D}';");
@@ -364,7 +365,7 @@ public class AcTbh80TrainingPathTests
         Assert.True(approvedBy == approverId.ToString("D"), $"The plan's ApprovedBy is {approvedBy}: {Alerts(approvedPage)}");
 
         // The administrator creates a plan and approves it himself: refused, not approved.
-        var ownPlan = await PlanAsync(Admin, $"{marker}-ADM");
+        var ownPlan = await PlanAsync(Admin, $"{tag}-adm");
         var ownPage = await PostAsync(Admin, $"ui/hr-training/TrainingPlans/Details/{ownPlan:D}", "Approve");
         var ownApproved = await Count($"SELECT count(*) FROM \"TrainingPlans\" WHERE \"Id\"='{ownPlan:D}' AND \"ApprovedAt\" IS NOT NULL;");
         Assert.True(ownPage.Contains(PlanSameActor, StringComparison.Ordinal), $"No same-person refusal: {Alerts(ownPage)}");
@@ -379,7 +380,7 @@ public class AcTbh80TrainingPathTests
             adminOwnPlan = new { ownPlan, approved = ownApproved, refused = ownPage.Contains(PlanSameActor, StringComparison.Ordinal) }
         });
         s.Steps("""
-            1. acc-a-training creates a plan for next year (its courses carry the class's marker); its creator and last editor are his user id.
+            1. acc-a-training creates a plan for next year (its course is the class's own); its creator and last editor are his user id.
             2. acc-a-training-approver approves it on its page → its ApprovedBy, read from hr_training_db, is the id auth_directory_db holds for him.
             3. acc-a-directory-checker creates a plan and approves it himself → «لا يعتمد الخطة من أعدّها», not approved.
             """);

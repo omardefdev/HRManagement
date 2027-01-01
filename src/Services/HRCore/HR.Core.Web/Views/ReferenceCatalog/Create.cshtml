@@ -10,7 +10,7 @@
             <div class="row g-3">
                 <div class="col-md-4">
                     <label asp-for="Code" class="form-label"></label>
-                    <input asp-for="Code" class="form-control" placeholder="مثل GR-16 أو JC-HR" />
+                    <input asp-for="Code" class="form-control" placeholder="@ReferenceCatalogKinds.Example(Model.Kind)" />
                     <span asp-validation-for="Code" class="text-danger"></span>
                 </div>
                 <div class="col-md-4">

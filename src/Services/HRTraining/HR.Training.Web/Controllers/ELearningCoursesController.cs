@@ -1,4 +1,5 @@
 using HRManagement.ServiceDefaults;
+using HRManagement.ServiceDefaults.Input;
 using Microsoft.AspNetCore.Authorization;
 using HR.Training.Domain.Entities;
 using HR.Training.Infrastructure.Data;
@@ -7,6 +8,7 @@ using HR.Training.Domain.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using HRManagement.SharedKernel.ViewModels;
+using System.ComponentModel.DataAnnotations;
 
 namespace HR.Training.Web.Controllers;
 
@@ -74,7 +76,8 @@ public class ELearningCoursesController(TrainingDbContext db) : Controller
     [Authorize(Policy = HrManagementPolicies.HrTrainingWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> AddModule(Guid courseId, int order, string title)
+    public async Task<IActionResult> AddModule(
+        Guid courseId, [Display(Name = "الترتيب"), Range(1, int.MaxValue)] int order, [Display(Name = "عنوان الوحدة")] string title)
     {
         var course = await db.ELearningCourses.FindAsync(courseId);
         if (course == null) return NotFound();
@@ -84,6 +87,12 @@ public class ELearningCoursesController(TrainingDbContext db) : Controller
             TempData["Error"] = "عنوان الوحدة مطلوب";
             return RedirectToAction(nameof(Details), new { id = courseId });
         }
+        if (this.FormRefusal() is { } refusal)
+        {
+            TempData["Error"] = refusal;
+            return RedirectToAction(nameof(Details), new { id = courseId });
+        }
+
         db.CourseModules.Add(new CourseModule { ELearningCourseId = courseId, Order = order, Title = title });
         await db.SaveChangesAsync();
         TempData["Success"] = "تمت إضافة الوحدة";
@@ -93,7 +102,8 @@ public class ELearningCoursesController(TrainingDbContext db) : Controller
     [Authorize(Policy = HrManagementPolicies.HrTrainingWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> AddLesson(Guid courseId, Guid moduleId, int order, string title, string? content, Guid? contentFileId, string? externalResourceUrl)
+    public async Task<IActionResult> AddLesson(
+        Guid courseId, Guid moduleId, [Display(Name = "الترتيب"), Range(1, int.MaxValue)] int order, [Display(Name = "عنوان الدرس")] string title, string? content, Guid? contentFileId, string? externalResourceUrl)
     {
         var module = await db.CourseModules.FindAsync(moduleId);
         if (module == null) return NotFound();
@@ -104,6 +114,12 @@ public class ELearningCoursesController(TrainingDbContext db) : Controller
             TempData["Error"] = "عنوان الدرس مطلوب";
             return RedirectToAction(nameof(Details), new { id = courseId });
         }
+        if (this.FormRefusal() is { } refusal)
+        {
+            TempData["Error"] = refusal;
+            return RedirectToAction(nameof(Details), new { id = courseId });
+        }
+
         db.Lessons.Add(new Lesson { CourseModuleId = moduleId, Order = order, Title = title, Content = content, ContentFileId = contentFileId, ExternalResourceUrl = externalResourceUrl });
         await db.SaveChangesAsync();
         TempData["Success"] = "تمت إضافة الدرس";

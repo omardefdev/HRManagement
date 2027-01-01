@@ -8,8 +8,11 @@
     </div>
     <div class="card-body">
         <dl class="row">
-            <dt class="col-sm-3">معرّف التدقيق</dt>
-            <dd class="col-sm-9">@(Model.AuditId is null ? "—" : "تدقيق مرتبط")</dd>
+            @if (Model.AuditId is not null)
+            {
+                <dt class="col-sm-3">التدقيق</dt>
+                <dd class="col-sm-9">تدقيق مرتبط (قيمة قديمة)</dd>
+            }
             <dt class="col-sm-3">الوصف</dt>
             <dd class="col-sm-9">@(Model.Description ?? "—")</dd>
             <dt class="col-sm-3">الخطورة</dt>

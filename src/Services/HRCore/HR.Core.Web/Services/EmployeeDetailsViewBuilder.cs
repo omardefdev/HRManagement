@@ -4,6 +4,8 @@ using HR.Core.Infrastructure.Services.Legal;
 using HR.Core.Web.ViewModels;
 using HRManagement.SharedKernel.Legal;
 using Microsoft.EntityFrameworkCore;
+using HR.Core.Infrastructure.Services.MasterData;
+using HRManagement.SharedKernel.MasterData;
 
 namespace HR.Core.Web.Services;
 
@@ -37,10 +39,12 @@ public class EmployeeDetailsViewBuilder(
             .OrderByDescending(r => r.StartDate)
             .ToListAsync();
 
+        var qualifications = await context.Qualifications.Where(q => q.EmployeeId == employeeId).ToListAsync();
         var vm = new EmployeeDetailsViewModel
         {
             Employee = employee,
-            Qualifications = await context.Qualifications.Where(q => q.EmployeeId == employeeId).ToListAsync(),
+            Qualifications = qualifications,
+            QualificationNames = await ReferenceNames.OfAsync(context, CatalogKind.Qualification, qualifications.Select(q => q.QualificationCode)),
             Contacts = await context.ContactInfos.Where(c => c.EmployeeId == employeeId).ToListAsync(),
             Documents = await context.EmployeeDocuments.Where(d => d.EmployeeId == employeeId).ToListAsync(),
             EmploymentRecords = employmentRecords,

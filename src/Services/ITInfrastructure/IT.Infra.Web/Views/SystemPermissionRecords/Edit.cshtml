@@ -1,4 +1,4 @@
-@model SystemPermissionRecord
+@model SystemPermissionInput
 @{ ViewData["Title"] = "تعديل صلاحية نظام"; }
 
 <div class="card">
@@ -7,11 +7,9 @@
     </div>
     <form asp-action="Edit">
         <div class="card-body">
-            <input type="hidden" asp-for="Id" />
             <div class="mb-3">
                 <label asp-for="UserId" class="form-label"></label>
-                <input asp-for="UserId" class="form-control" />
-                <span asp-validation-for="UserId" class="text-danger"></span>
+                <hr-picker asp-for="UserId" />
             </div>
             <div class="mb-3">
                 <label asp-for="System" class="form-label"></label>
@@ -36,7 +34,7 @@
         </div>
         <div class="card-footer">
             <button type="submit" class="btn btn-primary">حفظ</button>
-            <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-default">إلغاء</a>
+            <a asp-action="Details" asp-route-id="@ViewContext.RouteData.Values["id"]" class="btn btn-default">إلغاء</a>
         </div>
     </form>
 </div>

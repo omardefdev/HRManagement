@@ -23,7 +23,7 @@ public class CandidateDocument : BaseEntity
     [Display(Name = "نوع المستند")]
     public string DocumentType { get; set; } = string.Empty;
 
-    [Display(Name = "معرّف الملف")]
+    [Display(Name = "الملف")]
     public Guid FileId { get; set; }
 
     /// <summary>Sanitized with <c>FileUploadHelper.SanitizeFileName</c>; may carry the candidate's name, so not audited.</summary>

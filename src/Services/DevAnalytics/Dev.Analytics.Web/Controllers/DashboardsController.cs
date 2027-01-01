@@ -1,3 +1,5 @@
+using System.Security.Claims;
+using Dev.Analytics.Web.Models;
 using HRManagement.ServiceDefaults;
 using Microsoft.AspNetCore.Authorization;
 using Dev.Analytics.Domain.Entities;
@@ -13,8 +15,8 @@ public class DashboardsController(AnalyticsDbContext db) : Controller
     public async Task<IActionResult> Index()
     {
         var dashboards = await db.Dashboards.AsNoTracking().OrderByDescending(x => x.CreatedAt).Take(SearchFilterBase.MaxPageSize).ToListAsync();
-        var kpis = await db.KPIs.AsNoTracking().OrderBy(x => x.Code).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync();
-        var jobs = await db.ETLJobs.AsNoTracking().OrderByDescending(x => x.CreatedAt).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync();
+        var kpis = await db.KPIs.AsNoTracking().OrderBy(x => x.Code).Take(SearchFilterBase.MaxPageSize).ToListAsync();
+        var jobs = await db.ETLJobs.AsNoTracking().OrderByDescending(x => x.CreatedAt).Take(SearchFilterBase.MaxPageSize).ToListAsync();
         // HCM-032 (PLAN-32): «التوظيف» — requisitions closed in the last 12 months, small cells suppressed.
         var since = DateTime.UtcNow.AddMonths(-12);
         var facts = await db.RecruitmentRequisitionFacts.AsNoTracking()
@@ -23,7 +25,9 @@ public class DashboardsController(AnalyticsDbContext db) : Controller
             .Take(SearchFilterBase.MaxExportRows)
             .ToListAsync();
         var recruitment = Dev.Analytics.Domain.Services.RecruitmentFactRules.BuildCard(facts);
-        return View((dashboards, kpis, jobs, recruitment));
+        // The view's model names the lists as read-only ones, and a tuple of lists is not a tuple of those.
+        (IReadOnlyList<Dashboard>, IReadOnlyList<KPI>, IReadOnlyList<ETLJob>, Dev.Analytics.Domain.Services.RecruitmentCard) page = (dashboards, kpis, jobs, recruitment);
+        return View(page);
     }
 
     public async Task<IActionResult> Details(Guid id)
@@ -33,16 +37,22 @@ public class DashboardsController(AnalyticsDbContext db) : Controller
         return View(e);
     }
 
-    public IActionResult Create() => View(new Dashboard());
+    public IActionResult Create() => View(new DashboardInput());
 
     [Authorize(Policy = HrManagementPolicies.DevAnalyticsWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(Dashboard model)
+    public async Task<IActionResult> Create(DashboardInput input)
     {
-        if (!ModelState.IsValid) return View(model);
-        model.Id = Guid.NewGuid();
-        db.Dashboards.Add(model);
+        if (!ModelState.IsValid) return View(input);
+        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? User.FindFirst("sub")?.Value;
+        db.Dashboards.Add(new Dashboard
+        {
+            Id = Guid.NewGuid(),
+            Name = input.Name!.Trim(),
+            Widgets = input.Widgets,
+            OwnerId = Guid.TryParse(userId, out var owner) ? owner : null
+        });
         await db.SaveChangesAsync();
         return RedirectToAction(nameof(Index));
     }
@@ -51,21 +61,25 @@ public class DashboardsController(AnalyticsDbContext db) : Controller
     {
         var e = await db.Dashboards.FindAsync(id);
         if (e is null) return NotFound();
-        return View(e);
+        ViewBag.OwnerId = e.OwnerId;
+        return View(new DashboardInput { Name = e.Name, Widgets = e.Widgets });
     }
 
     [Authorize(Policy = HrManagementPolicies.DevAnalyticsWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(Guid id, Dashboard model)
+    public async Task<IActionResult> Edit(Guid id, DashboardInput input)
     {
-        if (id != model.Id) return NotFound();
-        if (!ModelState.IsValid) return View(model);
         var e = await db.Dashboards.FindAsync(id);
         if (e is null) return NotFound();
-        e.Name = model.Name;
-        e.Widgets = model.Widgets;
-        e.OwnerId = model.OwnerId;
+        if (!ModelState.IsValid)
+        {
+            ViewBag.OwnerId = e.OwnerId;
+            return View(input);
+        }
+
+        e.Name = input.Name!.Trim();
+        e.Widgets = input.Widgets;
         await db.SaveChangesAsync();
         TempData["Success"] = "تم التحديث";
         return RedirectToAction(nameof(Details), new { id });

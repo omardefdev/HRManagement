@@ -20,7 +20,7 @@ public class ApprovedCV : AuditableEntity
 
 
 
-    [Display(Name = "معرف الملف")]
+    [Display(Name = "الملف")]
 
     public Guid? FileId { get; set; }
 

@@ -86,7 +86,8 @@ public class AcIam50ApproverReachDelegationTests
     }
 
     /// <summary>
-    /// The employee this class's transfers name (effective in 60 days) and two units of agency A. PLAN-72 (P-11): the old pick took the
+    /// The employee this class's transfers name (effective in 60 days), his own unit (PLAN-85: a transfer starts from no other) and
+    /// another one of agency A. PLAN-72 (P-11): the old pick took the
     /// same seeded employee every run (OFFSET 7), and 50a and 50e each left a transfer approved on him; the new gate refuses a second
     /// open transfer (D-72-2), and the seed may give that employee an open one. So the pick is the first active employee in the same
     /// fixed order with no open movement the gate would meet for a transfer on that date (D-72-1: a transfer approved and not
@@ -109,13 +110,13 @@ public class AcIam50ApproverReachDelegationTests
             .Split(',', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var fixedIds = typeof(HRManagement.ServiceDefaults.AcceptanceSeedIds).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
             .Where(f => f.FieldType == typeof(Guid)).Select(f => ((Guid)f.GetValue(null)!).ToString("D")).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var employee = (await Sql($"SELECT string_agg(\"Id\"::text, ',' ORDER BY \"NationalId\", \"Id\") FROM \"Employees\" WHERE \"TenantId\"='{TenantA}' AND \"CurrentStatus\"=0;"))
+        var employee = (await Sql($"SELECT string_agg(\"Id\"::text, ',' ORDER BY \"NationalId\", \"Id\") FROM \"Employees\" WHERE \"TenantId\"='{TenantA}' AND \"CurrentStatus\"=0 AND \"PrimaryOrgUnitId\" IS NOT NULL;"))
             .Split(',', StringSplitOptions.RemoveEmptyEntries)
             .FirstOrDefault(id => !busy.Contains(id) && !leaving.Contains(id) && !fixedIds.Contains(id));
         Assert.True(employee is not null, "AC-IAM-50: no active employee of agency A is free of an open movement and a separation.");
-        var units = (await Sql(
-            $"SELECT string_agg(\"Id\"::text, ',' ORDER BY \"Code\") FROM (SELECT \"Id\",\"Code\" FROM \"OrgUnits\" WHERE \"TenantId\"='{TenantA}' LIMIT 2) o;")).Split(',');
-        return (employee, units[0], units[^1]);
+        var from = await Sql($"SELECT \"PrimaryOrgUnitId\"::text FROM \"Employees\" WHERE \"Id\"='{employee}';");
+        var to = await Sql($"SELECT \"Id\"::text FROM \"OrgUnits\" WHERE \"TenantId\"='{TenantA}' AND \"Id\"<>'{from}' ORDER BY \"Code\" LIMIT 1;");
+        return (employee, from, to);
     }
 
     /// <summary>a-movements creates a transfer (the gateway, the creator role) and its id is returned.</summary>

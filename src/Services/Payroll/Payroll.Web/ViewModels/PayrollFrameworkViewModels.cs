@@ -1,8 +1,11 @@
 using System.ComponentModel.DataAnnotations;
 using HRManagement.ServiceDefaults.Localization;
+using HRManagement.SharedKernel.Input;
+using HRManagement.SharedKernel.MasterData;
 using Microsoft.AspNetCore.Mvc;
 using Payroll.Domain.Entities;
 using Payroll.Domain.Enums;
+using Payroll.Domain.Services;
 
 namespace Payroll.Web.ViewModels;
 
@@ -133,9 +136,21 @@ public sealed class PayrollFrameworkEditViewModel
     [ModelBinder(typeof(HrInvariantDecimalModelBinder))]
     public decimal EosGratuityRateAfterThreshold { get; set; }
 
-    [Required(ErrorMessage = "أيام عطلة نهاية الأسبوع إلزامية"), MaxLength(100)]
+    /// <summary>PLAN-85 (P-9): the seven days as boxes, under the name the field always had; stored as before (<see cref="ApplyTo"/>).</summary>
+    [Required(ErrorMessage = "أيام عطلة نهاية الأسبوع إلزامية"), MinLength(1, ErrorMessage = "أيام عطلة نهاية الأسبوع إلزامية")]
     [Display(Name = "أيام عطلة نهاية الأسبوع")]
-    public string NonWorkingDays { get; set; } = "Friday,Saturday";
+    public List<DayOfWeek> NonWorkingDays { get; set; } = [];
+
+    public static readonly IReadOnlyList<(DayOfWeek Day, string NameAr)> WeekDays =
+    [
+        (DayOfWeek.Sunday, "الأحد"),
+        (DayOfWeek.Monday, "الاثنين"),
+        (DayOfWeek.Tuesday, "الثلاثاء"),
+        (DayOfWeek.Wednesday, "الأربعاء"),
+        (DayOfWeek.Thursday, "الخميس"),
+        (DayOfWeek.Friday, "الجمعة"),
+        (DayOfWeek.Saturday, "السبت"),
+    ];
 
     [Display(Name = "الاعتماد على العطل من قاعدة البيانات فقط")]
     public bool UseDbHolidaysOnly { get; set; } = true;
@@ -162,6 +177,7 @@ public sealed class PayrollFrameworkEditViewModel
 
     [Required(ErrorMessage = "العملة إلزامية"), RegularExpression("^[A-Za-z]{3}$", ErrorMessage = "رمز العملة بثلاثة أحرف لاتينية")]
     [Display(Name = "العملة")]
+    [HrReference(CatalogKind.Currency, AsOf = nameof(EffectiveFrom))]
     public string CurrencyCode { get; set; } = "SYP";
 
     public static PayrollFrameworkEditViewModel From(PayrollConfiguration c) => new()
@@ -181,7 +197,7 @@ public sealed class PayrollFrameworkEditViewModel
         EosGratuityRateFirstPeriod = c.EosGratuityRateFirstPeriod,
         EosGratuityFirstYearsThreshold = c.EosGratuityFirstYearsThreshold,
         EosGratuityRateAfterThreshold = c.EosGratuityRateAfterThreshold,
-        NonWorkingDays = c.NonWorkingDays,
+        NonWorkingDays = [.. PayrollPeriodRules.ParseNonWorkingDays(c.NonWorkingDays)],
         UseDbHolidaysOnly = c.UseDbHolidaysOnly,
         TaxableBaseMode = c.TaxableBaseMode,
         TaxExemptionAmount = c.TaxExemptionAmount,
@@ -206,7 +222,10 @@ public sealed class PayrollFrameworkEditViewModel
         target.EosGratuityRateFirstPeriod = EosGratuityRateFirstPeriod;
         target.EosGratuityFirstYearsThreshold = EosGratuityFirstYearsThreshold;
         target.EosGratuityRateAfterThreshold = EosGratuityRateAfterThreshold;
-        target.NonWorkingDays = NonWorkingDays.Trim();
+        // The stored text enters the version's hash: the same days leave it letter for letter; other days are written as they always were,
+        // English names with commas in the order of the week.
+        if (!PayrollPeriodRules.ParseNonWorkingDays(target.NonWorkingDays).ToHashSet().SetEquals(NonWorkingDays))
+            target.NonWorkingDays = string.Join(',', NonWorkingDays.Distinct().Order());
         target.UseDbHolidaysOnly = UseDbHolidaysOnly;
         target.TaxableBaseMode = TaxableBaseMode;
         target.TaxExemptionAmount = TaxExemptionAmount;

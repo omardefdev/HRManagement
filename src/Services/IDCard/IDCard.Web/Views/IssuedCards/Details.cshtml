@@ -110,7 +110,14 @@
             <div class="col-md-6"><label class="form-label" for="proxyName">اسم الوكيل</label><input class="form-control" id="proxyName" name="proxyName" maxlength="200" /></div>
             <div class="col-md-6"><label class="form-label" for="proxyAuthority">إثبات الوكالة</label><input class="form-control" id="proxyAuthority" name="proxyAuthority" maxlength="500" /></div>
             <div class="col-md-8"><label class="form-label" for="signatureOrReceipt">نص إيصال الاستلام</label><input class="form-control" id="signatureOrReceipt" name="signatureOrReceipt" maxlength="500" placeholder="رقم الإيصال أو نصه" /></div>
-            <div class="col-md-4"><label class="form-label" for="receiptFileId">ملف الإيصال (معرّف في مخزن الملفات)</label><input class="form-control" id="receiptFileId" name="receiptFileId" /></div>
+            <div class="col-md-4">
+                @{
+                    ViewData["FileUploadName"] = "receiptFileId";
+                    ViewData["FileUploadId"] = "receiptFileId";
+                    ViewData["FileUploadLabel"] = "ملف الإيصال";
+                }
+                @await Html.PartialAsync("_FileUploadWidget", (Guid?)null)
+            </div>
             <div class="col-12"><button type="submit" class="btn btn-primary">تسجيل التسليم</button></div>
         </form>
     </div>

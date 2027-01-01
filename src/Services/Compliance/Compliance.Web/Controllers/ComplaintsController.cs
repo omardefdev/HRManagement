@@ -1,6 +1,9 @@
 using Microsoft.AspNetCore.Authorization;
+using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using HRManagement.ServiceDefaults;
+using HRManagement.ServiceDefaults.Input;
+using HRManagement.SharedKernel.Input;
 using HRManagement.MessageContracts.Events;
 using MassTransit;
 using Microsoft.AspNetCore.Mvc;
@@ -21,6 +24,9 @@ public class ComplaintsController(ComplianceDbContext db, IPublishEndpoint _publ
         var v = user.FindFirstValue(ClaimTypes.NameIdentifier) ?? user.FindFirstValue("sub");
         return Guid.TryParse(v, out var g) ? g : null;
     }
+
+    /// <summary>PLAN-85 (P-8): who is asking, by both ids: a complaint's people are employees, and the old rows hold a login's id.</summary>
+    private ComplaintActor Actor() => new(ParseUserId(User), HrOrgScopeVisibility.GetEmployeeId(User));
 
     private bool IsInvestigator() =>
         User.IsInRole(HrManagementRoles.Admin) || User.IsInRole(HrManagementRoles.Compliance);
@@ -58,7 +64,7 @@ public class ComplaintsController(ComplianceDbContext db, IPublishEndpoint _publ
             FiledAt = input.FiledAt == default ? DateTime.UtcNow : input.FiledAt,
             IsAnonymous = input.IsAnonymous,
             Status = ComplaintStatus.Open,
-            ReporterProtectedId = input.IsAnonymous ? ParseUserId(User) : null
+            ReporterProtectedId = input.IsAnonymous ? Actor().ReporterId : null
         };
         db.Complaints.Add(model);
         await db.SaveChangesAsync();
@@ -79,8 +85,7 @@ public class ComplaintsController(ComplianceDbContext db, IPublishEndpoint _publ
         if (complaint is null)
             return NotFound();
 
-        var viewer = ParseUserId(User);
-        ViewBag.CanSeeReporter = ComplaintProtectionRules.CanSeeReporter(complaint, viewer, IsInvestigator());
+        ViewBag.CanSeeReporter = ComplaintProtectionRules.CanSeeReporter(complaint, Actor(), IsInvestigator());
         ViewBag.Checklist = await db.InvestigationChecklists.AsNoTracking()
             .Where(c => c.ComplaintId == id).OrderBy(c => c.Step).ToListAsync();
         return View(complaint);
@@ -89,7 +94,8 @@ public class ComplaintsController(ComplianceDbContext db, IPublishEndpoint _publ
     [Authorize(Policy = HrManagementPolicies.ComplianceWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Assign(Guid id, string? assignedTo)
+    public async Task<IActionResult> Assign(
+        Guid id, [HrLookup(HrLookupKind.Employee, InService = true), Display(Name = "مسؤول التحقيق")] Guid? assignedTo)
     {
         var complaint = await db.Complaints.FindAsync(id);
         if (complaint is null)
@@ -97,20 +103,24 @@ public class ComplaintsController(ComplianceDbContext db, IPublishEndpoint _publ
         if (complaint.IsCancelled || complaint.Status != ComplaintStatus.Open)
             return RedirectToAction(nameof(Details), new { id });
 
-        Guid? g = null;
-        if (!string.IsNullOrWhiteSpace(assignedTo) && Guid.TryParse(assignedTo, out var parsed))
-            g = parsed;
-        if (g.HasValue && !ComplaintProtectionRules.CanAssignInvestigator(complaint, g.Value))
+        if (this.FormRefusal() is { } refusal)
         {
-            TempData["Error"] = "لا يمكن تعيين المبلغ عنه كمحقق (فصل واجبات)";
+            TempData["Error"] = refusal;
             return RedirectToAction(nameof(Details), new { id });
         }
 
-        complaint.AssignedTo = g;
+        // PLAN-85 (P-8): the sentence does not say why, or it would name the protected reporter.
+        if (assignedTo is { } investigator && !ComplaintProtectionRules.CanAssignInvestigator(complaint, investigator, Actor()))
+        {
+            TempData["Error"] = "لا يمكن تعيين هذا الموظف محققاً في هذه الشكوى (فصل واجبات).";
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        complaint.AssignedTo = assignedTo;
         var assigned = await db.InvestigationChecklists.FirstOrDefaultAsync(c =>
             c.ComplaintId == id && c.Step == InvestigationChecklistStep.Assigned);
-        if (assigned is not null && !assigned.IsCompleted && g.HasValue)
-            InvestigationChecklistDefaults.Mark(assigned, ParseUserId(User), $"assignee:{g}");
+        if (assigned is not null && !assigned.IsCompleted && assignedTo.HasValue)
+            InvestigationChecklistDefaults.Mark(assigned, ParseUserId(User), $"assignee:{assignedTo}");
         await db.SaveChangesAsync();
         return RedirectToAction(nameof(Details), new { id });
     }

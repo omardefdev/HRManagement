@@ -47,6 +47,8 @@ public static class PayrollOrgScopeKeys
 
         registry
             .Id("employeeId", typeof(EmployeePayProfile))
+            // PLAN-85 (P-8): who follows an alert is an employee, chosen inside the caller's scope.
+            .Id("ownerId", typeof(EmployeePayProfile))
             .Id("requestId", typeof(PayProfileChangeRequest))
             .Id("accountId", typeof(EmployeeBankAccount))
             .NotKey("payGradeId", "a grade belongs to the agency, not to a branch")

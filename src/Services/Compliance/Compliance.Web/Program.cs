@@ -3,6 +3,7 @@ using MassTransit;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using HRManagement.ServiceDefaults;
+using HRManagement.ServiceDefaults.Input;
 using HRManagement.ServiceDefaults.Workflow.CrossService;
 using HRManagement.ServiceDefaults.Messaging;
 using HRManagement.ServiceDefaults.Localization;
@@ -26,6 +27,8 @@ builder.Services.AddComplianceDsarCollector(builder.Configuration);
 
 builder.Services.AddControllersWithViews()
     .AddHrModuleAuthorizeFilter(HrManagementPolicies.ModuleCompliance, HrManagementPolicies.ComplianceWrite);
+// PLAN-85 (P-6): a picked person, unit or code is checked against what its list offers, asked of HR.Core (scope hr-core.lookup).
+builder.Services.AddHrCorePickedValues(builder.Configuration);
 builder.Services.AddHrOpenApi("Compliance API");
 
 builder.Services.AddHttpContextAccessor();

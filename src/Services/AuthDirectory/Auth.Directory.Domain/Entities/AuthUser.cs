@@ -22,7 +22,7 @@ public class AuthUser : AuditableEntity
     [AuditRedact]
     public string PasswordHash { get; set; } = string.Empty;
 
-    [Display(Name = "معرّف الموظف")]
+    [Display(Name = "الموظف")]
     public Guid? EmployeeId { get; set; }
 
     [Display(Name = "نطاق الوحدة التنظيمية")]

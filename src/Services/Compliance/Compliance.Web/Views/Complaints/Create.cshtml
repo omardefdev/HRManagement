@@ -7,11 +7,13 @@
     <div class="mb-3">
         <label asp-for="FiledBy" class="form-label"></label>
         <input asp-for="FiledBy" class="form-control" />
+        <div class="mt-1"><hr-name-picker for="FiledBy" label="اختيار مقدم الشكوى من الموظفين" /></div>
         <span asp-validation-for="FiledBy" class="text-danger"></span>
     </div>
     <div class="mb-3">
         <label asp-for="Against" class="form-label"></label>
         <input asp-for="Against" class="form-control" />
+        <div class="mt-1"><hr-name-picker for="Against" label="اختيار المشكو منه من الموظفين" /></div>
     </div>
     <div class="mb-3">
         <label asp-for="Subject" class="form-label"></label>

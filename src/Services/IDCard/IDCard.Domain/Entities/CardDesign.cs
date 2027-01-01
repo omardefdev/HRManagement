@@ -14,5 +14,6 @@ public class CardDesign : AuditableEntity
     public string? Template { get; set; }
 
     [Display(Name = "مدة الصلاحية بالأيام")]
+    [Range(0, int.MaxValue)]
     public int ValidityDays { get; set; }
 }

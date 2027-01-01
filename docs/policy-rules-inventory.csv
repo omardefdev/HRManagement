@@ -27,6 +27,7 @@
 "src/Services/HRCore/HR.Core.Domain/Services/CompetitionAllocationRules.cs","HRCore","","محلي"
 "src/Services/HRCore/HR.Core.Domain/Services/CompetitionScoringRules.cs","HRCore","","محلي"
 "src/Services/HRCore/HR.Core.Domain/Services/CompetitionWorkflowRules.cs","HRCore","","محلي"
+"src/Services/HRCore/HR.Core.Domain/Services/EmployeeDateRules.cs","HRCore","","محلي"
 "src/Services/HRCore/HR.Core.Domain/Services/EmploymentStatusRules.cs","HRCore","Core.Employment","محلي"
 "src/Services/HRCore/HR.Core.Domain/Services/EstablishmentChangeWorkflowRules.cs","HRCore","Core.Establishment","محكوم"
 "src/Services/HRCore/HR.Core.Domain/Services/EstablishmentGapRules.cs","HRCore","","محلي"

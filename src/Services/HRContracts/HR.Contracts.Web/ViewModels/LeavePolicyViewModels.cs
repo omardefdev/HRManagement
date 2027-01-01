@@ -10,6 +10,7 @@ public class LeavePolicyCreateViewModel
     public LeaveType LeaveType { get; set; }
 
     [Display(Name = "الحد الأقصى للأيام سنوياً")]
+    [Range(0, int.MaxValue)]
     public int MaxDaysPerYear { get; set; }
 
     [Display(Name = "تتطلب شهادة طبية")]
@@ -19,6 +20,7 @@ public class LeavePolicyCreateViewModel
     public bool IsPaid { get; set; } = true;
 
     [Display(Name = "الحد الأدنى لأيام الإشعار المسبق")]
+    [Range(0, int.MaxValue)]
     public int MinNoticeDays { get; set; }
 
     [Display(Name = "ملاحظات")]

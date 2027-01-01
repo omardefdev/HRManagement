@@ -1,4 +1,6 @@
 using System.ComponentModel.DataAnnotations;
+using HRManagement.SharedKernel.Input;
+using HRManagement.SharedKernel.MasterData;
 
 
 
@@ -14,9 +16,12 @@ public class QualificationCreateViewModel
 
 
 
-    [Display(Name = "كود التأهيل المهني")]
+    /// <summary>PLAN-85 (P-9): a code of the reference; optional, as before.</summary>
+    [Display(Name = "رمز المؤهل")]
 
     [StringLength(50)]
+
+    [HrReference(CatalogKind.Qualification)]
 
     public string? QualificationCode { get; set; }
 
@@ -69,6 +74,13 @@ public class QualificationEditViewModel : QualificationCreateViewModel
 {
 
     public Guid Id { get; set; }
+
+
+
+    /// <summary>PLAN-85 (P-9): the training system wrote this row, and its code is the course's id: the form shows the title and takes no code.</summary>
+    [Microsoft.AspNetCore.Mvc.ModelBinding.BindNever]
+
+    public bool FromCourse { get; set; }
 
 }
 

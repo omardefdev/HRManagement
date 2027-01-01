@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+using HRManagement.SharedKernel.Input;
 using System.Security.Claims;
 using HR.Core.Domain.Enums;
 using HR.Core.Infrastructure;
@@ -50,7 +52,7 @@ public class AttendancePeriodsController(
 
         var stored = await db.AttendancePeriods.AsNoTracking()
             .OrderByDescending(p => p.PeriodStart)
-            .Take(SearchFilterBase.LookupMaxPageSize)
+            .Take(SearchFilterBase.MaxPageSize)
             .Select(p => new { p.PeriodStart, p.PeriodEnd })
             .ToListAsync(ct);
         var rows = new List<AttendancePeriodView>(stored.Count);
@@ -70,7 +72,8 @@ public class AttendancePeriodsController(
     [Authorize(Policy = HrManagementPolicies.HrCoreAttendanceClose)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Close(string? month, Guid? orgUnitId, CancellationToken ct)
+    public async Task<IActionResult> Close(
+        string? month, [Display(Name = "الوحدة التنظيمية"), HrLookup(HrLookupKind.OrgUnit)] Guid? orgUnitId, CancellationToken ct)
     {
         var actor = await ActorAsync(ct);
         if (actor.Scope.IsDenied) return Forbid();
@@ -81,6 +84,9 @@ public class AttendancePeriodsController(
             ModelState.AddModelError(string.Empty, AttendancePeriodMessages.InvalidMonth);
             return View(await CloseFormAsync(actor, form, ct));
         }
+
+        if (!ModelState.IsValid)
+            return View(await CloseFormAsync(actor, form, ct));
 
         var result = await periods.CloseAsync(start, end, orgUnitId, actor, ct);
         switch (result.Outcome)
@@ -204,12 +210,6 @@ public class AttendancePeriodsController(
 
     private async Task<AttendancePeriodCloseViewModel> CloseFormAsync(AttendanceActor actor, AttendancePeriodCloseViewModel form, CancellationToken ct)
     {
-        var units = db.OrgUnits.AsNoTracking().AsQueryable();
-        if (actor.Scope.MustFilter)
-            units = units.Where(o => actor.Scope.AllowedOrgUnitIds.Contains(o.Id));
-        form.OrgUnits = new SelectList(
-            await units.OrderBy(o => o.NameAr).Take(SearchFilterBase.LookupMaxPageSize).Select(o => new { o.Id, o.NameAr }).ToListAsync(ct),
-            "Id", "NameAr", form.OrgUnitId);
         form.CanCloseWholeAgency = actor.Scope.IsUnrestricted;
         form.NoHolidayConfigured = calendar.Holidays.Count == 0;
         form.UnrecordedMode = periods.UnrecordedMode;

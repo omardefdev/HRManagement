@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authorization;
 using Compliance.Domain.Entities;
 using Compliance.Domain.Enums;
@@ -7,8 +8,10 @@ using Compliance.Web.Models;
 using HRManagement.MessageContracts.Events;
 using HRManagement.ServiceDefaults;
 using HRManagement.ServiceDefaults.CodeGeneration;
+using HRManagement.ServiceDefaults.Input;
 using HRManagement.ServiceDefaults.Integration;
 using HRManagement.SharedKernel.CodeGeneration;
+using HRManagement.SharedKernel.Input;
 using HRManagement.SharedKernel.ViewModels;
 using MassTransit;
 using Microsoft.AspNetCore.Mvc;
@@ -59,23 +62,36 @@ public class LegalCasesController(
     {
         var model = await db.LegalCases.FindAsync(id);
         if (model is null) return NotFound();
-        return View(model);
+        ViewBag.Case = model;
+        return View(new LegalCaseInput
+        {
+            Subject = model.Subject,
+            Parties = model.Parties,
+            CourtDetails = model.CourtDetails,
+            AssignedTo = model.AssignedTo
+        });
     }
 
     [Authorize(Policy = HrManagementPolicies.ComplianceWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(Guid id, LegalCase model)
+    public async Task<IActionResult> Edit(Guid id, LegalCaseInput input)
     {
         var entity = await db.LegalCases.FindAsync(id);
         if (entity is null) return NotFound();
 
-        entity.Subject = model.Subject;
-        entity.Parties = model.Parties;
-        entity.Status = model.Status;
-        // CaseNumber immutable (COD-001)
-        entity.CourtDetails = model.CourtDetails;
-        entity.AssignedTo = model.AssignedTo;
+        this.KeepPicked(input, i => i.AssignedTo, entity.AssignedTo);
+        if (!ModelState.IsValid)
+        {
+            ViewBag.Case = entity;
+            return View(input);
+        }
+
+        // CaseNumber immutable (COD-001); the status has its own action (PLAN-85: this form does not carry it, and used to reset it).
+        entity.Subject = input.Subject!.Trim();
+        entity.Parties = input.Parties;
+        entity.CourtDetails = input.CourtDetails;
+        entity.AssignedTo = input.AssignedTo;
         await db.SaveChangesAsync();
         TempData["Success"] = "تم تحديث القضية";
         return RedirectToAction(nameof(Details), new { id });
@@ -84,15 +100,18 @@ public class LegalCasesController(
     [Authorize(Policy = HrManagementPolicies.ComplianceWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Assign(Guid id, string? assignedTo)
+    public async Task<IActionResult> Assign(
+        Guid id, [HrLookup(HrLookupKind.Employee, InService = true), Display(Name = "المسند إليه")] Guid? assignedTo)
     {
         var entity = await db.LegalCases.FindAsync(id);
         if (entity is null) return NotFound();
+        if (this.FormRefusal() is { } refusal)
+        {
+            TempData["Error"] = refusal;
+            return RedirectToAction(nameof(Details), new { id });
+        }
 
-        Guid? g = null;
-        if (!string.IsNullOrWhiteSpace(assignedTo) && Guid.TryParse(assignedTo, out var parsed))
-            g = parsed;
-        entity.AssignedTo = g;
+        entity.AssignedTo = assignedTo;
         await db.SaveChangesAsync();
         return RedirectToAction(nameof(Details), new { id });
     }
@@ -173,7 +192,7 @@ public class DisciplinaryActionsController(
 
     public async Task<IActionResult> Create(Guid? inquiryId)
     {
-        await LoadFormListsAsync(null);
+        await LoadFormListsAsync(null, null);
         return View(new DisciplinaryActionInput { InquiryId = inquiryId, IssuedAt = DateTime.UtcNow });
     }
 
@@ -202,7 +221,7 @@ public class DisciplinaryActionsController(
 
         if (!ModelState.IsValid)
         {
-            await LoadFormListsAsync(null);
+            await LoadFormListsAsync(null, input.ComplaintId);
             return View(input);
         }
 
@@ -239,7 +258,7 @@ public class DisciplinaryActionsController(
                 HttpContext.RequestServices.GetRequiredService<ILogger<DisciplinaryActionsController>>()
                     .LogWarning(ex, "File.Storage refused the evidence of disciplinary action {ActionId}.", action.Id);
                 ModelState.AddModelError(nameof(input.EvidenceFileId), "مرفق مرفوض (FILE-002).");
-                await LoadFormListsAsync(null);
+                await LoadFormListsAsync(null, input.ComplaintId);
                 return View(input);
             }
 
@@ -256,7 +275,7 @@ public class DisciplinaryActionsController(
             // Two decisions on one inquiry at once: the unique index keeps the first.
             db.ChangeTracker.Clear();
             ModelState.AddModelError(nameof(input.InquiryId), DisciplinaryInquiryRules.InquiryUsedMessage);
-            await LoadFormListsAsync(null);
+            await LoadFormListsAsync(null, input.ComplaintId);
             return View(input);
         }
 
@@ -278,18 +297,18 @@ public class DisciplinaryActionsController(
     }
 
     /// <summary>The closed inquiries that back no decision yet (and the one <paramref name="current"/> names), and the open complaints.</summary>
-    private async Task LoadFormListsAsync(Guid? current)
+    private async Task LoadFormListsAsync(Guid? current, Guid? complaint)
     {
         var used = db.DisciplinaryActions.Where(a => a.InquiryId != null).Select(a => a.InquiryId);
-        var inquiries = await db.DisciplinaryInquiries.AsNoTracking()
+        var inquiries = db.DisciplinaryInquiries.AsNoTracking()
             .Where(i => i.Status == DisciplinaryInquiryStatus.Closed && (i.Id == current || !used.Contains(i.Id)))
-            .OrderByDescending(i => i.ClosedAt)
-            .Take(SearchFilterBase.LookupMaxPageSize)
-            .ToListAsync();
-        var names = await ResolveEmployeeNamesAsync(inquiries.Select(i => i.EmployeeId));
-        ViewBag.Inquiries = new SelectList(
-            inquiries.Select(i => new { i.Id, Label = $"{i.Subject} — {names.GetValueOrDefault(i.EmployeeId, "غير متاح")}" }), "Id", "Label");
-        ViewBag.Complaints = new SelectList(db.Complaints.AsNoTracking().Where(c => !c.IsCancelled).OrderByDescending(c => c.CreatedAt).Take(SearchFilterBase.LookupMaxPageSize).ToList(), "Id", "Subject");
+            .OrderByDescending(i => i.Id == current).ThenByDescending(i => i.ClosedAt);
+        ViewBag.Inquiries = await HrOptionList.ReadNamedAsync(inquiries, i => i.Id, async rows =>
+        {
+            var names = await ResolveEmployeeNamesAsync(rows.Select(i => i.EmployeeId));
+            return i => $"{i.Subject} — {names.GetValueOrDefault(i.EmployeeId, "غير متاح")}";
+        }, ct: HttpContext.RequestAborted);
+        ViewBag.Complaints = await ComplaintOptions.ReadAsync(db, complaint, HttpContext.RequestAborted);
         // PLAN-76 (P-6): the types of the published catalogues of the agency; the submission takes the one of the employee's regime only.
         var types = await sanctions.PublishedTypesAsync(decisions.Today());
         ViewBag.SanctionTypes = new SelectList(
@@ -395,7 +414,7 @@ public class DisciplinaryActionsController(
             return RedirectToAction(nameof(Details), new { id });
         }
 
-        await LoadFormListsAsync(model.InquiryId);
+        await LoadFormListsAsync(model.InquiryId, model.ComplaintId);
         ViewBag.ActionId = model.Id;
         ViewBag.EmployeeName = await EmployeeNameAsync(model.EmployeeId) ?? "غير متاح";
         return View(new DisciplinaryActionInput
@@ -445,7 +464,7 @@ public class DisciplinaryActionsController(
 
         if (!ModelState.IsValid)
         {
-            await LoadFormListsAsync(entity.InquiryId);
+            await LoadFormListsAsync(entity.InquiryId, input.ComplaintId);
             ViewBag.ActionId = entity.Id;
             ViewBag.EmployeeName = await EmployeeNameAsync(entity.EmployeeId) ?? "غير متاح";
             return View(input);
@@ -537,15 +556,21 @@ public class AuditFindingsController(ComplianceDbContext db) : Controller
     public async Task<IActionResult> Index() =>
         View(await db.AuditFindings.AsNoTracking().OrderByDescending(x => x.CreatedAt).Take(SearchFilterBase.MaxPageSize).ToListAsync());
 
-    public IActionResult Create() => View(new AuditFinding { Status = FindingStatus.Open, Severity = FindingSeverity.Medium });
+    public IActionResult Create() => View(new AuditFindingInput { Status = FindingStatus.Open, Severity = FindingSeverity.Medium });
 
     [Authorize(Policy = HrManagementPolicies.ComplianceWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(AuditFinding model)
+    public async Task<IActionResult> Create(AuditFindingInput input)
     {
-        if (!ModelState.IsValid) return View(model);
-        db.AuditFindings.Add(model);
+        if (!ModelState.IsValid) return View(input);
+        db.AuditFindings.Add(new AuditFinding
+        {
+            Description = input.Description,
+            Severity = input.Severity,
+            Recommendation = input.Recommendation,
+            Status = input.Status
+        });
         await db.SaveChangesAsync();
         TempData["Success"] = "تم تسجيل الملاحظة الرقابية";
         return RedirectToAction(nameof(Index));
@@ -564,22 +589,28 @@ public class AuditFindingsController(ComplianceDbContext db) : Controller
     {
         var model = await db.AuditFindings.FindAsync(id);
         if (model is null) return NotFound();
-        return View(model);
+        return View(new AuditFindingInput
+        {
+            Description = model.Description,
+            Severity = model.Severity,
+            Recommendation = model.Recommendation,
+            Status = model.Status
+        });
     }
 
     [Authorize(Policy = HrManagementPolicies.ComplianceWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(Guid id, AuditFinding model)
+    public async Task<IActionResult> Edit(Guid id, AuditFindingInput input)
     {
         var entity = await db.AuditFindings.FindAsync(id);
         if (entity is null) return NotFound();
+        if (!ModelState.IsValid) return View(input);
 
-        entity.AuditId = model.AuditId;
-        entity.Description = model.Description;
-        entity.Severity = model.Severity;
-        entity.Recommendation = model.Recommendation;
-        entity.Status = model.Status;
+        entity.Description = input.Description;
+        entity.Severity = input.Severity;
+        entity.Recommendation = input.Recommendation;
+        entity.Status = input.Status;
         await db.SaveChangesAsync();
         TempData["Success"] = "تم تحديث الملاحظة";
         return RedirectToAction(nameof(Details), new { id });
@@ -694,9 +725,14 @@ public class ComplianceRecommendationsController(ComplianceDbContext db) : Contr
     public async Task<IActionResult> Index() =>
         View(await db.ComplianceRecommendations.AsNoTracking().OrderBy(x => x.DueDate).Take(SearchFilterBase.MaxPageSize).ToListAsync());
 
-    public IActionResult Create()
+    /// <summary>The findings of the form, and the one the recommendation names.</summary>
+    private async Task LoadFindingsAsync(Guid? selected) =>
+        ViewBag.Findings = await HrOptionList.ReadAsync(
+            db.AuditFindings.AsNoTracking().OrderByDescending(x => x.CreatedAt), x => x.Id, x => x.Description ?? "—", selected, HttpContext.RequestAborted);
+
+    public async Task<IActionResult> Create()
     {
-        ViewBag.Findings = new SelectList(db.AuditFindings.AsNoTracking().OrderByDescending(x => x.CreatedAt).Take(SearchFilterBase.LookupMaxPageSize).ToList(), "Id", "Description");
+        await LoadFindingsAsync(null);
         return View(new ComplianceRecommendation());
     }
 
@@ -707,7 +743,7 @@ public class ComplianceRecommendationsController(ComplianceDbContext db) : Contr
     {
         if (!ModelState.IsValid)
         {
-            ViewBag.Findings = new SelectList(db.AuditFindings.AsNoTracking().OrderByDescending(x => x.CreatedAt).Take(SearchFilterBase.LookupMaxPageSize).ToList(), "Id", "Description");
+            await LoadFindingsAsync(model.FindingId);
             return View(model);
         }
         db.ComplianceRecommendations.Add(model);
@@ -729,7 +765,7 @@ public class ComplianceRecommendationsController(ComplianceDbContext db) : Contr
     {
         var model = await db.ComplianceRecommendations.FindAsync(id);
         if (model is null) return NotFound();
-        ViewBag.Findings = new SelectList(db.AuditFindings.AsNoTracking().OrderByDescending(x => x.CreatedAt).Take(SearchFilterBase.LookupMaxPageSize).ToList(), "Id", "Description");
+        await LoadFindingsAsync(model.FindingId);
         return View(model);
     }
 

@@ -1,4 +1,6 @@
 using HRManagement.ServiceDefaults.Workflow;
+using HRManagement.SharedKernel.Localization;
+using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace HR.Core.Web.ViewModels;
 
@@ -19,6 +21,14 @@ public sealed class WorkInboxIndexViewModel
     public IReadOnlyList<WorkInboxItem> FilteredItems =>
         Items.Where(MatchesFilters).OrderBy(i => i.CreatedAt).ToList();
 
+    /// <summary>PLAN-85 (P-9): the types this user's inbox holds, by their Arabic names; a type in the address that it does not hold stays shown.</summary>
+    public IReadOnlyList<SelectListItem> EntityTypes =>
+        [.. Items.Select(i => i.EntityType).Append(EntityTypeFilter)
+            .Where(t => !string.IsNullOrWhiteSpace(t))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Select(t => new SelectListItem(EntityTypeNamesAr.Get(t), t, string.Equals(t, EntityTypeFilter, StringComparison.OrdinalIgnoreCase)))
+            .OrderBy(t => t.Text, StringComparer.CurrentCulture)];
+
     private bool MatchesFilters(WorkInboxItem item)
     {
         if (!string.IsNullOrWhiteSpace(SourceFilter)
@@ -27,10 +37,7 @@ public sealed class WorkInboxIndexViewModel
             return false;
         }
 
-        if (string.IsNullOrWhiteSpace(EntityTypeFilter))
-            return true;
-
-        return item.Description?.Contains(EntityTypeFilter, StringComparison.OrdinalIgnoreCase) == true
-               || item.Title?.Contains(EntityTypeFilter, StringComparison.OrdinalIgnoreCase) == true;
+        return string.IsNullOrWhiteSpace(EntityTypeFilter)
+               || string.Equals(item.EntityType, EntityTypeFilter.Trim(), StringComparison.OrdinalIgnoreCase);
     }
 }

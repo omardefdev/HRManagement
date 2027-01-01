@@ -43,6 +43,17 @@ public sealed class Ux084ReferenceClientTests
     }
 
     [Fact]
+    public async Task A_question_about_a_day_names_it()
+    {
+        // PLAN-85 (P-5): Payroll asks for a grade that is in force, not only active.
+        var (client, handler) = Client(_ => new HttpResponseMessage(HttpStatusCode.NotFound));
+
+        Assert.Equal(ReferenceCodeAnswer.NotInReference, await client.CheckAsync("Grade", "G5", new DateOnly(2026, 3, 1)));
+
+        Assert.Equal("/api/lookup/reference-data/Grade/G5?asOf=2026-03-01", Assert.Single(handler.Requests).PathAndQuery);
+    }
+
+    [Fact]
     public async Task A_network_failure_or_a_timeout_is_could_not_ask()
     {
         var (failing, _) = Client(_ => throw new HttpRequestException("down"));

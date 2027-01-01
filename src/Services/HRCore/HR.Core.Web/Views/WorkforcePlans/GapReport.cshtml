@@ -8,12 +8,12 @@
     <div class="card-body border-bottom">
         <form method="get" class="row g-2 align-items-end">
             <div class="col-md-3">
-                <label class="form-label">الوحدة التنظيمية</label>
-                <select name="orgUnitId" asp-items="ViewBag.OrgUnits" class="form-select"><option value="">—</option></select>
+                <label class="form-label" for="orgUnitId">الوحدة التنظيمية</label>
+                <hr-picker name="orgUnitId" lookup="OrgUnit" value="@Model.OrgUnitId" placeholder="—" />
             </div>
             <div class="col-md-2">
                 <label class="form-label">السنة المالية</label>
-                <input type="number" name="fiscalYear" value="@Model.FiscalYear" class="form-control" />
+                <input type="number" name="fiscalYear" min="@HRManagement.SharedKernel.Input.HrYearAttribute.First" max="@HRManagement.SharedKernel.Input.HrYearAttribute.Last" value="@Model.FiscalYear" class="form-control" />
             </div>
             <div class="col-md-2">
                 <label class="form-label">في تاريخ (اختياري)</label>

@@ -31,17 +31,13 @@
                 <div class="col-md-6">
                     <div class="mb-3 mb-3">
                         <label asp-for="ParentId" class="form-label"></label>
-                        <select asp-for="ParentId" asp-items="Model.ParentUnits" class="form-control">
-                            <option value="">-- بدون وحدة أم --</option>
-                        </select>
+                        <hr-picker asp-for="ParentId" placeholder="-- بدون وحدة أم --" />
                     </div>
                 </div>
                 <div class="col-md-6">
                     <div class="mb-3 mb-3">
                         <label asp-for="HeadEmployeeId" class="form-label"></label>
-                        <select asp-for="HeadEmployeeId" asp-items="Model.Employees" class="form-control">
-                            <option value="">-- بدون رئيس --</option>
-                        </select>
+                        <hr-picker asp-for="HeadEmployeeId" placeholder="-- بدون رئيس --" />
                     </div>
                 </div>
             </div>

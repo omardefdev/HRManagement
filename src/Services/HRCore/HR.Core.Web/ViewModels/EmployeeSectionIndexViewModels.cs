@@ -6,6 +6,9 @@ public class QualificationsIndexViewModel
 {
     public Employee Employee { get; set; } = null!;
     public IReadOnlyList<Qualification> Qualifications { get; set; } = [];
+
+    /// <summary>PLAN-85 (P-9): the reference's names of the rows' codes.</summary>
+    public IReadOnlyDictionary<string, string> QualificationNames { get; set; } = new Dictionary<string, string>();
     public QualificationCreateViewModel CreateModel { get; set; } = new();
     public bool ShowCreateModal { get; set; }
 }

@@ -328,6 +328,9 @@ public class AcMov72ConflictGateTests
         var terminated = await Db(CoreDb,
             $"SELECT COALESCE((SELECT \"Id\"::text FROM \"Employees\" WHERE \"TenantId\"='{TenantA}' AND \"CurrentStatus\" = 2 ORDER BY \"NationalId\", \"Id\" LIMIT 1), '');");
         AcceptanceGate.RequireData(s.Recorder, Guid.TryParse(terminated, out var ended), "لا يوجد في بذرة القبول موظف منتهية خدمته", "The acceptance seed holds no Terminated employee in agency A.");
+        // PLAN-85 (P-10): a transfer starts from the employee's own unit.
+        var unit = Guid.Parse(await Db(CoreDb, $"SELECT \"PrimaryOrgUnitId\"::text FROM \"Employees\" WHERE \"Id\"='{ended:D}';"));
+        var target = unit == AcceptanceSeedIds.Br1OrgUnitId ? AcceptanceSeedIds.Br2OrgUnitId : AcceptanceSeedIds.Br1OrgUnitId;
         using var movements = await ScreenSession.OpenAsync(Movements, s.Recorder);
         using var approver = await ScreenSession.OpenAsync(Approver, s.Recorder);
         var records = new List<Guid>();
@@ -335,7 +338,7 @@ public class AcMov72ConflictGateTests
         Guid endedTransfer = Guid.Empty;
         try
         {
-            endedTransfer = await TransferAsync(movements, "72d-transfer-ended", ended, AcceptanceSeedIds.HqOrgUnitId, AcceptanceSeedIds.Br1OrgUnitId, Today.AddDays(5));
+            endedTransfer = await TransferAsync(movements, "72d-transfer-ended", ended, unit, target, Today.AddDays(5));
             var endedRefusal = await ApproveAsync(approver, "72d-approve-ended", "TransferRequests", endedTransfer);
 
             var copy = await AcceptanceLeaverFixture.CreateAsync(AcceptanceLeaverFixture.TemplatePersona, s.Recorder, Marker);

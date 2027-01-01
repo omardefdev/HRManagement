@@ -488,11 +488,12 @@ public class AcInt37ProductionWiringTests
             $"ui/hr-contracts/SeparationRecords/Details/{resignation}", [new("reason", "AC-INT-37e: سجل اختبار يُلغى ليتكرر السيناريو")]);
         Assert.Equal("Cancelled", await Db("hr_contracts_db", $"SELECT \"Status\" FROM \"SeparationRecords\" WHERE \"Id\"='{resignation}';"));
 
-        var orgUnits = (await Db("hr_core_db",
-            $"SELECT string_agg(\"Id\"::text, ',' ORDER BY \"Code\") FROM (SELECT \"Id\",\"Code\" FROM \"OrgUnits\" WHERE \"TenantId\"='{TenantA}' LIMIT 2) o;")).Split(',');
+        // PLAN-85 (P-10): a transfer starts from the employee's own unit.
+        var from = await Db("hr_core_db", $"SELECT \"PrimaryOrgUnitId\"::text FROM \"Employees\" WHERE \"Id\"='{employee}';");
+        var to = await Db("hr_core_db", $"SELECT \"Id\"::text FROM \"OrgUnits\" WHERE \"TenantId\"='{TenantA}' AND \"Id\"<>'{from}' ORDER BY \"Code\" LIMIT 1;");
         await s["a-movements"].PostAsync("transfer", "ui/hr-movements/TransferRequests/Create", "ui/hr-movements/TransferRequests/Create",
         [
-            new("EmployeeId", employee), new("FromOrgUnitId", orgUnits[0]), new("ToOrgUnitId", orgUnits[^1]),
+            new("EmployeeId", employee), new("FromOrgUnitId", from), new("ToOrgUnitId", to),
             new("RequestDate", DateTime.UtcNow.Date.ToString("yyyy-MM-dd")), new("EffectiveDate", day.ToString("yyyy-MM-dd")), new("Reason", "AC-INT-37e")
         ]);
         Assert.Equal(1, await DbCount("hr_movements_db",

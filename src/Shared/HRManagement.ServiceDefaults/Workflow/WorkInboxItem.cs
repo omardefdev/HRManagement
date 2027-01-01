@@ -21,6 +21,10 @@ public class WorkInboxItem
     [Required, MaxLength(100)]
     public string SourceReferenceId { get; set; } = string.Empty;
 
+    /// <summary>PLAN-85 (P-9): the type of the record that waits (<c>TransferRequest</c>…), for the inbox's filter; null when the source gives none.</summary>
+    [MaxLength(100)]
+    public string? EntityType { get; set; }
+
     public WorkItemType ItemType { get; set; }
 
     public WorkItemPriority Priority { get; set; } = WorkItemPriority.Normal;

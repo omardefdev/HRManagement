@@ -1,3 +1,4 @@
+using HRManagement.SharedKernel.Input;
 using System.ComponentModel.DataAnnotations;
 
 namespace Payroll.Web.ViewModels;
@@ -12,6 +13,7 @@ public sealed class PayrollRunFormViewModel
     [Display(Name = "نهاية الفترة")]
     [Required]
     [DataType(DataType.Date)]
+    [HrDateNotBefore(nameof(PeriodStart))]
     public DateTime PeriodEnd { get; set; }
 
     [Display(Name = "تاريخ التشغيل")]

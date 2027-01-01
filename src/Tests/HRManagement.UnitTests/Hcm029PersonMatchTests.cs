@@ -88,7 +88,8 @@ public class Hcm029PersonMatchTests
         Assert.Equal(RecruitmentHireMode.LinkExisting, vm.Mode);
         Assert.Equal(existing.Id, vm.ExistingEmployeeId);
         Assert.Equal("الفائز القائم", vm.MatchedEmployeeName);
-        Assert.Contains(vm.Employees!, i => i.Value == existing.Id.ToString() && i.Selected);
+        // PLAN-85 (P-11): the employee is a picker; what it shows at first is the chosen one, by the name above.
+        Assert.Equal(existing.Id, vm.MatchedEmployeeId);
     }
 
     [Fact]

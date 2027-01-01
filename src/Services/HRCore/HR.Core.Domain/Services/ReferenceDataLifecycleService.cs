@@ -40,11 +40,14 @@ public static class ReferenceDataLifecycleService
         return (true, null);
     }
 
-    public static bool IsEffectiveAt(ReferenceCatalogEntry entry, DateTime asOf)
-    {
-        if (!entry.IsActive) return false;
-        if (entry.ValidFrom.HasValue && asOf < entry.ValidFrom.Value) return false;
-        if (entry.ValidTo.HasValue && asOf > entry.ValidTo.Value) return false;
-        return true;
-    }
+    /// <summary>
+    /// PLAN-85 (P-5): what «in force» means, everywhere: an active code, on every day from its first to its last, both included. It is read
+    /// by days; the time of day of the question or of a stored date says nothing.
+    /// </summary>
+    public static bool IsEffectiveOn(ReferenceCatalogEntry entry, DateOnly day) =>
+        entry.IsActive
+        && (entry.ValidFrom is not { } first || day >= DateOnly.FromDateTime(first))
+        && (entry.ValidTo is not { } last || day <= DateOnly.FromDateTime(last));
+
+    public static bool IsEffectiveAt(ReferenceCatalogEntry entry, DateTime asOf) => IsEffectiveOn(entry, DateOnly.FromDateTime(asOf));
 }

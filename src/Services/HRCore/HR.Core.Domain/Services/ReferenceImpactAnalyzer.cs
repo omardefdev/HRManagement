@@ -40,6 +40,18 @@ public static class ReferenceImpactAnalyzer
                 results.Add(new ImpactResult("CareerPathStep", careerCount));
         }
 
+        // PLAN-85 (P-9): an employee's qualification and a requisition's minimum qualification.
+        if (entry.CatalogKind == CatalogKind.Qualification)
+        {
+            var qualificationCount = await countByCode("Qualification", entry.Code, ct);
+            if (qualificationCount > 0)
+                results.Add(new ImpactResult("Qualification", qualificationCount));
+
+            var requisitionCount = await countByCode("RecruitmentRequisition.MinQualificationCode", entry.Code, ct);
+            if (requisitionCount > 0)
+                results.Add(new ImpactResult("RecruitmentRequisition", requisitionCount));
+        }
+
         return results;
     }
 }

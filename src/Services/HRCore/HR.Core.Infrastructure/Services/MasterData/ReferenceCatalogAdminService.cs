@@ -1,7 +1,9 @@
 using HR.Core.Domain.Services;
 using HR.Core.Infrastructure.Data;
 using HRManagement.ServiceDefaults;
+using HRManagement.SharedKernel.Localization;
 using HRManagement.SharedKernel.MasterData;
+using HRManagement.SharedKernel.Seeding;
 using HRManagement.SharedKernel.Tenancy;
 using HRManagement.SharedKernel.ViewModels;
 using Microsoft.EntityFrameworkCore;
@@ -143,8 +145,37 @@ public sealed class ReferenceCatalogAdminService(HRCoreDbContext db) : IReferenc
         if (!dateError.Success)
             return (null, dateError.Error);
 
-        db.ReferenceCatalogEntries.Add(entry);
-        await db.SaveChangesAsync(ct);
+        // PLAN-85 (P-9, G-COD-14): an agency's own codes of a kind take the place of the national ones, so its first own code brings the
+        // national rows of the kind along — in one transaction: nobody loses «BACH» by adding a code.
+        var strategy = db.Database.CreateExecutionStrategy();
+        await strategy.ExecuteAsync(async () =>
+        {
+            db.ChangeTracker.Clear();
+            await using var transaction = db.Database.IsRelational() && db.Database.CurrentTransaction is null
+                ? await db.Database.BeginTransactionAsync(ct)
+                : null;
+            if (tenantId != TenantDefaults.DefaultTenantId
+                && !await db.ReferenceCatalogEntries.AnyAsync(e => e.TenantId == tenantId && e.CatalogKind == kind, ct))
+                await MdmReferenceSeeder.CopySubsetAsync(db, TenantDefaults.DefaultTenantId, tenantId, [kind.ToString()], ct);
+
+            // The new code itself wins over a national one of the same name.
+            var copied = await db.ReferenceCatalogEntries
+                .FirstOrDefaultAsync(e => e.TenantId == tenantId && e.CatalogKind == kind && e.Code == code, ct);
+            if (copied is null)
+            {
+                db.ReferenceCatalogEntries.Add(entry);
+            }
+            else
+            {
+                (copied.NameAr, copied.NameEn, copied.ValidFrom, copied.ValidTo) = (nameAr, nameEn, validFrom, validTo);
+                (copied.IsActive, copied.ReplacedByCode, copied.SourceAuthority) = (true, null, null);
+                entry = copied;
+            }
+
+            await db.SaveChangesAsync(ct);
+            if (transaction is not null)
+                await transaction.CommitAsync(ct);
+        });
         return (entry, null);
     }
 
@@ -195,8 +226,8 @@ public sealed class ReferenceCatalogAdminService(HRCoreDbContext db) : IReferenc
         var impact = await AnalyzeImpactAsync(id, ct);
         if (impact.Any(i => i.AffectedCount > 0))
         {
-            var summary = string.Join("، ", impact.Select(i => $"{i.Entity}: {i.AffectedCount}"));
-            return (false, $"لا يمكن التعطيل — السجل مستخدم في: {summary}.");
+            var summary = string.Join("، ", impact.Select(i => $"{EntityTypeNamesAr.Get(i.Entity)}: {i.AffectedCount}"));
+            return (false, $"لا يمكن التعطيل — السجل مستخدم في: {summary}. لإنهاء العمل به حدّد «صالح حتى».");
         }
 
         replacedByCode = string.IsNullOrWhiteSpace(replacedByCode) ? null : replacedByCode.Trim();
@@ -248,8 +279,13 @@ public sealed class ReferenceCatalogAdminService(HRCoreDbContext db) : IReferenc
         return await ReferenceImpactAnalyzer.AnalyzeAsync(entry, CountByCodeAsync, ct);
     }
 
+    /// <summary>
+    /// A national row. For another agency: every row of the default one. In the default agency itself (PLAN-85, P-9): the rows of the national
+    /// pack; what the agency added beside them is its own, and it corrects, stops and brings back its own.
+    /// </summary>
     public bool IsPlatformOwned(ReferenceCatalogEntry entry) =>
-        entry.TenantId == TenantDefaults.DefaultTenantId;
+        entry.TenantId == TenantDefaults.DefaultTenantId
+        && (CurrentTenantId() != TenantDefaults.DefaultTenantId || entry.SourceAuthority == SeedPackIds.NationalMdmSyria);
 
     public bool CanMutate(ReferenceCatalogEntry entry) =>
         !IsPlatformOwned(entry) && entry.TenantId == CurrentTenantId();
@@ -293,13 +329,6 @@ public sealed class ReferenceCatalogAdminService(HRCoreDbContext db) : IReferenc
                 ct);
     }
 
-    private Task<int> CountByCodeAsync(string entity, string code, CancellationToken ct) => entity switch
-    {
-        "JobCatalogEntry.GradeCode" => db.JobCatalogEntries.CountAsync(e => e.GradeCode == code, ct),
-        "JobCatalogEntry.OccupationalGroup" => db.JobCatalogEntries.CountAsync(
-            e => e.OccupationalGroup == code, ct),
-        "EmploymentRecord" => db.EmploymentRecords.CountAsync(r => r.JobClassificationCode == code, ct),
-        "CareerPathStep" => db.CareerPathSteps.CountAsync(s => s.JobClassificationCode == code, ct),
-        _ => Task.FromResult(0)
-    };
+    private Task<int> CountByCodeAsync(string entity, string code, CancellationToken ct) =>
+        ReferenceUsageCounter.CountAsync(db, entity, code, ct);
 }

@@ -1,4 +1,5 @@
 using HRManagement.ServiceDefaults;
+using HRManagement.ServiceDefaults.Input;
 using HRManagement.SharedKernel.ViewModels;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -30,11 +31,9 @@ public class PayGradesController : Controller
         _configuration = configuration;
     }
 
-    private async Task PopulateScalesAsync()
-    {
-        var scales = await _db.SalaryScales.AsNoTracking().Where(s => s.IsActive).OrderBy(s => s.Code).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync();
-        ViewBag.Scales = new SelectList(scales, "Id", "NameAr");
-    }
+    private async Task PopulateScalesAsync(Guid? selected = null) =>
+        ViewBag.Scales = await HrOptionList.ReadAsync(
+            _db.SalaryScales.AsNoTracking().Where(s => s.IsActive || s.Id == selected).OrderBy(s => s.Code), s => s.Id, s => s.NameAr, selected, HttpContext.RequestAborted);
 
     public async Task<IActionResult> Index(Guid? scaleId, string? q)
     {
@@ -48,9 +47,7 @@ public class PayGradesController : Controller
         var items = await query.OrderBy(g => g.SalaryScale.Code).ThenBy(g => g.GradeCode).Take(SearchFilterBase.MaxPageSize).ToListAsync();
         ViewBag.ScaleId = scaleId;
         ViewBag.Q = q;
-        ViewBag.Scales = new SelectList(
-            await _db.SalaryScales.AsNoTracking().Where(s => s.IsActive).OrderBy(s => s.Code).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(),
-            "Id", "NameAr", scaleId);
+        await PopulateScalesAsync(scaleId);
         ViewBag.CanChange = PayrollPolicyRules.CanChangeMasterData(User, _configuration);
         ViewBag.OpenRequests = await PayrollReferenceChangeHttp.OpenRequestsAsync(_db, PayrollReferenceEntityType.PayGrade, HttpContext.RequestAborted);
         return View(items);
@@ -77,7 +74,7 @@ public class PayGradesController : Controller
     [Authorize(Policy = HrManagementPolicies.PayrollMasterData)]
     public async Task<IActionResult> Create(Guid? scaleId)
     {
-        await PopulateScalesAsync();
+        await PopulateScalesAsync(scaleId);
         return View(new PayGradeChangeViewModel { SalaryScaleId = scaleId });
     }
 
@@ -87,14 +84,14 @@ public class PayGradesController : Controller
     {
         if (!ModelState.IsValid)
         {
-            await PopulateScalesAsync();
+            await PopulateScalesAsync(model.SalaryScaleId);
             Response.StatusCode = StatusCodes.Status400BadRequest;
             return View(model);
         }
 
         var result = await this.SubmitAsync(_mediator, PayrollReferenceEntityType.PayGrade, PayrollReferenceOperation.Create, null, model.ToChange(), null, model);
         if (this.Submitted(result) is { } done) return done;
-        await PopulateScalesAsync();
+        await PopulateScalesAsync(model.SalaryScaleId);
         return View(model);
     }
 
@@ -103,7 +100,7 @@ public class PayGradesController : Controller
     {
         var e = await _db.PayGrades.AsNoTracking().FirstOrDefaultAsync(g => g.Id == id);
         if (e is null) return NotFound();
-        await PopulateScalesAsync();
+        await PopulateScalesAsync(e.SalaryScaleId);
         return View(PayGradeChangeViewModel.From(e));
     }
 
@@ -114,14 +111,14 @@ public class PayGradesController : Controller
         model.Id = id;
         if (!ModelState.IsValid)
         {
-            await PopulateScalesAsync();
+            await PopulateScalesAsync(model.SalaryScaleId);
             Response.StatusCode = StatusCodes.Status400BadRequest;
             return View(model);
         }
 
         var result = await this.SubmitAsync(_mediator, PayrollReferenceEntityType.PayGrade, PayrollReferenceOperation.Update, id, model.ToChange(), null, model);
         if (this.Submitted(result) is { } done) return done;
-        await PopulateScalesAsync();
+        await PopulateScalesAsync(model.SalaryScaleId);
         return View(model);
     }
 

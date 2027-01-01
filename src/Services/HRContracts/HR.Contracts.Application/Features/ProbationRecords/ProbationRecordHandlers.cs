@@ -49,6 +49,7 @@ public class CreateProbationRecordHandler(
     public async Task<Guid> Handle(CreateProbationRecordCommand request, CancellationToken cancellationToken)
     {
         var vm = request.Model;
+        await EmployeeContractRule.RequireAsync(repository, vm.EmployeeId, vm.ContractId, stored: null, cancellationToken);
         var entity = new ProbationRecord
         {
             ContractId = vm.ContractId,
@@ -88,6 +89,7 @@ public class UpdateProbationRecordHandler(IContractsRepository repository) : IRe
         var entity = await repository.ProbationRecords.FirstOrDefaultAsync(x => x.Id == request.Id, cancellationToken);
         if (entity is null) return false;
         var vm = request.Model;
+        await EmployeeContractRule.RequireAsync(repository, vm.EmployeeId, vm.ContractId, (entity.EmployeeId, entity.ContractId), cancellationToken);
         entity.ContractId = vm.ContractId;
         entity.EmployeeId = vm.EmployeeId;
         entity.StartDate = vm.StartDate;

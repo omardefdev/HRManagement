@@ -477,7 +477,7 @@ public sealed class Pay054V2RunPostgreSqlTests(PostgreSqlFixture fixture)
             var created = await mediator.Send(new Payroll.Application.Features.ManualInputs.CreateManualInputCommand(
                 kind, employee, amount, "قرار الوزير 12 لعام 2026", maker,
                 AllowanceTypeId: kind == Payroll.Application.Features.ManualInputs.ManualInputKind.Allowance ? type : null,
-                DeductionType: kind == Payroll.Application.Features.ManualInputs.ManualInputKind.Deduction ? "Other" : null,
+                DeductionType: kind == Payroll.Application.Features.ManualInputs.ManualInputKind.Deduction ? Payroll.Application.Services.DeductionTypeChoices.Other : null,
                 EffectiveFrom: kind == Payroll.Application.Features.ManualInputs.ManualInputKind.Allowance ? new DateOnly(2026, 10, 1) : null));
             Assert.True(created.Success, created.Error);
             Assert.Equal(ManualInputApprovalStatus.PendingApproval, created.Status);

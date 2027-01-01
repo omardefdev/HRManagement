@@ -1,3 +1,4 @@
+using HRManagement.SharedKernel.Input;
 using System.ComponentModel.DataAnnotations;
 
 using HRManagement.SharedKernel.Entities;
@@ -22,7 +23,7 @@ public class OfficialSealRecord : AuditableEntity
 
 
 
-    [Display(Name = "معرف ملف الختم")]
+    [Display(Name = "ملف الختم")]
 
     public Guid? SealFileId { get; set; }
 
@@ -42,6 +43,7 @@ public class OfficialSealRecord : AuditableEntity
 
     [Display(Name = "ساري إلى")]
 
+    [HrDateNotBefore(nameof(ValidFrom))]
     public DateOnly? ValidTo { get; set; }
 
 }

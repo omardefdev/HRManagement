@@ -7,6 +7,7 @@ using HR.Training.Infrastructure.Services;
 using HR.Training.Web.Models;
 using HRManagement.MessageContracts.Events;
 using HRManagement.ServiceDefaults;
+using HRManagement.ServiceDefaults.Input;
 using HRManagement.ServiceDefaults.Messaging;
 using HRManagement.SharedKernel.Enums;
 using HRManagement.SharedKernel.ViewModels;
@@ -14,32 +15,38 @@ using MassTransit;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
-using System.Text.Json;
 
 namespace HR.Training.Web.Controllers;
 
 public class TrainingPlansController(TrainingDbContext db) : Controller
 {
-    /// <summary>PLAN-80 (P-10): a plan's courses name no archived course it did not name before.</summary>
-    private async Task RefuseArchivedCoursesAsync(string? posted, string? before)
+    /// <summary>PLAN-80 (P-10), PLAN-85 (P-7): a plan's courses name courses of the agency, and no archived one it did not name before.</summary>
+    private async Task RefuseCoursesAsync(TrainingPlanInput input, string? stored)
     {
-        var added = TrainingArchive.IdsIn(posted).Except(TrainingArchive.IdsIn(before)).ToList();
-        if (added.Count > 0 && await db.TrainingCourses.AsNoTracking().AnyAsync(c => added.Contains(c.Id) && c.ArchivedAt != null))
-            ModelState.AddModelError(nameof(TrainingPlanInput.PlannedCourses), TrainingArchive.ArchivedCourseNamed);
+        if (await CourseChoices.RefusalAsync(db, input.PlannedCourseIds, stored) is { } refusal)
+            ModelState.AddModelError(nameof(TrainingPlanInput.PlannedCourseIds), $"الدورات المخطط لها: {refusal}");
+    }
+
+    private async Task<IActionResult> FormAsync(TrainingPlanInput input, Guid? id = null, string? stored = null)
+    {
+        ViewBag.OldCourses = TrainingCourseList.Unread(stored);
+        ViewData["Id"] = id;
+        ViewBag.Courses = await CourseChoices.OptionsAsync(db, input.PlannedCourseIds);
+        return View(input);
     }
 
     public async Task<IActionResult> Index() =>
         View(await db.TrainingPlans.AsNoTracking().OrderByDescending(x => x.Year).Take(SearchFilterBase.MaxPageSize).ToListAsync());
 
-    public IActionResult Create() => View(new TrainingPlanInput { Year = DateTime.UtcNow.Year });
+    public Task<IActionResult> Create() => FormAsync(new TrainingPlanInput { Year = DateTime.UtcNow.Year });
 
     [Authorize(Policy = HrManagementPolicies.HrTrainingWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(TrainingPlanInput input)
     {
-        await RefuseArchivedCoursesAsync(input.PlannedCourses, null);
-        if (!ModelState.IsValid) return View(input);
+        await RefuseCoursesAsync(input, null);
+        if (!ModelState.IsValid) return await FormAsync(input);
         var actor = TrainingActor.Id(User);
         if (actor is null) return Forbid();
         var plan = new TrainingPlan { CreatedBy = actor, EditedBy = actor };
@@ -54,6 +61,9 @@ public class TrainingPlansController(TrainingDbContext db) : Controller
     {
         var p = await db.TrainingPlans.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
         if (p == null) return NotFound();
+        ViewBag.CourseNames = await CourseChoices.NamesAsync(db, p.PlannedCourses);
+        ViewBag.Nominations = await db.TrainingNominations.AsNoTracking().Include(n => n.Course)
+            .Where(n => n.TrainingPlanId == id).OrderByDescending(n => n.NominatedAt).ToListAsync();
         return View(p);
     }
 
@@ -62,8 +72,7 @@ public class TrainingPlansController(TrainingDbContext db) : Controller
         var p = await db.TrainingPlans.FindAsync(id);
         if (p == null) return NotFound();
         if (p.ApprovedAt != null) { TempData["Error"] = "لا يمكن تعديل خطة معتمدة"; return RedirectToAction(nameof(Details), new { id }); }
-        ViewData["Id"] = id;
-        return View(TrainingPlanInput.From(p));
+        return await FormAsync(TrainingPlanInput.From(p), id, p.PlannedCourses);
     }
 
     [Authorize(Policy = HrManagementPolicies.HrTrainingWrite)]
@@ -74,8 +83,8 @@ public class TrainingPlansController(TrainingDbContext db) : Controller
         var p = await db.TrainingPlans.FindAsync(id);
         if (p == null) return NotFound();
         if (p.ApprovedAt != null) { TempData["Error"] = "لا يمكن تعديل خطة معتمدة"; return RedirectToAction(nameof(Details), new { id }); }
-        await RefuseArchivedCoursesAsync(input.PlannedCourses, p.PlannedCourses);
-        if (!ModelState.IsValid) { ViewData["Id"] = id; return View(input); }
+        await RefuseCoursesAsync(input, p.PlannedCourses);
+        if (!ModelState.IsValid) return await FormAsync(input, id, p.PlannedCourses);
         var actor = TrainingActor.Id(User);
         if (actor is null) return Forbid();
         input.ApplyTo(p);
@@ -110,26 +119,33 @@ public class TrainingPlansController(TrainingDbContext db) : Controller
 
 public class QualificationCodesController(TrainingDbContext db) : Controller
 {
-    /// <summary>PLAN-80 (P-10): a code's required courses name no archived course it did not name before.</summary>
-    private async Task RefuseArchivedCoursesAsync(string? posted, string? before)
+    /// <summary>PLAN-80 (P-10), PLAN-85 (P-7): a code's required courses name courses of the agency, and no archived one it did not name before.</summary>
+    private async Task RefuseCoursesAsync(QualificationCodeInput input, string? stored)
     {
-        var added = TrainingArchive.IdsIn(posted).Except(TrainingArchive.IdsIn(before)).ToList();
-        if (added.Count > 0 && await db.TrainingCourses.AsNoTracking().AnyAsync(c => added.Contains(c.Id) && c.ArchivedAt != null))
-            ModelState.AddModelError(nameof(QualificationCodeInput.RequiredCourses), TrainingArchive.ArchivedCourseNamed);
+        if (await CourseChoices.RefusalAsync(db, input.RequiredCourseIds, stored) is { } refusal)
+            ModelState.AddModelError(nameof(QualificationCodeInput.RequiredCourseIds), $"الدورات المطلوبة: {refusal}");
+    }
+
+    private async Task<IActionResult> FormAsync(QualificationCodeInput input, Guid? id = null, string? stored = null)
+    {
+        ViewBag.OldCourses = TrainingCourseList.Unread(stored);
+        ViewData["Id"] = id;
+        ViewBag.Courses = await CourseChoices.OptionsAsync(db, input.RequiredCourseIds);
+        return View(input);
     }
 
     public async Task<IActionResult> Index() =>
         View(await db.QualificationCodes.AsNoTracking().OrderBy(x => x.Code).Take(SearchFilterBase.MaxPageSize).ToListAsync());
 
-    public IActionResult Create() => View(new QualificationCodeInput());
+    public Task<IActionResult> Create() => FormAsync(new QualificationCodeInput());
 
     [Authorize(Policy = HrManagementPolicies.HrTrainingWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(QualificationCodeInput input)
     {
-        await RefuseArchivedCoursesAsync(input.RequiredCourses, null);
-        if (!ModelState.IsValid) return View(input);
+        await RefuseCoursesAsync(input, null);
+        if (!ModelState.IsValid) return await FormAsync(input);
         var code = new QualificationCode();
         input.ApplyTo(code);
         db.QualificationCodes.Add(code);
@@ -142,6 +158,7 @@ public class QualificationCodesController(TrainingDbContext db) : Controller
     {
         var q = await db.QualificationCodes.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
         if (q == null) return NotFound();
+        ViewBag.CourseNames = await CourseChoices.NamesAsync(db, q.RequiredCourses);
         return View(q);
     }
 
@@ -150,8 +167,7 @@ public class QualificationCodesController(TrainingDbContext db) : Controller
         var q = await db.QualificationCodes.FindAsync(id);
         if (q == null) return NotFound();
         if (q.ArchivedAt is not null) { TempData["Error"] = TrainingArchive.NotEditable; return RedirectToAction(nameof(Details), new { id }); }
-        ViewData["Id"] = id;
-        return View(QualificationCodeInput.From(q));
+        return await FormAsync(QualificationCodeInput.From(q), id, q.RequiredCourses);
     }
 
     [Authorize(Policy = HrManagementPolicies.HrTrainingWrite)]
@@ -162,8 +178,8 @@ public class QualificationCodesController(TrainingDbContext db) : Controller
         var q = await db.QualificationCodes.FindAsync(id);
         if (q == null) return NotFound();
         if (q.ArchivedAt is not null) { TempData["Error"] = TrainingArchive.NotEditable; return RedirectToAction(nameof(Details), new { id }); }
-        await RefuseArchivedCoursesAsync(input.RequiredCourses, q.RequiredCourses);
-        if (!ModelState.IsValid) { ViewData["Id"] = id; return View(input); }
+        await RefuseCoursesAsync(input, q.RequiredCourses);
+        if (!ModelState.IsValid) return await FormAsync(input, id, q.RequiredCourses);
         input.ApplyTo(q);
         await db.SaveChangesAsync();
         TempData["Success"] = "تم تحديث رمز التأهيل";
@@ -317,9 +333,9 @@ public class TrainingNominationsController(TrainingDbContext db, TrainingEnrollm
     private async Task PopulateNominationListsAsync()
     {
         // PLAN-80 (P-10): an archived course takes no nomination.
-        ViewBag.Courses = new SelectList(await db.TrainingCourses.AsNoTracking().Where(c => c.ArchivedAt == null)
-            .OrderBy(c => c.Code).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "TitleAr");
-        ViewBag.TrainingPlans = new SelectList(await db.TrainingPlans.AsNoTracking().OrderByDescending(p => p.Year).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "Year");
+        ViewBag.Courses = await CourseChoices.OneAsync(db, HttpContext.RequestAborted);
+        ViewBag.TrainingPlans = await HrOptionList.ReadAsync(
+            db.TrainingPlans.AsNoTracking().OrderByDescending(p => p.Year), p => p.Id, p => p.Year.ToString(), ct: HttpContext.RequestAborted);
     }
 
     public async Task<IActionResult> Create()
@@ -392,26 +408,8 @@ public class TrainingNominationsController(TrainingDbContext db, TrainingEnrollm
         n.DecidedBy = actor;
         n.DecidedAt = DateTime.UtcNow;
 
-        if (n.TrainingPlanId.HasValue)
-        {
-            var plan = await db.TrainingPlans.FindAsync(n.TrainingPlanId.Value);
-            if (plan is not null)
-            {
-                var linked = new List<object>();
-                if (!string.IsNullOrWhiteSpace(plan.PlannedCourses))
-                {
-                    try
-                    {
-                        var existing = JsonSerializer.Deserialize<List<Dictionary<string, object>>>(plan.PlannedCourses);
-                        if (existing is not null) linked.AddRange(existing.Cast<object>());
-                    }
-                    catch { }
-                }
-                linked.Add(new { nominationId = n.Id, courseId = n.CourseId, employeeId = n.EmployeeId, approvedAt = DateTime.UtcNow });
-                plan.PlannedCourses = JsonSerializer.Serialize(linked);
-            }
-        }
-
+        // PLAN-85 (P-7): the nomination carries its plan's id and the plan's page lists it from there; the plan's own list of courses is not
+        // written here (this approval used to replace it with its own line).
         // PLAN-80 (P-5): the enrollment, its checklist and its first step are saved with the nomination's approval; a refusal (an open
         // enrollment of the employee in the course) writes nothing and the nomination stays pending.
         var outcome = await enrollments.EnrollFromNominationAsync(n, actor!.Value);

@@ -20,7 +20,7 @@ public sealed class EstablishmentReferenceValidator(IReferenceDataProvider refer
         if (string.IsNullOrWhiteSpace(code))
             return "رمز الدرجة مطلوب.";
 
-        var at = (asOf ?? DateTime.UtcNow).ToUniversalTime();
+        var at = asOf ?? DateTime.UtcNow;
         var trimmed = code.Trim();
         var entry = await referenceData.ResolveEffectiveAsync(CatalogKind.Grade, trimmed, at, ct);
         if (entry is null)
@@ -37,7 +37,7 @@ public sealed class EstablishmentReferenceValidator(IReferenceDataProvider refer
         if (string.IsNullOrWhiteSpace(code))
             return null;
 
-        var at = (asOf ?? DateTime.UtcNow).ToUniversalTime();
+        var at = asOf ?? DateTime.UtcNow;
         var trimmed = code.Trim();
         var entry = await referenceData.ResolveEffectiveAsync(
             CatalogKind.JobClassification,

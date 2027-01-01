@@ -9,7 +9,7 @@ public class UnionEngagement : AuditableEntity
 {
     [Required]
     [MaxLength(64)]
-    [Display(Name = "معرّف الموجة")]
+    [Display(Name = "الموجة")]
     public string WaveId { get; set; } = string.Empty;
 
     [Display(Name = "تاريخ الإشراك")]

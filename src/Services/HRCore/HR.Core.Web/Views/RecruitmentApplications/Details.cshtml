@@ -493,7 +493,7 @@
                     </div>
                     <div class="col-md-2">
                         <label class="form-label" for="GradeCode">الدرجة</label>
-                        <input type="text" name="GradeCode" id="GradeCode" class="form-control" maxlength="50" value="@Model.PositionGradeCode" />
+                        <hr-picker name="GradeCode" reference="Grade" as-of="ProposedStartDate" value="@Model.PositionGradeCode" placeholder="اختر الدرجة..." />
                         @if (Model.PositionGradeCode is not null)
                         {
                             <div class="form-text">من المنصب الممول</div>

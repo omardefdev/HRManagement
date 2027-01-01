@@ -6,8 +6,8 @@ namespace Auth.Directory.Domain.Entities;
 [Display(Name = "مدخل الدليل المركزي")]
 public class DirectoryEntry : AuditableEntity
 {
-    [Display(Name = "معرّف الموظف")]
-    [Required(ErrorMessage = "معرّف الموظف مطلوب")]
+    [Display(Name = "الموظف")]
+    [Required(ErrorMessage = "الموظف مطلوب")]
     public Guid EmployeeId { get; set; }
 
     [Display(Name = "الاسم المعروض")]

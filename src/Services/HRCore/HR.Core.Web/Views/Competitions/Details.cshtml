@@ -349,9 +349,7 @@
                             <input type="hidden" name="sessionId" value="@s.Id" />
                             <div class="col-md-5">
                                 <label class="form-label small" for="marker-@s.Id">الموظف المصحح</label>
-                                <select class="form-select form-select-sm" id="marker-@s.Id" name="employeeId" asp-items="Model.MarkerCandidates" data-hr-picker="select">
-                                    <option value="">— اختر —</option>
-                                </select>
+                                <hr-picker class="form-select-sm" id="marker-@s.Id" name="employeeId" lookup="Employee" placeholder="— اختر —" />
                             </div>
                             <div class="col-md-3">
                                 <label class="form-label small" for="role-@s.Id">الدور</label>

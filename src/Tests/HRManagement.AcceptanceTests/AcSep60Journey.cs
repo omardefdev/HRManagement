@@ -14,12 +14,18 @@ internal sealed class ScreenSession : IDisposable
     private readonly HttpClient _http;
     private readonly EvidenceRecorder _recorder;
 
-    private ScreenSession(HttpClient http, EvidenceRecorder recorder, string persona)
+    /// <summary>PLAN-85: the evidence has the names of the posted fields, and addresses without their query: never what was picked.</summary>
+    private readonly bool _namesOnly;
+
+    private ScreenSession(HttpClient http, EvidenceRecorder recorder, string persona, bool namesOnly)
     {
         _http = http;
         _recorder = recorder;
+        _namesOnly = namesOnly;
         Persona = persona;
     }
+
+    private string Address(string path) => "/" + (_namesOnly ? path.Split('?')[0] : path).TrimStart('/');
 
     public string Persona { get; }
 
@@ -47,14 +53,14 @@ internal sealed class ScreenSession : IDisposable
         }
     }
 
-    public static async Task<ScreenSession> OpenAsync(string persona, EvidenceRecorder recorder) =>
-        new(await AcS2s42TrustBoundaryTests.UiClientAsync(persona), recorder, persona);
+    public static async Task<ScreenSession> OpenAsync(string persona, EvidenceRecorder recorder, bool namesOnly = false) =>
+        new(await AcS2s42TrustBoundaryTests.UiClientAsync(persona), recorder, persona, namesOnly);
 
     public async Task<ScreenPage> GetAsync(string step, string path)
     {
         using var response = await PacedAsync(() => _http.GetAsync(path));
         var html = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync());
-        _recorder.CaptureHttp($"{step}-{Persona}", "GET", "/" + path.TrimStart('/'), (int)response.StatusCode);
+        _recorder.CaptureHttp($"{step}-{Persona}", "GET", Address(path), (int)response.StatusCode);
         return new ScreenPage(response.StatusCode, response.Headers.Location?.OriginalString, html, AcS2s42TrustBoundaryTests.Alerts(html));
     }
 
@@ -73,7 +79,7 @@ internal sealed class ScreenSession : IDisposable
                 token = AcMsg40AtomicPublishingTests.RequireAntiforgeryToken(raw);
             else
                 Assert.False(requireToken, $"GET {tokenPage} as {Persona}: {(int)page.StatusCode}");
-            _recorder.CaptureHttp($"{step}-token-{Persona}", "GET", "/" + tokenPage.TrimStart('/'), (int)page.StatusCode);
+            _recorder.CaptureHttp($"{step}-token-{Persona}", "GET", Address(tokenPage), (int)page.StatusCode);
         }
 
         return await SendAsync(step, path, fields, token);
@@ -173,9 +179,9 @@ internal sealed class ScreenSession : IDisposable
         var alerts = AcS2s42TrustBoundaryTests.Alerts(html);
         _recorder.CaptureHttp($"{step}-{Persona}", "POST", target, (int)status, new
         {
-            fields = form.Keys.Where(k => k != "__RequestVerificationToken").Select(k => $"{k}={(k == "NationalId" ? "***" : form[k])}"),
-            location,
-            alerts
+            fields = form.Keys.Where(k => k != "__RequestVerificationToken").Select(k => _namesOnly ? k : $"{k}={(k == "NationalId" ? "***" : form[k])}"),
+            location = _namesOnly ? location?.Split('?')[0] : location,
+            alerts = _namesOnly ? null : alerts
         });
         return new ScreenPage(status, location, html, alerts);
     }

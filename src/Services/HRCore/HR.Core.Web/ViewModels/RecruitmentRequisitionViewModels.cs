@@ -1,3 +1,4 @@
+using HRManagement.SharedKernel.Input;
 using System.ComponentModel.DataAnnotations;
 using HR.Core.Domain.Entities;
 using HR.Core.Domain.Enums;
@@ -39,6 +40,7 @@ public class RecruitmentRequisitionCreateViewModel
     public string? LegalSourceId { get; set; }
 
     [Display(Name = "سنة الموازنة")]
+    [HrYear]
     public int BudgetYear { get; set; } = DateTime.UtcNow.Year;
 
     [Display(Name = "قناة النشر")]

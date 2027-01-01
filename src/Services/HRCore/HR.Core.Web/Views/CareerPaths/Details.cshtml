@@ -27,7 +27,7 @@
         <form asp-action="AddStep" method="post" class="row g-2">
             @Html.AntiForgeryToken()
             <input type="hidden" name="careerPathId" value="@Model.Id" />
-            <div class="col-md-1"><label class="form-label">الترتيب</label><input name="order" type="number" class="form-control" value="@(Model.Steps.Count + 1)" /></div>
+            <div class="col-md-1"><label class="form-label">الترتيب</label><input name="order" type="number" min="1" class="form-control" value="@(Model.Steps.Count + 1)" /></div>
             <div class="col-md-4"><label class="form-label">المسمى الوظيفي</label><input name="positionTitle" class="form-control" required /></div>
             <div class="col-md-2"><label class="form-label">سنوات الخبرة</label><input name="minYears" type="number" min="0" class="form-control" value="0" /></div>
             <div class="col-md-4"><label class="form-label">المتطلبات</label><input name="requirements" class="form-control" /></div>

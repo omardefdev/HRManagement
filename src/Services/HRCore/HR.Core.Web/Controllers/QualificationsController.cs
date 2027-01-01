@@ -19,7 +19,10 @@ using HR.Core.Web.Services;
 
 using HR.Core.Web.ViewModels;
 
+using HRManagement.ServiceDefaults.Input;
 using HRManagement.SharedKernel.Enums;
+using HRManagement.SharedKernel.MasterData;
+using HR.Core.Infrastructure.Services.MasterData;
 
 
 
@@ -119,7 +122,7 @@ public class QualificationsController : Controller
 
             EmployeeId = vm.EmployeeId,
 
-            QualificationCode = vm.QualificationCode,
+            QualificationCode = string.IsNullOrWhiteSpace(vm.QualificationCode) ? null : vm.QualificationCode.Trim(),
 
             Title = vm.Title,
 
@@ -201,7 +204,9 @@ public class QualificationsController : Controller
 
             CompletionDate = qualification.CompletionDate,
 
-            FileId = qualification.FileId
+            FileId = qualification.FileId,
+
+            FromCourse = Qualification.IsCourseCode(qualification.QualificationCode)
 
         });
 
@@ -220,19 +225,28 @@ public class QualificationsController : Controller
 
         if (id != vm.Id) return BadRequest();
 
-        if (!ModelState.IsValid) return View(vm);
-
-
-
-        var qualification = await _context.Qualifications.FindAsync(id);
+        var qualification = await _context.Qualifications.Include(q => q.Employee).FirstOrDefaultAsync(q => q.Id == id);
 
         if (qualification == null) return NotFound();
 
 
 
+        vm.EmployeeName = qualification.Employee?.FullName;
+
+        vm.FromCourse = Qualification.IsCourseCode(qualification.QualificationCode);
+
+        this.KeepPicked(vm, f => f.QualificationCode, qualification.QualificationCode);
+
+        if (!ModelState.IsValid) return View(vm);
+
+
+
         var oldFileId = qualification.FileId;
 
-        qualification.QualificationCode = vm.QualificationCode;
+        // PLAN-85 (P-9): a second delivery of the training's message finds its row by the course's id, so that code stays whatever is posted.
+        if (!vm.FromCourse)
+
+            qualification.QualificationCode = string.IsNullOrWhiteSpace(vm.QualificationCode) ? null : vm.QualificationCode.Trim();
 
         qualification.Title = vm.Title;
 
@@ -408,6 +422,8 @@ public class QualificationsController : Controller
             Employee = employee,
 
             Qualifications = qualifications,
+
+            QualificationNames = await ReferenceNames.OfAsync(_context, CatalogKind.Qualification, qualifications.Select(q => q.QualificationCode)),
 
             CreateModel = createModel,
 

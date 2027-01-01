@@ -101,6 +101,10 @@ public static class MdmReferenceSeeder
                 NameAr = src.NameAr,
                 NameEn = src.NameEn,
                 NameFr = src.NameFr,
+                // PLAN-85 (P-9): a national code that has ended, or that another one replaces, is the same in the copy.
+                ValidFrom = src.ValidFrom,
+                ValidTo = src.ValidTo,
+                ReplacedByCode = src.ReplacedByCode,
                 IsActive = src.IsActive,
                 Version = src.Version,
                 SourceAuthority = src.SourceAuthority

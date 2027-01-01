@@ -6,6 +6,8 @@
         return;
     }
 
+    // PLAN-85 (P-12): the dialog says every refusal, so the layout has none to add.
+    HRManagement.Web.Shared.Models.RefusalsShown.All(Context);
     var messages = ViewContext.ViewData.ModelState.Values
         .SelectMany(v => v.Errors)
         .Select(e => e.ErrorMessage)

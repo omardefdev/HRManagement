@@ -179,13 +179,22 @@ public sealed class Mov072ReviewFixesTests
         await using var db = Db();
         var controller = As(new SecondmentRequestsController(db, Mock.Of<IPublishEndpoint>(), Mov072GuardForTests.For(db)), HrManagementRoles.HrMovements);
 
-        var result = await controller.Create(new HR.Movements.Web.Models.SecondmentRequestForm
+        var form = new HR.Movements.Web.Models.SecondmentRequestForm
         {
             EmployeeId = Guid.NewGuid(),
             HostOrg = "x",
             StartDate = Today.AddDays(10),
             EndDate = Today
-        });
+        };
+
+        // PLAN-85 (P-12): the rule stands on the form's model, so the framework refuses it before the action runs.
+        var refusals = new List<System.ComponentModel.DataAnnotations.ValidationResult>();
+        Assert.False(System.ComponentModel.DataAnnotations.Validator.TryValidateObject(
+            form, new System.ComponentModel.DataAnnotations.ValidationContext(form), refusals, validateAllProperties: true));
+        var refusal = Assert.Single(refusals);
+        Assert.Equal(("تاريخ النهاية قبل تاريخ البداية", "EndDate"), (refusal.ErrorMessage, Assert.Single(refusal.MemberNames)));
+        controller.ModelState.AddModelError("EndDate", refusal.ErrorMessage!);
+        var result = await controller.Create(form);
 
         Assert.IsType<ViewResult>(result);
         Assert.Empty(await db.SecondmentRequests.ToListAsync());

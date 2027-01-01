@@ -1,3 +1,4 @@
+using IT.Infra.Web.Models;
 using Admin.Logistics.Domain.Entities;
 using Admin.Logistics.Domain.Enums;
 using Admin.Logistics.Infrastructure.Abstractions;
@@ -183,10 +184,8 @@ public sealed class Sep062ClearancePartiesTests
         var captured = new Captured();
 
         var controller = Devices(db, captured);
-        await controller.Edit(device.Id, new UserDevice
+        await controller.Edit(device.Id, new UserDeviceInput
         {
-            Id = device.Id,
-            AssetTag = "IT-5",
             AssignedTo = null,
             DeviceType = DeviceType.Laptop,
             SerialNumber = "S-5",
@@ -199,10 +198,8 @@ public sealed class Sep062ClearancePartiesTests
         Assert.Empty(captured.Closures);
 
         // The other fields of a held device still change, its assignment unchanged.
-        await Devices(db, captured).Edit(device.Id, new UserDevice
+        await Devices(db, captured).Edit(device.Id, new UserDeviceInput
         {
-            Id = device.Id,
-            AssetTag = "IT-5",
             AssignedTo = employee,
             DeviceType = DeviceType.Laptop,
             SerialNumber = "S-5b",

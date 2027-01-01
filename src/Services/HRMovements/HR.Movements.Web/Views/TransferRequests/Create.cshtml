@@ -1,31 +1,29 @@
-@model HR.Movements.Domain.Entities.TransferRequest
+@model HR.Movements.Web.Models.TransferRequestForm
 @{ ViewData["Title"] = "طلب نقل"; }
 <div class="card">
     <form asp-action="Create" method="post">
         @Html.AntiForgeryToken()
         <div class="card-body">
             <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
-            <div class="mb-3"><label asp-for="EmployeeId" class="form-label"></label><select asp-for="EmployeeId" class="form-select" data-hr-picker="employee" data-placeholder="ابحث عن موظف..."><option value="">— اختر موظف —</option></select></div>
-            <div class="mb-3"><label asp-for="FromOrgUnitId" class="form-label"></label><select asp-for="FromOrgUnitId" class="form-select" data-hr-picker="org-unit" data-placeholder="ابحث عن وحدة تنظيمية..."><option value="">— اختر وحدة —</option></select></div>
-            <div class="mb-3"><label asp-for="ToOrgUnitId" class="form-label"></label><select asp-for="ToOrgUnitId" class="form-select" data-hr-picker="org-unit" data-placeholder="ابحث عن وحدة تنظيمية..."><option value="">— اختر وحدة —</option></select></div>
+            <div class="mb-3"><label asp-for="EmployeeId" class="form-label"></label><hr-picker asp-for="EmployeeId" placeholder="ابحث عن موظف..." /></div>
+            <div class="mb-3"><label asp-for="FromOrgUnitId" class="form-label"></label><hr-picker asp-for="FromOrgUnitId" placeholder="وحدة الموظف..." /></div>
+            <div class="mb-3"><label asp-for="ToOrgUnitId" class="form-label"></label><hr-picker asp-for="ToOrgUnitId" /></div>
             <div class="mb-3"><label asp-for="RequestDate" class="form-label"></label><input asp-for="RequestDate" class="form-control" type="date" /></div>
             <div class="mb-3"><label asp-for="Reason" class="form-label"></label><textarea asp-for="Reason" class="form-control" rows="2"></textarea></div>
             <div class="mb-3">
-                <label asp-for="SourceLegalRegimeId" class="form-label">نظام الخدمة الحالي</label>
-                <input asp-for="SourceLegalRegimeId" class="form-control" readonly placeholder="يُلتقط تلقائياً عند الحفظ" />
+                <span class="form-label d-block">نظام الخدمة الحالي</span>
+                <div id="presentRegime" class="form-control-plaintext" data-hr-none="لا نظام في سجله المفتوح" aria-live="polite">يظهر بعد اختيار الموظف</div>
             </div>
             <partial name="_TargetPayGrade" model="Model" />
             <div class="mb-3">
                 <label asp-for="TargetLegalRegimeId" class="form-label">نظام الخدمة الهدف (اختياري — للنقل بين أنظمة)</label>
-                <input asp-for="TargetLegalRegimeId" class="form-control" placeholder="law50 / law53 / special_*" />
+                <hr-picker asp-for="TargetLegalRegimeId" data-hr-present="presentRegime" />
+                <div class="form-text">ما يسمح نظام الموظف الحالي بالانتقال إليه، وشرط الانتقال بجانب كل نظام. الانتقال يحتاج مرجع القرار.</div>
             </div>
             <div class="mb-3">
                 <label asp-for="TransitionDecisionRef" class="form-label">مرجع القرار/المرسوم</label>
                 <input asp-for="TransitionDecisionRef" class="form-control" />
-            </div>
-            <div class="mb-3">
-                <label asp-for="ConditionCode" class="form-label">رمز شرط الانتقال</label>
-                <input asp-for="ConditionCode" class="form-control" placeholder="agency_reclassification" />
+                <span asp-validation-for="TransitionDecisionRef" class="text-danger"></span>
             </div>
             <div class="mb-3">
                 <label asp-for="ConflictNotes" class="form-label">ملاحظات المادة 159 (اختياري)</label>

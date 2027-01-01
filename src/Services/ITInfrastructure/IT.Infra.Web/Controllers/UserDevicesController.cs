@@ -1,4 +1,6 @@
 using HRManagement.ServiceDefaults;
+using HRManagement.ServiceDefaults.Input;
+using IT.Infra.Web.Models;
 using Microsoft.AspNetCore.Authorization;
 using IT.Infrastructure.Domain.Entities;
 using IT.Infrastructure.Domain.Enums;
@@ -26,28 +28,31 @@ public class UserDevicesController(ITInfraDbContext db, ICodeGenerationClient co
         return View(e);
     }
 
-    public IActionResult Create() => View(new UserDevice { Status = DeviceStatus.InUse });
+    public IActionResult Create() => View(new UserDeviceInput { Status = DeviceStatus.InUse });
 
     [Authorize(Policy = HrManagementPolicies.ItInfraWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(UserDevice model)
+    public async Task<IActionResult> Create(UserDeviceInput input)
     {
+        if (!ModelState.IsValid) return View(input);
         var (tagOk, tag, tagError) = await CodeGenerationGateway.GenerateOrErrorAsync(
             codeClient, CodeGenerationRequests.ItAssetTag());
         if (!tagOk)
         {
             ModelState.AddModelError(string.Empty, tagError!);
-            return View(model);
+            return View(input);
         }
 
-        model.AssetTag = tag!;
         // PLAN-62: a device's clearance mark and its return evidence are set by the separation and by ReturnFromLeaver only.
-        model.PendingSeparationRecordId = null;
-        model.ReturnEvidenceRef = null;
-
-        if (!ModelState.IsValid) return View(model);
-        db.UserDevices.Add(model);
+        db.UserDevices.Add(new UserDevice
+        {
+            AssetTag = tag!,
+            AssignedTo = input.AssignedTo,
+            DeviceType = input.DeviceType,
+            SerialNumber = input.SerialNumber,
+            Status = input.Status
+        });
         await db.SaveChangesAsync();
         TempData["Success"] = "تم تسجيل الجهاز";
         return RedirectToAction(nameof(Index));
@@ -57,31 +62,38 @@ public class UserDevicesController(ITInfraDbContext db, ICodeGenerationClient co
     {
         var e = await db.UserDevices.FindAsync(id);
         if (e is null) return NotFound();
-        return View(e);
+        ViewBag.AssetTag = e.AssetTag;
+        return View(new UserDeviceInput { AssignedTo = e.AssignedTo, DeviceType = e.DeviceType, SerialNumber = e.SerialNumber, Status = e.Status });
     }
 
     [Authorize(Policy = HrManagementPolicies.ItInfraWrite)]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(Guid id, UserDevice model)
+    public async Task<IActionResult> Edit(Guid id, UserDeviceInput input)
     {
-        if (id != model.Id) return NotFound();
-        if (!ModelState.IsValid) return View(model);
         var e = await db.UserDevices.FindAsync(id);
         if (e is null) return NotFound();
         // PLAN-62 (§3, rule 1): a device a separation holds leaves its leaver only through ReturnFromLeaver, with its evidence (which closes
         // its clearance item); the edit screen keeps it assigned.
-        if (e.PendingSeparationRecordId is not null && e.AssignedTo != model.AssignedTo)
+        if (e.PendingSeparationRecordId is not null && e.AssignedTo != input.AssignedTo)
         {
             TempData["Error"] = PendingSeparationEditMessage;
             return RedirectToAction(nameof(Details), new { id });
         }
 
+        // PLAN-85 (D-85-3): the device of a person who has left is edited, and he stays its holder until it is received from him.
+        this.KeepPicked(input, i => i.AssignedTo, e.AssignedTo);
+        if (!ModelState.IsValid)
+        {
+            ViewBag.AssetTag = e.AssetTag;
+            return View(input);
+        }
+
         // AssetTag immutable (COD-001)
-        e.AssignedTo = model.AssignedTo;
-        e.DeviceType = model.DeviceType;
-        e.SerialNumber = model.SerialNumber;
-        e.Status = model.Status;
+        e.AssignedTo = input.AssignedTo;
+        e.DeviceType = input.DeviceType;
+        e.SerialNumber = input.SerialNumber;
+        e.Status = input.Status;
         await db.SaveChangesAsync();
         TempData["Success"] = "تم التحديث";
         return RedirectToAction(nameof(Details), new { id });

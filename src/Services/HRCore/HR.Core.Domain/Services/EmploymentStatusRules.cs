@@ -74,6 +74,9 @@ public static class EmploymentStatusRules
             or EmploymentStatus.Merged
             or EmploymentStatus.Anonymized;
 
+    /// <summary>PLAN-85 (P-5): the statuses of <see cref="IsTerminal"/>, for a query the database runs.</summary>
+    public static IReadOnlyList<EmploymentStatus> TerminalStatuses { get; } = [.. Enum.GetValues<EmploymentStatus>().Where(IsTerminal)];
+
     public static EmploymentStatus MapSeparationType(string? separationType)
     {
         if (string.IsNullOrWhiteSpace(separationType))

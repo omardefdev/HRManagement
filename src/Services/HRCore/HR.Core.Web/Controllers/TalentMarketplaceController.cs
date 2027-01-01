@@ -5,10 +5,10 @@ using HR.Core.Infrastructure.Services.Recruitment;
 using HR.Core.Web.ViewModels;
 using HR.Core.Web.Services;
 using HRManagement.ServiceDefaults;
+using HRManagement.SharedKernel.Input;
 using HRManagement.SharedKernel.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 
 namespace HR.Core.Web.Controllers;
@@ -19,11 +19,7 @@ public class TalentMarketplaceController(
     HRCoreDbContext db,
     CandidatePublicStatusService publicStatus) : Controller
 {
-    private async Task PopulateOrgUnits(Guid? selected = null) =>
-        ViewBag.OrgUnits = new SelectList(
-            await (await db.OrgUnits.AsNoTracking().InOrgScopeAsync(HttpContext, db)).OrderBy(o => o.NameAr).Take(SearchFilterBase.LookupMaxPageSize).ToListAsync(), "Id", "NameAr", selected);
-
-    public async Task<IActionResult> Index(Guid? orgUnitId, bool? isOpen, DateOnly? closingFrom, DateOnly? closingTo)
+    public async Task<IActionResult> Index([HrLookup(HrLookupKind.OrgUnit)] Guid? orgUnitId, bool? isOpen, DateOnly? closingFrom, DateOnly? closingTo)
     {
         var query = db.InternalVacancies.AsNoTracking()
             .Include(v => v.OrgUnit)
@@ -41,7 +37,6 @@ public class TalentMarketplaceController(
             query = query.Where(v => v.ClosingDate <= ct);
 
         var items = await query.OrderByDescending(v => v.CreatedAt).Take(SearchFilterBase.MaxPageSize).ToListAsync();
-        await PopulateOrgUnits(orgUnitId);
         return View(new TalentMarketplaceIndexViewModel { Items = items, OrgUnitId = orgUnitId, IsOpen = isOpen, ClosingFrom = closingFrom, ClosingTo = closingTo });
     }
 
@@ -50,12 +45,6 @@ public class TalentMarketplaceController(
         TempData["Info"] = "تم إيقاف إنشاء الشواغر الداخلية يدوياً. أنشئ طلب شاغر وانشره داخلياً من مسار طلبات الشواغر.";
         return RedirectToAction("Index", "RecruitmentRequisitions");
     }
-
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    [Authorize(Policy = HrManagementPolicies.HrCoreWrite)]
-    public IActionResult Create(InternalVacancyCreateViewModel vm) =>
-        RedirectToAction("Index", "RecruitmentRequisitions");
 
     [Authorize(Policy = HrManagementPolicies.HrCoreWrite)]
     public async Task<IActionResult> Edit(Guid id)
@@ -69,7 +58,6 @@ public class TalentMarketplaceController(
             return RedirectToAction(nameof(Details), new { id });
         }
 
-        await PopulateOrgUnits();
         return View(new InternalVacancyEditViewModel
         {
             Id = vacancy.Id,
@@ -105,10 +93,7 @@ public class TalentMarketplaceController(
             ModelState.AddModelError(nameof(vm.ClosingDate), closingError);
 
         if (!ModelState.IsValid)
-        {
-            await PopulateOrgUnits();
             return View(vm);
-        }
         LegacyPostingClosingDateRules.AuditIfChanged(
             db, nameof(InternalVacancy), vacancy.Id, vacancy.ClosingDate, vm.ClosingDate,
             Guid.TryParse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? User.FindFirst("sub")?.Value, out var uid) ? uid : null);

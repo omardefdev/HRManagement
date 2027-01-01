@@ -48,7 +48,6 @@ public partial class AcOps36VpsBootTests
     /// <summary>The creator files a transfer marked for this run; its id.</summary>
     private static async Task<string> Iam50CreateTransferAsync(HttpClient creator, string reason)
     {
-        var units = Sql("hr_core_db", "select \"Id\" from \"OrgUnits\" order by \"Code\" limit 2");
         var day = DateTime.UtcNow.Date.AddDays(60).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         // PLAN-72 (P-11): the demo's employees hold the seed's and the earlier checks' movements; the new gate refuses an approval that
         // meets an open one (D-72-1, D-72-2) and an employee with an open separation record (D-72-3). The check takes the first active
@@ -62,14 +61,15 @@ public partial class AcOps36VpsBootTests
         var leaving = Sql("hr_contracts_db",
             "select distinct \"EmployeeId\"::text from \"SeparationRecords\" where \"Status\" in ('Draft', 'PendingApproval', 'Approved', 'Executing', 'AwaitingIntervention', 'Compensating')")
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var employee = Sql("hr_core_db", "select \"Id\" from \"Employees\" where \"CurrentStatus\"=0 order by \"NationalId\", \"Id\"")
+        var employee = Sql("hr_core_db", "select \"Id\" from \"Employees\" where \"CurrentStatus\"=0 and \"PrimaryOrgUnitId\" is not null order by \"NationalId\", \"Id\"")
             .First(id => !busy.Contains(id) && !leaving.Contains(id));
+        var (from, to) = OwnAndOtherUnit(employee);
         var (status, path, _) = await PostFormAsync(creator, "/ui/hr-movements/TransferRequests/Create", new Dictionary<string, string>
         {
             ["__RequestVerificationToken"] = await TokenAsync(creator, "/ui/hr-movements/TransferRequests/Create"),
             ["EmployeeId"] = employee,
-            ["FromOrgUnitId"] = units[0],
-            ["ToOrgUnitId"] = units[^1],
+            ["FromOrgUnitId"] = from,
+            ["ToOrgUnitId"] = to,
             ["RequestDate"] = DateTime.UtcNow.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             ["EffectiveDate"] = day,
             ["Reason"] = reason
@@ -78,6 +78,15 @@ public partial class AcOps36VpsBootTests
         var id = Iam50Transfer(reason);
         Assert.True(Guid.TryParse(id, out _), "the transfer was not created");
         return id;
+    }
+
+    /// <summary>PLAN-85 (P-10): a transfer starts from the employee's own unit; the other one is the first of his agency's beside it.</summary>
+    private static (string From, string To) OwnAndOtherUnit(string employee)
+    {
+        var from = Sql("hr_core_db", $"select \"PrimaryOrgUnitId\" from \"Employees\" where \"Id\" = '{employee}'").Single();
+        var to = Sql("hr_core_db",
+            $"select u.\"Id\" from \"OrgUnits\" u join \"Employees\" e on e.\"TenantId\" = u.\"TenantId\" where e.\"Id\" = '{employee}' and u.\"Id\" <> '{from}' order by u.\"Code\" limit 1").Single();
+        return (from, to);
     }
 
     private static async Task Iam50CancelAsync(HttpClient creator, string transferId)

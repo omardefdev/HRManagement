@@ -25,8 +25,8 @@ public class AdvanceRequestDtoValidator : AbstractValidator<AdvanceRequestDto>
 {
     public AdvanceRequestDtoValidator()
     {
-        RuleFor(x => x.EmployeeId).NotEmpty();
-        RuleFor(x => x.Amount).GreaterThan(0);
+        RuleFor(x => x.EmployeeId).NotEmpty().WithMessage("الموظف مطلوب.");
+        RuleFor(x => x.Amount).GreaterThan(0).WithMessage("مبلغ السلفة يجب أن يكون أكبر من صفر.");
     }
 }
 
