@@ -12,6 +12,7 @@ namespace HR.Core.Web.Controllers;
 
 [Route("api/establishment")]
 [ApiController]
+[ValidateRequestOriginAntiForgery]
 [Authorize(Policy = HrManagementPolicies.HrCoreReadOnly)]
 [OrgScoped(typeof(WorkforcePlan), OutOfScope = OrgScopeAnswer.Forbid)]
 public class EstablishmentPlanningApiController(

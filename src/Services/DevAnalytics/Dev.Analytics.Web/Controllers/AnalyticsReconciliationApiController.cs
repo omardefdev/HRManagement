@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Dev.Analytics.Web.Controllers;
 
 [ApiController]
+[ValidateRequestOriginAntiForgery]
 [Route("api/analytics/read-models")]
 [Authorize(Policy = HrManagementPolicies.ModuleDevAnalytics)]
 public sealed class AnalyticsReconciliationApiController(

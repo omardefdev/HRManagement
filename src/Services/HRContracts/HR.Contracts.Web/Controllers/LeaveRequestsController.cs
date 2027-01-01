@@ -311,6 +311,7 @@ public class LeaveRequestsController : Controller
 
     [HttpPost]
     [Authorize(Policy = HrManagementPolicies.HrContractsApprove)]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> ApproveAjax([FromBody] AjaxIdRequest req)
     {
         var (denied, _) = await EnsureLeaveInScopeAsync(req.Id);
@@ -324,6 +325,7 @@ public class LeaveRequestsController : Controller
 
     [Authorize(Policy = HrManagementPolicies.HrContractsApprove)]
     [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> RejectAjax([FromBody] AjaxIdRequest req)
     {
         var (denied, _) = await EnsureLeaveInScopeAsync(req.Id);

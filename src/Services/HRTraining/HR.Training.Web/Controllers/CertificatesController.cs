@@ -12,6 +12,7 @@ namespace HR.Training.Web.Controllers;
 /// <summary>FUN-004: the staff's certificate verification (no medical data). PLAN-80 (P-8): it reads the one register.</summary>
 [Authorize]
 [ApiController]
+[ValidateRequestOriginAntiForgery]
 [Route("api/certificates")]
 public class CertificatesController(TrainingDbContext db) : ControllerBase
 {

@@ -161,7 +161,7 @@ public class HomeController(
         var allowedPrefix = module.UiPath.TrimEnd('/') + "/";
         if (!SafeRedirect.TryResolveModuleUiPath(Url, allowedPrefix, uiPath, out var target))
         {
-            logger.LogWarning("Rejected open redirect attempt for module {Slug} path {UiPath}", slug, uiPath);
+            logger.LogWarning("Rejected open redirect attempt for module {Slug} path {UiPath}", LogText.OneLine(slug), LogText.OneLine(uiPath));
             return BadRequest("مسار غير مسموح.");
         }
 

@@ -86,7 +86,8 @@ public sealed class PolicyOrchestrator(
         if (request.Mode == PolicyEnforcementMode.Shadow)
         {
             shadowDiffs = PolicyShadowComparer.CompareWithStaticFallback(request, decision);
-            logger.LogInformation("Policy shadow {Domain}/{Action}: diffs={Count}", request.Domain, request.Action, shadowDiffs.Count);
+            logger.LogInformation("Policy shadow {Domain}/{Action}: diffs={Count}",
+                LogText.OneLine(request.Domain), LogText.OneLine(request.Action), shadowDiffs.Count);
         }
 
         Guid? workflowInstanceId = null;

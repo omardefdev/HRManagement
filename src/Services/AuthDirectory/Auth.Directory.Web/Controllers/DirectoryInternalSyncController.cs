@@ -8,6 +8,7 @@ namespace Auth.Directory.Web.Controllers;
 
 [Route("api/internal/directory")]
 [ApiController]
+[ValidateRequestOriginAntiForgery]
 [Authorize(Policy = ServicePolicies.DirectorySync)]
 public class DirectoryInternalSyncController(IDirectoryEntrySyncService sync) : ControllerBase
 {

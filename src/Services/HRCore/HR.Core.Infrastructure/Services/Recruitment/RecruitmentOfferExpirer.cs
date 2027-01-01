@@ -54,7 +54,7 @@ public sealed class RecruitmentOfferExpirer(
                 if (draft is not null)
                     logger.LogInformation("Auto-drafted offer {OfferNumber} after expiry of {Expired}.", draft.OfferNumber, offer.OfferNumber);
                 else if (error is not null)
-                    logger.LogInformation("No auto-draft after expiry of {Expired}: {Reason}", offer.OfferNumber, error);
+                    logger.LogInformation("No auto-draft after expiry of {Expired}: {Reason}", offer.OfferNumber, RecruitmentOfferService.NextDraftRefusalCode(error));
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {

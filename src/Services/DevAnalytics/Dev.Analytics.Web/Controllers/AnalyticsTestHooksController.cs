@@ -8,6 +8,7 @@ namespace Dev.Analytics.Web.Controllers;
 
 /// <summary>Development-only hooks for AC-19 drift injection.</summary>
 [ApiController]
+[ValidateRequestOriginAntiForgery]
 [Route("api/analytics/test")]
 public sealed class AnalyticsTestHooksController(
     AnalyticsDbContext db,

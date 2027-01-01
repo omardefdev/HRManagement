@@ -11,6 +11,7 @@ namespace HRManagement.ServiceDefaults.Localization;
 /// sets the culture cookie and redirects back.
 /// </summary>
 [ApiController]
+[ValidateRequestOriginAntiForgery]
 [Route("api/[controller]")]
 [OrgScopeNotApplicable("the UI culture: no org records")]
 public class CultureController : ControllerBase
@@ -34,7 +35,9 @@ public class CultureController : ControllerBase
             {
                 Expires = DateTimeOffset.UtcNow.AddYears(1),
                 IsEssential = true,
-                SameSite = SameSiteMode.Lax
+                SameSite = SameSiteMode.Lax,
+                // As the antiforgery cookie (SameAsRequest): a deployment on plain HTTP keeps its language switch.
+                Secure = Request.IsHttps
             });
 
         if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl))

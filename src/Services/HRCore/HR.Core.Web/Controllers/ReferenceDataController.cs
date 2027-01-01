@@ -14,6 +14,7 @@ namespace HR.Core.Web.Controllers;
 /// <summary>MDM-001: CRUD + effective-date query + impact analysis for national reference catalog.</summary>
 [Route("api/reference-data")]
 [ApiController]
+[ValidateRequestOriginAntiForgery]
 [Authorize(Policy = HrManagementPolicies.HrCoreReadOnly)]
 [OrgScopeNotApplicable("reference data: the reference catalogue (inventory C: who writes it is RBAC, IAM-H)")]
 public class ReferenceDataController : ControllerBase

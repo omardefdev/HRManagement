@@ -11,6 +11,7 @@ namespace HR.Core.Web.Controllers;
 /// file from disk over HTTP: <c>apply-file</c> is gone, and <see cref="AgencyManifestLoader"/> serves the scripts and the seeds only.
 /// </summary>
 [ApiController]
+[ValidateRequestOriginAntiForgery]
 [Route("api/onboarding/agencies")]
 [Authorize(Policy = HrManagementPolicies.PlatformAgencyOnboarding)]
 // PLAN-51 (§4, P-6): replaces the module filter's name list; the platform administrator holds no HR.Core module role.

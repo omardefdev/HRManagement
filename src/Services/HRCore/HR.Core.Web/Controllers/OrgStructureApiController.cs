@@ -12,6 +12,7 @@ namespace HR.Core.Web.Controllers;
 
 [Route("api/org-structure")]
 [ApiController]
+[ValidateRequestOriginAntiForgery]
 [Authorize(Policy = HrManagementPolicies.HrCoreReadOnly)]
 [OrgScoped(typeof(OrgUnit), OutOfScope = OrgScopeAnswer.Forbid)]
 public class OrgStructureApiController(

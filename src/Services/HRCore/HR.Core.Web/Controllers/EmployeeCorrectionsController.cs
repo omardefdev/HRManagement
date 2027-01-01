@@ -124,7 +124,7 @@ public class EmployeeCorrectionsController(HRCoreDbContext db, OrgScopeService o
     }
 
     [HttpPost("api/employee-corrections")]
-    [IgnoreAntiforgeryToken]
+    [ValidateAntiForgeryToken]
     [Authorize(Policy = HrManagementPolicies.HrCoreWrite)]
     public Task<IActionResult> RequestCorrectionApi([FromBody] CorrectionRequestDto dto, CancellationToken ct) =>
         RequestCorrectionCore(dto.EmployeeId, dto.Reason, dto.Changes ?? new(), ct);
@@ -199,7 +199,7 @@ public class EmployeeCorrectionsController(HRCoreDbContext db, OrgScopeService o
     }
 
     [HttpPost("api/employee-corrections/{id:guid}/approve")]
-    [IgnoreAntiforgeryToken]
+    [ValidateAntiForgeryToken]
     [Authorize(Policy = HrManagementPolicies.HrCoreApprove)]
     public Task<IActionResult> ApproveApi(Guid id, CancellationToken ct) => Approve(id, ct);
 

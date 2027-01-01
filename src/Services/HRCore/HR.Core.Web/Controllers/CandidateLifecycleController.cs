@@ -101,7 +101,7 @@ public sealed class CandidateLifecycleController(
     }
 
     [HttpPost("citizen/anonymize")]
-    [IgnoreAntiforgeryToken]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> AnonymizeCitizen([FromBody] AnonymizeCitizenDto dto, CancellationToken ct)
     {
         var app = await db.CitizenApplications
@@ -117,7 +117,7 @@ public sealed class CandidateLifecycleController(
     }
 
     [HttpPost("recruitment/anonymize")]
-    [IgnoreAntiforgeryToken]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> AnonymizeRecruitment([FromBody] AnonymizeRecruitmentDto dto, CancellationToken ct)
     {
         var app = await db.RecruitmentApplications
@@ -133,7 +133,7 @@ public sealed class CandidateLifecycleController(
     }
 
     [HttpPost("citizen/legal-hold")]
-    [IgnoreAntiforgeryToken]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> SetCitizenLegalHold([FromBody] LegalHoldDto dto, CancellationToken ct)
     {
         var app = await db.CitizenApplications.FirstOrDefaultAsync(a => a.Id == dto.CitizenApplicationId, ct);

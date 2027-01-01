@@ -1,3 +1,4 @@
+using HRManagement.ServiceDefaults;
 using Microsoft.Extensions.DependencyInjection;
 using System.Net.Http.Headers;
 using System.Text.Json;
@@ -101,7 +102,7 @@ public sealed class JourneyRebuildService(
             if (!response.IsSuccessStatusCode)
             {
                 logger.LogWarning("Policy ledger fetch returned {Status} for corr={CorrelationId}",
-                    response.StatusCode, correlationId);
+                    response.StatusCode, LogText.OneLine(correlationId));
                 return [];
             }
 
@@ -120,7 +121,7 @@ public sealed class JourneyRebuildService(
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "Policy ledger fetch failed for corr={CorrelationId}", correlationId);
+            logger.LogWarning(ex, "Policy ledger fetch failed for corr={CorrelationId}", LogText.OneLine(correlationId));
             return [];
         }
     }

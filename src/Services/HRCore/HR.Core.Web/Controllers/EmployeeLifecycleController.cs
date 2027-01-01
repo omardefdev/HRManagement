@@ -25,7 +25,7 @@ public class EmployeeLifecycleController(
     public record UnmergeDto(Guid SourceEmployeeId);
 
     [HttpPost("legal-hold")]
-    [IgnoreAntiforgeryToken]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> SetLegalHold([FromBody] LegalHoldDto dto, CancellationToken ct)
     {
         var employee = await db.Employees.FirstOrDefaultAsync(e => e.Id == dto.EmployeeId, ct);
@@ -40,7 +40,7 @@ public class EmployeeLifecycleController(
     }
 
     [HttpPost("anonymize")]
-    [IgnoreAntiforgeryToken]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> Anonymize([FromBody] AnonymizeDto dto, CancellationToken ct)
     {
         var employee = await db.Employees
@@ -66,7 +66,7 @@ public class EmployeeLifecycleController(
     }
 
     [HttpPost("merge")]
-    [IgnoreAntiforgeryToken]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> Merge([FromBody] MergeDto dto, CancellationToken ct)
     {
         var source = await db.Employees.FirstOrDefaultAsync(e => e.Id == dto.SourceEmployeeId, ct);
@@ -109,7 +109,7 @@ public class EmployeeLifecycleController(
     }
 
     [HttpPost("unmerge")]
-    [IgnoreAntiforgeryToken]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> Unmerge([FromBody] UnmergeDto dto, CancellationToken ct)
     {
         var source = await db.Employees.FirstOrDefaultAsync(e => e.Id == dto.SourceEmployeeId, ct);
