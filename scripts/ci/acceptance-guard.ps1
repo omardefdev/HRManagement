@@ -38,8 +38,9 @@ foreach ($part in @("lab", "prodLike")) {
     }
 }
 $excluded = @{}
+# A Renewed row is the history of a renewal: only its Excluded successor keeps a class out.
 foreach ($entry in @($scopeFile.excluded)) {
-    if ($null -ne $entry) { $excluded[[string]$entry.class] = [string]$entry.reason }
+    if ($null -ne $entry -and [string](Get-AcceptanceProperty $entry "status") -ne "Renewed") { $excluded[[string]$entry.class] = [string]$entry.reason }
 }
 $limit = @($Classes -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 $notRun = @($NotRunByRule -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })

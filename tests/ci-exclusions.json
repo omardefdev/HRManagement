@@ -23,8 +23,20 @@
       "owner": "wave 2 (OPS-E, object storage)",
       "excludedOn": "2026-11-01",
       "reviewBy": "2027-01-31",
+      "status": "Renewed",
+      "decisionRef": "docs/str-governance/decision-log.json#PG-QA34-OBJECTSTORAGE-CI-2027-01"
+    },
+    {
+      "category": "ObjectStorage",
+      "tests": [
+        "HRManagement.IntegrationTests.Qa003MinioFileScanTests"
+      ],
+      "reason": "Still no vetted, digest-pinned MinIO image (MINIO_IMAGE / HRM_MINIO_IMAGE); File.Storage runs on the Local provider and MinIO stays behind the minio profile. Renewed by decision PG-QA34-OBJECTSTORAGE-CI-2027-01.",
+      "owner": "OPS-E (object storage)",
+      "excludedOn": "2027-01-01",
+      "reviewBy": "2027-04-30",
       "status": "Excluded",
-      "decisionRef": "docs/str-governance/decision-log.json#PG-OPS38-OBJECTSTORAGE-CI"
+      "decisionRef": "docs/str-governance/decision-log.json#PG-QA34-OBJECTSTORAGE-CI-2027-01"
     }
   ]
 }

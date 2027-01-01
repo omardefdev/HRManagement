@@ -1,6 +1,6 @@
 {
   "card": "PLAN-35",
-  "description": "Dated exceptions to the repository governance policy (branch protection, disabled CI jobs, missing tokens). Each entry: id, decision, relaxes (what is weaker than policy), owner, recordedOn, reviewBy (yyyy-MM-dd), status (Open | Closed), closeWhen. scripts/scm001-branch-protection-validate.ps1 accepts a protection value below policy only through an exceptionRefs id of an Open entry here whose reviewBy is not past. Every entry is a dated obligation (docs/qa/dated-obligations.json, QA-GOVERNANCE-EXCEPTIONS).",
+  "description": "Dated exceptions to the repository governance policy (branch protection, disabled CI jobs, missing tokens). Each entry: id, decision, relaxes (what is weaker than policy), owner, recordedOn, reviewBy (yyyy-MM-dd), status (Open | Closed | Renewed), closeWhen, decisionRef (of a renewal). A renewal never moves a date: the old entry becomes Renewed with its decision and a new Open entry of the same id starts. scripts/scm001-branch-protection-validate.ps1 accepts a protection value below policy only through an exceptionRefs id of an Open entry here whose reviewBy is not past. Every entry is a dated obligation (docs/qa/dated-obligations.json, QA-GOVERNANCE-EXCEPTIONS).",
   "exceptions": [
     {
       "id": "SCM-REVIEW-COUNT-0",
@@ -9,8 +9,20 @@
       "owner": "omardefdev",
       "recordedOn": "2026-10-30",
       "reviewBy": "2027-01-28",
+      "status": "Renewed",
+      "closeWhen": "A second reviewer exists (SYD-017); restore 2 approvals, code-owner and last-push approval.",
+      "decisionRef": "docs/str-governance/decision-log.json#PG-QA34-GOVERNANCE-EXCEPTIONS-2027-01"
+    },
+    {
+      "id": "SCM-REVIEW-COUNT-0",
+      "decision": "D-QA-1",
+      "relaxes": "branch protection: required_approving_review_count 0 (policy 2), require_code_owner_reviews false, require_last_push_approval false - single developer. Still holds on 2027-01-01: the owner is the only collaborator.",
+      "owner": "omardefdev",
+      "recordedOn": "2027-01-01",
+      "reviewBy": "2027-04-30",
       "status": "Open",
-      "closeWhen": "A second reviewer exists (SYD-017); restore 2 approvals, code-owner and last-push approval."
+      "closeWhen": "A second reviewer exists (SYD-017); restore 2 approvals, code-owner and last-push approval.",
+      "decisionRef": "docs/str-governance/decision-log.json#PG-QA34-GOVERNANCE-EXCEPTIONS-2027-01"
     },
     {
       "id": "SCM-UNSIGNED-COMMITS",
@@ -19,8 +31,20 @@
       "owner": "omardefdev",
       "recordedOn": "2026-10-30",
       "reviewBy": "2027-01-28",
+      "status": "Renewed",
+      "closeWhen": "The owner has an SSH signing key registered on GitHub; new commits are signed and required_signatures is restored.",
+      "decisionRef": "docs/str-governance/decision-log.json#PG-QA34-GOVERNANCE-EXCEPTIONS-2027-01"
+    },
+    {
+      "id": "SCM-UNSIGNED-COMMITS",
+      "decision": "D-QA-16",
+      "relaxes": "branch protection: required_signatures false (policy true); the existing history stays unsigned and is never rewritten for signatures. Still holds on 2027-01-01: no signing key is registered and signatures are not required.",
+      "owner": "omardefdev",
+      "recordedOn": "2027-01-01",
+      "reviewBy": "2027-04-30",
       "status": "Open",
-      "closeWhen": "The owner has an SSH signing key registered on GitHub; new commits are signed and required_signatures is restored."
+      "closeWhen": "The owner has an SSH signing key registered on GitHub; new commits are signed and required_signatures is restored.",
+      "decisionRef": "docs/str-governance/decision-log.json#PG-QA34-GOVERNANCE-EXCEPTIONS-2027-01"
     },
     {
       "id": "SCM-MERGE-COMMITS",
@@ -29,8 +53,20 @@
       "owner": "omardefdev",
       "recordedOn": "2026-10-30",
       "reviewBy": "2027-01-28",
+      "status": "Renewed",
+      "closeWhen": "The owner chooses squash/rebase merges for PRs; restore required_linear_history.",
+      "decisionRef": "docs/str-governance/decision-log.json#PG-QA34-GOVERNANCE-EXCEPTIONS-2027-01"
+    },
+    {
+      "id": "SCM-MERGE-COMMITS",
+      "decision": "PLAN-35 first push",
+      "relaxes": "branch protection: required_linear_history false (policy true) - the history being pushed contains merge commits and PRs merge with merge commits (P-5). Still holds on 2027-01-01: pull requests merge with merge commits.",
+      "owner": "omardefdev",
+      "recordedOn": "2027-01-01",
+      "reviewBy": "2027-04-30",
       "status": "Open",
-      "closeWhen": "The owner chooses squash/rebase merges for PRs; restore required_linear_history."
+      "closeWhen": "The owner chooses squash/rebase merges for PRs; restore required_linear_history.",
+      "decisionRef": "docs/str-governance/decision-log.json#PG-QA34-GOVERNANCE-EXCEPTIONS-2027-01"
     },
     {
       "id": "SCM-NO-GITHUB-PROTECTION",
@@ -59,8 +95,20 @@
       "owner": "omardefdev",
       "recordedOn": "2026-10-30",
       "reviewBy": "2027-01-28",
+      "status": "Renewed",
+      "closeWhen": "The owner creates the fine-grained PAT (Dependabot alerts: read, Issues: write), stores it as DEPENDABOT_ALERTS_TOKEN and sets DEPENDABOT_ALERTS_TOKEN_CONFIGURED=true.",
+      "decisionRef": "docs/str-governance/decision-log.json#PG-QA34-GOVERNANCE-EXCEPTIONS-2027-01"
+    },
+    {
+      "id": "SUP001-DEPENDABOT-ALERTS-TOKEN",
+      "decision": "PLAN-35 section 2 (G-QA-11)",
+      "relaxes": "advisory-to-issue runs on workflow_dispatch only (no schedule) until the secret DEPENDABOT_ALERTS_TOKEN and the variable DEPENDABOT_ALERTS_TOKEN_CONFIGURED=true exist; GITHUB_TOKEN cannot read Dependabot alerts. Still holds on 2027-01-01: the repository has no such secret.",
+      "owner": "omardefdev",
+      "recordedOn": "2027-01-01",
+      "reviewBy": "2027-04-30",
       "status": "Open",
-      "closeWhen": "The owner creates the fine-grained PAT (Dependabot alerts: read, Issues: write), stores it as DEPENDABOT_ALERTS_TOKEN and sets DEPENDABOT_ALERTS_TOKEN_CONFIGURED=true."
+      "closeWhen": "The owner creates the fine-grained PAT (Dependabot alerts: read, Issues: write), stores it as DEPENDABOT_ALERTS_TOKEN and sets DEPENDABOT_ALERTS_TOKEN_CONFIGURED=true.",
+      "decisionRef": "docs/str-governance/decision-log.json#PG-QA34-GOVERNANCE-EXCEPTIONS-2027-01"
     },
     {
       "id": "CI-PLAYWRIGHT-UBUNTU-2404-PIN",
