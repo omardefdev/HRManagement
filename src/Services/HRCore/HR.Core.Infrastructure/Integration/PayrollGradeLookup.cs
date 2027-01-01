@@ -62,7 +62,7 @@ public sealed class HttpPayrollGradeLookup(
 
             if (!response.IsSuccessStatusCode)
             {
-                logger.LogWarning("Payroll grade lookup for {GradeCode} returned HTTP {Status}.", gradeCode, (int)response.StatusCode);
+                logger.LogWarning("Payroll grade lookup for {GradeCode} returned HTTP {Status}.", LogText.OneLine(gradeCode), (int)response.StatusCode);
                 return new PayrollGradeLookupResult.Unavailable($"HTTP {(int)response.StatusCode}");
             }
 
@@ -79,7 +79,7 @@ public sealed class HttpPayrollGradeLookup(
         catch (Exception ex)
         {
             // Transport errors, timeouts (HttpClient raises TaskCanceledException) and token failures.
-            logger.LogWarning(ex, "Payroll grade lookup for {GradeCode} failed.", gradeCode);
+            logger.LogWarning(ex, "Payroll grade lookup for {GradeCode} failed.", LogText.OneLine(gradeCode));
             return new PayrollGradeLookupResult.Unavailable(ex is OperationCanceledException ? "Timeout" : ex.GetType().Name);
         }
     }

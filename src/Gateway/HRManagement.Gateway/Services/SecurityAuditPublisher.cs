@@ -72,7 +72,7 @@ public sealed class SecurityAuditPublisher(
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "Failed to persist security audit event {Type}; writing JSONL", evt.EventType);
+            logger.LogWarning(ex, "Failed to persist security audit event {Type}; writing JSONL", LogText.OneLine(evt.EventType));
         }
 
         try

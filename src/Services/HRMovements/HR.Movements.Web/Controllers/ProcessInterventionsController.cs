@@ -11,6 +11,7 @@ namespace HR.Movements.Web.Controllers;
 
 [Authorize(Policy = HrManagementPolicies.ModuleHrMovements)]
 [ApiController]
+[ValidateRequestOriginAntiForgery]
 [Route("api/process-interventions")]
 public class ProcessInterventionsController(MovementsDbContext db, IPublishEndpoint publish) : ControllerBase
 {

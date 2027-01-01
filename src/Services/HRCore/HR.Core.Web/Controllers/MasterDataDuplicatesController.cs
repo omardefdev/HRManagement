@@ -12,6 +12,7 @@ namespace HR.Core.Web.Controllers;
 /// <summary>GOV-003-C: duplicate master-data review queue.</summary>
 [Authorize(Policy = HrManagementPolicies.HrCoreDelete)]
 [ApiController]
+[ValidateRequestOriginAntiForgery]
 [Route("api/master-data/duplicates")]
 [OrgScopeCentralOnly]
 public class MasterDataDuplicatesController(HRCoreDbContext db) : ControllerBase

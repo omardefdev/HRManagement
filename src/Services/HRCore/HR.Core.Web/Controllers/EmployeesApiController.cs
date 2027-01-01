@@ -13,6 +13,7 @@ namespace HR.Core.Web.Controllers;
 /// <summary>AC-26: hash-based employee discovery + role-aware national ID in API responses.</summary>
 [Route("api/employees")]
 [ApiController]
+[ValidateRequestOriginAntiForgery]
 [Authorize(Policy = HrManagementPolicies.HrCoreLookup)]
 [OrgScoped(typeof(HR.Core.Domain.Entities.Employee), OutOfScope = OrgScopeAnswer.Forbid)]
 public class EmployeesApiController(

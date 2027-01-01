@@ -729,7 +729,7 @@ public sealed class CandidatePortalService(
         if (draft is not null)
             logger.LogInformation("HCM-030 portal {Trigger}: next-candidate offer {OfferNumber} drafted.", trigger, draft.OfferNumber);
         else if (error is not null)
-            logger.LogInformation("HCM-030 portal {Trigger}: no next-candidate draft ({Reason}).", trigger, error);
+            logger.LogInformation("HCM-030 portal {Trigger}: no next-candidate draft ({Reason}).", trigger, RecruitmentOfferService.NextDraftRefusalCode(error));
     }
 
     private static string LegacyStatusLabel(CitizenApplicationStatus status) => status switch

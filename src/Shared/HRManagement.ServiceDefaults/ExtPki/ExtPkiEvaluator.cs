@@ -20,7 +20,7 @@ public static class ExtPkiEvaluator
         failures.AddRange(EvaluateSignerIntent(matrix));
         failures.AddRange(EvaluateSignatures(matrix.Signatures));
         failures.AddRange(EvaluateOrganizationalSeals(matrix.OrganizationalSeals));
-        failures.AddRange(EvaluateTrustedTimestamp(matrix.TrustedTimestamp));
+        failures.AddRange(EvaluateTimestamp(matrix.TrustedTimestamp));
         failures.AddRange(EvaluateCertValidation(matrix.CertValidation));
         failures.AddRange(EvaluateRevocation(matrix.Revocation));
         failures.AddRange(EvaluateLtv(matrix.Ltv));
@@ -139,7 +139,8 @@ public static class ExtPkiEvaluator
         return null;
     }
 
-    public static List<string> EvaluateTrustedTimestamp(ExtPkiTrustedTimestamp? timestamp)
+    /// <summary>The trusted timestamp rules (<c>trustedTimestamp</c>). Returns rule texts, never a key or a secret.</summary>
+    public static List<string> EvaluateTimestamp(ExtPkiTrustedTimestamp? timestamp)
     {
         var failures = new List<string>();
         if (timestamp is null)

@@ -397,6 +397,17 @@ public sealed class RecruitmentOfferService(
         }
     }
 
+    /// <summary>
+    /// Why no next draft was made, for a log line: a fixed code. The message itself stays out of the log, because a refusal of the terms
+    /// names the grade's salary bounds.
+    /// </summary>
+    public static string NextDraftRefusalCode(string error) => error switch
+    {
+        NoNextCandidateMessage => "no-next-candidate",
+        NextDraftFailedMessage => "draft-failed",
+        _ => "terms-or-eligibility"
+    };
+
     public const string NextDraftFailedMessage = "تعذّر إنشاء مسودة العرض للمرشح التالي حالياً.";
 
     /// <summary>HCM-030 (PLAN-30 I): prefix of the decline/revoke reason of an offer settled by the candidate's withdrawal.</summary>

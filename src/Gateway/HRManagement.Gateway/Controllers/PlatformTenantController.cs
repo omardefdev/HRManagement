@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace HRManagement.Gateway.Controllers;
 
 [ApiController]
+[ValidateRequestOriginAntiForgery]
 [Route("api/platform")]
 // PLAN-51 (decision 4): platform-admin, named.
 [Authorize(Policy = HrManagementPolicies.PlatformOperator)]

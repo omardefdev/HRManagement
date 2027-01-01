@@ -422,8 +422,7 @@ jobs:
   e2e:
     name: E2E
     # Mandatory gate: no PR label opt-in. Playwright browsers must be installed before RUN_PLAYWRIGHT_E2E.
-    # PLAN-35: ubuntu-latest is Ubuntu 26.04, where Playwright 1.50.1 cannot install Chromium (run 41099010391).
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     needs: [dedupe, reuse-check]
     if: ${{ !cancelled() && needs.dedupe.outputs.skip != 'true' }}
     env:
@@ -570,7 +569,7 @@ jobs:
   # pulled here, once, with retries, so the stage jobs pull from no registry. The archive lives for a day.
   acceptance-build:
     name: Acceptance images
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     needs: [dedupe, reuse-check]
     if: ${{ !cancelled() && needs.dedupe.outputs.skip != 'true' }}
     # PLAN-79 (P-3): 40, not 25 — both runs of PR #85 and main's scheduled run of 2026-12-24 were cut at 25 minutes after about 24 of
@@ -616,8 +615,7 @@ jobs:
   # are ready, with its stack already up.
   acceptance-stage:
     name: Acceptance stage (${{ matrix.name }})
-    # PLAN-35: ubuntu-latest is Ubuntu 26.04, where Playwright 1.50.1 cannot install Chromium (run 41099010391).
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     needs: [dedupe, reuse-check, acceptance-build]
     if: ${{ !cancelled() && needs.dedupe.outputs.skip != 'true' && needs.acceptance-build.result == 'success' }}
     timeout-minutes: ${{ matrix.timeout }}
@@ -845,7 +843,7 @@ jobs:
   # be skipped on a pull request: GitHub counts a skipped required check as passed.
   acceptance:
     name: Acceptance
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     needs: [dedupe, reuse-check, acceptance-build, acceptance-stage]
     if: ${{ always() && needs.dedupe.outputs.skip != 'true' }}
     timeout-minutes: 10

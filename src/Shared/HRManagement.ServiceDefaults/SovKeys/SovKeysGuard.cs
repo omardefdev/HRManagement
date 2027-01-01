@@ -105,7 +105,7 @@ public sealed class KeyCustodyClaimGuard(
 
     public string? ValidateTrustedTime(bool clockDriftBoundPresent)
     {
-        var err = SovKeysEvaluator.ValidateTrustedTime(clockDriftBoundPresent, provider.Matrix.TrustedTime);
+        var err = SovKeysEvaluator.ValidateTimeSource(clockDriftBoundPresent, provider.Matrix.TrustedTime);
         if (err is not null)
             logger.LogError("SOV-003 trusted-time gate: {Error}", err);
         return err;

@@ -17,6 +17,7 @@ using System.Security.Claims;
 namespace Payroll.Web.Controllers;
 
 [ApiController]
+[ValidateRequestOriginAntiForgery]
 [Route("api/payroll")]
 [Authorize(Policy = HrManagementPolicies.ModulePayroll)]
 public class PayrollApiController : ControllerBase

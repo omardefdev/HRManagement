@@ -17,6 +17,7 @@ namespace File.Storage.Web.Controllers;
 
 [Route("api/files")]
 [ApiController]
+[ValidateRequestOriginAntiForgery]
 [Authorize(Policy = HrManagementPolicies.ModuleFileStorage)]
 [OrgScopeNotApplicable("a file is read by its grant — its uploader's, unless its owner says otherwise — and there is no list: a branch's archive clerk (PLAN-81, P-11) reaches his own uploads, and a record's file through the record's page")]
 public sealed class FilesApiController(

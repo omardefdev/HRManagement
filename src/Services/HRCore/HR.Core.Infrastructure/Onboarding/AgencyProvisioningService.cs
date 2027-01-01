@@ -73,7 +73,7 @@ public sealed class AgencyProvisioningService
             {
                 _logger.LogInformation(
                     "ONB-001 manifest {PackId} already applied for agency {AgencyId}",
-                    manifest.PackId, manifest.AgencyId);
+                    LogText.OneLine(manifest.PackId), LogText.OneLine(manifest.AgencyId));
 
                 return new AgencyProvisioningResult
                 {
@@ -212,7 +212,7 @@ public sealed class AgencyProvisioningService
         }
 
         _logger.LogInformation("ONB-001 manifest {PackId} applied for agency {AgencyId} dryRun={DryRun}",
-            manifest.PackId, manifest.AgencyId, dryRun);
+            LogText.OneLine(manifest.PackId), LogText.OneLine(manifest.AgencyId), dryRun);
 
         return new AgencyProvisioningResult
         {

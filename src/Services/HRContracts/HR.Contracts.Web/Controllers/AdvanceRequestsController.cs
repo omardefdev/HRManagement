@@ -186,6 +186,7 @@ public class AdvanceRequestsController : Controller
 
     [HttpPost]
     [Authorize(Policy = HrManagementPolicies.HrContractsApprove)]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> ApproveAjax([FromBody] AjaxIdRequest req)
     {
         if (await EnsureAdvanceInScopeAsync(req.Id) is { } denied) return denied;
@@ -198,6 +199,7 @@ public class AdvanceRequestsController : Controller
 
     [Authorize(Policy = HrManagementPolicies.HrContractsApprove)]
     [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> RejectAjax([FromBody] AjaxIdRequest req)
     {
         if (await EnsureAdvanceInScopeAsync(req.Id) is { } denied) return denied;

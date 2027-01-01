@@ -138,14 +138,17 @@ public class RuntimeGovernanceDocumentsTests
     }
 
     // The next calendar bomb: STR-002 legislative watch nextDue. Production refuses to start the day after it.
-    [Fact]
-    public void Legislative_watch_refuses_production_startup_after_next_due()
+    [Theory]
+    [InlineData("src/Gateway/HRManagement.Gateway")]
+    [InlineData("src/Services/HRCore/HR.Core.Web")]
+    [InlineData("src/Services/Payroll/Payroll.Web")]
+    public void Legislative_watch_refuses_production_startup_after_next_due(string serviceDir)
     {
         using var stamp = JsonDocument.Parse(System.IO.File.ReadAllText(Path.Combine(OutputRoot, "LegalControl", "legislative-watch-stamp.json")));
         var nextDue = DateTime.ParseExact(stamp.RootElement.GetProperty("nextDue").GetString()!, "yyyy-MM-dd",
             System.Globalization.CultureInfo.InvariantCulture);
 
-        var config = ServiceConfiguration("src/Services/Payroll/Payroll.Web", Environments.Production);
+        var config = ServiceConfiguration(serviceDir, Environments.Production);
 
         using (var onDue = BuildProvider(config, Environments.Production, FixedTimeProvider.AtUtcDate(nextDue.Year, nextDue.Month, nextDue.Day)))
             onDue.GetServices<IHostedService>().OfType<LegalControlStartupValidator>().Single()

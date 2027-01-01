@@ -48,7 +48,7 @@ public sealed class CapabilityGuardMiddleware(
             "PRD-001 capability guard blocked archetype={Archetype} module={ModuleId} path={Path}",
             archetype,
             moduleId,
-            context.Request.Path);
+            LogText.OneLine(context.Request.Path.Value));
 
         context.Response.StatusCode = StatusCodes.Status403Forbidden;
         await context.Response.WriteAsJsonAsync(new

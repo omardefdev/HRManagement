@@ -12,6 +12,7 @@ namespace HR.Core.Web.Controllers;
 
 [Route("api/workflow-instances")]
 [ApiController]
+[ValidateRequestOriginAntiForgery]
 [Authorize(Policy = HrManagementPolicies.HrCoreReadOnly)]
 [OrgScoped(typeof(HR.Core.Domain.Entities.Workflow.WorkflowInstance))]
 public class WorkflowInstancesController(

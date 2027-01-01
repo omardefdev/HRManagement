@@ -16,6 +16,7 @@ namespace File.Storage.Web.Controllers;
 /// Service tokens carry no tenant claim, so the tenant comes from <c>X-Tenant-ID</c> (400 when missing).
 /// </summary>
 [ApiController]
+[ValidateRequestOriginAntiForgery]
 [Route("api/files/service-upload")]
 [Authorize(Policy = ServicePolicies.FileStorageServiceUpload)]
 public sealed class FilesServiceUploadController(

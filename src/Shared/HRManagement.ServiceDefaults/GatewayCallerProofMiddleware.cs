@@ -39,7 +39,7 @@ public sealed class GatewayCallerProofMiddleware(
 
             if (result != GatewayProofResult.Valid && !acceptedV1)
             {
-                logger.LogWarning("Gateway caller proof rejected: {Result} for {ActualPath}", result, context.Request.Path.Value);
+                logger.LogWarning("Gateway caller proof rejected: {Result} for {ActualPath}", result, LogText.OneLine(context.Request.Path.Value));
                 context.Response.StatusCode = StatusCodes.Status403Forbidden;
                 await context.Response.WriteAsync("Direct module access is not permitted.");
                 return;

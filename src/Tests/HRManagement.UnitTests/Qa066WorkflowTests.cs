@@ -190,10 +190,10 @@ public class Qa066WorkflowTests
     }
 
     [Fact]
-    public void Stage_jobs_run_on_ubuntu_24_and_take_their_images_from_the_build_job()
+    public void Stage_jobs_run_on_ubuntu_latest_and_take_their_images_from_the_build_job()
     {
         var job = Job("acceptance-stage");
-        Assert.Contains("    runs-on: ubuntu-24.04\n", job, StringComparison.Ordinal);
+        Assert.Contains("    runs-on: ubuntu-latest\n", job, StringComparison.Ordinal);
         Assert.Contains("name: acceptance-images\n", job, StringComparison.Ordinal);
         Assert.Contains("-Action Load", job, StringComparison.Ordinal);
         Assert.Contains("-Action Verify -SourceSha ${{ github.sha }}", job, StringComparison.Ordinal);

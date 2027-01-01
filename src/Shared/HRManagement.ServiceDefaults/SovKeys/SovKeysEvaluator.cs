@@ -21,7 +21,7 @@ public static class SovKeysEvaluator
         failures.AddRange(EvaluateRotation(matrix.Rotation));
         failures.AddRange(EvaluateAlgorithmAgility(matrix.AlgorithmAgility));
         failures.AddRange(EvaluateTlsCertificates(matrix.TlsCertificates));
-        failures.AddRange(EvaluateTrustedTime(matrix.TrustedTime));
+        failures.AddRange(EvaluateTimeSource(matrix.TrustedTime));
         failures.AddRange(EvaluateAudit(matrix.Audit));
         failures.AddRange(EvaluateMockSandbox(matrix.MockSandbox));
         failures.AddRange(EvaluateSigning(matrix.Signing, matrix.KeySovereigntyPolicyVersion));
@@ -234,7 +234,8 @@ public static class SovKeysEvaluator
         return failures;
     }
 
-    public static List<string> EvaluateTrustedTime(SovKeysTrustedTime? time)
+    /// <summary>The trusted time rules (<c>trustedTime</c>). Returns rule texts, never a key or a secret.</summary>
+    public static List<string> EvaluateTimeSource(SovKeysTrustedTime? time)
     {
         var failures = new List<string>();
         if (time is null)
@@ -250,7 +251,7 @@ public static class SovKeysEvaluator
         return failures;
     }
 
-    public static string? ValidateTrustedTime(bool clockDriftBoundPresent, SovKeysTrustedTime? time)
+    public static string? ValidateTimeSource(bool clockDriftBoundPresent, SovKeysTrustedTime? time)
     {
         if (!clockDriftBoundPresent && (time?.ClockDriftBoundRequired ?? true))
             return "clock drift bound required";

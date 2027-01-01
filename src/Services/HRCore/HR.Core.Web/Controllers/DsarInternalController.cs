@@ -17,6 +17,7 @@ namespace HR.Core.Web.Controllers;
 /// channel and the /careers/my code challenges as counts (see <see cref="CandidateRecordsAsync"/>).
 /// </summary>
 [ApiController]
+[ValidateRequestOriginAntiForgery]
 [Route("api/internal/dsar-subjects")]
 [Authorize(Policy = ServicePolicies.DsarSubjectRead)]
 [OrgScopeNotApplicable("service-to-service: the compliance service's data subject requests")]

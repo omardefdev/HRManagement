@@ -9,6 +9,7 @@ namespace HRManagement.Gateway.Controllers;
 
 /// <summary>EVD-003 evidence repository API: ingest (service), read/expired/export (read policy). No delete.</summary>
 [ApiController]
+[ValidateRequestOriginAntiForgery]
 [Route("api/platform/evidence/artifacts")]
 public sealed class EvidenceArtifactsController(IEvidenceRepositoryService repository) : ControllerBase
 {

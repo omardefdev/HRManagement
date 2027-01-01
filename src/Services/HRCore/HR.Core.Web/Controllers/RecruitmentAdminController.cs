@@ -13,6 +13,7 @@ namespace HR.Core.Web.Controllers;
 /// </summary>
 [Route("api/recruitment/admin")]
 [ApiController]
+[ValidateRequestOriginAntiForgery]
 [Authorize(Policy = HrManagementPolicies.HrCoreDelete)]
 [OrgScopeCentralOnly]
 public sealed class RecruitmentAdminController(ApprovalRepairService repair) : ControllerBase

@@ -31,6 +31,7 @@ namespace Compliance.Web.Controllers;
 /// <summary>GOV-001-E: DSAR Access/Rectify admin API with PRV-002 collector (AC-27).</summary>
 
 [ApiController]
+[ValidateRequestOriginAntiForgery]
 
 [Route("api/dsar")]
 
