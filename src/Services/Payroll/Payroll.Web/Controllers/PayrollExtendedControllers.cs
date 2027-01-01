@@ -157,14 +157,26 @@ public class DeductionRecordsController(PayrollDbContext db, IEmployeeLookup emp
             query = query.Where(x => inScope.Contains(x.EmployeeId));
         }
         if (employeeId.HasValue) query = query.Where(x => x.EmployeeId == employeeId.Value);
-        if (!string.IsNullOrWhiteSpace(deductionType)) query = query.Where(x => x.DeductionType == deductionType.Trim());
+        var types = await db.DeductionTypes.AsNoTracking().ToListAsync();
+        var choices = DeductionTypeChoices.ForFilter(types);
+        if (!string.IsNullOrWhiteSpace(deductionType))
+        {
+            var wanted = deductionType.Trim();
+            var stored = choices.FirstOrDefault(c => string.Equals(c.Value, wanted, StringComparison.Ordinal))?.Stored ?? [wanted];
+            query = query.Where(x => stored.Contains(x.DeductionType));
+        }
         if (appliedInRunId.HasValue) query = query.Where(x => x.AppliedInRunId == appliedInRunId.Value);
         if (dueFrom.HasValue) query = query.Where(x => x.DueDate >= dueFrom.Value);
         if (dueTo.HasValue) query = query.Where(x => x.DueDate <= dueTo.Value);
 
         var items = await query.OrderByDescending(x => x.CreatedAt).Take(SearchFilterBase.MaxPageSize).ToListAsync();
         ViewBag.EmployeeId = employeeId;
-        ViewBag.DeductionType = deductionType;
+        ViewBag.DeductionTypes = choices.Select(c => new SelectListItem(c.NameAr, c.Value, c.Value == deductionType?.Trim()))
+            .Concat(string.IsNullOrWhiteSpace(deductionType) || choices.Any(c => c.Value == deductionType.Trim())
+                ? []
+                : [new SelectListItem($"{DeductionTypeChoices.NameOf(deductionType, types)} — قيمة قديمة", deductionType, selected: true)])
+            .ToList();
+        ViewBag.DeductionTypeNames = items.Select(x => x.DeductionType).Distinct().ToDictionary(t => t, t => DeductionTypeChoices.NameOf(t, types));
         ViewBag.AppliedInRunId = appliedInRunId;
         ViewBag.DueFrom = dueFrom;
         ViewBag.DueTo = dueTo;
@@ -179,7 +191,17 @@ public class DeductionRecordsController(PayrollDbContext db, IEmployeeLookup emp
     }
 
     [Authorize(Policy = HrManagementPolicies.PayrollProcess)]
-    public IActionResult Create() => View(new ManualDeductionCreateViewModel());
+    public async Task<IActionResult> Create()
+    {
+        await StampDeductionTypesAsync(null);
+        return View(new ManualDeductionCreateViewModel());
+    }
+
+    /// <summary>PLAN-85 (P-9): the types a person may enter, whole; the handler refuses any other.</summary>
+    private async Task StampDeductionTypesAsync(string? selected) =>
+        ViewBag.DeductionTypes = DeductionTypeChoices.Offered(await db.DeductionTypes.AsNoTracking().ToListAsync())
+            .Select(name => new SelectListItem(name, name, name == selected))
+            .ToList();
 
     /// <summary>
     /// A manual deduction is entered pending: it counts in no calculation before a second person approves it (PLAN-54 §4). The form
@@ -199,6 +221,7 @@ public class DeductionRecordsController(PayrollDbContext db, IEmployeeLookup emp
         {
             if (result is not null) ModelState.AddModelError(string.Empty, result.Error!);
             Response.StatusCode = StatusCodes.Status400BadRequest;
+            await StampDeductionTypesAsync(model.DeductionType);
             return View(model);
         }
 

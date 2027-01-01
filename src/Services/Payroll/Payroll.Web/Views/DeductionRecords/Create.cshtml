@@ -7,7 +7,7 @@
             <partial name="_FormErrors" />
             <p class="text-muted">الخصم اليدوي يُسجَّل بانتظار الاعتماد: لا يدخل أي حساب قبل أن يعتمده شخص ثانٍ.</p>
             <div class="mb-3"><label asp-for="EmployeeId" class="form-label"></label><select asp-for="EmployeeId" class="form-control form-select" data-hr-picker="employee" data-placeholder="ابحث عن موظف..."><option value="">— اختر موظف —</option></select><span asp-validation-for="EmployeeId" class="text-danger"></span></div>
-            <div class="mb-3"><label asp-for="DeductionType" class="form-label"></label><input asp-for="DeductionType" class="form-control" maxlength="100" /><span asp-validation-for="DeductionType" class="text-danger"></span></div>
+            <div class="mb-3"><label asp-for="DeductionType" class="form-label"></label><select asp-for="DeductionType" asp-items="ViewBag.DeductionTypes" class="form-select"><option value="">— اختر نوع الخصم —</option></select><span asp-validation-for="DeductionType" class="text-danger"></span></div>
             <div class="mb-3"><label asp-for="Amount" class="form-label"></label><input asp-for="Amount" class="form-control" type="number" step="0.01" min="0.01" /><span asp-validation-for="Amount" class="text-danger"></span></div>
             <div class="mb-3"><label asp-for="DueDate" class="form-label"></label><input asp-for="DueDate" class="form-control" type="date" value="@Html.HrDateInputValue(Model.DueDate)" /><span asp-validation-for="DueDate" class="text-danger"></span></div>
             <div class="mb-3"><label asp-for="Reason" class="form-label"></label><textarea asp-for="Reason" class="form-control" rows="2" maxlength="500"></textarea><span asp-validation-for="Reason" class="text-danger"></span></div>

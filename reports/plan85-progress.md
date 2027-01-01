@@ -9,12 +9,20 @@ Started (UTC): 2026-12-31T22:27:43Z
 | P0 — start | done |
 | P1 — the contract | done |
 | P2 — the 32 ids | done |
-| P3 — the 21 codes | next |
-| P4..P8 | not started |
+| P3 — the 21 codes | done |
+| P4 — what follows, and whole lists | next |
+| P5..P8 | not started |
 
-**Next step:** P3 (P-9): the qualifications' and the employment record's codes in HR.Core, then IDCard, HR.Contracts, HR.Movements and Payroll; the reference
-page's four kinds and `CanMutate`/`IsPlatformOwned`; the demo's patch; the list of unknown codes. Each new declaration is a line of
-`tests/architecture/picked-fields.txt`.
+**Next step:** P4 (P-10, P-11): the transfer's and the loan's units and regime (the last typed id, `TargetLegalRegimeId`, with them), the record's position, the
+pay change's grade, the permission's card, the plan's goal; then `HrOptionList` and the drop-downs that become pickers.
+
+## P3 — what stands
+
+- From the reference: the offer's grade (on the start date), a competition line's, a plan goal's; a qualification's code; a framework's currency.
+- From the service's own list: `EmploymentRecordStatuses`, `StatusChoices`, `DeductionTypeChoices`, the seven days off, the three filters.
+- A course's row keeps its code whatever is posted; the pages print the reference's name with the code beside it.
+- The reference's page: four kinds, the agency's own rows in the default agency, the first own code with the national rows (one transaction), the counts of
+  what uses a qualification, the list of undefined codes for qualifications too; the demo's patch with `SEC`, `UNI`, `MSC`.
 
 ## P2 — what stands
 
@@ -82,6 +90,13 @@ Running tag `5f709ad3fafd` (a commit of `origin/main`), 25 GB free. Employees 50
   he had chosen is the protected reporter.
 - **A receipt's old receiver** that is a login's id gives a branch's user the scope's refusal when it is posted unchanged, as `employeeId` does.
 - **A chosen course that was archived or is gone** stays chosen and marked; only an added one is refused.
+- **An offer's grade is checked on its start date;** the position's own grade passes unchanged even when it has ended.
+- **An ended qualification code is not «undefined»:** it was right when it was written, and adding it again would be refused.
+- **`active` is offered once in the history's filter** and compared without the case: the employee's history writes `Active`, a record's `active`.
+- **The inbox's filter compares the record's type,** no longer a word in the title: `WorkInboxItem.EntityType` is a new member, no column.
+- **An agency's own name wins** over the copied national row of the same code, when that code is the one it adds first.
+- **Bringing a code back clears its last day,** as before this plan.
+- **The system's deductions are refused ignoring the case,** because the engine compares them so; a type an agency named by such a word is not offered.
 
 ## Defects found on the way, and fixed
 
@@ -89,12 +104,14 @@ Running tag `5f709ad3fafd` (a commit of `origin/main`), 25 GB free. Employees 50
 - No device could be created from its page: the form lacked the number the server gives, and the entity required it.
 - «إضافة هدف» and «اعتماد الخطة» of a workforce plan were dead forms (their names carry a prefix no parameter had), and answered in English.
 - A refused leave, advance or commencement said «تعذر إتمام العملية» in place of its reason (`CommandRefusal`).
+- `SecondmentRequest` was named «طلب ندب» in the shared table of types and «طلب انتداب» in its own module: one name now, its module's.
 - The upload's refusal was written in a line that is hidden while no file is chosen.
 
 ## Notes for the runs
 
 - Builds: `artifacts/plan85/b.sh <csproj> <log>` — a compiler server of this task's own (the shared one held stale Razor state and may be another project's).
 - Tests: `artifacts/plan85/t.sh <u|i|a|e> <filter> <log>`; database tests need `RUN_TESTCONTAINERS=true` (the script sets it).
+  `bg.sh` is the same without the limit of 285 s, for the background: the demo's start-up tests (`Ux084`) need it.
 - `Sep063RehireRulesTests` fails under load (its harness times out) and passes alone.
 
 ## Open issues

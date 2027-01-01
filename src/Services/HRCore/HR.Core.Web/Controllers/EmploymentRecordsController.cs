@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 using HR.Core.Domain.Entities;
+using HR.Core.Domain.Services;
 using HR.Core.Infrastructure;
 using HR.Core.Infrastructure.Data;
 using HR.Core.Infrastructure.Services.Legal;
@@ -137,6 +138,8 @@ public class EmploymentRecordsController : Controller
         await PopulateListsAsync(vm);
         if (!string.IsNullOrWhiteSpace(vm.LegalRegimeId) && await RegimeRefusalAsync(vm) is { } refusal)
             ModelState.AddModelError(nameof(vm.LegalRegimeId), refusal);
+        if (AcceptedStatus(vm, stored: null) is { } status)
+            vm.Status = status;
         if (!ModelState.IsValid) return View(vm);
 
         var record = new EmploymentRecord
@@ -202,10 +205,13 @@ public class EmploymentRecordsController : Controller
     {
         if (id != vm.Id) return BadRequest();
         await PopulateOrgUnitsAsync(vm);
+        var record = await _context.EmploymentRecords.Include(r => r.Employee).FirstOrDefaultAsync(r => r.Id == id);
+        if (record == null) return NotFound();
+        vm.EmployeeName = record.Employee?.FullName;
+        if (AcceptedStatus(vm, record.Status) is { } status)
+            vm.Status = status;
         if (!ModelState.IsValid) return View(vm);
 
-        var record = await _context.EmploymentRecords.FindAsync(id);
-        if (record == null) return NotFound();
         if (await ReopeningRefusalAsync(record, vm.EndDate) is { } refusal)
         {
             ModelState.AddModelError(nameof(vm.EndDate), refusal);
@@ -223,7 +229,8 @@ public class EmploymentRecordsController : Controller
         record.Status = vm.Status;
         record.Notes = vm.Notes;
 
-        if (!string.Equals(oldStatus, vm.Status, StringComparison.Ordinal))
+        // PLAN-85 (P-9): an old «Active» read as the list's «active» is the same state, not a change of it.
+        if (!string.Equals(oldStatus, vm.Status, StringComparison.OrdinalIgnoreCase))
         {
             _context.EmploymentStatusHistories.Add(new EmploymentStatusHistory
             {
@@ -302,6 +309,17 @@ public class EmploymentRecordsController : Controller
         await _context.SaveChangesAsync();
         TempData["Success"] = "تم حذف السجل الوظيفي";
         return RedirectToAction(nameof(Index), new { employeeId });
+    }
+
+    /// <summary>PLAN-85 (P-9): the posted state as the code writes it; a word that is not in the list is refused, unless the record holds it.</summary>
+    private string? AcceptedStatus(EmploymentRecordCreateViewModel vm, string? stored)
+    {
+        if (string.IsNullOrWhiteSpace(vm.Status))
+            return null; // [Required] has said it.
+        var accepted = EmploymentRecordStatuses.Accept(vm.Status, stored);
+        if (accepted is null)
+            ModelState.AddModelError(nameof(vm.Status), EmploymentRecordStatuses.NotInList);
+        return accepted;
     }
 
     private static Guid? ParseUserId(ClaimsPrincipal user)

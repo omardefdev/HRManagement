@@ -15,6 +15,7 @@ using Payroll.Domain.Services;
 using Payroll.Infrastructure.Data;
 using Payroll.Web.ViewModels;
 using HRManagement.ServiceDefaults;
+using HRManagement.ServiceDefaults.Input;
 using HRManagement.SharedKernel.ViewModels;
 
 namespace Payroll.Web.Controllers;
@@ -228,6 +229,7 @@ public class PayrollConfigurationsController(
 
         model.Id = id;
         model.IsImmutable = config.IsImmutable;
+        this.KeepPicked(model, m => m.CurrencyCode, config.CurrencyCode);
         if (model.EffectiveFrom is not { } date || date == default)
             ModelState.AddModelError(nameof(model.EffectiveFrom), PayrollFrameworkMessages.EffectiveFromRequired);
         if (ModelState.IsValid && !PackContract.TaxableBaseModes.Contains(model.TaxableBaseMode))

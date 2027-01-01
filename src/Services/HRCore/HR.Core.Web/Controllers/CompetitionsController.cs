@@ -10,6 +10,7 @@ using HR.Core.Infrastructure.Services.Workflow.Gates;
 using HR.Core.Web.Services;
 using HR.Core.Web.ViewModels;
 using HRManagement.ServiceDefaults;
+using HRManagement.ServiceDefaults.Input;
 using HRManagement.SharedKernel.Legal;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -688,6 +689,8 @@ public sealed class CompetitionsController(
     [Authorize(Policy = HrManagementPolicies.HrCoreWrite)]
     public async Task<IActionResult> SaveLine(CompetitionLineFormViewModel vm, CancellationToken ct)
     {
+        this.KeepPicked(vm, f => f.GradeCode, vm.LineId is not { } editedId ? null
+            : await db.CompetitionLines.AsNoTracking().Where(l => l.Id == editedId).Select(l => l.GradeCode).FirstOrDefaultAsync(ct));
         if (ModelState.IsValid)
         {
             var error = vm.LineId is Guid lineId

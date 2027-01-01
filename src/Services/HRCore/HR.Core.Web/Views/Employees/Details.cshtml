@@ -251,17 +251,18 @@
             </div>
             <div class="card-body p-0">
                 <table class="table table-sm table-striped">
-                    <thead><tr><th>المؤهل</th><th>الجهة المانحة</th><th>تاريخ الإتمام</th></tr></thead>
+                    <thead><tr><th>المؤهل</th><th>المؤهل في المرجع</th><th>الجهة المانحة</th><th>تاريخ الإتمام</th></tr></thead>
                     <tbody>
                         @foreach (var q in Model.Qualifications)
                         {
                             <tr>
                                 <td>@q.Title</td>
+                                <td>@QualificationCodeText.Of(q.QualificationCode, Model.QualificationNames)</td>
                                 <td>@(q.Provider ?? "—")</td>
                                 <td>@Html.HrDate(q.CompletionDate)</td>
                             </tr>
                         }
-                        @if (!Model.Qualifications.Any()) { <tr><td colspan="3" class="text-center text-muted">لا توجد مؤهلات</td></tr> }
+                        @if (!Model.Qualifications.Any()) { <tr><td colspan="4" class="text-center text-muted">لا توجد مؤهلات</td></tr> }
                     </tbody>
                 </table>
             </div>

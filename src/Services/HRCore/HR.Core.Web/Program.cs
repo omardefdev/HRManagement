@@ -226,6 +226,7 @@ builder.Services.AddScoped<HR.Core.Infrastructure.Services.MasterData.IReference
 builder.Services.AddScoped<HR.Core.Infrastructure.Services.Establishment.EstablishmentReferenceValidator>();
 // PLAN-84 (P-4): the grade codes in use that the reference refuses (the card on the reference's page).
 builder.Services.AddScoped<HR.Core.Infrastructure.Services.Establishment.UnreferencedGradeCodeReport>();
+builder.Services.AddScoped<HR.Core.Infrastructure.Services.Establishment.UnreferencedQualificationCodeReport>();
 builder.Services.AddScoped<HR.Core.Web.Services.EstablishmentPayloadSummaryBuilder>();
 builder.Services.AddHrEstablishmentTemporal();
 builder.Services.AddHrEstablishmentPlanning();

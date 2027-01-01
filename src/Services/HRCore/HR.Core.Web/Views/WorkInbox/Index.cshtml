@@ -23,7 +23,9 @@
     <div class="card-body">
         <form method="get" class="row g-2 mb-3">
             <div class="col-md-4">
-                <input type="text" name="entityType" value="@Model.EntityTypeFilter" class="form-control form-control-sm" placeholder="تصفية حسب النوع (مثال: شاغر، عرض)" />
+                <select name="entityType" class="form-select form-select-sm" aria-label="نوع السجل" asp-items="Model.EntityTypes">
+                    <option value="">كل الأنواع</option>
+                </select>
             </div>
             <div class="col-md-3">
                 <select name="source" class="form-select form-select-sm">

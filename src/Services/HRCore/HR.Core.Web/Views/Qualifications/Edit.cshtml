@@ -23,8 +23,17 @@
                 </div>
                 <div class="col-md-6">
                     <div class="mb-3 mb-3">
-                        <label asp-for="QualificationCode" class="form-label"></label>
-                        <input asp-for="QualificationCode" class="form-control" />
+                        @if (Model.FromCourse)
+                        {
+                            <label class="form-label">مصدر المؤهل</label>
+                            <p class="form-control-plaintext mb-0" data-hr-from-course>دورة تدريبية: @Model.Title</p>
+                            <div class="form-text">سجّله نظام التدريب عند إتمام الدورة، ولا رمز له في المرجع.</div>
+                        }
+                        else
+                        {
+                            <label asp-for="QualificationCode" class="form-label"></label>
+                            <hr-picker asp-for="QualificationCode" placeholder="اختر المؤهل من المرجع (اختياري)..." />
+                        }
                     </div>
                 </div>
             </div>

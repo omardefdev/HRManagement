@@ -14,6 +14,7 @@ public class ReferenceCatalogController(
     IReferenceCatalogAdminService adminService,
     EstablishmentScopeService establishmentScope,
     HR.Core.Infrastructure.Services.Establishment.UnreferencedGradeCodeReport unreferencedGrades,
+    HR.Core.Infrastructure.Services.Establishment.UnreferencedQualificationCodeReport unreferencedQualifications,
     IAuthorizationService authorization) : Controller
 {
     public async Task<IActionResult> Index(ReferenceCatalogIndexViewModel filter, CancellationToken ct)
@@ -39,6 +40,9 @@ public class ReferenceCatalogController(
         // PLAN-84 (P-4): on the grades' tab, the codes in use that the check refuses, each with its «إضافة رمز».
         if (filter.Kind == CatalogKind.Grade)
             filter.UnreferencedGrades = await unreferencedGrades.ListAsync(ct);
+        // PLAN-85 (P-9): the same on the qualifications' tab.
+        if (filter.Kind == CatalogKind.Qualification)
+            filter.UnreferencedQualifications = await unreferencedQualifications.ListAsync(ct);
 
         return View(filter);
     }
@@ -220,5 +224,5 @@ public class ReferenceCatalogController(
     }
 
     private static bool IsSupportedKind(CatalogKind kind) =>
-        kind is CatalogKind.Grade or CatalogKind.JobClassification;
+        ReferenceCatalogKinds.Managed.Contains(kind);
 }

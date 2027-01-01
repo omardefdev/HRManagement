@@ -58,7 +58,11 @@ public class StatusHistoryController : Controller
                 && scope.AllowedOrgUnitIds.Contains(h.Employee.PrimaryOrgUnitId.Value));
 
         if (!string.IsNullOrWhiteSpace(status))
-            query = query.Where(h => h.NewStatus == status);
+        {
+            // PLAN-85 (P-9): the list offers each state once; the history holds «Active» of the employee and «active» of a record.
+            var wanted = status.Trim().ToLowerInvariant();
+            query = query.Where(h => h.NewStatus.ToLower() == wanted);
+        }
 
         if (from.HasValue)
             query = query.Where(h => h.ChangedAt >= from.Value);
@@ -114,7 +118,11 @@ public class StatusHistoryController : Controller
         }
 
         if (!string.IsNullOrWhiteSpace(status))
-            query = query.Where(h => h.NewStatus == status);
+        {
+            // PLAN-85 (P-9): the list offers each state once; the history holds «Active» of the employee and «active» of a record.
+            var wanted = status.Trim().ToLowerInvariant();
+            query = query.Where(h => h.NewStatus.ToLower() == wanted);
+        }
 
         if (from.HasValue)
             query = query.Where(h => h.ChangedAt >= from.Value);

@@ -20,3 +20,8 @@ it-infra | SupportTicketsController.Assign(assignedTo) | المسند إليه |
 it-infra | SystemPermissionInput.UserId | الموظف | Employee, in service
 it-infra | UserDeviceInput.AssignedTo | مخصص لـ | Employee, in service
 payroll | FraudAlertsController.Assign(ownerId) | المسؤول عن المتابعة | Employee, in service
+hr-core | CompetitionLineFormViewModel.GradeCode | الدرجة | Grade
+hr-core | CreateOfferForm.GradeCode | الدرجة | Grade as of ProposedStartDate
+hr-core | QualificationCreateViewModel.QualificationCode | رمز المؤهل | Qualification
+hr-core | WorkforcePlanLineEditViewModel.GradeCode | الدرجة | Grade
+payroll | PayrollFrameworkEditViewModel.CurrencyCode | العملة | Currency as of EffectiveFrom

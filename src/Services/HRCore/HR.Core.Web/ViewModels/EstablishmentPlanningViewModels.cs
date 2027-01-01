@@ -1,4 +1,6 @@
 using System.ComponentModel.DataAnnotations;
+using HRManagement.SharedKernel.Input;
+using HRManagement.SharedKernel.MasterData;
 using HR.Core.Domain.Services;
 using HR.Core.Infrastructure.Services.Establishment;
 
@@ -9,7 +11,8 @@ public sealed class WorkforcePlanLineEditViewModel
     [HRManagement.ServiceDefaults.OrgScopeId(typeof(HR.Core.Domain.Entities.WorkforcePlan))]
     public Guid PlanId { get; set; }
 
-    [Display(Name = "رمز الدرجة")]
+    [Display(Name = "الدرجة")]
+    [HrReference(CatalogKind.Grade)]
     public string? GradeCode { get; set; }
 
     [Display(Name = "دليل الوظيفة")]

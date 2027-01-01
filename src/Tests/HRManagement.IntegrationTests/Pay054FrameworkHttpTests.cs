@@ -6,7 +6,11 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using HRManagement.ServiceDefaults;
+using HRManagement.ServiceDefaults.Input;
+using HRManagement.TestSupport;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Payroll.Domain.Entities;
 using Payroll.Domain.Enums;
 using Payroll.Infrastructure.Data;
@@ -149,7 +153,12 @@ public sealed class Pay054FrameworkHttpTests(PostgreSqlFixture postgres)
     public async Task An_agency_with_no_framework_imports_the_pack_on_the_form_and_reads_exports_and_edits_the_version()
     {
         Skip.IfNot(RealInfra.IsEnabled);
-        await using var host = await StartAsync(postgres);
+        var picked = new FakePickedValues().Accept("SYP");
+        await using var host = await StartAsync(postgres, moreServices: services =>
+        {
+            services.RemoveAll<IPickedValueSource>();
+            services.AddSingleton<IPickedValueSource>(picked);
+        });
         using var processor = host.Central();
 
         // First run: the dashboard says there is no published framework and where to start; the list is empty and says the same.
@@ -210,31 +219,48 @@ public sealed class Pay054FrameworkHttpTests(PostgreSqlFixture postgres)
         // The edit form: the numeric fields and the effective date of the draft.
         var edit = await PageAsync(processor, $"/PayrollConfigurations/Edit/{id}");
         Assert.Contains("name=\"EffectiveFrom\"", edit, StringComparison.Ordinal);
-        var saved = await processor.PostAsync($"/PayrollConfigurations/Edit/{id}", new FormUrlEncodedContent(new Dictionary<string, string>
+        // PLAN-85 (P-9): the days off are seven boxes, and the currency is one of the reference's in force on the version's first day.
+        Assert.Equal(7, Regex.Count(edit, "type=\"checkbox\" name=\"NonWorkingDays\""));
+        async Task<HttpResponseMessage> SaveAsync(string currency, params string[] daysOff) =>
+            await processor.PostAsync($"/PayrollConfigurations/Edit/{id}", new FormUrlEncodedContent(
+                new Dictionary<string, string>
+                {
+                    ["__RequestVerificationToken"] = Token.Match(edit).Groups[1].Value,
+                    ["Id"] = id.ToString("D"),
+                    ["NameAr"] = "قانون العاملين الأساسي 50/2004",
+                    ["EffectiveFrom"] = "2031-03-01",
+                    ["EosGratuityRateFirstPeriod"] = "0.5",
+                    ["EosGratuityFirstYearsThreshold"] = "5",
+                    ["EosGratuityRateAfterThreshold"] = "1",
+                    ["TaxableBaseMode"] = "GrossPay",
+                    ["TaxExemptionAmount"] = "0",
+                    ["LeavePayoutDailyDivisor"] = "30",
+                    ["DailyRateDivisor"] = "30",
+                    ["CurrencyCode"] = currency,
+                    ["DecimalPlaces"] = "2",
+                    ["RoundingMode"] = "0",
+                    ["MaxRetroCorrectionMonths"] = "6",
+                    ["UseDbHolidaysOnly"] = "true",
+                }.Concat(daysOff.Select(d => KeyValuePair.Create("NonWorkingDays", d)))));
+        foreach (var (currency, daysOff, sentence) in new[]
+                 {
+                     ("SYP", Array.Empty<string>(), "أيام عطلة نهاية الأسبوع إلزامية"),
+                     ("XXX", ["Friday", "Saturday"], "العملة: "),
+                 })
         {
-            ["__RequestVerificationToken"] = Token.Match(edit).Groups[1].Value,
-            ["Id"] = id.ToString("D"),
-            ["NameAr"] = "قانون العاملين الأساسي 50/2004",
-            ["EffectiveFrom"] = "2031-03-01",
-            ["NonWorkingDays"] = "Friday,Saturday",
-            ["EosGratuityRateFirstPeriod"] = "0.5",
-            ["EosGratuityFirstYearsThreshold"] = "5",
-            ["EosGratuityRateAfterThreshold"] = "1",
-            ["TaxableBaseMode"] = "GrossPay",
-            ["TaxExemptionAmount"] = "0",
-            ["LeavePayoutDailyDivisor"] = "30",
-            ["DailyRateDivisor"] = "30",
-            ["CurrencyCode"] = "SYP",
-            ["DecimalPlaces"] = "2",
-            ["RoundingMode"] = "0",
-            ["MaxRetroCorrectionMonths"] = "6",
-            ["UseDbHolidaysOnly"] = "true",
-        }));
+            var refused = await SaveAsync(currency, daysOff);
+            Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+            Assert.Contains(sentence, WebUtility.HtmlDecode(await refused.Content.ReadAsStringAsync()), StringComparison.Ordinal);
+        }
+
+        var saved = await SaveAsync("SYP", "Friday", "Saturday");
+        Assert.Contains(picked.Asked, q => q is { Value: "SYP", AsOf: { Year: 2031, Month: 3, Day: 1 } });
         Assert.Equal(HttpStatusCode.Redirect, saved.StatusCode);
         var edited = await host.WithDbAsync(db => db.Set<PayrollConfiguration>().AsNoTracking()
             .Include(c => c.Editors).Include(c => c.StatutoryDeductions).SingleAsync(c => c.Id == id));
         Assert.Equal(new DateTime(2031, 3, 1, 0, 0, 0, DateTimeKind.Utc), edited.EffectiveFrom);
         Assert.Equal(6, edited.MaxRetroCorrectionMonths);
+        Assert.Equal(("Friday,Saturday", "SYP"), (edited.NonWorkingDays, edited.CurrencyCode));
         Assert.Equal(4, edited.StatutoryDeductions.Count);                       // the edit form does not touch the tables
         Assert.Equal([PayrollFrameworkEditKind.Imported, PayrollFrameworkEditKind.Edited], edited.Editors.Select(e => e.Kind).Order());
         Assert.Single(edited.Editors.Select(e => e.UserId).Distinct());
@@ -748,10 +774,22 @@ public sealed class Pay054ManualInputHttpTests(PostgreSqlFixture postgres)
             ["EffectiveFrom"] = "2026-10-01",
             ["Reason"] = "قرار الوزير 12 لعام 2026",
         }))).StatusCode);
+        // PLAN-85 (P-9): a type of the list only; a word the system writes for its own deductions is refused, and the form comes back with its list.
+        var systems = await PostAsync(processor, "/DeductionRecords/Create", "/DeductionRecords/Create", new()
+        {
+            ["EmployeeId"] = employee.ToString("D"),
+            ["DeductionType"] = "AdvanceRecovery",
+            ["Amount"] = "250.5",
+            ["Reason"] = "استرداد مبلغ صُرف خطأً",
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, systems.StatusCode);
+        var again = WebUtility.HtmlDecode(await systems.Content.ReadAsStringAsync());
+        Assert.Contains(Payroll.Application.Features.ManualInputs.ManualInputMessages.DeductionTypeNotOffered, again, StringComparison.Ordinal);
+        Assert.Contains($">{Payroll.Application.Services.DeductionTypeChoices.Other}</option>", again, StringComparison.Ordinal);
         Assert.Equal(HttpStatusCode.Redirect, (await PostAsync(processor, "/DeductionRecords/Create", "/DeductionRecords/Create", With(new()
         {
             ["EmployeeId"] = employee.ToString("D"),
-            ["DeductionType"] = "Other",
+            ["DeductionType"] = Payroll.Application.Services.DeductionTypeChoices.Other,
             ["Amount"] = "250.5",
             ["Reason"] = "استرداد مبلغ صُرف خطأً",
         }))).StatusCode);
@@ -849,6 +887,39 @@ public sealed class Pay054ManualInputHttpTests(PostgreSqlFixture postgres)
 /// </summary>
 public sealed class Pay054FrameworkEditFormTests
 {
+    [Theory]
+    [InlineData("Friday,Saturday")]
+    [InlineData("Saturday, friday")]
+    public void The_same_days_off_leave_the_stored_text_letter_for_letter(string stored)
+    {
+        var version = Payroll.Domain.Services.PayrollRegimeSeed.CreateLaw50Configuration();
+        version.NonWorkingDays = stored;
+        var form = Payroll.Web.ViewModels.PayrollFrameworkEditViewModel.From(version);
+        Assert.Equal([DayOfWeek.Friday, DayOfWeek.Saturday], form.NonWorkingDays.Order());
+
+        form.ApplyTo(version);
+
+        // The text enters the version's hash.
+        Assert.Equal(stored, version.NonWorkingDays);
+    }
+
+    [Fact]
+    public void Other_days_off_are_stored_as_english_names_in_the_weeks_order()
+    {
+        var version = Payroll.Domain.Services.PayrollRegimeSeed.CreateLaw50Configuration();
+        var form = Payroll.Web.ViewModels.PayrollFrameworkEditViewModel.From(version);
+        form.NonWorkingDays = [DayOfWeek.Friday, DayOfWeek.Sunday, DayOfWeek.Friday];
+
+        form.ApplyTo(version);
+
+        Assert.Equal("Sunday,Friday", version.NonWorkingDays);
+        Assert.Equal(7, Payroll.Web.ViewModels.PayrollFrameworkEditViewModel.WeekDays.Select(d => d.Day).Distinct().Count());
+        // A new draft of the form's days is written as the first one always was.
+        form.NonWorkingDays = [DayOfWeek.Saturday, DayOfWeek.Friday];
+        form.ApplyTo(version);
+        Assert.Equal("Friday,Saturday", version.NonWorkingDays);
+    }
+
     [Fact]
     public void The_edit_form_reads_and_writes_every_governed_field_and_nothing_of_the_cycle()
     {

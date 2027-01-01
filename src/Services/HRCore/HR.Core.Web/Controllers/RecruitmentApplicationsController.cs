@@ -11,6 +11,7 @@ using HR.Core.Infrastructure.Services.Recruitment;
 using HR.Core.Web.Services;
 using HR.Core.Web.ViewModels;
 using HRManagement.ServiceDefaults;
+using HRManagement.ServiceDefaults.Input;
 using HRManagement.ServiceDefaults.Policy;
 using HRManagement.SharedKernel;
 using HRManagement.SharedKernel.Legal;
@@ -403,9 +404,11 @@ public class RecruitmentApplicationsController(
     [Authorize(Policy = HrManagementPolicies.HrCoreWrite)]
     public async Task<IActionResult> CreateOffer(CreateOfferForm form)
     {
-        if (!ModelState.IsValid)
+        // PLAN-85 (P-6): the position holds its grade, also one whose last day has passed; Payroll's scale has the last word on it.
+        this.KeepPicked(form, f => f.GradeCode, await PositionGradeAsync(form.ApplicationId));
+        if (this.FormRefusal() is { } refusal)
         {
-            TempData["Error"] = "يرجى التحقق من بيانات العرض.";
+            TempData["Error"] = refusal;
             return RedirectToAction(nameof(Details), new { id = form.ApplicationId });
         }
 
@@ -430,6 +433,12 @@ public class RecruitmentApplicationsController(
         TempData["Success"] = "تم إنشاء مسودة خطاب العرض";
         return RedirectToAction("Details", "OfferLetters", new { id = offer.Id });
     }
+
+    private Task<string?> PositionGradeAsync(Guid applicationId) =>
+        db.RecruitmentApplications.AsNoTracking()
+            .Where(a => a.Id == applicationId && a.Requisition != null && a.Requisition.FundedPosition != null)
+            .Select(a => (string?)a.Requisition!.FundedPosition!.GradeCode)
+            .FirstOrDefaultAsync();
 
     public async Task<IActionResult> Hire(Guid id)
     {

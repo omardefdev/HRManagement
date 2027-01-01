@@ -1,4 +1,6 @@
 using System.ComponentModel.DataAnnotations;
+using HRManagement.SharedKernel.Input;
+using HRManagement.SharedKernel.MasterData;
 using HR.Core.Domain.Entities;
 using HR.Core.Domain.Enums;
 using HR.Core.Domain.Services;
@@ -110,6 +112,7 @@ public sealed class CompetitionLineFormViewModel
     [Required(ErrorMessage = "الدرجة مطلوبة")]
     [StringLength(20)]
     [Display(Name = "الدرجة")]
+    [HrReference(CatalogKind.Grade)]
     public string? GradeCode { get; set; }
 
     [Display(Name = "الوظيفة في الدليل")]

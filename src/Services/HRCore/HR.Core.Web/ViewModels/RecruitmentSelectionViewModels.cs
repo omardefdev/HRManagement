@@ -1,4 +1,6 @@
 using System.ComponentModel.DataAnnotations;
+using HRManagement.SharedKernel.Input;
+using HRManagement.SharedKernel.MasterData;
 using HR.Core.Domain.Entities;
 using HR.Core.Domain.Enums;
 
@@ -86,8 +88,10 @@ public class CreateOfferForm
     [Range(0.01, double.MaxValue, ErrorMessage = "الراتب مطلوب.")]
     public decimal OfferedSalary { get; set; }
 
+    /// <summary>PLAN-85 (P-9): a grade of the reference in force on the day the work starts; the position's is chosen at once.</summary>
     [Display(Name = "الدرجة")]
     [StringLength(50)]
+    [HrReference(CatalogKind.Grade, AsOf = nameof(ProposedStartDate))]
     public string? GradeCode { get; set; }
 
     [Display(Name = "تاريخ المباشرة المقترح")]

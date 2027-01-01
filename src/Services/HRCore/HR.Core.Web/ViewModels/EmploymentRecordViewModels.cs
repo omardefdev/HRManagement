@@ -33,7 +33,9 @@ public class EmploymentRecordCreateViewModel
     [Display(Name = "نوع التوظيف")]
     public EmploymentType EmploymentType { get; set; }
 
+    /// <summary>PLAN-85 (P-9): one of <see cref="HR.Core.Domain.Services.EmploymentRecordStatuses"/>.</summary>
     [Display(Name = "الحالة")]
+    [Required(ErrorMessage = HR.Core.Domain.Services.EmploymentRecordStatuses.NotInList)]
     [StringLength(20)]
     public string Status { get; set; } = "active";
 

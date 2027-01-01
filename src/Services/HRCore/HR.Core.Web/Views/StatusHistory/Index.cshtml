@@ -22,7 +22,9 @@
             </div>
             <div class="col-md-2">
                 <label class="form-label">الحالة</label>
-                <input type="text" name="status" value="@ViewBag.StatusFilter" class="form-control form-control-sm" placeholder="الحالة الجديدة" />
+                <select name="status" class="form-select form-select-sm" aria-label="الحالة الجديدة" asp-items="StatusChoices.OfHistory((string?)ViewBag.StatusFilter)">
+                    <option value="">الكل</option>
+                </select>
             </div>
             <div class="col-md-2">
                 <label class="form-label">من تاريخ</label>

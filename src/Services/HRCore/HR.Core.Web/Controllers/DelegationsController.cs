@@ -5,10 +5,12 @@ using HR.Core.Web.ViewModels;
 using HRManagement.ServiceDefaults;
 using HRManagement.ServiceDefaults.Delegation;
 using HRManagement.SharedKernel.Entities;
+using HRManagement.SharedKernel.Localization;
 using HRManagement.SharedKernel.SeparationOfDuties;
 using HRManagement.SharedKernel.Tenancy;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 
 namespace HR.Core.Web.Controllers;
@@ -96,6 +98,10 @@ public class DelegationsController(HRCoreDbContext db, IConfiguration configurat
             PrincipalEmployeeId = principalEmployeeId,
             DelegateEmployeeId = delegateEmployeeId,
             EntityTypeScope = entityTypeScope,
+            EntityTypeChoices = [.. DelegationOptions.EntityTypes(configuration).Append(entityTypeScope)
+                .Where(t => !string.IsNullOrWhiteSpace(t))
+                .Distinct(StringComparer.Ordinal)
+                .Select(t => new SelectListItem(EntityTypeNamesAr.Get(t), t, t == entityTypeScope))],
             ActiveOnly = activeOnly,
             From = from,
             To = to

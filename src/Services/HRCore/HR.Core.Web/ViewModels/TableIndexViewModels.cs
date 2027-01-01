@@ -64,6 +64,9 @@ public sealed class DelegationsIndexViewModel
     public Guid? PrincipalEmployeeId { get; init; }
     public Guid? DelegateEmployeeId { get; init; }
     public string? EntityTypeScope { get; init; }
+
+    /// <summary>PLAN-85 (P-9): <c>Delegation:EntityTypes</c>, by their Arabic names.</summary>
+    public IReadOnlyList<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem> EntityTypeChoices { get; init; } = [];
     public bool? ActiveOnly { get; init; }
     public DateTime? From { get; init; }
     public DateTime? To { get; init; }

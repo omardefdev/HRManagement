@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using HR.Core.Domain.Services;
 using HR.Core.Infrastructure.Data;
+using HR.Core.Infrastructure.Services.MasterData;
 using HRManagement.ServiceDefaults;
 using HRManagement.ServiceDefaults.Localization;
 using HRManagement.SharedKernel.MasterData;
@@ -231,17 +232,8 @@ public class ReferenceDataController : ControllerBase
             .FirstOrDefaultAsync(e => e.Id == id, ct);
         if (entry is null) return NotFound();
 
-        Task<int> CountByCode(string entity, string code, CancellationToken c) => entity switch
-        {
-            "JobCatalogEntry.GradeCode" => _db.JobCatalogEntries.CountAsync(e => e.GradeCode == code, c),
-            "JobCatalogEntry.OccupationalGroup" => _db.JobCatalogEntries.CountAsync(
-                e => e.OccupationalGroup == code, c),
-            "EmploymentRecord" => _db.EmploymentRecords.CountAsync(r => r.JobClassificationCode == code, c),
-            "CareerPathStep" => _db.CareerPathSteps.CountAsync(s => s.JobClassificationCode == code, c),
-            _ => Task.FromResult(0)
-        };
-
-        var results = await ReferenceImpactAnalyzer.AnalyzeAsync(entry, CountByCode, ct);
+        var results = await ReferenceImpactAnalyzer.AnalyzeAsync(
+            entry, (entity, code, c) => ReferenceUsageCounter.CountAsync(_db, entity, code, c), ct);
         return Ok(results.Select(r => new ImpactResultDto(r.Entity, r.AffectedCount)).ToList());
     }
 

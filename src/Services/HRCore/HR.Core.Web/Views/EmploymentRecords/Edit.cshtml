@@ -58,7 +58,8 @@
             </div>
             <div class="mb-3 mb-3">
                 <label asp-for="Status" class="form-label"></label>
-                <input asp-for="Status" class="form-control" />
+                <select asp-for="Status" asp-items="StatusChoices.OfRecord(Model.Status)" class="form-select"></select>
+                <span asp-validation-for="Status" class="text-danger"></span>
             </div>
             <div class="mb-3 mb-3">
                 <label asp-for="Notes" class="form-label"></label>
