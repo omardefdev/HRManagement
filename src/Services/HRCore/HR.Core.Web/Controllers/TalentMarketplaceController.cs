@@ -46,12 +46,6 @@ public class TalentMarketplaceController(
         return RedirectToAction("Index", "RecruitmentRequisitions");
     }
 
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    [Authorize(Policy = HrManagementPolicies.HrCoreWrite)]
-    public IActionResult Create(InternalVacancyCreateViewModel vm) =>
-        RedirectToAction("Index", "RecruitmentRequisitions");
-
     [Authorize(Policy = HrManagementPolicies.HrCoreWrite)]
     public async Task<IActionResult> Edit(Guid id)
     {

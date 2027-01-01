@@ -12,10 +12,23 @@ Started (UTC): 2026-12-31T22:27:43Z
 | P3 — the 21 codes | done |
 | P4 — what follows, and whole lists | done |
 | P5 — limits, and refusals that are said | done |
-| P6 — the guard | next |
-| P7, P8 | not started |
+| P6 — the guard | done |
+| P7 — the acceptance class, the older tests, the review, the stack | next |
+| P8 | not started |
 
-**Next step:** P6 (P-13): `InputFieldScanner`, `InputFieldGuardTests`, a planted defect for each rule.
+**Next step:** P7 (P-14, P-15, P-16): the older tests that named a unit of their own, the pinned lists, `AcUx85GuardedInputTests`.
+
+## P6 — what stands
+
+- `InputFieldScanner` reads 732 forms with 2,250 fields (each view, the parts it holds, the action behind it, the binder's own rule of prefixes) and finds the
+  eight defects of P-13; `InputFieldGuardTests` refuses them, `GuardSelfTests.InputFields.cs` plants each one beside the same form put right.
+- One rule more than the prompt's words: a *typed* field whose name ends with «Code» and that declares nothing is a finding too. «Code» alone, the code a
+  page defines, is one exception with its reason.
+- Sixteen exceptions, ten shared parts whose page says where the form goes. An exception that covers nothing any more fails.
+- What it found and is repaired: the vacancy form that nothing opens (`TalentMarketplace/Create`, its post only led elsewhere) is gone; the files' batch
+  question has a limit of its own name.
+- The older `<select data-hr-picker>` fields that declare nothing (the ninety of P-6) are not findings: their forms check the scope, and the deferred list
+  says so. One that does declare must offer what it declares.
 
 ## P5 — what stands
 

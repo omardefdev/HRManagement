@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace HRManagement.ArchitectureTests;
 
 /// <summary>PLAN-51 (P1): each guard of this project fails on a planted defect, and passes the same controller once it is fixed.</summary>
-public sealed class GuardSelfTests
+public sealed partial class GuardSelfTests
 {
     private static IReadOnlyList<ActionInfo> Read(string service, Type controller) => ActionCatalog.ReadController(service, controller).ToList();
 
