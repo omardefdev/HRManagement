@@ -107,7 +107,29 @@ No assertion was weakened.
 
 ## Verified before the push
 
-PENDING
+On the release branch, on the development machine:
+
+| Check | Result |
+|---|---|
+| The whole solution, Release, warnings as errors | 0 errors, 0 warnings |
+| The unit suite, whole | 9,249 of 9,249 |
+| The architecture project, with the guard | 526 of 526 |
+| Integration tests without a database server, as CI runs them | 760 passed, 4 skipped (they need a broker, a scanner or a flag of their own) |
+| Integration tests on PostgreSQL, as CI runs them | 561 passed, 1 skipped (it needs the migrator's image) |
+| Restore in locked mode, the format check, the scan for known vulnerabilities, as CI runs them | passed |
+| Gitleaks, actionlint, forbidden files, non-production data | passed |
+
+**On one production-like stack** (ten services and the migrator built from this branch; Dev.Analytics, HR.Health, File.Storage, Records.Archive and the gateway from
+older images, so CI proves those): AC-UX-85a to f passed, and so did the older scenarios that post what changed (`AcMov72ConflictGateTests`, a transfer of
+`AcIam50`, a device and a permission of `AcSep62`, and one class that uses a vacant position).
+
+Four scenarios needed a second run:
+
+- **`AcMov72d` and 85e** were faults of the tests: a unit that was not the employee's, and a person who could belong to the same branch.
+- **85a** opened a list before its only option had been chosen: the test waits for the list now.
+- **85d** passed, but a picture of the page showed that a closed field said nothing. Its sentence was in the page and hidden by the picker's library. The shared style
+  shows it now, and the scenario reads only what a person can see. That style was copied into the running containers and a to e were run again; 85f's
+  form was looked at by hand. No image with the style was built here: CI's run is its proof.
 
 ## For the plans after
 

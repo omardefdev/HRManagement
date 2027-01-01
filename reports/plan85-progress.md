@@ -14,10 +14,10 @@ Started (UTC): 2026-12-31T22:27:43Z
 | P5 — limits, and refusals that are said | done |
 | P6 — the guard | done |
 | P7 — the acceptance class, the older tests, the review, the stack | done |
-| P8 | next: the checks before the push |
+| P8 | the checks before the push are done; the push is next |
 
-**Next step:** P8: merge `origin/main` if it moved; `release/plan-85` from `main` (`--no-ff`); the checks of P-15 on it; fill "Verified before the push" in
-`reports/plan85-final-report.md`; push with the owner's token per command; the PR (`reports/plan85-pr.md`); the demo; the merge when green.
+**Next step:** the checks of P-15 passed on the release branch. Push `release/plan-85`, the PR, the demo beside CI, the merge when green. What happens after the
+push is in `artifacts/plan85/after-push.md`, not here.
 
 ## P7 — what stands
 
