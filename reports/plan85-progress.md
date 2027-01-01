@@ -13,12 +13,11 @@ Started (UTC): 2026-12-31T22:27:43Z
 | P4 — what follows, and whole lists | done |
 | P5 — limits, and refusals that are said | done |
 | P6 — the guard | done |
-| P7 — the acceptance class, the older tests, the review, the stack | the class, the older tests, the two reviews and their fixes are done; the images and the stack are next |
-| P8 | not started |
+| P7 — the acceptance class, the older tests, the review, the stack | done |
+| P8 | next: the checks before the push |
 
-**Next step:** P7.4: free the disk to 15 GB (this checkout's `bin`/`obj`, this project's own old migrator cache by id), build the images once
-(`artifacts/plan85/build-images.ps1`), one stack: `AcMov72ConflictGateTests`, `AcIam50…`, `AcSep62…`, one class that uses a vacant position, then
-`AcUx85GuardedInputTests`; `down -v`. Then P8. The final report and the PR text are drafted (`reports/plan85-final-report.md`, `plan85-pr.md`).
+**Next step:** P8: merge `origin/main` if it moved; `release/plan-85` from `main` (`--no-ff`); the checks of P-15 on it; fill "Verified before the push" in
+`reports/plan85-final-report.md`; push with the owner's token per command; the PR (`reports/plan85-pr.md`); the demo; the merge when green.
 
 ## P7 — what stands
 
@@ -30,6 +29,13 @@ Started (UTC): 2026-12-31T22:27:43Z
   one on the deferred list (a grade's use in offers, lines and goals).
 - **The calendar broke seven older acceptance classes on 2027-01-01,** on `main` too: `vacant-positions` without a year means this year, and the seed's
   positions are of 2026. They name the seed's year now.
+- **The stack** (ten services and the migrator built from this branch, the other five images older): the older scenarios (`AcMov72ConflictGateTests`, `AcIam50` e,
+  `AcSep62` e, `AcMov27`) and AC-UX-85 a to f pass. `AcMov72d` named a unit that is not the employee's own, and 85e a person who may be of the branch: both
+  tests repaired.
+- **Found on the pictures of the stack:** a picker with nothing chosen showed no words at all, so a closed one never said «اختر الموظف أولاً» (the library hides the
+  sentence beside an empty choice), and the chosen text touched the field's edge. Repaired in `syrian-theme.css`; 85d now reads what is seen, not what is
+  written in the markup. The repaired style was put into the running containers and a to e run again; the images with it are CI's to prove.
+- The class takes 4 minutes: the limits of `prodlike-identity` stay 66 and 91.
 - The unit suite whole, alone: 9,245 of 9,249; the four were a moved rule, a row of an inventory and two lines of the class, repaired and passed. The
   architecture project: 526 of 526. The PostgreSQL half of the integration suite: 555 passed, 1 skipped (as before). The whole solution in Release with
   warnings as errors: 0 errors.
@@ -120,12 +126,12 @@ Running tag `5f709ad3fafd` (a commit of `origin/main`), 25 GB free. Employees 50
 | Qualifications (HR.Core) | 999 of 999: `SEC` 500, `UNI` 333, `MSC` 166 — right at once when the demo's patch adds the three codes |
 | Employment records, position's code | 647 of 647 name no funded position |
 | Permissions, devices (IT.Infra) | 0 of 200, 0 of 200 |
-| Tickets, reporter / assignee (IT.Infra) | not read: the script named a table that is not there (`ITSupportTickets` is right) |
+| Tickets, reporter / assignee (IT.Infra) | 0 of 100, 0 of 75 |
 | Legal cases, assignee (Compliance) | 2 of 5 |
 | Complaints, assignee / protected reporter (Compliance) | 18 of 25, 4 of 4 |
 | Findings with an audit's id (Compliance) | 15 rows carry one |
 | Payroll alerts, owner | none set |
-| Receipts, receiver (Admin.Logistics) | not read: a wrong database name (`admin_db` is right) |
+| Receipts, receiver (Admin.Logistics) | 0 of 40 |
 | Commencements, notifier (HR.Contracts) | 0 of 100 |
 | Deductions, type (Payroll) | 500 rows, each a code of `DeductionTypes` (10 codes); none a system's word, none free text |
 

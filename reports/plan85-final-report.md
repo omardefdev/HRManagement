@@ -38,7 +38,7 @@ card. Both typed a file's id before; now they upload the file. Without the role 
 | Legal cases, the assignee | 2 of 5 |
 | Complaints, the investigator / the protected reporter | 18 of 25 / 4 of 4 |
 | Findings that carry an audit's number | 15 |
-| Commencements, devices, permissions, deductions, payroll alerts | none |
+| Tickets, devices, permissions, receipts, commencements, deductions, payroll alerts | none |
 
 **The new year:** the demo's funded positions are all of the budget of 2026, so a requisition for 2027 finds no position until the year's positions are made.
 
@@ -95,6 +95,7 @@ Three things of the prompt's list of tests have other names: one class (`Ux085Co
 - A rule that moved from an action to its model (a period that ends before it starts) is asked of the model.
 - **Seven older acceptance classes broke with the calendar on 2027-01-01,** on `main` too: they asked for the vacant positions of «this year», and the seed's are of 2026. They name
   the seed's year now.
+- **`AcMov72d`** moved an employee from a unit that was not his own; it reads his unit now, and still expects the refusal for his ended service.
 
 No assertion was weakened.
 

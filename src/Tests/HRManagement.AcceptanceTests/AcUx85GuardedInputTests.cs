@@ -421,19 +421,20 @@ public partial class AcUx85GuardedInputTests
         async Task<object> ReachAsync(string persona, Guid own, OpenForm open, string field)
         {
             Assert.True(await OffersAsync(persona, Employees(own, inService: false), $"{own:D}"), $"{persona} does not find an employee of the own branch.");
-            var (single, _) = await AskAsync(persona, Employees(stage.Worker, inService: false));
-            var found = await OffersByNameOfAsync(Central, persona, stage.Worker);
+            var foreign = await OfBranchAsync(persona, outside: true);
+            var (single, _) = await AskAsync(persona, Employees(foreign, inService: false));
+            var found = await OffersByNameOfAsync(Central, persona, foreign);
             Assert.False(found, $"{persona} finds an employee of another branch.");
-            var answer = await (await stage.As(persona)).PostAsync($"85e-{persona}", open.Page, open.Action, With(open.Fields, field, $"{stage.Worker:D}"));
+            var answer = await (await stage.As(persona)).PostAsync($"85e-{persona}", open.Page, open.Action, With(open.Fields, field, $"{foreign:D}"));
             // An id outside the reach is «not found», as every key of the scope's filter.
             Assert.True(answer.Status is HttpStatusCode.Forbidden or HttpStatusCode.NotFound || Refusals(answer.Html).Length > 0, $"{persona}: the post answered {(int)answer.Status} without a refusal.");
             Assert.Equal(open.Before, await open.Stored());
             return new { persona, field, foundByName = found, single = (int)single, posted = (int)answer.Status };
         }
 
-        static Task<Guid> OfBranchAsync(string persona) => Id(CoreDb,
-            $"SELECT e.\"Id\" FROM \"Employees\" e WHERE e.\"TenantId\"='{TenantA}' AND e.\"CurrentStatus\"=0 AND e.\"PrimaryOrgUnitId\" IN (SELECT \"Id\" FROM \"OrgUnits\" WHERE \"MaterializedPath\" LIKE '%/{AcceptanceHarness.RequirePersona(persona).ScopeOrgUnitId}/%') ORDER BY e.\"NationalId\", e.\"Id\" LIMIT 1;",
-            $"an employee of {persona}'s branch");
+        static Task<Guid> OfBranchAsync(string persona, bool outside = false) => Id(CoreDb,
+            $"SELECT e.\"Id\" FROM \"Employees\" e WHERE e.\"TenantId\"='{TenantA}' AND e.\"CurrentStatus\"=0 AND e.\"PrimaryOrgUnitId\" {(outside ? "NOT IN" : "IN")} (SELECT \"Id\" FROM \"OrgUnits\" WHERE \"MaterializedPath\" LIKE '%/{AcceptanceHarness.RequirePersona(persona).ScopeOrgUnitId}/%') ORDER BY e.\"NationalId\", e.\"Id\" LIMIT 1;",
+            $"an employee {(outside ? "outside" : "of")} {persona}'s branch");
 
         var visit = await Forms.Single(f => f.Key == "inspection-leader").Make(stage);
         var inspection = await ReachAsync(BranchManager, await OfBranchAsync(BranchManager), visit, "LeadInspectorId");
@@ -449,8 +450,8 @@ public partial class AcUx85GuardedInputTests
 
         s.Checks(new { inspection, receiving });
         s.Steps("""
-            1. Each of the two branch managers finds an employee of his own branch in the picker and not the employee of the seat, by the same name.
-            2. The id of the seat's employee, posted as the inspection's leader and as the receipt's receiver, is refused; no visit is written and the receipt keeps its receiver.
+            1. Each of the two branch managers finds an employee of his own branch in the picker and not an employee of another branch, by that one's name.
+            2. The id of that employee of another branch, posted as the inspection's leader and as the receipt's receiver, is refused; no visit is written and the receipt keeps its receiver.
             """);
         s.Recorder.WriteResult("Pass");
     }

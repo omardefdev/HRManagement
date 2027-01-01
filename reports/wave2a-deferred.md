@@ -250,3 +250,5 @@ one section per plan, for PLAN-83 to do once for the wave.
     2027 finds none until the year's positions are made.
 12. **The reference to a position on old employment records:** the demo's 647 records carry a position's code that names no funded position; each is
     marked as an old value and stays while nobody changes it.
+13. **A new commencement's start date opens as 01/01/0001** (HR.Contracts, `CommencementRecords/Create`), as it did before PLAN-85: the model's date has no
+    first value. Whoever fills the form writes the date over it.

@@ -61,8 +61,23 @@ public partial class AcUx85GuardedInputTests
         private Task<T> ReadAsync<T>(string expression, object? argument = null) =>
             page.EvaluateAsync<T>($"([selector, argument]) => {{ const el = document.querySelector(selector); const ts = el && el.tomselect; return {expression}; }}", new[] { _select, argument });
 
-        private Task UntilAsync(string expression, string what) =>
-            WaitAsync(page, $"(selector) => {{ const el = document.querySelector(selector); const ts = el && el.tomselect; return !!({expression}); }}", _select, $"{field}: {what}");
+        private async Task UntilAsync(string expression, string what)
+        {
+            try
+            {
+                await WaitAsync(page, $"(selector) => {{ const el = document.querySelector(selector); const ts = el && el.tomselect; return !!({expression}); }}", _select, $"{field}: {what}");
+            }
+            catch (Xunit.Sdk.XunitException failure)
+            {
+                // The picker's state in numbers: no name, no value.
+                var state = await ReadAsync<string>("""
+                    JSON.stringify(ts ? { open: ts.isOpen, disabled: !!(ts.isDisabled || el.disabled), loading: ts.loading, waits: !!ts.refreshTimeout, typed: (ts.lastValue || '').length,
+                        field: (ts.control_input.value || '').length, options: Object.keys(ts.options).filter(v => v).length, shown: ts.dropdown_content.querySelectorAll('.option[data-value]').length,
+                        focus: document.activeElement === ts.control_input, chosen: !!el.value } : { started: false })
+                    """);
+                throw new Xunit.Sdk.XunitException($"{failure.Message} {state}");
+            }
+        }
 
         public Task ReadyAsync() => UntilAsync("ts", "the picker did not start");
 
@@ -74,9 +89,9 @@ public partial class AcUx85GuardedInputTests
         public async Task<IReadOnlyList<string>> OptionsAsync() =>
             JsonSerializer.Deserialize<List<string>>(await ReadAsync<string>("JSON.stringify(Object.keys(ts.options).filter(v => v))"))!;
 
-        /// <summary>What the closed field says: its chosen option's text or its placeholder.</summary>
+        /// <summary>What the closed field says to a person: its chosen option's text, or the sentence that is seen in its place.</summary>
         public Task<string> SaysAsync() =>
-            ReadAsync<string>("((ts.control.innerText || '') + ' ' + (ts.control.querySelector('input') ? ts.control.querySelector('input').placeholder : '')).trim()");
+            ReadAsync<string>("[ts.control.innerText || '', ...[...ts.control.querySelectorAll('input')].filter(i => i.getClientRects().length > 0).map(i => i.placeholder)].join(' ').trim()");
 
         public Task HoldsAsync(string value) => UntilAsync($"el.value === {JsonSerializer.Serialize(value)}", $"did not take {value}");
 
@@ -95,12 +110,14 @@ public partial class AcUx85GuardedInputTests
         public async Task<string> ChooseAsync(string? letters, string wanted)
         {
             await EnabledAsync();
+            // A single option that fits is chosen when the list arrives, and that closes an open list: it is opened once it is there.
+            if (letters is null)
+                await UntilAsync("!ts.loading && Object.keys(ts.options).some(v => v)", "the list is empty");
             await page.Locator(_select).First.EvaluateAsync("el => el.tomselect.control.scrollIntoView({ block: 'center' })");
             await page.Locator(_select).First.Locator("xpath=following-sibling::div[contains(@class,'ts-wrapper')][1]//div[contains(@class,'ts-control')]").ClickAsync();
             await UntilAsync("ts.isOpen", "the list did not open");
             if (letters is null)
             {
-                await UntilAsync("Object.keys(ts.options).some(v => v)", "the list is empty");
                 letters = await ReadAsync<string>("((ts.options[argument] || ts.options[Object.keys(ts.options).filter(v => v)[0]]).text || '').trim().slice(0, 2)", wanted);
             }
 

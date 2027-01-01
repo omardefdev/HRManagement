@@ -111,7 +111,8 @@ public partial class AcOps36VpsBootTests
         var employee = Ux85Employee();
         AcceptanceGate.RequireData(recorder, employee.Length == 36, "لا موظف على رأس العمل", "The demo holds no employee in service.");
         var unit = Ux85One("hr_core_db", $"select \"OrgUnitId\" from \"FundedPositions\" where \"TenantId\" = '{Ux85National}' and \"OrgUnitId\" is not null order by \"PositionCode\" limit 1");
-        var today = DateTime.UtcNow.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        // The day the forms send: a picker that names none offers a code past its last day too, as before this plan.
+        var today = Ux85One("hr_core_db", "select to_char(now() at time zone 'Asia/Damascus', 'YYYY-MM-DD')");
         string[] addresses =
         [
             $"/ui/hr-core/api/lookup/org-units?ofEmployee={employee}", $"/ui/hr-core/api/lookup/regime-transitions?ofEmployee={employee}",
@@ -144,7 +145,7 @@ public partial class AcOps36VpsBootTests
                 var offered = new HashSet<string>(StringComparer.Ordinal);
                 foreach (var code in Ux85Set("hr_core_db", Codes("true")))
                 {
-                    using var answer = await client.GetAsync($"https://{AppDomain}/ui/hr-core/api/lookup/reference-data?kind={kind}&q={Uri.EscapeDataString(code)}");
+                    using var answer = await client.GetAsync($"https://{AppDomain}/ui/hr-core/api/lookup/reference-data?kind={kind}&q={Uri.EscapeDataString(code)}&asOf={today}");
                     var body = await answer.Content.ReadAsStringAsync();
                     if (answer.StatusCode != HttpStatusCode.OK)
                         failed.Add($"reference-data {kind}: {(int)answer.StatusCode}");
