@@ -55,6 +55,10 @@ Each Deployment references `<deployment>-secrets` alone (`docs/S2S_SECRET_MATRIX
 
 `PolicyEnforceInternalController` and `CodeGenerationInternalController` carry `[ValidateAntiForgeryToken]` on the class and `[IgnoreAntiforgeryToken]` on their actions. CSRF needs an ambient credential, and these actions accept only a client_credentials token, which no browser holds. The class attribute keeps any POST added later protected by default. This also satisfies `cs/web/missing-token-validation` without a new baseline entry; that is a side effect to be aware of, not the reason.
 
+### Writes of an API controller (QA-034, 2027-01-01)
+
+Every `[ApiController]` whose writes ask for no form token carries `[ValidateRequestOriginAntiForgery]` (`HRManagement.ServiceDefaults`). The gateway turns a session into a bearer token, so a module cannot tell a session from a bearer client; the rule therefore reads what the browser says about the request. A POST, PUT, PATCH or DELETE with `Sec-Fetch-Site` other than `same-origin` or `none` is refused with 403 `cross_site_request`; without that header the host of `Origin` must be the host of the request or `X-Forwarded-Host`. A caller that sends neither header is a service or a script and passes. Origins in `Cors:AllowedOrigins` pass. `ApiWritesRefuseOtherSitesTests` fails on a new API write with neither this attribute nor `[ValidateAntiForgeryToken]`.
+
 ## Consequences
 
 - Enforce makes HR.Core a stop point for the domains in it. No remote domain is in Enforce in production today.
